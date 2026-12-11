@@ -82,3 +82,14 @@ test('pions : plus d\'emblème de clan, soldat sans lance, terrain « Marais » 
   assert.ok(d.length > 20 && !/[QqCcSsTtAa]/.test(d), 'le cavalier doit être en lignes droites');
   assert.strictEqual(S.TERRAINS.riziere.name, 'Marais');
 });
+
+test('pions : même hauteur pour tous, rang lisible aux lignes (roi 3, cavalier 2, soldat 1)', async () => {
+  const { PAWN_H, RANK_LINES, rankLineY } = await import('../src/ui/hexmath');
+  assert.strictEqual(new Set(Object.values(PAWN_H)).size, 1);
+  for (const t of S.TYPE_KEYS) {
+    assert.strictEqual(RANK_LINES[t], S.TYPES[t].cost, t);
+    const ys = rankLineY(RANK_LINES[t]);
+    ys.forEach(y => assert.ok(y > 0.2 && y < 0.7, 'ligne hors du corps du pion'));
+    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 0.07, 'lignes collées');
+  }
+});

@@ -28,7 +28,11 @@ export function slotOffset(i: number, n: number) {
   return { dx: k * 0.52, dz: k * 0.2, scale: n > 2 ? 0.45 : 0.5 };
 }
 
-/** Hauteur des pions en bois selon le rang : le roi domine, le soldat est le plus petit. */
-export const PAWN_H = { roi: 1.25, cavalier: 1.02, soldat: 0.82 } as const;
+/** Hauteur des pions en bois : la même pour tous (choix d'Hervé), le rang se lit aux lignes. */
+export const PAWN_H = { roi: 1.05, cavalier: 1.05, soldat: 1.05 } as const;
+/** Rang marqué par des lignes laquées sur le corps du pion (choix d'Hervé) : roi 3, cavalier 2, soldat 1, comme leur valeur en points. */
+export const RANK_LINES = { roi: 3, cavalier: 2, soldat: 1 } as const;
+/** Hauteurs des lignes de rang (fraction de la hauteur du pion), centrées sur le corps. */
+export const rankLineY = (n: number) => [...Array(n)].map((_, i) => 0.38 + (i - (n - 1) / 2) * 0.115);
 /** Largeur des pions (1 = rayon 0,34 à la base, environ un tiers de case). */
 export const PAWN_W = 1.58;

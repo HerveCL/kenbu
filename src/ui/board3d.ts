@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
 import { token } from './pictos';
-import { toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, SQ3 } from './hexmath';
+import { toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
@@ -20,6 +20,8 @@ const BG = 0x1b1814;
 const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x9a875e, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
 const TEAM = ['#8F4536', '#3E4D62'];
+// lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
+const RANK_COL = ['#b3352a', '#3d5f8f'];
 
 export function webglOk(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -246,8 +248,13 @@ export class Board3D {
       return new THREE.LatheGeometry(prof, 22);
     });
     const woodMat = this.got('wood', () => new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.62, color: 0xe8d2b2 }));
-    const band = this.got('band' + p.type, () => new THREE.CylinderGeometry(0.206 * PAWN_W, 0.216 * PAWN_W, 0.2 * H, 22, 1, true).translate(0, 0.44 * H, 0));
-    const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: TEAM[p.owner], roughness: 0.32, metalness: 0.05 }));
+    // lignes de rang laquées (couleur du clan) : 3 roi, 2 cavalier, 1 soldat
+    const band = this.got('band' + p.type, () => merge(rankLineY(RANK_LINES[p.type]).map(f => {
+      const rAt = (y: number) => (y < 0.3 ? 0.205 + (0.3 - y) / 0.19 * 0.055 : y < 0.55 ? 0.205 - (y - 0.3) / 0.25 * 0.015 : 0.19 + (y - 0.55) / 0.21 * 0.025);
+      const h = 0.07;
+      return new THREE.CylinderGeometry(rAt(f + h / 2) * PAWN_W + 0.01, rAt(f - h / 2) * PAWN_W + 0.01, h * H, 24, 1, true).translate(0, f * H, 0);
+    })));
+    const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: RANK_COL[p.owner], roughness: 0.32, metalness: 0.05 }));
     const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2));
     const capMat = this.got('capm' + p.type + p.owner, () => {
       const tex = canvasTex(128, 128, c => { c.fillStyle = TEAM[p.owner]; c.beginPath(); c.arc(64, 64, 64, 0, 7); c.fill(); });
