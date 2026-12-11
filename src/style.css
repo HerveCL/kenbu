@@ -17,7 +17,7 @@ main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18
 .boardwrap.v3d #board,.boardwrap:not(.v3d) #board3d{display:none}
 #board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
-.zone0{stroke:var(--p0line);stroke-width:2.4}.zone1{stroke:var(--p1line);stroke-width:2.4}
+.zone0{stroke:var(--bengara);stroke-width:3.6}.zone1{stroke:var(--aigo);stroke-width:3.6}
 .reach{fill:var(--or);stroke:#1c1916;stroke-width:1;pointer-events:none}.cost{font:700 11px "Zen Kaku Gothic New",sans-serif;fill:#1c1916;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .atk{fill:none;stroke:var(--alerte);stroke-width:3.5;stroke-dasharray:5 4;pointer-events:none}
 .unit{cursor:pointer;transition:transform .35s ease}.unit *{pointer-events:none}.unit .hit{pointer-events:all;fill:transparent}

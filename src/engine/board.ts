@@ -46,7 +46,7 @@ export const TERRAINS: Record<TerrainKey, { name: string; cost: number; volleys:
   plaine: { name: 'Plaine', cost: 1, volleys: 1 },
   bambou: { name: 'Bambouseraie', cost: 2, volleys: 0 },
   colline: { name: 'Colline', cost: 2, volleys: 2 },
-  riziere: { name: 'Rizière', cost: 1, volleys: 2 },
+  riziere: { name: 'Marais', cost: 1, volleys: 2 }, // clé « riziere » gardée pour les sauvegardes ; nom affiché : Marais (Hervé)
 };
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];

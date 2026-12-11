@@ -1,4 +1,4 @@
-/* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines surélevées, rizières en eau, bambous en volume,
+/* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines en terrasses, marais en eau, bambouseraies schématiques,
    pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
    Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change (batterie du téléphone). */
 import * as THREE from 'three';
@@ -18,7 +18,7 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 const key = (q: number, r: number) => q + ',' + r;
 const BG = 0x1b1814;
 const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x9a875e, riziere: 0x5c503f };
-const LINE = ['#c0644f', '#7b93bf'];
+const ZONE_TINT = [0x8f4536, 0x3e4d62];
 const TEAM = ['#8F4536', '#3E4D62'];
 
 export function webglOk(): boolean {
@@ -144,12 +144,12 @@ export class Board3D {
     this.proxies = [];
     this.terrain = v.terrain; this.radius = v.radius;
     const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
-    const stalks: THREE.Matrix4[] = [], leaves: THREE.Matrix4[] = [], sprouts: THREE.Matrix4[] = [];
     const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
-    const tmp = new THREE.Object3D();
     v.cells.forEach(c => {
       const { x, z } = toWorld(c.q, c.r), t = v.terrain[key(c.q, c.r)];
+      const z0 = v.zone(c.q, c.r);
       const col = new THREE.Color(TERRAIN_COL[t]).multiplyScalar(0.93 + hash(c.q, c.r) * 0.14);
+      if (z0 >= 0) col.lerp(new THREE.Color(ZONE_TINT[z0]), 0.22); // zones de départ teintées : lisibles d'un coup d'œil
       const add = (g: THREE.BufferGeometry, cc = col) => { g.translate(x, 0, z); tiles.push(paint(g, cc)); };
       if (t === 'colline') {
         add(prism(0.97, 0.3, 0));
@@ -159,29 +159,16 @@ export class Board3D {
         add(prism(0.97, 0.08, 0));
         add(prism(0.97, 0.24, 0, 0.8), new THREE.Color(0x7a6a4c).multiplyScalar(0.95 + hash(c.q, c.r, 3) * 0.1));
         const w = new THREE.ShapeGeometry(hexShape(0.82)); w.rotateX(-Math.PI / 2); w.translate(x, WATER_Y, z); water.push(w);
-        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-          if ((i === 1 && j === 1)) continue; // centre libre pour le pion
-          tmp.position.set(x + (i - 1) * 0.4 + (j % 2) * 0.1, WATER_Y - 0.02, z + (j - 1) * 0.36);
-          tmp.rotation.set(0, hash(c.q, c.r, i * 3 + j) * 6, 0); tmp.scale.setScalar(0.8 + hash(c.q, c.r, 9 + i + j) * 0.5);
-          tmp.updateMatrix(); sprouts.push(tmp.matrix.clone());
-        }
       } else {
         add(prism(0.97, TOP[t], 0));
-        if (t === 'bambou') for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + hash(c.q, c.r, i) * 0.6, rr = 0.6 + hash(c.q, c.r, i + 20) * 0.2;
-          const h = 1.3 + hash(c.q, c.r, i + 40) * 0.8, bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr;
-          tmp.position.set(bx, TOP[t], bz); tmp.rotation.set((hash(c.q, c.r, i + 60) - 0.5) * 0.12, 0, (hash(c.q, c.r, i + 80) - 0.5) * 0.12);
-          tmp.scale.set(1, h, 1); tmp.updateMatrix(); stalks.push(tmp.matrix.clone());
-          for (let k = 0; k < 5; k++) {
-            const ly = TOP[t] + h * (0.55 + k * 0.1), la = hash(c.q, c.r, i * 7 + k) * Math.PI * 2;
-            tmp.position.set(bx + Math.cos(la) * 0.13, ly, bz + Math.sin(la) * 0.13);
-            tmp.rotation.set(0, -la, -0.45 - hash(c.q, c.r, i + k + 50) * 0.4); tmp.scale.setScalar(0.8 + hash(c.q, c.r, i + k) * 0.5);
-            tmp.updateMatrix(); leaves.push(tmp.matrix.clone());
-          }
+        // bambouseraie schématique (choix d'Hervé) : quelques tiges couchées en relief léger, pas de volume qui cache les pions
+        if (t === 'bambou') for (let i = 0; i < 5; i++) {
+          const bx = (i - 2) * 0.3, len = 0.9 - Math.abs(i - 2) * 0.22 - hash(c.q, c.r, i) * 0.12;
+          const b = new THREE.BoxGeometry(0.07, 0.03, len); b.translate(bx, TOP[t] + 0.015, (hash(c.q, c.r, i + 7) - 0.5) * 0.12);
+          add(b, new THREE.Color(0x3f4a2c));
         }
       }
-      const z0 = v.zone(c.q, c.r);
-      if (z0 >= 0) { const ring = new THREE.RingGeometry(0.78, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.004, z); lines[z0].push(ring); }
+      if (z0 >= 0) { const ring = new THREE.RingGeometry(0.66, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.018, z); lines[z0].push(ring); } // anneau au-dessus du voile doré des cases atteignables
       const p = new THREE.Mesh(proxyGeo); p.position.set(x, 0, z); p.scale.y = Math.max(TOP[t], WATER_Y); p.updateMatrixWorld(); p.userData = { q: c.q, r: c.r };
       this.proxies.push(p);
     });
@@ -193,15 +180,7 @@ export class Board3D {
       const wm = new THREE.Mesh(merge(water), new THREE.MeshStandardMaterial({ color: 0x8aa2a4, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.8 }));
       wm.receiveShadow = true; this.terrainGroup.add(wm);
     }
-    lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshBasicMaterial({ color: LINE[i] }))); });
-    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[]) => {
-      if (!list.length) return;
-      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((mx, i) => m.setMatrixAt(i, mx));
-      m.castShadow = true; m.receiveShadow = true; this.terrainGroup.add(m);
-    };
-    inst(new THREE.CylinderGeometry(0.026, 0.034, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x9aa86a, roughness: 0.5 }), stalks);
-    inst(new THREE.SphereGeometry(1, 6, 3).scale(0.2, 0.012, 0.045).translate(0.2, 0, 0), new THREE.MeshStandardMaterial({ color: 0x5f7838, roughness: 0.75, flatShading: true }), leaves);
-    inst(new THREE.ConeGeometry(0.045, 0.22, 4).translate(0, 0.11, 0), new THREE.MeshStandardMaterial({ color: 0x8c9c4f, roughness: 0.8 }), sprouts);
+    lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshStandardMaterial({ color: ZONE_TINT[i], roughness: 0.6 }))); });
 
     // socle de bois sombre et table
     const R = v.radius, rp = (1.5 * R + 1.25) / Math.cos(Math.PI / 6);

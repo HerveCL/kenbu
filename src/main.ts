@@ -71,7 +71,7 @@ function newGame(sd?: number) {
 }
 
 // ---------- plateau ----------
-const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie (2 pts)', colline: 'Colline (2 pts)', riziere: 'Rizière' };
+const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie (2 pts)', colline: 'Colline (2 pts)', riziere: 'Marais' };
 const PATTERNS = `<defs>
   <pattern id="tp-plaine" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 8 l1.5 -4 M7 6 l1 -3 M10 9 l1.4 -3" stroke="#00000030" stroke-width="1"/></pattern>
   <pattern id="tp-bambou" width="7" height="12" patternUnits="userSpaceOnUse"><line x1="2" y1="0" x2="2" y2="12" stroke="#2e3722" stroke-width="1.4"/><line x1="5.5" y1="3" x2="5.5" y2="12" stroke="#3b462c" stroke-width="1"/></pattern>
@@ -95,7 +95,7 @@ function ensure3d() {
 }
 function legendHtml() {
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
-    + `<span><i style="border:2px solid var(--p0line);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
 }
 function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
@@ -402,7 +402,7 @@ function drawArena() {
 function figLine(o: Arena.Fighter) { return `${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 function arenaPanel() {
   const view = arena!, A = view.A, c = view.c;
-  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'boue : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
+  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'marais : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
   let body: string;
   if (view.done || A.winner) {
     const youWin = (A.winner === 'att') === (turnWho === 0);

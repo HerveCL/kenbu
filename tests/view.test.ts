@@ -15,9 +15,9 @@ test('relief 3D : chaque case se retrouve depuis sa position, même en touchant 
   });
 });
 
-test('relief 3D : colline au-dessus de la plaine, rizière creusée, marques jamais sous l\'eau', () => {
+test('relief 3D : colline au-dessus de la plaine, marais creusé, marques jamais sous l\'eau', () => {
   assert.ok(TOP.colline > TOP.plaine && TOP.plaine > TOP.riziere);
-  assert.ok(TOP.riziere < WATER_Y, 'les pions ont les pieds dans l\'eau de la rizière');
+  assert.ok(TOP.riziere < WATER_Y, 'les pions ont les pieds dans l\'eau du marais');
   (['plaine', 'bambou', 'colline', 'riziere'] as const).forEach(t => assert.ok(markY(t) > Math.max(TOP[t], WATER_Y)));
 });
 
@@ -68,4 +68,17 @@ test('toucher : la case d\'un pion sélectionne ce pion (cible plus grande sur t
   assert.deepStrictEqual(decide(g, null, null, { q: 1, r: 3 }), { kind: 'select', id: 2 });
   assert.deepStrictEqual(decide(g, null, null, { q: 0, r: -4 }), { kind: 'select', id: 3 }, 'pion ennemi : on l\'examine');
   assert.deepStrictEqual(decide(g, null, null, { q: 0, r: 0 }), { kind: 'select', id: null });
+});
+
+test('pions : plus d\'emblème de clan, soldat sans lance, terrain « Marais » (choix d\'Hervé)', async () => {
+  const { token, PICTO } = await import('../src/ui/pictos');
+  for (const t of ['roi', 'cavalier', 'soldat'] as const) for (const o of [0, 1] as const) {
+    const svg = token(t, o, 18);
+    assert.ok(!svg.includes('#E3D7BC'), 'pastille du kamon encore présente');
+    assert.strictEqual((svg.match(/<circle/g) || []).length, 2 + (PICTO[t].match(/<circle/g) || []).length, 'éléments en trop sur le pion');
+  }
+  assert.ok(!/V22|L20\.2 22/.test(PICTO.soldat), 'la hampe de la lance est revenue');
+  const d = [...PICTO.cavalier.matchAll(/ d="([^"]*)"/g)].map(m => m[1]).join(' ');
+  assert.ok(d.length > 20 && !/[QqCcSsTtAa]/.test(d), 'le cavalier doit être en lignes droites');
+  assert.strictEqual(S.TERRAINS.riziere.name, 'Marais');
 });

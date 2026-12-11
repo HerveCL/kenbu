@@ -1,14 +1,14 @@
-/* Pictogrammes des pions (blanc sur la couleur du clan) et kamon originaux des deux clans. */
+/* Pictogrammes des pions (blanc sur la couleur du clan). Les kamon restent définis mais ne sont plus posés sur les pions (choix d'Hervé : ils brouillaient la lecture). */
 import type { UnitType, Player } from '../engine/board';
 
 // Dessinés dans une boîte de 24×24, centrés sur (12,12).
 export const PICTO: Record<UnitType, string> = {
   // roi : casque kabuto à cornes (maedate)
   roi: '<path d="M6.5 7 Q12 12.5 17.5 7 Q16.8 10.8 12 11.4 Q7.2 10.8 6.5 7 Z"/><path d="M5.5 16 Q12 5.5 18.5 16 Z"/><path d="M3 16 H21 L19 19.5 H5 Z"/><rect x="11" y="10.5" width="2" height="3"/>',
-  // cavalier : tête de cheval
-  cavalier: '<path d="M7.5 21 L8.6 14.6 Q6.6 11.6 8.4 8 L11.6 3.4 L12.6 6.2 Q17.6 7.2 20 12.4 L18.6 14.6 Q17.6 15.2 16.4 14.4 L14.6 12.8 L15.4 21 Z"/><circle cx="13.6" cy="9.4" r="0.9" fill="currentColor"/>',
-  // soldat (ashigaru) : chapeau jingasa et lance yari
-  soldat: '<path d="M3.5 11.5 L11 5.2 L18.5 11.5 Z"/><path d="M7.6 12.6 H14.4 L13.6 21 H8.4 Z"/><path d="M19.6 2.2 L20.8 5.4 L20.2 5.4 L20.2 22 L19 22 L19 5.4 L18.4 5.4 Z"/>',
+  // cavalier : tête de cheval taillée en lignes droites
+  cavalier: '<path d="M6.8 21.5 L7.8 13.4 L9.6 8.2 L10.8 3 L12.6 6.2 L14.2 6.6 L20.4 12.2 L18.8 15.2 L15.2 13.6 L16 21.5 Z"/><path d="M12.6 9 L14.2 8.6 L14 10.2 Z" fill="currentColor"/>',
+  // soldat (ashigaru) : buste sous un large chapeau jingasa plat, sans arme
+  soldat: '<path d="M1.6 11.4 L12 6.2 L22.4 11.4 L21.2 12.6 L2.8 12.6 Z"/><circle cx="12" cy="15" r="2.3"/><path d="M4.8 22 L6.8 18.4 L10.2 17.6 L13.8 17.6 L17.2 18.4 L19.2 22 Z"/>',
 };
 
 export function kamon(t: Player, x: number, y: number, r: number, col: string): string {
@@ -19,15 +19,13 @@ export function kamon(t: Player, x: number, y: number, r: number, col: string): 
 export const CLAN_NAME = ['Clan Hishi', 'Clan Mitsuboshi'];
 export const TEAM = ['#8F4536', '#3E4D62'];
 
-/** Pion rond : couleur du clan, pictogramme de classe, petit kamon. */
+/** Pion rond : couleur du clan et pictogramme de classe. */
 export function token(type: UnitType, owner: Player, r: number, opts: { guard?: boolean; dim?: boolean } = {}): string {
-  const s = (r * 1.25) / 12;
+  const s = (r * 0.95) / 12; // pictogramme entièrement dans le rond
   const ring = opts.guard ? `<circle r="${r + 2.6}" fill="none" stroke="#E3D7BC" stroke-width="2"/>` : '';
-  const kr = Math.max(4.2, r * 0.34);
   return `${ring}<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
     + `<circle r="${r - 2.2}" fill="none" stroke="#ffffff30" stroke-width="1"/>`
-    + `<g transform="translate(${-12 * s} ${-12 * s - r * 0.06}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`
-    + `<g transform="translate(${r * 0.72} ${r * 0.72})"><circle r="${kr}" fill="#E3D7BC" stroke="#14110e" stroke-width=".8"/>${kamon(owner, 0, 0, kr * 0.62, '#2A2623')}</g>`;
+    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`;
 }
 
 /** Petit pion en HTML (listes, fiches). */
