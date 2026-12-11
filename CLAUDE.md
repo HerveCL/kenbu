@@ -6,8 +6,8 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 ## Structure
 - `src/engine/board.ts` : règles du plateau hexagonal + IA du plateau (aucun affichage).
 - `src/engine/arena.ts` : arène tactique 7×7 + IA de l'arène (aucun affichage).
-- `src/ui/` et `src/main.ts` : interface (SVG, sans framework).
-- `tests/` : tests Vitest des règles. `e2e/play.mjs` : parties complètes jouées dans Chrome (Playwright).
+- `src/ui/` et `src/main.ts` : interface sans framework. `src/ui/board3d.ts` : plateau en relief (Three.js, chargé à part, rendu seulement quand quelque chose change) ; `hexmath.ts` et `pick.ts` : géométrie et toucher, testés sans navigateur. Arène et plan 2D de secours en SVG.
+- `tests/` : tests Vitest des règles et du toucher. `e2e/play.mjs` : parties complètes jouées dans Chrome (Playwright), en relief 3D (clics à l'écran, WebGL logiciel) et en plan 2D.
 - Les règles et l'affichage restent séparés : les versions suivantes (plateau 3D, figurines) ne changent que l'affichage.
 
 ## Boucle obligatoire pour chaque modification
@@ -22,10 +22,10 @@ Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
 ## Décisions de jeu (ne pas changer sans l'accord d'Hervé)
 - Clan de 6 points : roi 3, cavalier 2, soldat 1. 3 points de mouvement obligatoires par tour.
-- Plateau 5 cases de côté (réglage 4 pour comparer). Zones de départ = 2 rangées, bonus de défense perdu définitivement en sortant.
+- Plateau 5 cases de côté (tranché par Hervé, plus de réglage). Zones de départ = 2 rangées, bonus de défense perdu définitivement en sortant.
 - Ordre de frappe : Initiative (type + arme), défenseur d'abord à égalité.
 - Armes cachées tant qu'on n'a pas combattu le pion ; l'IA ne triche pas.
-- Kanabō : réglage A (recul 2, sans choc) ou B (recul 1, 1 PV si bloqué).
+- Kanabō : règle B (recul 1 case, 1 PV si bloqué), tranchée par Hervé ; plus de réglage dans le jeu.
 
 ## Direction artistique
 Fond sombre (laque, bois brûlé), palette minérale, accents vifs réservés à l'information. Titre « Kenbu 剣舞 » avec le kanji en rouge #c3362b ; sous-titre « La Guerre des clans » (onglet, application installée, stores).

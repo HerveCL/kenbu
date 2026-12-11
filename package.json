@@ -1,6 +1,6 @@
 {
   "name": "kenbu",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Kenbu 剣舞 – jeu tactique au tour par tour, Japon de l'époque Sengoku",
@@ -19,5 +19,9 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
   }
 }

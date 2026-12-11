@@ -1,13 +1,15 @@
-/* Kenbu 剣舞 – version 0.1 (MVP à pictogrammes). Interface SVG, sans framework. */
+/* Kenbu 剣舞 – version 0.2 : plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import './style.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
 import { token, sealHtml, kamon, TEAM, CLAN_NAME } from './ui/pictos';
+import { decide } from './ui/pick';
+import type { Board3D, BoardView } from './ui/board3d';
 
 declare global {
-  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown }
+  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null }
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,7 +25,11 @@ interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } |
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
 let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
-let boardSize = 5, kanabo: KanaboMode = 'A', combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+// Décisions d'Hervé (déc. 2026) : plateau de 5 cases de côté et kanabō B, plus de réglage.
+const boardSize = 5, kanabo: KanaboMode = 'B';
+let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+type ViewMode = '3d' | '2d';
+let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
 
 // ---------- sauvegarde locale ----------
@@ -32,9 +38,12 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, boardSize, kanabo, combatMode })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); }
 function loadSettings() {
-  try { const s = JSON.parse(store.get('kenbu.settings.v1') || 'null'); if (s) ({ terrainOn, boardSize, kanabo, combatMode } = s); } catch { /* réglages par défaut */ }
+  try {
+    const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
+  } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -47,7 +56,7 @@ function readSave(): Save | null {
 }
 function resumeGame() {
   const s = readSave(); if (!s) return;
-  seed = s.seed; log = s.log; clan = s.clan; g = s.g; boardSize = g.size; terrainOn = g.terrainOn; kanabo = g.kanabo || kanabo;
+  seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
   S.setSize(g.size); arena = null; queue = []; placing = null;
   addLog('Partie reprise.');
   beginTurn();
@@ -70,14 +79,53 @@ const PATTERNS = `<defs>
   <pattern id="tp-riziere" width="14" height="7" patternUnits="userSpaceOnUse"><line x1="0" y1="5" x2="14" y2="5" stroke="#d6dedb" stroke-opacity=".35" stroke-width="1"/><path d="M4 4 l-1 -3 M4 4 l1 -3" stroke="#3f4b34" stroke-width=".9"/></pattern>
 </defs>`;
 
+function want3d() { return viewMode === '3d' && !b3dFailed; }
+/** Charge le relief 3D à part (Three.js) : l'écran d'accueil s'affiche tout de suite en 2D, puis passe en relief. */
+function ensure3d() {
+  if (b3d || b3dLoading || !want3d()) return;
+  b3dLoading = true;
+  import('./ui/board3d').then(M => {
+    if (!M.webglOk()) throw new Error('WebGL indisponible');
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), {
+      fast: () => !!window.kenbuFast,
+      onLost: () => { b3dFailed = true; b3d = null; window.kenbu3d = null; render(); },
+    });
+    window.kenbu3d = b3d; b3dLoading = false; render();
+  }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
+}
+function legendHtml() {
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
+    + `<span><i style="border:2px solid var(--p0line);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+}
+function reachNow() {
+  if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
+  return new Map<string, S.Dest>();
+}
 function drawBoard() {
+  ensure3d();
+  const use = !!b3d && want3d();
+  $('boardwrap').classList.toggle('v3d', use);
+  if (b3d) b3d.setVisible(use);
+  if (!use || !b3d) return drawBoard2D();
+  S.setSize(g.size || 5);
+  $('legend').hidden = false; $('legend').innerHTML = legendHtml();
+  const marks: BoardView['marks'] = [];
+  if (g.phase === 'placement' && placing && placing.length) S.CELLS.forEach(c => { if (S.zoneOf(c.q, c.r) === 0 && !S.unitsAt(g, c.q, c.r).length) marks.push({ q: c.q, r: c.r, spot: true }); });
+  reachNow().forEach(d => marks.push({ q: d.q, r: d.r, cost: d.cost, attack: d.attack }));
+  const groups: Record<string, Unit[]> = {};
+  g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
+  const pawns: BoardView['pawns'] = [];
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
+  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.terrainOn}`, radius: S.radius(), cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
+}
+
+function drawBoard2D() {
   const svg = $('board'); $('legend').hidden = false;
   S.setSize(g.size || 5);
   const R = S.radius();
   const minX = -SZ * SQ * (R + 0.5) - 6, minY = -(SZ * 1.5 * R + SZ) - 6;
   svg.setAttribute('viewBox', `${minX} ${minY} ${-minX * 2} ${-minY * 2}`);
-  let reach = new Map<string, S.Dest>();
-  if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) reach = S.reachable(g, u); }
+  const reach = reachNow();
   let h = PATTERNS;
   S.CELLS.forEach(c => {
     const p = px(c), z = S.zoneOf(c.q, c.r), t = g.terrain[S.key(c.q, c.r)];
@@ -103,8 +151,7 @@ function drawBoard() {
       + `</g>`;
   }));
   svg.innerHTML = h;
-  $('legend').innerHTML = (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
-    + `<span><i style="border:2px solid var(--p0line);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+  $('legend').innerHTML = legendHtml();
 }
 
 $('board').addEventListener('click', e => {
@@ -112,31 +159,26 @@ $('board').addEventListener('click', e => {
   if (arena) { arenaClick(e); return; }
   const tg = e.target as Element;
   const ue = tg.closest<SVGElement>('.unit'), he = tg.closest<SVGElement>('.hex');
-  if (g.phase === 'placement') {
-    if (he && placing && placing.length) {
-      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, +he.dataset.q!, +he.dataset.r!); placing.shift(); } catch { /* case invalide : on ignore */ }
+  boardPick(ue ? +ue.dataset.id! : null, he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null);
+});
+
+/** Toucher le plateau (2D ou 3D) : même décision dans les deux vues. */
+function boardPick(unitId: number | null, cell: S.Hex | null) {
+  if (busy || arena) return;
+  const a = decide(g, sel, unitId, cell);
+  if (a.kind === 'place') {
+    if (placing && placing.length) {
+      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, a.q, a.r); placing.shift(); } catch { /* case invalide : on ignore */ }
       render();
     }
-    return;
-  }
-  if (g.phase !== 'play') return;
-  const target = ue ? g.units.find(u => u.id === +ue.dataset.id!) : null;
-  const cell = target ? { q: target.q, r: target.r } : he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null;
-  if (!cell) return;
-  // déplacement si la case est atteignable par le pion sélectionné
-  if (sel && g.turn === 0) {
-    const u = g.units.find(x => x.id === sel);
-    const d = u && S.reachable(g, u).get(S.key(cell.q, cell.r));
-    if (u && d) {
-      S.move(g, u.id, cell.q, cell.r);
-      addLog(`${S.TYPES[u.type].name} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
-      if (d.attack || g.movesLeft === 0) sel = null;
-      render(); return;
-    }
-  }
-  sel = target ? target.id : null;
-  render();
-});
+  } else if (a.kind === 'move') {
+    const u = g.units.find(x => x.id === a.id)!;
+    S.move(g, a.id, a.q, a.r);
+    addLog(`${S.TYPES[u.type].name} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
+    if (a.attack || g.movesLeft === 0) sel = null;
+    render();
+  } else if (a.kind === 'select') { sel = a.id; render(); }
+}
 
 function arenaClick(e: Event) {
   if (!arena) return;
@@ -186,9 +228,9 @@ function setupPanel() {
 }
 
 function settings() {
-  return `<label class="tog">Plateau <select id="bsize" ${g && g.phase !== 'setup' ? 'disabled' : ''}><option value="5" ${boardSize === 5 ? 'selected' : ''}>5 cases de côté (61)</option><option value="4" ${boardSize === 4 ? 'selected' : ''}>4 cases de côté (37)</option></select></label>`
-    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>
-    <label class="tog">Kanabō <select id="kmode"><option value="A" ${kanabo === 'A' ? 'selected' : ''}>A : recul 2 cases, sans choc</option><option value="B" ${kanabo === 'B' ? 'selected' : ''}>B : recul 1 case, 1 PV si bloqué</option></select></label>`;
+  return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
+    + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
+    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
 }
 
 function placePanel() {
@@ -215,7 +257,7 @@ function playPanel() {
 }
 
 function render() {
-  if (arena) { drawArena(); $('panel').innerHTML = arenaPanel(); return; }
+  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); $('panel').innerHTML = arenaPanel(); return; }
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
@@ -244,9 +286,8 @@ $('panel').addEventListener('click', e => {
 });
 $('panel').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
-  if (t.id === 'bsize') { boardSize = +t.value; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
+  if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
-  if (t.id === 'kmode') { kanabo = t.value as KanaboMode; if (g) g.kanabo = kanabo; }
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
   saveSettings();
 });
@@ -436,7 +477,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, newGame, S, Arena, kamon, TEAM };
+window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, get selected() { return sel; }, newGame, S, Arena, kamon, TEAM };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
 for (const k of ['save', 'settings', 'tuto']) {
   const old = store.get('shobu.' + k + '.v1');

@@ -11,7 +11,10 @@ header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color
 .hbtns{display:flex;gap:8px}
 main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18px;padding:8px max(4vw,14px) 28px;max-width:1240px;margin:0 auto;align-items:start}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){#board3d{aspect-ratio:1.12/1}.boardwrap{padding:4px}}
 .boardwrap{background:linear-gradient(#2a251f,#201c18);border:1px solid #3a3229;border-radius:12px;padding:8px;box-shadow:0 18px 40px -22px #000}
+#board3d{display:block;width:100%;aspect-ratio:1.28/1;max-height:74vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.boardwrap.v3d #board,.boardwrap:not(.v3d) #board3d{display:none}
 #board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
 .zone0{stroke:var(--p0line);stroke-width:2.4}.zone1{stroke:var(--p1line);stroke-width:2.4}
@@ -49,7 +52,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .del{width:34px;padding:0}
 @media(max-width:380px){.chip,.del{width:30px}.uname{flex-basis:46px;font-size:14px}.uname .muted{font-size:11px}.card .btns button[data-add]{padding:0 9px}}
 .pts{font:800 26px "Shippori Mincho",serif}.pts.ok{color:var(--bengara)}
-#log{max-height:220px;overflow:auto;font-size:14px;margin:0;padding-left:18px}#log li{margin:2px 0}
+#log{max-height:220px;overflow:auto;font-size:14px;margin:0;padding-left:30px}#log li{margin:2px 0}
 .legend[hidden]{display:none}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--lmute);margin:8px 4px 2px}.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px;border:1px solid #0006}
 .modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:5}
 .modal[hidden]{display:none}

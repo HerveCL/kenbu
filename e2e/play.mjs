@@ -1,25 +1,46 @@
-/* Parties complètes jouées dans un vrai navigateur (Playwright) : téléphone, PC, petit téléphone avec plateau de 4.
-   Clique réellement sur l'interface, vérifie tutoriel, sauvegarde, arène, fin de partie ; captures dans shots/. */
+/* Parties complètes jouées dans un vrai navigateur (Playwright) : téléphone et PC en relief 3D, petit téléphone en plan 2D.
+   Clique réellement sur l'interface (en 3D : clics à l'écran sur le dessin WebGL), vérifie tutoriel, sauvegarde, arène,
+   fin de partie, dessin du relief (non vide, pions aux bonnes cases), repli en 2D si la 3D tombe ; captures dans shots/. */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 
 mkdirSync('shots', { recursive: true });
 const PORT = 4173, BASE = `http://localhost:${PORT}/`;
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const server = spawn('node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 for (let i = 0; i < 60; i++) { try { await fetch(BASE); break; } catch { await new Promise(r => setTimeout(r, 250)); } }
 
 const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bin/google-chrome' } : {};
-const browser = await chromium.launch(chrome);
+// WebGL sans carte graphique : rendu logiciel (SwiftShader), plus lent qu'un téléphone mais complet
+const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 
-for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 800 }, { name: 'phone4', width: 360, height: 780, size: 4 }]) {
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) note(vp.name, 'console ' + m.text()); });
-  await page.goto(BASE + '?seed=42');
+  // clics : en 3D on vise l'écran (projection du dessin), en 2D les éléments SVG
+  const at = async pt => { if (!pt) return false; await page.mouse.click(pt.x, pt.y); return true; };
+  const clickUnit = id => vp.v3d ? page.evaluate(id => window.kenbu3d.tapUnit(id), id).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
+  const clickCell = (q, r) => vp.v3d ? page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r]).then(at)
+    : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
+  const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: 15000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
+  const check3d = async when => {
+    if (!vp.v3d) return;
+    const st = await page.evaluate(() => { const b = window.kenbu3d, g = window.kenbuDebug.game; if (!b) return null;
+      const s = b.sample(), cells = b.pawnCells(), SQ = Math.sqrt(3);
+      const wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2), p.z - 1.5 * u.r) > 0.7; }).length;
+      return { ...s, wrong, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
+    if (!st) { note(vp.name, when + ' : relief 3D non chargé'); return; }
+    if (!st.shown) note(vp.name, when + ' : relief 3D masqué');
+    if (st.colors < 30) note(vp.name, when + ' : relief 3D presque vide (' + st.colors + ' couleurs)');
+    if (st.wrong || st.extra) note(vp.name, when + ` : pions 3D mal placés (${st.wrong} faux, ${st.extra} en trop)`);
+    if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
+    return st;
+  };
+  await page.goto(BASE + '?seed=' + (vp.seed || 42));
 
   // 1) tutoriel à la première visite
   if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
@@ -31,10 +52,17 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
   await page.reload();
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
+  if (!vp.v3d) await page.selectOption('#vmode', '2d');
+  else {
+    await ready3d();
+    if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief');
+  }
+  if (await page.$('#bsize') || await page.$('#kmode')) note(vp.name, 'réglages plateau 4 / kanabō A encore proposés');
 
-  if (vp.size) { await page.selectOption('#bsize', String(vp.size)); const n = await page.evaluate(() => document.querySelectorAll('polygon.hex').length); if (n !== 37) note(vp.name, 'plateau 4 : ' + n + ' cases'); }
   await page.screenshot({ path: `shots/${vp.name}-1-setup.png`, fullPage: true });
-  const clipped = await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return [...document.querySelectorAll('polygon.hex')].filter(p => { const r = p.getBoundingClientRect(); return r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1; }).length; });
+  const clipped = vp.v3d
+    ? await page.evaluate(() => { const b = document.getElementById('board3d').getBoundingClientRect(), d = window.kenbuDebug; return d.S.CELLS.filter(c => { const p = window.kenbu3d.screenOf(c.q, c.r); return p.x < b.left + 20 || p.x > b.right - 20 || p.y < b.top + 20 || p.y > b.bottom - 20; }).length; })
+    : await page.evaluate(() => { const b = document.getElementById('board').getBoundingClientRect(); return [...document.querySelectorAll('polygon.hex')].filter(p => { const r = p.getBoundingClientRect(); return r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1; }).length; });
   if (clipped) note(vp.name, 'cases coupées hors du plateau : ' + clipped);
 
   // 2) clan : roi + cavalier + soldat
@@ -47,10 +75,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   await page.click('#toPlace');
-  await page.click(`polygon[data-q="0"][data-r="${vp.size === 4 ? 3 : 4}"]`, { force: true });
+  await clickCell(0, 4);
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
+  const perf = await check3d('début de partie');
+  if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
@@ -62,6 +92,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
+      if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
       if (st.done) { arenas++; await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
@@ -73,7 +104,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       }
       continue;
     }
-    if (st.modal) { modals++; if (st.w !== null) break; await page.click('#cont'); continue; }
+    if (st.modal) { modals++; if (st.w !== null) break; await page.click('#cont'); await check3d('après un combat'); continue; }
     if (st.w !== null) break;
     if (st.t === 1) { await page.waitForTimeout(20); continue; }
 
@@ -86,21 +117,25 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
       if (!(await page.isVisible('#resume'))) { note(vp.name, 'pas de bouton « Reprendre » après rechargement'); break; }
       await once('resume', `shots/${vp.name}-4-resume.png`);
       await page.click('#resume');
+      await ready3d();
       const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
       continue;
     }
     const plan = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
     for (const p of plan) {
-      await page.click(`.unit[data-id="${p.id}"] .hit`, { force: true });
+      if (!(await clickUnit(p.id))) {
+        note(vp.name, `pion ${p.id} impossible à toucher (caché)`);
+        if (vp.v3d) console.log(await page.evaluate(id => { const b = window.kenbu3d, s = b.screenOfUnit(id); return JSON.stringify({ s, pick: b.pick(s.x, s.y), cells: b.pawnCells(), units: window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r]), sel: window.kenbuDebug.selected }); }, p.id));
+        break;
+      }
+      if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); break; }
       await once('sel', `shots/${vp.name}-3b-select.png`);
-      const clicked = await page.evaluate(([q, r]) => {
-        const g = window.kenbuDebug.game;
-        const u = [...document.querySelectorAll('.unit')].find(e => { const un = g.units.find(x => x.id === +e.dataset.id); return un && un.q === q && un.r === r; });
-        const el = u ? u.querySelector('.hit') : document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`);
-        el.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true;
-      }, [p.q, p.r]);
-      if (!clicked) note(vp.name, 'clic de déplacement impossible');
+      const before = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
+      const foe = await page.evaluate(([q, r]) => { const u = window.kenbuDebug.game.units.find(x => x.q === q && x.r === r); return u ? u.id : null; }, [p.q, p.r]);
+      if (!(await (foe !== null && !vp.v3d ? clickUnit(foe) : clickCell(p.q, p.r)))) { note(vp.name, `case ${p.q},${p.r} impossible à toucher (cachée)`); break; }
+      if ((await page.evaluate(() => window.kenbuDebug.game.movesLeft)) === before) { note(vp.name, `déplacement vers ${p.q},${p.r} raté`); break; }
+      if (foe !== null) await once('stack', `shots/${vp.name}-3c-attaque.png`, false);
     }
     if (!(await page.isEnabled('#endTurn'))) { note(vp.name, 'fin du tour inactive après le plan'); break; }
     await page.click('#endTurn');
@@ -113,8 +148,18 @@ for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop',
   await page.screenshot({ path: `shots/${vp.name}-5-end.png` });
   const txt = await page.textContent('.who'); if (/réfléchit/.test(txt)) note(vp.name, 'statut faux en fin de partie : ' + txt);
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
-  await page.click('#look'); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
+  if (fin.w === null) { console.log(errors.join('\n')); }
+  await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
   if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
+  await check3d('fin de partie');
+  // la 3D tombe (téléphone qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur
+  if (vp.name === 'desktop') {
+    await page.evaluate(() => window.kenbu3d.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+    await page.waitForTimeout(300);
+    const ok = await page.evaluate(() => document.querySelectorAll('polygon.hex').length === 61 && !document.getElementById('boardwrap').classList.contains('v3d'));
+    if (!ok) note(vp.name, 'pas de repli en 2D quand la 3D tombe');
+    await page.screenshot({ path: `shots/${vp.name}-6b-repli-2d.png` });
+  }
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (over > 0) note(vp.name, 'débordement horizontal ' + over);
   await ctx.close();

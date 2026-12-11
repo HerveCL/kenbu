@@ -1,0 +1,427 @@
+/* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines surélevées, rizières en eau, bambous en volume,
+   pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
+   Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change (batterie du téléphone). */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
+import { token } from './pictos';
+import { toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, SQ3 } from './hexmath';
+
+export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
+export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
+export interface BoardView {
+  terrainKey: string; radius: number; cells: Hex[]; terrain: Record<string, TerrainKey>;
+  zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
+}
+export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
+
+const key = (q: number, r: number) => q + ',' + r;
+const BG = 0x1b1814;
+const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x9a875e, riziere: 0x5c503f };
+const LINE = ['#c0644f', '#7b93bf'];
+const TEAM = ['#8F4536', '#3E4D62'];
+
+export function webglOk(): boolean {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
+}
+
+// ---------- petits outils ----------
+function hash(q: number, r: number, k = 0) { let h = (q * 374761393 + r * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function hexShape(rad: number, hole?: number) {
+  const pts = (rr: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 2 + i * Math.PI / 3; return new THREE.Vector2(rr * Math.cos(a), rr * Math.sin(a)); });
+  const s = new THREE.Shape(pts(rad));
+  if (hole) s.holes.push(new THREE.Path(pts(hole).reverse()));
+  return s;
+}
+/** Prisme hexagonal biseauté (le biseau accroche la lumière rasante), de y0 à y0+h. */
+function prism(rad: number, h: number, y0: number, hole?: number) {
+  const b = Math.min(0.03, h / 3);
+  const g = new THREE.ExtrudeGeometry(hexShape(rad - b, hole ? hole + b : undefined), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2); g.translate(0, y0 + b, 0);
+  return g;
+}
+function paint(g: THREE.BufferGeometry, col: THREE.Color) {
+  const n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+  return g;
+}
+function merge(list: THREE.BufferGeometry[]) {
+  const m = mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g)), false)!;
+  list.forEach(g => g.dispose());
+  return m;
+}
+function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  draw(cv.getContext('2d')!);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+function woodTex(base: string, grain: string, seed: number) {
+  const t = canvasTex(256, 256, c => {
+    c.fillStyle = base; c.fillRect(0, 0, 256, 256);
+    let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 70; i++) {
+      const y = rnd() * 256, a = 0.08 + rnd() * 0.22, w = 0.6 + rnd() * 2.2, f = 0.01 + rnd() * 0.03, ph = rnd() * 6;
+      c.strokeStyle = grain; c.globalAlpha = a; c.lineWidth = w; c.beginPath();
+      for (let x = 0; x <= 256; x += 8) c.lineTo(x, y + Math.sin(x * f + ph) * 3);
+      c.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+function groundTex() {
+  const t = canvasTex(128, 128, c => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, 128, 128);
+    let s = 3; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 420; i++) { const x = rnd() * 128, y = rnd() * 128, v = 150 + rnd() * 90; c.strokeStyle = `rgb(${v},${v},${v * 0.92})`; c.globalAlpha = 0.5; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 3, y - 2 - rnd() * 4); c.stroke(); }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 1.4);
+  return t;
+}
+
+// ---------- le plateau ----------
+export class Board3D {
+  readonly renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
+  private sun: THREE.DirectionalLight;
+  private terrainGroup = new THREE.Group();
+  private pawnGroup = new THREE.Group();
+  private markGroup = new THREE.Group();
+  private proxies: THREE.Mesh[] = [];
+  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number } }>();
+  private terrainKey = '';
+  private terrain: Record<string, TerrainKey> = {};
+  private radius = 4;
+  private raf = 0;
+  private dirty = false;
+  private ray = new THREE.Raycaster();
+  private cache = new Map<string, unknown>();
+  private wood = woodTex('#a98559', '#5a3d22', 7);
+  private dark = woodTex('#3a2a1e', '#120c08', 11);
+  private visible = true;
+  frames = 0;
+
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
+    const mobile = matchMedia('(pointer: coarse)').matches;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.setClearColor(BG);
+    this.scene.background = new THREE.Color(BG);
+    this.scene.fog = new THREE.Fog(BG, 20, 45);
+
+    // lumière rasante chaude venue du fond à gauche : ombres longues vers le joueur
+    this.sun = new THREE.DirectionalLight(0xffcf98, 3.1);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
+    this.scene.add(this.sun, this.sun.target);
+    this.scene.add(new THREE.HemisphereLight(0x9aa0b0, 0x3a2c1e, 1.25));
+    const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
+
+    canvas.addEventListener('click', e => {
+      const p = this.pick(e.clientX, e.clientY);
+      if (p.unitId !== null || p.cell || p.mark) this.onPick(p);
+    });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
+    new ResizeObserver(() => this.resize()).observe(canvas);
+  }
+
+  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); } }
+
+  // ---------- décor ----------
+  private buildTerrain(v: BoardView) {
+    this.terrainGroup.children.forEach(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); });
+    this.terrainGroup.clear();
+    this.proxies = [];
+    this.terrain = v.terrain; this.radius = v.radius;
+    const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
+    const stalks: THREE.Matrix4[] = [], leaves: THREE.Matrix4[] = [], sprouts: THREE.Matrix4[] = [];
+    const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
+    const tmp = new THREE.Object3D();
+    v.cells.forEach(c => {
+      const { x, z } = toWorld(c.q, c.r), t = v.terrain[key(c.q, c.r)];
+      const col = new THREE.Color(TERRAIN_COL[t]).multiplyScalar(0.93 + hash(c.q, c.r) * 0.14);
+      const add = (g: THREE.BufferGeometry, cc = col) => { g.translate(x, 0, z); tiles.push(paint(g, cc)); };
+      if (t === 'colline') {
+        add(prism(0.97, 0.3, 0));
+        add(prism(0.86, 0.2, 0.3), col.clone().multiplyScalar(1.06));
+        add(prism(0.72, 0.18, 0.5), col.clone().multiplyScalar(1.12));
+      } else if (t === 'riziere') {
+        add(prism(0.97, 0.08, 0));
+        add(prism(0.97, 0.24, 0, 0.8), new THREE.Color(0x7a6a4c).multiplyScalar(0.95 + hash(c.q, c.r, 3) * 0.1));
+        const w = new THREE.ShapeGeometry(hexShape(0.82)); w.rotateX(-Math.PI / 2); w.translate(x, WATER_Y, z); water.push(w);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+          if ((i === 1 && j === 1)) continue; // centre libre pour le pion
+          tmp.position.set(x + (i - 1) * 0.4 + (j % 2) * 0.1, WATER_Y - 0.02, z + (j - 1) * 0.36);
+          tmp.rotation.set(0, hash(c.q, c.r, i * 3 + j) * 6, 0); tmp.scale.setScalar(0.8 + hash(c.q, c.r, 9 + i + j) * 0.5);
+          tmp.updateMatrix(); sprouts.push(tmp.matrix.clone());
+        }
+      } else {
+        add(prism(0.97, TOP[t], 0));
+        if (t === 'bambou') for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + hash(c.q, c.r, i) * 0.6, rr = 0.6 + hash(c.q, c.r, i + 20) * 0.2;
+          const h = 1.3 + hash(c.q, c.r, i + 40) * 0.8, bx = x + Math.cos(a) * rr, bz = z + Math.sin(a) * rr;
+          tmp.position.set(bx, TOP[t], bz); tmp.rotation.set((hash(c.q, c.r, i + 60) - 0.5) * 0.12, 0, (hash(c.q, c.r, i + 80) - 0.5) * 0.12);
+          tmp.scale.set(1, h, 1); tmp.updateMatrix(); stalks.push(tmp.matrix.clone());
+          for (let k = 0; k < 5; k++) {
+            const ly = TOP[t] + h * (0.55 + k * 0.1), la = hash(c.q, c.r, i * 7 + k) * Math.PI * 2;
+            tmp.position.set(bx + Math.cos(la) * 0.13, ly, bz + Math.sin(la) * 0.13);
+            tmp.rotation.set(0, -la, -0.45 - hash(c.q, c.r, i + k + 50) * 0.4); tmp.scale.setScalar(0.8 + hash(c.q, c.r, i + k) * 0.5);
+            tmp.updateMatrix(); leaves.push(tmp.matrix.clone());
+          }
+        }
+      }
+      const z0 = v.zone(c.q, c.r);
+      if (z0 >= 0) { const ring = new THREE.RingGeometry(0.78, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.004, z); lines[z0].push(ring); }
+      const p = new THREE.Mesh(proxyGeo); p.position.set(x, 0, z); p.scale.y = Math.max(TOP[t], WATER_Y); p.updateMatrixWorld(); p.userData = { q: c.q, r: c.r };
+      this.proxies.push(p);
+    });
+
+    const tileMesh = new THREE.Mesh(merge(tiles), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, map: this.got('ground', groundTex) }));
+    tileMesh.castShadow = tileMesh.receiveShadow = true;
+    this.terrainGroup.add(tileMesh);
+    if (water.length) {
+      const wm = new THREE.Mesh(merge(water), new THREE.MeshStandardMaterial({ color: 0x8aa2a4, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.8 }));
+      wm.receiveShadow = true; this.terrainGroup.add(wm);
+    }
+    lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshBasicMaterial({ color: LINE[i] }))); });
+    const inst = (geo: THREE.BufferGeometry, mat: THREE.Material, list: THREE.Matrix4[]) => {
+      if (!list.length) return;
+      const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((mx, i) => m.setMatrixAt(i, mx));
+      m.castShadow = true; m.receiveShadow = true; this.terrainGroup.add(m);
+    };
+    inst(new THREE.CylinderGeometry(0.026, 0.034, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x9aa86a, roughness: 0.5 }), stalks);
+    inst(new THREE.SphereGeometry(1, 6, 3).scale(0.2, 0.012, 0.045).translate(0.2, 0, 0), new THREE.MeshStandardMaterial({ color: 0x5f7838, roughness: 0.75, flatShading: true }), leaves);
+    inst(new THREE.ConeGeometry(0.045, 0.22, 4).translate(0, 0.11, 0), new THREE.MeshStandardMaterial({ color: 0x8c9c4f, roughness: 0.8 }), sprouts);
+
+    // socle de bois sombre et table
+    const R = v.radius, rp = (1.5 * R + 1.25) / Math.cos(Math.PI / 6);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(rp, rp + 0.12, 0.6, 6).rotateY(Math.PI / 6).translate(0, -0.3, 0), new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(rp + 0.45, rp + 0.6, 0.32, 6).rotateY(Math.PI / 6).translate(0, -0.76, 0), new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: 0x7d6a58 }));
+    top.receiveShadow = base.receiveShadow = true; top.castShadow = base.castShadow = true;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 1 }));
+    floor.receiveShadow = true;
+    this.terrainGroup.add(top, base, floor);
+
+    // ombres : la caméra de la lumière couvre juste le socle (meilleure netteté)
+    const ext = rp + 1.5, sc = this.sun.shadow.camera;
+    sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
+    this.sun.position.set(-16, 11, -12); this.sun.target.position.set(0, 0, 0);
+    this.fit();
+  }
+
+  /** Cadre la caméra (haute, inclinée ~54°) pour que tout le socle tienne dans le cadre, quelle que soit la forme de l'écran. */
+  private fit() {
+    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300;
+    const cam = this.camera; cam.aspect = w / h;
+    // on cadre les cases (et un peu de socle), pas tout le socle : sur téléphone chaque case gagne en taille
+    const R = this.radius, rb = R + 0.75;
+    const pts: THREE.Vector3[] = [];
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
+      const cx = SQ3 * rb * Math.cos(a), cz = SQ3 * rb * Math.sin(a), dx = SQ3 * rb * Math.cos(b), dz = SQ3 * rb * Math.sin(b);
+      for (let k = 0; k <= 4; k++) { const x = cx + (dx - cx) * k / 4, z = cz + (dz - cz) * k / 4; pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, -0.5, z)); }
+    }
+    pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
+    const tilt = 50 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const target = new THREE.Vector3(0, 0, 0.3);
+    let d = 30;
+    const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
+    const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const v = p.clone().project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }); return { x0, x1, y0, y1 }; };
+    for (let it = 0; it < 4; it++) {
+      let lo = 4, hi = 120;
+      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.97) lo = d; else hi = d; }
+      d = hi; place(d);
+      const b = bbox(), cy = (b.y0 + b.y1) / 2, cx = (b.x0 + b.x1) / 2, half = d * Math.tan(cam.fov * Math.PI / 360);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+      target.addScaledVector(up, cy * half).addScaledVector(right, cx * half * cam.aspect);
+    }
+    place(d);
+    const fog = this.scene.fog as THREE.Fog; fog.near = d * 0.92; fog.far = d * 1.9;
+    this.request();
+  }
+
+  resize() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h, false);
+    if (this.terrainKey) this.fit();
+  }
+
+  // ---------- pions en bois ----------
+  private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
+  private pawnObj(p: PawnView) {
+    const H = PAWN_H[p.type];
+    const body = this.got('body' + p.type, () => {
+      const prof = [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.212, 0.78], [0.255, 0.9], [0.268, 0.955], [0.255, 1], [0, 1]]
+        .map(([r, y]) => new THREE.Vector2(r * PAWN_W, y < 0.12 ? y * 0.75 : y * H));
+      return new THREE.LatheGeometry(prof, 22);
+    });
+    const woodMat = this.got('wood', () => new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.62, color: 0xe8d2b2 }));
+    const band = this.got('band' + p.type, () => new THREE.CylinderGeometry(0.206 * PAWN_W, 0.216 * PAWN_W, 0.2 * H, 22, 1, true).translate(0, 0.44 * H, 0));
+    const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: TEAM[p.owner], roughness: 0.32, metalness: 0.05 }));
+    const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.245 * PAWN_W, 28).rotateX(-Math.PI / 2));
+    const capMat = this.got('capm' + p.type + p.owner, () => {
+      const tex = canvasTex(128, 128, c => { c.fillStyle = TEAM[p.owner]; c.beginPath(); c.arc(64, 64, 64, 0, 7); c.fill(); });
+      const img = new Image();
+      img.onload = () => { const c = (tex.image as HTMLCanvasElement).getContext('2d')!; c.clearRect(0, 0, 128, 128); c.drawImage(img, 0, 0, 128, 128); tex.needsUpdate = true; this.request(); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-20 -20 40 40">${token(p.type, p.owner, 19.4)}</svg>`);
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+    });
+    const g = new THREE.Group();
+    const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
+    m3.position.y = H + 0.003;
+    m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
+    g.add(m1, m2, m3);
+    if (p.guard) {
+      const ring = new THREE.Mesh(this.got('guard', () => new THREE.TorusGeometry(0.36 * PAWN_W, 0.026, 6, 32).rotateX(Math.PI / 2).translate(0, 0.025, 0)),
+        this.got('guardm', () => new THREE.MeshStandardMaterial({ color: 0xe3d7bc, emissive: 0x3a3428, roughness: 0.5 })));
+      g.add(ring);
+    }
+    for (let i = 0; i < p.level - 1; i++) {
+      const b = new THREE.Mesh(this.got('bead', () => new THREE.SphereGeometry(0.045, 10, 8)), this.got('beadm', () => new THREE.MeshStandardMaterial({ color: 0xf1e8d4, roughness: 0.4 })));
+      const a = Math.PI / 2 + (i - (p.level - 2) / 2) * 0.45; b.position.set(Math.cos(a) * 0.19 * PAWN_W, H + 0.03, Math.sin(a) * 0.19 * PAWN_W); g.add(b);
+    }
+    g.traverse(o => { o.userData.id = p.id; });
+    return { obj: g, h: H };
+  }
+
+  private spriteMat(kind: string) {
+    return this.got('spr' + kind, () => {
+      const tex = canvasTex(64, 64, c => {
+        if (kind === 'atk') {
+          c.fillStyle = '#D2392B'; c.beginPath(); c.arc(32, 32, 27, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+          c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(20, 20); c.lineTo(44, 44); c.moveTo(44, 20); c.lineTo(20, 44); c.stroke();
+        } else {
+          c.fillStyle = '#E3C468'; c.beginPath(); c.arc(32, 32, kind === 'dot' ? 16 : 25, 0, 7); c.fill(); c.strokeStyle = '#1c1916'; c.lineWidth = 3; c.stroke();
+          if (kind !== 'dot') { c.fillStyle = '#1c1916'; c.font = '700 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kind, 32, 34); }
+        }
+      });
+      return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    });
+  }
+
+  // ---------- mise à jour ----------
+  update(v: BoardView) {
+    if (v.terrainKey !== this.terrainKey) { this.buildTerrain(v); this.terrainKey = v.terrainKey; }
+    const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const seen = new Set<number>();
+    v.pawns.forEach(p => {
+      seen.add(p.id);
+      const sig = [p.type, p.owner, p.guard, p.level].join();
+      let e = this.pawns.get(p.id);
+      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r), off = slotOffset(p.slot, p.of);
+      const to = new THREE.Vector3(w.x + off.dx, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + off.dz);
+      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      e.obj.scale.setScalar(off.scale);
+      const far = e.obj.position.distanceTo(to) > 0.3;
+      if (!fast && far) e.tween = { from: e.obj.position.clone(), t0: performance.now(), dur: 380 };
+      else { e.obj.position.copy(to); e.tween = undefined; }
+      e.to = to; e.cell = { q: p.q, r: p.r };
+    });
+    [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { this.pawnGroup.remove(this.pawns.get(id)!.obj); this.pawns.delete(id); } });
+
+    this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
+    this.markGroup.clear();
+    const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
+    const red = this.got('redm', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }));
+    const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
+    v.marks.forEach(m => {
+      const t = this.terrain[key(m.q, m.r)] || 'plaine', w = toWorld(m.q, m.r), y = markY(t);
+      if (m.attack) {
+        const ring = new THREE.Mesh(ringGeo(0.7, 0.93), red); ring.position.set(w.x, y, w.z); this.markGroup.add(ring);
+        const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
+      } else {
+        if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); this.markGroup.add(f); }
+        const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.scale.setScalar(m.spot ? 0.5 : 0.7); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
+      }
+    });
+    if (v.sel !== null) {
+      const p = v.pawns.find(x => x.id === v.sel);
+      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); this.markGroup.add(r); }
+    }
+    this.request();
+  }
+
+  // ---------- rendu à la demande ----------
+  private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
+  private frame() {
+    this.raf = 0;
+    const now = performance.now();
+    let moving = false;
+    this.pawns.forEach(e => {
+      if (!e.tween) return;
+      const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
+      e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * 0.35;
+      if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else moving = true;
+    });
+    if ((this.dirty || moving) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    this.dirty = false;
+    if (moving) this.raf = requestAnimationFrame(() => this.frame());
+  }
+  renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+
+  // ---------- toucher ----------
+  pick(clientX: number, clientY: number): Pick {
+    this.scene.updateMatrixWorld(); // les pions ont pu bouger depuis la dernière image dessinée
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    // ce que l'œil voit en premier gagne : marque (chiffre doré, cible) ou pion, le plus proche ; sinon la case dessous
+    let mh: THREE.Intersection | undefined = this.ray.intersectObjects(this.markGroup.children.filter(o => o instanceof THREE.Sprite), false)[0];
+    let ph: THREE.Intersection | undefined = this.ray.intersectObjects(this.pawnGroup.children, true)[0];
+    if (mh && ph) { if (mh.distance <= ph.distance) ph = undefined; else mh = undefined; }
+    const th = this.ray.intersectObjects(this.proxies, false)[0];
+    return { unitId: ph ? (ph.object.userData.id as number) : null, cell: th ? { q: th.object.userData.q, r: th.object.userData.r } : null, mark: mh ? { q: mh.object.userData.q, r: mh.object.userData.r } : null };
+  }
+  private toScreen(v: THREE.Vector3) {
+    const r = this.canvas.getBoundingClientRect(), p = v.clone().project(this.camera);
+    return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+  }
+  /** Position à l'écran du centre d'une case (sol). */
+  screenOf(q: number, r: number) { const t = this.terrain[key(q, r)] || 'plaine', w = toWorld(q, r); return this.toScreen(new THREE.Vector3(w.x, Math.max(TOP[t], WATER_Y), w.z)); }
+  /** Position à l'écran du dessus d'un pion (là où le joueur le touche). */
+  screenOfUnit(id: number) { const e = this.pawns.get(id); if (!e) return null; const s = e.obj.scale.x; return this.toScreen(e.to.clone().add(new THREE.Vector3(0, e.h * s * 0.8, 0))); }
+  /** Un point visible à toucher pour viser la case (q, r), comme le ferait un joueur si un pion la cache en partie. */
+  tapCell(q: number, r: number) {
+    const t = this.terrain[key(q, r)] || 'plaine', w = toWorld(q, r), y = markY(t);
+    const cand = [new THREE.Vector3(w.x, y + 0.3, w.z), new THREE.Vector3(w.x, y, w.z)];
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 2 + i * Math.PI / 3; cand.push(new THREE.Vector3(w.x + Math.cos(a) * 0.55, y, w.z - Math.sin(a) * 0.55)); }
+    for (const v of cand) {
+      const s = this.toScreen(v), p = this.pick(s.x, s.y);
+      const pawn = p.unitId !== null ? this.pawns.get(p.unitId) : undefined;
+      const hit = p.mark ? p.mark : pawn ? pawn.cell : p.cell;
+      if (hit && hit.q === q && hit.r === r) return s;
+    }
+    return null;
+  }
+  /** Un point visible du pion à toucher (dessus, puis corps). */
+  tapUnit(id: number) {
+    const e = this.pawns.get(id); if (!e) return null;
+    const sc = e.obj.scale.x;
+    for (const [fy, fx] of [[0.8, 0], [0.98, 0], [0.55, 0], [0.3, 0], [0.8, 0.15], [0.8, -0.15], [0.5, 0.2], [0.5, -0.2]]) {
+      const s = this.toScreen(e.to.clone().add(new THREE.Vector3(fx * sc, e.h * sc * fy, 0)));
+      if (this.pick(s.x, s.y).unitId === id) return s;
+    }
+    return null;
+  }
+  /** Pour les tests : cases des pions dessinés. */
+  pawnCells() { return [...this.pawns.entries()].map(([id, e]) => ({ id, ...e.to })); }
+  /** Pour les tests : nombre de couleurs différentes à l'écran (un écran noir ou vide en a très peu). */
+  sample() {
+    this.renderNow();
+    const gl = this.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), set = new Set<number>();
+    for (let i = 1; i < 24; i++) for (let j = 1; j < 24; j++) { gl.readPixels(Math.floor(w * i / 24), Math.floor(h * j / 24), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); set.add((px[0] >> 3) << 10 | (px[1] >> 3) << 5 | (px[2] >> 3)); }
+    return { colors: set.size, calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles, frames: this.frames };
+  }
+}

@@ -1,0 +1,71 @@
+import { test } from 'vitest';
+import assert from 'node:assert';
+import * as S from '../src/engine/board';
+import { toWorld, toAxial, TOP, WATER_Y, markY, slotOffset, PAWN_W } from '../src/ui/hexmath';
+import { decide } from '../src/ui/pick';
+
+test('relief 3D : chaque case se retrouve depuis sa position, même en touchant près du bord', () => {
+  S.setSize(5);
+  S.CELLS.forEach(c => {
+    const w = toWorld(c.q, c.r);
+    for (let a = 0; a < 6; a++) for (const d of [0, 0.4, 0.8]) {
+      const h = toAxial(w.x + Math.cos(a) * d, w.z + Math.sin(a) * d);
+      assert.deepStrictEqual(h, { q: c.q, r: c.r });
+    }
+  });
+});
+
+test('relief 3D : colline au-dessus de la plaine, rizière creusée, marques jamais sous l\'eau', () => {
+  assert.ok(TOP.colline > TOP.plaine && TOP.plaine > TOP.riziere);
+  assert.ok(TOP.riziere < WATER_Y, 'les pions ont les pieds dans l\'eau de la rizière');
+  (['plaine', 'bambou', 'colline', 'riziere'] as const).forEach(t => assert.ok(markY(t) > Math.max(TOP[t], WATER_Y)));
+});
+
+test('relief 3D : 2 ou 3 pions sur une case restent dans la case sans se chevaucher', () => {
+  for (const n of [2, 3]) {
+    const o = [...Array(n)].map((_, i) => slotOffset(i, n));
+    const rad = 0.345 * PAWN_W * o[0].scale;
+    o.forEach(a => assert.ok(Math.hypot(a.dx, a.dz) + rad <= 0.86, 'déborde de la case'));
+    for (let i = 1; i < n; i++) assert.ok(Math.hypot(o[i].dx - o[i - 1].dx, o[i].dz - o[i - 1].dz) >= 2 * rad, 'pions qui se chevauchent');
+  }
+  assert.deepStrictEqual(slotOffset(0, 1), { dx: 0, dz: 0, scale: 1 });
+});
+
+function playing() {
+  const g = S.newGame({ seed: 5, terrain: false });
+  S.addUnit(g, 0, 'soldat', 'katana', 0, 4); S.addUnit(g, 0, 'roi', 'katana', 1, 3); S.addUnit(g, 1, 'soldat', 'katana', 0, -4);
+  g.phase = 'play'; g.turn = 0;
+  return g;
+}
+
+test('toucher : sélectionner, déplacer, désélectionner (même règle en 2D et en 3D)', () => {
+  const g = playing();
+  assert.deepStrictEqual(decide(g, null, 1, null), { kind: 'select', id: 1 });
+  const mv = decide(g, 1, null, { q: 0, r: 3 });
+  assert.strictEqual(mv.kind, 'move');
+  assert.deepStrictEqual(decide(g, 1, null, { q: 0, r: -1 }), { kind: 'select', id: null }, 'case hors de portée : on désélectionne');
+  assert.deepStrictEqual(decide(g, 1, 2, null), { kind: 'select', id: 2 }, 'toucher un autre pion le sélectionne');
+  assert.deepStrictEqual(decide(g, 1, 3, null), { kind: 'select', id: 3 }, 'pion ennemi hors de portée : on l\'examine');
+});
+
+test('toucher : un ennemi à portée est attaqué, même touché par son pion plutôt que par sa case', () => {
+  const g = playing();
+  const foe = g.units.find(u => u.owner === 1)!; foe.q = 0; foe.r = 2;
+  const a = decide(g, 1, foe.id, null);
+  assert.strictEqual(a.kind, 'move');
+  if (a.kind === 'move') { assert.ok(a.attack); assert.deepStrictEqual([a.q, a.r], [0, 2]); }
+});
+
+test('toucher : pendant le tour de l\'IA on ne déplace rien, au placement on pose', () => {
+  const g = playing(); g.turn = 1;
+  assert.strictEqual(decide(g, 1, null, { q: 0, r: 3 }).kind, 'select');
+  const p = S.newGame({ seed: 5 }); p.phase = 'placement';
+  assert.deepStrictEqual(decide(p, null, null, { q: 1, r: 4 }), { kind: 'place', q: 1, r: 4 });
+});
+
+test('toucher : la case d\'un pion sélectionne ce pion (cible plus grande sur téléphone)', () => {
+  const g = playing();
+  assert.deepStrictEqual(decide(g, null, null, { q: 1, r: 3 }), { kind: 'select', id: 2 });
+  assert.deepStrictEqual(decide(g, null, null, { q: 0, r: -4 }), { kind: 'select', id: 3 }, 'pion ennemi : on l\'examine');
+  assert.deepStrictEqual(decide(g, null, null, { q: 0, r: 0 }), { kind: 'select', id: null });
+});
