@@ -1,0 +1,17 @@
+{
+  "name": "Shobu 勝負",
+  "short_name": "Shobu",
+  "description": "Jeu tactique au tour par tour, Japon de l'époque Sengoku.",
+  "lang": "fr",
+  "start_url": "./index.html?notuto",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1c1916",
+  "theme_color": "#1c1916",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

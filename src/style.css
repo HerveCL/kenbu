@@ -1,0 +1,64 @@
+/* Shobu – thème sombre : laque et bois brûlé, panneaux washi, accents vifs réservés à l'information. */
+:root{color-scheme:dark;--bg:#1c1916;--bg2:#26211c;--washi:#D8CCAE;--washi2:#E6DCC3;--ink:#2A2623;--mute:#5f564a;--light:#e3d9c0;--lmute:#b2a78e;
+--bengara:#8F4536;--aigo:#3E4D62;--p0line:#c0644f;--p1line:#7b93bf;--alerte:#D2392B;--braise:#E07A2E;--or:#E3C468;--title:#c3362b;
+--plaine:#b9a87f;--bambou:#5e6b4c;--colline:#9c8a62;--riziere:#6d7b7b;--line:#00000026}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#2b2620,var(--bg) 70%) fixed;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:"Shippori Mincho",serif;line-height:1.1;margin:0;text-wrap:balance}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 0;max-width:1240px;margin:0 auto}
+header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color:var(--title)}
+.hbtns{display:flex;gap:8px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:18px;padding:8px max(4vw,14px) 28px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.boardwrap{background:linear-gradient(#2a251f,#201c18);border:1px solid #3a3229;border-radius:12px;padding:8px;box-shadow:0 18px 40px -22px #000}
+#board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
+.zone0{stroke:var(--p0line);stroke-width:2.4}.zone1{stroke:var(--p1line);stroke-width:2.4}
+.reach{fill:var(--or);stroke:#1c1916;stroke-width:1;pointer-events:none}.cost{font:700 11px "Zen Kaku Gothic New",sans-serif;fill:#1c1916;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.atk{fill:none;stroke:var(--alerte);stroke-width:3.5;stroke-dasharray:5 4;pointer-events:none}
+.unit{cursor:pointer;transition:transform .35s ease}.unit *{pointer-events:none}.unit .hit{pointer-events:all;fill:transparent}
+.sel{fill:none;stroke:var(--or);stroke-width:3.5}
+.act{fill:none;stroke:var(--braise);stroke-width:3}
+.xp{font:700 9px sans-serif;fill:var(--light);text-anchor:middle;letter-spacing:-.5px}
+@media(prefers-reduced-motion:reduce){.unit{transition:none}}
+.panel{display:grid;gap:12px}
+.card{background:var(--washi);color:var(--ink);border-radius:4px 7px 5px 8px;padding:14px 16px;box-shadow:0 10px 24px -16px #000, inset 0 0 0 1px #00000018}
+.card h2{font-size:22px;margin-bottom:6px}.card h3{font-size:18px;margin-bottom:4px}
+.status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.who{font:800 20px "Shippori Mincho",serif}.who.p0{color:var(--bengara)}.who.p1{color:var(--aigo)}
+.dots{display:flex;gap:6px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);display:block}.dots i.on{background:var(--bengara);border-color:var(--bengara)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,select{font:inherit;min-height:44px;border-radius:3px;border:0;color:var(--ink);padding:0 14px;cursor:pointer;background:linear-gradient(#cdbf9f,#b8a984);box-shadow:inset 0 1px #ffffff40,0 2px 0 #8e8061}
+select{font-size:16px;padding:0 8px;background:var(--washi2);box-shadow:inset 0 0 0 1px #00000030}
+button.primary{background:linear-gradient(#a0483a,#86392c);color:#f6eee0;font-weight:700;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
+button.wood{background:linear-gradient(#866f56,#6c5843);color:#f1e8d4;box-shadow:inset 0 1px #ffffff30,0 2px 0 #3d3125}
+button.ghost{background:#ffffff10;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff30;width:44px;padding:0;font:800 20px "Shippori Mincho",serif}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.muted{color:var(--mute);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0;text-align:center}
+.stats div{background:var(--washi2);border-radius:2px;padding:4px 2px}.stats b{display:block;font-size:18px}.stats span{font-size:13px;color:var(--mute)}
+.hp{display:block;height:6px;background:#00000022;border-radius:1px;margin-top:3px}.hp i{display:block;height:100%;background:var(--ink);border-radius:1px}
+.row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.row .nm{flex:1}
+.seal{flex:none;display:block}
+.urow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
+.uname{flex:1 1 56px;line-height:1.15;font-size:15px}.uname .muted{font-size:12px}
+.chips{display:flex;gap:3px}.chip{width:34px;min-height:40px;padding:0;font:700 17px "Shippori Mincho",serif}.chip.on{background:linear-gradient(#a0483a,#86392c);color:#fff;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
+.del{width:34px;padding:0}
+@media(max-width:380px){.chip,.del{width:30px}.uname{flex-basis:46px;font-size:14px}.uname .muted{font-size:11px}.card .btns button[data-add]{padding:0 9px}}
+.pts{font:800 26px "Shippori Mincho",serif}.pts.ok{color:var(--bengara)}
+#log{max-height:220px;overflow:auto;font-size:14px;margin:0;padding-left:18px}#log li{margin:2px 0}
+.legend[hidden]{display:none}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--lmute);margin:8px 4px 2px}.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px;border:1px solid #0006}
+.modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:5}
+.modal[hidden]{display:none}
+.modal .card{max-width:520px;width:100%;max-height:88vh;overflow:auto}
+.fight{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fight:first-child{border:0;padding-top:0;margin-top:0}.fight ol{padding-left:18px;font-size:14px;margin:6px 0}
+.res{font-weight:700}.win{color:var(--bengara)}.lose{color:var(--aigo)}
+label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog input{width:20px;height:20px;accent-color:var(--bengara)}
+.resume{border-left:4px solid var(--bengara)}
+.tuto .step{font:700 13px "Zen Kaku Gothic New";color:var(--mute);letter-spacing:.04em}
+.tuto p{margin:8px 0}.tuto ul{margin:6px 0;padding-left:20px}.tuto li{margin:3px 0}
+.tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
+.dotsnav{display:flex;gap:6px;justify-content:center;margin-top:10px}.dotsnav i{width:8px;height:8px;border-radius:50%;background:#0003}.dotsnav i.on{background:var(--bengara)}

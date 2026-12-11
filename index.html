@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shobu 勝負</title>
+<meta name="description" content="Shobu : jeu tactique au tour par tour dans le Japon de l'époque Sengoku. Compose ton clan, avance sur le plateau hexagonal et affronte l'IA dans l'arène.">
+<meta name="theme-color" content="#1c1916">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<header><h1>Shobu <span>勝負</span></h1><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer">?</button></div></header>
+<main>
+  <div class="boardwrap"><svg id="board" role="img" aria-label="Plateau de jeu"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="panel" id="panel"></div>
+</main>
+<div class="modal" id="modal" hidden><div class="card" id="modalBody" role="dialog" aria-modal="true"></div></div>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

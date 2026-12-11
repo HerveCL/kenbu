@@ -1,0 +1,443 @@
+/* Shobu 勝負 – version 0.1 (MVP à pictogrammes). Interface SVG, sans framework. */
+import './style.css';
+import * as S from './engine/board';
+import * as Arena from './engine/arena';
+import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
+import type { ArenaState } from './engine/arena';
+import { token, sealHtml, kamon, TEAM, CLAN_NAME } from './ui/pictos';
+
+declare global {
+  interface Window { shobuFast?: boolean; shobuDebug?: unknown }
+}
+
+const $ = (id: string) => document.getElementById(id)!;
+const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+const SZ = 30, SQ = Math.sqrt(3);
+const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
+const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
+const wait = (ms: number) => (window.shobuFast ? 0 : ms);
+const SAVE_KEY = 'shobu.save.v1', TUTO_KEY = 'shobu.tuto.v1';
+
+type CombatMode = 'arene' | 'auto';
+interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
+
+let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
+let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
+let boardSize = 5, kanabo: KanaboMode = 'A', combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
+
+// ---------- sauvegarde locale ----------
+const store = {
+  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
+  del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
+};
+function saveSettings() { store.set('shobu.settings.v1', JSON.stringify({ terrainOn, boardSize, kanabo, combatMode })); }
+function loadSettings() {
+  try { const s = JSON.parse(store.get('shobu.settings.v1') || 'null'); if (s) ({ terrainOn, boardSize, kanabo, combatMode } = s); } catch { /* réglages par défaut */ }
+}
+interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
+function saveGame() {
+  if (!g || g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); return; }
+  const s: Save = { v: 1, g, log, seed, clan, date: Date.now() };
+  store.set(SAVE_KEY, JSON.stringify(s));
+}
+function readSave(): Save | null {
+  try { const s = JSON.parse(store.get(SAVE_KEY) || 'null') as Save | null; return s && s.v === 1 && s.g && s.g.phase === 'play' && s.g.winner === null ? s : null; } catch { return null; }
+}
+function resumeGame() {
+  const s = readSave(); if (!s) return;
+  seed = s.seed; log = s.log; clan = s.clan; g = s.g; boardSize = g.size; terrainOn = g.terrainOn; kanabo = g.kanabo || kanabo;
+  S.setSize(g.size); arena = null; queue = []; placing = null;
+  addLog('Partie reprise.');
+  beginTurn();
+}
+
+function newGame(sd?: number) {
+  seed = sd || (Date.now() % 100000) + 1;
+  g = S.newGame({ seed, terrain: terrainOn, size: boardSize });
+  g.kanabo = kanabo;
+  clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
+  $('modal').hidden = true; render();
+}
+
+// ---------- plateau ----------
+const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie (2 pts)', colline: 'Colline (2 pts)', riziere: 'Rizière' };
+const PATTERNS = `<defs>
+  <pattern id="tp-plaine" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 8 l1.5 -4 M7 6 l1 -3 M10 9 l1.4 -3" stroke="#00000030" stroke-width="1"/></pattern>
+  <pattern id="tp-bambou" width="7" height="12" patternUnits="userSpaceOnUse"><line x1="2" y1="0" x2="2" y2="12" stroke="#2e3722" stroke-width="1.4"/><line x1="5.5" y1="3" x2="5.5" y2="12" stroke="#3b462c" stroke-width="1"/></pattern>
+  <pattern id="tp-colline" width="16" height="14" patternUnits="userSpaceOnUse"><path d="M0 11 Q8 3 16 11" stroke="#5c4c30" fill="none" stroke-width="1.2"/></pattern>
+  <pattern id="tp-riziere" width="14" height="7" patternUnits="userSpaceOnUse"><line x1="0" y1="5" x2="14" y2="5" stroke="#d6dedb" stroke-opacity=".35" stroke-width="1"/><path d="M4 4 l-1 -3 M4 4 l1 -3" stroke="#3f4b34" stroke-width=".9"/></pattern>
+</defs>`;
+
+function drawBoard() {
+  const svg = $('board'); $('legend').hidden = false;
+  S.setSize(g.size || 5);
+  const R = S.radius();
+  const minX = -SZ * SQ * (R + 0.5) - 6, minY = -(SZ * 1.5 * R + SZ) - 6;
+  svg.setAttribute('viewBox', `${minX} ${minY} ${-minX * 2} ${-minY * 2}`);
+  let reach = new Map<string, S.Dest>();
+  if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) reach = S.reachable(g, u); }
+  let h = PATTERNS;
+  S.CELLS.forEach(c => {
+    const p = px(c), z = S.zoneOf(c.q, c.r), t = g.terrain[S.key(c.q, c.r)];
+    h += `<polygon class="hex ${z >= 0 ? 'zone' + z : ''}" data-q="${c.q}" data-r="${c.r}" points="${hexPts(p.x, p.y, SZ - 1.6)}" fill="var(--${t})"/>`;
+    h += `<polygon points="${hexPts(p.x, p.y, SZ - 3)}" fill="url(#tp-${t})" pointer-events="none"/>`;
+    if (g.phase === 'placement' && z === 0 && placing && placing.length && !S.unitsAt(g, c.q, c.r).length) h += `<circle class="reach" cx="${p.x}" cy="${p.y}" r="6"/>`;
+  });
+  reach.forEach(d => {
+    const p = px(d);
+    if (d.attack) h += `<circle class="atk" cx="${p.x}" cy="${p.y}" r="${SZ - 5}"/>`;
+    else h += `<circle class="reach" cx="${p.x}" cy="${p.y}" r="10"/><text class="cost" x="${p.x}" y="${p.y}">${d.cost}</text>`;
+  });
+  const groups: Record<string, Unit[]> = {};
+  g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
+  Object.values(groups).forEach(list => list.forEach((u, i) => {
+    const p = px(u), n = list.length, off = n > 1 ? (i - (n - 1) / 2) * 13 : 0, r = n > 1 ? 12 : 18;
+    const lv = S.level(u.xp);
+    h += `<g class="unit" data-id="${u.id}" style="transform:translate(${p.x + off}px,${p.y + (n > 1 ? off * 0.4 : 0)}px)">`
+      + `<circle class="hit" r="${r + 3}"/>`
+      + (sel === u.id ? `<circle class="sel" r="${r + 6}"/>` : '')
+      + token(u.type, u.owner, r, { guard: S.guarded(u) })
+      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'◆'.repeat(lv - 1)}</text>` : '')
+      + `</g>`;
+  }));
+  svg.innerHTML = h;
+  $('legend').innerHTML = (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
+    + `<span><i style="border:2px solid var(--p0line);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+}
+
+$('board').addEventListener('click', e => {
+  if (busy) return;
+  if (arena) { arenaClick(e); return; }
+  const tg = e.target as Element;
+  const ue = tg.closest<SVGElement>('.unit'), he = tg.closest<SVGElement>('.hex');
+  if (g.phase === 'placement') {
+    if (he && placing && placing.length) {
+      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, +he.dataset.q!, +he.dataset.r!); placing.shift(); } catch { /* case invalide : on ignore */ }
+      render();
+    }
+    return;
+  }
+  if (g.phase !== 'play') return;
+  const target = ue ? g.units.find(u => u.id === +ue.dataset.id!) : null;
+  const cell = target ? { q: target.q, r: target.r } : he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null;
+  if (!cell) return;
+  // déplacement si la case est atteignable par le pion sélectionné
+  if (sel && g.turn === 0) {
+    const u = g.units.find(x => x.id === sel);
+    const d = u && S.reachable(g, u).get(S.key(cell.q, cell.r));
+    if (u && d) {
+      S.move(g, u.id, cell.q, cell.r);
+      addLog(`${S.TYPES[u.type].name} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
+      if (d.attack || g.movesLeft === 0) sel = null;
+      render(); return;
+    }
+  }
+  sel = target ? target.id : null;
+  render();
+});
+
+function arenaClick(e: Event) {
+  if (!arena) return;
+  const A = arena.A; if (arena.done || A.winner) return;
+  const f = Arena.fighter(A, A.active); if (!f || f.owner !== 0) return;
+  const t = e.target as Element;
+  const fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
+  if (fe) {
+    const id = +fe.dataset.id!;
+    if (Arena.targets(A, f).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; render(); arenaTick(); return; }
+  }
+  if (!ce) return;
+  const x = +ce.dataset.x!, y = +ce.dataset.y!;
+  if (!A.moved && Arena.reach(A, f).has(x + ',' + y)) { arena.prev = { x: f.x, y: f.y }; Arena.doMove(A, x, y); render(); }
+}
+
+// ---------- panneau ----------
+function unitCard(u: Unit | null | undefined) {
+  if (!u) return `<div class="card"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
+  const known = u.owner === 0 || u.revealed;
+  const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
+  const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
+  return `<div class="card"><div class="row" style="border:0;padding:0">${sealHtml(u.type, u.owner, 40)}<div class="nm"><h3>${S.TYPES[u.type].name} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+    <div class="stats"><div><b>${st.hp}</b><span>PV</span></div><div><b>${st.att}</b><span>Att</span></div><div><b>${st.def}</b><span>Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>Dég</span></div><div><b>${known ? st.init : '?'}</b><span>Init</span></div></div>
+    <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
+}
+
+function resumeCard() {
+  const s = readSave(); if (!s) return '';
+  const d = new Date(s.date);
+  return `<div class="card resume"><h3>Partie en cours</h3><p class="muted" style="margin:0">Sauvegardée le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · tour ${Math.floor(s.g.turnCount / 2) + 1}.</p>
+    <div class="btns"><button class="primary" id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div></div>`;
+}
+
+function setupPanel() {
+  const pts = S.clanCost(clan.map(c => c.type));
+  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
+  const units = clan.map((c, i) => `<div class="urow">${sealHtml(c.type, 0)}<span class="uname">${S.TYPES[c.type].name}<br><span class="muted">${S.WEAPONS[c.weapon].name}</span></span>
+    <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${S.WEAPONS[k].glyph}</button>`).join('')}</span>
+    <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button></div>`).join('');
+  return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6</span></div>
+    <div class="btns" style="margin-top:8px">${adds}</div>
+    ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
+    ${clan.length ? '<p class="muted" style="margin:6px 0 0">短 sabre court · 刀 katana · 太 nodachi · 棒 kanabō · 弓 arc. L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}</div>
+    <div class="card"><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}
+    <div class="btns"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div></div>`;
+}
+
+function settings() {
+  return `<label class="tog">Plateau <select id="bsize" ${g && g.phase !== 'setup' ? 'disabled' : ''}><option value="5" ${boardSize === 5 ? 'selected' : ''}>5 cases de côté (61)</option><option value="4" ${boardSize === 4 ? 'selected' : ''}>4 cases de côté (37)</option></select></label>`
+    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>
+    <label class="tog">Kanabō <select id="kmode"><option value="A" ${kanabo === 'A' ? 'selected' : ''}>A : recul 2 cases, sans choc</option><option value="B" ${kanabo === 'B' ? 'selected' : ''}>B : recul 1 case, 1 PV si bloqué</option></select></label>`;
+}
+
+function placePanel() {
+  const next = placing && placing[0];
+  return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, en bas). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
+    ${next ? `<div class="row">${sealHtml(next.type, 0)}<span class="nm">À placer : <b>${S.TYPES[next.type].name}</b> (${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
+    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace">Recommencer</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
+}
+
+function playPanel() {
+  const mine = g.turn === 0;
+  const u = sel ? g.units.find(x => x.id === sel) : null;
+  const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
+  const can = mine && !busy && S.canEndTurn(g);
+  let hint = '';
+  if (mine && !busy && g.winner === null) hint = S.canEndTurn(g) ? (g.movesLeft ? 'Plus aucun déplacement possible : tu peux finir ton tour.' : 'Mouvements utilisés : finis ton tour pour lancer les combats.') : `Il te reste ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à jouer (obligatoire).`;
+  const head = g.winner !== null ? (g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite') : mine ? 'À toi de jouer' : 'L\'IA réfléchit…';
+  return `<div class="card"><div class="status"><span class="who p${g.winner === null ? g.turn : g.winner === 1 ? 1 : 0}">${head}</span>${g.winner === null ? `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>` : ''}</div>
+    <p class="muted" style="margin:6px 0 0">${hint} ${g.winner !== null ? 'Partie terminée au t' : 'T'}our ${Math.floor(g.turnCount / 2) + 1} · ${g.calm} tour${g.calm > 1 ? 's' : ''} sans combat (nulle à ${S.DRAW_TURNS}).</p>
+    <div class="btns">${g.winner === null ? `<button class="primary" id="endTurn" ${can ? '' : 'disabled'}>Fin du tour</button><button id="undo" ${mine && !busy && g.movesLeft < 3 ? '' : 'disabled'}>Recommencer le tour</button><button id="restart">Nouvelle partie</button>` : '<button class="primary" id="restart">Nouvelle partie</button>'}</div></div>
+    ${unitCard(u)}
+    <div class="card"><h3>Réglages</h3>${settings()}</div>
+    <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+}
+
+function render() {
+  if (arena) { drawArena(); $('panel').innerHTML = arenaPanel(); return; }
+  drawBoard();
+  $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
+}
+function addLog(s: string) { log.push(s); if (log.length > 60) log.shift(); }
+
+$('panel').addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); render(); }
+  else if (d.del) { clan.splice(+d.del, 1); render(); }
+  else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
+  else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
+  else if (b.id === 'resetPlace') { g.units = g.units.filter(u => u.owner !== 0); placing = clan.slice(); render(); }
+  else if (b.id === 'start') startGame();
+  else if (b.id === 'endTurn') finishTurn();
+  else if (b.id === 'undo' && turnStart) { g = S.clone(turnStart); sel = null; addLog('Tour recommencé.'); render(); }
+  else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
+  else if (b.id === 'resume') resumeGame();
+  else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
+  else if (arena && b.id === 'aPass') { Arena.pass(arena.A); arena.prev = null; arenaTick(); }
+  else if (arena && b.id === 'aUndo' && arena.prev) { Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
+  else if (arena && b.id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); }
+  else if (arena && b.id === 'aNext') endArena();
+});
+$('panel').addEventListener('change', e => {
+  const t = e.target as HTMLInputElement | HTMLSelectElement;
+  if (t.id === 'bsize') { boardSize = +t.value; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
+  if (t.id === 'cmode') combatMode = t.value as CombatMode;
+  if (t.id === 'kmode') { kanabo = t.value as KanaboMode; if (g) g.kanabo = kanabo; }
+  if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
+  saveSettings();
+});
+
+function startGame() {
+  const rand = S.rng(seed * 31 + 7);
+  S.autoPlace(g, 1, S.randomClan(rand), rand);
+  g.turn = rand() < 0.5 ? 0 : 1; g.phase = 'play';
+  addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
+  beginTurn();
+}
+function beginTurn() {
+  turnStart = S.clone(g); sel = null; saveGame(); render();
+  if (g.turn === 1 && g.winner === null) aiTurn();
+}
+function aiTurn() {
+  busy = true; render();
+  setTimeout(() => {
+    const plan = S.aiPlan(g);
+    let i = 0;
+    const step = () => {
+      if (i < plan.length) {
+        const p = plan[i++], u = g.units.find(x => x.id === p.id)!;
+        const d = S.move(g, p.id, p.q, p.r);
+        addLog(`IA : ${S.TYPES[u.type].name} avance de ${d.cost}` + (d.attack ? ' et attaque !' : '.'));
+        sel = p.id; render(); setTimeout(step, wait(550));
+      } else { busy = false; sel = null; finishTurn(); }
+    };
+    step();
+  }, wait(300));
+}
+
+function finishTurn() {
+  turnWho = g.turn; sel = null;
+  const pending = S.combatsPending(g);
+  reports = [];
+  if (!pending.length) { S.closeTurn(g, 0); return afterCombats(); }
+  if (combatMode === 'auto') {
+    pending.forEach(c => reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed)(c, g))));
+    return afterCombats();
+  }
+  queue = pending; nextArena();
+}
+function nextArena() {
+  const c = queue.shift();
+  if (!c) { arena = null; return afterCombats(); }
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo }), prev: null, done: false };
+  busy = false; render(); arenaTick();
+}
+function afterCombats() {
+  if (reports.length) S.closeTurn(g, reports.length);
+  reports.forEach(rp => addLog(`Combat (${S.TERRAINS[rp.terrain].name}, ${rp.attackers.length} contre ${rp.defenders.length}) : ${rp.attWin === (turnWho === 0) ? 'victoire' : 'défaite'} pour toi.`));
+  if (g.winner !== null) store.del(SAVE_KEY);
+  if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
+}
+function arenaTick() {
+  if (!arena) return;
+  const A = arena.A;
+  if (A.winner) { arena.done = true; busy = false; render(); return; }
+  const f = Arena.fighter(A, A.active)!;
+  if (f.owner === 0) { busy = false; render(); return; }
+  busy = true; render();
+  const acts = Arena.aiChoose(A);
+  const run = () => {
+    const a = acts.shift();
+    if (!a) return arenaTick();
+    Arena.apply(A, a);
+    if (A.winner) return arenaTick();
+    render();
+    setTimeout(run, wait(a.type === 'move' ? 450 : 650));
+  };
+  setTimeout(run, wait(350));
+}
+function endArena() {
+  if (!arena) return;
+  reports.push(S.applyCombat(g, arena.c, Arena.result(arena.A)));
+  nextArena();
+}
+
+// ---------- arène : affichage ----------
+const CS = 50;
+function drawArena() {
+  const view = arena!, A = view.A, svg = $('board'), N = Arena.N;
+  svg.setAttribute('viewBox', `-4 -4 ${N * CS + 8} ${N * CS + 8}`);
+  $('legend').hidden = true;
+  const f = A.winner ? null : Arena.fighter(A, A.active);
+  const mine = !!f && f.owner === 0 && !busy;
+  const reach = mine && !A.moved ? Arena.reach(A, f!) : new Map();
+  const tg = mine ? Arena.targets(A, f!) : [];
+  let h = PATTERNS;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = x + ',' + y, ob = A.obs.has(k);
+    h += `<rect class="acell" data-x="${x}" data-y="${y}" x="${x * CS}" y="${y * CS}" width="${CS - 2}" height="${CS - 2}" rx="3" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
+    h += `<rect x="${x * CS + 2}" y="${y * CS + 2}" width="${CS - 6}" height="${CS - 6}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;
+    if (ob) h += A.terrain === 'bambou'
+      ? `<g pointer-events="none"><rect x="${x * CS + 3}" y="${y * CS + 3}" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#26321c"/>${[10, 20, 31].map((dx, i) => `<line x1="${x * CS + dx}" y1="${y * CS + 42}" x2="${x * CS + dx + 2}" y2="${y * CS + 6 + i * 3}" stroke="#7d8f5f" stroke-width="2.4"/>`).join('')}</g>`
+      : `<g pointer-events="none"><ellipse cx="${x * CS + CS / 2 - 1}" cy="${y * CS + CS / 2 + 6}" rx="${CS * 0.38}" ry="${CS * 0.22}" fill="#00000040"/><path d="M${x * CS + 9} ${y * CS + 36} L${x * CS + 16} ${y * CS + 14} L${x * CS + 28} ${y * CS + 9} L${x * CS + 40} ${y * CS + 22} L${x * CS + 41} ${y * CS + 36} Z" fill="#6e675d" stroke="#1c1916"/><path d="M${x * CS + 16} ${y * CS + 14} L${x * CS + 24} ${y * CS + 22} L${x * CS + 28} ${y * CS + 9}" fill="none" stroke="#8e867a"/></g>`;
+  }
+  reach.forEach((c: Arena.Pos) => { h += `<circle class="reach" cx="${c.x * CS + CS / 2 - 1}" cy="${c.y * CS + CS / 2 - 1}" r="8"/>`; });
+  A.fighters.filter(o => o.hp > 0).forEach(o => {
+    const cx = o.x * CS + CS / 2 - 1, cy = o.y * CS + CS / 2 - 3, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
+    h += `<g class="afig" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
+      + (f && o.id === f.id ? `<circle class="act" cx="${cx}" cy="${cy}" r="21"/>` : '')
+      + `<g transform="translate(${cx} ${cy})" pointer-events="none">${token(o.type, o.owner, 16)}</g>`
+      + `<g pointer-events="none"><circle cx="${cx - 15}" cy="${cy - 14}" r="8" fill="#E3D7BC" stroke="#1c1916"/><text x="${cx - 15}" y="${cy - 14}" style="font:700 10px 'Shippori Mincho',serif;fill:#2A2623;text-anchor:middle;dominant-baseline:central">${S.WEAPONS[o.weapon].glyph}</text>`
+      + `<rect x="${cx - 17}" y="${cy + 20}" width="34" height="5" fill="#00000066"/><rect x="${cx - 17}" y="${cy + 20}" width="${(34 * Math.max(0, o.hp) / o.max).toFixed(1)}" height="5" fill="${o.owner === 0 ? '#c0644f' : '#7b93bf'}"/></g>`
+      + (t ? `<circle class="atk" cx="${cx}" cy="${cy}" r="23"/><g pointer-events="none"><rect x="${lx - 16}" y="${cy - 8}" width="32" height="16" rx="2" fill="var(--alerte)" stroke="#fff"/><text x="${lx}" y="${cy}" style="font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central">−${t.dmg}${t.kill ? '†' : ''}</text></g>` : '')
+      + `</g>`;
+  });
+  svg.innerHTML = h;
+}
+function figLine(o: Arena.Fighter) { return `${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
+function arenaPanel() {
+  const view = arena!, A = view.A, c = view.c;
+  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'boue : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
+  let body: string;
+  if (view.done || A.winner) {
+    const youWin = (A.winner === 'att') === (turnWho === 0);
+    body = `<p class="res ${youWin ? 'win' : 'lose'}" style="font-size:20px">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</p><div class="btns"><button class="primary" id="aNext">Continuer</button></div></div>`;
+  } else {
+    const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy;
+    const tg = mine ? Arena.targets(A, f) : [];
+    body = `<div class="status" style="margin-top:8px"><span class="who p${f.owner}">${f.owner === 0 ? 'À toi' : 'L\'IA joue'}</span><span class="muted">${esc(figLine(f))}</span></div>
+      <div class="stats"><div><b>${f.hp}/${f.max}</b><span>PV</span></div><div><b>${f.s.att}</b><span>Att</span></div><div><b>${f.s.def}</b><span>Déf</span></div><div><b>${f.move}</b><span>Mvt</span></div><div><b>${f.s.init}</b><span>Init</span></div></div>
+      ${mine ? `<p class="muted" style="margin:0">${A.moved ? '' : 'Touche une case dorée pour te déplacer (en ligne droite). '}${tg.length ? 'Touche un ennemi cerclé de rouge pour l\'attaquer : le chiffre donne les dégâts exacts († = il tombe).' : 'Aucun ennemi à portée.'}</p>` : ''}
+      <div class="btns"><button id="aPass" ${mine ? '' : 'disabled'}>${A.moved || !tg.length ? 'Terminer l\'action' : 'Passer'}</button><button id="aUndo" ${mine && A.moved && view.prev ? '' : 'disabled'}>Annuler le déplacement</button><button id="aAuto" ${busy ? 'disabled' : ''}>Résolution automatique</button></div></div>`;
+  }
+  const roster = A.fighters.map(o => `<div class="row">${sealHtml(o.type, o.owner, 34, o.hp <= 0)}<span class="nm">${esc(figLine(o))}<span class="hp"><i style="width:${Math.max(0, o.hp) / o.max * 100}%"></i></span></span><span class="muted">${o.hp > 0 ? o.hp + '/' + o.max + ' PV' : 'tombé'}</span></div>`).join('');
+  return head + body + `<div class="card"><h3>Combattants</h3>${roster}<p class="muted" style="margin:6px 0 0">Armes : 短 sabre court · 刀 katana · 太 nodachi · 棒 kanabō · 弓 arc</p></div>
+    <div class="card"><h3>Déroulé</h3><ol id="log" reversed>${A.log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+}
+
+// ---------- fenêtres : comptes rendus et tutoriel ----------
+function sideList(list: Unit[]) { return list.map(u => `${S.TYPES[u.type].name} (${S.WEAPONS[u.weapon].name}${u.owner === 1 ? ', IA' : ''})`).join(', '); }
+function showReports(list: CombatReport[], who: Player) {
+  let h = list.length ? `<h2>${list.length > 1 ? list.length + ' combats' : 'Combat'}</h2>` : '';
+  list.forEach(rp => {
+    const youWin = rp.attWin === (who === 0);
+    h += `<div class="fight"><h3>${S.TERRAINS[rp.terrain].name} · ${rp.attackers.length} contre ${rp.defenders.length}</h3>
+      <p class="muted" style="margin:2px 0">Attaque : ${esc(sideList(rp.attackers))}<br>Défense : ${esc(sideList(rp.defenders))}</p>
+      <ol>${rp.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol><p class="res ${youWin ? 'win' : 'lose'}">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</p></div>`;
+  });
+  if (g.winner !== null) {
+    const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
+    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p></div>
+      <div class="btns"><button class="primary" id="again">Nouvelle partie</button><button id="look">Voir le plateau</button></div>`;
+  } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
+  $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
+}
+
+const TUTO = [
+  { t: 'Bienvenue dans Shobu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
+      <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge bengara.</span></div>
+      <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu aigo.</span></div>` },
+  { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion :</p>
+      <ul><li>短 sabre court : rapide, fort dans les bambous</li><li>刀 katana : équilibré</li><li>太 nodachi : lent, touche deux ennemis</li><li>棒 kanabō : ignore l'armure et repousse</li><li>弓 arc : tire avant le contact</li></ul>
+      <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
+  { t: '2. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
+      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (anneau clair). Il le perd pour toujours dès qu'il en sort.</p>` },
+  { t: '3. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
+      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>` },
+  { t: '4. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
+      <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
+      <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
+];
+function showTuto(step = 0) {
+  tutoStep = step;
+  const s = TUTO[step], last = step === TUTO.length - 1;
+  $('modalBody').className = 'card tuto';
+  $('modalBody').innerHTML = `<div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}
+    <div class="dotsnav">${TUTO.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="btns" style="justify-content:space-between"><button id="tPrev" ${step ? '' : 'disabled'}>Précédent</button><span style="display:flex;gap:8px"><button id="tSkip">Passer</button><button class="primary" id="${last ? 'tDone' : 'tNext'}">${last ? 'Jouer' : 'Suivant'}</button></span></div>`;
+  $('modal').hidden = false;
+}
+$('help').addEventListener('click', () => showTuto(0));
+$('modal').addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
+  if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
+  if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
+  if (b.id === 'tDone' || b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; return; }
+  $('modal').hidden = true;
+  if (b.id === 'cont') beginTurn(); else if (b.id === 'again') { store.del(SAVE_KEY); newGame(); } else render();
+});
+
+// ---------- application installable ----------
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
+}
+
+window.shobuDebug = { get game() { return g; }, get arena() { return arena; }, newGame, S, Arena, kamon, TEAM };
+loadSettings();
+const qs = new URLSearchParams(location.search);
+newGame(+(qs.get('seed') || 0) || undefined);
+if (!store.get(TUTO_KEY) && !qs.has('notuto')) showTuto(0);
