@@ -19,13 +19,22 @@ export function kamon(t: Player, x: number, y: number, r: number, col: string): 
 export const CLAN_NAME = ['Clan Hishi', 'Clan Mitsuboshi'];
 export const TEAM = ['#8F4536', '#3E4D62'];
 
+/** Bouclier droit (bonus de défense), dessiné dans une boîte de 24×24. Même dessin dans la légende, en 2D et en 3D. */
+export const SHIELD = 'M4.5 3 H19.5 V13.5 L12 21 L4.5 13.5 Z';
+export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e';
+export function shield(x: number, y: number, size: number): string {
+  const k = size / 24;
+  return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})"><path d="${SHIELD}" fill="${SHIELD_FILL}" stroke="${SHIELD_LINE}" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5 V16.5" stroke="${SHIELD_LINE}" stroke-width="1.6" opacity=".55"/></g>`;
+}
+export const shieldIcon = (px = 16) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:5px">${shield(12, 12, 24)}</svg>`;
+
 /** Pion rond : couleur du clan et pictogramme de classe. */
 export function token(type: UnitType, owner: Player, r: number, opts: { guard?: boolean; dim?: boolean } = {}): string {
   const s = (r * 0.95) / 12; // pictogramme entièrement dans le rond
-  const ring = opts.guard ? `<circle r="${r + 2.6}" fill="none" stroke="#E3D7BC" stroke-width="2"/>` : '';
-  return `${ring}<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
+  return `<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
     + `<circle r="${r - 2.2}" fill="none" stroke="#ffffff30" stroke-width="1"/>`
-    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`;
+    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`
+    + (opts.guard ? shield(r * 0.78, r * 0.72, Math.max(9, r * 0.8)) : '');
 }
 
 /** Petit pion en HTML (listes, fiches). */

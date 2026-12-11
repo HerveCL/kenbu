@@ -4,7 +4,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, TEAM, CLAN_NAME } from './ui/pictos';
+import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import type { Board3D, BoardView } from './ui/board3d';
 
@@ -95,7 +95,7 @@ function ensure3d() {
 }
 function legendHtml() {
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
-    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Bonus de défense</span>`;
 }
 function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
@@ -446,7 +446,7 @@ const TUTO = [
       <ul><li>短 sabre court : rapide, fort dans les bambous</li><li>刀 katana : équilibré</li><li>太 nodachi : lent, touche deux ennemis</li><li>棒 kanabō : ignore l'armure et repousse</li><li>弓 arc : tire avant le contact</li></ul>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
   { t: '2. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
-      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (anneau clair). Il le perd pour toujours dès qu'il en sort.</p>` },
+      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
   { t: '3. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
       <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>` },
   { t: '4. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>

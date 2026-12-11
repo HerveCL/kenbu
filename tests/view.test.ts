@@ -93,3 +93,11 @@ test('pions : même hauteur pour tous, rang lisible aux lignes (roi 3, cavalier 
     for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 0.065, 'lignes collées');
   }
 });
+
+test('bonus de défense : un petit bouclier sur le pion (2D) et dans la légende, plus d\'anneau vide', async () => {
+  const { token, shieldIcon, SHIELD } = await import('../src/ui/pictos');
+  assert.ok(token('roi', 0, 18, { guard: true }).includes(SHIELD));
+  assert.ok(!token('roi', 0, 18).includes(SHIELD));
+  assert.ok(!/stroke="#E3D7BC"/.test(token('roi', 0, 18, { guard: true })), 'ancien anneau encore là');
+  assert.ok(shieldIcon().includes(SHIELD));
+});

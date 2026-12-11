@@ -16,8 +16,8 @@ export function toAxial(x: number, z: number): Hex {
 }
 
 /** Hauteur du sol où se posent les pions : colline surélevée, marais creusé (pions dans l'eau). */
-export const TOP: Record<TerrainKey, number> = { plaine: 0.22, bambou: 0.24, colline: 0.68, riziere: 0.1 };
-export const WATER_Y = 0.17;
+export const TOP: Record<TerrainKey, number> = { plaine: 0.22, bambou: 0.24, colline: 0.68, riziere: 0.08 };
+export const WATER_Y = 0.13;
 /** Hauteur des marques (cases atteignables, cibles) : jamais sous l'eau. */
 export const markY = (t: TerrainKey) => Math.max(TOP[t], WATER_Y) + 0.012;
 

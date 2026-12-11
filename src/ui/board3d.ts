@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
-import { token } from './pictos';
+import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
@@ -164,9 +164,9 @@ export class Board3D {
         add(prism(0.86, 0.2, 0.3), col.clone().multiplyScalar(1.06));
         add(prism(0.72, 0.18, 0.5), col.clone().multiplyScalar(1.12));
       } else if (t === 'riziere') {
-        add(prism(0.97, 0.08, 0));
-        add(prism(0.97, 0.24, 0, 0.8), new THREE.Color(0x7a6a4c).multiplyScalar(0.95 + hash(c.q, c.r, 3) * 0.1));
-        const w = new THREE.ShapeGeometry(hexShape(0.82)); w.rotateX(-Math.PI / 2); w.translate(x, WATER_Y, z); water.push(w);
+        // marais : case plus basse que la plaine, couverte d'eau jusqu'au bord (pas de muret, demande d'Hervé)
+        add(prism(0.97, WATER_Y - 0.01, 0));
+        const w = new THREE.ShapeGeometry(hexShape(0.94)); w.rotateX(-Math.PI / 2); w.translate(x, WATER_Y, z); water.push(w);
       } else {
         add(prism(0.97, TOP[t], 0));
         // bambouseraie schématique (choix d'Hervé) : quelques tiges couchées en relief léger, pas de volume qui cache les pions
@@ -277,10 +277,14 @@ export class Board3D {
     m3.position.y = H + 0.003;
     m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     g.add(m1, m2, m3);
-    if (p.guard) {
-      const ring = new THREE.Mesh(this.got('guard', () => new THREE.TorusGeometry(0.36 * PAWN_W, 0.026, 6, 32).rotateX(Math.PI / 2).translate(0, 0.025, 0)),
-        this.got('guardm', () => new THREE.MeshStandardMaterial({ color: 0xe3d7bc, emissive: 0x3a3428, roughness: 0.5 })));
-      g.add(ring);
+    if (p.guard) { // bonus de défense : petit bouclier droit devant le pion, toujours face au joueur (même dessin que la légende)
+      const sh = new THREE.Sprite(this.got('shieldm', () => new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => {
+        c.scale(64 / 24, 64 / 24); const path = new Path2D(SHIELD);
+        c.fillStyle = SHIELD_FILL; c.fill(path); c.strokeStyle = SHIELD_LINE; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke(path);
+        c.globalAlpha = 0.55; c.lineWidth = 1.6; c.beginPath(); c.moveTo(12, 6.5); c.lineTo(12, 16.5); c.stroke();
+      }), transparent: true })));
+      sh.position.set(0.38 * PAWN_W, 0.34, 0.3 * PAWN_W); sh.scale.setScalar(0.5);
+      g.add(sh);
     }
     for (let i = 0; i < p.level - 1; i++) {
       const b = new THREE.Mesh(this.got('bead', () => new THREE.SphereGeometry(0.045, 10, 8)), this.got('beadm', () => new THREE.MeshStandardMaterial({ color: 0xf1e8d4, roughness: 0.4 })));
