@@ -110,7 +110,7 @@ export class Board3D {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setClearColor(BG);
@@ -118,12 +118,12 @@ export class Board3D {
     this.scene.fog = new THREE.Fog(BG, 20, 45);
 
     // lumière rasante chaude venue du fond à gauche : ombres longues vers le joueur
-    this.sun = new THREE.DirectionalLight(0xffcf98, 3.1);
+    this.sun = new THREE.DirectionalLight(0xffe9d2, 3.2); // fin d'après-midi plutôt que coucher de soleil : moins jaune
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
-    this.scene.add(new THREE.HemisphereLight(0x9aa0b0, 0x3a2c1e, 1.25));
+    this.scene.add(new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7));
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
 
@@ -168,7 +168,7 @@ export class Board3D {
           add(b, new THREE.Color(0x3f4a2c));
         }
       }
-      if (z0 >= 0) { const ring = new THREE.RingGeometry(0.66, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.018, z); lines[z0].push(ring); } // anneau au-dessus du voile doré des cases atteignables
+      if (z0 >= 0) { const ring = new THREE.RingGeometry(0.79, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.018, z); lines[z0].push(ring); } // anneau au-dessus du voile doré des cases atteignables
       const p = new THREE.Mesh(proxyGeo); p.position.set(x, 0, z); p.scale.y = Math.max(TOP[t], WATER_Y); p.updateMatrixWorld(); p.userData = { q: c.q, r: c.r };
       this.proxies.push(p);
     });
@@ -203,7 +203,7 @@ export class Board3D {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300;
     const cam = this.camera; cam.aspect = w / h;
     // on cadre les cases (et un peu de socle), pas tout le socle : sur téléphone chaque case gagne en taille
-    const R = this.radius, rb = R + 0.75;
+    const R = this.radius, rb = R + 0.6;
     const pts: THREE.Vector3[] = [];
     for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
@@ -241,14 +241,14 @@ export class Board3D {
   private pawnObj(p: PawnView) {
     const H = PAWN_H[p.type];
     const body = this.got('body' + p.type, () => {
-      const prof = [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.212, 0.78], [0.255, 0.9], [0.268, 0.955], [0.255, 1], [0, 1]]
+      const prof = [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.215, 0.76], [0.285, 0.88], [0.305, 0.95], [0.295, 1], [0, 1]]
         .map(([r, y]) => new THREE.Vector2(r * PAWN_W, y < 0.12 ? y * 0.75 : y * H));
       return new THREE.LatheGeometry(prof, 22);
     });
     const woodMat = this.got('wood', () => new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.62, color: 0xe8d2b2 }));
     const band = this.got('band' + p.type, () => new THREE.CylinderGeometry(0.206 * PAWN_W, 0.216 * PAWN_W, 0.2 * H, 22, 1, true).translate(0, 0.44 * H, 0));
     const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: TEAM[p.owner], roughness: 0.32, metalness: 0.05 }));
-    const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.245 * PAWN_W, 28).rotateX(-Math.PI / 2));
+    const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2));
     const capMat = this.got('capm' + p.type + p.owner, () => {
       const tex = canvasTex(128, 128, c => { c.fillStyle = TEAM[p.owner]; c.beginPath(); c.arc(64, 64, 64, 0, 7); c.fill(); });
       const img = new Image();
