@@ -71,7 +71,7 @@ function newGame(sd?: number) {
 }
 
 // ---------- plateau ----------
-const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie (2 pts)', colline: 'Colline (2 pts)', riziere: 'Marais' };
+const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie', colline: 'Colline', riziere: 'Marais' };
 const PATTERNS = `<defs>
   <pattern id="tp-plaine" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 8 l1.5 -4 M7 6 l1 -3 M10 9 l1.4 -3" stroke="#00000030" stroke-width="1"/></pattern>
   <pattern id="tp-bambou" width="7" height="12" patternUnits="userSpaceOnUse"><line x1="2" y1="0" x2="2" y2="12" stroke="#2e3722" stroke-width="1.4"/><line x1="5.5" y1="3" x2="5.5" y2="12" stroke="#3b462c" stroke-width="1"/></pattern>
