@@ -1,4 +1,4 @@
-/* Shobu 勝負 – version 0.1 (MVP à pictogrammes). Interface SVG, sans framework. */
+/* Kenbu 剣舞 – version 0.1 (MVP à pictogrammes). Interface SVG, sans framework. */
 import './style.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
@@ -7,7 +7,7 @@ import type { ArenaState } from './engine/arena';
 import { token, sealHtml, kamon, TEAM, CLAN_NAME } from './ui/pictos';
 
 declare global {
-  interface Window { shobuFast?: boolean; shobuDebug?: unknown }
+  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown }
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -15,8 +15,8 @@ const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
-const wait = (ms: number) => (window.shobuFast ? 0 : ms);
-const SAVE_KEY = 'shobu.save.v1', TUTO_KEY = 'shobu.tuto.v1';
+const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
+const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
 
 type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
@@ -32,9 +32,9 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('shobu.settings.v1', JSON.stringify({ terrainOn, boardSize, kanabo, combatMode })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, boardSize, kanabo, combatMode })); }
 function loadSettings() {
-  try { const s = JSON.parse(store.get('shobu.settings.v1') || 'null'); if (s) ({ terrainOn, boardSize, kanabo, combatMode } = s); } catch { /* réglages par défaut */ }
+  try { const s = JSON.parse(store.get('kenbu.settings.v1') || 'null'); if (s) ({ terrainOn, boardSize, kanabo, combatMode } = s); } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -398,7 +398,7 @@ function showReports(list: CombatReport[], who: Player) {
 }
 
 const TUTO = [
-  { t: 'Bienvenue dans Shobu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
+  { t: 'Bienvenue dans Kenbu', b: () => `<p><i>Kenbu (剣舞) : la danse du sabre.</i></p><p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge bengara.</span></div>
       <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu aigo.</span></div>` },
   { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion :</p>
@@ -436,7 +436,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.shobuDebug = { get game() { return g; }, get arena() { return arena; }, newGame, S, Arena, kamon, TEAM };
+window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, newGame, S, Arena, kamon, TEAM };
+// Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
+for (const k of ['save', 'settings', 'tuto']) {
+  const old = store.get('shobu.' + k + '.v1');
+  if (old !== null && store.get('kenbu.' + k + '.v1') === null) store.set('kenbu.' + k + '.v1', old);
+  store.del('shobu.' + k + '.v1');
+}
 loadSettings();
 const qs = new URLSearchParams(location.search);
 newGame(+(qs.get('seed') || 0) || undefined);

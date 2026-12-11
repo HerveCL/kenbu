@@ -1,9 +1,9 @@
 {
-  "name": "shobu",
+  "name": "kenbu",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Shobu 勝負 – jeu tactique au tour par tour, Japon de l'époque Sengoku",
+  "description": "Kenbu 剣舞 – jeu tactique au tour par tour, Japon de l'époque Sengoku",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

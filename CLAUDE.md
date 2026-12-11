@@ -1,4 +1,4 @@
-# Shobu 勝負 – consignes du dépôt
+# Kenbu 剣舞 (La Guerre des clans) – consignes du dépôt
 
 Jeu tactique au tour par tour (1 contre 1, Japon Sengoku) pour navigateur, PC et téléphone.
 Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et livre. Réponses en français, simples, sans jargon.
@@ -28,5 +28,5 @@ Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 - Kanabō : réglage A (recul 2, sans choc) ou B (recul 1, 1 PV si bloqué).
 
 ## Direction artistique
-Fond sombre (laque, bois brûlé), palette minérale, accents vifs réservés à l'information. Titre « Shobu 勝負 » avec le kanji en rouge #c3362b.
+Fond sombre (laque, bois brûlé), palette minérale, accents vifs réservés à l'information. Titre « Kenbu 剣舞 » avec le kanji en rouge #c3362b ; sous-titre « La Guerre des clans » (onglet, application installée, stores).
 Bengara #8F4536 pour le joueur, aigo #3E4D62 pour l'adversaire. Barres et sceaux droits (pas d'inclinaison).

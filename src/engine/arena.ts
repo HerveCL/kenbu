@@ -1,4 +1,4 @@
-/* Shobu – arène de combat tactique 7×7 (sans affichage). */
+/* Kenbu – arène de combat tactique 7×7 (sans affichage). */
 import { rng, stats, zoneOf, guarded, WEAPONS, TYPES } from './board';
 import type { Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 

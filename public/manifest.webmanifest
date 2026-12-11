@@ -1,6 +1,6 @@
 {
-  "name": "Shobu 勝負",
-  "short_name": "Shobu",
+  "name": "Kenbu – La Guerre des clans",
+  "short_name": "Kenbu",
   "description": "Jeu tactique au tour par tour, Japon de l'époque Sengoku.",
   "lang": "fr",
   "start_url": "./index.html?notuto",

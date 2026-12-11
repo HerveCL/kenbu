@@ -1,4 +1,4 @@
-/* Shobu – moteur de règles du plateau (sans affichage). Partagé par le jeu, les tests et l'IA. */
+/* Kenbu – moteur de règles du plateau (sans affichage). Partagé par le jeu, les tests et l'IA. */
 
 export type Player = 0 | 1;
 export type UnitType = 'roi' | 'cavalier' | 'soldat';
