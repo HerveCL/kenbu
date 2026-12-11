@@ -1,0 +1,23 @@
+{
+  "name": "shobu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shobu 勝負 – jeu tactique au tour par tour, Japon de l'époque Sengoku",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "node e2e/play.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run e2e"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

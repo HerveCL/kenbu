@@ -1,0 +1,226 @@
+/* Shobu – arène de combat tactique 7×7 (sans affichage). */
+import { rng, stats, zoneOf, guarded, WEAPONS, TYPES } from './board';
+import type { Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
+
+export const N = 7;
+const MAX_ROUNDS = 25;
+export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
+export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 0, nodachi: -1, kanabo: 0, yumi: 0 };
+const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
+const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const SLOTS = [[3], [2, 4], [1, 3, 5], [0, 2, 4, 6]];
+
+export interface Pos { x: number; y: number }
+export interface Fighter extends Pos {
+  id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats;
+  hp: number; max: number; move: number; bow: boolean; cleave: boolean; pierce: boolean; push: boolean; kills: number;
+}
+export interface ArenaState {
+  terrain: TerrainKey; obs: Set<string>; fighters: Fighter[]; round: number; order: number[]; idx: number;
+  active: number | null; moved: boolean; log: string[]; winner: 'att' | 'def' | null; kanabo: KanaboMode;
+}
+export interface Target { id: number; dmg: number; kill: boolean; melee: boolean }
+export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'pass' };
+
+export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N;
+const ck = (x: number, y: number) => x + ',' + y;
+
+function connected(obs: Set<string>) {
+  const seen = new Set<string>(), q: [number, number][] = [];
+  for (let x = 0; x < N; x++) if (!obs.has(ck(x, 0))) { seen.add(ck(x, 0)); q.push([x, 0]); }
+  while (q.length) {
+    const [x, y] = q.shift()!;
+    if (y === N - 1) return true;
+    ORTHO.forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy, k = ck(nx, ny); if (inside(nx, ny) && !obs.has(k) && !seen.has(k)) { seen.add(k); q.push([nx, ny]); } });
+  }
+  return false;
+}
+
+export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } = {}): ArenaState {
+  const rand = rng(((opts.seed || 1) * 977 + (c.q + 10) * 31 + (c.r + 10) * 7) >>> 0);
+  const terrain = c.terrain || 'plaine';
+  const defGuarded = c.def.some(u => guarded(u));
+  let obs = new Set<string>();
+  for (let tries = 0; tries < 50; tries++) {
+    obs = new Set();
+    const [lo, hi] = OBST[terrain];
+    const n = lo + Math.floor(rand() * (hi - lo + 1));
+    while (obs.size < n) obs.add(ck(Math.floor(rand() * N), 1 + Math.floor(rand() * (N - 2))));
+    if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * N), 1); if (!obs.has(cell)) { obs.add(cell); k++; } } }
+    if (connected(obs)) break;
+  }
+  const mk = (u: Unit, side: 'att' | 'def', i: number, n: number): Fighter => {
+    const st = stats(u, terrain);
+    if (side === 'def') { if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) st.def += 1; if (terrain === 'colline') st.def += 1; }
+    const mv = MOVE[u.type] + WMOVE[u.weapon] - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
+    const W = WEAPONS[u.weapon];
+    return { id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
+      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? 0 : N - 1 };
+  };
+  const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
+  const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'A' };
+  nextActive(A);
+  return A;
+}
+
+export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => f.hp > 0 && (!side || f.side === side));
+export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
+export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
+const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
+export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : A.terrain === 'colline' ? 5 : 4);
+
+function checkEnd(A: ArenaState) {
+  if (!alive(A, 'att').length) A.winner = 'def';
+  else if (!alive(A, 'def').length) A.winner = 'att';
+  return A.winner;
+}
+function nextActive(A: ArenaState) {
+  if (checkEnd(A)) { A.active = null; return; }
+  for (;;) {
+    A.idx++;
+    if (A.idx >= A.order.length) {
+      A.round++;
+      if (A.round > MAX_ROUNDS) { // combat qui s'éternise : les attaquants épuisés sont vaincus
+        alive(A, 'att').forEach(f => { f.hp = 0; });
+        A.log.push('Les attaquants s\'épuisent et sont vaincus.');
+        checkEnd(A); A.active = null; return;
+      }
+      A.order = alive(A).sort((a, b) => (b.s.init - a.s.init) || ((a.side === 'def' ? 0 : 1) - (b.side === 'def' ? 0 : 1)) || (a.id - b.id)).map(f => f.id);
+      A.idx = 0;
+    }
+    const f = fighter(A, A.order[A.idx]);
+    if (f && f.hp > 0) { A.active = f.id; A.moved = false; return; }
+  }
+}
+
+/** Cases atteignables par déplacement orthogonal (on traverse ses alliés, pas les ennemis ni les obstacles). */
+export function reach(A: ArenaState, f: Fighter): Map<string, Pos & { d: number }> {
+  const out = new Map<string, Pos & { d: number }>(), best = new Map<string, number>([[ck(f.x, f.y), 0]]), q: [number, number, number][] = [[f.x, f.y, 0]];
+  while (q.length) {
+    const [x, y, d] = q.shift()!;
+    if (d === f.move) continue;
+    ORTHO.forEach(([dx, dy]) => {
+      const nx = x + dx, ny = y + dy, k = ck(nx, ny);
+      if (!inside(nx, ny) || A.obs.has(k) || best.has(k)) return;
+      const o = occupant(A, nx, ny);
+      if (o && o.side !== f.side) return;
+      best.set(k, d + 1); q.push([nx, ny, d + 1]);
+      if (!o) out.set(k, { x: nx, y: ny, d: d + 1 });
+    });
+  }
+  return out;
+}
+
+export function los(A: ArenaState, a: Pos, b: Pos) {
+  const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 4;
+  for (let i = 1; i < n; i++) {
+    const x = Math.round(a.x + (b.x - a.x) * i / n), y = Math.round(a.y + (b.y - a.y) * i / n);
+    if ((x !== a.x || y !== a.y) && (x !== b.x || y !== b.y) && A.obs.has(ck(x, y))) return false;
+  }
+  return true;
+}
+const dmgOf = (a: Fighter, t: Fighter, melee: boolean) => Math.max(1, ((a.bow && melee) ? 1 : a.s.dmg) + a.s.att - (a.pierce ? 0 : t.s.def));
+
+/** Cibles possibles depuis la position pos (par défaut la position actuelle). */
+export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
+  const out: Target[] = [];
+  alive(A).filter(t => t.side !== f.side).forEach(t => {
+    const d = cheb(pos, t);
+    let melee: boolean;
+    if (d === 1) melee = true;
+    else if (f.bow && d >= 2 && d <= bowRange(A) && los(A, pos, t)) melee = false;
+    else return;
+    const dmg = dmgOf(f, t, melee);
+    out.push({ id: t.id, dmg, kill: dmg >= t.hp, melee });
+  });
+  return out;
+}
+
+const name = (f: Fighter) => (f.side === 'att' ? 'l\'attaquant ' : 'le défenseur ') + TYPES[f.type].name.toLowerCase();
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const hpTxt = (t: Fighter) => (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
+
+export function doMove(A: ArenaState, x: number, y: number) {
+  const f = fighter(A, A.active);
+  if (!f || A.moved) throw new Error('Déplacement impossible');
+  if (!reach(A, f).has(ck(x, y))) throw new Error('Case inaccessible');
+  f.x = x; f.y = y; A.moved = true;
+}
+export function undoMove(A: ArenaState, x: number, y: number) { const f = fighter(A, A.active)!; f.x = x; f.y = y; A.moved = false; }
+
+export function doAttack(A: ArenaState, id: number) {
+  const f = fighter(A, A.active)!, t = fighter(A, id)!;
+  const tg = targets(A, f).find(x => x.id === id);
+  if (!tg) throw new Error('Cible hors de portée');
+  const hits = [t];
+  if (f.cleave && tg.melee) {
+    const second = alive(A).filter(o => o.side !== f.side && o.id !== t.id && cheb(f, o) === 1).sort((a, b) => a.hp - b.hp)[0];
+    if (second) hits.push(second);
+  }
+  const parts = hits.map(h => { const d = dmgOf(f, h, tg.melee); h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
+  const verb = !tg.melee ? ' tire à l\'arc sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
+  A.log.push(cap(name(f)) + verb + parts.join(' et ') + '.');
+  if (f.push && t.hp > 0) push(A, f, t);
+  nextActive(A);
+}
+function push(A: ArenaState, f: Fighter, t: Fighter) {
+  const dx = Math.sign(t.x - f.x), dy = Math.sign(t.y - f.y);
+  const dist = A.kanabo === 'A' ? 2 : 1;
+  let moved = 0;
+  for (let i = 0; i < dist; i++) {
+    if (blocked(A, t.x + dx, t.y + dy)) break;
+    t.x += dx; t.y += dy; moved++;
+  }
+  if (moved) A.log.push(cap(name(t)) + ' est repoussé de ' + moved + ' case' + (moved > 1 ? 's' : '') + '.');
+  if (moved < dist && A.kanabo === 'B') {
+    t.hp -= 1; if (t.hp <= 0) f.kills++;
+    A.log.push(cap(name(t)) + ' heurte un obstacle : 1 dégât' + hpTxt(t) + '.');
+  } else if (moved < dist) A.log.push(cap(name(t)) + ' est bloqué et ne recule pas plus.');
+}
+export function pass(A: ArenaState) { nextActive(A); }
+
+// ---------- IA de l'arène ----------
+export function aiChoose(A: ArenaState): Action[] {
+  const f = fighter(A, A.active);
+  if (!f) return [];
+  const foes = alive(A).filter(o => o.side !== f.side);
+  const cells: (Pos & { d: number })[] = [{ x: f.x, y: f.y, d: 0 }].concat(A.moved ? [] : [...reach(A, f).values()]);
+  let best: { score: number; c: Pos; pick: Target | null } | null = null;
+  const weakest = foes.slice().sort((a, b) => a.hp - b.hp)[0];
+  cells.forEach(c => {
+    let atk = 0, pick: Target | null = null;
+    targets(A, f, c).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? 6 + 4 * VAL[tf.type] : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0); if (sc > atk) { atk = sc; pick = t; } });
+    let danger = 0;
+    foes.forEach(e => {
+      if (pick && pick.kill && e.id === pick.id) return;
+      const d = cheb(e, c);
+      if (d - 1 <= e.move || (e.bow && d <= bowRange(A) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
+    });
+    const nearest = Math.min(...foes.map(e => cheb(e, c)));
+    let pos = -0.4 * cheb(weakest, c);
+    if (f.bow) pos = nearest === 1 ? -4 : -0.5 * Math.abs(nearest - 3);
+    const score = atk - danger + (pick ? 0 : pos) + c.d * 0.01;
+    if (!best || score > best.score) best = { score, c, pick };
+  });
+  const b = best!;
+  const acts: Action[] = [];
+  if (b.c.x !== f.x || b.c.y !== f.y) acts.push({ type: 'move', x: b.c.x, y: b.c.y });
+  acts.push(b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
+  return acts;
+}
+export function apply(A: ArenaState, act: Action) {
+  if (act.type === 'move') doMove(A, act.x, act.y);
+  else if (act.type === 'attack') doAttack(A, act.id);
+  else pass(A);
+}
+export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === null && guard++ < 2000) aiChoose(A).forEach(a => apply(A, a)); return A; }
+export function result(A: ArenaState): CombatResult {
+  const kills: Record<number, number> = {}; A.fighters.forEach(f => { kills[f.id] = f.kills; });
+  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice() };
+}
+/** Résolveur pour le plateau : l'IA joue les deux camps. */
+export function resolver(kanabo?: KanaboMode, seed?: number): Resolver {
+  return (c: Combat, g: Game) => result(autoResolve(create(c, { seed: seed || (g && g.seed) || 1, kanabo: kanabo || (g && g.kanabo) })));
+}
