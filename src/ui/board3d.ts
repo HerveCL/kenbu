@@ -286,9 +286,17 @@ export class Board3D {
       sh.position.set(0.38 * PAWN_W, 0.34, 0.3 * PAWN_W); sh.scale.setScalar(0.5);
       g.add(sh);
     }
-    for (let i = 0; i < p.level - 1; i++) {
-      const b = new THREE.Mesh(this.got('bead', () => new THREE.SphereGeometry(0.045, 10, 8)), this.got('beadm', () => new THREE.MeshStandardMaterial({ color: 0xf1e8d4, roughness: 0.4 })));
-      const a = Math.PI / 2 + (i - (p.level - 2) / 2) * 0.45; b.position.set(Math.cos(a) * 0.19 * PAWN_W, H + 0.03, Math.sin(a) * 0.19 * PAWN_W); g.add(b);
+    if (p.level > 1) { // expérience : losanges dorés au-dessus du pion, toujours face au joueur (comme les ◆ du plan 2D)
+      const n = p.level - 1;
+      const xs = new THREE.Sprite(this.got('xp' + n, () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
+        for (let i = 0; i < n; i++) {
+          const x = 16 + 32 * i; c.beginPath(); c.moveTo(x, 3); c.lineTo(x + 12, 16); c.lineTo(x, 29); c.lineTo(x - 12, 16); c.closePath();
+          c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+        }
+      }), transparent: true, depthWrite: false })));
+      xs.name = 'xp'; xs.userData.level = p.level;
+      xs.position.set(0, H + 0.48, 0); xs.scale.set(0.3 * n, 0.3, 1);
+      g.add(xs);
     }
     g.traverse(o => { o.userData.id = p.id; });
     return { obj: g, h: H };
@@ -415,6 +423,11 @@ export class Board3D {
     return null;
   }
   /** Pour les tests : cases des pions dessinés. */
+  /** Pour les tests : niveau affiché par les losanges d'expérience de chaque pion (1 = aucun losange) et position à l'écran. */
+  xpShown() {
+    return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
+      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v) }; });
+  }
   pawnCells() { return [...this.pawns.entries()].map(([id, e]) => ({ id, ...e.to })); }
   /** Pour les tests : nombre de couleurs différentes à l'écran (un écran noir ou vide en a très peu). */
   sample() {

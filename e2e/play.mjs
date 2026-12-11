@@ -32,11 +32,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const st = await page.evaluate(() => { const b = window.kenbu3d, g = window.kenbuDebug.game; if (!b) return null;
       const s = b.sample(), cells = b.pawnCells(), SQ = Math.sqrt(3);
       const wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2), p.z - 1.5 * u.r) > 0.7; }).length;
-      return { ...s, wrong, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
+      const xp = b.xpShown(), cv = document.getElementById('board3d').getBoundingClientRect();
+      const xpBad = g.units.filter(u => { const lv = window.kenbuDebug.S.level(u.xp), m = xp.find(c => c.id === u.id);
+        return !m || m.level !== lv || (lv > 1 && (!m.pt || m.pt.x < cv.left || m.pt.x > cv.right || m.pt.y < cv.top || m.pt.y > cv.bottom)); }).length;
+      const xpUnits = g.units.filter(u => window.kenbuDebug.S.level(u.xp) > 1).length;
+      return { ...s, wrong, xpBad, xpUnits, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
     if (!st) { note(vp.name, when + ' : relief 3D non chargé'); return; }
     if (!st.shown) note(vp.name, when + ' : relief 3D masqué');
     if (st.colors < 30) note(vp.name, when + ' : relief 3D presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions 3D mal placés (${st.wrong} faux, ${st.extra} en trop)`);
+    if (st.xpBad) note(vp.name, when + ` : losanges d'expérience absents ou faux sur ${st.xpBad} pion(s) 3D`);
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
     return st;
   };
@@ -108,6 +113,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
+  if (vp.v3d) { // expérience : on donne des XP à trois pions (niveaux 2, 3, 4), les losanges doivent apparaître, puis on remet à zéro
+    await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [2, 5, 9][i]; }); d.render(); });
+    await page.waitForTimeout(150);
+    const st = await check3d('pions avec expérience');
+    if (st && st.xpUnits !== 3) note(vp.name, 'test des losanges d\'expérience : ' + st.xpUnits + ' pions au lieu de 3');
+    await page.screenshot({ path: `shots/${vp.name}-3b-xp.png` });
+    await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.forEach(u => { u.xp = 0; }); d.render(); });
+  }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
   let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false;
