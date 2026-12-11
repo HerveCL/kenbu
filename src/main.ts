@@ -460,31 +460,41 @@ function showReports(list: CombatReport[], who: Player) {
 
 // Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
 const WEAPON_TXT: Record<S.WeaponKey, string> = {
-  wakizashi: 'Rapide et mobile. +1 dégât dans la bambouseraie.',
+  wakizashi: 'Rapide et mobile. +1 dégât en bambouseraie.',
   katana: 'Équilibré, sans point faible.',
-  nodachi: 'Lent, mais frappe aussi un deuxième ennemi au contact. −1 dégât dans la bambouseraie.',
-  kanabo: 'Ignore la défense de la cible et la repousse d\'une case. Si elle est bloquée, elle perd 1 PV.',
-  yumi: `Tire de loin (2 à ${bowR('plaine')} cases, en ligne de vue ; ${bowR('bambou')} en bambouseraie, ${bowR('colline')} sur colline). Au contact, ne fait qu'1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
+  nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en bambouseraie.',
+  kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
+  yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
 };
 const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+// Pictogrammes des caractéristiques (planche des armes) : lame = dégâts, éclair = initiative (qui frappe en premier), pas = mouvement
+const STAT_ICON = {
+  dmg: '<path d="M18 2.6 L21.4 6 L9.6 17.6 L6.4 14.4 Z"/><path d="M5 13.5 L10.5 19 L9.3 20.2 L3.8 14.7 Z"/><path d="M5.6 18.4 L3 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  init: '<path d="M13.5 2 L5 13.5 H11 L9.5 22 L19 9.5 H12.8 Z"/>',
+  move: '<path d="M7.6 3 C9.6 3 10.4 5.4 10 8.4 C9.7 10.6 8.6 12 7.2 12 C5.6 12 4.8 10.4 5 8 C5.2 5 5.9 3 7.6 3 Z"/><ellipse cx="7.3" cy="14.6" rx="2" ry="1.5"/><path d="M16.4 9 C18.4 9 19.2 11.4 18.8 14.4 C18.5 16.6 17.4 18 16 18 C14.4 18 13.6 16.4 13.8 14 C14 11 14.7 9 16.4 9 Z"/><ellipse cx="16.1" cy="20.6" rx="2" ry="1.5"/>',
+} as const;
+const statIcon = (k: keyof typeof STAT_ICON) => `<svg class="sico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${STAT_ICON[k]}</svg>`;
+const STAT_NAME = { dmg: 'Dégâts', init: 'Initiative', move: 'Mouvement' } as const;
 function weaponsBoard() {
-  return `<p style="margin-top:4px">Dégâts infligés = <b>dégâts de l'arme + Attaque − Défense</b> de la cible (au moins 1). L'Initiative décide qui frappe en premier.</p>
+  const chip = (k: keyof typeof STAT_ICON, v: string) => `<span class="wchip" title="${STAT_NAME[k]}" aria-label="${STAT_NAME[k]} ${v}">${statIcon(k)}${v}</span>`;
+  return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
+    <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
     <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
-      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div><b>${w.name}</b><br><span class="wstats">Dégâts <b>${w.dmg}</b> · Initiative <b>${sgn(w.init)}</b>${mv ? ` · Mouvement <b>${sgn(mv)}</b>` : ''}</span><br>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
 }
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p><i>Kenbu (剣舞) : la danse du sabre.</i></p><p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
+  { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
-  { t: '2. Les armes', b: weaponsBoard },
-  { t: '3. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
+  { t: 'Les armes', b: weaponsBoard },
+  { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
-  { t: '4. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
+  { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
       <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
       <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
-  { t: '5. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
+  { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
 ];

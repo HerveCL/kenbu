@@ -67,10 +67,11 @@ label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog inpu
 .tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
 .dotsnav{display:flex;gap:6px;justify-content:center;margin-top:10px}.dotsnav i{width:8px;height:8px;border-radius:50%;background:#0003}.dotsnav i.on{background:var(--bengara)}
 
-.wlist{display:grid;gap:6px;margin:8px 0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
-.wglyph{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 18px "Shippori Mincho",serif}
-.wstats{font-size:13px;color:var(--mute);white-space:nowrap}.wstats b{color:var(--ink)}
-.legend button.lg{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:32px;padding:0 6px;margin:0 -6px;border-radius:3px;color:var(--lmute)}
-.legend button.lg:focus-visible{outline:2px solid var(--or)}.legend button.lg.on{background:#ffffff14;color:var(--light)}
-.legend span{display:inline-flex;align-items:center;min-height:32px}
-.tinfo{flex-basis:100%;margin:2px 0 0;font-size:14px;color:var(--light);min-height:2.6em}.tinfo b{color:var(--or);font-weight:700}
+.tuto h2{margin:2px 0 12px}
+.wlegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px!important;font-size:13px;color:var(--mute)}.wlegend span{display:inline-flex;align-items:center;gap:4px}
+.wformula{font-size:13px;line-height:1.35;color:var(--mute);margin:0 0 6px!important}
+.sico{width:15px;height:15px;flex:none;color:var(--bengara)}
+.wlist{display:grid;margin:0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.3;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
+.wglyph{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 17px "Shippori Mincho",serif}
+.wtxt{flex:1}.whead{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.whead b{font-size:15px}
+.wchips{display:flex;gap:8px}.wchip{display:inline-flex;align-items:center;gap:2px;font-weight:700;font-size:14px}

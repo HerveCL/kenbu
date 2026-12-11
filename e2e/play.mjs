@@ -50,13 +50,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const h = () => page.evaluate(() => Math.round(document.getElementById('modalBody').getBoundingClientRect().height));
   heights.add(await h());
   while (await page.$('#tNext')) {
-    if (await page.textContent('#modalBody h2') === '2. Les armes') {
+    if (/^\d/.test(await page.textContent('#modalBody h2'))) note(vp.name, 'titre d\'aide encore numéroté');
+    if (await page.textContent('#modalBody h2') === 'Les armes') {
       await page.screenshot({ path: `shots/${vp.name}-0a-tuto-armes.png` });
       const txt = await page.textContent('#modalBody');
       for (const w of ['Sabre court', 'Katana', 'Nodachi', 'Kanabō', 'Arc']) if (!txt.includes(w)) note(vp.name, 'planche des armes : ' + w + ' absent');
       if (/undefined|NaN/.test(txt)) note(vp.name, 'planche des armes : valeur manquante');
       const over = await page.evaluate(() => { const m = document.getElementById('modalBody'); return m.scrollWidth - m.clientWidth; });
       if (over > 0) note(vp.name, 'planche des armes : débordement horizontal');
+      const scroll = await page.evaluate(() => { const b = document.querySelector('#modalBody .tbody'); return b.scrollHeight - b.clientHeight; });
+      if (scroll > 1) note(vp.name, 'planche des armes : barre de défilement (' + scroll + ' px de trop)');
     }
     await page.click('#tNext'); steps++; heights.add(await h());
   }
