@@ -84,6 +84,12 @@ function groundTex() {
   return t;
 }
 
+/** Profil du pion en bois (rayon, hauteur), du bas vers le haut : base évasée, corps, tête large qui porte le picto. */
+function pawnProfile(H: number): [number, number][] {
+  return [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.215, 0.76], [0.285, 0.88], [0.305, 0.95], [0.295, 1], [0, 1]]
+    .map(([r, y]) => [r * PAWN_W, y < 0.12 ? y * 0.75 : y * H]);
+}
+
 // ---------- le plateau ----------
 export class Board3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -243,16 +249,19 @@ export class Board3D {
   private pawnObj(p: PawnView) {
     const H = PAWN_H[p.type];
     const body = this.got('body' + p.type, () => {
-      const prof = [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.215, 0.76], [0.285, 0.88], [0.305, 0.95], [0.295, 1], [0, 1]]
-        .map(([r, y]) => new THREE.Vector2(r * PAWN_W, y < 0.12 ? y * 0.75 : y * H));
+      const prof = pawnProfile(H).map(([r, y]) => new THREE.Vector2(r, y));
       return new THREE.LatheGeometry(prof, 22);
     });
     const woodMat = this.got('wood', () => new THREE.MeshStandardMaterial({ map: this.wood, roughness: 0.62, color: 0xe8d2b2 }));
     // lignes de rang laquées (couleur du clan) : 3 roi, 2 cavalier, 1 soldat
     const band = this.got('band' + p.type, () => merge(rankLineY(RANK_LINES[p.type]).map(f => {
-      const rAt = (y: number) => (y < 0.3 ? 0.205 + (0.3 - y) / 0.19 * 0.055 : y < 0.55 ? 0.205 - (y - 0.3) / 0.25 * 0.015 : 0.19 + (y - 0.55) / 0.21 * 0.025);
-      const h = 0.07;
-      return new THREE.CylinderGeometry(rAt(f + h / 2) * PAWN_W + 0.01, rAt(f - h / 2) * PAWN_W + 0.01, h * H, 24, 1, true).translate(0, f * H, 0);
+      // bandes coniques collées à la base évasée (face au regard : les 3 lignes du roi restent distinctes)
+      const prof = pawnProfile(H).slice(1, -1), rAt = (y: number) => {
+        for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); }
+        return prof[prof.length - 1][0];
+      };
+      const h = 0.045 * H, y = f * H;
+      return new THREE.CylinderGeometry(rAt(y + h / 2) + 0.012, rAt(y - h / 2) + 0.012, h, 28, 1, true).translate(0, y, 0);
     })));
     const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: RANK_COL[p.owner], roughness: 0.32, metalness: 0.05 }));
     const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2));

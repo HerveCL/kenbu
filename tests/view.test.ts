@@ -89,7 +89,7 @@ test('pions : même hauteur pour tous, rang lisible aux lignes (roi 3, cavalier 
   for (const t of S.TYPE_KEYS) {
     assert.strictEqual(RANK_LINES[t], S.TYPES[t].cost, t);
     const ys = rankLineY(RANK_LINES[t]);
-    ys.forEach(y => assert.ok(y > 0.2 && y < 0.7, 'ligne hors du corps du pion'));
-    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 0.07, 'lignes collées');
+    ys.forEach(y => assert.ok(y > 0.09 && y < 0.3, 'ligne hors de la base évasée du pion'));
+    for (let i = 1; i < ys.length; i++) assert.ok(ys[i] - ys[i - 1] >= 0.065, 'lignes collées');
   }
 });

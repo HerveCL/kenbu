@@ -32,7 +32,7 @@ export function slotOffset(i: number, n: number) {
 export const PAWN_H = { roi: 1.05, cavalier: 1.05, soldat: 1.05 } as const;
 /** Rang marqué par des lignes laquées sur le corps du pion (choix d'Hervé) : roi 3, cavalier 2, soldat 1, comme leur valeur en points. */
 export const RANK_LINES = { roi: 3, cavalier: 2, soldat: 1 } as const;
-/** Hauteurs des lignes de rang (fraction de la hauteur du pion), centrées sur le corps. */
-export const rankLineY = (n: number) => [...Array(n)].map((_, i) => 0.38 + (i - (n - 1) / 2) * 0.115);
+/** Hauteurs des lignes de rang (fraction de la hauteur du pion), sur la base évasée (demande d'Hervé). */
+export const rankLineY = (n: number) => [...Array(n)].map((_, i) => 0.2 + (i - (n - 1) / 2) * 0.075);
 /** Largeur des pions (1 = rayon 0,34 à la base, environ un tiers de case). */
 export const PAWN_W = 1.58;
