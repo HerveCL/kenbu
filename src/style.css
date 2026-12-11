@@ -61,6 +61,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .res{font-weight:700}.win{color:var(--bengara)}.lose{color:var(--aigo)}
 label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog input{width:20px;height:20px;accent-color:var(--bengara)}
 .resume{border-left:4px solid var(--bengara)}
+.modal .card.tuto{height:min(640px,88vh);display:flex;flex-direction:column;overflow:hidden}.tuto .tbody{flex:1;overflow:auto;min-height:0}
 .tuto .step{font:700 13px "Zen Kaku Gothic New";color:var(--mute);letter-spacing:.04em}
 .tuto p{margin:8px 0}.tuto ul{margin:6px 0;padding-left:20px}.tuto li{margin:3px 0}
 .tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
@@ -69,3 +70,7 @@ label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog inpu
 .wlist{display:grid;gap:6px;margin:8px 0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
 .wglyph{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 18px "Shippori Mincho",serif}
 .wstats{font-size:13px;color:var(--mute);white-space:nowrap}.wstats b{color:var(--ink)}
+.legend button.lg{all:unset;cursor:pointer;display:inline-flex;align-items:center;min-height:32px;padding:0 6px;margin:0 -6px;border-radius:3px;color:var(--lmute)}
+.legend button.lg:focus-visible{outline:2px solid var(--or)}.legend button.lg.on{background:#ffffff14;color:var(--light)}
+.legend span{display:inline-flex;align-items:center;min-height:32px}
+.tinfo{flex-basis:100%;margin:2px 0 0;font-size:14px;color:var(--light);min-height:2.6em}.tinfo b{color:var(--or);font-weight:700}

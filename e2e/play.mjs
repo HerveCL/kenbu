@@ -46,6 +46,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
   await page.screenshot({ path: `shots/${vp.name}-0-tuto.png` });
   let steps = 1;
+  const heights = new Set();
+  const h = () => page.evaluate(() => Math.round(document.getElementById('modalBody').getBoundingClientRect().height));
+  heights.add(await h());
   while (await page.$('#tNext')) {
     if (await page.textContent('#modalBody h2') === '2. Les armes') {
       await page.screenshot({ path: `shots/${vp.name}-0a-tuto-armes.png` });
@@ -55,8 +58,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const over = await page.evaluate(() => { const m = document.getElementById('modalBody'); return m.scrollWidth - m.clientWidth; });
       if (over > 0) note(vp.name, 'planche des armes : débordement horizontal');
     }
-    await page.click('#tNext'); steps++;
+    await page.click('#tNext'); steps++; heights.add(await h());
   }
+  if (heights.size !== 1) note(vp.name, 'fenêtres d\'aide de tailles différentes : ' + [...heights].join(', '));
   if (steps !== 6) note(vp.name, 'tutoriel : ' + steps + ' pages au lieu de 6 (avec la planche des armes)');
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
   await page.click('#tDone');
@@ -71,6 +75,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   if (await page.$('#bsize') || await page.$('#kmode')) note(vp.name, 'réglages plateau 4 / kanabō A encore proposés');
 
+  // légende : toucher un terrain affiche ses effets, retoucher les masque
+  await page.click('#legend button[data-terr="colline"]');
+  const info = await page.textContent('#legend .tinfo');
+  if (!/Colline/.test(info) || !/Défense/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
+  if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
+  await page.click('#legend button[data-terr="colline"]');
+  if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
   await page.screenshot({ path: `shots/${vp.name}-1-setup.png`, fullPage: true });
   const clipped = vp.v3d
     ? await page.evaluate(() => { const b = document.getElementById('board3d').getBoundingClientRect(), d = window.kenbuDebug; return d.S.CELLS.filter(c => { const p = window.kenbu3d.screenOf(c.q, c.r); return p.x < b.left + 20 || p.x > b.right - 20 || p.y < b.top + 20 || p.y > b.bottom - 20; }).length; })

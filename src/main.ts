@@ -93,10 +93,30 @@ function ensure3d() {
     window.kenbu3d = b3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
-function legendHtml() {
-  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
-    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Bonus de défense</span>`;
+const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
+// Effets des terrains, affichés en touchant la légende (sans menu de plus). Chiffres lus dans les règles.
+let terrInfo: TerrainKey | null = null;
+function terrainEffects(t: TerrainKey) {
+  const cost = S.TERRAINS[t].cost, mv = `Déplacement : ${cost} point${cost > 1 ? 's' : ''}.`;
+  const txt: Record<TerrainKey, string> = {
+    plaine: `${mv} Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
+    bambou: `${mv} Arène pleine d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
+    colline: `${mv} Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
+    riziere: `${mv} Dans l'arène, Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
+  };
+  return txt[t];
 }
+function legendHtml() {
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}"><i style="background:var(--${t})"></i>${TNAME[t]}</button>`).join('')
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Bonus de défense</span>`
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : 'Touche un terrain pour voir ses effets.'}</p>`;
+}
+$('legend').addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
+  const t = b.dataset.terr as TerrainKey;
+  terrInfo = terrInfo === t ? null : t;
+  $('legend').innerHTML = legendHtml();
+});
 function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
   return new Map<string, S.Dest>();
@@ -439,7 +459,6 @@ function showReports(list: CombatReport[], who: Player) {
 }
 
 // Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
-const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
 const WEAPON_TXT: Record<S.WeaponKey, string> = {
   wakizashi: 'Rapide et mobile. +1 dégât dans la bambouseraie.',
   katana: 'Équilibré, sans point faible.',
@@ -463,7 +482,8 @@ const TUTO = [
   { t: '3. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
   { t: '4. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
-      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>` },
+      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
+      <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
   { t: '5. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
@@ -472,7 +492,8 @@ function showTuto(step = 0) {
   tutoStep = step;
   const s = TUTO[step], last = step === TUTO.length - 1;
   $('modalBody').className = 'card tuto';
-  $('modalBody').innerHTML = `<div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}
+  // taille fixe pour toutes les pages (demande d'Hervé) : seul le contenu défile si besoin, les boutons restent en bas
+  $('modalBody').innerHTML = `<div class="tbody"><div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}</div>
     <div class="dotsnav">${TUTO.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
     <div class="btns" style="justify-content:space-between"><button id="tPrev" ${step ? '' : 'disabled'}>Précédent</button><span style="display:flex;gap:8px"><button id="tSkip">Passer</button><button class="primary" id="${last ? 'tDone' : 'tNext'}">${last ? 'Jouer' : 'Suivant'}</button></span></div>`;
   $('modal').hidden = false;
