@@ -65,3 +65,7 @@ label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog inpu
 .tuto p{margin:8px 0}.tuto ul{margin:6px 0;padding-left:20px}.tuto li{margin:3px 0}
 .tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
 .dotsnav{display:flex;gap:6px;justify-content:center;margin-top:10px}.dotsnav i{width:8px;height:8px;border-radius:50%;background:#0003}.dotsnav i.on{background:var(--bengara)}
+
+.wlist{display:grid;gap:6px;margin:8px 0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
+.wglyph{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 18px "Shippori Mincho",serif}
+.wstats{font-size:13px;color:var(--mute);white-space:nowrap}.wstats b{color:var(--ink)}

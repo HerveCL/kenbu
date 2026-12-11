@@ -438,18 +438,33 @@ function showReports(list: CombatReport[], who: Player) {
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
 
+// Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
+const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
+const WEAPON_TXT: Record<S.WeaponKey, string> = {
+  wakizashi: 'Rapide et mobile. +1 dégât dans la bambouseraie.',
+  katana: 'Équilibré, sans point faible.',
+  nodachi: 'Lent, mais frappe aussi un deuxième ennemi au contact. −1 dégât dans la bambouseraie.',
+  kanabo: 'Ignore la défense de la cible et la repousse d\'une case. Si elle est bloquée, elle perd 1 PV.',
+  yumi: `Tire de loin (2 à ${bowR('plaine')} cases, en ligne de vue ; ${bowR('bambou')} en bambouseraie, ${bowR('colline')} sur colline). Au contact, ne fait qu'1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
+};
+const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+function weaponsBoard() {
+  return `<p style="margin-top:4px">Dégâts infligés = <b>dégâts de l'arme + Attaque − Défense</b> de la cible (au moins 1). L'Initiative décide qui frappe en premier.</p>
+    <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div><b>${w.name}</b><br><span class="wstats">Dégâts <b>${w.dmg}</b> · Initiative <b>${sgn(w.init)}</b>${mv ? ` · Mouvement <b>${sgn(mv)}</b>` : ''}</span><br>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
+}
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p><i>Kenbu (剣舞) : la danse du sabre.</i></p><p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion :</p>
-      <ul><li>短 sabre court : rapide, fort dans les bambous</li><li>刀 katana : équilibré</li><li>太 nodachi : lent, touche deux ennemis</li><li>棒 kanabō : ignore l'armure et repousse</li><li>弓 arc : tire avant le contact</li></ul>
+  { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
-  { t: '2. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
+  { t: '2. Les armes', b: weaponsBoard },
+  { t: '3. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
-  { t: '3. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
+  { t: '4. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
       <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>` },
-  { t: '4. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
+  { t: '5. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
 ];
