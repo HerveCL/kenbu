@@ -138,7 +138,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false;
   const shot = {};
   const once = async (k, path, full = true) => { if (!shot[k]) { shot[k] = 1; await page.screenshot({ path, fullPage: full }); } };
   while (guard++ < 3000) {
@@ -177,6 +177,29 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
       continue;
     }
+    if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
+      uiChecked = true;
+      const bar = await page.evaluate(() => { const r = document.getElementById('actionbar').getBoundingClientRect(), b = document.getElementById('endTurn');
+        return { top: r.top, bottom: r.bottom, h: innerHeight, label: b.textContent, dis: b.disabled, ready: b.classList.contains('ready') }; });
+      if (bar.bottom > bar.h + 1 || bar.top < 0) note(vp.name, 'barre d\'action hors de l\'écran : ' + JSON.stringify(bar));
+      if (vp.width <= 600 && bar.bottom < bar.h - 2) note(vp.name, 'barre d\'action pas collée en bas de l\'écran sur téléphone');
+      if (!bar.dis || !/Encore 3 points/.test(bar.label)) note(vp.name, 'bouton de fin du tour avant de jouer : ' + JSON.stringify(bar));
+      if (await page.$('#panel #restart')) note(vp.name, '« Nouvelle partie » encore à côté de la fin du tour');
+      const p1 = (await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game)))[0];
+      const snap = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.movesLeft, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r])]));
+      const s0 = await snap();
+      if (p1 && await clickUnit(p1.id) && await clickCell(p1.q, p1.r)) {
+        if (await snap() === s0) note(vp.name, 'déplacement de test raté');
+        await once('bar', `shots/${vp.name}-3d-barre.png`, false);
+        await page.click('#undo');
+        if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
+      }
+      await page.click('#menu'); await page.click('#newGameAsk');
+      if (await page.isHidden('#modal')) note(vp.name, 'pas de confirmation avant « Nouvelle partie »');
+      else { await once('confirm', `shots/${vp.name}-3e-confirm.png`, false); await page.click('#keep'); }
+      if (await snap() !== s0) note(vp.name, 'la partie a changé après « Continuer la partie »');
+      continue;
+    }
     const plan = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
     for (const p of plan) {
       if (!(await clickUnit(p.id))) {
@@ -193,6 +216,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (foe !== null) await once('stack', `shots/${vp.name}-3c-attaque.png`, false);
     }
     if (!(await page.isEnabled('#endTurn'))) { note(vp.name, 'fin du tour inactive après le plan'); break; }
+    if (!(await page.evaluate(() => document.getElementById('endTurn').classList.contains('ready')))) note(vp.name, 'bouton de fin du tour pas mis en valeur après 3 points');
+    if (vp.name === 'desktop' && !keyChecked) { keyChecked = true; const t0 = await page.evaluate(() => window.kenbuDebug.game.turnCount); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Enter');
+      if (await page.evaluate(t => window.kenbuDebug.game.turnCount === t && !window.kenbuDebug.arena, t0)) note(vp.name, 'Entrée ne finit pas le tour'); continue; }
     await page.click('#endTurn');
   }
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, turns: window.kenbuDebug.game.turnCount }));

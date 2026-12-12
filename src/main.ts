@@ -24,7 +24,7 @@ type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
-let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
+let history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
 // Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
@@ -109,9 +109,11 @@ function terrainEffects(t: TerrainKey) {
   return txt[t];
 }
 function legendHtml() {
-  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}"><i style="background:var(--${t})"></i>${TNAME[t]}</button>`).join('')
-    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Bonus de défense</span>`
-    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : 'Touche un terrain pour voir ses effets.'}</p>`;
+  // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
+  const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><i style="background:var(--${t})"></i>${SHORT[t]}</button>`).join('')
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : ''}</p>`;
 }
 $('legend').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
@@ -197,6 +199,7 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
     }
   } else if (a.kind === 'move') {
     const u = g.units.find(x => x.id === a.id)!;
+    history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement
     S.move(g, a.id, a.q, a.r);
     addLog(`${S.TYPES[u.type].name} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
     if (a.attack || g.movesLeft === 0) sel = null;
@@ -267,8 +270,6 @@ function placePanel() {
 function playPanel() {
   const mine = g.turn === 0;
   const u = sel ? g.units.find(x => x.id === sel) : null;
-  const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
-  const can = mine && !busy && S.canEndTurn(g);
   let hint = '';
   if (mine && !busy && g.winner === null) hint = S.canEndTurn(g) ? (g.movesLeft ? 'Plus aucun déplacement possible : tu peux finir ton tour.' : 'Mouvements utilisés : finis ton tour pour lancer les combats.') : `Il te reste ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à jouer (obligatoire).`;
   if (mine && !busy && g.winner === null) {
@@ -276,15 +277,72 @@ function playPanel() {
     if (pend.length) hint += ' ' + pend.map(c => `Combat prévu : ${c.att.length} contre ${c.def.length}${g.rules?.renfort && c.att.length + c.def.length > S.unitsAt(g, c.q, c.r).length ? ' (renforts compris)' : ''}.`).join(' ');
   }
   const head = g.winner !== null ? (g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite') : mine ? 'À toi de jouer' : 'L\'IA réfléchit…';
-  return `<div class="card"><div class="status"><span class="who p${g.winner === null ? g.turn : g.winner === 1 ? 1 : 0}">${head}</span>${g.winner === null ? `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>` : ''}</div>
+  return `<div class="card"><div class="status"><span class="who p${g.winner === null ? g.turn : g.winner === 1 ? 1 : 0}">${head}</span></div>
     <p class="muted" style="margin:6px 0 0">${hint} ${g.winner !== null ? 'Partie terminée au t' : 'T'}our ${Math.floor(g.turnCount / 2) + 1} · ${g.calm} tour${g.calm > 1 ? 's' : ''} sans combat (nulle à ${S.DRAW_TURNS}).</p>
-    <div class="btns">${g.winner === null ? `<button class="primary" id="endTurn" ${can ? '' : 'disabled'}>Fin du tour</button><button id="undo" ${mine && !busy && g.movesLeft < 3 ? '' : 'disabled'}>Recommencer le tour</button><button id="restart">Nouvelle partie</button>` : '<button class="primary" id="restart">Nouvelle partie</button>'}</div></div>
+    ${g.winner !== null ? '<div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div>' : ''}</div>
     ${unitCard(u)}
     <div class="card"><h3>Réglages</h3>${settings()}</div>
     <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
 }
 
+// ---------- barre d'action (toujours sous le pouce sur téléphone, sous le plateau sur PC) ----------
+function combatNote() {
+  return S.combatsPending(g).map(c => `combat ${c.att.length} contre ${c.def.length}`).join(', ');
+}
+function actionBar() {
+  const bar = $('actionbar');
+  const show = !arena && g.phase === 'play' && g.winner === null;
+  bar.hidden = !show; document.body.classList.toggle('hasbar', show);
+  if (!show) { bar.innerHTML = ''; return; }
+  const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g), note = can ? combatNote() : '';
+  const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
+  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}`;
+  bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
+    + `<button id="undo" class="wood" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement (appui long : recommencer le tour)">↶ Annuler</button>`
+    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
+}
+function undoStep(all = false) {
+  if (!history.length || g.turn !== 0 || busy) return;
+  g = S.clone(all ? history[0] : history[history.length - 1]);
+  history = all ? [] : history.slice(0, -1);
+  sel = null; addLog(all ? 'Tour recommencé.' : 'Déplacement annulé.'); render();
+}
+{
+  const bar = $('actionbar');
+  let press = 0, long = false;
+  bar.addEventListener('pointerdown', e => { if ((e.target as Element).closest('#undo')) { long = false; press = window.setTimeout(() => { long = true; undoStep(true); }, 600); } });
+  const stop = () => window.clearTimeout(press);
+  bar.addEventListener('pointerup', stop); bar.addEventListener('pointerleave', stop);
+  bar.addEventListener('click', e => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
+    if (b.id === 'undo') { if (!long) undoStep(); long = false; }
+    else if (b.id === 'endTurn') finishTurn();
+  });
+}
+// raccourcis clavier (PC) : Entrée = fin du tour, Retour arrière = annuler
+document.addEventListener('keydown', e => {
+  const t = e.target as HTMLElement;
+  if (t && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) || !$('modal').hidden || arena) return;
+  if (e.key === 'Enter') { const b = document.getElementById('endTurn') as HTMLButtonElement | null; if (b && !b.disabled) { e.preventDefault(); finishTurn(); } }
+  else if (e.key === 'Backspace') { e.preventDefault(); undoStep(); }
+});
+// menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
+{
+  const menu = $('menuList'), btn = $('menu');
+  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
+  document.addEventListener('click', e => { if (!menu.hidden && !(e.target as Element).closest('#menuList')) close(); });
+  $('newGameAsk').addEventListener('click', () => {
+    close();
+    if (g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); newGame(); return; }
+    $('modalBody').className = 'card';
+    $('modalBody').innerHTML = `<h2>Nouvelle partie ?</h2><p>La partie en cours sera abandonnée.</p><div class="btns"><button class="primary" id="again">Abandonner et recommencer</button><button id="keep">Continuer la partie</button></div>`;
+    $('modal').hidden = false;
+  });
+}
+
 function render() {
+  actionBar();
   if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); $('panel').innerHTML = arenaPanel(); return; }
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
@@ -302,8 +360,6 @@ $('panel').addEventListener('click', e => {
   else if (b.id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
   else if (b.id === 'resetPlace') { g.units = g.units.filter(u => u.owner !== 0); placing = clan.slice(); render(); }
   else if (b.id === 'start') startGame();
-  else if (b.id === 'endTurn') finishTurn();
-  else if (b.id === 'undo' && turnStart) { g = S.clone(turnStart); sel = null; addLog('Tour recommencé.'); render(); }
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
@@ -328,7 +384,7 @@ function startGame() {
   beginTurn();
 }
 function beginTurn() {
-  turnStart = S.clone(g); sel = null; saveGame(); render();
+  history = []; sel = null; saveGame(); render();
   if (g.turn === 1 && g.winner === null) aiTurn();
 }
 function aiTurn() {
