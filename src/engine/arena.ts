@@ -65,6 +65,13 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
   return A;
 }
 
+/** Ordre de jeu pour la frise : pions qui restent à jouer dans ce round (le pion actif d'abord), puis l'ordre prévu du round suivant. */
+export function turnOrder(A: ArenaState): { now: number[]; next: number[] } {
+  const live = (id: number) => { const f = fighter(A, id); return !!f && f.hp > 0; };
+  const now = A.idx >= 0 ? A.order.slice(A.idx).filter(live) : [];
+  const next = alive(A).sort((a, b) => (b.s.init - a.s.init) || ((a.side === 'def' ? 0 : 1) - (b.side === 'def' ? 0 : 1)) || (a.id - b.id)).map(f => f.id);
+  return { now, next };
+}
 export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => f.hp > 0 && (!side || f.side === side));
 export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);

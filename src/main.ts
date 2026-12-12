@@ -207,16 +207,20 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
   } else if (a.kind === 'select') { sel = a.id; render(); }
 }
 
+let arenaFocus: number | null = null; // pion dont la fiche est mise en avant (touché sur l'arène ou dans les fiches)
 function arenaClick(e: Event) {
   if (!arena) return;
-  const A = arena.A; if (arena.done || A.winner) return;
-  const f = Arena.fighter(A, A.active); if (!f || f.owner !== 0) return;
+  const A = arena.A;
   const t = e.target as Element;
   const fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
+  const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
+  const mine = !!f && f.owner === 0 && !busy;
   if (fe) {
     const id = +fe.dataset.id!;
-    if (Arena.targets(A, f).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; render(); arenaTick(); return; }
+    if (mine && Arena.targets(A, f!).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; arenaFocus = null; render(); arenaTick(); return; }
+    arenaFocus = arenaFocus === id ? null : id; render(); return;
   }
+  if (!mine || !f) return;
   if (!ce) return;
   const x = +ce.dataset.x!, y = +ce.dataset.y!;
   if (!A.moved && Arena.reach(A, f).has(x + ',' + y)) { arena.prev = { x: f.x, y: f.y }; Arena.doMove(A, x, y); render(); }
@@ -294,7 +298,8 @@ const ico = (d: string) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="t
 const ARROW1 = ico('M15 5 L8 12 L15 19'), ARROW2 = ico('M12 5 L5 12 L12 19 M19 5 L12 12 L19 19');
 function actionBar() {
   const bar = $('actionbar');
-  const show = !arena && g.phase === 'play' && g.winner === null;
+  if (arena) { arenaBar(bar); return; }
+  const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
   if (!show) { bar.innerHTML = ''; return; }
   const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g), note = can ? combatNote() : '';
@@ -304,6 +309,24 @@ function actionBar() {
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
     + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
+}
+/** Barre d'action de l'arène : annuler le déplacement, finir l'action (ou ne pas attaquer), résolution auto ; « Continuer » à la fin. */
+function arenaBar(bar: HTMLElement) {
+  const view = arena!, A = view.A;
+  bar.hidden = false; document.body.classList.add('hasbar');
+  if (view.done || A.winner) { bar.innerHTML = `<button id="aNext" class="primary ready">Continuer</button>`; return; }
+  const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f) : [];
+  const label = !mine ? 'L\'IA joue…' : A.moved || !tg.length ? 'Terminer l\'action' : 'Ne pas attaquer';
+  bar.innerHTML = `<button id="aUndo" class="wood ico" ${mine && A.moved && view.prev ? '' : 'disabled'} aria-label="Annuler le déplacement">${ARROW1}<small>Annuler</small></button>`
+    + `<button id="aPass" class="primary" ${mine ? '' : 'disabled'}>${label}</button>`
+    + `<button id="aAuto" class="wood ico" ${busy ? 'disabled' : ''} aria-label="Résolution automatique" title="Résoudre tout le combat automatiquement">${ico('M5 4 L5 20 M9 5 L19 12 L9 19 Z')}<small>Auto</small></button>`;
+}
+function arenaButton(id: string) {
+  if (!arena) return;
+  if (id === 'aPass') { Arena.pass(arena.A); arena.prev = null; arenaTick(); }
+  else if (id === 'aUndo' && arena.prev) { Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
+  else if (id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); }
+  else if (id === 'aNext') endArena();
 }
 function undoStep(all = false) {
   if (!history.length || g.turn !== 0 || busy) return;
@@ -315,7 +338,8 @@ function undoStep(all = false) {
   const bar = $('actionbar');
   bar.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
-    if (b.id === 'undo') undoStep();
+    if (b.id.startsWith('a') && arena) arenaButton(b.id);
+    else if (b.id === 'undo') undoStep();
     else if (b.id === 'undoAll') undoStep(true);
     else if (b.id === 'endTurn') finishTurn();
   });
@@ -344,7 +368,9 @@ document.addEventListener('keydown', e => {
 
 function render() {
   actionBar();
-  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); $('panel').innerHTML = arenaPanel(); return; }
+  const fr = $('frise');
+  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); fr.innerHTML = friseHtml(); fr.hidden = !fr.innerHTML; $('panel').innerHTML = arenaPanel(); return; }
+  fr.hidden = true; arenaFocus = null;
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
@@ -364,10 +390,8 @@ $('panel').addEventListener('click', e => {
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
-  else if (arena && b.id === 'aPass') { Arena.pass(arena.A); arena.prev = null; arenaTick(); }
-  else if (arena && b.id === 'aUndo' && arena.prev) { Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
-  else if (arena && b.id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); }
-  else if (arena && b.id === 'aNext') endArena();
+  else if (arena && /^a(Pass|Undo|Auto|Next)$/.test(b.id)) arenaButton(b.id);
+  else if (arena && b.dataset.fig) { arenaFocus = +b.dataset.fig; render(); }
 });
 $('panel').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
@@ -474,8 +498,9 @@ function drawArena() {
   reach.forEach((c: Arena.Pos) => { h += `<circle class="reach" cx="${c.x * CS + CS / 2 - 1}" cy="${c.y * CS + CS / 2 - 1}" r="8"/>`; });
   A.fighters.filter(o => o.hp > 0).forEach(o => {
     const cx = o.x * CS + CS / 2 - 1, cy = o.y * CS + CS / 2 - 3, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
-    h += `<g class="afig" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
-      + (f && o.id === f.id ? `<circle class="act" cx="${cx}" cy="${cy}" r="21"/>` : '')
+    h += `<g class="afig ${f && o.id !== f.id ? 'wait' : ''}" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
+      + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/><path class="actarrow" d="M${cx - 7} ${cy - 37} L${cx + 7} ${cy - 37} L${cx} ${cy - 28} Z"/>` : '')
+      + (o.id === arenaFocus ? `<circle class="focusring" cx="${cx}" cy="${cy}" r="25"/>` : '')
       + `<g transform="translate(${cx} ${cy})" pointer-events="none">${token(o.type, o.owner, 16)}</g>`
       + `<g pointer-events="none"><circle cx="${cx - 15}" cy="${cy - 14}" r="8" fill="#E3D7BC" stroke="#1c1916"/><text x="${cx - 15}" y="${cy - 14}" style="font:700 10px 'Shippori Mincho',serif;fill:#2A2623;text-anchor:middle;dominant-baseline:central">${S.WEAPONS[o.weapon].glyph}</text>`
       + `<rect x="${cx - 17}" y="${cy + 20}" width="34" height="5" fill="#00000066"/><rect x="${cx - 17}" y="${cy + 20}" width="${(34 * Math.max(0, o.hp) / o.max).toFixed(1)}" height="5" fill="${o.owner === 0 ? '#c0644f' : '#7b93bf'}"/></g>`
@@ -487,22 +512,47 @@ function drawArena() {
 function figLine(o: Arena.Fighter) { return `${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 function arenaPanel() {
   const view = arena!, A = view.A, c = view.c;
-  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'marais : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
-  let body: string;
+  const terr = A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'marais : Mouvement −1 (cavalier −2)' : 'terrain dégagé';
+  let top: string;
   if (view.done || A.winner) {
     const youWin = (A.winner === 'att') === (turnWho === 0);
-    body = `<p class="res ${youWin ? 'win' : 'lose'}" style="font-size:20px">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</p><div class="btns"><button class="primary" id="aNext">Continuer</button></div></div>`;
+    top = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="res ${youWin ? 'win' : 'lose'}" style="font-size:20px;margin:6px 0 0">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</p></div>`;
   } else {
-    const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy;
-    const tg = mine ? Arena.targets(A, f) : [];
-    body = `<div class="status" style="margin-top:8px"><span class="who p${f.owner}">${f.owner === 0 ? 'À toi' : 'L\'IA joue'}</span><span class="muted">${esc(figLine(f))}</span></div>
-      <div class="stats"><div><b>${f.hp}/${f.max}</b><span>PV</span></div><div><b>${f.s.att}</b><span>Att</span></div><div><b>${f.s.def}</b><span>Déf</span></div><div><b>${f.move}</b><span>Mvt</span></div><div><b>${f.s.init}</b><span>Init</span></div></div>
-      ${mine ? `<p class="muted" style="margin:0">${A.moved ? '' : 'Touche une case dorée pour te déplacer (en ligne droite). '}${tg.length ? 'Touche un ennemi cerclé de rouge pour l\'attaquer : le chiffre donne les dégâts exacts († = il tombe).' : 'Aucun ennemi à portée.'}</p>` : ''}
-      <div class="btns"><button id="aPass" ${mine ? '' : 'disabled'}>${A.moved || !tg.length ? 'Terminer l\'action' : 'Passer'}</button><button id="aUndo" ${mine && A.moved && view.prev ? '' : 'disabled'}>Annuler le déplacement</button><button id="aAuto" ${busy ? 'disabled' : ''}>Résolution automatique</button></div></div>`;
+    const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f) : [];
+    const step = (n: number, txt: string, on: boolean, done: boolean) => `<span class="step ${on ? 'on' : ''} ${done ? 'done' : ''}">${n}. ${txt}</span>`;
+    const hint = !mine ? 'L\'IA réfléchit à son action.'
+      : (A.moved ? '' : 'Touche une case dorée pour te déplacer, en ligne droite. ')
+        + (tg.length ? 'Touche un ennemi cerclé de rouge pour l\'attaquer : le chiffre donne les dégâts († = il tombe).' : A.moved ? 'Aucun ennemi à portée : termine l\'action.' : 'Aucun ennemi à portée pour l\'instant.');
+    top = `<div class="card"><div class="turnhead">${sealHtml(f.type, f.owner, 40)}<div><span class="muted">Combat · ${S.TERRAINS[A.terrain].name} · round ${Math.min(A.round, 25)}</span>
+      <h2 class="who p${f.owner}" style="margin:0">Tour de : ${S.TYPES[f.type].name} ${f.owner === 0 ? '(toi)' : '(IA)'}</h2></div></div>
+      ${mine ? `<div class="steps">${step(1, 'Déplace-toi (facultatif)', !A.moved, A.moved)}<span aria-hidden="true">→</span>${step(2, 'Attaque', A.moved || !Arena.reach(A, f).size, false)}</div>` : ''}
+      <p class="muted" style="margin:6px 0 0">${hint}</p><p class="muted" style="margin:4px 0 0;font-size:13px">${c.att.length} contre ${c.def.length} · ${terr}</p></div>`;
   }
-  const roster = A.fighters.map(o => `<div class="row">${sealHtml(o.type, o.owner, 34, o.hp <= 0)}<span class="nm">${esc(figLine(o))}<span class="hp"><i style="width:${Math.max(0, o.hp) / o.max * 100}%"></i></span></span><span class="muted">${o.hp > 0 ? o.hp + '/' + o.max + ' PV' : 'tombé'}</span></div>`).join('');
-  return head + body + `<div class="card"><h3>Combattants</h3>${roster}<p class="muted" style="margin:6px 0 0">Armes : 短 sabre court · 刀 katana · 太 nodachi · 棒 kanabō · 弓 arc</p></div>
-    <div class="card"><h3>Déroulé</h3><ol id="log" reversed>${A.log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+  const active = view.done || A.winner ? null : A.active;
+  const sheet = (o: Arena.Fighter) => {
+    const W = S.WEAPONS[o.weapon], dead = o.hp <= 0;
+    const chip = (v: string | number, k: string) => `<span><b>${v}</b>${k}</span>`;
+    return `<button class="sheet p${o.owner} ${o.id === active ? 'active' : ''} ${o.id === arenaFocus ? 'focus' : ''} ${dead ? 'dead' : ''}" data-fig="${o.id}">
+      <span class="shd">${sealHtml(o.type, o.owner, 34, dead)}<span class="snm"><b>${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''}</b><span class="sw"><i>${W.glyph}</i>${W.name}</span></span><span class="shp">${dead ? 'tombé' : o.hp + '/' + o.max}</span></span>
+      <span class="hp"><i style="width:${Math.max(0, o.hp) / o.max * 100}%"></i></span>
+      <span class="schips">${chip(o.s.att, 'Att')}${chip(o.s.def, 'Déf')}${chip(o.s.dmg, 'Dég')}${chip(o.move, 'Mvt')}${chip(o.s.init, 'Init')}</span></button>`;
+  };
+  const order = Arena.turnOrder(A), rank = (id: number) => { const i = order.now.indexOf(id); return i < 0 ? 99 + order.next.indexOf(id) : i; };
+  const sheets = A.fighters.slice().sort((a, b) => ((a.hp <= 0 ? 1 : 0) - (b.hp <= 0 ? 1 : 0)) || (rank(a.id) - rank(b.id))).map(sheet).join('');
+  const last = A.log.slice(-3).reverse(), older = A.log.slice(0, -3).reverse();
+  return top + `<div class="card"><h3>Combattants <span class="muted" style="font:13px 'Zen Kaku Gothic New'">dans l'ordre de jeu</span></h3><div class="sheets">${sheets}</div></div>
+    <div class="card"><h3>Déroulé</h3><ol id="log" class="short">${last.map(l => `<li>${esc(l)}</li>`).join('') || '<li class="muted">Le combat commence.</li>'}</ol>
+    ${older.length ? `<details><summary class="muted">Voir tout (${A.log.length})</summary><ol class="short">${older.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}</div>`;
+}
+
+/** Frise d'initiative sous l'arène : qui joue maintenant, qui suit, puis l'ordre du round suivant. */
+function friseHtml() {
+  const view = arena!, A = view.A;
+  if (view.done || A.winner) return '';
+  const o = Arena.turnOrder(A);
+  const seal = (id: number, cls: string) => { const f = Arena.fighter(A, id)!; return `<span class="fz ${cls} p${f.owner}" title="${esc(figLine(f))} · Initiative ${f.s.init}">${sealHtml(f.type, f.owner, cls === 'now' ? 40 : 28)}<b>${f.s.init}</b></span>`; };
+  return `<span class="flabel">Ordre</span>` + o.now.map((id, i) => seal(id, i === 0 ? 'now' : 'soon')).join('')
+    + `<span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>` + o.next.map(id => seal(id, 'later')).join('');
 }
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------
