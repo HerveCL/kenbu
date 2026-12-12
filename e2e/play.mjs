@@ -150,7 +150,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
           return { first: o.now[0], active: A.active, seals: document.querySelectorAll('#frise .fz').length, sheets: document.querySelectorAll('.sheet').length, n: A.fighters.length,
-            act: document.querySelector('.sheet.active') && +document.querySelector('.sheet.active').dataset.fig, frise: !document.getElementById('frise').hidden }; });
+            act: document.querySelector('.sheet.active') && +document.querySelector('.sheet.active').dataset.fig, frise: !document.getElementById('frise').hidden,
+            order: [...document.querySelectorAll('.sheet')].map(e => +e.dataset.fig).join(), fixed: A.fighters.slice().sort((a, b) => (a.owner - b.owner) || (a.id - b.id)).map(f => f.id).join() }; });
+        if (ui && ui.order !== ui.fixed) note(vp.name, 'fiches pas dans un ordre fixe : ' + ui.order + ' au lieu de ' + ui.fixed);
         if (ui && (!ui.frise || ui.first !== ui.active || ui.seals < 2)) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
         if (ui && (ui.sheets !== ui.n || ui.act !== ui.active)) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
       }

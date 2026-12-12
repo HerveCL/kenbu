@@ -533,14 +533,14 @@ function arenaPanel() {
     const W = S.WEAPONS[o.weapon], dead = o.hp <= 0;
     const chip = (v: string | number, k: string) => `<span><b>${v}</b>${k}</span>`;
     return `<button class="sheet p${o.owner} ${o.id === active ? 'active' : ''} ${o.id === arenaFocus ? 'focus' : ''} ${dead ? 'dead' : ''}" data-fig="${o.id}">
-      <span class="shd">${sealHtml(o.type, o.owner, 34, dead)}<span class="snm"><b>${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''}</b><span class="sw"><i>${W.glyph}</i>${W.name}</span></span><span class="shp">${dead ? 'tombé' : o.hp + '/' + o.max}</span></span>
+      <span class="shd">${sealHtml(o.type, o.owner, 34, dead)}<span class="snm"><b>${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''}</b><span class="sw"><i>${W.glyph}</i>${W.name}</span></span><span class="shp">${o.id === active ? '<em class="joue">Joue</em>' : ''}${dead ? 'tombé' : o.hp + '/' + o.max}</span></span>
       <span class="hp"><i style="width:${Math.max(0, o.hp) / o.max * 100}%"></i></span>
       <span class="schips">${chip(o.s.att, 'Att')}${chip(o.s.def, 'Déf')}${chip(o.s.dmg, 'Dég')}${chip(o.move, 'Mvt')}${chip(o.s.init, 'Init')}</span></button>`;
   };
-  const order = Arena.turnOrder(A), rank = (id: number) => { const i = order.now.indexOf(id); return i < 0 ? 99 + order.next.indexOf(id) : i; };
-  const sheets = A.fighters.slice().sort((a, b) => ((a.hp <= 0 ? 1 : 0) - (b.hp <= 0 ? 1 : 0)) || (rank(a.id) - rank(b.id))).map(sheet).join('');
+  // ordre fixe (demande d'Hervé) : tes pions d'abord, puis ceux de l'IA ; le pion qui joue est signalé par sa fiche, pas par sa place
+  const sheets = A.fighters.slice().sort((a, b) => (a.owner - b.owner) || (a.id - b.id)).map(sheet).join('');
   const last = A.log.slice(-3).reverse(), older = A.log.slice(0, -3).reverse();
-  return top + `<div class="card"><h3>Combattants <span class="muted" style="font:13px 'Zen Kaku Gothic New'">dans l'ordre de jeu</span></h3><div class="sheets">${sheets}</div></div>
+  return top + `<div class="card"><h3>Combattants</h3><div class="sheets">${sheets}</div></div>
     <div class="card"><h3>Déroulé</h3><ol id="log" class="short">${last.map(l => `<li>${esc(l)}</li>`).join('') || '<li class="muted">Le combat commence.</li>'}</ol>
     ${older.length ? `<details><summary class="muted">Voir tout (${A.log.length})</summary><ol class="short">${older.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}</div>`;
 }
