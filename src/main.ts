@@ -298,7 +298,8 @@ function actionBar() {
   const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}`;
   bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
-    + `<button id="undo" class="wood" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement (appui long : recommencer le tour)">↶ Annuler</button>`
+    + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement"><b>↶</b><small>Annuler</small></button>`
+    + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour"><b>⟲</b><small>Début</small></button>`
     + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
 }
 function undoStep(all = false) {
@@ -309,13 +310,10 @@ function undoStep(all = false) {
 }
 {
   const bar = $('actionbar');
-  let press = 0, long = false;
-  bar.addEventListener('pointerdown', e => { if ((e.target as Element).closest('#undo')) { long = false; press = window.setTimeout(() => { long = true; undoStep(true); }, 600); } });
-  const stop = () => window.clearTimeout(press);
-  bar.addEventListener('pointerup', stop); bar.addEventListener('pointerleave', stop);
   bar.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
-    if (b.id === 'undo') { if (!long) undoStep(); long = false; }
+    if (b.id === 'undo') undoStep();
+    else if (b.id === 'undoAll') undoStep(true);
     else if (b.id === 'endTurn') finishTurn();
   });
 }

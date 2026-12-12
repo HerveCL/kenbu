@@ -193,6 +193,19 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         await once('bar', `shots/${vp.name}-3d-barre.png`, false);
         await page.click('#undo');
         if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
+        // deux déplacements puis « Début » : tout revient comme au début du tour ; « Annuler » ne défait que le dernier
+        const plan2 = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
+        if (plan2.length >= 2) {
+          for (const p of plan2.slice(0, 2)) { await clickUnit(p.id); await clickCell(p.q, p.r); }
+          const s2 = await snap();
+          await page.click('#undo');
+          const s1 = await snap();
+          if (s1 === s2 || s1 === s0) note(vp.name, '« Annuler » après deux déplacements : mauvais état');
+          await clickUnit(plan2[1].id); await clickCell(plan2[1].q, plan2[1].r);
+          if (await page.isDisabled('#undoAll')) note(vp.name, 'bouton « Début » inactif après deux déplacements');
+          await page.click('#undoAll');
+          if (await snap() !== s0) note(vp.name, '« Début » ne remet pas les pions comme au début du tour');
+        } else note(vp.name, 'test de « Début » non fait (plan trop court)');
       }
       await page.click('#menu'); await page.click('#newGameAsk');
       if (await page.isHidden('#modal')) note(vp.name, 'pas de confirmation avant « Nouvelle partie »');
