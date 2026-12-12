@@ -1,4 +1,4 @@
-/* Kenbu 剣舞 – version 0.2 : plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
+/* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import './style.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
@@ -18,20 +18,17 @@ const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
 const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
-// prototype : sauvegarde à part, pour ne jamais gêner la v0.2 si les deux pages partagent le stockage
-const SAVE_KEY = 'kenbu.proto.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
+const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
 
 type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
 let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
-// Décisions d'Hervé (déc. 2026) : plateau de 5 cases de côté et kanabō B, plus de réglage.
+// Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
-// Prototype (déc. 2026) : plateau allongé de 44 cases à essayer, réglable pour comparer avec l'hexagone de 61 cases.
-let boardShape: S.BoardShape = 'allonge';
-// Règle à l'essai : renforts (les pions collés à un combat s'y joignent). Activée par défaut dans le prototype.
-let renfort = true;
+// Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
+const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
@@ -43,16 +40,12 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); store.set('kenbu.proto.shape', boardShape); store.set('kenbu.proto.renfort', renfort ? '1' : '0'); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
     if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
   } catch { /* réglages par défaut */ }
-  const sh = new URLSearchParams(location.search).get('plateau') || store.get('kenbu.proto.shape');
-  if (sh === 'hex' || sh === 'allonge') boardShape = sh;
-  const rf = new URLSearchParams(location.search).get('renfort') || store.get('kenbu.proto.renfort');
-  if (rf === '0' || rf === '1') renfort = rf === '1';
 }
 interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -259,9 +252,7 @@ function setupPanel() {
 }
 
 function settings() {
-  return `<label class="tog">Plateau <select id="shape" ${g && g.phase === 'play' ? 'disabled' : ''}><option value="allonge" ${boardShape === 'allonge' ? 'selected' : ''}>Allongé, 44 cases (prototype)</option><option value="hex" ${boardShape === 'hex' ? 'selected' : ''}>Hexagone, 61 cases</option></select></label>`
-    + `<label class="tog"><input type="checkbox" id="renfort" ${(g && g.phase === 'play' ? !!g.rules?.renfort : renfort) ? 'checked' : ''} ${g && g.phase === 'play' ? 'disabled' : ''}> Renforts (règle à l'essai)</label><p class="muted" style="margin:0">Quand un combat éclate, les pions collés à la case, des deux camps, s'y joignent (3 par camp au plus).</p>`
-    + `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
+  return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
 }
@@ -325,8 +316,6 @@ $('panel').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
-  if (t.id === 'shape') { boardShape = t.value as S.BoardShape; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; clan = clan.slice(); placing = null; render(); }
-  if (t.id === 'renfort') { renfort = (t as HTMLInputElement).checked; if (g.phase !== 'play') g.rules = { renfort }; render(); }
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }
   saveSettings();
 });
@@ -502,18 +491,19 @@ function weaponsBoard() {
       return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
 }
 const TUTO = [
-  { t: 'Bienvenue dans Kenbu', b: () => `<p><i>Kenbu (剣舞) : la danse du sabre.</i></p><p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
+  { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
   { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
   { t: 'Les armes', b: weaponsBoard },
-  { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
+  { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
   { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
       <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
       <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
-  { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
+  { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>. Les combats ont lieu en fin de tour, dans une arène.</p>
+      <p><b>Renforts</b> : les pions collés à la case du combat, des deux camps, s'y joignent (3 par camp au plus). Reste groupé, un pion isolé est une proie.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
 ];

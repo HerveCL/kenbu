@@ -16,7 +16,7 @@ const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swift
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 
-for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB-hex', width: 412, height: 915, v3d: true, seed: 7, hex: true }]) {
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
@@ -97,7 +97,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (clipped) note(vp.name, 'cases coupées hors du plateau : ' + clipped);
 
   // 2) clan : roi + cavalier + soldat
-  if (!(await page.isChecked('#renfort'))) note(vp.name, 'case « Renforts » non cochée par défaut');
+  if (await page.$('#shape') || await page.$('#renfort')) note(vp.name, 'réglages plateau / renforts encore proposés (règles tranchées)');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
   if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
   await page.click('button[data-del="2"]');
@@ -202,7 +202,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
   await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
-  if (await page.evaluate(() => localStorage.getItem('kenbu.proto.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
+  if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (téléphone qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur
   if (vp.name === 'desktop') {
@@ -228,6 +228,30 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (keys[0] !== '1' || keys[1] !== null) note('migration', 'clés non migrées : ' + JSON.stringify(keys));
   const title = await page.title(), h1 = await page.textContent('h1');
   if (!title.startsWith('Kenbu 剣舞 – La Guerre des clans') || h1.trim() !== 'Kenbu 剣舞') note('migration', 'titre inattendu : ' + title + ' / ' + h1);
+  await ctx.close();
+}
+
+// Partie sauvegardée avec la v0.2 (hexagone de 61 cases, sans renforts) : elle doit se reprendre telle quelle.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => note('ancienne sauvegarde', 'erreur JS ' + e.message));
+  await page.goto(BASE + '?seed=5&notuto');
+  await page.evaluate(() => {
+    const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
+    S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
+    delete g.shape; delete g.rules;
+    localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() }));
+    localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' }));
+  });
+  await page.reload();
+  if (!(await page.isVisible('#resume'))) note('ancienne sauvegarde', 'pas de bouton « Reprendre »');
+  else {
+    await page.click('#resume');
+    const n = await page.evaluate(() => document.querySelectorAll('polygon.hex').length);
+    if (n !== 61) note('ancienne sauvegarde', 'plateau repris avec ' + n + ' cases au lieu de 61');
+    await page.screenshot({ path: 'shots/ancienne-sauvegarde.png' });
+  }
   await ctx.close();
 }
 await browser.close();
