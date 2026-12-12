@@ -7,6 +7,11 @@ export type TerrainKey = 'plaine' | 'bambou' | 'colline' | 'riziere';
 export type KanaboMode = 'A' | 'B';
 /** Forme du plateau : hexagone régulier (5 cases de côté, 61 cases) ou hexagone allongé du prototype (4 faces de 4 cases, 2 faces de 5, 44 cases). */
 export type BoardShape = 'hex' | 'allonge';
+/** Règles à l'essai (prototype) pour provoquer des mêlées à plus de 2 pions. Absentes = règles de la v0.2.
+ *  renfort : quand un combat éclate, les pions collés à la case (des deux camps) s'y joignent, jusqu'à 3 par camp.
+ *  engage : quitter une case collée à un ennemi coûte 1 point de plus (on ne se dérobe plus gratuitement).
+ *  nombre : +1 en Attaque par allié en plus dans le combat (résolution automatique). */
+export interface Variants { renfort?: boolean; engage?: boolean; nombre?: boolean }
 
 export interface Hex { q: number; r: number }
 export interface Unit extends Hex {
@@ -21,9 +26,10 @@ export interface Game {
   winner: Player | -1 | null; draw: boolean; phase: 'setup' | 'placement' | 'play' | 'over'; log: string[];
   kanabo?: KanaboMode;
   shape?: BoardShape; // absent = 'hex' (anciennes sauvegardes)
+  rules?: Variants;
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
-export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[] }
+export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
 export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[] }
 export interface CombatReport extends Hex {
   terrain: TerrainKey; attackers: Unit[]; defenders: Unit[]; attWin: boolean; log: string[]; dead: Unit[];
@@ -177,8 +183,9 @@ export function reachable(g: Game, u: Unit): Map<string, Dest> {
   while (queue.length) {
     queue.sort((a, b) => a.c - b.c);
     const cur = queue.shift()!;
+    const exit = g.rules?.engage && neighbors(cur.q, cur.r).some(n => g.units.some(o => o.owner !== u.owner && o.q === n.q && o.r === n.r)) ? 1 : 0;
     for (const n of neighbors(cur.q, cur.r)) {
-      const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost;
+      const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost + exit;
       if (c > g.movesLeft) continue;
       const k = key(n.q, n.r), st = cellState(g, n.q, n.r, u.owner);
       if (st === 'full') continue;
@@ -206,12 +213,13 @@ export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 |
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
-export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey } = {}) {
+export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey; nombre?: boolean } = {}) {
   const wOf = opts.weaponOf || ((u: Unit) => u.weapon);
   const mk = (u: Unit, side: 'att' | 'def'): SimFighter => {
     const w = wOf(u), W = WEAPONS[w];
     const s = stats({ ...u, weapon: w }, terrain);
     if (side === 'def') { if (guarded(u)) s.def += 1; if (terrain === 'colline') s.def += 1; }
+    if (opts.nombre) s.att += (side === 'att' ? attackers : defenders).length - 1;
     return { u, side, s, hp: s.hp, bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, kills: 0 };
   };
   const F = attackers.map(u => mk(u, 'att')).concat(defenders.map(u => mk(u, 'def')));
@@ -250,12 +258,28 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Combats à livrer en fin de tour. */
 export function combatsPending(g: Game): Combat[] {
+  return gather(g.units, g.turn, g.terrain, g.rules);
+}
+/** Combats de fin de tour pour le camp « me » : pions sur la case attaquée, plus les renforts collés à la case si la règle est active. */
+export function gather(units: Unit[], me: Player, terrain: Record<string, TerrainKey>, rules?: Variants): Combat[] {
   const cells = new Map<string, Hex>();
-  g.units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), { q: u.q, r: u.r }); });
-  return [...cells.values()].map(c => {
-    const here = unitsAt(g, c.q, c.r);
-    return { q: c.q, r: c.r, terrain: g.terrain[key(c.q, c.r)], att: here.filter(u => u.owner === g.turn), def: here.filter(u => u.owner !== g.turn) };
+  units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), { q: u.q, r: u.r }); });
+  const used = new Set<number>();
+  const list = [...cells.values()].map(c => {
+    const here = units.filter(u => u.q === c.q && u.r === c.r);
+    here.forEach(u => used.add(u.id));
+    return { q: c.q, r: c.r, terrain: terrain[key(c.q, c.r)], att: here.filter(u => u.owner === me), def: here.filter(u => u.owner !== me), nombre: !!rules?.nombre } as Combat;
   });
+  if (rules?.renfort) list.forEach(c => {
+    // renforts : pions voisins pas encore engagés ailleurs, les plus forts d'abord, 3 par camp au plus
+    const near = units.filter(u => !used.has(u.id) && dist(u, c) === 1).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.id - b.id));
+    near.forEach(u => {
+      const side = u.owner === me ? c.att : c.def;
+      if (side.length >= MAX_ATT) return;
+      side.push(u); used.add(u.id);
+    });
+  });
+  return list;
 }
 export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport {
   const all = c.att.concat(c.def);
@@ -268,7 +292,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   return report;
 }
 export function simResult(c: Combat): CombatResult {
-  const r = simulate(c.att, c.def, c.terrain);
+  const r = simulate(c.att, c.def, c.terrain, { nombre: c.nombre });
   const kills: Record<number, number> = {}; r.fighters.forEach(f => { kills[f.u.id] = f.kills; });
   return { attWin: r.attWin, deadIds: r.dead.map(u => u.id), kills, log: r.log };
 }
@@ -303,12 +327,9 @@ export function aiPlan(g: Game): PlanStep[] {
   function evaluate(s: Game) {
     let score = 0;
     // 1) combats de fin de tour simulés
-    const cells = new Map<string, Unit>();
-    s.units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), u); });
     let units = s.units.map(u => ({ ...u }));
-    cells.forEach(c => {
-      const here = units.filter(u => u.q === c.q && u.r === c.r);
-      const res = simulate(here.filter(u => u.owner === me), here.filter(u => u.owner !== me), s.terrain[key(c.q, c.r)], { weaponOf: guess });
+    gather(units, me, s.terrain, s.rules).forEach(c => {
+      const res = simulate(c.att, c.def, c.terrain, { weaponOf: guess, nombre: c.nombre });
       res.dead.forEach(d => { score += (d.owner === me ? -12 : 10) * VAL[d.type]; });
       const ids = new Set(res.dead.map(d => d.id));
       units = units.filter(u => !ids.has(u.id));
@@ -322,7 +343,8 @@ export function aiPlan(g: Game): PlanStep[] {
       const grp: Unit[] = []; let tot = 0;
       near.forEach(x => { if (grp.length < MAX_ATT && tot + x.d <= MOVES) { grp.push(x.f); tot += x.d; } });
       const defs = units.filter(o => o.q === u.q && o.r === u.r && o.owner === me);
-      const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess });
+      if (s.rules?.renfort) units.forEach(o => { if (o.owner === me && dist(o, u) === 1 && defs.length < MAX_ATT && !defs.includes(o)) defs.push(o); });
+      const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess, nombre: s.rules?.nombre });
       if (res.attWin) score -= 5 * VAL[u.type];
       else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type]; });
     });

@@ -97,6 +97,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (clipped) note(vp.name, 'cases coupées hors du plateau : ' + clipped);
 
   // 2) clan : roi + cavalier + soldat
+  if (!(await page.isChecked('#renfort'))) note(vp.name, 'case « Renforts » non cochée par défaut');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
   if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
   await page.click('button[data-del="2"]');
@@ -113,6 +114,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const ys = await page.evaluate(() => { const S = window.kenbuDebug.S, b = window.kenbu3d, m = p => { const c = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === p); return c.reduce((a, c) => a + b.screenOf(c.q, c.r).y, 0) / c.length; }; return [m(0), m(1)]; });
     if (!(ys[0] > ys[1] + 100)) note(vp.name, 'zone rouge pas du côté du joueur en 3D : ' + ys.map(Math.round));
   }
+  const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
+  if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));
+  if (!(await page.$('#renfort'))) { /* réglage affiché sur l'écran du clan seulement */ }
   const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
   await clickCell(first.q, first.r);
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
@@ -139,6 +143,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
+      if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
       if (st.done) { arenas++; await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
