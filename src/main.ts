@@ -289,6 +289,9 @@ function playPanel() {
 function combatNote() {
   return S.combatsPending(g).map(c => `combat ${c.att.length} contre ${c.def.length}`).join(', ');
 }
+// icônes dessinées (pas de bibliothèque) : flèche = un déplacement en arrière, double flèche = retour au début du tour
+const ico = (d: string) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ARROW1 = ico('M15 5 L8 12 L15 19'), ARROW2 = ico('M12 5 L5 12 L12 19 M19 5 L12 12 L19 19');
 function actionBar() {
   const bar = $('actionbar');
   const show = !arena && g.phase === 'play' && g.winner === null;
@@ -298,8 +301,8 @@ function actionBar() {
   const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}`;
   bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
-    + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement"><b>↶</b><small>Annuler</small></button>`
-    + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour"><b>⟲</b><small>Début</small></button>`
+    + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
+    + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
     + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
 }
 function undoStep(all = false) {
