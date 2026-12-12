@@ -145,3 +145,13 @@ test('pas de contact au premier tour : un cavalier ne peut pas frapper dès sa p
   assert.strictEqual(a.active, 1);
   assert.ok([...A.reach(a, f).values()].every(c => A.targets(a, f, c).length === 0));
 });
+
+test('frise : l\'ordre commence par le pion actif, et se vide quand le combat est fini', () => {
+  const mk = (id: number, owner: S.Player, type: S.UnitType) => ({ id, owner, type, weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
+  const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, 'cavalier')], def: [mk(2, 1, 'soldat')] }, { seed: 3 });
+  const o = A.turnOrder(st);
+  assert.strictEqual(o.now[0], st.active);
+  assert.strictEqual(o.next.length, 2);
+  A.autoResolve(st);
+  assert.deepStrictEqual(A.turnOrder(st).now, []);
+});

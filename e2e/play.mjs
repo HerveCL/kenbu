@@ -147,11 +147,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
       if (!st.done) { // frise : le premier sceau est le pion actif ; une fiche par combattant, celle du pion actif en avant
-        const ui = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, o = window.kenbuDebug.Arena.turnOrder(A);
+        // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
+        const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
           return { first: o.now[0], active: A.active, seals: document.querySelectorAll('#frise .fz').length, sheets: document.querySelectorAll('.sheet').length, n: A.fighters.length,
             act: document.querySelector('.sheet.active') && +document.querySelector('.sheet.active').dataset.fig, frise: !document.getElementById('frise').hidden }; });
-        if (!ui.frise || ui.first !== ui.active || ui.seals < 2) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
-        if (ui.sheets !== ui.n || ui.act !== ui.active) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
+        if (ui && (!ui.frise || ui.first !== ui.active || ui.seals < 2)) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
+        if (ui && (ui.sheets !== ui.n || ui.act !== ui.active)) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
       }
       if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
