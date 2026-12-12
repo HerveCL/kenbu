@@ -11,12 +11,13 @@ export type BoardShape = 'hex' | 'allonge';
  *  renfort : quand un combat éclate, les pions collés à la case (des deux camps) s'y joignent, jusqu'à 3 par camp.
  *  engage : quitter une case collée à un ennemi coûte 1 point de plus (on ne se dérobe plus gratuitement).
  *  nombre : +1 en Attaque par allié en plus dans le combat (résolution automatique). */
-export interface Variants { renfort?: boolean; engage?: boolean; nombre?: boolean }
+export interface Variants { renfort?: boolean; engage?: boolean; nombre?: boolean; /** pas de retour sur une case quittée pendant le tour (plus d'allers-retours pour « passer ») */ noBack?: boolean; /** un pion ne peut pas revenir sur sa case de départ du tour (variante plus souple) */ noHome?: boolean }
 
 export interface Hex { q: number; r: number }
 export interface Unit extends Hex {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey;
   xp: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
+  trail?: string[]; // cases occupées pendant le tour en cours (règle noBack)
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey }
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
@@ -188,6 +189,8 @@ export function reachable(g: Game, u: Unit): Map<string, Dest> {
       const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost + exit;
       if (c > g.movesLeft) continue;
       const k = key(n.q, n.r), st = cellState(g, n.q, n.r, u.owner);
+      if (g.rules?.noBack && u.trail?.includes(k)) continue;
+      if (g.rules?.noHome && u.trail && u.trail[0] === k) continue;
       if (st === 'full') continue;
       if (st === 'enemy') { if (!out.has(k) || out.get(k)!.cost > c) out.set(k, { q: n.q, r: n.r, cost: c, attack: true }); continue; }
       if (best.has(k) && best.get(k)! <= c) continue;
@@ -204,6 +207,7 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
   if (!u) throw new Error('Pion inconnu');
   const dest = reachable(g, u).get(key(q, r));
   if (!dest) throw new Error('Déplacement interdit');
+  if (g.rules?.noBack || g.rules?.noHome) u.trail = (u.trail || [key(u.q, u.r)]).concat(key(q, r));
   g.movesLeft -= dest.cost; u.q = q; u.r = r; u.moved += dest.cost;
   if (zoneOf(q, r) !== u.owner) u.leftZone = true;
   if (dest.attack) u.attacking = true;
@@ -298,11 +302,11 @@ export function simResult(c: Combat): CombatResult {
 }
 export function resolveCombats(g: Game, resolver: Resolver = simResult): CombatReport[] {
   const reports = combatsPending(g).map(c => applyCombat(g, c, resolver(c, g)));
-  g.units.forEach(u => { u.attacking = false; u.moved = 0; });
+  g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   return reports;
 }
 export function closeTurn(g: Game, nCombats: number) {
-  g.units.forEach(u => { u.attacking = false; u.moved = 0; });
+  g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   g.calm = nCombats ? 0 : g.calm + 1;
   const alive = [0, 1].map(p => g.units.some(u => u.owner === p));
   if (!alive[0] || !alive[1]) { g.winner = alive[0] ? 0 : 1; g.phase = 'over'; }

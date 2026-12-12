@@ -78,3 +78,40 @@ test('renforts : l\'IA joue des parties complètes sur les deux plateaux, et les
   }
   assert.ok(multi / fights > 0.3, `mêlées : ${multi} sur ${fights} combats`);
 }, 120000);
+
+test('sans retour : un pion ne revient pas sur une case quittée pendant le tour, et repart à neuf au tour suivant', () => {
+  const free = setup({}), nb = setup({ noBack: true });
+  for (const t of [free, nb]) { const u = t.mk(0, 'soldat', 0, 0); t.mk(1, 'soldat', 3, -3); S.move(t.g, u.id, 1, 0); }
+  assert.ok(S.reachable(free.g, free.g.units[0]).has(S.key(0, 0)), 'règle actuelle : aller-retour permis');
+  assert.ok(!S.reachable(nb.g, nb.g.units[0]).has(S.key(0, 0)), 'aller-retour interdit');
+  assert.ok(S.reachable(nb.g, nb.g.units[0]).size > 0, 'il peut encore aller ailleurs');
+  nb.g.movesLeft = 0; S.endTurn(nb.g); nb.g.turn = 0; nb.g.movesLeft = 3;
+  assert.ok(S.reachable(nb.g, nb.g.units[0]).has(S.key(0, 0)), 'au tour suivant il peut revenir');
+});
+
+test('sans retour : l\'IA joue des parties complètes sans jamais faire d\'aller-retour', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const g = S.newGame({ seed, terrain: true, shape: 'allonge' }); g.rules = { renfort: true, noBack: true };
+    const rand = S.rng(seed);
+    S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play';
+    let guard = 0;
+    while (g.winner === null && guard++ < 300) {
+      const start = new Map(g.units.map(u => [u.id, S.key(u.q, u.r)]));
+      const plan = S.aiPlan(g);
+      plan.forEach(p => S.move(g, p.id, p.q, p.r));
+      assert.ok(S.canEndTurn(g));
+      plan.forEach(p => { const u = g.units.find(x => x.id === p.id); if (u && u.moved) assert.notStrictEqual(S.key(u.q, u.r), start.get(u.id), 'retour à la case de départ seed ' + seed); });
+      S.endTurn(g);
+    }
+    assert.notStrictEqual(g.winner, null);
+  }
+}, 120000);
+
+test('finir ailleurs : un pion ne peut pas revenir sur sa case de départ du tour, mais les petites boucles restent possibles', () => {
+  const t = setup({ noHome: true });
+  const u = t.mk(0, 'soldat', 0, 0); t.mk(1, 'soldat', 3, -3);
+  S.move(t.g, u.id, 1, 0);
+  assert.ok(!S.reachable(t.g, u).has(S.key(0, 0)));
+  S.move(t.g, u.id, 1, -1);
+  assert.ok(S.reachable(t.g, u).has(S.key(1, 0)), 'revenir sur une case intermédiaire reste permis');
+});
