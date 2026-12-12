@@ -509,6 +509,13 @@ function drawArena() {
   });
   svg.innerHTML = h;
 }
+/** Barre de PV en crans (1 cran = 1 PV), couleur du clan ; les crans que l'attaque enlèverait sont hachurés en rouge. */
+function hpBar(o: Arena.Fighter, loss: number) {
+  const hp = Math.max(0, o.hp), cut = Math.max(0, hp - loss);
+  let h = '';
+  for (let i = 0; i < o.max; i++) h += `<i class="${i < cut ? 'on' : i < hp ? 'lose' : ''}"></i>`;
+  return `<span class="hpbar p${o.owner}${o.max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${o.max}${loss ? ', perdrait ' + Math.min(loss, hp) : ''}">${h}</span>`;
+}
 function figLine(o: Arena.Fighter) { return `${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 function arenaPanel() {
   const view = arena!, A = view.A, c = view.c;
@@ -522,19 +529,24 @@ function arenaPanel() {
     const step = (n: number, txt: string, on: boolean, done: boolean) => `<span class="step ${on ? 'on' : ''} ${done ? 'done' : ''}">${n}. ${txt}</span>`;
     const hint = !mine ? 'L\'IA réfléchit à son action.'
       : (A.moved ? '' : 'Touche une case dorée pour te déplacer, en ligne droite. ')
-        + (tg.length ? 'Touche un ennemi cerclé de rouge pour l\'attaquer : le chiffre donne les dégâts († = il tombe).' : A.moved ? 'Aucun ennemi à portée : termine l\'action.' : 'Aucun ennemi à portée pour l\'instant.');
+        + (tg.length ? 'Touche un ennemi cerclé de rouge pour l\'attaquer : le chiffre donne les PV qu\'il perdra († = il tombe).' : A.moved ? 'Aucun ennemi à portée : termine l\'action.' : 'Aucun ennemi à portée pour l\'instant.')
+        + (tg.some(t => t.bump) ? ' Kanabō : l\'ennemi bloqué perd 1 PV de plus, déjà compté.' : '')
+        + (tg.some(t => t.also) ? ' Nodachi : ton coup touche aussi l\'autre ennemi collé à toi (chiffre sur lui).' : '');
     top = `<div class="card"><div class="turnhead">${sealHtml(f.type, f.owner, 40)}<div><span class="muted">Combat · ${S.TERRAINS[A.terrain].name} · round ${Math.min(A.round, 25)}</span>
       <h2 class="who p${f.owner}" style="margin:0">Tour de : ${S.TYPES[f.type].name} ${f.owner === 0 ? '(toi)' : '(IA)'}</h2></div></div>
       ${mine ? `<div class="steps">${step(1, 'Déplace-toi (facultatif)', !A.moved, A.moved)}<span aria-hidden="true">→</span>${step(2, 'Attaque', A.moved || !Arena.reach(A, f).size, false)}</div>` : ''}
       <p class="muted" style="margin:6px 0 0">${hint}</p><p class="muted" style="margin:4px 0 0;font-size:13px">${c.att.length} contre ${c.def.length} · ${terr}</p></div>`;
   }
   const active = view.done || A.winner ? null : A.active;
+  // PV que chaque ennemi perdrait si tu l'attaques maintenant (hachurés dans sa barre)
+  const loss = new Map<number, number>();
+  if (active != null) { const f = Arena.fighter(A, active)!; if (f.owner === 0 && !busy) Arena.targets(A, f).forEach(t => loss.set(t.id, Math.max(loss.get(t.id) || 0, t.dmg))); }
   const sheet = (o: Arena.Fighter) => {
     const W = S.WEAPONS[o.weapon], dead = o.hp <= 0;
     const chip = (v: string | number, k: string) => `<span><b>${v}</b>${k}</span>`;
     return `<button class="sheet p${o.owner} ${o.id === active ? 'active' : ''} ${o.id === arenaFocus ? 'focus' : ''} ${dead ? 'dead' : ''}" data-fig="${o.id}">
       <span class="shd">${sealHtml(o.type, o.owner, 34, dead)}<span class="snm"><b>${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''}</b><span class="sw"><i>${W.glyph}</i>${W.name}</span></span><span class="shp">${o.id === active ? '<em class="joue">Joue</em>' : ''}${dead ? 'tombé' : o.hp + '/' + o.max}</span></span>
-      <span class="hp"><i style="width:${Math.max(0, o.hp) / o.max * 100}%"></i></span>
+      ${hpBar(o, loss.get(o.id) || 0)}
       <span class="schips">${chip(o.s.att, 'Att')}${chip(o.s.def, 'Déf')}${chip(o.s.dmg, 'Dég')}${chip(o.move, 'Mvt')}${chip(o.s.init, 'Init')}</span></button>`;
   };
   // ordre fixe (demande d'Hervé) : tes pions d'abord, puis ceux de l'IA ; le pion qui joue est signalé par sa fiche, pas par sa place
