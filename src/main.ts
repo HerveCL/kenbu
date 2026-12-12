@@ -539,10 +539,11 @@ function arenaPanel() {
   };
   // ordre fixe (demande d'Hervé) : tes pions d'abord, puis ceux de l'IA ; le pion qui joue est signalé par sa fiche, pas par sa place
   const sheets = A.fighters.slice().sort((a, b) => (a.owner - b.owner) || (a.id - b.id)).map(sheet).join('');
-  const last = A.log.slice(-3).reverse(), older = A.log.slice(0, -3).reverse();
+  // déroulé dans l'ordre chronologique, numéros justes ; les 3 dernières actions visibles, le début replié au-dessus
+  const older = A.log.slice(0, -3), last = A.log.slice(-3);
   return top + `<div class="card"><h3>Combattants</h3><div class="sheets">${sheets}</div></div>
-    <div class="card"><h3>Déroulé</h3><ol id="log" class="short">${last.map(l => `<li>${esc(l)}</li>`).join('') || '<li class="muted">Le combat commence.</li>'}</ol>
-    ${older.length ? `<details><summary class="muted">Voir tout (${A.log.length})</summary><ol class="short">${older.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}</div>`;
+    <div class="card"><h3>Déroulé</h3>${older.length ? `<details><summary class="muted">Voir le début (${older.length} action${older.length > 1 ? 's' : ''})</summary><ol class="short">${older.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}
+    <ol id="log" class="short" start="${older.length + 1}">${last.map(l => `<li>${esc(l)}</li>`).join('') || '<li class="muted">Le combat commence.</li>'}</ol></div>`;
 }
 
 /** Frise d'initiative sous l'arène : qui joue maintenant, qui suit, puis l'ordre du round suivant. */
@@ -552,7 +553,7 @@ function friseHtml() {
   const o = Arena.turnOrder(A);
   const seal = (id: number, cls: string) => { const f = Arena.fighter(A, id)!; return `<span class="fz ${cls} p${f.owner}" title="${esc(figLine(f))} · Initiative ${f.s.init}">${sealHtml(f.type, f.owner, cls === 'now' ? 40 : 28)}<b>${f.s.init}</b></span>`; };
   return `<span class="flabel">Ordre</span>` + o.now.map((id, i) => seal(id, i === 0 ? 'now' : 'soon')).join('')
-    + `<span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>` + o.next.map(id => seal(id, 'later')).join('');
+    + `<span class="fnext"><span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>${o.next.map(id => seal(id, 'later')).join('')}</span>`;
 }
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------

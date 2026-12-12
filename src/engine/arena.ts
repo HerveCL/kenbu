@@ -145,7 +145,8 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
   return out;
 }
 
-const name = (f: Fighter) => (f.side === 'att' ? 'l\'attaquant ' : 'le défenseur ') + TYPES[f.type].name.toLowerCase();
+// journal lisible (demande d'Hervé) : « ton cavalier » / « le roi ennemi » plutôt que attaquant / défenseur
+const name = (f: Fighter) => (f.owner === 0 ? 'ton ' + TYPES[f.type].name.toLowerCase() : 'le ' + TYPES[f.type].name.toLowerCase() + ' ennemi');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hpTxt = (t: Fighter) => (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
 

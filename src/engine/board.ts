@@ -228,7 +228,7 @@ export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainK
   };
   const F = attackers.map(u => mk(u, 'att')).concat(defenders.map(u => mk(u, 'def')));
   const log: string[] = [];
-  const nm = (f: SimFighter) => (f.side === 'att' ? 'l\'attaquant ' : 'le défenseur ') + TYPES[f.u.type].name.toLowerCase();
+  const nm = (f: SimFighter) => (f.u.owner === 0 ? 'ton ' + TYPES[f.u.type].name.toLowerCase() : 'le ' + TYPES[f.u.type].name.toLowerCase() + ' ennemi');
   const dmgOf = (a: SimFighter, t: SimFighter, melee: boolean) => Math.max(1, ((a.bow && melee) ? 1 : a.s.dmg) + a.s.att - (a.pierce ? 0 : t.s.def));
   const alive = (side: 'att' | 'def') => F.filter(f => f.side === side && f.hp > 0);
   const strike = (a: SimFighter, melee: boolean) => {

@@ -155,3 +155,12 @@ test('frise : l\'ordre commence par le pion actif, et se vide quand le combat es
   A.autoResolve(st);
   assert.deepStrictEqual(A.turnOrder(st).now, []);
 });
+
+test('déroulé lisible : « ton … » pour tes pions, « le … ennemi » pour ceux de l\'IA, jamais attaquant / défenseur', () => {
+  const mk = (id: number, owner: S.Player, type: S.UnitType) => ({ id, owner, type, weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
+  const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, 'cavalier')], def: [mk(2, 1, 'roi')] }, { seed: 4 });
+  A.autoResolve(st);
+  assert.ok(st.log.length > 0);
+  st.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton cavalier frappe le roi ennemi|Le roi ennemi frappe ton cavalier)/, l));
+  assert.ok(!st.log.some(l => /attaquant|défenseur/.test(l)));
+});
