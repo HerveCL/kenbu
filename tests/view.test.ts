@@ -101,3 +101,16 @@ test('bonus de défense : un petit bouclier sur le pion (2D) et dans la légende
   assert.ok(!/stroke="#E3D7BC"/.test(token('roi', 0, 18, { guard: true })), 'ancien anneau encore là');
   assert.ok(shieldIcon().includes(SHIELD));
 });
+
+test('plateau allongé en relief : le socle entoure toutes les cases sans déborder exagérément', async () => {
+  const { outline } = await import('../src/ui/hexmath');
+  S.setSize(5, 'allonge');
+  const poly = outline(S.CELLS, 1.3);
+  const inside = (x: number, z: number) => poly.every((p, i) => { const n = poly[(i + 1) % poly.length]; return (n.x - p.x) * (z - p.z) - (n.z - p.z) * (x - p.x) >= -1e-9; })
+    || poly.every((p, i) => { const n = poly[(i + 1) % poly.length]; return (n.x - p.x) * (z - p.z) - (n.z - p.z) * (x - p.x) <= 1e-9; });
+  S.CELLS.forEach(c => { const w = toWorld(c.q, c.r); for (let a = 0; a < 6; a++) assert.ok(inside(w.x + Math.cos(Math.PI / 2 + a * Math.PI / 3), w.z + Math.sin(Math.PI / 2 + a * Math.PI / 3)), 'coin de case hors du socle'); });
+  const xs = poly.map(p => p.x), zs = poly.map(p => p.z);
+  assert.ok(Math.max(...xs) - Math.min(...xs) < 8 * Math.sqrt(3) + 3, 'socle trop large');
+  assert.ok(Math.max(...zs) - Math.min(...zs) < 9 + 2 + 3, 'socle trop profond');
+  S.setSize(5);
+});

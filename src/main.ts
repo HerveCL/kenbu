@@ -27,6 +27,8 @@ let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: nu
 let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
 // Décisions d'Hervé (déc. 2026) : plateau de 5 cases de côté et kanabō B, plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
+// Prototype (déc. 2026) : plateau allongé de 44 cases à essayer, réglable pour comparer avec l'hexagone de 61 cases.
+let boardShape: S.BoardShape = 'allonge';
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
@@ -38,12 +40,14 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); store.set('kenbu.proto.shape', boardShape); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
     if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
   } catch { /* réglages par défaut */ }
+  const sh = new URLSearchParams(location.search).get('plateau') || store.get('kenbu.proto.shape');
+  if (sh === 'hex' || sh === 'allonge') boardShape = sh;
 }
 interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -57,14 +61,14 @@ function readSave(): Save | null {
 function resumeGame() {
   const s = readSave(); if (!s) return;
   seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
-  S.setSize(g.size); arena = null; queue = []; placing = null;
+  S.useGame(g); arena = null; queue = []; placing = null;
   addLog('Partie reprise.');
   beginTurn();
 }
 
 function newGame(sd?: number) {
   seed = sd || (Date.now() % 100000) + 1;
-  g = S.newGame({ seed, terrain: terrainOn, size: boardSize });
+  g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape });
   g.kanabo = kanabo;
   clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
   $('modal').hidden = true; render();
@@ -127,7 +131,8 @@ function drawBoard() {
   $('boardwrap').classList.toggle('v3d', use);
   if (b3d) b3d.setVisible(use);
   if (!use || !b3d) return drawBoard2D();
-  S.setSize(g.size || 5);
+  S.useGame(g);
+  $('boardwrap').classList.toggle('long', S.shape() === 'allonge'); // plateau allongé vu depuis la zone rouge : plus profond que large
   $('legend').hidden = false; $('legend').innerHTML = legendHtml();
   const marks: BoardView['marks'] = [];
   if (g.phase === 'placement' && placing && placing.length) S.CELLS.forEach(c => { if (S.zoneOf(c.q, c.r) === 0 && !S.unitsAt(g, c.q, c.r).length) marks.push({ q: c.q, r: c.r, spot: true }); });
@@ -136,15 +141,16 @@ function drawBoard() {
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
-  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.terrainOn}`, radius: S.radius(), cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
+  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
 }
 
 function drawBoard2D() {
   const svg = $('board'); $('legend').hidden = false;
-  S.setSize(g.size || 5);
-  const R = S.radius();
-  const minX = -SZ * SQ * (R + 0.5) - 6, minY = -(SZ * 1.5 * R + SZ) - 6;
-  svg.setAttribute('viewBox', `${minX} ${minY} ${-minX * 2} ${-minY * 2}`);
+  S.useGame(g);
+  // cadre ajusté aux cases (hexagone régulier ou allongé)
+  const xs = S.CELLS.map(c => px(c).x), ys = S.CELLS.map(c => px(c).y);
+  const minX = Math.min(...xs) - SZ * SQ / 2 - 6, minY = Math.min(...ys) - SZ - 6, maxX = Math.max(...xs) + SZ * SQ / 2 + 6, maxY = Math.max(...ys) + SZ + 6;
+  svg.setAttribute('viewBox', `${minX} ${minY} ${maxX - minX} ${maxY - minY}`);
   const reach = reachNow();
   let h = PATTERNS;
   S.CELLS.forEach(c => {
@@ -248,14 +254,15 @@ function setupPanel() {
 }
 
 function settings() {
-  return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
+  return `<label class="tog">Plateau <select id="shape" ${g && g.phase === 'play' ? 'disabled' : ''}><option value="allonge" ${boardShape === 'allonge' ? 'selected' : ''}>Allongé, 44 cases (prototype)</option><option value="hex" ${boardShape === 'hex' ? 'selected' : ''}>Hexagone, 61 cases</option></select></label>`
+    + `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
 }
 
 function placePanel() {
   const next = placing && placing[0];
-  return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, en bas). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
+  return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
     ${next ? `<div class="row">${sealHtml(next.type, 0)}<span class="nm">À placer : <b>${S.TYPES[next.type].name}</b> (${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
     <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace">Recommencer</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
 }
@@ -290,7 +297,7 @@ $('panel').addEventListener('click', e => {
   else if (d.del) { clan.splice(+d.del, 1); render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); render(); }
-  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.phase = 'placement'; placing = clan.slice(); render(); }
   else if (b.id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
   else if (b.id === 'resetPlace') { g.units = g.units.filter(u => u.owner !== 0); placing = clan.slice(); render(); }
   else if (b.id === 'start') startGame();
@@ -308,7 +315,8 @@ $('panel').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
-  if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
+  if (t.id === 'shape') { boardShape = t.value as S.BoardShape; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; clan = clan.slice(); placing = null; render(); }
+  if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; render(); }
   saveSettings();
 });
 

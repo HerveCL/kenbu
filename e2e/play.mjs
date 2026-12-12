@@ -16,7 +16,7 @@ const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swift
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 
-for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB-hex', width: 412, height: 915, v3d: true, seed: 7, hex: true }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
@@ -45,7 +45,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
     return st;
   };
-  await page.goto(BASE + '?seed=' + (vp.seed || 42));
+  await page.goto(BASE + '?seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
 
   // 1) tutoriel à la première visite
   if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
@@ -106,7 +106,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   await page.click('#toPlace');
-  await clickCell(0, 4);
+  // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
+  const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
+  if (nCells !== (vp.hex ? 61 : 44)) note(vp.name, 'plateau de ' + nCells + ' cases');
+  if (!vp.hex && vp.v3d) { // caméra derrière la zone rouge : la zone du joueur est en bas de l'écran, celle de l'IA en haut
+    const ys = await page.evaluate(() => { const S = window.kenbuDebug.S, b = window.kenbu3d, m = p => { const c = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === p); return c.reduce((a, c) => a + b.screenOf(c.q, c.r).y, 0) / c.length; }; return [m(0), m(1)]; });
+    if (!(ys[0] > ys[1] + 100)) note(vp.name, 'zone rouge pas du côté du joueur en 3D : ' + ys.map(Math.round));
+  }
+  const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
+  await clickCell(first.q, first.r);
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
@@ -195,7 +203,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (vp.name === 'desktop') {
     await page.evaluate(() => window.kenbu3d.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
     await page.waitForTimeout(300);
-    const ok = await page.evaluate(() => document.querySelectorAll('polygon.hex').length === 61 && !document.getElementById('boardwrap').classList.contains('v3d'));
+    const ok = await page.evaluate(() => document.querySelectorAll('polygon.hex').length === window.kenbuDebug.S.CELLS.length && !document.getElementById('boardwrap').classList.contains('v3d'));
     if (!ok) note(vp.name, 'pas de repli en 2D quand la 3D tombe');
     await page.screenshot({ path: `shots/${vp.name}-6b-repli-2d.png` });
   }

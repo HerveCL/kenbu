@@ -11,7 +11,7 @@ header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color
 .hbtns{display:flex;gap:8px}
 main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:18px;padding:8px max(4vw,14px) 28px;max-width:1240px;margin:0 auto;align-items:start}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){#board3d{aspect-ratio:1.1/1;border-radius:4px}.boardwrap{padding:2px;margin-inline:-10px;border-radius:8px}}
+@media(max-width:600px){#board3d{aspect-ratio:1.1/1;border-radius:4px}.boardwrap.long #board3d{aspect-ratio:.92/1}.boardwrap{padding:2px;margin-inline:-10px;border-radius:8px}}
 .boardwrap{background:linear-gradient(#2a251f,#201c18);border:1px solid #3a3229;border-radius:12px;padding:8px;box-shadow:0 18px 40px -22px #000}
 #board3d{display:block;width:100%;aspect-ratio:1.28/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .boardwrap.v3d #board,.boardwrap:not(.v3d) #board3d{display:none}

@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
 import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
-import { toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
-  terrainKey: string; radius: number; cells: Hex[]; terrain: Record<string, TerrainKey>;
+  terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>;
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
 }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
@@ -96,6 +96,7 @@ export class Board3D {
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
   private sun: THREE.DirectionalLight;
+  private rim: THREE.DirectionalLight;
   private terrainGroup = new THREE.Group();
   private pawnGroup = new THREE.Group();
   private markGroup = new THREE.Group();
@@ -104,6 +105,10 @@ export class Board3D {
   private terrainKey = '';
   private terrain: Record<string, TerrainKey> = {};
   private radius = 4;
+  private shape: 'hex' | 'allonge' = 'hex';
+  private cells: Hex[] = [];
+  /** Angle de la caméra autour du plateau : 0 = vue depuis le bas (hexagone), -90° = vue depuis la gauche, derrière la zone rouge (plateau allongé). */
+  private yaw = 0;
   private raf = 0;
   private dirty = false;
   private ray = new THREE.Raycaster();
@@ -132,7 +137,7 @@ export class Board3D {
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     this.scene.add(new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7));
-    const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
+    this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
 
     canvas.addEventListener('click', e => {
@@ -143,6 +148,9 @@ export class Board3D {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
+  /** Tourne un vecteur (x, z) du plan « vue depuis le bas » vers l'angle de caméra du plateau. */
+  private turn(x: number, z: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
+
   setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); } }
 
   // ---------- décor ----------
@@ -150,7 +158,8 @@ export class Board3D {
     this.terrainGroup.children.forEach(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); });
     this.terrainGroup.clear();
     this.proxies = [];
-    this.terrain = v.terrain; this.radius = v.radius;
+    this.terrain = v.terrain; this.radius = v.radius; this.shape = v.shape || 'hex'; this.cells = v.cells.slice();
+    this.yaw = this.shape === 'allonge' ? -Math.PI / 2 : 0;
     const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
     const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
     v.cells.forEach(c => {
@@ -191,9 +200,21 @@ export class Board3D {
     lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshStandardMaterial({ color: ZONE_TINT[i], roughness: 0.6 }))); });
 
     // socle de bois sombre et table
-    const R = v.radius, rp = (1.5 * R + 1.25) / Math.cos(Math.PI / 6);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(rp, rp + 0.12, 0.6, 6).rotateY(Math.PI / 6).translate(0, -0.3, 0), new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(rp + 0.45, rp + 0.6, 0.32, 6).rotateY(Math.PI / 6).translate(0, -0.76, 0), new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: 0x7d6a58 }));
+    const R = v.radius;
+    let rp = (1.5 * R + 1.25) / Math.cos(Math.PI / 6);
+    let topGeo: THREE.BufferGeometry = new THREE.CylinderGeometry(rp, rp + 0.12, 0.6, 6).rotateY(Math.PI / 6).translate(0, -0.3, 0);
+    let baseGeo: THREE.BufferGeometry = new THREE.CylinderGeometry(rp + 0.45, rp + 0.6, 0.32, 6).rotateY(Math.PI / 6).translate(0, -0.76, 0);
+    if (this.shape === 'allonge') {
+      // socle qui épouse la forme allongée : enveloppe des cases, élargie
+      const slab = (m: number, h: number, y0: number) => {
+        const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline(v.cells, m).map(p => new THREE.Vector2(p.x, -p.z))), { depth: h, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); return g;
+      };
+      topGeo = slab(1.3, 0.6, -0.6); baseGeo = slab(1.8, 0.32, -0.92);
+      rp = Math.max(...outline(v.cells, 1.8).map(p => Math.hypot(p.x, p.z)));
+    }
+    const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
+    const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: 0x7d6a58 }));
     top.receiveShadow = base.receiveShadow = true; top.castShadow = base.castShadow = true;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 1 }));
     floor.receiveShadow = true;
@@ -202,7 +223,8 @@ export class Board3D {
     // ombres : la caméra de la lumière couvre juste le socle (meilleure netteté)
     const ext = rp + 1.5, sc = this.sun.shadow.camera;
     sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
-    this.sun.position.set(-16, 11, -12); this.sun.target.position.set(0, 0, 0);
+    const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
+    const rp2 = this.turn(8, 10); this.rim.position.set(rp2.x, 5, rp2.z);
     this.fit();
   }
 
@@ -213,14 +235,19 @@ export class Board3D {
     // on cadre les cases (et un peu de socle), pas tout le socle : sur téléphone chaque case gagne en taille
     const R = this.radius, rb = R + 0.6;
     const pts: THREE.Vector3[] = [];
-    for (let i = 0; i < 6; i++) {
+    if (this.shape === 'allonge') {
+      outline(this.cells, 0.95).forEach(p => pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, -0.5, p.z)));
+      // pions du fond (du côté adverse) : leur tête doit rester dans le cadre
+      const far = this.turn(0, -1), dmax = Math.max(...this.cells.map(c => { const w = toWorld(c.q, c.r); return w.x * far.x + w.z * far.z; }));
+      this.cells.forEach(c => { const w = toWorld(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, 1.8, w.z)); });
+    } else for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
       const cx = SQ3 * rb * Math.cos(a), cz = SQ3 * rb * Math.sin(a), dx = SQ3 * rb * Math.cos(b), dz = SQ3 * rb * Math.sin(b);
       for (let k = 0; k <= 4; k++) { const x = cx + (dx - cx) * k / 4, z = cz + (dz - cz) * k / 4; pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, -0.5, z)); }
     }
-    pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
-    const tilt = 50 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
-    const target = new THREE.Vector3(0, 0, 0.3);
+    if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
+    const tilt = 50 * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const v = p.clone().project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }); return { x0, x1, y0, y1 }; };
@@ -274,7 +301,7 @@ export class Board3D {
     });
     const g = new THREE.Group();
     const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
-    m3.position.y = H + 0.003;
+    m3.position.y = H + 0.003; m3.rotation.y = this.yaw; // picto du dessus lisible depuis la caméra
     m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     g.add(m1, m2, m3);
     if (p.guard) { // bonus de défense : petit bouclier droit devant le pion, toujours face au joueur (même dessin que la légende)
@@ -283,7 +310,7 @@ export class Board3D {
         c.fillStyle = SHIELD_FILL; c.fill(path); c.strokeStyle = SHIELD_LINE; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke(path);
         c.globalAlpha = 0.55; c.lineWidth = 1.6; c.beginPath(); c.moveTo(12, 6.5); c.lineTo(12, 16.5); c.stroke();
       }), transparent: true })));
-      sh.position.set(0.38 * PAWN_W, 0.34, 0.3 * PAWN_W); sh.scale.setScalar(0.5);
+      const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.34, so.z); sh.scale.setScalar(0.5);
       g.add(sh);
     }
     if (p.level > 1) { // expérience : losanges dorés au-dessus du pion, toujours face au joueur (comme les ◆ du plan 2D)
@@ -324,10 +351,10 @@ export class Board3D {
     const seen = new Set<number>();
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.guard, p.level].join();
+      const sig = [p.type, p.owner, p.guard, p.level, this.yaw].join();
       let e = this.pawns.get(p.id);
-      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r), off = slotOffset(p.slot, p.of);
-      const to = new THREE.Vector3(w.x + off.dx, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + off.dz);
+      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
+      const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
       if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       e.obj.scale.setScalar(off.scale);

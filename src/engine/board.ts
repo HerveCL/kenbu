@@ -5,6 +5,8 @@ export type UnitType = 'roi' | 'cavalier' | 'soldat';
 export type WeaponKey = 'wakizashi' | 'katana' | 'nodachi' | 'kanabo' | 'yumi';
 export type TerrainKey = 'plaine' | 'bambou' | 'colline' | 'riziere';
 export type KanaboMode = 'A' | 'B';
+/** Forme du plateau : hexagone régulier (5 cases de côté, 61 cases) ou hexagone allongé du prototype (4 faces de 4 cases, 2 faces de 5, 44 cases). */
+export type BoardShape = 'hex' | 'allonge';
 
 export interface Hex { q: number; r: number }
 export interface Unit extends Hex {
@@ -18,6 +20,7 @@ export interface Game {
   units: Unit[]; nextId: number; turn: Player; movesLeft: number; turnCount: number; calm: number;
   winner: Player | -1 | null; draw: boolean; phase: 'setup' | 'placement' | 'play' | 'over'; log: string[];
   kanabo?: KanaboMode;
+  shape?: BoardShape; // absent = 'hex' (anciennes sauvegardes)
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[] }
@@ -61,18 +64,35 @@ export function rng(seed: number): () => number {
 
 // ---------- géométrie ----------
 export const key = (q: number, r: number) => q + ',' + r;
-export const inBoard = (q: number, r: number) => Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= R;
+let SHAPE: BoardShape = 'hex';
+/* Plateau allongé (prototype) : 7 rangées de 5, 6, 7, 8, 7, 6, 5 cases, posé en longueur.
+   Bornes en coordonnées axiales : |r| ≤ 3, -4 ≤ q ≤ 3, -3 ≤ s ≤ 4 (s = -q-r). Pas de case centrale : la symétrie est (q,r) -> (-1-q,-r). */
+const inLong = (q: number, r: number) => Math.abs(r) <= 3 && q >= -4 && q <= 3 && -q - r >= -3 && -q - r <= 4;
+export const inBoard = (q: number, r: number) => (SHAPE === 'allonge' ? inLong(q, r) : Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= R);
+export const shape = () => SHAPE;
+/** Case symétrique (rotation d'un demi-tour) : sert aux terrains en miroir, pour que les deux camps aient le même plateau. */
+export const mirror = (q: number, r: number): Hex => (SHAPE === 'allonge' ? { q: -1 - q, r: -r } : { q: -q, r: -r });
 export const dist = (a: Hex, b: Hex) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 export const CELLS: Hex[] = [];
 export const radius = () => R;
-export function setSize(side: number) {
-  R = (side === 4 ? 4 : 5) - 1;
+export function setSize(side: number, sh: BoardShape = 'hex') {
+  SHAPE = sh === 'allonge' ? 'allonge' : 'hex';
+  R = SHAPE === 'allonge' ? 4 : (side === 4 ? 4 : 5) - 1;
   CELLS.length = 0;
   for (let r = -R; r <= R; r++) for (let q = -R; q <= R; q++) if (inBoard(q, r)) CELLS.push({ q, r });
 }
+/** Règle la géométrie d'après une partie (forme + taille). */
+export const useGame = (g: { size: number; shape?: BoardShape }) => setSize(g.size || 5, g.shape || 'hex');
 setSize(5);
 // joueur 0 en bas (deux dernières rangées), joueur 1 en haut ; -1 = zone neutre
-export const zoneOf = (_q: number, r: number): Player | -1 => (r >= R - 1 ? 0 : r <= -(R - 1) ? 1 : -1);
+// plateau allongé : joueur 0 à gauche, joueur 1 à droite, 8 cases chacun (1 case sur les rangées ±2, 2 cases sur les rangées -1, 0, 1)
+function zoneLong(q: number, r: number): Player | -1 {
+  const depth = Math.abs(r) === 2 ? 1 : Math.abs(r) <= 1 ? 2 : 0;
+  if (q - Math.max(-4, -4 - r) < depth) return 0;
+  if (Math.min(3, 3 - r) - q < depth) return 1;
+  return -1;
+}
+export const zoneOf = (q: number, r: number): Player | -1 => (SHAPE === 'allonge' ? (inLong(q, r) ? zoneLong(q, r) : -1) : r >= R - 1 ? 0 : r <= -(R - 1) ? 1 : -1);
 export const neighbors = (q: number, r: number): Hex[] => DIRS.map(([dq, dr]) => ({ q: q + dq, r: r + dr })).filter(c => inBoard(c.q, c.r));
 
 export function makeTerrain(seed: number, enabled: boolean): Record<string, TerrainKey> {
@@ -84,10 +104,11 @@ export function makeTerrain(seed: number, enabled: boolean): Record<string, Terr
   CELLS.forEach(c => {
     // moitié haute de la zone neutre, puis symétrie centrale (q,r) -> (-q,-r)
     if (zoneOf(c.q, c.r) !== -1) return;
-    if (!(c.r < 0 || (c.r === 0 && c.q < 0))) return;
+    const m = mirror(c.q, c.r);
+    if (!(c.r < 0 || (c.r === 0 && c.q < m.q))) return;
     if (rand() < 0.42) {
       const k = kinds[Math.floor(rand() * kinds.length)];
-      t[key(c.q, c.r)] = k; t[key(-c.q, -c.r)] = k;
+      t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k;
     }
   });
   return t;
@@ -105,11 +126,11 @@ export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number }, ter
 export const clanCost = (list: UnitType[]) => list.reduce((a, t) => a + TYPES[t].cost, 0);
 export const guarded = (u: Unit) => !u.leftZone && zoneOf(u.q, u.r) === u.owner;
 
-export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player } = {}): Game {
+export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player; shape?: BoardShape } = {}): Game {
   const seed = opts.seed || 1;
-  setSize(opts.size || 5);
+  setSize(opts.size || 5, opts.shape);
   return {
-    size: R + 1, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false),
+    size: SHAPE === 'allonge' ? 5 : R + 1, shape: SHAPE, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false),
     units: [], nextId: 1, turn: opts.first || 0, movesLeft: MOVES, turnCount: 0, calm: 0,
     winner: null, draw: false, phase: 'setup', log: [],
   };
@@ -124,7 +145,12 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
   // place dans la zone de départ, rangée avant d'abord
   const front = owner === 0 ? R - 1 : -(R - 1);
   const free = CELLS.filter(c => zoneOf(c.q, c.r) === owner && !g.units.some(u => u.q === c.q && u.r === c.r));
-  free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
+  if (SHAPE === 'allonge') {
+    // rangée avant = cases les plus proches du camp adverse, puis les plus centrales
+    const foe = CELLS.filter(c => zoneOf(c.q, c.r) === 1 - owner);
+    const gap = (c: Hex) => Math.min(...foe.map(f => dist(c, f)));
+    free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
+  } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
   order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r));
 }
