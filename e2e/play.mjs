@@ -197,7 +197,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
   await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
-  if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
+  if (await page.evaluate(() => localStorage.getItem('kenbu.proto.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (téléphone qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur
   if (vp.name === 'desktop') {

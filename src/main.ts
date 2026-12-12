@@ -18,7 +18,8 @@ const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
 const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
-const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
+// prototype : sauvegarde à part, pour ne jamais gêner la v0.2 si les deux pages partagent le stockage
+const SAVE_KEY = 'kenbu.proto.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
 
 type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
