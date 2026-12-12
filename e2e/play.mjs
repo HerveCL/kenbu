@@ -111,8 +111,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
   if (nCells !== (vp.hex ? 61 : 44)) note(vp.name, 'plateau de ' + nCells + ' cases');
   if (!vp.hex && vp.v3d) { // caméra derrière la zone rouge : la zone du joueur est en bas de l'écran, celle de l'IA en haut
-    const ys = await page.evaluate(() => { const S = window.kenbuDebug.S, b = window.kenbu3d, m = p => { const c = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === p); return c.reduce((a, c) => a + b.screenOf(c.q, c.r).y, 0) / c.length; }; return [m(0), m(1)]; });
-    if (!(ys[0] > ys[1] + 100)) note(vp.name, 'zone rouge pas du côté du joueur en 3D : ' + ys.map(Math.round));
+    // PC (écran large) : armées face à face, rouge à gauche, bleu à droite ; téléphone (en hauteur) : zone rouge en bas
+    const z = await page.evaluate(() => { const S = window.kenbuDebug.S, b = window.kenbu3d, m = (p, k) => { const c = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === p); return c.reduce((a, c) => a + b.screenOf(c.q, c.r)[k], 0) / c.length; };
+      return { angle: b.viewAngle(), x: [m(0, 'x'), m(1, 'x')], y: [m(0, 'y'), m(1, 'y')] }; });
+    if (vp.width > 600) { if (z.angle !== 0 || !(z.x[1] > z.x[0] + 200)) note(vp.name, 'PC : armées pas face à face gauche/droite : ' + JSON.stringify(z)); }
+    else if (z.angle !== -90 || !(z.y[0] > z.y[1] + 100)) note(vp.name, 'téléphone : zone rouge pas en bas : ' + JSON.stringify(z));
   }
   const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
   if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));

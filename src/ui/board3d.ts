@@ -159,7 +159,7 @@ export class Board3D {
     this.terrainGroup.clear();
     this.proxies = [];
     this.terrain = v.terrain; this.radius = v.radius; this.shape = v.shape || 'hex'; this.cells = v.cells.slice();
-    this.yaw = this.shape === 'allonge' ? -Math.PI / 2 : 0;
+    this.yaw = this.chooseYaw();
     const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
     const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
     v.cells.forEach(c => {
@@ -223,8 +223,7 @@ export class Board3D {
     // ombres : la caméra de la lumière couvre juste le socle (meilleure netteté)
     const ext = rp + 1.5, sc = this.sun.shadow.camera;
     sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.near = 1; sc.far = 80; sc.updateProjectionMatrix();
-    const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
-    const rp2 = this.turn(8, 10); this.rim.position.set(rp2.x, 5, rp2.z);
+    this.placeLights();
     this.fit();
   }
 
@@ -264,11 +263,29 @@ export class Board3D {
     this.request();
   }
 
+  /** Plateau allongé : écran large (PC, téléphone couché) = vu de côté, armées face à face à gauche et à droite (demande d'Hervé) ;
+   *  écran en hauteur (téléphone) = vu depuis la zone rouge, qui est en bas. Hexagone : toujours vu depuis le bas. */
+  private chooseYaw() {
+    if (this.shape !== 'allonge') return 0;
+    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300;
+    return w / h >= 1.15 ? 0 : -Math.PI / 2;
+  }
+  /** Lumière rasante venue du fond à gauche de l'écran, quel que soit l'angle de vue : mêmes ombres longues vers le joueur. */
+  private placeLights() {
+    const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
+    const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
+  }
+  /** Pour les tests : angle de vue (0 = de côté / depuis le bas, -90 = depuis la zone rouge). */
+  viewAngle() { return Math.round(this.yaw * 180 / Math.PI); }
+
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
-    if (this.terrainKey) this.fit();
+    if (!this.terrainKey) return;
+    const y = this.chooseYaw();
+    if (y !== this.yaw) { this.yaw = y; this.placeLights(); if (this.last) this.update(this.last); } // pions refaits (picto du dessus tourné)
+    this.fit();
   }
 
   // ---------- pions en bois ----------
@@ -345,7 +362,9 @@ export class Board3D {
   }
 
   // ---------- mise à jour ----------
+  private last: BoardView | null = null;
   update(v: BoardView) {
+    this.last = v;
     if (v.terrainKey !== this.terrainKey) { this.buildTerrain(v); this.terrainKey = v.terrainKey; }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>();
