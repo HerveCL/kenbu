@@ -179,7 +179,7 @@ test('IA : joue une partie complète contre elle-même sans erreur', () => {
     }
     assert.notStrictEqual(g.winner, null, 'partie terminée seed ' + seed);
   }
-});
+}, 60000); // 5 parties IA complètes : ~4 s, trop près de la limite de 5 s quand les tests tournent en parallèle
 
 test('le plus rapide frappe en premier : sabre court (+2 Init) devance le katana', () => {
   const mk = (id, owner, w) => ({ id, owner, type: 'soldat', weapon: w, q: 0, r: 0, xp: 0, leftZone: true });
