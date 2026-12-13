@@ -530,7 +530,7 @@ function drawArena() {
       + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/><path class="actarrow" d="M${cx - 7} ${cy - 37} L${cx + 7} ${cy - 37} L${cx} ${cy - 28} Z"/>` : '')
       + (o.id === arenaFocus ? `<circle class="focusring" cx="${cx}" cy="${cy}" r="25"/>` : '')
       + `<g transform="translate(${cx} ${cy})" pointer-events="none">${token(o.type, o.owner, 16)}</g>`
-      + `<g pointer-events="none" class="awpn" data-w="${o.weapon}"><circle cx="${cx - 15}" cy="${cy - 14}" r="11" fill="#E3D7BC" stroke="#1c1916"/><g style="color:#2A2623">${weaponPicto(o.weapon, 19, 'wpic', 12).replace('<svg ', `<svg x="${cx - 24.5}" y="${cy - 23.5}" `)}</g>`
+      + `<g pointer-events="none" class="awpn" data-w="${o.weapon}"><circle cx="${cx - 15}" cy="${cy - 14}" r="11.5" fill="#E3D7BC" stroke="#1c1916"/><g style="color:#2A2623">${weaponPicto(o.weapon, 21).replace('<svg ', `<svg x="${cx - 25.5}" y="${cy - 24.5}" `)}</g>`
       + `<rect x="${cx - 17}" y="${cy + 20}" width="34" height="5" fill="#00000066"/><rect x="${cx - 17}" y="${cy + 20}" width="${(34 * Math.max(0, o.hp) / o.max).toFixed(1)}" height="5" fill="${o.owner === 0 ? '#c0644f' : '#7b93bf'}"/></g>`
       + (t ? `<circle class="atk" cx="${cx}" cy="${cy}" r="23"/><g pointer-events="none"><rect x="${lx - 16}" y="${cy - 8}" width="32" height="16" rx="2" fill="var(--alerte)" stroke="#fff"/><text x="${lx}" y="${cy}" style="font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central">−${t.dmg}${t.kill ? '†' : ''}</text></g>` : '')
       + `</g>`;
