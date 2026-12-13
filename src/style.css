@@ -23,7 +23,7 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 .unit{cursor:pointer;transition:transform .35s ease}.unit *{pointer-events:none}.unit .hit{pointer-events:all;fill:transparent}
 .sel{fill:none;stroke:var(--or);stroke-width:3.5}
 .act{fill:none;stroke:var(--braise);stroke-width:3}
-.xp{font:700 9px sans-serif;fill:var(--light);text-anchor:middle;letter-spacing:-.5px}
+.xp{font:700 11px sans-serif;fill:var(--or);stroke:#14110e;stroke-width:.6px;paint-order:stroke;text-anchor:middle;letter-spacing:-.5px}
 @media(prefers-reduced-motion:reduce){.unit{transition:none}}
 .panel{display:grid;gap:12px}
 .card{background:var(--washi);color:var(--ink);border-radius:4px 7px 5px 8px;padding:14px 16px;box-shadow:0 10px 24px -16px #000, inset 0 0 0 1px #00000018}
@@ -97,7 +97,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .menu[hidden]{display:none}.menu button{width:100%}
 /* arène : frise d'initiative, pion actif, fiches, étapes */
 .afig.wait{opacity:.82}.act.pulse{stroke:var(--or);stroke-width:3.5;animation:actp 1.4s ease-in-out infinite}
-@keyframes actp{50%{stroke-width:6;stroke-opacity:.6}}.actarrow{fill:var(--or);stroke:#1c1916;stroke-width:1}
+@keyframes actp{50%{stroke-width:6;stroke-opacity:.6}}
 .focusring{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:3 3}
 @media(prefers-reduced-motion:reduce){.act.pulse{animation:none}}
 .turnhead{display:flex;align-items:center;gap:10px}.turnhead .muted{font-size:13px}

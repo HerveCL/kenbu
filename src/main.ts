@@ -184,7 +184,7 @@ function drawBoard2D() {
       + `<circle class="hit" r="${r + 3}"/>`
       + (sel === u.id ? `<circle class="sel" r="${r + 6}"/>` : '')
       + token(u.type, u.owner, r, { guard: S.guarded(u) })
-      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'◆'.repeat(lv - 1)}</text>` : '')
+      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'★'.repeat(lv - 1)}</text>` : '')
       + `</g>`;
   }));
   svg.innerHTML = h;
@@ -527,7 +527,7 @@ function drawArena() {
   A.fighters.filter(o => o.hp > 0).forEach(o => {
     const cx = o.x * CS + CS / 2 - 1, cy = o.y * CS + CS / 2 - 3, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
     h += `<g class="afig ${f && o.id !== f.id ? 'wait' : ''}" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
-      + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/><path class="actarrow" d="M${cx - 7} ${cy - 37} L${cx + 7} ${cy - 37} L${cx} ${cy - 28} Z"/>` : '')
+      + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/>` : '')
       + (o.id === arenaFocus ? `<circle class="focusring" cx="${cx}" cy="${cy}" r="25"/>` : '')
       + `<g transform="translate(${cx} ${cy})" pointer-events="none">${token(o.type, o.owner, 16)}</g>`
       + `<g pointer-events="none" class="awpn" data-w="${o.weapon}"><circle cx="${cx - 15}" cy="${cy - 14}" r="9" fill="#E3D7BC" stroke="#1c1916" stroke-width=".8"/><g style="color:#2A2623">${weaponPicto(o.weapon, 17).replace('<svg ', `<svg x="${cx - 23.5}" y="${cy - 22.5}" `)}</g>`

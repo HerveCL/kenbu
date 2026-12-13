@@ -330,11 +330,11 @@ export class Board3D {
       const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.34, so.z); sh.scale.setScalar(0.5);
       g.add(sh);
     }
-    if (p.level > 1) { // expérience : losanges dorés au-dessus du pion, toujours face au joueur (comme les ◆ du plan 2D)
+    if (p.level > 1) { // expérience : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const n = p.level - 1;
       const xs = new THREE.Sprite(this.got('xp' + n, () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
         for (let i = 0; i < n; i++) {
-          const x = 16 + 32 * i; c.beginPath(); c.moveTo(x, 3); c.lineTo(x + 12, 16); c.lineTo(x, 29); c.lineTo(x - 12, 16); c.closePath();
+          const x = 16 + 32 * i; c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
           c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
         }
       }), transparent: true, depthWrite: false })));
@@ -469,7 +469,7 @@ export class Board3D {
     return null;
   }
   /** Pour les tests : cases des pions dessinés. */
-  /** Pour les tests : niveau affiché par les losanges d'expérience de chaque pion (1 = aucun losange) et position à l'écran. */
+  /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
     return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
       const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v) }; });
