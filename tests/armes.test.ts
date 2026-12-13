@@ -20,7 +20,13 @@ describe('art des armes', () => {
     const svg = weaponPicto('katana', 20);
     expect(svg).toMatch(/^<svg [^>]*width="20" height="20"/);
     expect(svg).toContain('fill="currentColor"');
-    const box = (k: Parameters<typeof weaponPicto>[0]) => weaponPicto(k).match(/viewBox="[-\d.]+ -4 (\d+) (\d+)"/)!.slice(1);
-    for (const k of WEAPON_KEYS) expect(box(k)).toEqual(box('nodachi'));
+    const box = (k: Parameters<typeof weaponPicto>[0]) => weaponPicto(k).match(/viewBox="[-\d.]+ [-\d.]+ (\d+) (\d+)"/)!.slice(1).map(Number);
+    // les trois sabres partagent le même cadre, pour que leurs longueurs se comparent
+    for (const k of ['wakizashi', 'katana'] as const) expect(box(k)).toEqual(box('nodachi'));
+  });
+  it('l\'arc est dessiné plus grand et plus épais que l\'échelle commune (il paraissait trop petit, remarque d\'Hervé)', () => {
+    const size = (k: Parameters<typeof weaponPicto>[0]) => +weaponPicto(k).match(/viewBox="[-\d.]+ [-\d.]+ (\d+)/)![1];
+    expect(size('yumi')).toBeLessThan(size('nodachi') * 0.9);
+    expect(weaponPicto('yumi')).toMatch(/stroke-width="\d+"/);
   });
 });
