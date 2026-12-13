@@ -17,6 +17,11 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 4. Chaque bug trouvé : corriger et ajouter un test qui l'aurait détecté.
 5. Ne jamais affaiblir ni supprimer un test pour le faire passer.
 6. Livrer avec : ce qui a été testé, bugs corrigés, ce qu'un humain doit juger (ressenti, difficulté, ambiance).
+7. Garder tout à jour dans le même tour, à chaque décision d'Hervé :
+   - la section « Décisions de jeu » ou « Direction artistique » ci-dessous ;
+   - le document « Kenbu – Règles du jeu » (https://claude.ai/artifact/CxtvdFYCv8ZdvnJBtxyskk) si une règle ou un chiffre change ;
+   - la mémoire du projet ;
+   - le jeu publié : toujours tout le dossier `dist`, en remplaçant l'ancien (une mise en ligne partielle a déjà cassé la 3D).
 
 Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
