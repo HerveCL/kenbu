@@ -196,3 +196,27 @@ test('aperçu des dégâts = PV réellement perdus, dans des centaines de combat
   }
   assert.ok(checked > 300 && bumps > 0 && cleaves > 0, `${checked} attaques, ${bumps} chocs, ${cleaves} balayages`);
 });
+
+test('fiche de l\'arène : bonus et malus du terrain et de la zone notés à part, et égaux à l\'écart avec les chiffres de base', () => {
+  const plain = (u, side) => { const s = S.stats(u); return { ...s, move: Math.max(1, A.MOVE[u.type] + A.WMOVE[u.weapon]) }; };
+  const check = (f, u) => { const b = plain(u); for (const k of ['att', 'def', 'dmg', 'init', 'move']) assert.strictEqual((k === 'move' ? f.move : f.s[k]) - b[k], f.mods[k] ? f.mods[k].v : 0, k + ' ' + u.type + ' ' + u.weapon); };
+  // bambous : sabre court +1 dégât, nodachi −1
+  const wak = U(1, 0, 'soldat', 'wakizashi'), noda = U(2, 0, 'roi', 'nodachi'), kat = U(9, 1, 'soldat', 'katana');
+  const b = A.create(combat([wak, noda], [kat], 'bambou'), { seed: 1 });
+  assert.deepStrictEqual(A.fighter(b, 1).mods.dmg, { v: 1, why: 'Bambouseraie' });
+  assert.strictEqual(A.fighter(b, 2).mods.dmg.v, -1);
+  assert.deepStrictEqual(A.fighter(b, 9).mods, {});
+  check(A.fighter(b, 1), wak); check(A.fighter(b, 2), noda); check(A.fighter(b, 9), kat);
+  // marais : cavalier −2 en Mouvement et en Initiative
+  const cav = U(3, 0, 'cavalier', 'katana');
+  const m = A.create(combat([cav], [U(8, 1, 'soldat', 'katana')], 'riziere'), { seed: 1 });
+  assert.strictEqual(A.fighter(m, 3).mods.init.v, -2); assert.ok(A.fighter(m, 3).mods.move.v < 0);
+  check(A.fighter(m, 3), cav);
+  // colline + défenseur resté dans sa zone de départ : +2 en Défense, avec les deux raisons
+  S.newGame({ seed: 1, shape: 'allonge' });
+  let cell = null; for (let q = -8; q <= 8 && !cell; q++) for (let r = -8; r <= 8; r++) if (S.zoneOf(q, r) === 1) { cell = { q, r }; break; }
+  const guard = U(7, 1, 'soldat', 'katana', { leftZone: false, ...cell });
+  const c = A.create(combat([U(4, 0, 'soldat', 'katana')], [guard], 'colline'), { seed: 1 });
+  assert.strictEqual(A.fighter(c, 7).mods.def.v, 2); assert.match(A.fighter(c, 7).mods.def.why, /zone de départ/); assert.match(A.fighter(c, 7).mods.def.why, /Colline/);
+  check(A.fighter(c, 7), guard);
+});
