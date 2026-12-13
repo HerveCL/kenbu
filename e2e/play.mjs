@@ -197,8 +197,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
             named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
             pics: document.querySelectorAll('#asheet .schips svg.sico').length,
+            wpn: [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path')) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
+            joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
             terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
+          if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
+          if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
           if (ui.pics !== 5) note(vp.name, 'fiche d\'arène : ' + ui.pics + ' pictos de caractéristiques au lieu de 5');
           if (ui.order !== ui.want) note(vp.name, 'frise de portraits pas dans l\'ordre de jeu : ' + ui.order + ' au lieu de ' + ui.want);
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));

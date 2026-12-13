@@ -111,7 +111,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .actionbar #aPass{flex:1;min-height:52px;font-size:16px}.actionbar #aNext{flex:1;min-height:52px;font-size:17px}
 
 /* armes : pictos dans les boutons de choix, illustrations (fond blanc fondu dans le washi) */
-.chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}.chip .wpic{display:block}.chip .ck{font-size:11px;margin-top:1px;opacity:.85}
+.chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}.chip .wpic{display:block}
 .uart{flex:1 0 100%;display:block;max-width:300px;padding-left:46px;line-height:0}
 .wart,.wimg{display:block;height:auto;mix-blend-mode:multiply}
 /* l'arc (avec carquois) est plus haut que long : hauteur bornée, largeur libre ; les sabres gardent leur échelle commune */
@@ -150,9 +150,10 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .asheet{margin-top:8px;background:var(--washi2);border-left:4px solid var(--aigo);padding:6px 10px;box-shadow:inset 0 0 0 1px #00000022}.asheet.p0{border-left-color:var(--bengara)}.asheet.dead{opacity:.6}
 .asheet .shd{display:flex;align-items:center;gap:8px}.asheet .snm{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
 .asheet .who{font:800 18px/1.15 "Shippori Mincho",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who.p1{color:var(--aigo)}
-.asheet .sw{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asheet .sw i{font:700 13px "Shippori Mincho",serif;font-style:normal;margin-right:4px;color:var(--ink)}
-.asheet .shp{font-weight:700;font-size:14px;white-space:nowrap}
-.asheet .joue{font-style:normal;font-size:12px;font-weight:700;background:#1c1916;color:var(--or);padding:2px 8px;border-radius:10px;margin-right:8px;vertical-align:1px}
+.asheet .sw{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asheet .sw .swpic{vertical-align:-2px;margin-right:4px;color:var(--ink)}
+.asheet .shp{font-weight:700;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center}
+/* « Joue » : étiquette droite or + encre, même or que le halo du pion actif ; texte centré (flex) */
+.asheet .joue{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 8px;margin-right:8px;border-radius:2px;background:var(--or);color:#2A2623;font:700 11px/1 system-ui,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase}
 .asheet .hpbar{margin:5px 0;height:8px}
 .schips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center}.schips span{position:relative;background:#00000010;border-radius:2px;padding:2px 0;font-size:11px;color:var(--mute)}.schips b{display:block;font-size:15px;color:var(--ink)}
 .schips em{position:absolute;top:1px;right:3px;font-style:normal;font-weight:700;font-size:11px;line-height:1}.schips em.up{color:#2f7a3a}.schips em.dn{color:var(--alerte)}

@@ -16,6 +16,15 @@ test('arène 7×7 : défenseurs en haut, attaquants en bas, obstacles jamais sur
   }
 });
 
+test('le clan du joueur commence toujours en bas, même quand il défend', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const a = A.create(combat([U(9, 1, 'roi', 'katana')], [U(1, 0, 'soldat', 'katana', { q: 0, r: 0, leftZone: false }), U(2, 0, 'soldat', 'katana')]), { seed });
+    assert.ok(a.fighters.filter(f => f.owner === 0).every(f => f.y === 6), 'joueur en bas');
+    assert.ok(a.fighters.filter(f => f.owner === 1).every(f => f.y === 0), 'IA en haut');
+    a.obs.forEach(k => { const y = +k.split(',')[1]; assert.ok(y >= 1 && y <= 5); });
+  }
+});
+
 test('ordre par initiative, défenseur d\'abord à égalité', () => {
   const a = A.create(combat([U(1, 0, 'cavalier', 'katana')], [U(2, 1, 'cavalier', 'katana')]), { seed: 1 });
   assert.strictEqual(a.active, 2);

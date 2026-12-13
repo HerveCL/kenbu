@@ -14,10 +14,12 @@ export const WEAPON_PICTO: Record<WeaponKey, { w: number; d: string; box?: [numb
 };
 
 /** Picto d'arme en SVG, couleur = couleur du texte (currentColor). */
-export function weaponPicto(k: WeaponKey, px = 22, cls = 'wpic'): string {
+export function weaponPicto(k: WeaponKey, px = 22, cls = 'wpic', bold = 0): string {
   const p = WEAPON_PICTO[k];
   const [x, y, size] = p.box ?? [-(BOX - p.w) / 2, -4, BOX];
-  const stroke = p.thick ? ` stroke="currentColor" stroke-width="${p.thick}" stroke-linejoin="round"` : '';
+  // bold : trait ajouté (en unités du dessin) pour les très petites tailles, où les lames fines disparaissent
+  const sw = (p.thick ?? 0) + bold;
+  const stroke = sw ? ` stroke="currentColor" stroke-width="${sw}" stroke-linejoin="round"` : '';
   return `<svg class="${cls}" width="${px}" height="${px}" viewBox="${x.toFixed(1)} ${y} ${size} ${size}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd"${stroke} d="${p.d}"/></svg>`;
 }
 
