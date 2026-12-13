@@ -10,12 +10,14 @@ export const THEMES: Record<ThemeKey, Theme> = {
   pierre: { name: 'Pierre', bg3d: 0x1d2023, base3d: 0x5d6266, floor3d: 0x121416 },
 };
 export const THEME_KEY = 'kenbu.theme';
+/** Ambiance choisie par Hervé le 13/12/2026 : pierre (gris ardoise), le bois du plateau reste le seul brun. */
+export const DEFAULT_THEME: ThemeKey = 'pierre';
 export function pickTheme(search: string, stored: string | null): ThemeKey {
   const q = new URLSearchParams(search).get('theme');
-  const k = (q || stored || 'brun') as ThemeKey;
-  return k in THEMES ? k : 'brun';
+  const k = (q || stored || DEFAULT_THEME) as ThemeKey;
+  return k in THEMES ? k : DEFAULT_THEME;
 }
 export function currentTheme(): Theme {
   const k = (typeof document !== 'undefined' && document.documentElement.dataset.theme) as ThemeKey;
-  return THEMES[k] || THEMES.brun;
+  return THEMES[k] || THEMES[DEFAULT_THEME];
 }
