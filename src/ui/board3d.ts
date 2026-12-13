@@ -19,18 +19,18 @@ const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
-const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
+export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
-const TEAM = ['#8F4536', '#3E4D62'];
+export const TEAM = ['#8F4536', '#3E4D62'];
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
-const RANK_COL = ['#b3352a', '#3d5f8f'];
+export const RANK_COL = ['#b3352a', '#3d5f8f'];
 
 export function webglOk(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 }
 
 // ---------- petits outils ----------
-function hash(q: number, r: number, k = 0) { let h = (q * 374761393 + r * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+export function hash(q: number, r: number, k = 0) { let h = (q * 374761393 + r * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function hexShape(rad: number, hole?: number) {
   const pts = (rr: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 2 + i * Math.PI / 3; return new THREE.Vector2(rr * Math.cos(a), rr * Math.sin(a)); });
   const s = new THREE.Shape(pts(rad));
@@ -44,24 +44,24 @@ function prism(rad: number, h: number, y0: number, hole?: number) {
   g.rotateX(-Math.PI / 2); g.translate(0, y0 + b, 0);
   return g;
 }
-function paint(g: THREE.BufferGeometry, col: THREE.Color) {
+export function paint(g: THREE.BufferGeometry, col: THREE.Color) {
   const n = g.attributes.position.count, a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
-function merge(list: THREE.BufferGeometry[]) {
+export function merge(list: THREE.BufferGeometry[]) {
   const m = mergeGeometries(list.map(g => (g.index ? g.toNonIndexed() : g)), false)!;
   list.forEach(g => g.dispose());
   return m;
 }
-function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   draw(cv.getContext('2d')!);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-function woodTex(base: string, grain: string, seed: number) {
+export function woodTex(base: string, grain: string, seed: number) {
   const t = canvasTex(256, 256, c => {
     c.fillStyle = base; c.fillRect(0, 0, 256, 256);
     let s = seed; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -76,7 +76,7 @@ function woodTex(base: string, grain: string, seed: number) {
   return t;
 }
 
-function groundTex() {
+export function groundTex() {
   const t = canvasTex(128, 128, c => {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, 128, 128);
     let s = 3; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -87,7 +87,7 @@ function groundTex() {
 }
 
 /** Profil du pion en bois (rayon, hauteur), du bas vers le haut : base évasée, corps, tête large qui porte le picto. */
-function pawnProfile(H: number): [number, number][] {
+export function pawnProfile(H: number): [number, number][] {
   return [[0, 0], [0.33, 0], [0.345, 0.035], [0.33, 0.07], [0.26, 0.11], [0.205, 0.3], [0.19, 0.55], [0.215, 0.76], [0.285, 0.88], [0.305, 0.95], [0.295, 1], [0, 1]]
     .map(([r, y]) => [r * PAWN_W, y < 0.12 ? y * 0.75 : y * H]);
 }

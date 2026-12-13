@@ -15,7 +15,7 @@ const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bi
 const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
-const panelH = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
+const panelH = {}, arena3dChecks = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
 
 for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
@@ -27,6 +27,25 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const clickUnit = id => vp.v3d ? page.evaluate(id => window.kenbu3d.tapUnit(id), id).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
   const clickCell = (q, r) => vp.v3d ? page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r]).then(at)
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
+  // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
+  const clickFig = id => vp.v3d ? page.evaluate(id => window.kenbuArena3d.tapFighter(id), id).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
+  const clickACell = (x, y) => vp.v3d ? page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y]).then(at) : page.click(`rect.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
+  const checkArena3d = async when => {
+    const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
+      const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
+      const mine = f && f.owner === 0 && !document.getElementById('aPass').disabled, tg = mine ? d.Arena.targets(A, f) : [];
+      const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
+      const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
+      const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
+      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis }; });
+    if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
+    if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
+    if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
+    if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
+    if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
+    if (!st.inside) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran');
+    if (st.calls > 120) note(vp.name, when + ' : arène 3D, trop d\'appels de dessin (' + st.calls + ')');
+  };
   const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: 15000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
   const check3d = async when => {
     if (!vp.v3d) return;
@@ -206,7 +225,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
             named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
             pics: document.querySelectorAll('#asheet .schips svg.sico').length,
-            wpn: [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path')) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
+            wpn: (window.kenbuArena3d && document.getElementById('boardwrap').classList.contains('a3d') ? true : [...document.querySelectorAll('.afig')].length > 0 && [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path'))) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
             joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
             terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
@@ -236,6 +255,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       }
       if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
+      if (!vp.v3d && await page.isVisible('#arena3d')) note(vp.name, 'arène en relief visible en mode plan 2D');
+      if (vp.v3d && !st.done && (arena3dChecks[vp.name] || 0) < 6) { arena3dChecks[vp.name] = (arena3dChecks[vp.name] || 0) + 1; await checkArena3d('arène'); }
       if (st.done) { // déroulé : numéros dans l'ordre chronologique (la dernière action porte le plus grand numéro)
         const lg = await page.evaluate(() => { const ol = document.getElementById('log'), n = window.kenbuDebug.arena.A.log.length; return { start: +ol.getAttribute('start'), items: ol.children.length, n, last: ol.lastElementChild.textContent, real: window.kenbuDebug.arena.A.log[n - 1] }; });
         if (lg.n && (lg.start + lg.items - 1 !== lg.n || lg.last !== lg.real)) note(vp.name, 'déroulé mal numéroté : ' + JSON.stringify(lg));
@@ -245,8 +266,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
       const acts = await page.evaluate(() => { const d = window.kenbuDebug; return d.Arena.aiChoose(d.arena.A); });
       for (const a of acts) {
-        if (a.type === 'move') { await page.click(`rect.acell[data-x="${a.x}"][data-y="${a.y}"]`, { force: true }); moves++; }
-        else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); await page.click(`.afig[data-id="${a.id}"]`, { force: true }); attacks++; }
+        if (a.type === 'move') { if (!await clickACell(a.x, a.y)) note(vp.name, `arène : case ${a.x},${a.y} impossible à toucher`); moves++; }
+        else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque'); if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++; }
         else await page.click('#aPass');
       }
       continue;

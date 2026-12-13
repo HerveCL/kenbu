@@ -6,7 +6,7 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 ## Structure
 - `src/engine/board.ts` : règles du plateau hexagonal + IA du plateau (aucun affichage).
 - `src/engine/arena.ts` : arène tactique 7×7 + IA de l'arène (aucun affichage).
-- `src/ui/` et `src/main.ts` : interface sans framework. `src/ui/board3d.ts` : plateau en relief (Three.js, chargé à part, rendu seulement quand quelque chose change) ; `hexmath.ts` et `pick.ts` : géométrie et toucher, testés sans navigateur. Arène et plan 2D de secours en SVG.
+- `src/ui/` et `src/main.ts` : interface sans framework. `src/ui/board3d.ts` : plateau en relief (Three.js, chargé à part, rendu seulement quand quelque chose change) ; `src/ui/arena3d.ts` : arène en relief (vue haute, mêmes pions que le plateau, chargée avec le plateau 3D). `hexmath.ts` et `pick.ts` : géométrie et toucher, testés sans navigateur. Plan 2D et arène 2D de secours en SVG.
 - `tests/` : tests Vitest des règles et du toucher. `e2e/play.mjs` : parties complètes jouées dans Chrome (Playwright), en relief 3D (clics à l'écran, WebGL logiciel) et en plan 2D.
 - Les règles et l'affichage restent séparés : les versions suivantes (plateau 3D, figurines) ne changent que l'affichage.
 
@@ -38,4 +38,5 @@ Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
 ## Direction artistique
 Ambiance « pierre » (choix d'Hervé le 13/12/2026, `src/ui/theme.ts`) : fond et cadres gris ardoise, le bois du plateau reste le seul brun ; palette minérale, accents vifs réservés à l'information. Titre « Kenbu 剣舞 » avec le kanji en rouge #c3362b ; sous-titre « La Guerre des clans » (onglet, application installée, stores).
+Arène en relief, vue haute (maquette A choisie par Hervé le 14/12/2026) : caméra presque au-dessus, derrière le clan du joueur, pour que les 49 cases restent faciles à toucher et qu'aucun pion n'en cache un autre ; rochers ou touffes de bambous pour les obstacles.
 Bengara #8F4536 pour le joueur, aigo #3E4D62 pour l'adversaire. Barres et sceaux droits (pas d'inclinaison).

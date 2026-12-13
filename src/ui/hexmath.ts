@@ -48,3 +48,14 @@ export function outline(cells: Hex[], m: number) {
   pts.slice().reverse().forEach(p => { while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 1e-9) hi.pop(); hi.push(p); });
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
+
+// ---------- arène (damier 7×7) ----------
+/** Centre d'une case de l'arène dans le plan 3D (case de côté 1, arène centrée ; y vers le bas de l'écran = z vers le joueur). */
+export const sqWorld = (x: number, y: number, n: number) => ({ x: x - (n - 1) / 2, z: y - (n - 1) / 2 });
+/** Case de l'arène sous le point (x, z) du plan, ou null hors de l'arène. */
+export function sqCell(wx: number, wz: number, n: number): { x: number; y: number } | null {
+  const x = Math.round(wx + (n - 1) / 2), y = Math.round(wz + (n - 1) / 2);
+  return x >= 0 && y >= 0 && x < n && y < n ? { x: x + 0, y: y + 0 } : null;
+}
+/** Sol de l'arène (dessus des dalles) et taille des pions dans l'arène (cases plus petites que sur le plateau). */
+export const ARENA_TOP = 0.16, ARENA_PAWN = 0.7;

@@ -20,9 +20,10 @@ import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
 import type { Board3D, BoardView } from './ui/board3d';
+import type { Arena3D } from './ui/arena3d';
 
 declare global {
-  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null }
+  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null; kenbuArena3d?: Arena3D | null }
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -44,7 +45,7 @@ const boardSize = 5, kanabo: KanaboMode = 'B';
 const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 type ViewMode = '3d' | '2d';
-let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
+let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
 
 // ---------- sauvegarde locale ----------
@@ -100,13 +101,13 @@ function want3d() { return viewMode === '3d' && !b3dFailed; }
 function ensure3d() {
   if (b3d || b3dLoading || !want3d()) return;
   b3dLoading = true;
-  import('./ui/board3d').then(M => {
+  // plateau et arène en relief arrivent ensemble (même bibliothèque) ; si l'un perd la 3D, les deux repassent en 2D
+  Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), {
-      fast: () => !!window.kenbuFast,
-      onLost: () => { b3dFailed = true; b3d = null; window.kenbu3d = null; render(); },
-    });
-    window.kenbu3d = b3d; b3dLoading = false; render();
+    const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost });
+    window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
 const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
@@ -190,7 +191,8 @@ function drawBoard2D() {
 
 $('board').addEventListener('click', e => {
   if (busy) return;
-  if (arena) { arenaClick(e); return; }
+  if (arena) { const t = e.target as Element, fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
+    arenaPick(fe ? +fe.dataset.id! : null, ce ? { x: +ce.dataset.x!, y: +ce.dataset.y! } : null); return; }
   const tg = e.target as Element;
   const ue = tg.closest<SVGElement>('.unit'), he = tg.closest<SVGElement>('.hex');
   boardPick(ue ? +ue.dataset.id! : null, he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null);
@@ -216,21 +218,19 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
 }
 
 let arenaFocus: number | null = null, focusFor: number | null = null; // pion dont la fiche est mise en avant (touché sur l'arène ou dans les fiches)
-function arenaClick(e: Event) {
-  if (!arena) return;
+/** Toucher l'arène (2D ou relief) : un pion (attaquer une cible, sinon voir sa fiche) ou une case (s'y déplacer). */
+function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
+  if (!arena || busy) return;
   const A = arena.A;
-  const t = e.target as Element;
-  const fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
   const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
-  if (fe) {
-    const id = +fe.dataset.id!;
+  if (id !== null) {
     if (mine && Arena.targets(A, f!).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; arenaFocus = null; render(); arenaTick(); return; }
     arenaFocus = arenaFocus === id ? null : id; render(); return;
   }
   if (!mine || !f) return;
-  if (!ce) return;
-  const x = +ce.dataset.x!, y = +ce.dataset.y!;
+  if (!cell) return;
+  const { x, y } = cell;
   if (!A.moved && Arena.reach(A, f).has(x + ',' + y)) { arena.prev = { x: f.x, y: f.y }; Arena.doMove(A, x, y); render(); }
 }
 
@@ -396,8 +396,9 @@ function render() {
   actionBar(); turnTag();
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
-  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
+  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
   fr.hidden = true; arenaFocus = null; arenaTerrOpen = false;
+  $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
@@ -514,6 +515,16 @@ function drawArena() {
   const mine = !!f && f.owner === 0 && !busy;
   const reach = mine && !A.moved ? Arena.reach(A, f!) : new Map();
   const tg = mine ? Arena.targets(A, f!) : [];
+  const use3d = !!a3d && want3d();
+  $('boardwrap').classList.toggle('a3d', use3d);
+  if (a3d) a3d.setVisible(use3d);
+  if (use3d && a3d) {
+    $('board').innerHTML = '';
+    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, n: N, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+      figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
+    return;
+  }
   let h = PATTERNS;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = x + ',' + y, ob = A.obs.has(k);
