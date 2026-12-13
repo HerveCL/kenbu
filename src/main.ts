@@ -1,13 +1,15 @@
-/* Kenbu 剣舞 – version 0.1 (MVP à pictogrammes). Interface SVG, sans framework. */
+/* Kenbu 剣舞 – version 0.2 : plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import './style.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, TEAM, CLAN_NAME } from './ui/pictos';
+import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
+import { decide } from './ui/pick';
+import type { Board3D, BoardView } from './ui/board3d';
 
 declare global {
-  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown }
+  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null }
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -23,7 +25,11 @@ interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } |
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
 let turnStart: Game | null = null, log: string[] = [], seed = 1, terrainOn = true;
-let boardSize = 5, kanabo: KanaboMode = 'A', combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+// Décisions d'Hervé (déc. 2026) : plateau de 5 cases de côté et kanabō B, plus de réglage.
+const boardSize = 5, kanabo: KanaboMode = 'B';
+let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+type ViewMode = '3d' | '2d';
+let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
 
 // ---------- sauvegarde locale ----------
@@ -32,9 +38,12 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, boardSize, kanabo, combatMode })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); }
 function loadSettings() {
-  try { const s = JSON.parse(store.get('kenbu.settings.v1') || 'null'); if (s) ({ terrainOn, boardSize, kanabo, combatMode } = s); } catch { /* réglages par défaut */ }
+  try {
+    const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
+  } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -47,7 +56,7 @@ function readSave(): Save | null {
 }
 function resumeGame() {
   const s = readSave(); if (!s) return;
-  seed = s.seed; log = s.log; clan = s.clan; g = s.g; boardSize = g.size; terrainOn = g.terrainOn; kanabo = g.kanabo || kanabo;
+  seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
   S.setSize(g.size); arena = null; queue = []; placing = null;
   addLog('Partie reprise.');
   beginTurn();
@@ -62,7 +71,7 @@ function newGame(sd?: number) {
 }
 
 // ---------- plateau ----------
-const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie (2 pts)', colline: 'Colline (2 pts)', riziere: 'Rizière' };
+const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie', colline: 'Colline', riziere: 'Marais' };
 const PATTERNS = `<defs>
   <pattern id="tp-plaine" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 8 l1.5 -4 M7 6 l1 -3 M10 9 l1.4 -3" stroke="#00000030" stroke-width="1"/></pattern>
   <pattern id="tp-bambou" width="7" height="12" patternUnits="userSpaceOnUse"><line x1="2" y1="0" x2="2" y2="12" stroke="#2e3722" stroke-width="1.4"/><line x1="5.5" y1="3" x2="5.5" y2="12" stroke="#3b462c" stroke-width="1"/></pattern>
@@ -70,14 +79,73 @@ const PATTERNS = `<defs>
   <pattern id="tp-riziere" width="14" height="7" patternUnits="userSpaceOnUse"><line x1="0" y1="5" x2="14" y2="5" stroke="#d6dedb" stroke-opacity=".35" stroke-width="1"/><path d="M4 4 l-1 -3 M4 4 l1 -3" stroke="#3f4b34" stroke-width=".9"/></pattern>
 </defs>`;
 
+function want3d() { return viewMode === '3d' && !b3dFailed; }
+/** Charge le relief 3D à part (Three.js) : l'écran d'accueil s'affiche tout de suite en 2D, puis passe en relief. */
+function ensure3d() {
+  if (b3d || b3dLoading || !want3d()) return;
+  b3dLoading = true;
+  import('./ui/board3d').then(M => {
+    if (!M.webglOk()) throw new Error('WebGL indisponible');
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), {
+      fast: () => !!window.kenbuFast,
+      onLost: () => { b3dFailed = true; b3d = null; window.kenbu3d = null; render(); },
+    });
+    window.kenbu3d = b3d; b3dLoading = false; render();
+  }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
+}
+const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
+// Effets des terrains, affichés en touchant la légende (sans menu de plus). Chiffres lus dans les règles.
+let terrInfo: TerrainKey | null = null;
+function terrainEffects(t: TerrainKey) {
+  const cost = S.TERRAINS[t].cost, mv = `Déplacement : ${cost} point${cost > 1 ? 's' : ''}.`;
+  const txt: Record<TerrainKey, string> = {
+    plaine: `${mv} Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
+    bambou: `${mv} Arène pleine d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
+    colline: `${mv} Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
+    riziere: `${mv} Dans l'arène, Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
+  };
+  return txt[t];
+}
+function legendHtml() {
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}"><i style="background:var(--${t})"></i>${TNAME[t]}</button>`).join('')
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Bonus de défense</span>`
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : 'Touche un terrain pour voir ses effets.'}</p>`;
+}
+$('legend').addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
+  const t = b.dataset.terr as TerrainKey;
+  terrInfo = terrInfo === t ? null : t;
+  $('legend').innerHTML = legendHtml();
+});
+function reachNow() {
+  if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
+  return new Map<string, S.Dest>();
+}
 function drawBoard() {
+  ensure3d();
+  const use = !!b3d && want3d();
+  $('boardwrap').classList.toggle('v3d', use);
+  if (b3d) b3d.setVisible(use);
+  if (!use || !b3d) return drawBoard2D();
+  S.setSize(g.size || 5);
+  $('legend').hidden = false; $('legend').innerHTML = legendHtml();
+  const marks: BoardView['marks'] = [];
+  if (g.phase === 'placement' && placing && placing.length) S.CELLS.forEach(c => { if (S.zoneOf(c.q, c.r) === 0 && !S.unitsAt(g, c.q, c.r).length) marks.push({ q: c.q, r: c.r, spot: true }); });
+  reachNow().forEach(d => marks.push({ q: d.q, r: d.r, cost: d.cost, attack: d.attack }));
+  const groups: Record<string, Unit[]> = {};
+  g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
+  const pawns: BoardView['pawns'] = [];
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
+  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.terrainOn}`, radius: S.radius(), cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
+}
+
+function drawBoard2D() {
   const svg = $('board'); $('legend').hidden = false;
   S.setSize(g.size || 5);
   const R = S.radius();
   const minX = -SZ * SQ * (R + 0.5) - 6, minY = -(SZ * 1.5 * R + SZ) - 6;
   svg.setAttribute('viewBox', `${minX} ${minY} ${-minX * 2} ${-minY * 2}`);
-  let reach = new Map<string, S.Dest>();
-  if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) reach = S.reachable(g, u); }
+  const reach = reachNow();
   let h = PATTERNS;
   S.CELLS.forEach(c => {
     const p = px(c), z = S.zoneOf(c.q, c.r), t = g.terrain[S.key(c.q, c.r)];
@@ -103,8 +171,7 @@ function drawBoard() {
       + `</g>`;
   }));
   svg.innerHTML = h;
-  $('legend').innerHTML = (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<span><i style="background:var(--${t})"></i>${TNAME[t]}</span>`).join('')
-    + `<span><i style="border:2px solid var(--p0line);background:none"></i>Ta zone</span><span><i style="border:2px solid #E3D7BC;border-radius:50%;background:none"></i>Bonus de défense</span>`;
+  $('legend').innerHTML = legendHtml();
 }
 
 $('board').addEventListener('click', e => {
@@ -112,31 +179,26 @@ $('board').addEventListener('click', e => {
   if (arena) { arenaClick(e); return; }
   const tg = e.target as Element;
   const ue = tg.closest<SVGElement>('.unit'), he = tg.closest<SVGElement>('.hex');
-  if (g.phase === 'placement') {
-    if (he && placing && placing.length) {
-      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, +he.dataset.q!, +he.dataset.r!); placing.shift(); } catch { /* case invalide : on ignore */ }
+  boardPick(ue ? +ue.dataset.id! : null, he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null);
+});
+
+/** Toucher le plateau (2D ou 3D) : même décision dans les deux vues. */
+function boardPick(unitId: number | null, cell: S.Hex | null) {
+  if (busy || arena) return;
+  const a = decide(g, sel, unitId, cell);
+  if (a.kind === 'place') {
+    if (placing && placing.length) {
+      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, a.q, a.r); placing.shift(); } catch { /* case invalide : on ignore */ }
       render();
     }
-    return;
-  }
-  if (g.phase !== 'play') return;
-  const target = ue ? g.units.find(u => u.id === +ue.dataset.id!) : null;
-  const cell = target ? { q: target.q, r: target.r } : he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null;
-  if (!cell) return;
-  // déplacement si la case est atteignable par le pion sélectionné
-  if (sel && g.turn === 0) {
-    const u = g.units.find(x => x.id === sel);
-    const d = u && S.reachable(g, u).get(S.key(cell.q, cell.r));
-    if (u && d) {
-      S.move(g, u.id, cell.q, cell.r);
-      addLog(`${S.TYPES[u.type].name} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
-      if (d.attack || g.movesLeft === 0) sel = null;
-      render(); return;
-    }
-  }
-  sel = target ? target.id : null;
-  render();
-});
+  } else if (a.kind === 'move') {
+    const u = g.units.find(x => x.id === a.id)!;
+    S.move(g, a.id, a.q, a.r);
+    addLog(`${S.TYPES[u.type].name} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
+    if (a.attack || g.movesLeft === 0) sel = null;
+    render();
+  } else if (a.kind === 'select') { sel = a.id; render(); }
+}
 
 function arenaClick(e: Event) {
   if (!arena) return;
@@ -186,9 +248,9 @@ function setupPanel() {
 }
 
 function settings() {
-  return `<label class="tog">Plateau <select id="bsize" ${g && g.phase !== 'setup' ? 'disabled' : ''}><option value="5" ${boardSize === 5 ? 'selected' : ''}>5 cases de côté (61)</option><option value="4" ${boardSize === 4 ? 'selected' : ''}>4 cases de côté (37)</option></select></label>`
-    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>
-    <label class="tog">Kanabō <select id="kmode"><option value="A" ${kanabo === 'A' ? 'selected' : ''}>A : recul 2 cases, sans choc</option><option value="B" ${kanabo === 'B' ? 'selected' : ''}>B : recul 1 case, 1 PV si bloqué</option></select></label>`;
+  return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
+    + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
+    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
 }
 
 function placePanel() {
@@ -215,7 +277,7 @@ function playPanel() {
 }
 
 function render() {
-  if (arena) { drawArena(); $('panel').innerHTML = arenaPanel(); return; }
+  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); $('panel').innerHTML = arenaPanel(); return; }
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
@@ -244,9 +306,8 @@ $('panel').addEventListener('click', e => {
 });
 $('panel').addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
-  if (t.id === 'bsize') { boardSize = +t.value; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
+  if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
-  if (t.id === 'kmode') { kanabo = t.value as KanaboMode; if (g) g.kanabo = kanabo; }
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize }); g.kanabo = kanabo; render(); }
   saveSettings();
 });
@@ -361,7 +422,7 @@ function drawArena() {
 function figLine(o: Arena.Fighter) { return `${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 function arenaPanel() {
   const view = arena!, A = view.A, c = view.c;
-  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'boue : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
+  const head = `<div class="card"><h2>Combat · ${S.TERRAINS[A.terrain].name}</h2><p class="muted" style="margin:0">${c.att.length} contre ${c.def.length} · round ${Math.min(A.round, 25)} · ${A.terrain === 'bambou' ? 'arc portée 2, sabre court +1, nodachi −1' : A.terrain === 'colline' ? 'défenseur +1 Déf, arc portée 5' : A.terrain === 'riziere' ? 'marais : Mouvement −1 (cavalier −2)' : 'terrain dégagé'}</p>`;
   let body: string;
   if (view.done || A.winner) {
     const youWin = (A.winner === 'att') === (turnWho === 0);
@@ -397,18 +458,43 @@ function showReports(list: CombatReport[], who: Player) {
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
 
+// Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
+const WEAPON_TXT: Record<S.WeaponKey, string> = {
+  wakizashi: 'Rapide et mobile. +1 dégât en bambouseraie.',
+  katana: 'Équilibré, sans point faible.',
+  nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en bambouseraie.',
+  kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
+  yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
+};
+const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
+// Pictogrammes des caractéristiques (planche des armes) : lame = dégâts, éclair = initiative (qui frappe en premier), pas = mouvement
+const STAT_ICON = {
+  dmg: '<path d="M18 2.6 L21.4 6 L9.6 17.6 L6.4 14.4 Z"/><path d="M5 13.5 L10.5 19 L9.3 20.2 L3.8 14.7 Z"/><path d="M5.6 18.4 L3 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  init: '<path d="M13.5 2 L5 13.5 H11 L9.5 22 L19 9.5 H12.8 Z"/>',
+  move: '<path d="M7.6 3 C9.6 3 10.4 5.4 10 8.4 C9.7 10.6 8.6 12 7.2 12 C5.6 12 4.8 10.4 5 8 C5.2 5 5.9 3 7.6 3 Z"/><ellipse cx="7.3" cy="14.6" rx="2" ry="1.5"/><path d="M16.4 9 C18.4 9 19.2 11.4 18.8 14.4 C18.5 16.6 17.4 18 16 18 C14.4 18 13.6 16.4 13.8 14 C14 11 14.7 9 16.4 9 Z"/><ellipse cx="16.1" cy="20.6" rx="2" ry="1.5"/>',
+} as const;
+const statIcon = (k: keyof typeof STAT_ICON) => `<svg class="sico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${STAT_ICON[k]}</svg>`;
+const STAT_NAME = { dmg: 'Dégâts', init: 'Initiative', move: 'Mouvement' } as const;
+function weaponsBoard() {
+  const chip = (k: keyof typeof STAT_ICON, v: string) => `<span class="wchip" title="${STAT_NAME[k]}" aria-label="${STAT_NAME[k]} ${v}">${statIcon(k)}${v}</span>`;
+  return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
+    <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
+    <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
+}
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p><i>Kenbu (剣舞) : la danse du sabre.</i></p><p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
-      <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge bengara.</span></div>
-      <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu aigo.</span></div>` },
-  { t: '1. Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion :</p>
-      <ul><li>短 sabre court : rapide, fort dans les bambous</li><li>刀 katana : équilibré</li><li>太 nodachi : lent, touche deux ennemis</li><li>棒 kanabō : ignore l'armure et repousse</li><li>弓 arc : tire avant le contact</li></ul>
+      <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
+      <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
+  { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
-  { t: '2. Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
-      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (anneau clair). Il le perd pour toujours dès qu'il en sort.</p>` },
-  { t: '3. Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
-      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>` },
-  { t: '4. Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
+  { t: 'Les armes', b: weaponsBoard },
+  { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ, les deux rangées du bas.</p>
+      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
+  { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
+      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
+      <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
+  { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>, jusqu'à 3 contre 1. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
 ];
@@ -416,7 +502,8 @@ function showTuto(step = 0) {
   tutoStep = step;
   const s = TUTO[step], last = step === TUTO.length - 1;
   $('modalBody').className = 'card tuto';
-  $('modalBody').innerHTML = `<div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}
+  // taille fixe pour toutes les pages (demande d'Hervé) : seul le contenu défile si besoin, les boutons restent en bas
+  $('modalBody').innerHTML = `<div class="tbody"><div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}</div>
     <div class="dotsnav">${TUTO.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
     <div class="btns" style="justify-content:space-between"><button id="tPrev" ${step ? '' : 'disabled'}>Précédent</button><span style="display:flex;gap:8px"><button id="tSkip">Passer</button><button class="primary" id="${last ? 'tDone' : 'tNext'}">${last ? 'Jouer' : 'Suivant'}</button></span></div>`;
   $('modal').hidden = false;
@@ -436,7 +523,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, newGame, S, Arena, kamon, TEAM };
+window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, get selected() { return sel; }, newGame, render, S, Arena, kamon, TEAM };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
 for (const k of ['save', 'settings', 'tuto']) {
   const old = store.get('shobu.' + k + '.v1');
