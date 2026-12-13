@@ -84,6 +84,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.evaluate(() => { window.kenbuFast = true; });
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
   const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
+  const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
+  if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
   if (!setupUi.folded) note(vp.name, 'options de départ pas repliées');
   await page.click('#opts > summary');

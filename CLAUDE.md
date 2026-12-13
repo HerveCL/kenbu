@@ -26,7 +26,8 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
 ## Décisions de jeu (ne pas changer sans l'accord d'Hervé)
-- Clan de 6 points : roi 3, cavalier 2, soldat 1. 3 points de mouvement obligatoires par tour.
+- Chaque pion est une troupe menée par un chef (choix d'Hervé le 13/12/2026) : nom court en partie « Daimyō / Kiba-musha / Ashigaru », nom long dans l'aide et la fiche « Seigneur daimyō / Cavalier kiba-musha / Fantassin ashigaru » (`TYPES` dans `board.ts` ; clés internes roi/cavalier/soldat inchangées). Prévoir des traductions plus tard : garder les textes rassemblés.
+- Clan de 6 points : daimyō 3, kiba-musha 2, ashigaru 1. 3 points de mouvement obligatoires par tour.
 - Plateau allongé de 44 cases (rangées 5-6-7-8-7-6-5, 4 faces de 4 cases et 2 faces de 5), posé en longueur : zones de départ de 8 cases, rouge à gauche, bleue à droite (tranché par Hervé le 12/12/2026, remplace l'hexagone de 5 cases de côté). Bonus de défense perdu définitivement en sortant de sa zone. En 3D : sur écran large (PC), vue de côté, armées face à face à gauche et à droite (demande d'Hervé) ; sur téléphone en hauteur, caméra derrière la zone du joueur.
 - Renforts (tranché par Hervé le 12/12/2026) : quand un combat éclate, les pions collés à la case, des deux camps, s'y joignent ; 3 par camp au plus, les plus forts d'abord ; un seul combat par tour ; gratuit ; le renfort reste sur sa case. Les anciennes sauvegardes (hexagone, sans renforts) se reprennent telles quelles.
 - Marais : traversée 1 point, 2 pour le cavalier (tranché par Hervé le 13/12/2026). Textes des terrains : ligne « Plateau » + ligne « Combat » (`src/ui/terrainText.ts`).

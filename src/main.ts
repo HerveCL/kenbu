@@ -240,7 +240,7 @@ function unitCard(u: Unit | null | undefined) {
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].long + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -270,7 +270,7 @@ document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opt
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
-  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, 40)}<span class="uname"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><span class="muted">${S.TYPES[c.type].name} · ${S.WEAPONS[c.weapon].name}</span></span>
+  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, 40)}<span class="uname"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><span class="muted">${S.TYPES[c.type].long} · ${S.WEAPONS[c.weapon].name}</span></span>
     <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button><span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></div>`).join('');
   return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6</span></div>
@@ -291,7 +291,7 @@ function settings() {
 function placePanel() {
   const next = placing && placing[0];
   return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
-    ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : <b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].name.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
+    ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : <b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].long.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
     <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
 }
 
@@ -647,8 +647,9 @@ const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
-      <p>Chaque pion reçoit un <b>nom</b> et un <b>portrait</b>. Touche son nom pour le changer (3 à 6 lettres).</p>
+  { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `<b>${S.TYPES[t].long}</b> ${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}`).join(', ')}. Tu as <b>6 points</b>.</p>
+      <p class="muted">Le daimyō est le seigneur et sa garde, le kiba-musha une poignée de samouraïs à cheval, l'ashigaru une bande de fantassins. Choisis ensuite une arme pour chaque troupe (page suivante).</p>
+      <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Touche son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
   { t: 'Les armes', b: weaponsBoard },
   { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>

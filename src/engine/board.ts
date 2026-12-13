@@ -42,10 +42,12 @@ export interface PlanStep extends Hex { id: number; cost: number }
 
 let R = 4; // plateau de 5 cases de côté = rayon 4 (61 cases) ; 4 cases de côté = rayon 3 (37 cases)
 export const MOVES = 3, MAX_ATT = 3, DRAW_TURNS = 30;
-export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; def: number; init: number; name: string; glyph: string }> = {
-  roi: { cost: 3, hp: 14, att: 3, def: 2, init: 3, name: 'Roi', glyph: '王' },
-  cavalier: { cost: 2, hp: 9, att: 2, def: 1, init: 4, name: 'Cavalier', glyph: '騎' },
-  soldat: { cost: 1, hp: 6, att: 1, def: 1, init: 2, name: 'Soldat', glyph: '兵' },
+// Chaque pion est une troupe menée par un chef (choix d'Hervé, 13/12/2026) : nom court en partie (boutons, arène, journal),
+// nom long là où il y a de la place (fiche du pion, aide, tutoriel). Les clés roi/cavalier/soldat restent pour les sauvegardes.
+export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; def: number; init: number; name: string; long: string; glyph: string }> = {
+  roi: { cost: 3, hp: 14, att: 3, def: 2, init: 3, name: 'Daimyō', long: 'Seigneur daimyō', glyph: '王' },
+  cavalier: { cost: 2, hp: 9, att: 2, def: 1, init: 4, name: 'Kiba-musha', long: 'Cavalier kiba-musha', glyph: '騎' },
+  soldat: { cost: 1, hp: 6, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
 };
 export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: number; cleave?: boolean; pierce?: boolean; bow?: boolean; defMod?: number; glyph: string }> = {
   wakizashi: { name: 'Sabre court', dmg: 2, init: 2, glyph: '短' },
@@ -232,7 +234,7 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
 export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || !canMoveAny(g));
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
-/** Désignation lisible dans les comptes rendus : « ton cavalier Kenji », « le roi ennemi Ren » (sans nom : « ton cavalier »). */
+/** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le daimyō ennemi Ren » (sans nom : « ton kiba-musha »). */
 export const unitLabel = (u: { owner: Player; type: UnitType; name?: string }) =>
   (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : 'le ' + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
