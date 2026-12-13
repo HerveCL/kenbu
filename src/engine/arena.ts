@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 7×7 (sans affichage). */
-import { rng, stats, zoneOf, guarded, WEAPONS, TYPES } from './board';
+import { rng, stats, zoneOf, guarded, WEAPONS, unitLabel } from './board';
 import type { Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 export const N = 7;
@@ -13,7 +13,7 @@ const SLOTS = [[3], [2, 4], [1, 3, 5], [0, 2, 4, 6]];
 
 export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
-  id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats;
+  id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
   hp: number; max: number; move: number; bow: boolean; cleave: boolean; pierce: boolean; push: boolean; kills: number;
 }
 export interface ArenaState {
@@ -58,7 +58,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
     if (side === 'def') { if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) st.def += 1; if (terrain === 'colline') st.def += 1; }
     const mv = MOVE[u.type] + WMOVE[u.weapon] - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
     const W = WEAPONS[u.weapon];
-    return { id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
+    return { id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
       bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? 0 : N - 1 };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
@@ -162,7 +162,8 @@ const cleaveSecond = (A: ArenaState, f: Fighter, t: Fighter, pos: Pos) =>
   alive(A).filter(o => o.side !== f.side && o.id !== t.id && cheb(pos, o) === 1).sort((a, b) => a.hp - b.hp)[0];
 
 // journal lisible (demande d'Hervé) : « ton cavalier » / « le roi ennemi » plutôt que attaquant / défenseur
-const name = (f: Fighter) => (f.owner === 0 ? 'ton ' + TYPES[f.type].name.toLowerCase() : 'le ' + TYPES[f.type].name.toLowerCase() + ' ennemi');
+// avec les noms (déc. 2026) : « ton cavalier Kenji », « le roi ennemi Ren »
+const name = unitLabel;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hpTxt = (t: Fighter) => (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
 

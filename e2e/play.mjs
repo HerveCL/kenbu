@@ -119,6 +119,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
   if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
   if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
+  // noms et portraits (demande d'Hervé) : un nom par pion, tous différents, renommable ; un cadre de portrait par pion
+  const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.urow input.nmin')].map(i => i.value), frames: document.querySelectorAll('.urow .portrait').length }));
+  if (nm.names.length !== 3 || nm.names.some(n => !/^[A-Z][a-z]{2,5}$/.test(n)) || new Set(nm.names).size !== 3) note(vp.name, 'noms du clan absents ou en double : ' + JSON.stringify(nm.names));
+  if (nm.frames !== 3) note(vp.name, 'cadres de portrait : ' + nm.frames + ' au lieu de 3');
+  await page.fill('input[data-nm="0"]', 'Al'); await page.press('input[data-nm="0"]', 'Tab');
+  if (!(await page.isVisible('p.warn')) || (await page.inputValue('input[data-nm="0"]')) !== nm.names[0]) note(vp.name, 'nom trop court accepté ou sans message');
+  await page.fill('input[data-nm="0"]', 'hervé'); await page.press('input[data-nm="0"]', 'Tab');
+  if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn')) note(vp.name, 'renommage « Hervé » raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   await page.click('#toPlace');
   // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
@@ -139,6 +147,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
+  const ids = await page.evaluate(() => window.kenbuDebug.game.units.map(u => ({ o: u.owner, t: u.type, n: u.name, p: u.portrait })));
+  if (!ids.some(u => u.o === 0 && u.t === 'roi' && u.n === 'Hervé')) note(vp.name, 'le nom choisi n\'a pas suivi le pion sur le plateau : ' + JSON.stringify(ids));
+  if (new Set(ids.map(u => u.n)).size !== ids.length || ids.some(u => !u.n || u.p === undefined)) note(vp.name, 'noms en double ou manquants entre les deux clans : ' + JSON.stringify(ids));
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
@@ -169,6 +180,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (ui && ui.order !== ui.fixed) note(vp.name, 'fiches pas dans un ordre fixe : ' + ui.order + ' au lieu de ' + ui.fixed);
         if (ui && (!ui.frise || ui.first !== ui.active || ui.seals < 2)) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
         if (ui && (ui.sheets !== ui.n || ui.act !== ui.active)) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
+        const named = await page.evaluate(() => { const ar = window.kenbuDebug.arena; return ar ? ar.A.fighters.every(f => [...document.querySelectorAll('.sheet .snm b')].some(b => b.textContent.startsWith(f.name))) && document.querySelectorAll('.sheet .portrait').length === ar.A.fighters.length : true; });
+        if (!named) note(vp.name, 'fiches de l\'arène sans nom ou sans portrait');
       }
       if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
@@ -310,7 +323,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.evaluate(() => {
     const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
     S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
-    delete g.shape; delete g.rules;
+    delete g.shape; delete g.rules; g.units.forEach(u => { delete u.name; delete u.portrait; }); // sauvegarde d'avant les noms
     localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() }));
     localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' }));
   });
@@ -320,6 +333,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     await page.click('#resume');
     const n = await page.evaluate(() => document.querySelectorAll('polygon.hex').length);
     if (n !== 61) note('ancienne sauvegarde', 'plateau repris avec ' + n + ' cases au lieu de 61');
+    const noName = await page.evaluate(() => window.kenbuDebug.game.units.filter(u => !u.name || u.portrait === undefined).length);
+    if (noName) note('ancienne sauvegarde', noName + ' pions sans nom ou portrait après reprise');
     await page.screenshot({ path: 'shots/ancienne-sauvegarde.png' });
   }
   await ctx.close();
