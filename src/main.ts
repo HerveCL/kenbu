@@ -9,6 +9,7 @@ import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
+import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
@@ -103,24 +104,14 @@ function ensure3d() {
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
 const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
-// Effets des terrains, affichés en touchant la légende (sans menu de plus). Chiffres lus dans les règles.
+// Effets des terrains, affichés en touchant la légende (sans menu de plus) : ligne Plateau + ligne Combat.
 let terrInfo: TerrainKey | null = null;
-function terrainEffects(t: TerrainKey) {
-  const cost = S.TERRAINS[t].cost, mv = `Déplacement : ${cost} point${cost > 1 ? 's' : ''}.`;
-  const txt: Record<TerrainKey, string> = {
-    plaine: `${mv} Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
-    bambou: `${mv} Arène pleine d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
-    colline: `${mv} Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
-    riziere: `${mv} Dans l'arène, Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
-  };
-  return txt[t];
-}
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
-    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : ''}</p>`;
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
 $('frise').addEventListener('click', e => {
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
@@ -546,21 +537,12 @@ function hpBar(o: Arena.Fighter, loss: number) {
 }
 function figLine(o: Arena.Fighter) { return `${o.name ? o.name + ', ' : ''}${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 // Effets du terrain dans l'arène (étiquette posée sur l'arène). Chiffres lus dans les règles.
-function arenaTerrainTxt(t: TerrainKey) {
-  const txt: Record<TerrainKey, string> = {
-    plaine: `Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
-    bambou: `Beaucoup d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
-    colline: `Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
-    riziere: `Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
-  };
-  return txt[t];
-}
 let arenaTerrOpen = false;
 /** Étiquette du terrain sous l'arène : la toucher affiche ses effets (ils ne sont plus dans le panneau). */
 function arenaTagHtml() {
   const A = arena!.A;
   return `<button class="atag" id="aTerr" aria-expanded="${arenaTerrOpen}" title="Touche pour voir les effets du terrain"><i style="background:var(--${A.terrain})"></i>${TNAME[A.terrain]}<b aria-hidden="true">i</b></button>`
-    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> : ${arenaTerrainTxt(A.terrain)}</p>` : '');
+    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> · <b class="tl">Combat</b> ${terrainCombat(A.terrain)}</p>` : '');
 }
 const ACHIPS: [Arena.ModKey, string][] = [['att', 'Att'], ['def', 'Déf'], ['dmg', 'Dég'], ['move', 'Mvt'], ['init', 'Init']];
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }

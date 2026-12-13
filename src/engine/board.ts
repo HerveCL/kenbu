@@ -54,12 +54,14 @@ export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: numbe
   kanabo: { name: 'Kanabō', dmg: 3, init: -2, pierce: true, glyph: '棒' },
   yumi: { name: 'Arc', dmg: 2, init: 0, bow: true, defMod: -1, glyph: '弓' },
 };
-export const TERRAINS: Record<TerrainKey, { name: string; cost: number; volleys: number }> = {
+export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?: number; volleys: number }> = {
   plaine: { name: 'Plaine', cost: 1, volleys: 1 },
   bambou: { name: 'Bambouseraie', cost: 2, volleys: 0 },
   colline: { name: 'Colline', cost: 2, volleys: 2 },
-  riziere: { name: 'Marais', cost: 1, volleys: 2 }, // clé « riziere » gardée pour les sauvegardes ; nom affiché : Marais (Hervé)
+  riziere: { name: 'Marais', cost: 1, costCav: 2, volleys: 2 }, // clé « riziere » gardée pour les sauvegardes ; nom affiché : Marais (Hervé). Cavalier : 2 points (le cheval s'embourbe, choix d'Hervé 13/12/2026)
 };
+/** Points de mouvement pour entrer sur une case de ce terrain (le cavalier peut payer plus, ex. marais). */
+export const moveCost = (t: TerrainKey, type: UnitType) => (type === 'cavalier' ? TERRAINS[t].costCav ?? TERRAINS[t].cost : TERRAINS[t].cost);
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];
 const LEVELS = [0, 2, 5, 9];
@@ -200,7 +202,7 @@ export function reachable(g: Game, u: Unit): Map<string, Dest> {
     const cur = queue.shift()!;
     const exit = g.rules?.engage && neighbors(cur.q, cur.r).some(n => g.units.some(o => o.owner !== u.owner && o.q === n.q && o.r === n.r)) ? 1 : 0;
     for (const n of neighbors(cur.q, cur.r)) {
-      const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost + exit;
+      const c = cur.c + moveCost(g.terrain[key(n.q, n.r)], u.type) + exit;
       if (c > g.movesLeft) continue;
       const k = key(n.q, n.r), st = cellState(g, n.q, n.r, u.owner);
       if (g.rules?.noBack && u.trail?.includes(k)) continue;
