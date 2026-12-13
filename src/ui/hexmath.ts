@@ -36,3 +36,15 @@ export const RANK_LINES = { roi: 3, cavalier: 2, soldat: 1 } as const;
 export const rankLineY = (n: number) => [...Array(n)].map((_, i) => 0.2 + (i - (n - 1) / 2) * 0.075);
 /** Largeur des pions (1 = rayon 0,34 à la base, environ un tiers de case). */
 export const PAWN_W = 1.58;
+
+/** Contour (enveloppe convexe) des cases, chaque coin poussé à la distance m du centre de sa case. */
+export function outline(cells: Hex[], m: number) {
+  const pts: { x: number; z: number }[] = [];
+  cells.forEach(c => { const w = toWorld(c.q, c.r); for (let i = 0; i < 6; i++) { const a = Math.PI / 2 + i * Math.PI / 3; pts.push({ x: w.x + m * Math.cos(a), z: w.z + m * Math.sin(a) }); } });
+  pts.sort((a, b) => (a.x - b.x) || (a.z - b.z));
+  const cross = (o: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const lo: typeof pts = [], hi: typeof pts = [];
+  pts.forEach(p => { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-9) lo.pop(); lo.push(p); });
+  pts.slice().reverse().forEach(p => { while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 1e-9) hi.pop(); hi.push(p); });
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}

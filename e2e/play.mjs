@@ -45,7 +45,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
     return st;
   };
-  await page.goto(BASE + '?seed=' + (vp.seed || 42));
+  await page.goto(BASE + '?seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
 
   // 1) tutoriel à la première visite
   if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
@@ -97,6 +97,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (clipped) note(vp.name, 'cases coupées hors du plateau : ' + clipped);
 
   // 2) clan : roi + cavalier + soldat
+  if (await page.$('#shape') || await page.$('#renfort')) note(vp.name, 'réglages plateau / renforts encore proposés (règles tranchées)');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
   if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
   await page.click('button[data-del="2"]');
@@ -106,7 +107,21 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   await page.click('#toPlace');
-  await clickCell(0, 4);
+  // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
+  const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
+  if (nCells !== (vp.hex ? 61 : 44)) note(vp.name, 'plateau de ' + nCells + ' cases');
+  if (!vp.hex && vp.v3d) { // caméra derrière la zone rouge : la zone du joueur est en bas de l'écran, celle de l'IA en haut
+    // PC (écran large) : armées face à face, rouge à gauche, bleu à droite ; téléphone (en hauteur) : zone rouge en bas
+    const z = await page.evaluate(() => { const S = window.kenbuDebug.S, b = window.kenbu3d, m = (p, k) => { const c = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === p); return c.reduce((a, c) => a + b.screenOf(c.q, c.r)[k], 0) / c.length; };
+      return { angle: b.viewAngle(), x: [m(0, 'x'), m(1, 'x')], y: [m(0, 'y'), m(1, 'y')] }; });
+    if (vp.width > 600) { if (z.angle !== 0 || !(z.x[1] > z.x[0] + 200)) note(vp.name, 'PC : armées pas face à face gauche/droite : ' + JSON.stringify(z)); }
+    else if (z.angle !== -90 || !(z.y[0] > z.y[1] + 100)) note(vp.name, 'téléphone : zone rouge pas en bas : ' + JSON.stringify(z));
+  }
+  const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
+  if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));
+  if (!(await page.$('#renfort'))) { /* réglage affiché sur l'écran du clan seulement */ }
+  const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
+  await clickCell(first.q, first.r);
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
@@ -123,7 +138,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false;
   const shot = {};
   const once = async (k, path, full = true) => { if (!shot[k]) { shot[k] = 1; await page.screenshot({ path, fullPage: full }); } };
   while (guard++ < 3000) {
@@ -131,7 +146,22 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
+      if (!st.done) { // frise : le premier sceau est le pion actif ; une fiche par combattant, celle du pion actif en avant
+        // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
+        const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
+          return { first: o.now[0], active: A.active, seals: document.querySelectorAll('#frise .fz').length, sheets: document.querySelectorAll('.sheet').length, n: A.fighters.length,
+            act: document.querySelector('.sheet.active') && +document.querySelector('.sheet.active').dataset.fig, frise: !document.getElementById('frise').hidden,
+            order: [...document.querySelectorAll('.sheet')].map(e => +e.dataset.fig).join(), fixed: A.fighters.slice().sort((a, b) => (a.owner - b.owner) || (a.id - b.id)).map(f => f.id).join() }; });
+        if (ui && ui.order !== ui.fixed) note(vp.name, 'fiches pas dans un ordre fixe : ' + ui.order + ' au lieu de ' + ui.fixed);
+        if (ui && (!ui.frise || ui.first !== ui.active || ui.seals < 2)) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
+        if (ui && (ui.sheets !== ui.n || ui.act !== ui.active)) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
+      }
+      if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
+      if (st.done) { // déroulé : numéros dans l'ordre chronologique (la dernière action porte le plus grand numéro)
+        const lg = await page.evaluate(() => { const ol = document.getElementById('log'), n = window.kenbuDebug.arena.A.log.length; return { start: +ol.getAttribute('start'), items: ol.children.length, n, last: ol.lastElementChild.textContent, real: window.kenbuDebug.arena.A.log[n - 1] }; });
+        if (lg.n && (lg.start + lg.items - 1 !== lg.n || lg.last !== lg.real)) note(vp.name, 'déroulé mal numéroté : ' + JSON.stringify(lg));
+      }
       if (st.done) { arenas++; await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
@@ -161,6 +191,42 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
       continue;
     }
+    if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
+      uiChecked = true;
+      const bar = await page.evaluate(() => { const r = document.getElementById('actionbar').getBoundingClientRect(), b = document.getElementById('endTurn');
+        return { top: r.top, bottom: r.bottom, h: innerHeight, label: b.textContent, dis: b.disabled, ready: b.classList.contains('ready') }; });
+      if (bar.bottom > bar.h + 1 || bar.top < 0) note(vp.name, 'barre d\'action hors de l\'écran : ' + JSON.stringify(bar));
+      if (vp.width <= 600 && bar.bottom < bar.h - 2) note(vp.name, 'barre d\'action pas collée en bas de l\'écran sur téléphone');
+      if (!bar.dis || !/Encore 3 points/.test(bar.label)) note(vp.name, 'bouton de fin du tour avant de jouer : ' + JSON.stringify(bar));
+      if (await page.$('#panel #restart')) note(vp.name, '« Nouvelle partie » encore à côté de la fin du tour');
+      const p1 = (await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game)))[0];
+      const snap = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.movesLeft, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r])]));
+      const s0 = await snap();
+      if (p1 && await clickUnit(p1.id) && await clickCell(p1.q, p1.r)) {
+        if (await snap() === s0) note(vp.name, 'déplacement de test raté');
+        await once('bar', `shots/${vp.name}-3d-barre.png`, false);
+        await page.click('#undo');
+        if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
+        // deux déplacements puis « Début » : tout revient comme au début du tour ; « Annuler » ne défait que le dernier
+        const plan2 = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
+        if (plan2.length >= 2) {
+          for (const p of plan2.slice(0, 2)) { await clickUnit(p.id); await clickCell(p.q, p.r); }
+          const s2 = await snap();
+          await page.click('#undo');
+          const s1 = await snap();
+          if (s1 === s2 || s1 === s0) note(vp.name, '« Annuler » après deux déplacements : mauvais état');
+          await clickUnit(plan2[1].id); await clickCell(plan2[1].q, plan2[1].r);
+          if (await page.isDisabled('#undoAll')) note(vp.name, 'bouton « Début » inactif après deux déplacements');
+          await page.click('#undoAll');
+          if (await snap() !== s0) note(vp.name, '« Début » ne remet pas les pions comme au début du tour');
+        } else note(vp.name, 'test de « Début » non fait (plan trop court)');
+      }
+      await page.click('#menu'); await page.click('#newGameAsk');
+      if (await page.isHidden('#modal')) note(vp.name, 'pas de confirmation avant « Nouvelle partie »');
+      else { await once('confirm', `shots/${vp.name}-3e-confirm.png`, false); await page.click('#keep'); }
+      if (await snap() !== s0) note(vp.name, 'la partie a changé après « Continuer la partie »');
+      continue;
+    }
     const plan = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
     for (const p of plan) {
       if (!(await clickUnit(p.id))) {
@@ -177,6 +243,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (foe !== null) await once('stack', `shots/${vp.name}-3c-attaque.png`, false);
     }
     if (!(await page.isEnabled('#endTurn'))) { note(vp.name, 'fin du tour inactive après le plan'); break; }
+    if (!(await page.evaluate(() => document.getElementById('endTurn').classList.contains('ready')))) note(vp.name, 'bouton de fin du tour pas mis en valeur après 3 points');
+    if (vp.name === 'desktop' && !keyChecked) { keyChecked = true; const t0 = await page.evaluate(() => window.kenbuDebug.game.turnCount); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Enter');
+      if (await page.evaluate(t => window.kenbuDebug.game.turnCount === t && !window.kenbuDebug.arena, t0)) note(vp.name, 'Entrée ne finit pas le tour'); continue; }
     await page.click('#endTurn');
   }
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, turns: window.kenbuDebug.game.turnCount }));
@@ -195,7 +264,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (vp.name === 'desktop') {
     await page.evaluate(() => window.kenbu3d.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
     await page.waitForTimeout(300);
-    const ok = await page.evaluate(() => document.querySelectorAll('polygon.hex').length === 61 && !document.getElementById('boardwrap').classList.contains('v3d'));
+    const ok = await page.evaluate(() => document.querySelectorAll('polygon.hex').length === window.kenbuDebug.S.CELLS.length && !document.getElementById('boardwrap').classList.contains('v3d'));
     if (!ok) note(vp.name, 'pas de repli en 2D quand la 3D tombe');
     await page.screenshot({ path: `shots/${vp.name}-6b-repli-2d.png` });
   }
@@ -215,6 +284,30 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (keys[0] !== '1' || keys[1] !== null) note('migration', 'clés non migrées : ' + JSON.stringify(keys));
   const title = await page.title(), h1 = await page.textContent('h1');
   if (!title.startsWith('Kenbu 剣舞 – La Guerre des clans') || h1.trim() !== 'Kenbu 剣舞') note('migration', 'titre inattendu : ' + title + ' / ' + h1);
+  await ctx.close();
+}
+
+// Partie sauvegardée avec la v0.2 (hexagone de 61 cases, sans renforts) : elle doit se reprendre telle quelle.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => note('ancienne sauvegarde', 'erreur JS ' + e.message));
+  await page.goto(BASE + '?seed=5&notuto');
+  await page.evaluate(() => {
+    const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
+    S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
+    delete g.shape; delete g.rules;
+    localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() }));
+    localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' }));
+  });
+  await page.reload();
+  if (!(await page.isVisible('#resume'))) note('ancienne sauvegarde', 'pas de bouton « Reprendre »');
+  else {
+    await page.click('#resume');
+    const n = await page.evaluate(() => document.querySelectorAll('polygon.hex').length);
+    if (n !== 61) note('ancienne sauvegarde', 'plateau repris avec ' + n + ' cases au lieu de 61');
+    await page.screenshot({ path: 'shots/ancienne-sauvegarde.png' });
+  }
   await ctx.close();
 }
 await browser.close();

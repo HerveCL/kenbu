@@ -20,7 +20,9 @@ export interface ArenaState {
   terrain: TerrainKey; obs: Set<string>; fighters: Fighter[]; round: number; order: number[]; idx: number;
   active: number | null; moved: boolean; log: string[]; winner: 'att' | 'def' | null; kanabo: KanaboMode;
 }
-export interface Target { id: number; dmg: number; kill: boolean; melee: boolean }
+/** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
+ *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent. */
+export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean } }
 export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'pass' };
 
 export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -65,6 +67,13 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
   return A;
 }
 
+/** Ordre de jeu pour la frise : pions qui restent à jouer dans ce round (le pion actif d'abord), puis l'ordre prévu du round suivant. */
+export function turnOrder(A: ArenaState): { now: number[]; next: number[] } {
+  const live = (id: number) => { const f = fighter(A, id); return !!f && f.hp > 0; };
+  const now = A.idx >= 0 && A.active !== null && !A.winner ? A.order.slice(A.idx).filter(live) : [];
+  const next = alive(A).sort((a, b) => (b.s.init - a.s.init) || ((a.side === 'def' ? 0 : 1) - (b.side === 'def' ? 0 : 1)) || (a.id - b.id)).map(f => f.id);
+  return { now, next };
+}
 export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => f.hp > 0 && (!side || f.side === side));
 export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
@@ -132,13 +141,28 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     if (d === 1) melee = true;
     else if (f.bow && d >= 2 && d <= bowRange(A) && los(A, pos, t)) melee = false;
     else return;
-    const dmg = dmgOf(f, t, melee);
-    out.push({ id: t.id, dmg, kill: dmg >= t.hp, melee });
+    const hit = dmgOf(f, t, melee);
+    const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee };
+    // kanabō (règle B) : si la cible survit et ne peut pas reculer, elle perd 1 PV de plus
+    if (f.push && A.kanabo === 'B' && hit < t.hp) {
+      const bx = t.x + Math.sign(t.x - pos.x), by = t.y + Math.sign(t.y - pos.y);
+      const free = !blocked(A, bx, by) || (bx === f.x && by === f.y && (pos.x !== f.x || pos.y !== f.y));
+      if (!free) { tgt.dmg = hit + 1; tgt.kill = tgt.dmg >= t.hp; tgt.bump = 1; }
+    }
+    // nodachi : le coup au corps à corps touche aussi l'ennemi collé le plus blessé
+    if (f.cleave && melee) {
+      const second = cleaveSecond(A, f, t, pos);
+      if (second) { const d2 = dmgOf(f, second, true); tgt.also = { id: second.id, dmg: d2, kill: d2 >= second.hp }; }
+    }
+    out.push(tgt);
   });
   return out;
 }
+const cleaveSecond = (A: ArenaState, f: Fighter, t: Fighter, pos: Pos) =>
+  alive(A).filter(o => o.side !== f.side && o.id !== t.id && cheb(pos, o) === 1).sort((a, b) => a.hp - b.hp)[0];
 
-const name = (f: Fighter) => (f.side === 'att' ? 'l\'attaquant ' : 'le défenseur ') + TYPES[f.type].name.toLowerCase();
+// journal lisible (demande d'Hervé) : « ton cavalier » / « le roi ennemi » plutôt que attaquant / défenseur
+const name = (f: Fighter) => (f.owner === 0 ? 'ton ' + TYPES[f.type].name.toLowerCase() : 'le ' + TYPES[f.type].name.toLowerCase() + ' ennemi');
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hpTxt = (t: Fighter) => (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
 
@@ -156,7 +180,7 @@ export function doAttack(A: ArenaState, id: number) {
   if (!tg) throw new Error('Cible hors de portée');
   const hits = [t];
   if (f.cleave && tg.melee) {
-    const second = alive(A).filter(o => o.side !== f.side && o.id !== t.id && cheb(f, o) === 1).sort((a, b) => a.hp - b.hp)[0];
+    const second = cleaveSecond(A, f, t, f);
     if (second) hits.push(second);
   }
   const parts = hits.map(h => { const d = dmgOf(f, h, tg.melee); h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });

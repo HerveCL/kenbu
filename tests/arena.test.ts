@@ -145,3 +145,54 @@ test('pas de contact au premier tour : un cavalier ne peut pas frapper dès sa p
   assert.strictEqual(a.active, 1);
   assert.ok([...A.reach(a, f).values()].every(c => A.targets(a, f, c).length === 0));
 });
+
+test('frise : l\'ordre commence par le pion actif, et se vide quand le combat est fini', () => {
+  const mk = (id: number, owner: S.Player, type: S.UnitType) => ({ id, owner, type, weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
+  const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, 'cavalier')], def: [mk(2, 1, 'soldat')] }, { seed: 3 });
+  const o = A.turnOrder(st);
+  assert.strictEqual(o.now[0], st.active);
+  assert.strictEqual(o.next.length, 2);
+  A.autoResolve(st);
+  assert.deepStrictEqual(A.turnOrder(st).now, []);
+});
+
+test('déroulé lisible : « ton … » pour tes pions, « le … ennemi » pour ceux de l\'IA, jamais attaquant / défenseur', () => {
+  const mk = (id: number, owner: S.Player, type: S.UnitType) => ({ id, owner, type, weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
+  const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, 'cavalier')], def: [mk(2, 1, 'roi')] }, { seed: 4 });
+  A.autoResolve(st);
+  assert.ok(st.log.length > 0);
+  st.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton cavalier frappe le roi ennemi|Le roi ennemi frappe ton cavalier)/, l));
+  assert.ok(!st.log.some(l => /attaquant|défenseur/.test(l)));
+});
+
+// demande d'Hervé : le chiffre rouge de l'arène doit donner exactement les PV perdus (choc du kanabō et 2e cible du nodachi compris)
+test('aperçu des dégâts = PV réellement perdus, dans des centaines de combats', () => {
+  const W = ['kanabo', 'nodachi', 'katana', 'wakizashi', 'yumi'];
+  let checked = 0, bumps = 0, cleaves = 0;
+  for (let seed = 1; seed < 160; seed++) {
+    const w = (i) => W[(seed + i) % W.length];
+    const a = A.create(combat([U(1, 0, 'roi', w(0)), U(2, 0, 'cavalier', w(1)), U(3, 0, 'soldat', w(2))],
+      [U(4, 1, 'roi', w(3)), U(5, 1, 'cavalier', w(4)), U(6, 1, 'soldat', w(0))], ['plaine', 'bambou', 'colline', 'riziere'][seed % 4]), { seed, kanabo: 'B' });
+    let guard = 0;
+    while (a.winner === null && guard++ < 300) {
+      const f = A.fighter(a, a.active);
+      const acts = A.aiChoose(a);
+      for (const act of acts) {
+        if (act.type === 'attack') {
+          const t = A.targets(a, f).find(x => x.id === act.id);
+          const before = new Map(a.fighters.map(o => [o.id, Math.max(0, o.hp)]));
+          A.apply(a, act);
+          const lost = (id) => before.get(id) - Math.max(0, A.fighter(a, id).hp);
+          assert.strictEqual(lost(t.id), Math.min(t.dmg, before.get(t.id)), 'cible principale');
+          assert.strictEqual(t.kill, A.fighter(a, t.id).hp <= 0, '† juste');
+          if (t.also) { cleaves++; assert.strictEqual(lost(t.also.id), Math.min(t.also.dmg, before.get(t.also.id)), '2e cible du nodachi'); }
+          // (fin au round limite : les attaquants épuisés tombent, ce n'est pas un effet du coup)
+          if (!a.log[a.log.length - 1].includes('épuisent')) a.fighters.filter(o => o.id !== t.id && o.id !== t.also?.id).forEach(o => assert.strictEqual(lost(o.id), 0, 'personne d\'autre touché'));
+          if (t.bump) bumps++;
+          checked++;
+        } else A.apply(a, act);
+      }
+    }
+  }
+  assert.ok(checked > 300 && bumps > 0 && cleaves > 0, `${checked} attaques, ${bumps} chocs, ${cleaves} balayages`);
+});

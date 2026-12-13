@@ -5,11 +5,19 @@ export type UnitType = 'roi' | 'cavalier' | 'soldat';
 export type WeaponKey = 'wakizashi' | 'katana' | 'nodachi' | 'kanabo' | 'yumi';
 export type TerrainKey = 'plaine' | 'bambou' | 'colline' | 'riziere';
 export type KanaboMode = 'A' | 'B';
+/** Forme du plateau : hexagone régulier (5 cases de côté, 61 cases) ou hexagone allongé du prototype (4 faces de 4 cases, 2 faces de 5, 44 cases). */
+export type BoardShape = 'hex' | 'allonge';
+/** Règles à l'essai (prototype) pour provoquer des mêlées à plus de 2 pions. Absentes = règles de la v0.2.
+ *  renfort : quand un combat éclate, les pions collés à la case (des deux camps) s'y joignent, jusqu'à 3 par camp.
+ *  engage : quitter une case collée à un ennemi coûte 1 point de plus (on ne se dérobe plus gratuitement).
+ *  nombre : +1 en Attaque par allié en plus dans le combat (résolution automatique). */
+export interface Variants { renfort?: boolean; engage?: boolean; nombre?: boolean; /** pas de retour sur une case quittée pendant le tour (plus d'allers-retours pour « passer ») */ noBack?: boolean; /** un pion ne peut pas revenir sur sa case de départ du tour (variante plus souple) */ noHome?: boolean }
 
 export interface Hex { q: number; r: number }
 export interface Unit extends Hex {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey;
   xp: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
+  trail?: string[]; // cases occupées pendant le tour en cours (règle noBack)
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey }
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
@@ -18,9 +26,11 @@ export interface Game {
   units: Unit[]; nextId: number; turn: Player; movesLeft: number; turnCount: number; calm: number;
   winner: Player | -1 | null; draw: boolean; phase: 'setup' | 'placement' | 'play' | 'over'; log: string[];
   kanabo?: KanaboMode;
+  shape?: BoardShape; // absent = 'hex' (anciennes sauvegardes)
+  rules?: Variants;
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
-export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[] }
+export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
 export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[] }
 export interface CombatReport extends Hex {
   terrain: TerrainKey; attackers: Unit[]; defenders: Unit[]; attWin: boolean; log: string[]; dead: Unit[];
@@ -61,18 +71,35 @@ export function rng(seed: number): () => number {
 
 // ---------- géométrie ----------
 export const key = (q: number, r: number) => q + ',' + r;
-export const inBoard = (q: number, r: number) => Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= R;
+let SHAPE: BoardShape = 'hex';
+/* Plateau allongé (prototype) : 7 rangées de 5, 6, 7, 8, 7, 6, 5 cases, posé en longueur.
+   Bornes en coordonnées axiales : |r| ≤ 3, -4 ≤ q ≤ 3, -3 ≤ s ≤ 4 (s = -q-r). Pas de case centrale : la symétrie est (q,r) -> (-1-q,-r). */
+const inLong = (q: number, r: number) => Math.abs(r) <= 3 && q >= -4 && q <= 3 && -q - r >= -3 && -q - r <= 4;
+export const inBoard = (q: number, r: number) => (SHAPE === 'allonge' ? inLong(q, r) : Math.max(Math.abs(q), Math.abs(r), Math.abs(-q - r)) <= R);
+export const shape = () => SHAPE;
+/** Case symétrique (rotation d'un demi-tour) : sert aux terrains en miroir, pour que les deux camps aient le même plateau. */
+export const mirror = (q: number, r: number): Hex => (SHAPE === 'allonge' ? { q: -1 - q, r: -r } : { q: -q, r: -r });
 export const dist = (a: Hex, b: Hex) => (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
 export const CELLS: Hex[] = [];
 export const radius = () => R;
-export function setSize(side: number) {
-  R = (side === 4 ? 4 : 5) - 1;
+export function setSize(side: number, sh: BoardShape = 'hex') {
+  SHAPE = sh === 'allonge' ? 'allonge' : 'hex';
+  R = SHAPE === 'allonge' ? 4 : (side === 4 ? 4 : 5) - 1;
   CELLS.length = 0;
   for (let r = -R; r <= R; r++) for (let q = -R; q <= R; q++) if (inBoard(q, r)) CELLS.push({ q, r });
 }
+/** Règle la géométrie d'après une partie (forme + taille). */
+export const useGame = (g: { size: number; shape?: BoardShape }) => setSize(g.size || 5, g.shape || 'hex');
 setSize(5);
 // joueur 0 en bas (deux dernières rangées), joueur 1 en haut ; -1 = zone neutre
-export const zoneOf = (_q: number, r: number): Player | -1 => (r >= R - 1 ? 0 : r <= -(R - 1) ? 1 : -1);
+// plateau allongé : joueur 0 à gauche, joueur 1 à droite, 8 cases chacun (1 case sur les rangées ±2, 2 cases sur les rangées -1, 0, 1)
+function zoneLong(q: number, r: number): Player | -1 {
+  const depth = Math.abs(r) === 2 ? 1 : Math.abs(r) <= 1 ? 2 : 0;
+  if (q - Math.max(-4, -4 - r) < depth) return 0;
+  if (Math.min(3, 3 - r) - q < depth) return 1;
+  return -1;
+}
+export const zoneOf = (q: number, r: number): Player | -1 => (SHAPE === 'allonge' ? (inLong(q, r) ? zoneLong(q, r) : -1) : r >= R - 1 ? 0 : r <= -(R - 1) ? 1 : -1);
 export const neighbors = (q: number, r: number): Hex[] => DIRS.map(([dq, dr]) => ({ q: q + dq, r: r + dr })).filter(c => inBoard(c.q, c.r));
 
 export function makeTerrain(seed: number, enabled: boolean): Record<string, TerrainKey> {
@@ -84,10 +111,11 @@ export function makeTerrain(seed: number, enabled: boolean): Record<string, Terr
   CELLS.forEach(c => {
     // moitié haute de la zone neutre, puis symétrie centrale (q,r) -> (-q,-r)
     if (zoneOf(c.q, c.r) !== -1) return;
-    if (!(c.r < 0 || (c.r === 0 && c.q < 0))) return;
+    const m = mirror(c.q, c.r);
+    if (!(c.r < 0 || (c.r === 0 && c.q < m.q))) return;
     if (rand() < 0.42) {
       const k = kinds[Math.floor(rand() * kinds.length)];
-      t[key(c.q, c.r)] = k; t[key(-c.q, -c.r)] = k;
+      t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k;
     }
   });
   return t;
@@ -105,11 +133,11 @@ export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number }, ter
 export const clanCost = (list: UnitType[]) => list.reduce((a, t) => a + TYPES[t].cost, 0);
 export const guarded = (u: Unit) => !u.leftZone && zoneOf(u.q, u.r) === u.owner;
 
-export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player } = {}): Game {
+export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player; shape?: BoardShape } = {}): Game {
   const seed = opts.seed || 1;
-  setSize(opts.size || 5);
+  setSize(opts.size || 5, opts.shape);
   return {
-    size: R + 1, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false),
+    size: SHAPE === 'allonge' ? 5 : R + 1, shape: SHAPE, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false),
     units: [], nextId: 1, turn: opts.first || 0, movesLeft: MOVES, turnCount: 0, calm: 0,
     winner: null, draw: false, phase: 'setup', log: [],
   };
@@ -124,7 +152,12 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
   // place dans la zone de départ, rangée avant d'abord
   const front = owner === 0 ? R - 1 : -(R - 1);
   const free = CELLS.filter(c => zoneOf(c.q, c.r) === owner && !g.units.some(u => u.q === c.q && u.r === c.r));
-  free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
+  if (SHAPE === 'allonge') {
+    // rangée avant = cases les plus proches du camp adverse, puis les plus centrales
+    const foe = CELLS.filter(c => zoneOf(c.q, c.r) === 1 - owner);
+    const gap = (c: Hex) => Math.min(...foe.map(f => dist(c, f)));
+    free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
+  } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
   order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r));
 }
@@ -151,10 +184,13 @@ export function reachable(g: Game, u: Unit): Map<string, Dest> {
   while (queue.length) {
     queue.sort((a, b) => a.c - b.c);
     const cur = queue.shift()!;
+    const exit = g.rules?.engage && neighbors(cur.q, cur.r).some(n => g.units.some(o => o.owner !== u.owner && o.q === n.q && o.r === n.r)) ? 1 : 0;
     for (const n of neighbors(cur.q, cur.r)) {
-      const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost;
+      const c = cur.c + TERRAINS[g.terrain[key(n.q, n.r)]].cost + exit;
       if (c > g.movesLeft) continue;
       const k = key(n.q, n.r), st = cellState(g, n.q, n.r, u.owner);
+      if (g.rules?.noBack && u.trail?.includes(k)) continue;
+      if (g.rules?.noHome && u.trail && u.trail[0] === k) continue;
       if (st === 'full') continue;
       if (st === 'enemy') { if (!out.has(k) || out.get(k)!.cost > c) out.set(k, { q: n.q, r: n.r, cost: c, attack: true }); continue; }
       if (best.has(k) && best.get(k)! <= c) continue;
@@ -171,6 +207,7 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
   if (!u) throw new Error('Pion inconnu');
   const dest = reachable(g, u).get(key(q, r));
   if (!dest) throw new Error('Déplacement interdit');
+  if (g.rules?.noBack || g.rules?.noHome) u.trail = (u.trail || [key(u.q, u.r)]).concat(key(q, r));
   g.movesLeft -= dest.cost; u.q = q; u.r = r; u.moved += dest.cost;
   if (zoneOf(q, r) !== u.owner) u.leftZone = true;
   if (dest.attack) u.attacking = true;
@@ -180,17 +217,18 @@ export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 |
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
-export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey } = {}) {
+export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey; nombre?: boolean } = {}) {
   const wOf = opts.weaponOf || ((u: Unit) => u.weapon);
   const mk = (u: Unit, side: 'att' | 'def'): SimFighter => {
     const w = wOf(u), W = WEAPONS[w];
     const s = stats({ ...u, weapon: w }, terrain);
     if (side === 'def') { if (guarded(u)) s.def += 1; if (terrain === 'colline') s.def += 1; }
+    if (opts.nombre) s.att += (side === 'att' ? attackers : defenders).length - 1;
     return { u, side, s, hp: s.hp, bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, kills: 0 };
   };
   const F = attackers.map(u => mk(u, 'att')).concat(defenders.map(u => mk(u, 'def')));
   const log: string[] = [];
-  const nm = (f: SimFighter) => (f.side === 'att' ? 'l\'attaquant ' : 'le défenseur ') + TYPES[f.u.type].name.toLowerCase();
+  const nm = (f: SimFighter) => (f.u.owner === 0 ? 'ton ' + TYPES[f.u.type].name.toLowerCase() : 'le ' + TYPES[f.u.type].name.toLowerCase() + ' ennemi');
   const dmgOf = (a: SimFighter, t: SimFighter, melee: boolean) => Math.max(1, ((a.bow && melee) ? 1 : a.s.dmg) + a.s.att - (a.pierce ? 0 : t.s.def));
   const alive = (side: 'att' | 'def') => F.filter(f => f.side === side && f.hp > 0);
   const strike = (a: SimFighter, melee: boolean) => {
@@ -224,12 +262,28 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Combats à livrer en fin de tour. */
 export function combatsPending(g: Game): Combat[] {
+  return gather(g.units, g.turn, g.terrain, g.rules);
+}
+/** Combats de fin de tour pour le camp « me » : pions sur la case attaquée, plus les renforts collés à la case si la règle est active. */
+export function gather(units: Unit[], me: Player, terrain: Record<string, TerrainKey>, rules?: Variants): Combat[] {
   const cells = new Map<string, Hex>();
-  g.units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), { q: u.q, r: u.r }); });
-  return [...cells.values()].map(c => {
-    const here = unitsAt(g, c.q, c.r);
-    return { q: c.q, r: c.r, terrain: g.terrain[key(c.q, c.r)], att: here.filter(u => u.owner === g.turn), def: here.filter(u => u.owner !== g.turn) };
+  units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), { q: u.q, r: u.r }); });
+  const used = new Set<number>();
+  const list = [...cells.values()].map(c => {
+    const here = units.filter(u => u.q === c.q && u.r === c.r);
+    here.forEach(u => used.add(u.id));
+    return { q: c.q, r: c.r, terrain: terrain[key(c.q, c.r)], att: here.filter(u => u.owner === me), def: here.filter(u => u.owner !== me), nombre: !!rules?.nombre } as Combat;
   });
+  if (rules?.renfort) list.forEach(c => {
+    // renforts : pions voisins pas encore engagés ailleurs, les plus forts d'abord, 3 par camp au plus
+    const near = units.filter(u => !used.has(u.id) && dist(u, c) === 1).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.id - b.id));
+    near.forEach(u => {
+      const side = u.owner === me ? c.att : c.def;
+      if (side.length >= MAX_ATT) return;
+      side.push(u); used.add(u.id);
+    });
+  });
+  return list;
 }
 export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport {
   const all = c.att.concat(c.def);
@@ -242,17 +296,17 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   return report;
 }
 export function simResult(c: Combat): CombatResult {
-  const r = simulate(c.att, c.def, c.terrain);
+  const r = simulate(c.att, c.def, c.terrain, { nombre: c.nombre });
   const kills: Record<number, number> = {}; r.fighters.forEach(f => { kills[f.u.id] = f.kills; });
   return { attWin: r.attWin, deadIds: r.dead.map(u => u.id), kills, log: r.log };
 }
 export function resolveCombats(g: Game, resolver: Resolver = simResult): CombatReport[] {
   const reports = combatsPending(g).map(c => applyCombat(g, c, resolver(c, g)));
-  g.units.forEach(u => { u.attacking = false; u.moved = 0; });
+  g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   return reports;
 }
 export function closeTurn(g: Game, nCombats: number) {
-  g.units.forEach(u => { u.attacking = false; u.moved = 0; });
+  g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   g.calm = nCombats ? 0 : g.calm + 1;
   const alive = [0, 1].map(p => g.units.some(u => u.owner === p));
   if (!alive[0] || !alive[1]) { g.winner = alive[0] ? 0 : 1; g.phase = 'over'; }
@@ -277,12 +331,9 @@ export function aiPlan(g: Game): PlanStep[] {
   function evaluate(s: Game) {
     let score = 0;
     // 1) combats de fin de tour simulés
-    const cells = new Map<string, Unit>();
-    s.units.forEach(u => { if (u.attacking) cells.set(key(u.q, u.r), u); });
     let units = s.units.map(u => ({ ...u }));
-    cells.forEach(c => {
-      const here = units.filter(u => u.q === c.q && u.r === c.r);
-      const res = simulate(here.filter(u => u.owner === me), here.filter(u => u.owner !== me), s.terrain[key(c.q, c.r)], { weaponOf: guess });
+    gather(units, me, s.terrain, s.rules).forEach(c => {
+      const res = simulate(c.att, c.def, c.terrain, { weaponOf: guess, nombre: c.nombre });
       res.dead.forEach(d => { score += (d.owner === me ? -12 : 10) * VAL[d.type]; });
       const ids = new Set(res.dead.map(d => d.id));
       units = units.filter(u => !ids.has(u.id));
@@ -296,7 +347,8 @@ export function aiPlan(g: Game): PlanStep[] {
       const grp: Unit[] = []; let tot = 0;
       near.forEach(x => { if (grp.length < MAX_ATT && tot + x.d <= MOVES) { grp.push(x.f); tot += x.d; } });
       const defs = units.filter(o => o.q === u.q && o.r === u.r && o.owner === me);
-      const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess });
+      if (s.rules?.renfort) units.forEach(o => { if (o.owner === me && dist(o, u) === 1 && defs.length < MAX_ATT && !defs.includes(o)) defs.push(o); });
+      const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess, nombre: s.rules?.nombre });
       if (res.attWin) score -= 5 * VAL[u.type];
       else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type]; });
     });
