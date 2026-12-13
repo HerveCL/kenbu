@@ -6,6 +6,8 @@ import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, T
 import type { ArenaState } from './engine/arena';
 import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
 import { decide } from './ui/pick';
+import { weaponPicto } from './ui/weaponArt';
+import { weaponImg } from './ui/weaponImages';
 import type { Board3D, BoardView } from './ui/board3d';
 
 declare global {
@@ -248,8 +250,8 @@ function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
   const units = clan.map((c, i) => `<div class="urow">${sealHtml(c.type, 0)}<span class="uname">${S.TYPES[c.type].name}<br><span class="muted">${S.WEAPONS[c.weapon].name}</span></span>
-    <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${S.WEAPONS[k].glyph}</button>`).join('')}</span>
-    <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button></div>`).join('');
+    <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 20)}<span class="ck">${S.WEAPONS[k].glyph}</span></button>`).join('')}</span>
+    <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button><span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></div>`).join('');
   return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6</span></div>
     <div class="btns" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
@@ -608,7 +610,7 @@ function weaponsBoard() {
   return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
     <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
     <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
-      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}</div></div>`; }).join('')}</div>`;
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
 }
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>

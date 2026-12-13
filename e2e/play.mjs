@@ -65,6 +65,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (over > 0) note(vp.name, 'planche des armes : débordement horizontal');
       const scroll = await page.evaluate(() => { const b = document.querySelector('#modalBody .tbody'); return b.scrollHeight - b.clientHeight; });
       if (scroll > 1) note(vp.name, 'planche des armes : barre de défilement (' + scroll + ' px de trop)');
+      // illustrations des armes : 5 images chargées, sabres de longueurs différentes (wakizashi < katana < nodachi)
+      await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img.wimg')].every(i => i.complete), null, { timeout: 5000 }).catch(() => {});
+      const imgs = await page.evaluate(() => [...document.querySelectorAll('#modalBody img.wimg')].map(i => ({ ok: i.naturalWidth > 0, w: i.getBoundingClientRect().width })));
+      if (imgs.length !== 5 || imgs.some(i => !i.ok)) note(vp.name, 'planche des armes : illustrations manquantes (' + imgs.filter(i => i.ok).length + '/5)');
+      else if (!(imgs[0].w < imgs[1].w && imgs[1].w < imgs[2].w)) note(vp.name, 'planche des armes : les trois sabres ont la même longueur ' + imgs.slice(0, 3).map(i => Math.round(i.w)).join('/'));
     }
     await page.click('#tNext'); steps++; heights.add(await h());
   }
@@ -105,6 +110,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.click('button[data-add="soldat"]');
   await page.click('button[data-wc="0:nodachi"]');
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
+  // choix d'arme : picto dans chaque bouton, illustration de l'arme choisie sous le pion, sans débordement
+  const art = await page.evaluate(() => ({
+    pictos: document.querySelectorAll('.urow .chip svg.wpic').length,
+    imgs: [...document.querySelectorAll('.urow .uart img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })),
+    over: Math.max(...[...document.querySelectorAll('.urow')].map(r => r.scrollWidth - r.clientWidth)),
+  }));
+  if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
+  if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
+  if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   await page.click('#toPlace');
   // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
