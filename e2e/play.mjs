@@ -93,6 +93,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
   if (!/Colline/.test(info) || !/Défense/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
+  // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
+  const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
+  if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
   await page.click('#legend button[data-terr="colline"]');
   if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
@@ -180,8 +183,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           return { active: A.active, n: A.fighters.length, order: tiles.map(e => +e.dataset.fig).join(), want: want.join(), now: document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig,
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
             named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
+            pics: document.querySelectorAll('#asheet .schips svg.sico').length,
             terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
+          if (ui.pics !== 5) note(vp.name, 'fiche d\'arène : ' + ui.pics + ' pictos de caractéristiques au lieu de 5');
           if (ui.order !== ui.want) note(vp.name, 'frise de portraits pas dans l\'ordre de jeu : ' + ui.order + ' au lieu de ' + ui.want);
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
           if (ui.focus == null && ui.sheet !== ui.active) note(vp.name, 'la fiche ne montre pas le pion qui joue : ' + JSON.stringify(ui));

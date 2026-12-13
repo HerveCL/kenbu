@@ -160,3 +160,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .aturn .steps .ia{background:var(--aigo)}
 .aturn .steps .res{font:800 18px "Shippori Mincho",serif}
 .ahint{margin:4px 0 0;font-size:14px;line-height:1.35;color:var(--mute);height:2.7em;overflow:hidden}
+
+/* pictos des caractéristiques (fiche du pion, arène) et des terrains (légende) */
+.stats span .sico,.schips .sico{width:12px;height:12px;vertical-align:-2px;margin-right:2px;color:var(--mute)}.schips .sico{width:11px;height:11px}
+.legend .tpic{display:inline-flex;vertical-align:-3px;margin-right:5px;filter:drop-shadow(0 0 1px #000a)}

@@ -7,6 +7,7 @@ import type { ArenaState } from './engine/arena';
 import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
+import { statPicto, terrainPicto } from './ui/statPictos';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
@@ -116,7 +117,7 @@ function terrainEffects(t: TerrainKey) {
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
-  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><i style="background:var(--${t})"></i>${SHORT[t]}</button>`).join('')
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : ''}</p>`;
 }
@@ -242,7 +243,7 @@ function unitCard(u: Unit | null | undefined) {
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
   return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
-    <div class="stats"><div><b>${st.hp}</b><span>PV</span></div><div><b>${st.att}</b><span>Att</span></div><div><b>${st.def}</b><span>Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>Dég</span></div><div><b>${known ? st.init : '?'}</b><span>Init</span></div></div>
+    <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
 
@@ -582,7 +583,7 @@ function arenaPanel() {
   const s = Arena.fighter(A, arenaFocus ?? -1) || f || Arena.alive(A)[0] || A.fighters[0];
   const W = S.WEAPONS[s.weapon], sdead = s.hp <= 0;
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
-    return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${lab}</span>`; };
+    return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
   const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">
     <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${S.TYPES[s.type].name} · <i>${W.glyph}</i>${W.name}</span></span>
     <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
@@ -638,16 +639,11 @@ const WEAPON_TXT: Record<S.WeaponKey, string> = {
   yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
 };
 const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
-// Pictogrammes des caractéristiques (planche des armes) : lame = dégâts, éclair = initiative (qui frappe en premier), pas = mouvement
-const STAT_ICON = {
-  dmg: '<path d="M18 2.6 L21.4 6 L9.6 17.6 L6.4 14.4 Z"/><path d="M5 13.5 L10.5 19 L9.3 20.2 L3.8 14.7 Z"/><path d="M5.6 18.4 L3 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
-  init: '<path d="M13.5 2 L5 13.5 H11 L9.5 22 L19 9.5 H12.8 Z"/>',
-  move: '<path d="M7.6 3 C9.6 3 10.4 5.4 10 8.4 C9.7 10.6 8.6 12 7.2 12 C5.6 12 4.8 10.4 5 8 C5.2 5 5.9 3 7.6 3 Z"/><ellipse cx="7.3" cy="14.6" rx="2" ry="1.5"/><path d="M16.4 9 C18.4 9 19.2 11.4 18.8 14.4 C18.5 16.6 17.4 18 16 18 C14.4 18 13.6 16.4 13.8 14 C14 11 14.7 9 16.4 9 Z"/><ellipse cx="16.1" cy="20.6" rx="2" ry="1.5"/>',
-} as const;
-const statIcon = (k: keyof typeof STAT_ICON) => `<svg class="sico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">${STAT_ICON[k]}</svg>`;
+// Pictogrammes des caractéristiques (planches d'Hervé) : lame = dégâts, éclair = initiative (qui frappe en premier), sandales = mouvement
+const statIcon = (k: 'dmg' | 'init' | 'move') => statPicto(k);
 const STAT_NAME = { dmg: 'Dégâts', init: 'Initiative', move: 'Mouvement' } as const;
 function weaponsBoard() {
-  const chip = (k: keyof typeof STAT_ICON, v: string) => `<span class="wchip" title="${STAT_NAME[k]}" aria-label="${STAT_NAME[k]} ${v}">${statIcon(k)}${v}</span>`;
+  const chip = (k: 'dmg' | 'init' | 'move', v: string) => `<span class="wchip" title="${STAT_NAME[k]}" aria-label="${STAT_NAME[k]} ${v}">${statIcon(k)}${v}</span>`;
   return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
     <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
     <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
