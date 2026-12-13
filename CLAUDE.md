@@ -38,5 +38,5 @@ Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
 ## Direction artistique
 Ambiance « pierre » (choix d'Hervé le 13/12/2026, `src/ui/theme.ts`) : fond et cadres gris ardoise, le bois du plateau reste le seul brun ; palette minérale, accents vifs réservés à l'information. Titre « Kenbu 剣舞 » avec le kanji en rouge #c3362b ; sous-titre « La Guerre des clans » (onglet, application installée, stores).
-Arène en relief, vue haute (maquette A choisie par Hervé le 14/12/2026) : caméra presque au-dessus, derrière le clan du joueur, pour que les 49 cases restent faciles à toucher et qu'aucun pion n'en cache un autre ; rochers ou touffes de bambous pour les obstacles.
+Arène en relief, vue haute (maquette A choisie par Hervé le 14/12/2026) : caméra presque au-dessus, derrière le clan du joueur, pour que les 49 cases restent faciles à toucher et qu'aucun pion n'en cache un autre ; rochers ou touffes de bambous pour les obstacles. Barre de PV posée à plat sur le bord bas de la case, devant le pion, pour ne pas cacher son picto (demande d'Hervé le 14/12/2026).
 Bengara #8F4536 pour le joueur, aigo #3E4D62 pour l'adversaire. Barres et sceaux droits (pas d'inclinaison).
