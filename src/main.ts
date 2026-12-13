@@ -258,6 +258,9 @@ function renameEntry(i: number, raw: string) {
   render();
 }
 
+// options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
+let optsOpen = false;
+document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opts') optsOpen = (e.target as HTMLDetailsElement).open; }, true);
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
@@ -268,9 +271,9 @@ function setupPanel() {
     <div class="btns" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
-    ${clan.length ? '<p class="muted" style="margin:6px 0 0">Touche un nom pour le changer (3 à 6 lettres). L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}</div>
-    <div class="card"><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}
-    <div class="btns"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div></div>`;
+    ${clan.length ? '<p class="muted" style="margin:6px 0 0">Touche un nom pour le changer (3 à 6 lettres). L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
+    <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
+    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}</details></div>`;
 }
 
 function settings() {
@@ -283,7 +286,7 @@ function placePanel() {
   const next = placing && placing[0];
   return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
     ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : <b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].name.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
-    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace">Recommencer</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
+    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
 }
 
 function playPanel() {

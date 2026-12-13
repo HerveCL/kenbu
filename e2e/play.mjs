@@ -82,6 +82,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.reload();
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
+  // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
+  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
+  if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
+  if (!setupUi.folded) note(vp.name, 'options de départ pas repliées');
+  await page.click('#opts > summary');
   if (!vp.v3d) await page.selectOption('#vmode', '2d');
   else {
     await ready3d();
@@ -154,8 +159,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
   if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));
   if (!(await page.$('#renfort'))) { /* réglage affiché sur l'écran du clan seulement */ }
+  if (!(await page.isDisabled('#resetPlace'))) note(vp.name, '« Retirer mes pions » actif alors qu\'aucun pion n\'est posé');
   const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
   await clickCell(first.q, first.r);
+  if (await page.isDisabled('#resetPlace')) note(vp.name, '« Retirer mes pions » inactif après un pion posé');
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);

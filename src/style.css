@@ -1,7 +1,7 @@
 /* Kenbu – thème sombre : laque et bois brûlé, panneaux washi, accents vifs réservés à l'information. */
 :root{color-scheme:dark;--bg:#1c1916;--bg2:#26211c;--washi:#D8CCAE;--washi2:#E6DCC3;--ink:#2A2623;--mute:#5f564a;--light:#e3d9c0;--lmute:#b2a78e;
 --bengara:#8F4536;--aigo:#3E4D62;--p0line:#c0644f;--p1line:#7b93bf;--alerte:#D2392B;--braise:#E07A2E;--or:#E3C468;--title:#c3362b;
---plaine:#b9a87f;--bambou:#5e6b4c;--colline:#a8a59e;--riziere:#6d7b7b;--line:#00000026}
+--plaine:#b9a87f;--bambou:#5e6b4c;--colline:#8e8879;--riziere:#6d7b7b;--line:#00000026}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
 body{margin:0;background:none;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
@@ -180,3 +180,4 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .awpn{transform-box:fill-box;transform-origin:center}
 @media (min-width:900px){.awpn{transform:scale(.75)}}
 .tinfo .tl,.atip .tl{display:inline-block;min-width:58px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--or)}
+.opts{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}.opts summary{cursor:pointer;font-weight:700;padding:4px 0;color:var(--mute)}.opts[open] summary{margin-bottom:4px}

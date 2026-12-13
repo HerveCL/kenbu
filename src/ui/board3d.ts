@@ -17,7 +17,7 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 
 const key = (q: number, r: number) => q + ',' + r;
 const BG = 0x1b1814;
-const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0xa9a69f, riziere: 0x5c503f };
+const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
 const TEAM = ['#8F4536', '#3E4D62'];
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
