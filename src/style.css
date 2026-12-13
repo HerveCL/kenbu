@@ -1,10 +1,10 @@
 /* Kenbu – thème sombre : laque et bois brûlé, panneaux washi, accents vifs réservés à l'information. */
 :root{color-scheme:dark;--bg:#1c1916;--bg2:#26211c;--washi:#D8CCAE;--washi2:#E6DCC3;--ink:#2A2623;--mute:#5f564a;--light:#e3d9c0;--lmute:#b2a78e;
 --bengara:#8F4536;--aigo:#3E4D62;--p0line:#c0644f;--p1line:#7b93bf;--alerte:#D2392B;--braise:#E07A2E;--or:#E3C468;--title:#c3362b;
---plaine:#b9a87f;--bambou:#5e6b4c;--colline:#9c8a62;--riziere:#6d7b7b;--line:#00000026}
+--plaine:#b9a87f;--bambou:#5e6b4c;--colline:#8e8879;--riziere:#6d7b7b;--line:#00000026}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
-body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#2b2620,var(--bg) 70%) fixed;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+body{margin:0;background:none;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
 h1,h2,h3{font-family:"Shippori Mincho",serif;line-height:1.1;margin:0;text-wrap:balance}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 0;max-width:1240px;margin:0 auto}
 header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color:var(--title)}
@@ -23,7 +23,7 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 .unit{cursor:pointer;transition:transform .35s ease}.unit *{pointer-events:none}.unit .hit{pointer-events:all;fill:transparent}
 .sel{fill:none;stroke:var(--or);stroke-width:3.5}
 .act{fill:none;stroke:var(--braise);stroke-width:3}
-.xp{font:700 9px sans-serif;fill:var(--light);text-anchor:middle;letter-spacing:-.5px}
+.xp{font:700 11px sans-serif;fill:var(--or);stroke:#14110e;stroke-width:.6px;paint-order:stroke;text-anchor:middle;letter-spacing:-.5px}
 @media(prefers-reduced-motion:reduce){.unit{transition:none}}
 .panel{display:grid;gap:12px}
 .card{background:var(--washi);color:var(--ink);border-radius:4px 7px 5px 8px;padding:14px 16px;box-shadow:0 10px 24px -16px #000, inset 0 0 0 1px #00000018}
@@ -97,7 +97,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .menu[hidden]{display:none}.menu button{width:100%}
 /* arène : frise d'initiative, pion actif, fiches, étapes */
 .afig.wait{opacity:.82}.act.pulse{stroke:var(--or);stroke-width:3.5;animation:actp 1.4s ease-in-out infinite}
-@keyframes actp{50%{stroke-width:6;stroke-opacity:.6}}.actarrow{fill:var(--or);stroke:#1c1916;stroke-width:1}
+@keyframes actp{50%{stroke-width:6;stroke-opacity:.6}}
 .focusring{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:3 3}
 @media(prefers-reduced-motion:reduce){.act.pulse{animation:none}}
 .turnhead{display:flex;align-items:center;gap:10px}.turnhead .muted{font-size:13px}
@@ -111,7 +111,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .actionbar #aPass{flex:1;min-height:52px;font-size:16px}.actionbar #aNext{flex:1;min-height:52px;font-size:17px}
 
 /* armes : pictos dans les boutons de choix, illustrations (fond blanc fondu dans le washi) */
-.chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}.chip .wpic{display:block}.chip .ck{font-size:11px;margin-top:1px;opacity:.85}
+.chip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1}.chip .wpic{display:block}
 .uart{flex:1 0 100%;display:block;max-width:300px;padding-left:46px;line-height:0}
 .wart,.wimg{display:block;height:auto;mix-blend-mode:multiply}
 /* l'arc (avec carquois) est plus haut que long : hauteur bornée, largeur libre ; les sabres gardent leur échelle commune */
@@ -150,9 +150,10 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .asheet{margin-top:8px;background:var(--washi2);border-left:4px solid var(--aigo);padding:6px 10px;box-shadow:inset 0 0 0 1px #00000022}.asheet.p0{border-left-color:var(--bengara)}.asheet.dead{opacity:.6}
 .asheet .shd{display:flex;align-items:center;gap:8px}.asheet .snm{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
 .asheet .who{font:800 18px/1.15 "Shippori Mincho",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who.p1{color:var(--aigo)}
-.asheet .sw{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asheet .sw i{font:700 13px "Shippori Mincho",serif;font-style:normal;margin-right:4px;color:var(--ink)}
-.asheet .shp{font-weight:700;font-size:14px;white-space:nowrap}
-.asheet .joue{font-style:normal;font-size:12px;font-weight:700;background:#1c1916;color:var(--or);padding:2px 8px;border-radius:10px;margin-right:8px;vertical-align:1px}
+.asheet .sw{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asheet .sw .swpic{vertical-align:-2px;margin-right:4px;color:var(--ink)}
+.asheet .shp{font-weight:700;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center}
+/* « Joue » : étiquette droite or + encre, même or que le halo du pion actif ; texte centré (flex) */
+.asheet .joue{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 8px;margin-right:8px;border-radius:2px;background:var(--or);color:#2A2623;font:700 11px/1 system-ui,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase}
 .asheet .hpbar{margin:5px 0;height:8px}
 .schips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center}.schips span{position:relative;background:#00000010;border-radius:2px;padding:2px 0;font-size:11px;color:var(--mute)}.schips b{display:block;font-size:15px;color:var(--ink)}
 .schips em{position:absolute;top:1px;right:3px;font-style:normal;font-weight:700;font-size:11px;line-height:1}.schips em.up{color:#2f7a3a}.schips em.dn{color:var(--alerte)}
@@ -164,3 +165,39 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 /* pictos des caractéristiques (fiche du pion, arène) et des terrains (légende) */
 .stats span .sico,.schips .sico{width:12px;height:12px;vertical-align:-2px;margin-right:2px;color:var(--mute)}.schips .sico{width:11px;height:11px}
 .legend .tpic{display:inline-flex;vertical-align:-3px;margin-right:5px;filter:drop-shadow(0 0 1px #000a)}
+
+/* fonds peints (images d'Hervé) : laque sombre sous tout l'écran, papier washi sur les cartes */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,#2b262033,#1c1916b3 75%),url("./assets/fonds/fond-laque.webp") center/cover var(--bg)}
+.card{background:linear-gradient(#D8CCAEa6,#D8CCAEa6),url("./assets/fonds/fond-washi.webp") 0 0/512px var(--washi)}
+.kamon{flex:none;display:inline-block;vertical-align:-2px;margin-right:4px}
+
+/* coin du plateau : n° du tour (remplace la carte « À toi de jouer ») */
+.boardwrap{position:relative}
+.turntag{position:absolute;top:12px;left:12px;z-index:2;padding:3px 10px;border-radius:12px;background:#1c1916cc;color:var(--light);font-size:13px;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff22}
+.turntag.warn{color:#f0c27a;box-shadow:inset 0 0 0 1px #f0c27a66}
+
+/* pastille d'arme des pions de l'arène : plus petite sur grand écran, où l'arène est affichée en grand (remarque d'Hervé) */
+.awpn{transform-box:fill-box;transform-origin:center}
+@media (min-width:900px){.awpn{transform:scale(.75)}}
+.tinfo .tl,.atip .tl{display:inline-block;min-width:58px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--or)}
+.opts{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}.opts summary{cursor:pointer;font-weight:700;padding:4px 0;color:var(--mute)}.opts[open] summary{margin-bottom:4px}
+
+/* ===== Ambiances de couleur (essai, choix d'Hervé à venir) : fond, cadre du plateau, barre d'action ; le bois du plateau ne change pas ===== */
+html[data-theme=laque]{--bg:#0f0e0e;--bg2:#1a1818}
+html[data-theme=laque] body::before{background:radial-gradient(120% 80% at 50% 0%,#24202033,#0b0a0acc 75%),url("./assets/fonds/fond-laque.webp") center/cover var(--bg);filter:grayscale(1) brightness(.55)}
+html[data-theme=laque] .boardwrap{background:linear-gradient(#171515,#0e0d0d);border-color:#8a6f2a66;box-shadow:0 18px 40px -22px #000,inset 0 0 0 1px #00000080}
+html[data-theme=laque] .actionbar{--ab:#0f0e0ef0}
+html[data-theme=laque] button.wood{background:linear-gradient(#3a3434,#2a2525);color:#eee6d6;box-shadow:inset 0 1px #ffffff20,0 2px 0 #000}
+
+html[data-theme=encre]{--bg:#12161d;--bg2:#1a202a}
+html[data-theme=encre] body::before{background:linear-gradient(#18202dcc,#0e1218e6),url("./assets/fonds/fond-laque.webp") center/cover var(--bg);filter:grayscale(1) brightness(.8)}
+html[data-theme=encre] .boardwrap{background:linear-gradient(#1f2836,#151b25);border-color:#3e4d62;box-shadow:0 18px 40px -22px #000}
+html[data-theme=encre] .actionbar{--ab:#12161df0}
+html[data-theme=encre] button.wood{background:linear-gradient(#3e4d62,#2f3b4d);color:#e8edf3;box-shadow:inset 0 1px #ffffff26,0 2px 0 #1a2230}
+
+html[data-theme=pierre]{--bg:#1c1f22;--bg2:#262a2e}
+html[data-theme=pierre] body::before{background:radial-gradient(120% 80% at 50% 0%,#3a3f4433,#16191ccc 75%),url("./assets/fonds/fond-laque.webp") center/cover var(--bg);filter:grayscale(1) brightness(.75)}
+html[data-theme=pierre] .boardwrap{background:linear-gradient(#2c3034,#202326);border-color:#4a5055;box-shadow:0 18px 40px -22px #000}
+html[data-theme=pierre] .actionbar{--ab:#1c1f22f0}
+html[data-theme=pierre] button.wood{background:linear-gradient(#5d6266,#4a4f53);color:#eef0f1;box-shadow:inset 0 1px #ffffff26,0 2px 0 #2a2d30}
+@media(max-width:600px){html[data-theme] .actionbar{background:var(--ab,#1c1916f0)}}

@@ -16,8 +16,10 @@ export interface BoardView {
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
 const key = (q: number, r: number) => q + ',' + r;
-const BG = 0x1b1814;
-const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x9a875e, riziere: 0x5c503f };
+import { currentTheme } from './theme';
+// couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
+const TH = () => currentTheme();
+const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
 const TEAM = ['#8F4536', '#3E4D62'];
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
@@ -126,6 +128,7 @@ export class Board3D {
     this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const BG = TH().bg3d;
     this.renderer.setClearColor(BG);
     this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 20, 45);
@@ -214,9 +217,9 @@ export class Board3D {
       rp = Math.max(...outline(v.cells, 1.8).map(p => Math.hypot(p.x, p.z)));
     }
     const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
-    const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: 0x7d6a58 }));
+    const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: TH().base3d }));
     top.receiveShadow = base.receiveShadow = true; top.castShadow = base.castShadow = true;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 1 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
 
@@ -330,11 +333,11 @@ export class Board3D {
       const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.34, so.z); sh.scale.setScalar(0.5);
       g.add(sh);
     }
-    if (p.level > 1) { // expérience : losanges dorés au-dessus du pion, toujours face au joueur (comme les ◆ du plan 2D)
+    if (p.level > 1) { // expérience : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const n = p.level - 1;
       const xs = new THREE.Sprite(this.got('xp' + n, () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
         for (let i = 0; i < n; i++) {
-          const x = 16 + 32 * i; c.beginPath(); c.moveTo(x, 3); c.lineTo(x + 12, 16); c.lineTo(x, 29); c.lineTo(x - 12, 16); c.closePath();
+          const x = 16 + 32 * i; c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
           c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
         }
       }), transparent: true, depthWrite: false })));
@@ -469,7 +472,7 @@ export class Board3D {
     return null;
   }
   /** Pour les tests : cases des pions dessinés. */
-  /** Pour les tests : niveau affiché par les losanges d'expérience de chaque pion (1 = aucun losange) et position à l'écran. */
+  /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
     return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
       const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v) }; });

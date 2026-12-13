@@ -6,7 +6,7 @@ export const N = 7;
 const MAX_ROUNDS = 25;
 export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
 export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 0, nodachi: -1, kanabo: 0, yumi: 0 };
-const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
+export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const SLOTS = [[3], [2, 4], [1, 3, 5], [0, 2, 4, 6]];
@@ -48,13 +48,15 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
   const rand = rng(((opts.seed || 1) * 977 + (c.q + 10) * 31 + (c.r + 10) * 7) >>> 0);
   const terrain = c.terrain || 'plaine';
   const defGuarded = c.def.some(u => guarded(u));
+  // le clan du joueur commence toujours en bas de l'arène (demande d'Hervé), qu'il attaque ou qu'il défende
+  const defRow = c.def[0]?.owner === 0 ? N - 1 : 0, guardRow = defRow === 0 ? 1 : N - 2;
   let obs = new Set<string>();
   for (let tries = 0; tries < 50; tries++) {
     obs = new Set();
     const [lo, hi] = OBST[terrain];
     const n = lo + Math.floor(rand() * (hi - lo + 1));
     while (obs.size < n) obs.add(ck(Math.floor(rand() * N), 1 + Math.floor(rand() * (N - 2))));
-    if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * N), 1); if (!obs.has(cell)) { obs.add(cell); k++; } } }
+    if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * N), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
     if (connected(obs)) break;
   }
   const mk = (u: Unit, side: 'att' | 'def', i: number, n: number): Fighter => {
@@ -70,7 +72,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
     add('move', Math.max(1, mv) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
     const W = WEAPONS[u.weapon];
     return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? 0 : N - 1 };
+      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : N - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B' };

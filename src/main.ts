@@ -4,10 +4,18 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
+import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
+import { turnTagText } from './ui/turnTag';
+import { pickTheme, THEME_KEY } from './ui/theme';
+{ // ambiance de couleur (essai) : avant le premier affichage
+  const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
+  document.documentElement.dataset.theme = k;
+  if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
+}
+import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
@@ -102,24 +110,14 @@ function ensure3d() {
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
 const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
-// Effets des terrains, affichés en touchant la légende (sans menu de plus). Chiffres lus dans les règles.
+// Effets des terrains, affichés en touchant la légende (sans menu de plus) : ligne Plateau + ligne Combat.
 let terrInfo: TerrainKey | null = null;
-function terrainEffects(t: TerrainKey) {
-  const cost = S.TERRAINS[t].cost, mv = `Déplacement : ${cost} point${cost > 1 ? 's' : ''}.`;
-  const txt: Record<TerrainKey, string> = {
-    plaine: `${mv} Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
-    bambou: `${mv} Arène pleine d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
-    colline: `${mv} Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
-    riziere: `${mv} Dans l'arène, Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
-  };
-  return txt[t];
-}
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
-    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b> : ${terrainEffects(terrInfo)}` : ''}</p>`;
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
 $('frise').addEventListener('click', e => {
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
@@ -183,7 +181,7 @@ function drawBoard2D() {
       + `<circle class="hit" r="${r + 3}"/>`
       + (sel === u.id ? `<circle class="sel" r="${r + 6}"/>` : '')
       + token(u.type, u.owner, r, { guard: S.guarded(u) })
-      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'◆'.repeat(lv - 1)}</text>` : '')
+      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'★'.repeat(lv - 1)}</text>` : '')
       + `</g>`;
   }));
   svg.innerHTML = h;
@@ -242,7 +240,7 @@ function unitCard(u: Unit | null | undefined) {
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -266,19 +264,22 @@ function renameEntry(i: number, raw: string) {
   render();
 }
 
+// options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
+let optsOpen = false;
+document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opts') optsOpen = (e.target as HTMLDetailsElement).open; }, true);
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
   const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, 40)}<span class="uname"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><span class="muted">${S.TYPES[c.type].name} · ${S.WEAPONS[c.weapon].name}</span></span>
-    <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 20)}<span class="ck">${S.WEAPONS[k].glyph}</span></button>`).join('')}</span>
+    <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button><span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></div>`).join('');
   return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6</span></div>
     <div class="btns" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
-    ${clan.length ? '<p class="muted" style="margin:6px 0 0">Touche un nom pour le changer (3 à 6 lettres). 短 sabre court · 刀 katana · 太 nodachi · 棒 kanabō · 弓 arc. L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}</div>
-    <div class="card"><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}
-    <div class="btns"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div></div>`;
+    ${clan.length ? '<p class="muted" style="margin:6px 0 0">Touche un nom pour le changer (3 à 6 lettres). L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
+    <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
+    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}</details></div>`;
 }
 
 function settings() {
@@ -291,22 +292,16 @@ function placePanel() {
   const next = placing && placing[0];
   return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
     ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : <b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].name.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
-    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace">Recommencer</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
+    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
 }
 
 function playPanel() {
-  const mine = g.turn === 0;
   const u = sel ? g.units.find(x => x.id === sel) : null;
-  let hint = '';
-  if (mine && !busy && g.winner === null) hint = S.canEndTurn(g) ? (g.movesLeft ? 'Plus aucun déplacement possible : tu peux finir ton tour.' : 'Mouvements utilisés : finis ton tour pour lancer les combats.') : `Il te reste ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à jouer (obligatoire).`;
-  if (mine && !busy && g.winner === null) {
-    const pend = S.combatsPending(g);
-    if (pend.length) hint += ' ' + pend.map(c => `Combat prévu : ${c.att.length} contre ${c.def.length}${g.rules?.renfort && c.att.length + c.def.length > S.unitsAt(g, c.q, c.r).length ? ' (renforts compris)' : ''}.`).join(' ');
-  }
-  const head = g.winner !== null ? (g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite') : mine ? 'À toi de jouer' : 'L\'IA réfléchit…';
-  return `<div class="card"><div class="status"><span class="who p${g.winner === null ? g.turn : g.winner === 1 ? 1 : 0}">${head}</span></div>
-    <p class="muted" style="margin:6px 0 0">${hint} ${g.winner !== null ? 'Partie terminée au t' : 'T'}our ${Math.floor(g.turnCount / 2) + 1} · ${g.calm} tour${g.calm > 1 ? 's' : ''} sans combat (nulle à ${S.DRAW_TURNS}).</p>
-    ${g.winner !== null ? '<div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div>' : ''}</div>
+  // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
+  const end = g.winner === null ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
+    <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
+    <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
+  return `${end}
     ${unitCard(u)}
     <div class="card"><h3>Réglages</h3>${settings()}</div>
     <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
@@ -319,15 +314,23 @@ function combatNote() {
 // icônes dessinées (pas de bibliothèque) : flèche = un déplacement en arrière, double flèche = retour au début du tour
 const ico = (d: string) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ARROW1 = ico('M15 5 L8 12 L15 19'), ARROW2 = ico('M12 5 L5 12 L12 19 M19 5 L12 12 L19 19');
+const turnNo = () => Math.floor(g.turnCount / 2) + 1;
+function turnTag() {
+  const el = $('turntag'), show = !arena && g.phase === 'play' && g.winner === null;
+  el.hidden = !show; el.textContent = show ? turnTagText(turnNo(), g.calm) : '';
+  el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
+}
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
   const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
   if (!show) { bar.innerHTML = ''; return; }
-  const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g), note = can ? combatNote() : '';
+  const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
+  // aides qui étaient dans la carte « À toi de jouer » : combat prévu, plus aucun déplacement possible
+  const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
   const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
-  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}`;
+  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
   bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
@@ -390,7 +393,7 @@ document.addEventListener('keydown', e => {
 }
 
 function render() {
-  actionBar();
+  actionBar(); turnTag();
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
   if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
@@ -524,10 +527,10 @@ function drawArena() {
   A.fighters.filter(o => o.hp > 0).forEach(o => {
     const cx = o.x * CS + CS / 2 - 1, cy = o.y * CS + CS / 2 - 3, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
     h += `<g class="afig ${f && o.id !== f.id ? 'wait' : ''}" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
-      + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/><path class="actarrow" d="M${cx - 7} ${cy - 37} L${cx + 7} ${cy - 37} L${cx} ${cy - 28} Z"/>` : '')
+      + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/>` : '')
       + (o.id === arenaFocus ? `<circle class="focusring" cx="${cx}" cy="${cy}" r="25"/>` : '')
       + `<g transform="translate(${cx} ${cy})" pointer-events="none">${token(o.type, o.owner, 16)}</g>`
-      + `<g pointer-events="none"><circle cx="${cx - 15}" cy="${cy - 14}" r="8" fill="#E3D7BC" stroke="#1c1916"/><text x="${cx - 15}" y="${cy - 14}" style="font:700 10px 'Shippori Mincho',serif;fill:#2A2623;text-anchor:middle;dominant-baseline:central">${S.WEAPONS[o.weapon].glyph}</text>`
+      + `<g pointer-events="none" class="awpn" data-w="${o.weapon}"><circle cx="${cx - 15}" cy="${cy - 14}" r="9" fill="#E3D7BC" stroke="#1c1916" stroke-width=".8"/><g style="color:#2A2623">${weaponPicto(o.weapon, 17).replace('<svg ', `<svg x="${cx - 23.5}" y="${cy - 22.5}" `)}</g>`
       + `<rect x="${cx - 17}" y="${cy + 20}" width="34" height="5" fill="#00000066"/><rect x="${cx - 17}" y="${cy + 20}" width="${(34 * Math.max(0, o.hp) / o.max).toFixed(1)}" height="5" fill="${o.owner === 0 ? '#c0644f' : '#7b93bf'}"/></g>`
       + (t ? `<circle class="atk" cx="${cx}" cy="${cy}" r="23"/><g pointer-events="none"><rect x="${lx - 16}" y="${cy - 8}" width="32" height="16" rx="2" fill="var(--alerte)" stroke="#fff"/><text x="${lx}" y="${cy}" style="font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central">−${t.dmg}${t.kill ? '†' : ''}</text></g>` : '')
       + `</g>`;
@@ -543,21 +546,12 @@ function hpBar(o: Arena.Fighter, loss: number) {
 }
 function figLine(o: Arena.Fighter) { return `${o.name ? o.name + ', ' : ''}${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 // Effets du terrain dans l'arène (étiquette posée sur l'arène). Chiffres lus dans les règles.
-function arenaTerrainTxt(t: TerrainKey) {
-  const txt: Record<TerrainKey, string> = {
-    plaine: `Terrain dégagé, sans bonus ni malus. Arc : portée ${bowR('plaine')}.`,
-    bambou: `Beaucoup d'obstacles. Sabre court +1 dégât, nodachi −1. Arc : portée ${bowR('bambou')} seulement.`,
-    colline: `Le défenseur gagne +1 en Défense. Arc : portée ${bowR('colline')}.`,
-    riziere: `Mouvement −1 (cavalier −2) ; le cavalier perd aussi 2 en Initiative.`,
-  };
-  return txt[t];
-}
 let arenaTerrOpen = false;
 /** Étiquette du terrain sous l'arène : la toucher affiche ses effets (ils ne sont plus dans le panneau). */
 function arenaTagHtml() {
   const A = arena!.A;
   return `<button class="atag" id="aTerr" aria-expanded="${arenaTerrOpen}" title="Touche pour voir les effets du terrain"><i style="background:var(--${A.terrain})"></i>${TNAME[A.terrain]}<b aria-hidden="true">i</b></button>`
-    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> : ${arenaTerrainTxt(A.terrain)}</p>` : '');
+    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> · <b class="tl">Combat</b> ${terrainCombat(A.terrain)}</p>` : '');
 }
 const ACHIPS: [Arena.ModKey, string][] = [['att', 'Att'], ['def', 'Déf'], ['dmg', 'Dég'], ['move', 'Mvt'], ['init', 'Init']];
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }
@@ -585,7 +579,7 @@ function arenaPanel() {
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
     return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
   const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">
-    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${S.TYPES[s.type].name} · <i>${W.glyph}</i>${W.name}</span></span>
+    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}</span></span>
     <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
     ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div>`;
   // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
@@ -647,12 +641,12 @@ function weaponsBoard() {
   return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
     <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
     <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
-      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${w.glyph}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${weaponPicto(k, 24)}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
 }
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
-      <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
-      <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
+      <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
+      <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
   { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p>Chaque pion reçoit un <b>nom</b> et un <b>portrait</b>. Touche son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },

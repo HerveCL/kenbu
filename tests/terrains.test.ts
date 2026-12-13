@@ -1,0 +1,29 @@
+import { test, expect } from 'vitest';
+import * as S from '../src/engine/board';
+import { terrainPlateau, terrainCombat } from '../src/ui/terrainText';
+
+test('marais : 2 points pour le cavalier, 1 pour les autres (choix d\'Hervé)', () => {
+  expect(S.moveCost('riziere', 'cavalier')).toBe(2);
+  expect(S.moveCost('riziere', 'soldat')).toBe(1);
+  expect(S.moveCost('riziere', 'roi')).toBe(1);
+  expect(S.moveCost('bambou', 'cavalier')).toBe(2);
+  expect(S.moveCost('plaine', 'cavalier')).toBe(1);
+});
+
+test('le déplacement sur le plateau applique ce coût : un cavalier entre dans un marais voisin pour 2 points', () => {
+  const g = S.newGame({ seed: 1, terrain: false, shape: 'allonge' });
+  const mk = (id: number, type: S.UnitType, q: number, r: number): S.Unit => ({ id, owner: 0, type, weapon: 'katana', q, r, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 });
+  const cav = mk(1, 'cavalier', 0, 0), sol = mk(2, 'soldat', 0, 1); g.units.push(cav, sol);
+  g.phase = 'play'; g.turn = 0; g.movesLeft = 3;
+  g.terrain[S.key(1, 0)] = 'riziere'; g.terrain[S.key(1, 1)] = 'riziere';
+  expect(S.reachable(g, cav).get(S.key(1, 0))!.cost).toBe(2);
+  expect(S.reachable(g, sol).get(S.key(1, 1))!.cost).toBe(1);
+});
+
+test('textes des terrains : une ligne Plateau, une ligne Combat, chiffres lus dans les règles', () => {
+  expect(terrainPlateau('riziere')).toBe('traversée 1 point (cavalier 2).');
+  expect(terrainPlateau('bambou')).toBe('traversée 2 points.');
+  expect(terrainCombat('bambou')).toBe('sabre court +1 Dégât, nodachi −1 Dégât. 5 à 7 obstacles. Arc : portée 2.');
+  expect(terrainCombat('plaine')).toBe('aucun bonus. 0 à 1 obstacle. Arc : portée 4.');
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) expect(terrainCombat(t)).not.toMatch(/traversée|point/);
+});

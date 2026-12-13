@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { WEAPON_KEYS } from '../src/engine/board';
-import { WEAPON_PICTO, WEAPON_LEN, weaponPicto } from '../src/ui/weaponArt';
+import { WEAPON_ICON, SWORD_LEN, WEAPON_LEN, weaponPicto } from '../src/ui/weaponArt';
 
 describe('art des armes', () => {
   it('chaque arme du jeu a un picto et une longueur d\'illustration', () => {
     for (const k of WEAPON_KEYS) {
-      expect(WEAPON_PICTO[k].d.length).toBeGreaterThan(100);
+      expect(WEAPON_ICON[k].length).toBeGreaterThan(80);
       expect(WEAPON_LEN[k]).toBeGreaterThan(0.3);
       expect(WEAPON_LEN[k]).toBeLessThanOrEqual(1);
     }
@@ -13,20 +13,19 @@ describe('art des armes', () => {
   it('les trois sabres se distinguent par leur longueur (remarque d\'Hervé), dans le picto comme dans l\'illustration', () => {
     expect(WEAPON_LEN.wakizashi).toBeLessThan(WEAPON_LEN.katana);
     expect(WEAPON_LEN.katana).toBeLessThan(WEAPON_LEN.nodachi);
-    expect(WEAPON_PICTO.wakizashi.w).toBeLessThan(WEAPON_PICTO.katana.w);
-    expect(WEAPON_PICTO.katana.w).toBeLessThan(WEAPON_PICTO.nodachi.w);
+    expect(SWORD_LEN.katana - SWORD_LEN.wakizashi).toBeGreaterThanOrEqual(5);
+    expect(SWORD_LEN.nodachi - SWORD_LEN.katana).toBeGreaterThanOrEqual(5);
   });
-  it('le picto est un SVG carré à la couleur du texte, cadre commun à toutes les armes', () => {
+  it('le picto est un SVG carré à la couleur du texte, même cadre pour toutes les armes', () => {
     const svg = weaponPicto('katana', 20);
     expect(svg).toMatch(/^<svg [^>]*width="20" height="20"/);
     expect(svg).toContain('fill="currentColor"');
-    const box = (k: Parameters<typeof weaponPicto>[0]) => weaponPicto(k).match(/viewBox="[-\d.]+ [-\d.]+ (\d+) (\d+)"/)!.slice(1).map(Number);
-    // les trois sabres partagent le même cadre, pour que leurs longueurs se comparent
-    for (const k of ['wakizashi', 'katana'] as const) expect(box(k)).toEqual(box('nodachi'));
+    for (const k of WEAPON_KEYS) expect(weaponPicto(k)).toContain('viewBox="-16 -16 32 32"');
   });
-  it('l\'arc est dessiné plus grand et plus épais que l\'échelle commune (il paraissait trop petit, remarque d\'Hervé)', () => {
-    const size = (k: Parameters<typeof weaponPicto>[0]) => +weaponPicto(k).match(/viewBox="[-\d.]+ [-\d.]+ (\d+)/)![1];
-    expect(size('yumi')).toBeLessThan(size('nodachi') * 0.9);
-    expect(weaponPicto('yumi')).toMatch(/stroke-width="\d+"/);
+  it('pictos lisibles en petit : traits épais, le plus long sabre et l\'arc occupent presque tout le cadre (remarque d\'Hervé : trop fins, surtout l\'arc)', () => {
+    expect(SWORD_LEN.nodachi).toBeGreaterThanOrEqual(30);
+    const sw = [...WEAPON_ICON.yumi.matchAll(/stroke-width="([\d.]+)"/g)].map(m => +m[1]);
+    expect(Math.max(...sw)).toBeGreaterThanOrEqual(2.5);
+    expect(WEAPON_ICON.yumi).toMatch(/M-15\.5 .* 15\.5 /);
   });
 });

@@ -6,7 +6,7 @@
 <title>Kenbu 剣舞 – La Guerre des clans</title>
 <meta name="claude:search" content="Kenbu – La Guerre des clans est un jeu tactique au tour par tour dans le Japon de l'époque Sengoku. On compose un clan de samouraïs, on avance ses pions en bois sur un plateau hexagonal en relief (collines, rizières, bambous) et on affronte une IA dans une arène tactique. Jeu de stratégie façon échecs, sur fond de laque sombre.">
 <meta name="description" content="Kenbu – La Guerre des clans : jeu tactique au tour par tour dans le Japon de l'époque Sengoku. Compose ton clan, avance sur le plateau hexagonal et affronte l'IA dans l'arène.">
-<meta name="theme-color" content="#1c1916">
+<meta name="theme-color" content="#1c1f22">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -19,6 +19,7 @@
 <header><h1>Kenbu <span>剣舞</span></h1><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer">?</button><button id="menu" class="ghost" aria-label="Menu" aria-haspopup="true" aria-expanded="false">⋯</button><div class="menu" id="menuList" hidden><button id="newGameAsk">Nouvelle partie</button></div></div></header>
 <main>
   <div class="boardwrap" id="boardwrap"><svg id="board" role="img" aria-label="Plateau de jeu"></svg><canvas id="board3d" aria-label="Plateau de jeu en relief"></canvas>
+    <div class="turntag" id="turntag" hidden></div>
     <div class="frise" id="frise" hidden></div>
     <div class="actionbar" id="actionbar" hidden></div>
     <div class="legend" id="legend"></div>

@@ -82,6 +82,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.reload();
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
+  // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
+  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
+  if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
+  if (!setupUi.folded) note(vp.name, 'options de départ pas repliées');
+  await page.click('#opts > summary');
   if (!vp.v3d) await page.selectOption('#vmode', '2d');
   else {
     await ready3d();
@@ -96,6 +101,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
   const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
   if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
+  // fonds peints et icône : laque sous l'écran, washi sur les cartes, fichiers bien servis
+  const deco = await page.evaluate(async () => {
+    const bg = getComputedStyle(document.body, '::before').backgroundImage, card = getComputedStyle(document.querySelector('.card')).backgroundImage;
+    const url = s => (s.match(/url\("?([^")]+)/) || [])[1];
+    const ok = async u => !!u && (await fetch(u)).ok;
+    return { laque: /fond-laque/.test(bg) && await ok(url(bg)), washi: /fond-washi/.test(card) && await ok(url(card)), icone: await ok('icon-192.png') };
+  });
+  if (!deco.laque || !deco.washi || !deco.icone) note(vp.name, 'fonds peints ou icône absents : ' + JSON.stringify(deco));
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
   await page.click('#legend button[data-terr="colline"]');
   if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
@@ -146,8 +159,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
   if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));
   if (!(await page.$('#renfort'))) { /* réglage affiché sur l'écran du clan seulement */ }
+  if (!(await page.isDisabled('#resetPlace'))) note(vp.name, '« Retirer mes pions » actif alors qu\'aucun pion n\'est posé');
   const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
   await clickCell(first.q, first.r);
+  if (await page.isDisabled('#resetPlace')) note(vp.name, '« Retirer mes pions » inactif après un pion posé');
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
@@ -156,6 +171,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (new Set(ids.map(u => u.n)).size !== ids.length || ids.some(u => !u.n || u.p === undefined)) note(vp.name, 'noms en double ou manquants entre les deux clans : ' + JSON.stringify(ids));
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
+  // plus de carte « À toi de jouer » (choix d'Hervé) : le n° du tour est dans le coin du plateau
+  const tag = await page.evaluate(() => ({ txt: document.getElementById('turntag').textContent, vis: !document.getElementById('turntag').hidden, card: /À toi de jouer|L'IA réfléchit/.test(document.getElementById('panel').textContent) }));
+  if (!tag.vis || !/^Tour \d+$/.test(tag.txt)) note(vp.name, 'coin du plateau : n° du tour absent ou faux (' + tag.txt + ')');
+  if (tag.card) note(vp.name, 'la carte « À toi de jouer » est encore affichée');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
   if (vp.v3d) { // expérience : on donne des XP à trois pions (niveaux 2, 3, 4), les losanges doivent apparaître, puis on remet à zéro
     await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [2, 5, 9][i]; }); d.render(); });
@@ -175,6 +194,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
+      if (await page.evaluate(() => !document.getElementById('turntag').hidden)) note(vp.name, 'coin « Tour N » encore visible dans l\'arène');
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
@@ -184,8 +204,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
             named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
             pics: document.querySelectorAll('#asheet .schips svg.sico').length,
+            wpn: [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path')) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
+            joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
             terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
+          if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
+          if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
           if (ui.pics !== 5) note(vp.name, 'fiche d\'arène : ' + ui.pics + ' pictos de caractéristiques au lieu de 5');
           if (ui.order !== ui.want) note(vp.name, 'frise de portraits pas dans l\'ordre de jeu : ' + ui.order + ' au lieu de ' + ui.want);
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
