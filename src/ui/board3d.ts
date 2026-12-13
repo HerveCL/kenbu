@@ -16,7 +16,9 @@ export interface BoardView {
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
 const key = (q: number, r: number) => q + ',' + r;
-const BG = 0x1b1814;
+import { currentTheme } from './theme';
+// couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
+const TH = () => currentTheme();
 const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
 const TEAM = ['#8F4536', '#3E4D62'];
@@ -126,6 +128,7 @@ export class Board3D {
     this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const BG = TH().bg3d;
     this.renderer.setClearColor(BG);
     this.scene.background = new THREE.Color(BG);
     this.scene.fog = new THREE.Fog(BG, 20, 45);
@@ -214,9 +217,9 @@ export class Board3D {
       rp = Math.max(...outline(v.cells, 1.8).map(p => Math.hypot(p.x, p.z)));
     }
     const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
-    const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: 0x7d6a58 }));
+    const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: TH().base3d }));
     top.receiveShadow = base.receiveShadow = true; top.castShadow = base.castShadow = true;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: 1 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
 

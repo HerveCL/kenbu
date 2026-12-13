@@ -9,6 +9,11 @@ import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
+import { pickTheme, THEME_KEY } from './ui/theme';
+{ // ambiance de couleur (essai) : avant le premier affichage
+  const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
+  document.documentElement.dataset.theme = k; try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
+}
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
