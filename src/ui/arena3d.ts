@@ -121,7 +121,7 @@ export class Arena3D {
     const tilt = 68 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (half + 0.1), 0, sz * (half + 0.1)));
-    for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * half, PAWN_H.roi + 1.25, -half + 0.5)); // barres de PV et dégâts au-dessus des pions du fond
+    for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * half, PAWN_H.roi + 0.75, -half + 0.5)); // dégâts prévus au-dessus des pions du fond
     const target = new THREE.Vector3(); let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return { x0, x1, y0, y1 }; };
@@ -147,6 +147,9 @@ export class Arena3D {
   // ---------- pions ----------
   private spriteTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
     return this.got('st' + k, () => new THREE.SpriteMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
+  }
+  private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+    return this.got('ft' + k, () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
   }
   private svgSprite(k: string, svg: string) {
     return this.got('sv' + k, () => {
@@ -188,12 +191,13 @@ export class Arena3D {
     ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
     const loss = f.target ? f.target.dmg : 0;
-    const hb = new THREE.Sprite(this.spriteTex(`hp${f.owner}:${f.hp}/${f.max}-${loss}`, 200, 28, c => {
+    // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
+    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.11).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${f.hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < f.hp - loss ? HP_COL[f.owner] : i < f.hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
     }));
-    hb.name = 'hp'; hb.scale.set(0.72, 0.1, 1); hb.position.set(0, H + 0.5, 0); hb.renderOrder = 5; g.add(hb);
+    hb.name = 'hp'; hb.position.set(0, 0.014, 0.405); hb.renderOrder = 5; g.add(hb);
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { const r = new THREE.Mesh(ringGeo(0.36, 0.47), this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.y = 0.01; g.add(r); }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
@@ -204,7 +208,7 @@ export class Arena3D {
         c.fillStyle = '#D2392B'; c.fillRect(2, 2, 92, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(2, 2, 92, 44);
         c.fillStyle = '#fff'; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 48, 26);
       }));
-      t.name = 'dmg'; t.userData.txt = txt; t.scale.set(0.5, 0.25, 1); t.position.set(0, H + 0.82, 0); t.renderOrder = 6; g.add(t);
+      t.name = 'dmg'; t.userData.txt = txt; t.scale.set(0.5, 0.25, 1); t.position.set(0, H + 0.42, 0); t.renderOrder = 6; g.add(t);
     }
     g.traverse(o => { o.userData.id = f.id; });
     return g;
