@@ -8,6 +8,7 @@ import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon } from '
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
+import { turnTagText } from './ui/turnTag';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
@@ -295,18 +296,12 @@ function placePanel() {
 }
 
 function playPanel() {
-  const mine = g.turn === 0;
   const u = sel ? g.units.find(x => x.id === sel) : null;
-  let hint = '';
-  if (mine && !busy && g.winner === null) hint = S.canEndTurn(g) ? (g.movesLeft ? 'Plus aucun déplacement possible : tu peux finir ton tour.' : 'Mouvements utilisés : finis ton tour pour lancer les combats.') : `Il te reste ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à jouer (obligatoire).`;
-  if (mine && !busy && g.winner === null) {
-    const pend = S.combatsPending(g);
-    if (pend.length) hint += ' ' + pend.map(c => `Combat prévu : ${c.att.length} contre ${c.def.length}${g.rules?.renfort && c.att.length + c.def.length > S.unitsAt(g, c.q, c.r).length ? ' (renforts compris)' : ''}.`).join(' ');
-  }
-  const head = g.winner !== null ? (g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite') : mine ? 'À toi de jouer' : 'L\'IA réfléchit…';
-  return `<div class="card"><div class="status"><span class="who p${g.winner === null ? g.turn : g.winner === 1 ? 1 : 0}">${head}</span></div>
-    <p class="muted" style="margin:6px 0 0">${hint} ${g.winner !== null ? 'Partie terminée au t' : 'T'}our ${Math.floor(g.turnCount / 2) + 1} · ${g.calm} tour${g.calm > 1 ? 's' : ''} sans combat (nulle à ${S.DRAW_TURNS}).</p>
-    ${g.winner !== null ? '<div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div>' : ''}</div>
+  // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
+  const end = g.winner === null ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
+    <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
+    <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
+  return `${end}
     ${unitCard(u)}
     <div class="card"><h3>Réglages</h3>${settings()}</div>
     <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
@@ -319,15 +314,23 @@ function combatNote() {
 // icônes dessinées (pas de bibliothèque) : flèche = un déplacement en arrière, double flèche = retour au début du tour
 const ico = (d: string) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ARROW1 = ico('M15 5 L8 12 L15 19'), ARROW2 = ico('M12 5 L5 12 L12 19 M19 5 L12 12 L19 19');
+const turnNo = () => Math.floor(g.turnCount / 2) + 1;
+function turnTag() {
+  const el = $('turntag'), show = !arena && g.phase === 'play' && g.winner === null;
+  el.hidden = !show; el.textContent = show ? turnTagText(turnNo(), g.calm) : '';
+  el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
+}
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
   const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
   if (!show) { bar.innerHTML = ''; return; }
-  const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g), note = can ? combatNote() : '';
+  const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
+  // aides qui étaient dans la carte « À toi de jouer » : combat prévu, plus aucun déplacement possible
+  const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
   const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
-  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}`;
+  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
   bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
@@ -390,7 +393,7 @@ document.addEventListener('keydown', e => {
 }
 
 function render() {
-  actionBar();
+  actionBar(); turnTag();
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
   if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }

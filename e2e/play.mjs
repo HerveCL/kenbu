@@ -164,6 +164,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (new Set(ids.map(u => u.n)).size !== ids.length || ids.some(u => !u.n || u.p === undefined)) note(vp.name, 'noms en double ou manquants entre les deux clans : ' + JSON.stringify(ids));
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
+  // plus de carte « À toi de jouer » (choix d'Hervé) : le n° du tour est dans le coin du plateau
+  const tag = await page.evaluate(() => ({ txt: document.getElementById('turntag').textContent, vis: !document.getElementById('turntag').hidden, card: /À toi de jouer|L'IA réfléchit/.test(document.getElementById('panel').textContent) }));
+  if (!tag.vis || !/^Tour \d+$/.test(tag.txt)) note(vp.name, 'coin du plateau : n° du tour absent ou faux (' + tag.txt + ')');
+  if (tag.card) note(vp.name, 'la carte « À toi de jouer » est encore affichée');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
   if (vp.v3d) { // expérience : on donne des XP à trois pions (niveaux 2, 3, 4), les losanges doivent apparaître, puis on remet à zéro
     await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [2, 5, 9][i]; }); d.render(); });
@@ -183,6 +187,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
+      if (await page.evaluate(() => !document.getElementById('turntag').hidden)) note(vp.name, 'coin « Tour N » encore visible dans l\'arène');
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);

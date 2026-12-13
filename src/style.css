@@ -169,3 +169,8 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,#2b262033,#1c1916b3 75%),url("./assets/fonds/fond-laque.webp") center/cover var(--bg)}
 .card{background:linear-gradient(#D8CCAEa6,#D8CCAEa6),url("./assets/fonds/fond-washi.webp") 0 0/512px var(--washi)}
 .kamon{flex:none;display:inline-block;vertical-align:-2px;margin-right:4px}
+
+/* coin du plateau : n° du tour (remplace la carte « À toi de jouer ») */
+.boardwrap{position:relative}
+.turntag{position:absolute;top:12px;left:12px;z-index:2;padding:3px 10px;border-radius:12px;background:#1c1916cc;color:var(--light);font-size:13px;pointer-events:none;box-shadow:inset 0 0 0 1px #ffffff22}
+.turntag.warn{color:#f0c27a;box-shadow:inset 0 0 0 1px #f0c27a66}
