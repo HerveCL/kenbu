@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 7×7 (sans affichage). */
-import { rng, stats, zoneOf, guarded, WEAPONS, unitLabel } from './board';
+import { rng, stats, zoneOf, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 export const N = 7;
@@ -15,7 +15,11 @@ export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
   hp: number; max: number; move: number; bow: boolean; cleave: boolean; pierce: boolean; push: boolean; kills: number;
+  /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
+  mods?: Mods;
 }
+export type ModKey = 'att' | 'def' | 'dmg' | 'move' | 'init';
+export type Mods = Partial<Record<ModKey, { v: number; why: string }>>;
 export interface ArenaState {
   terrain: TerrainKey; obs: Set<string>; fighters: Fighter[]; round: number; order: number[]; idx: number;
   active: number | null; moved: boolean; log: string[]; winner: 'att' | 'def' | null; kanabo: KanaboMode;
@@ -54,11 +58,18 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
     if (connected(obs)) break;
   }
   const mk = (u: Unit, side: 'att' | 'def', i: number, n: number): Fighter => {
-    const st = stats(u, terrain);
-    if (side === 'def') { if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) st.def += 1; if (terrain === 'colline') st.def += 1; }
+    const st = stats(u, terrain), base = stats(u), mods: Mods = {};
+    const add = (k: ModKey, v: number, r: string) => { if (!v) return; const m = mods[k]; mods[k] = { v: (m ? m.v : 0) + v, why: m ? m.why + ', ' + r : r }; };
+    const T = TERRAINS[terrain].name;
+    add('dmg', st.dmg - base.dmg, T); add('init', st.init - base.init, T);
+    if (side === 'def') {
+      if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) { st.def += 1; add('def', 1, 'zone de départ'); }
+      if (terrain === 'colline') { st.def += 1; add('def', 1, T); }
+    }
     const mv = MOVE[u.type] + WMOVE[u.weapon] - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
+    add('move', Math.max(1, mv) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
     const W = WEAPONS[u.weapon];
-    return { id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
+    return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
       bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? 0 : N - 1 };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));

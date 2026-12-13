@@ -15,6 +15,7 @@ const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bi
 const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
+const panelH = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
 
 for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
@@ -92,6 +93,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
   if (!/Colline/.test(info) || !/Défense/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
+  // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
+  const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
+  if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
   await page.click('#legend button[data-terr="colline"]');
   if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
@@ -171,17 +175,38 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       await once('arena', `shots/${vp.name}-7-arena.png`);
-      if (!st.done) { // frise : le premier sceau est le pion actif ; une fiche par combattant, celle du pion actif en avant
+      if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
-          return { first: o.now[0], active: A.active, seals: document.querySelectorAll('#frise .fz').length, sheets: document.querySelectorAll('.sheet').length, n: A.fighters.length,
-            act: document.querySelector('.sheet.active') && +document.querySelector('.sheet.active').dataset.fig, frise: !document.getElementById('frise').hidden,
-            order: [...document.querySelectorAll('.sheet')].map(e => +e.dataset.fig).join(), fixed: A.fighters.slice().sort((a, b) => (a.owner - b.owner) || (a.id - b.id)).map(f => f.id).join() }; });
-        if (ui && ui.order !== ui.fixed) note(vp.name, 'fiches pas dans un ordre fixe : ' + ui.order + ' au lieu de ' + ui.fixed);
-        if (ui && (!ui.frise || ui.first !== ui.active || ui.seals < 2)) note(vp.name, 'frise d\'initiative fausse : ' + JSON.stringify(ui));
-        if (ui && (ui.sheets !== ui.n || ui.act !== ui.active)) note(vp.name, 'fiches des combattants fausses : ' + JSON.stringify(ui));
-        const named = await page.evaluate(() => { const ar = window.kenbuDebug.arena; return ar ? ar.A.fighters.every(f => [...document.querySelectorAll('.sheet .snm b')].some(b => b.textContent.startsWith(f.name))) && document.querySelectorAll('.sheet .portrait').length === ar.A.fighters.length : true; });
-        if (!named) note(vp.name, 'fiches de l\'arène sans nom ou sans portrait');
+          const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
+          const tiles = [...document.querySelectorAll('#fstrip .ftile')], sh = document.getElementById('asheet'), hint = document.getElementById('ahint');
+          return { active: A.active, n: A.fighters.length, order: tiles.map(e => +e.dataset.fig).join(), want: want.join(), now: document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig,
+            sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
+            named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
+            pics: document.querySelectorAll('#asheet .schips svg.sico').length,
+            terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
+        if (ui) {
+          if (ui.pics !== 5) note(vp.name, 'fiche d\'arène : ' + ui.pics + ' pictos de caractéristiques au lieu de 5');
+          if (ui.order !== ui.want) note(vp.name, 'frise de portraits pas dans l\'ordre de jeu : ' + ui.order + ' au lieu de ' + ui.want);
+          if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
+          if (ui.focus == null && ui.sheet !== ui.active) note(vp.name, 'la fiche ne montre pas le pion qui joue : ' + JSON.stringify(ui));
+          if (!ui.named) note(vp.name, 'frise de l\'arène sans nom ou sans portrait');
+          if (ui.hintOver) note(vp.name, 'aide de l\'arène coupée (plus de 2 lignes) : ' + ui.hintTxt);
+          if (!ui.terr || ui.terrInPanel) note(vp.name, 'terrain encore dans le panneau, ou étiquette absente de l\'arène');
+          (panelH[vp.name] ||= new Set()).add(ui.h);
+        }
+        if (!shot.terr) { // l'étiquette du terrain s'ouvre et se referme
+          await page.click('#aTerr'); const tip = await page.textContent('.atip').catch(() => '');
+          if (!tip || !tip.includes(':')) note(vp.name, 'effets du terrain absents en touchant l\'étiquette');
+          await once('terr', `shots/${vp.name}-7t-terrain.png`, false); await page.click('#aTerr');
+          if (await page.$('.atip')) note(vp.name, 'effets du terrain : ne se referment pas');
+          // flèche de bonus sur la fiche (bonus prêté le temps d'une capture, puis rendu)
+          const arrow = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), old = f.mods;
+            f.mods = { dmg: { v: 1, why: 'Bambouseraie' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet .schips em')].map(e => e.className + ':' + e.title);
+            const h = document.getElementById('aturn').offsetHeight; f.mods = old; d.render(); return { em, h }; });
+          if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Bambouseraie')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
+          (panelH[vp.name] ||= new Set()).add(arrow.h);
+        }
       }
       if (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.length >= 3)) await once('melee', `shots/${vp.name}-7m-melee.png`);
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
@@ -189,7 +214,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         const lg = await page.evaluate(() => { const ol = document.getElementById('log'), n = window.kenbuDebug.arena.A.log.length; return { start: +ol.getAttribute('start'), items: ol.children.length, n, last: ol.lastElementChild.textContent, real: window.kenbuDebug.arena.A.log[n - 1] }; });
         if (lg.n && (lg.start + lg.items - 1 !== lg.n || lg.last !== lg.real)) note(vp.name, 'déroulé mal numéroté : ' + JSON.stringify(lg));
       }
-      if (st.done) { arenas++; await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
+      if (st.done) { arenas++; (panelH[vp.name] ||= new Set()).add(await page.evaluate(() => document.getElementById('aturn').offsetHeight)); await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
       const acts = await page.evaluate(() => { const d = window.kenbuDebug; return d.Arena.aiChoose(d.arena.A); });
@@ -341,5 +366,6 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 await browser.close();
 server.kill();
+for (const [k, hs] of Object.entries(panelH)) { console.log(k, 'hauteur du panneau de l\'arène :', [...hs].join(', ')); if (hs.size > 1) note(k, 'le panneau de l\'arène change de hauteur : ' + [...hs].join(', ')); }
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR');
 process.exit(errors.length ? 1 : 0);
