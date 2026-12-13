@@ -130,3 +130,14 @@ button.sheet.p0{border-left-color:var(--bengara)}button.sheet.active{background:
 .wart.yumi{width:auto!important;height:34px}.wimg.yumi{width:auto!important;height:26px}
 .wimgbox{display:block;margin-top:3px;line-height:0;max-width:240px}
 .tuto .wrow{padding:5px 0}
+/* portraits et noms des pions (déc. 2026) : cadre carré aux couleurs du clan ; sceau du rang tant que le dessin manque */
+.portrait{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;background:var(--washi2);border-radius:3px;border:2px solid var(--bengara)}
+.portrait.p1{border-color:var(--aigo)}.portrait.dim{opacity:.45;filter:grayscale(1)}
+.portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;mix-blend-mode:multiply}
+.portrait.empty{background:#00000014}
+.nmin{font:600 16px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed #00000055;padding:1px 0;width:7.2ch;max-width:100%;border-radius:0}
+.nmin:focus{outline:none;border-bottom:2px solid var(--bengara);background:var(--washi2)}
+.uname{display:flex;flex-direction:column;gap:1px}
+.warn{color:var(--alerte);font-weight:600;font-size:14px}
+/* téléphone : nom et × sur la 1re ligne, choix d'arme dessous (le nom éditable a besoin de place) */
+@media(max-width:560px){.urow .del{order:1;margin-left:auto}.urow .chips{order:2;flex:1 0 100%;padding-left:46px}.urow .uart{order:3}}

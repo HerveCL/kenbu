@@ -1,4 +1,5 @@
 /* Kenbu – moteur de règles du plateau (sans affichage). Partagé par le jeu, les tests et l'IA. */
+import { fillIdentities, cleanName } from './names';
 
 export type Player = 0 | 1;
 export type UnitType = 'roi' | 'cavalier' | 'soldat';
@@ -18,8 +19,9 @@ export interface Unit extends Hex {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey;
   xp: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
   trail?: string[]; // cases occupées pendant le tour en cours (règle noBack)
+  name?: string; portrait?: number; // nom (3 à 6 lettres) et numéro de portrait ; absents dans les sauvegardes d'avant déc. 2026
 }
-export interface ClanEntry { type: UnitType; weapon: WeaponKey }
+export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number }
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
 export interface Game {
   size: number; seed: number; terrainOn: boolean; terrain: Record<string, TerrainKey>;
@@ -142,11 +144,23 @@ export function newGame(opts: { seed?: number; size?: number; terrain?: boolean;
     winner: null, draw: false, phase: 'setup', log: [],
   };
 }
-export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number): Unit {
+export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number } = {}): Unit {
   if (!inBoard(q, r) || zoneOf(q, r) !== owner) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
-  g.units.push(u); return u;
+  if (ident.name) u.name = ident.name;
+  if (ident.portrait !== undefined) u.portrait = ident.portrait;
+  g.units.push(u);
+  fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0));
+  return u;
+}
+/** Sauvegardes d'avant les noms : chaque pion reçoit un nom et un portrait, sans rien changer d'autre. */
+export function ensureIdentities(g: Game) { fillIdentities(g.units, rng(((g.seed || 1) * 7 + 3) >>> 0)); }
+/** Renomme un pion (3 à 6 lettres, nom libre dans la partie). Renvoie le nom retenu, ou null si refusé. */
+export function renameUnit(g: Game, id: number, raw: string): string | null {
+  const u = g.units.find(o => o.id === id), n = cleanName(raw);
+  if (!u || !n || g.units.some(o => o !== u && o.name && o.name.toLowerCase() === n.toLowerCase())) return null;
+  u.name = n; return n;
 }
 export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () => number) {
   // place dans la zone de départ, rangée avant d'abord
@@ -159,7 +173,7 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
     free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
   } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
-  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r));
+  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait }));
 }
 export function randomClan(rand: () => number): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
@@ -216,6 +230,9 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
 export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || !canMoveAny(g));
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
+/** Désignation lisible dans les comptes rendus : « ton cavalier Kenji », « le roi ennemi Ren » (sans nom : « ton cavalier »). */
+export const unitLabel = (u: { owner: Player; type: UnitType; name?: string }) =>
+  (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : 'le ' + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
 export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey; nombre?: boolean } = {}) {
   const wOf = opts.weaponOf || ((u: Unit) => u.weapon);
@@ -228,7 +245,7 @@ export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainK
   };
   const F = attackers.map(u => mk(u, 'att')).concat(defenders.map(u => mk(u, 'def')));
   const log: string[] = [];
-  const nm = (f: SimFighter) => (f.u.owner === 0 ? 'ton ' + TYPES[f.u.type].name.toLowerCase() : 'le ' + TYPES[f.u.type].name.toLowerCase() + ' ennemi');
+  const nm = (f: SimFighter) => unitLabel(f.u);
   const dmgOf = (a: SimFighter, t: SimFighter, melee: boolean) => Math.max(1, ((a.bow && melee) ? 1 : a.s.dmg) + a.s.att - (a.pierce ? 0 : t.s.def));
   const alive = (side: 'att' | 'def') => F.filter(f => f.side === side && f.hp > 0);
   const strike = (a: SimFighter, melee: boolean) => {
