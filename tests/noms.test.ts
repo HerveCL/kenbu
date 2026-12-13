@@ -99,3 +99,10 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
     assert.ok(+m![3] >= 1 && +m![3] <= N.PORTRAITS[m![2] as S.UnitType], 'numéro hors réserve : ' + f);
   });
 });
+
+test('réserve complète : un dessin pour chaque portrait des deux clans (22 en tout)', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = readdirSync(new URL('../src/assets/portraits/', import.meta.url));
+  for (const clan of ['hishi', 'mitsuboshi']) for (const t of S.TYPE_KEYS) for (let n = 1; n <= N.PORTRAITS[t]; n++)
+    assert.ok(files.some(f => f.startsWith(`${clan}-${t}-${n}.`)), `portrait manquant : ${clan}-${t}-${n}`);
+});
