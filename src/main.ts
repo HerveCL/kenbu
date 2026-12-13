@@ -4,7 +4,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
+import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -242,7 +242,7 @@ function unitCard(u: Unit | null | undefined) {
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -651,8 +651,8 @@ function weaponsBoard() {
 }
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
-      <div class="pic">${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
-      <div class="pic">${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
+      <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
+      <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
   { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
       <p>Chaque pion reçoit un <b>nom</b> et un <b>portrait</b>. Touche son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },

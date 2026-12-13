@@ -96,6 +96,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
   const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
   if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
+  // fonds peints et icône : laque sous l'écran, washi sur les cartes, fichiers bien servis
+  const deco = await page.evaluate(async () => {
+    const bg = getComputedStyle(document.body, '::before').backgroundImage, card = getComputedStyle(document.querySelector('.card')).backgroundImage;
+    const url = s => (s.match(/url\("?([^")]+)/) || [])[1];
+    const ok = async u => !!u && (await fetch(u)).ok;
+    return { laque: /fond-laque/.test(bg) && await ok(url(bg)), washi: /fond-washi/.test(card) && await ok(url(card)), icone: await ok('icon-192.png') };
+  });
+  if (!deco.laque || !deco.washi || !deco.icone) note(vp.name, 'fonds peints ou icône absents : ' + JSON.stringify(deco));
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
   await page.click('#legend button[data-terr="colline"]');
   if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');

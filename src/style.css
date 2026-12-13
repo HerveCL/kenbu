@@ -4,7 +4,7 @@
 --plaine:#b9a87f;--bambou:#5e6b4c;--colline:#9c8a62;--riziere:#6d7b7b;--line:#00000026}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
-body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#2b2620,var(--bg) 70%) fixed;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+body{margin:0;background:none;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
 h1,h2,h3{font-family:"Shippori Mincho",serif;line-height:1.1;margin:0;text-wrap:balance}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 0;max-width:1240px;margin:0 auto}
 header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color:var(--title)}
@@ -164,3 +164,8 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 /* pictos des caractéristiques (fiche du pion, arène) et des terrains (légende) */
 .stats span .sico,.schips .sico{width:12px;height:12px;vertical-align:-2px;margin-right:2px;color:var(--mute)}.schips .sico{width:11px;height:11px}
 .legend .tpic{display:inline-flex;vertical-align:-3px;margin-right:5px;filter:drop-shadow(0 0 1px #000a)}
+
+/* fonds peints (images d'Hervé) : laque sombre sous tout l'écran, papier washi sur les cartes */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,#2b262033,#1c1916b3 75%),url("./assets/fonds/fond-laque.webp") center/cover var(--bg)}
+.card{background:linear-gradient(#D8CCAEa6,#D8CCAEa6),url("./assets/fonds/fond-washi.webp") 0 0/512px var(--washi)}
+.kamon{flex:none;display:inline-block;vertical-align:-2px;margin-right:4px}
