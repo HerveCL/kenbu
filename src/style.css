@@ -349,3 +349,5 @@ html[data-pc=N] .actionbar #endTurn .lbl{display:flex;flex-direction:column;alig
 html[data-pc=N] header h1{font-size:0;padding:0;background:none;box-shadow:none;gap:0}
 html[data-pc=N] header h1 .logo{width:48px;height:48px;border-radius:10px;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26}
 }
+/* la dernière action seule, sans le mot « Journal » (demande d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .logtop .last{color:#f1e9d6}}

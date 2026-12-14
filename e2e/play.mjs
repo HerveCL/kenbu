@@ -232,6 +232,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (hd.steps !== 3 || hd.stepsOn !== hd.left) note(vp.name, 'PC : points de déplacement pas en sandales ' + JSON.stringify(hd));
     if (!hd.inBtn) note(vp.name, 'PC : sandales pas dans le bouton principal, en ligne au-dessus du texte ' + JSON.stringify(hd));
     if (!hd.logo) note(vp.name, 'PC : en haut à gauche, il faut le kabuto seul (ni « Kenbu » ni 剣舞) ' + JSON.stringify(hd));
+    if (/Journal/.test(await page.evaluate(() => document.querySelector('#logTop summary')?.textContent || ''))) note(vp.name, 'PC : le mot « Journal » est encore écrit devant la dernière action');
     if (!hd.logTop || !hd.lastTxt) note(vp.name, 'PC : dernière action du journal pas entre « Vue d\'ensemble » et les boutons aide/menu ' + JSON.stringify(hd));
     if (!hd.opaque) note(vp.name, 'PC : boutons menu/aide trop transparents ' + JSON.stringify(hd));
     if (jr.end > 260 || jr.chip < jr.end) note(vp.name, 'PC : bouton de fin du tour trop gros ou fiche du pion trop petite ' + JSON.stringify(jr));

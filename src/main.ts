@@ -318,7 +318,7 @@ function playPanel() {
 const logList = () => `<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>`;
 /** PC : la dernière action du journal, en haut entre « Vue d'ensemble » et les boutons aide/menu ; un clic ouvre le journal complet (idée d'Hervé, 14/12/2026). */
 function logTopHtml() {
-  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Journal complet"><b>Journal</b><span class="last">${esc(log[log.length - 1] || '')}</span></summary>${logList()}</details>`;
+  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Ouvrir le journal complet" aria-label="Journal : dernière action"><span class="last">${esc(log[log.length - 1] || '')}</span></summary>${logList()}</details>`;
 }
 /** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
 let logOpen = false;
