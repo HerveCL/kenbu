@@ -294,3 +294,14 @@ html[data-pc=N] .legend .tinfo{position:absolute;right:0;bottom:46px;width:380px
 .logcard summary::after{content:"▾";margin-left:auto;color:var(--mute)}.logcard[open] summary::after{content:"▴"}
 .logcard summary .muted{font-size:13px}
 @media(min-width:1100px) and (min-height:620px){html[data-pc=N] .panel{width:330px}html[data-pc=N] .logcard{padding:10px 14px}html[data-pc=N] .logcard[open] #log{max-height:50vh;overflow:auto;margin-top:8px}}
+/* PC : points de mouvement en colonne juste à gauche du bouton principal ; titre réduit au symbole 剣舞 ; boutons aide/menu bien visibles (demande d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .actionbar .selchip{order:0}html[data-pc=N] .actionbar #undo,html[data-pc=N] .actionbar #undoAll{order:1}
+html[data-pc=N] .actionbar .dots{order:2;flex-direction:column;gap:5px}html[data-pc=N] .actionbar .dots i{width:13px;height:13px}
+html[data-pc=N] .actionbar #endTurn{order:3}
+html[data-pc=N] header h1{font-size:0;line-height:1}
+html[data-pc=N] header h1 span{display:inline-block;font-size:30px;line-height:1;padding:6px 9px 8px;border-radius:8px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
+html[data-pc=N] .hbtns{gap:10px}
+html[data-pc=N] .hbtns>button.ghost{width:48px;min-height:48px;font-size:22px;background:#1d2023e6;color:#f1e9d6;box-shadow:0 6px 18px #0008,inset 0 0 0 1.5px #f1e9d6aa}
+html[data-pc=N] .hbtns>button.ghost:hover{background:#2c3135;box-shadow:0 6px 18px #0008,inset 0 0 0 1.5px #fff}
+}

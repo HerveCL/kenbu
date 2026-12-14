@@ -217,6 +217,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const jr = await page.evaluate(() => ({ sx: window.kenbu3d.stretch(), box: !!document.getElementById('logBox'), open: document.getElementById('logBox')?.open, end: document.getElementById('endTurn').getBoundingClientRect().width, chip: document.querySelector('#actionbar .selchip').getBoundingClientRect().width }));
     if (!(jr.sx > 1)) note(vp.name, 'PC : cases pas étirées en largeur');
     if (!jr.box || jr.open) note(vp.name, 'PC : journal pas replié par défaut');
+    const hd = await page.evaluate(() => { const r = e => document.getElementById(e).getBoundingClientRect(), d = document.querySelector('#actionbar .dots').getBoundingClientRect(), h1 = document.querySelector('header h1').getBoundingClientRect(), bg = getComputedStyle(document.getElementById('menu')).backgroundColor;
+      return { dotsV: d.height > d.width, dotsR: d.right, dotsL: d.left, undoR: r('undoAll').right, endL: r('endTurn').left, h1w: h1.width, alpha: +(bg.match(/[\d.]+(?=\))/)?.[0] ?? 1), opaque: !/rgba\(.*,\s*0(\.[0-3]\d*)?\)$/.test(bg) }; });
+    if (!hd.dotsV || hd.dotsL < hd.undoR || hd.dotsR > hd.endL) note(vp.name, 'PC : points pas verticaux juste à gauche du bouton principal ' + JSON.stringify(hd));
+    if (hd.h1w > 90) note(vp.name, 'PC : le titre en entier est encore affiché (seul le symbole 剣舞 doit rester) ' + JSON.stringify(hd));
+    if (!hd.opaque) note(vp.name, 'PC : boutons menu/aide trop transparents ' + JSON.stringify(hd));
     if (jr.end > 260 || jr.chip < jr.end) note(vp.name, 'PC : bouton de fin du tour trop gros ou fiche du pion trop petite ' + JSON.stringify(jr));
     if (pc.cv.w < pc.win.w - 2 || pc.cv.h < pc.win.h - 2) note(vp.name, 'PC : le paysage ne remplit pas la fenêtre ' + JSON.stringify(pc.cv));
     if (pc.bar.h > 84 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
