@@ -275,7 +275,7 @@ function renameEntry(i: number, raw: string) {
 
 // options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
 let optsOpen = false;
-document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opts') optsOpen = (e.target as HTMLDetailsElement).open; }, true);
+document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'opts') optsOpen = t.open; if (t.id === 'logBox') logOpen = t.open; }, true);
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="an">+ ${rankIcon(t, 12)}${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></button>`).join('');
@@ -313,8 +313,11 @@ function playPanel() {
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
     ${g.winner === null || u ? unitCard(u) : ''}
-    <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+    ${pcWide() ? `<details class="card logcard" id="logBox" ${logOpen ? 'open' : ''}><summary><h3>Journal</h3><span class="muted">${log.length} ${log.length > 1 ? 'lignes' : 'ligne'}</span></summary>` : '<div class="card"><h3>Journal</h3>'}<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>${pcWide() ? '</details>' : '</div>'}`;
 }
+/** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
+let logOpen = false;
+function pcWide() { return document.documentElement.dataset.pc === 'N' && matchMedia('(min-width:1100px) and (min-height:620px)').matches; }
 
 // ---------- barre d'action (toujours sous le pouce sur téléphone, sous le plateau sur PC) ----------
 function combatNote() {
@@ -332,11 +335,12 @@ function turnTag() {
 /** Pion sélectionné en une ligne, pour le bandeau du bas sur PC (maquette paysage) ; masqué ailleurs par le style. */
 function selChip() {
   const u = sel ? g.units.find(x => x.id === sel) : null;
-  if (!u) return `<span class="selchip empty">Touche un pion pour voir où il peut aller</span>`;
+  if (!u) return `<span class="selchip empty">Clique sur un pion pour voir où il peut aller, ou sur un pion adverse pour l'examiner.</span>`;
   const known = u.owner === 0 || u.revealed, t = g.terrain[S.key(u.q, u.r)];
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, t);
-  return `<span class="selchip">${portraitHtml(u, 44)}<span class="sc1"><b>${esc(u.name || S.TYPES[u.type].name)}</b> ${rankIcon(u.type)}<span class="muted">${S.TYPES[u.type].name}</span></span>`
-    + `<span class="sc2">${statPicto('hp', 12)}${st.hp} PV · ${statPicto('att', 12)}${st.att} · ${statPicto('def', 12)}${st.def}${S.guarded(u) ? ' ' + shieldIcon() : ''} · ${esc(known ? S.WEAPONS[u.weapon].name : 'Arme inconnue')} · ${S.TERRAINS[t].name}</span></span>`;
+  const chip = (k: Parameters<typeof statPicto>[0], v: string | number, lab: string) => `<span class="sst">${statPicto(k, 13)}<b>${v}</b><small>${lab}</small></span>`;
+  return `<span class="selchip">${portraitHtml(u, 52)}<span class="sc1"><b>${esc(u.name || S.TYPES[u.type].name)}</b>${rankIcon(u.type)}<span>${S.TYPES[u.type].long}</span><span class="muted">· ${esc(known ? S.WEAPONS[u.weapon].name : 'Arme inconnue')} · niv. ${S.level(u.xp)} (${u.xp} XP) · ${S.TERRAINS[t].name}${S.guarded(u) ? ' · ' + shieldIcon() + ' +1 DÉF (zone)' : ''}</span></span>`
+    + `<span class="sc2">${chip('hp', st.hp, 'PV')}${chip('att', st.att, 'ATT')}${chip('def', st.def, 'DÉF')}${chip('dmg', known ? st.dmg : '?', 'DÉG')}${chip('init', known ? st.init : '?', 'INI')}</span></span>`;
 }
 function actionBar() {
   const bar = $('actionbar');

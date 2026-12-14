@@ -266,14 +266,16 @@ html[data-pc=N] header h1{color:#f1e9d6}
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N] .panel .ucard{display:none}
 html[data-pc=N] .actionbar{left:16px;right:16px;bottom:12px;max-width:none;margin:0;padding:8px 10px 8px 10px;padding-right:560px;gap:12px}
-html[data-pc=N] .actionbar #endTurn{flex:0 1 340px;min-height:52px}
-html[data-pc=N] .selchip{display:grid;grid-template-columns:44px minmax(0,1fr);justify-content:start;grid-template-rows:auto auto;column-gap:10px;align-items:center;flex:1 1 auto;min-width:0;color:var(--light);font-size:14px;line-height:1.3}
+html[data-pc=N] .actionbar #endTurn{flex:0 0 210px;min-height:48px;font-size:16px}
+html[data-pc=N] .selchip{display:grid;grid-template-columns:52px minmax(0,1fr);justify-content:start;column-gap:12px;row-gap:3px;align-items:center;flex:1 1 auto;min-width:0;color:var(--light);font-size:14px;line-height:1.25}
 html[data-pc=N] .selchip .portrait{grid-row:1/3}
-html[data-pc=N] .selchip .sc1{display:flex;align-items:center;gap:6px}
-html[data-pc=N] .selchip .sc1 b{font:700 17px "Shippori Mincho",serif}
-html[data-pc=N] .selchip .sc2{color:var(--lmute);font-size:13px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-pc=N] .selchip>span{min-width:0}
-html[data-pc=N] .selchip .muted{color:var(--lmute)}
+html[data-pc=N] .selchip .sc1{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .selchip .sc1 b{font:700 17px "Shippori Mincho",serif}
+html[data-pc=N] .selchip .muted{color:var(--lmute);overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .selchip .sc2{display:flex;gap:6px;flex-wrap:nowrap}
+html[data-pc=N] .selchip .sst{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1f}
+html[data-pc=N] .selchip .sst b{font-size:15px}html[data-pc=N] .selchip .sst small{font-size:11px;letter-spacing:.02em;color:var(--lmute)}
 html[data-pc=N] .selchip.empty{display:block;color:var(--lmute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-pc=N] .legend{left:auto;right:28px;bottom:22px;max-width:540px;background:none;padding:0;gap:6px;flex-wrap:nowrap;z-index:5}
 html[data-pc=N] .legend .lg{min-height:30px;padding:0 9px;font-size:12px}
@@ -287,3 +289,8 @@ html[data-pc=N] .legend .lg{font-size:0;gap:0;padding:0 8px}html[data-pc=N] .leg
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N] .legend .tinfo{position:absolute;right:0;bottom:46px;width:380px;margin:0;padding:10px 12px;border-radius:10px;background:#1d2023f2;color:var(--light);font-size:13px;box-shadow:0 8px 24px #0009}
 }
+/* PC : journal replié par défaut (demande d'Hervé), il s'ouvre d'un clic */
+.logcard summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}.logcard summary::-webkit-details-marker{display:none}
+.logcard summary::after{content:"▾";margin-left:auto;color:var(--mute)}.logcard[open] summary::after{content:"▴"}
+.logcard summary .muted{font-size:13px}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .panel{width:330px}html[data-pc=N] .logcard{padding:10px 14px}html[data-pc=N] .logcard[open] #log{max-height:50vh;overflow:auto;margin-top:8px}}

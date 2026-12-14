@@ -55,7 +55,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!vp.v3d) return;
     const st = await page.evaluate(() => { const b = window.kenbu3d, g = window.kenbuDebug.game; if (!b) return null;
       const s = b.sample(), cells = b.pawnCells(), SQ = Math.sqrt(3);
-      const wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2), p.z - 1.5 * u.r) > 0.7; }).length;
+      const sx = b.stretch(), wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2) * sx, p.z - 1.5 * u.r) > 0.7; }).length;
       const xp = b.xpShown(), cv = document.getElementById('board3d').getBoundingClientRect();
       const xpBad = g.units.filter(u => { const lv = window.kenbuDebug.S.level(u.xp), m = xp.find(c => c.id === u.id);
         return !m || m.level !== lv || (lv > 1 && (!m.pt || m.pt.x < cv.left || m.pt.x > cv.right || m.pt.y < cv.top || m.pt.y > cv.bottom)); }).length;
@@ -214,6 +214,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       return { big: b.bigView(), bar: { top: bar.top, bottom: bar.bottom, h: bar.height }, leg: { top: leg.top, bottom: leg.bottom, left: leg.left }, barRight: bar.right, cv: { w: cv.width, h: cv.height }, win: { w: innerWidth, h: innerHeight },
         chip: !!document.querySelector('#actionbar .selchip') && getComputedStyle(document.querySelector('#actionbar .selchip')).display !== 'none', ov: document.getElementById('overview').hidden }; });
     if (!pc.big) note(vp.name, 'PC : paysage naturel pas affiché');
+    const jr = await page.evaluate(() => ({ sx: window.kenbu3d.stretch(), box: !!document.getElementById('logBox'), open: document.getElementById('logBox')?.open, end: document.getElementById('endTurn').getBoundingClientRect().width, chip: document.querySelector('#actionbar .selchip').getBoundingClientRect().width }));
+    if (!(jr.sx > 1)) note(vp.name, 'PC : cases pas étirées en largeur');
+    if (!jr.box || jr.open) note(vp.name, 'PC : journal pas replié par défaut');
+    if (jr.end > 260 || jr.chip < jr.end) note(vp.name, 'PC : bouton de fin du tour trop gros ou fiche du pion trop petite ' + JSON.stringify(jr));
     if (pc.cv.w < pc.win.w - 2 || pc.cv.h < pc.win.h - 2) note(vp.name, 'PC : le paysage ne remplit pas la fenêtre ' + JSON.stringify(pc.cv));
     if (pc.bar.h > 84 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
     if (!pc.chip) note(vp.name, 'PC : pion sélectionné absent du bandeau');

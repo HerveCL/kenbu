@@ -53,11 +53,11 @@ function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number 
 }
 
 // ---------------------------------------------------------------- plateau
-export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1 }
+export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number }
 const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return { x: Math.cos(a), z: -Math.sin(a) }; };
 
 export function natureBoard(v: NatureBoardIn) {
-  const cells = v.cells.map(c => ({ ...toWorld(c.q, c.r), t: v.terrain[c.q + ',' + c.r] as TerrainKey, q: c.q, r: c.r }));
+  const SX = v.sx || 1, cells = v.cells.map(c => ({ x: toWorld(c.q, c.r).x * SX, z: toWorld(c.q, c.r).z, t: v.terrain[c.q + ',' + c.r] as TerrainKey, q: c.q, r: c.r }));
   const xs = cells.map(c => c.x), zs = cells.map(c => c.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   const OUT = -0.02;
   /** Sol à l'endroit (x, z) : 0,22 sur la prairie, plateau de 0,68 au sommet des montagnes, cuvette sous l'eau au marais. */
@@ -103,7 +103,7 @@ export function natureBoard(v: NatureBoardIn) {
 
   // eau des marais
   const water: G[] = [];
-  cells.filter(c => c.t === 'riziere').forEach(c => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const p = corner(i); i ? s.lineTo(p.x * 1.02, -p.z * 1.02) : s.moveTo(p.x * 1.02, -p.z * 1.02); } const g = new THREE.ShapeGeometry(s, 6); g.rotateX(-Math.PI / 2); g.translate(c.x, WATER_Y, c.z); water.push(g); });
+  cells.filter(c => c.t === 'riziere').forEach(c => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const p = corner(i); i ? s.lineTo(p.x * 1.02 * SX, -p.z * 1.02) : s.moveTo(p.x * 1.02 * SX, -p.z * 1.02); } const g = new THREE.ShapeGeometry(s, 6); g.rotateX(-Math.PI / 2); g.translate(c.x, WATER_Y, c.z); water.push(g); });
   if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshStandardMaterial({ color: 0x7d9a98, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.78 })); w.receiveShadow = true; out.add(w); }
 
   // reliefs : rochers des montagnes, bambous, roseaux (en couronne autour du centre : la place du pion reste libre)
@@ -144,7 +144,7 @@ export function natureBoard(v: NatureBoardIn) {
   // filigrane des cases + contour des zones de départ, posés sur le sol
   const edges = new Map<string, { a: { x: number; z: number }; b: { x: number; z: number }; n: number; zones: number[] }>();
   cells.forEach(c => { const zn = v.zone(c.q, c.r); for (let i = 0; i < 6; i++) {
-    const p = corner(i), q = corner((i + 1) % 6), a = { x: c.x + p.x, z: c.z + p.z }, b = { x: c.x + q.x, z: c.z + q.z };
+    const p = corner(i), q = corner((i + 1) % 6), a = { x: c.x + p.x * SX, z: c.z + p.z }, b = { x: c.x + q.x * SX, z: c.z + q.z };
     const k = Math.round((a.x + b.x) * 50) + ',' + Math.round((a.z + b.z) * 50), e = edges.get(k);
     if (e) { e.n++; e.zones.push(zn); } else edges.set(k, { a, b, n: 1, zones: [zn] });
   } });

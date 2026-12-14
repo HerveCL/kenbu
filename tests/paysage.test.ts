@@ -29,3 +29,12 @@ test('grand écran : PC en paysage oui, téléphone non', () => {
   assert.ok(isBig(1500, 900)); assert.ok(isBig(1240, 700));
   assert.ok(!isBig(390, 800)); assert.ok(!isBig(800, 700)); assert.ok(!isBig(1000, 1000));
 });
+
+test('paysage étiré en largeur (PC) : sol toujours à la bonne hauteur au centre des cases', () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true), sx = 1.2, n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx });
+  for (const c of S.CELLS) {
+    const t = terrain[S.key(c.q, c.r)], w = toWorld(c.q, c.r), h = n.height(w.x * sx, w.z);
+    if (t !== 'riziere') assert.ok(Math.abs(h - TOP[t]) < 0.01, `${t} ${c.q},${c.r} : sol ${h.toFixed(3)} au lieu de ${TOP[t]}`);
+  }
+});

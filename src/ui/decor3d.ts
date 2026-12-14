@@ -109,7 +109,8 @@ export function safeNdc(canvas: HTMLCanvasElement, m: number) {
   const nx = (px: number) => (px - r.left) / r.width * 2 - 1, ny = (py: number) => 1 - (py - r.top) / r.height * 2;
   const box = (id: string) => { const e = document.getElementById(id) || document.querySelector(id); if (!e || (e as HTMLElement).hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
   const panel = box('panel'), head = box('header'), bar = box('actionbar'), leg = box('legend'), fr = box('frise');
-  if (panel && panel.left > r.left + r.width / 2) s.x1 = Math.min(s.x1, nx(panel.left - 18));
+  // panneau court (journal replié) : il flotte sur le décor du coin, le plateau garde toute la largeur
+  if (panel && panel.left > r.left + r.width / 2 && panel.height > r.height * 0.22) s.x1 = Math.min(s.x1, nx(panel.left - 18));
   if (head) s.y1 = Math.min(s.y1, ny(head.bottom + 4));
   if (fr && fr.top < r.top + r.height / 2) s.y1 = Math.min(s.y1, ny(fr.bottom + 4));
   const low = [bar, leg].filter(b => b && b.top > r.top + r.height / 2).map(b => b!.top);
