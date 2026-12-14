@@ -209,3 +209,6 @@ html[data-theme=pierre] button.wood{background:linear-gradient(#5d6266,#4a4f53);
 .btns:has(> [data-add]){flex-wrap:nowrap}.btns > button[data-add]{flex:1 1 auto;padding:0 6px;white-space:nowrap;font-size:15px}
 @media(max-width:420px){.btns > button[data-add]{font-size:14px;padding:0 4px}}
 @media(max-width:380px){.btns:has(> [data-add]){gap:6px}.btns > button[data-add]{font-size:13px;padding:0 2px}}
+/* chevrons de rang (daimyō 3, kiba-musha 2, ashigaru 1) : couleur du joueur sur les cartes, couleur du texte sur les boutons */
+.rank{color:var(--bengara);vertical-align:-3px;margin-right:4px;flex:none}
+button .rank{color:inherit;margin-right:3px;vertical-align:-2px}

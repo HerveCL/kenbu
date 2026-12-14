@@ -104,6 +104,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
   const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
+  // chevrons de rang (choix d'Hervé) : 3 daimyō, 2 kiba-musha, 1 ashigaru, sur les boutons d'ajout
+  const ranks = await page.evaluate(() => ['roi', 'cavalier', 'soldat'].map(t => document.querySelectorAll(`[data-add="${t}"] svg.rank path`).length).join());
+  if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
   if (!setupUi.folded) note(vp.name, 'options de départ pas repliées');

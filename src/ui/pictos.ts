@@ -51,3 +51,12 @@ export function sealHtml(type: UnitType, owner: Player, size = 34, dim = false):
   const r = size / 2 - 3;
   return `<svg class="seal" width="${size}" height="${size}" viewBox="${-size / 2} ${-size / 2} ${size} ${size}" aria-hidden="true"${dim ? ' style="opacity:.4"' : ''}>${token(type, owner, r)}</svg>`;
 }
+
+/** Rang des pions (choix d'Hervé le 14/12/2026 : chevrons militaires), pour les joueurs qui ne lisent pas les noms japonais :
+ *  daimyō 3, kiba-musha 2, ashigaru 1 chevron (comme leur valeur en points et les lignes des pions 3D). */
+export const RANK: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+export function rankIcon(t: UnitType, px = 14): string {
+  const n = RANK[t], y0 = (18 - (5 * (n - 1) + 6)) / 2 + 5.5;
+  const paths = [...Array(n)].map((_, i) => `<path d="M1.5 ${y0 + i * 5} L7 ${y0 + i * 5 - 4.6} L12.5 ${y0 + i * 5}"/>`).join('');
+  return `<svg class="rank" width="${px}" height="${Math.round(px * 18 / 14)}" viewBox="0 0 14 18" role="img" aria-label="Rang ${n} sur 3"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter">${paths}</g></svg>`;
+}
