@@ -212,3 +212,9 @@ html[data-theme=pierre] button.wood{background:linear-gradient(#5d6266,#4a4f53);
 /* chevrons de rang (daimyō 3, kiba-musha 2, ashigaru 1) : couleur du joueur sur les cartes, couleur du texte sur les boutons */
 .rank{color:var(--bengara);vertical-align:-3px;margin-right:4px;flex:none}
 button .rank{color:inherit;margin-right:3px;vertical-align:-2px}
+/* boutons d'ajout sur deux lignes : type, puis son coût en points à dépenser (demande d'Hervé) */
+.btns > button[data-add]{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-height:52px;padding-block:5px}
+.btns > button[data-add] .an{display:flex;align-items:center;gap:1px}
+.btns > button[data-add] .ap{font-size:12px;opacity:.75;font-weight:400}
+.pts small{font:600 14px "Zen Kaku Gothic New",sans-serif;opacity:.8}
+.pts{white-space:nowrap}

@@ -106,6 +106,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
   // chevrons de rang (choix d'Hervé) : 3 daimyō, 2 kiba-musha, 1 ashigaru, sur les boutons d'ajout
   const ranks = await page.evaluate(() => ['roi', 'cavalier', 'soldat'].map(t => document.querySelectorAll(`[data-add="${t}"] svg.rank path`).length).join());
+  // coût en points sous le nom (demande d'Hervé) : « 3 points / 2 points / 1 point », chaque ligne sans retour à la ligne
+  const cost = await page.evaluate(() => [...document.querySelectorAll('[data-add]')].map(b => { const n = b.querySelector('.an'), p = b.querySelector('.ap'); return (p ? p.textContent : '?') + (n && n.getBoundingClientRect().height > 26 ? ' (nom coupé)' : ''); }).join(','));
+  const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('h2'); return !!p && Math.abs(p.getBoundingClientRect().top - h.getBoundingClientRect().top) < 20; });
+  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » passé sous le titre « Compose ton clan »');
+  if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
