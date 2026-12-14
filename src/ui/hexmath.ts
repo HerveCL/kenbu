@@ -58,4 +58,4 @@ export function sqCell(wx: number, wz: number, n: number): { x: number; y: numbe
   return x >= 0 && y >= 0 && x < n && y < n ? { x: x + 0, y: y + 0 } : null;
 }
 /** Sol de l'arène (dessus des dalles) et taille des pions dans l'arène (cases plus petites que sur le plateau). */
-export const ARENA_TOP = 0.16, ARENA_PAWN = 0.8;
+export const ARENA_TOP = 0.16, ARENA_PAWN = 0.74;

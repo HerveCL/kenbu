@@ -37,11 +37,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
-      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis }; });
+      const hpHidden = sh.figs.filter(m => !m.hpVisible).length, actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
+      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
+    if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D`);
+    if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
     if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
     if (!st.inside) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran');
     if (st.calls > 120) note(vp.name, when + ' : arène 3D, trop d\'appels de dessin (' + st.calls + ')');

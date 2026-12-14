@@ -149,7 +149,8 @@ export class Arena3D {
     return this.got('st' + k, () => new THREE.SpriteMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
   }
   private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-    return this.got('ft' + k, () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
+    // dessinée par-dessus tout : un pion posé juste devant ne la cache jamais (remarque d'Hervé)
+    return this.got('ft' + k, () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: false }));
   }
   private svgSprite(k: string, svg: string) {
     return this.got('sv' + k, () => {
@@ -164,6 +165,7 @@ export class Arena3D {
     const H = PAWN_H[f.type];
     const g = new THREE.Group(), body = new THREE.Group();
     body.scale.set(ARENA_PAWN, 1, ARENA_PAWN);
+    if (f.active) body.position.y = 0.08; // le pion qui joue est un peu soulevé : l'anneau doré se voit dessous
     const geo = this.got('body' + f.type, () => new THREE.LatheGeometry(pawnProfile(H).map(([r, y]) => new THREE.Vector2(r, y)), 22));
     const wood = this.got('wood', () => new THREE.MeshStandardMaterial({ map: woodTex('#a98559', '#5a3d22', 7), roughness: 0.62, color: 0xe8d2b2 }));
     const band = this.got('band' + f.type, () => {
@@ -192,14 +194,23 @@ export class Arena3D {
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
     const loss = f.target ? f.target.dmg : 0;
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.11).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${f.hp}/${f.max}-${loss}`, 200, 28, c => {
+    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${f.hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < f.hp - loss ? HP_COL[f.owner] : i < f.hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
     }));
-    hb.name = 'hp'; hb.position.set(0, 0.014, 0.405); hb.renderOrder = 5; g.add(hb);
+    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = 7; g.add(hb);
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
-    if (f.active) { const r = new THREE.Mesh(ringGeo(0.36, 0.47), this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.y = 0.01; g.add(r); }
+    if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
+      const gold = this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e }));
+      const frame = new THREE.Mesh(this.got('actframe', () => {
+        const sh = new THREE.Shape([new THREE.Vector2(-0.47, -0.47), new THREE.Vector2(0.47, -0.47), new THREE.Vector2(0.47, 0.47), new THREE.Vector2(-0.47, 0.47)]);
+        sh.holes.push(new THREE.Path([new THREE.Vector2(-0.39, -0.39), new THREE.Vector2(-0.39, 0.39), new THREE.Vector2(0.39, 0.39), new THREE.Vector2(0.39, -0.39)]));
+        return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
+      }), gold);
+      frame.name = 'act'; frame.position.y = 0.008; g.add(frame);
+      const r = new THREE.Mesh(ringGeo(0.41, 0.47), gold); r.position.y = 0.011; g.add(r);
+    }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
     if (f.target) {
       const r = new THREE.Mesh(ringGeo(0.38, 0.47), this.got('red', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }))); r.position.y = 0.01; g.add(r);
@@ -306,7 +317,14 @@ export class Arena3D {
       const c = sqCell(e.to.x, e.to.z, n), wpn = e.obj.getObjectByName('wpn'), dmg = e.obj.getObjectByName('dmg'), top = new THREE.Vector3();
       e.obj.getObjectByName('hp')!.getWorldPosition(top);
       const t = this.toScreen(top);
-      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right };
+      // barre de PV visible : dessinée par-dessus les autres pions, et son propre pion ne la cache pas (milieu et bouts)
+      const hp = e.obj.getObjectByName('hp')!, hpVisible = [-0.3, 0, 0.3].every(dx => {
+        const p = new THREE.Vector3(dx, 0, 0).applyMatrix4(hp.matrixWorld), dir = p.clone().sub(this.camera.position).normalize();
+        this.ray.set(this.camera.position, dir); this.ray.camera = this.camera; // les sprites en ont besoin
+        const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)[0];
+        return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === false;
+      });
+      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right, hpVisible, active: !!e.obj.getObjectByName('act') };
     });
     return { inside, figs, marks: this.markGroup.children.length / 2 };
   }
