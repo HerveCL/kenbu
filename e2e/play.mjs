@@ -41,6 +41,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
+    if (vp.width >= 1100) { const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'); return p ? { w: p.getBoundingClientRect().width, bar: document.getElementById('actionbar').getBoundingClientRect().width } : null; });
+      if (ab && (ab.w > 260 || ab.bar > 600)) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
