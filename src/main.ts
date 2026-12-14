@@ -351,7 +351,8 @@ function actionBar() {
   const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
   // aides qui étaient dans la carte « À toi de jouer » : combat prévu, plus aucun déplacement possible
   const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
-  const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
+  // points de déplacement : sandales (le picto « Mvt » de l'arène, choix d'Hervé le 14/12/2026), pleines = restantes
+  const dots = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 24)}</i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
   bar.innerHTML = selChip() + `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
@@ -544,8 +545,8 @@ function endArena() {
 // ---------- arène : affichage ----------
 const CS = 50;
 function drawArena() {
-  const view = arena!, A = view.A, svg = $('board'), N = Arena.N;
-  svg.setAttribute('viewBox', `-4 -4 ${N * CS + 8} ${N * CS + 8}`);
+  const view = arena!, A = view.A, svg = $('board'), AW = Arena.W, AH = Arena.H;
+  svg.setAttribute('viewBox', `-4 -4 ${AW * CS + 8} ${AH * CS + 8}`);
   $('legend').hidden = true;
   const f = A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
@@ -556,13 +557,13 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, n: N, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
   }
   let h = PATTERNS;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
     const k = x + ',' + y, ob = A.obs.has(k);
     h += `<rect class="acell" data-x="${x}" data-y="${y}" x="${x * CS}" y="${y * CS}" width="${CS - 2}" height="${CS - 2}" rx="3" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
     h += `<rect x="${x * CS + 2}" y="${y * CS + 2}" width="${CS - 6}" height="${CS - 6}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;

@@ -310,3 +310,9 @@ html[data-pc=N] .hbtns>button.ghost:hover{background:#2c3135;box-shadow:0 6px 18
 html[data-pc=N] .actionbar:has(#aPass),html[data-pc=N] .actionbar:has(#aNext){left:50%;right:auto;transform:translateX(-50%);width:max-content;padding-right:10px;justify-content:center}
 html[data-pc=N] .actionbar #aPass,html[data-pc=N] .actionbar #aNext{flex:0 0 240px;min-height:48px;font-size:16px}
 }
+/* points de déplacement = sandales (choix d'Hervé, 14/12/2026) : couleur du clan quand il reste le point, pâles une fois utilisés */
+.actionbar .dots i.step{width:auto;height:auto;border:0;border-radius:0;background:none;display:flex;color:#e3d9c0;opacity:.32}
+.actionbar .dots i.step.on{color:#e0705a;opacity:1}
+@media(max-width:380px){.actionbar .dots i.step svg{width:19px;height:19px}}
+.actionbar .dots:has(i.step){gap:1px}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .actionbar .dots i.step{width:auto;height:auto}html[data-pc=N] .actionbar .dots{gap:0}html[data-pc=N] .actionbar .dots i.step svg{width:22px;height:22px}}

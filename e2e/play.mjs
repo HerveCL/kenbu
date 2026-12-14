@@ -41,6 +41,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
+    { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
+      if (vp.width >= 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw));
+      if (vp.width < 1100 && (lw.long || lw.py <= lw.ey)) note(vp.name, when + ' : téléphone, arène pas debout avec ton clan en bas ' + JSON.stringify(lw)); }
     if (vp.width >= 1100) { const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'); return p ? { w: p.getBoundingClientRect().width, bar: document.getElementById('actionbar').getBoundingClientRect().width } : null; });
       if (ab && (ab.w > 260 || ab.bar > 600)) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
@@ -220,7 +223,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!(jr.sx > 1)) note(vp.name, 'PC : cases pas étirées en largeur');
     if (!jr.box || jr.open) note(vp.name, 'PC : journal pas replié par défaut');
     const hd = await page.evaluate(() => { const r = e => document.getElementById(e).getBoundingClientRect(), d = document.querySelector('#actionbar .dots').getBoundingClientRect(), h1 = document.querySelector('header h1').getBoundingClientRect(), bg = getComputedStyle(document.getElementById('menu')).backgroundColor;
-      return { dotsV: d.height > d.width, dotsR: d.right, dotsL: d.left, undoR: r('undoAll').right, endL: r('endTurn').left, h1w: h1.width, alpha: +(bg.match(/[\d.]+(?=\))/)?.[0] ?? 1), opaque: !/rgba\(.*,\s*0(\.[0-3]\d*)?\)$/.test(bg) }; });
+      return { steps: document.querySelectorAll('#actionbar .dots i.step svg path').length, stepsOn: document.querySelectorAll('#actionbar .dots i.step.on').length, left: window.kenbuDebug.game.movesLeft, dotsV: d.height > d.width, dotsR: d.right, dotsL: d.left, undoR: r('undoAll').right, endL: r('endTurn').left, h1w: h1.width, alpha: +(bg.match(/[\d.]+(?=\))/)?.[0] ?? 1), opaque: !/rgba\(.*,\s*0(\.[0-3]\d*)?\)$/.test(bg) }; });
+    if (hd.steps !== 3 || hd.stepsOn !== hd.left) note(vp.name, 'PC : points de déplacement pas en sandales ' + JSON.stringify(hd));
     if (!hd.dotsV || hd.dotsL < hd.undoR || hd.dotsR > hd.endL) note(vp.name, 'PC : points pas verticaux juste à gauche du bouton principal ' + JSON.stringify(hd));
     if (hd.h1w > 90) note(vp.name, 'PC : le titre en entier est encore affiché (seul le symbole 剣舞 doit rester) ' + JSON.stringify(hd));
     if (!hd.opaque) note(vp.name, 'PC : boutons menu/aide trop transparents ' + JSON.stringify(hd));

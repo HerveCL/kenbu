@@ -22,7 +22,7 @@ for (const seed of [1, 42, 7, 2026]) test(`paysage (graine ${seed}) : sol à la 
 });
 
 test('paysage de l\'arène : construit pour chaque terrain', () => {
-  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) assert.ok(natureArena(7, t).children.length >= 2);
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) assert.ok(natureArena(8, 6, t).children.length >= 2);
 });
 
 test('grand écran : PC en paysage oui, téléphone non', () => {

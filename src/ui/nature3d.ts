@@ -1,6 +1,6 @@
 /* Kenbu – paysage naturel sur grand écran (PC), demandé par Hervé le 14/12/2026 : le plateau n'est plus un damier de tuiles
    mais un terrain continu (prairie, petites montagnes rocheuses, bosquets de bambous, marais avec roseaux), les cases
-   hexagonales restent dessinées en filigrane. Même chose pour l'arène (grille 7×7 en filigrane sur un sol naturel).
+   hexagonales restent dessinées en filigrane. Même chose pour l'arène (grille 6×8 en filigrane sur un sol naturel).
    Les hauteurs au centre des cases restent celles des règles d'affichage (TOP) : pions, marques et toucher ne changent pas.
    Affichage seulement. */
 import * as THREE from 'three';
@@ -171,11 +171,11 @@ export function natureBoard(v: NatureBoardIn) {
 }
 
 // ---------------------------------------------------------------- arène
-export function natureArena(n: number, terrain: TerrainKey) {
-  const half = n / 2, out = new THREE.Group(); out.name = 'natureArena';
+export function natureArena(ex: number, ez: number, terrain: TerrainKey) {
+  const hx = ex / 2, hz = ez / 2, out = new THREE.Group(); out.name = 'natureArena';
   const wet = terrain === 'riziere', Y = ARENA_TOP;
   const hf = (x: number, z: number) => {
-    const d = Math.max(Math.abs(x), Math.abs(z)) - half; // distance au bord de la grille
+    const d = Math.max(Math.abs(x) - hx, Math.abs(z) - hz); // distance au bord de la grille
     let h = Y + (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.03 * smooth(-0.3, 0.2, d);
     if (wet) h -= 0.05;
     h += smooth(0.5, 6, d) * (vnoise(x * 0.2, z * 0.2, 4) * 1.2 - 0.3);
@@ -187,23 +187,24 @@ export function natureArena(n: number, terrain: TerrainKey) {
   const pos = geo.attributes.position, ca = new Float32Array(pos.count * 3), tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, hf(x, z));
-    const d = Math.max(Math.abs(x), Math.abs(z)) - half;
+    const d = Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
     tmp.copy(base).lerp(terrain === 'colline' ? COL.rock2 : COL.meadow2, vnoise(x, z, 6) * 0.5).lerp(COL.wild, smooth(0, 3, d) * 0.6);
     const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; ca[i * 3] = tmp.r * k; ca[i * 3 + 1] = tmp.g * k; ca[i * 3 + 2] = tmp.b * k;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(ca, 3)); geo.computeVertexNormals();
   const g = new THREE.Mesh(geo, vmat()); g.receiveShadow = true; out.add(g);
-  if (wet) { const w = new THREE.Mesh(new THREE.CircleGeometry(n * 0.82, 40).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshStandardMaterial({ color: 0x7d9a98, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.55 })); w.receiveShadow = true; out.add(w); }
-  // grille 7×7 en filigrane
-  const grid = new Bag();
-  for (let i = 0; i <= n; i++) { const p = -half + i; const lift = wet ? 0.07 : 0.01; drape(grid, { x: p, z: -half }, { x: p, z: half }, 0.03, hf, lift, 0x1c1a14); drape(grid, { x: -half, z: p }, { x: half, z: p }, 0.03, hf, lift, 0x1c1a14); }
+  if (wet) { const w = new THREE.Mesh(new THREE.CircleGeometry(1, 40).scale(ex * 0.82, ez * 0.82, 1).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshStandardMaterial({ color: 0x7d9a98, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.55 })); w.receiveShadow = true; out.add(w); }
+  // grille en filigrane
+  const grid = new Bag(), lift = wet ? 0.07 : 0.01;
+  for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
+  for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
   const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
   gm.renderOrder = 2; out.add(gm);
   // alentours selon le terrain du combat
   const bag = new Bag(), k = new DecorKit(Y), r = (i: number, j = 0) => h2(i, j, 55);
   for (let i = 0; i < 70; i++) {
-    const a = r(i) * 6.28, rr = half + 0.9 + r(i, 1) * 5, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-    if (z > half + 0.3) continue; // le bas de l'écran (côté joueur) reste dégagé
+    const a = r(i) * 6.28, far = 0.9 + r(i, 1) * 5, x = Math.cos(a) * (hx + far), z = Math.sin(a) * (hz + far);
+    if (z > hz + 0.3) continue; // le bas de l'écran (côté joueur) reste dégagé
     const y = hf(x, z);
     if (terrain === 'bambou') {
       const hh = 1.4 + r(i, 2) * 1.2;
@@ -214,7 +215,7 @@ export function natureArena(n: number, terrain: TerrainKey) {
     } else if (terrain === 'riziere') {
       for (let j = 0; j < 4; j++) { const hh = 0.3 + r(i, j + 6) * 0.4; bag.add(new THREE.ConeGeometry(0.03, hh, 3).translate(x + (r(i, j + 10) - 0.5) * 0.4, y + hh / 2, z + (r(i, j + 12) - 0.5) * 0.4), 0x77744a); }
     }
-    if (rr > half + 3 && i % 2 === 0 && terrain !== 'bambou') { k.y0 = y; k.pine(x, z, 0.8 + r(i, 7) * 0.5); }
+    if (far > 3 && i % 2 === 0 && terrain !== 'bambou') { k.y0 = y; k.pine(x, z, 0.8 + r(i, 7) * 0.5); }
   }
   const m = bag.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }), false); if (m) out.add(m);
   if (k.parts.length) out.add(k.mesh());
