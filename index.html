@@ -16,10 +16,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <body>
-<header><h1>Kenbu <span>剣舞</span></h1><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer">?</button><button id="menu" class="ghost" aria-label="Menu" aria-haspopup="true" aria-expanded="false">⋯</button><div class="menu" id="menuList" hidden><button id="settingsAsk">Réglages</button><button id="newGameAsk">Nouvelle partie</button></div></div></header>
+<header><h1><img class="logo" src="./icon-192.png" alt="" width="38" height="38">Kenbu <span>剣舞</span></h1><div id="logTop"></div><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer" title="Comment jouer">?</button><button id="menu" class="ghost" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu"><img class="mlogo" src="./icon-192.png" alt=""><span class="m3">⋯</span></button><div class="menu" id="menuList" hidden><button id="settingsAsk">Réglages</button><button id="newGameAsk">Nouvelle partie</button></div></div></header>
 <main>
   <div class="boardwrap" id="boardwrap"><svg id="board" role="img" aria-label="Plateau de jeu"></svg><canvas id="board3d" aria-label="Plateau de jeu en relief"></canvas><canvas id="arena3d" aria-label="Arène en relief"></canvas>
     <div class="turntag" id="turntag" hidden></div>
+    <button class="overview" id="overview" hidden title="Vue d'ensemble (Espace)">Vue d'ensemble</button>
     <div class="frise" id="frise" hidden></div>
     <div class="actionbar" id="actionbar" hidden></div>
     <div class="legend" id="legend"></div>

@@ -1,15 +1,16 @@
-/* Kenbu – arène de combat tactique 7×7 (sans affichage). */
+/* Kenbu – arène de combat tactique 6×8 (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
 import { rng, stats, zoneOf, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
-export const N = 7;
+/** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
+export const W = 6, H = 8;
 const MAX_ROUNDS = 25;
 export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
 export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 0, nodachi: -1, kanabo: 0, yumi: 0 };
 export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const SLOTS = [[3], [2, 4], [1, 3, 5], [0, 2, 4, 6]];
+const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
 
 export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
@@ -30,15 +31,15 @@ export interface Target { id: number; dmg: number; kill: boolean; melee: boolean
 export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'pass' };
 
 export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N;
+const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
 const ck = (x: number, y: number) => x + ',' + y;
 
 function connected(obs: Set<string>) {
   const seen = new Set<string>(), q: [number, number][] = [];
-  for (let x = 0; x < N; x++) if (!obs.has(ck(x, 0))) { seen.add(ck(x, 0)); q.push([x, 0]); }
+  for (let x = 0; x < W; x++) if (!obs.has(ck(x, 0))) { seen.add(ck(x, 0)); q.push([x, 0]); }
   while (q.length) {
     const [x, y] = q.shift()!;
-    if (y === N - 1) return true;
+    if (y === H - 1) return true;
     ORTHO.forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy, k = ck(nx, ny); if (inside(nx, ny) && !obs.has(k) && !seen.has(k)) { seen.add(k); q.push([nx, ny]); } });
   }
   return false;
@@ -49,14 +50,14 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
   const terrain = c.terrain || 'plaine';
   const defGuarded = c.def.some(u => guarded(u));
   // le clan du joueur commence toujours en bas de l'arène (demande d'Hervé), qu'il attaque ou qu'il défende
-  const defRow = c.def[0]?.owner === 0 ? N - 1 : 0, guardRow = defRow === 0 ? 1 : N - 2;
+  const defRow = c.def[0]?.owner === 0 ? H - 1 : 0, guardRow = defRow === 0 ? 1 : H - 2;
   let obs = new Set<string>();
   for (let tries = 0; tries < 50; tries++) {
     obs = new Set();
     const [lo, hi] = OBST[terrain];
     const n = lo + Math.floor(rand() * (hi - lo + 1));
-    while (obs.size < n) obs.add(ck(Math.floor(rand() * N), 1 + Math.floor(rand() * (N - 2))));
-    if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * N), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
+    while (obs.size < n) obs.add(ck(Math.floor(rand() * W), 1 + Math.floor(rand() * (H - 2))));
+    if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * W), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
     if (connected(obs)) break;
   }
   const mk = (u: Unit, side: 'att' | 'def', i: number, n: number): Fighter => {
@@ -72,7 +73,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode } =
     add('move', Math.max(1, mv) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
     const W = WEAPONS[u.weapon];
     return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : N - 1 - defRow };
+      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B' };

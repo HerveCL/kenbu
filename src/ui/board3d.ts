@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
 import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
-import { outline, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
+/** Inclinaison de la caméra en degrés, partagée par le plateau et l'arène (demande d'Hervé le 14/12/2026). */
+export const CAM_TILT = 50;
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
@@ -17,6 +19,8 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 
 const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
+import { pcLook, isBig, safeNdc } from './decor3d';
+import { natureBoard } from './nature3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
@@ -24,6 +28,10 @@ const ZONE_TINT = [0x8f4536, 0x3e4d62];
 export const TEAM = ['#8F4536', '#3E4D62'];
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
+/** Pions agrandis sur grand écran (PC). */
+export const PC_PAWN = 1.2;
+/** Cases étirées en largeur sur grand écran (PC). */
+export const PC_STRETCH = 1.2;
 
 export function webglOk(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -118,9 +126,23 @@ export class Board3D {
   private wood = woodTex('#a98559', '#5a3d22', 7);
   private dark = woodTex('#3a2a1e', '#120c08', 11);
   private visible = true;
+  /** Sur grand écran, cases un peu étirées en largeur pour occuper l'écran (demande d'Hervé) ; pions toujours ronds. */
+  private sx = 1;
+  private w(q: number, r: number) { const p = toWorld(q, r); return { x: p.x * this.sx, z: p.z }; }
+  private outline(cells: Hex[], m: number) { return outline0(cells, m).map(p => ({ x: p.x * this.sx, z: p.z })); }
+  /** Pour les tests : étirement en largeur du plateau affiché. */
+  stretch() { return this.sx; }
+  /** Pour les tests : inclinaison réelle de la caméra, en degrés. */
+  camTilt() { const d = new THREE.Vector3(); this.camera.getWorldDirection(d); return Math.round(-Math.asin(d.y) * 180 / Math.PI); }
+  private decor: THREE.Group | null = null;
+  /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
+  private fronts = new Map<string, THREE.Mesh>();
+  private floor: THREE.Object3D | null = null;
+  /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
+  private big = false;
   frames = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -143,7 +165,9 @@ export class Board3D {
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
 
+    this.bindView();
     canvas.addEventListener('click', e => {
+      if (this.dragged) { this.dragged = false; return; } // fin d'un glisser : pas un toucher
       const p = this.pick(e.clientX, e.clientY);
       if (p.unitId !== null || p.cell || p.mark) this.onPick(p);
     });
@@ -163,10 +187,11 @@ export class Board3D {
     this.proxies = [];
     this.terrain = v.terrain; this.radius = v.radius; this.shape = v.shape || 'hex'; this.cells = v.cells.slice();
     this.yaw = this.chooseYaw();
+    this.sx = this.wantStretch(v.shape || 'hex');
     const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
     const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
     v.cells.forEach(c => {
-      const { x, z } = toWorld(c.q, c.r), t = v.terrain[key(c.q, c.r)];
+      const { x, z } = this.w(c.q, c.r), t = v.terrain[key(c.q, c.r)];
       const z0 = v.zone(c.q, c.r);
       const col = new THREE.Color(TERRAIN_COL[t]).multiplyScalar(0.93 + hash(c.q, c.r) * 0.14);
       if (z0 >= 0) col.lerp(new THREE.Color(ZONE_TINT[z0]), 0.22); // zones de départ teintées : lisibles d'un coup d'œil
@@ -189,7 +214,7 @@ export class Board3D {
         }
       }
       if (z0 >= 0) { const ring = new THREE.RingGeometry(0.79, 0.9, 6, 1, Math.PI / 2); ring.rotateX(-Math.PI / 2); ring.translate(x, TOP[t] + 0.018, z); lines[z0].push(ring); } // anneau au-dessus du voile doré des cases atteignables
-      const p = new THREE.Mesh(proxyGeo); p.position.set(x, 0, z); p.scale.y = Math.max(TOP[t], WATER_Y); p.updateMatrixWorld(); p.userData = { q: c.q, r: c.r };
+      const p = new THREE.Mesh(proxyGeo); p.position.set(x, 0, z); p.scale.x = this.sx; p.scale.y = Math.max(TOP[t], WATER_Y); p.updateMatrixWorld(); p.userData = { q: c.q, r: c.r };
       this.proxies.push(p);
     });
 
@@ -210,11 +235,11 @@ export class Board3D {
     if (this.shape === 'allonge') {
       // socle qui épouse la forme allongée : enveloppe des cases, élargie
       const slab = (m: number, h: number, y0: number) => {
-        const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline(v.cells, m).map(p => new THREE.Vector2(p.x, -p.z))), { depth: h, bevelEnabled: false });
+        const g = new THREE.ExtrudeGeometry(new THREE.Shape(this.outline(v.cells, m).map(p => new THREE.Vector2(p.x, -p.z))), { depth: h, bevelEnabled: false });
         g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); return g;
       };
       topGeo = slab(1.3, 0.6, -0.6); baseGeo = slab(1.8, 0.32, -0.92);
-      rp = Math.max(...outline(v.cells, 1.8).map(p => Math.hypot(p.x, p.z)));
+      rp = Math.max(...this.outline(v.cells, 1.8).map(p => Math.hypot(p.x, p.z)));
     }
     const top = new THREE.Mesh(topGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.75, color: 0xb89a7c }));
     const base = new THREE.Mesh(baseGeo, new THREE.MeshStandardMaterial({ map: this.dark, roughness: 0.85, color: TH().base3d }));
@@ -222,6 +247,14 @@ export class Board3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
+    this.floor = floor; this.decor = null;
+    const look = pcLook();
+    if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
+      const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
+      const nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx });
+      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
+    }
+    this.applyBig();
 
     // ombres : la caméra de la lumière couvre juste le socle (meilleure netteté)
     const ext = rp + 1.5, sc = this.sun.shadow.camera;
@@ -238,32 +271,81 @@ export class Board3D {
     const R = this.radius, rb = R + 0.6;
     const pts: THREE.Vector3[] = [];
     if (this.shape === 'allonge') {
-      outline(this.cells, 0.95).forEach(p => pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, -0.5, p.z)));
+      this.outline(this.cells, 0.95).forEach(p => pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, -0.5, p.z)));
       // pions du fond (du côté adverse) : leur tête doit rester dans le cadre
-      const far = this.turn(0, -1), dmax = Math.max(...this.cells.map(c => { const w = toWorld(c.q, c.r); return w.x * far.x + w.z * far.z; }));
-      this.cells.forEach(c => { const w = toWorld(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, 1.8, w.z)); });
+      const far = this.turn(0, -1), dmax = Math.max(...this.cells.map(c => { const w = this.w(c.q, c.r); return w.x * far.x + w.z * far.z; }));
+      this.cells.forEach(c => { const w = this.w(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, this.big ? 2.2 : 1.8, w.z)); });
     } else for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
       const cx = SQ3 * rb * Math.cos(a), cz = SQ3 * rb * Math.sin(a), dx = SQ3 * rb * Math.cos(b), dz = SQ3 * rb * Math.sin(b);
       for (let k = 0; k <= 4; k++) { const x = cx + (dx - cx) * k / 4, z = cz + (dz - cz) * k / 4; pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, -0.5, z)); }
     }
     if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
-    const tilt = 50 * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const look = this.big ? pcLook() : null;
+    const safe = safeNdc(this.canvas, 0.97);
+    const tilt = CAM_TILT * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
     const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const v = p.clone().project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }); return { x0, x1, y0, y1 }; };
     for (let it = 0; it < 4; it++) {
       let lo = 4, hi = 120;
-      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.97) lo = d; else hi = d; }
+      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(safe.x0 - b.x0, b.x1 - safe.x1, safe.y0 - b.y0, b.y1 - safe.y1) > 0) lo = d; else hi = d; }
       d = hi; place(d);
-      const b = bbox(), cy = (b.y0 + b.y1) / 2, cx = (b.x0 + b.x1) / 2, half = d * Math.tan(cam.fov * Math.PI / 360);
+      const b = bbox(), cy = (b.y0 + b.y1) / 2 - (safe.y0 + safe.y1) / 2, cx = (b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2, half = d * Math.tan(cam.fov * Math.PI / 360);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
       target.addScaledVector(up, cy * half).addScaledVector(right, cx * half * cam.aspect);
     }
-    place(d);
-    const fog = this.scene.fog as THREE.Fog; fog.near = d * 0.92; fog.far = d * 1.9;
+    this.view = { target: target.clone(), dir: dir.clone(), d, look: !!look };
+    if (!this.big) { this.zoom = 1; this.pan.set(0, 0, 0); }
+    this.applyView();
+  }
+
+  // ---------- zoom (molette) et déplacement (glisser) sur grand écran ; vue d'ensemble par défaut (demande d'Hervé) ----------
+  private view = { target: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), d: 30, look: false };
+  private zoom = 1;
+  private pan = new THREE.Vector3();
+  private applyView() {
+    const cam = this.camera, v = this.view, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
+    cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) + (v.d - d);
+    this.opts.onView?.(this.zoom > 1.01);
     this.request();
+  }
+  private ground(clientX: number, clientY: number) {
+    const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const p = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TOP.plaine), p) ? p : null;
+  }
+  private clampPan() {
+    const xs = this.cells.map(c => this.w(c.q, c.r).x), zs = this.cells.map(c => this.w(c.q, c.r).z), k = 1 - 1 / this.zoom;
+    const hx = (Math.max(...xs) - Math.min(...xs)) / 2 * k + 0.5 * k, hz = (Math.max(...zs) - Math.min(...zs)) / 2 * k + 0.5 * k;
+    this.pan.x = Math.max(-hx, Math.min(hx, this.pan.x)); this.pan.z = Math.max(-hz, Math.min(hz, this.pan.z)); this.pan.y = 0;
+  }
+  /** Zoom vers un point de l'écran (1 = vue d'ensemble, jusqu'à 2,4). */
+  zoomAt(clientX: number, clientY: number, factor: number) {
+    if (!this.big) return;
+    const z1 = Math.max(1, Math.min(2.4, this.zoom * factor)), p = this.ground(clientX, clientY);
+    if (p && z1 > this.zoom) this.pan.add(p.sub(this.view.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
+    this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
+  }
+  /** Retour à la vue d'ensemble de tout le plateau. */
+  overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
+  zoomed() { return this.zoom > 1.01; }
+  private drag: { x: number; y: number; p: THREE.Vector3; moved: boolean } | null = null;
+  private dragged = false;
+  private bindView() {
+    const c = this.canvas;
+    c.addEventListener('wheel', e => { if (!this.big) return; e.preventDefault(); this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    c.addEventListener('pointerdown', e => { if (!this.big || this.zoom <= 1.01) return; const p = this.ground(e.clientX, e.clientY); if (p) this.drag = { x: e.clientX, y: e.clientY, p, moved: false }; });
+    c.addEventListener('pointermove', e => {
+      const d = this.drag; if (!d || !(e.buttons & 1)) { this.drag = null; return; }
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
+      d.moved = true; const p = this.ground(e.clientX, e.clientY); if (!p) return;
+      this.pan.sub(p.sub(d.p)); this.clampPan(); this.applyView();
+      const q = this.ground(e.clientX, e.clientY); if (q) d.p = q;
+    });
+    c.addEventListener('pointerup', () => { this.dragged = !!this.drag?.moved; this.drag = null; });
   }
 
   /** Plateau allongé : écran large (PC, téléphone couché) = vu de côté, armées face à face à gauche et à droite (demande d'Hervé) ;
@@ -278,6 +360,24 @@ export class Board3D {
     const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
     const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
   }
+  private wantStretch(shape: string) {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    return pcLook() && shape === 'allonge' && this.chooseYaw() === 0 && isBig(w, h) ? PC_STRETCH : 1;
+  }
+  /** Décor et pions agrandis seulement sur grand écran vu de côté ; renvoie vrai si ça a changé. */
+  private applyBig() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const big = !!this.decor && this.yaw === 0 && isBig(w, h);
+    if (this.decor) this.decor.visible = big;
+    if (this.floor) this.floor.visible = !big;
+    const nat = big, bg = new THREE.Color(nat ? 0x39403f : TH().bg3d);
+    (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
+    const ch = big !== this.big; this.big = big; return ch;
+  }
+  /** Pour les tests : cases dont les bambous/roseaux de devant sont écartés, et cases qui en ont. */
+  fronts3d() { return { faded: [...this.fronts].filter(([, m]) => (m.material as THREE.Material).opacity < 1).map(([k]) => k), all: [...this.fronts.keys()] }; }
+  /** Pour les tests : grand écran avec décor actif. */
+  bigView() { return this.big; }
   /** Pour les tests : angle de vue (0 = de côté / depuis le bas, -90 = depuis la zone rouge). */
   viewAngle() { return Math.round(this.yaw * 180 / Math.PI); }
 
@@ -288,6 +388,8 @@ export class Board3D {
     if (!this.terrainKey) return;
     const y = this.chooseYaw();
     if (y !== this.yaw) { this.yaw = y; this.placeLights(); if (this.last) this.update(this.last); } // pions refaits (picto du dessus tourné)
+    if (this.last && this.wantStretch(this.shape) !== this.sx) { this.terrainKey = ''; this.update(this.last); } // passage grand écran ↔ petit : cases étirées ou non
+    if (this.applyBig() && this.last) this.update(this.last);
     this.fit();
   }
 
@@ -375,17 +477,19 @@ export class Board3D {
       seen.add(p.id);
       const sig = [p.type, p.owner, p.guard, p.level, this.yaw].join();
       let e = this.pawns.get(p.id);
-      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
+      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
       const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
       if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
-      e.obj.scale.setScalar(off.scale);
+      e.obj.scale.setScalar(off.scale * (this.big ? PC_PAWN : 1));
       const far = e.obj.position.distanceTo(to) > 0.3;
       if (!fast && far) e.tween = { from: e.obj.position.clone(), t0: performance.now(), dur: 380 };
       else { e.obj.position.copy(to); e.tween = undefined; }
       e.to = to; e.cell = { q: p.q, r: p.r };
     });
     [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { this.pawnGroup.remove(this.pawns.get(id)!.obj); this.pawns.delete(id); } });
+    const occ = new Set(v.pawns.map(p => key(p.q, p.r)));
+    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; });
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
@@ -393,18 +497,23 @@ export class Board3D {
     const red = this.got('redm', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }));
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
-      const t = this.terrain[key(m.q, m.r)] || 'plaine', w = toWorld(m.q, m.r), y = markY(t);
+      const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
       if (m.attack) {
-        const ring = new THREE.Mesh(ringGeo(0.7, 0.93), red); ring.position.set(w.x, y, w.z); this.markGroup.add(ring);
+        const ring = new THREE.Mesh(ringGeo(0.7, 0.93), red); ring.position.set(w.x, y, w.z); ring.scale.x = this.sx; this.markGroup.add(ring);
         const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       } else {
-        if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); this.markGroup.add(f); }
+        if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
         const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.scale.setScalar(m.spot ? 0.5 : 0.7); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       }
     });
+    if (this.big && this.fronts.size) v.pawns.forEach(p => { // paysage : vaguelettes autour d'un pion dans le marais
+      if (this.terrain[key(p.q, p.r)] !== 'riziere') return; const w = this.w(p.q, p.r);
+      [0.42, 0.56].forEach((r0, i) => { const m = new THREE.Mesh(this.got('rip' + i, () => new THREE.RingGeometry(r0, r0 + 0.03, 32).rotateX(-Math.PI / 2)), this.got('ripm', () => new THREE.MeshBasicMaterial({ color: 0xe8eee8, transparent: true, opacity: 0.5, depthWrite: false })));
+        m.position.set(w.x, WATER_Y + 0.004, w.z); this.markGroup.add(m); });
+    });
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
-      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = toWorld(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); this.markGroup.add(r); }
+      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; this.markGroup.add(r); }
     }
     this.request();
   }
@@ -445,19 +554,19 @@ export class Board3D {
     return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
   }
   /** Position à l'écran du centre d'une case (sol). */
-  screenOf(q: number, r: number) { const t = this.terrain[key(q, r)] || 'plaine', w = toWorld(q, r); return this.toScreen(new THREE.Vector3(w.x, Math.max(TOP[t], WATER_Y), w.z)); }
+  screenOf(q: number, r: number) { const t = this.terrain[key(q, r)] || 'plaine', w = this.w(q, r); return this.toScreen(new THREE.Vector3(w.x, Math.max(TOP[t], WATER_Y), w.z)); }
   /** Position à l'écran du dessus d'un pion (là où le joueur le touche). */
   screenOfUnit(id: number) { const e = this.pawns.get(id); if (!e) return null; const s = e.obj.scale.x; return this.toScreen(e.to.clone().add(new THREE.Vector3(0, e.h * s * 0.8, 0))); }
   /** Un point visible à toucher pour viser la case (q, r), comme le ferait un joueur si un pion la cache en partie. */
   tapCell(q: number, r: number) {
-    const t = this.terrain[key(q, r)] || 'plaine', w = toWorld(q, r), y = markY(t);
+    const t = this.terrain[key(q, r)] || 'plaine', w = this.w(q, r), y = markY(t);
     const cand = [new THREE.Vector3(w.x, y + 0.3, w.z), new THREE.Vector3(w.x, y, w.z)];
     for (let i = 0; i < 6; i++) { const a = Math.PI / 2 + i * Math.PI / 3; cand.push(new THREE.Vector3(w.x + Math.cos(a) * 0.55, y, w.z - Math.sin(a) * 0.55)); }
     for (const v of cand) {
       const s = this.toScreen(v), p = this.pick(s.x, s.y);
       const pawn = p.unitId !== null ? this.pawns.get(p.unitId) : undefined;
       const hit = p.mark ? p.mark : pawn ? pawn.cell : p.cell;
-      if (hit && hit.q === q && hit.r === r) return s;
+      if (hit && hit.q === q && hit.r === r && this.free(s)) return s;
     }
     return null;
   }
@@ -467,10 +576,12 @@ export class Board3D {
     const sc = e.obj.scale.x;
     for (const [fy, fx] of [[0.8, 0], [0.98, 0], [0.55, 0], [0.3, 0], [0.8, 0.15], [0.8, -0.15], [0.5, 0.2], [0.5, -0.2]]) {
       const s = this.toScreen(e.to.clone().add(new THREE.Vector3(fx * sc, e.h * sc * fy, 0)));
-      if (this.pick(s.x, s.y).unitId === id) return s;
+      if (this.pick(s.x, s.y).unitId === id && this.free(s)) return s;
     }
     return null;
   }
+  /** Pour les tests : le point n'est caché par aucun panneau posé sur le plateau (journal, bandeau, boutons). */
+  private free(s: { x: number; y: number }) { return typeof document === 'undefined' || document.elementFromPoint(s.x, s.y) === this.canvas; }
   /** Pour les tests : cases des pions dessinés. */
   /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {

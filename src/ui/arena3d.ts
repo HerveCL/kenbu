@@ -7,19 +7,25 @@ import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
-import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, ARENA_TOP, ARENA_PAWN } from './hexmath';
-import { hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
+import { pcLook, isBig, safeNdc } from './decor3d';
+import { natureArena } from './nature3d';
+import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
+import type { SqGrid } from './hexmath';
+import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
 
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
   active: boolean; focus: boolean; target?: { dmg: number; kill: boolean };
 }
-export interface ArenaView3D { key: string; n: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[] }
+export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[] }
 export interface ArenaPick { id: number | null; cell: { x: number; y: number } | null }
 
 // couleurs des dalles : celles de l'arène 2D (le marais de l'arène est une eau grise, sans creux)
 const TILE_COL: Record<TerrainKey, number> = { ...TERRAIN_COL, riziere: 0x6d7b7b };
 const HP_COL = ['#c0644f', '#7b93bf'];
+
+/** L'arène est toujours posée en longueur (essai demandé par Hervé le 14/12/2026 : debout, elle coupait les pions du haut sur téléphone). */
+export const ARENA_LONG = true;
 
 export class Arena3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -32,13 +38,16 @@ export class Arena3D {
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number } }>();
   private key = '';
-  private n = 7;
+  private g: SqGrid = { w: 6, h: 8 };
   private raf = 0;
   private dirty = false;
   private visible = true;
   private ray = new THREE.Raycaster();
   private cache = new Map<string, unknown>();
   private last: ArenaView3D | null = null;
+  private extra: THREE.Group | null = null;
+  private floor: THREE.Object3D | null = null;
+  private big = false;
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
@@ -77,8 +86,9 @@ export class Arena3D {
   private build(v: ArenaView3D) {
     this.decor.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     this.decor.clear();
-    const n = this.n = v.n, tiles: THREE.BufferGeometry[] = [];
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    // arène posée en longueur, sur PC comme sur téléphone : ton clan à gauche, l'adversaire à droite (choix d'Hervé, 14/12/2026)
+    const n = this.g = { w: v.w, h: v.h, rot: ARENA_LONG }, { ex, ez } = sqSize(n), tiles: THREE.BufferGeometry[] = [];
+    for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) {
       const w = sqWorld(x, y, n), c = new THREE.Color(TILE_COL[v.terrain]).multiplyScalar(((x + y) % 2 ? 0.9 : 1) * (0.96 + hash(x, y) * 0.08));
       tiles.push(paint(new THREE.BoxGeometry(0.96, ARENA_TOP, 0.96).translate(w.x, ARENA_TOP / 2, w.z), c));
     }
@@ -86,11 +96,18 @@ export class Arena3D {
     const tm = new THREE.Mesh(merge(tiles), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: wet ? 0.3 : 0.92, metalness: wet ? 0.08 : 0, map: this.got('ground', groundTex) }));
     tm.castShadow = tm.receiveShadow = true;
     const dark = this.got('dark', () => woodTex('#3a2a1e', '#120c08', 11));
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(n + 0.7, 0.5, n + 0.7).translate(0, -0.15, 0), new THREE.MeshStandardMaterial({ map: dark, roughness: 0.75, color: 0xb89a7c }));
-    const base = new THREE.Mesh(new THREE.BoxGeometry(n + 1.3, 0.3, n + 1.3).translate(0, -0.3, 0), new THREE.MeshStandardMaterial({ map: dark, roughness: 0.85, color: currentTheme().base3d }));
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(ex + 0.7, 0.5, ez + 0.7).translate(0, -0.15, 0), new THREE.MeshStandardMaterial({ map: dark, roughness: 0.75, color: 0xb89a7c }));
+    const base = new THREE.Mesh(new THREE.BoxGeometry(ex + 1.3, 0.3, ez + 1.3).translate(0, -0.3, 0), new THREE.MeshStandardMaterial({ map: dark, roughness: 0.85, color: currentTheme().base3d }));
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.45, 0), new THREE.MeshStandardMaterial({ color: currentTheme().floor3d, roughness: 1 }));
     frame.receiveShadow = frame.castShadow = base.receiveShadow = floor.receiveShadow = true;
     this.decor.add(tm, frame, base, floor);
+    const look = pcLook();
+    this.extra = null; this.floor = floor;
+    if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
+      const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
+      const d = natureArena(ex, ez, v.terrain); this.extra = d; this.floor = classic; this.decor.add(d);
+    }
+    this.applyBig();
 
     // obstacles : touffes de bambous dans la bambouseraie, rochers ailleurs (comme l'arène 2D)
     const rocks: THREE.BufferGeometry[] = [], cane: THREE.BufferGeometry[] = [];
@@ -116,31 +133,47 @@ export class Arena3D {
 
   /** Vue haute (68°) depuis le bas de l'arène, derrière le clan du joueur ; cadrée pour que toute l'arène et les têtes du fond tiennent. */
   private fit() {
-    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, cam = this.camera, half = this.n / 2;
+    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, cam = this.camera, { ex, ez } = sqSize(this.g), hx = ex / 2, hz = ez / 2;
     cam.aspect = w / h;
-    const tilt = 68 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const tilt = CAM_TILT * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (half - 0.02), 0, sz * (half - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
-    for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * half, PAWN_H.roi + 0.75, -half + 0.5)); // dégâts prévus au-dessus des pions du fond
-    const target = new THREE.Vector3(); let d = 30;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
+    for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * hx, PAWN_H.roi + 0.75, -hz + 0.5)); // dégâts prévus au-dessus des pions du fond
+    const target = new THREE.Vector3(); let d = 30; const safe = safeNdc(this.canvas, isBig(w, h) ? 0.94 : 0.97); // en longueur (PC) : un peu d'air autour de l'arène
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return { x0, x1, y0, y1 }; };
     for (let it = 0; it < 4; it++) {
       let lo = 3, hi = 120;
-      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.99) lo = d; else hi = d; }
+      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(safe.x0 - b.x0, b.x1 - safe.x1, safe.y0 - b.y0, b.y1 - safe.y1) > 0) lo = d; else hi = d; }
       d = hi; place(d);
       const b = bbox(), hh = d * Math.tan(cam.fov * Math.PI / 360);
-      target.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), (b.y0 + b.y1) / 2 * hh)
-        .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), (b.x0 + b.x1) / 2 * hh * cam.aspect);
+      target.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), ((b.y0 + b.y1) / 2 - (safe.y0 + safe.y1) / 2) * hh)
+        .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), ((b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2) * hh * cam.aspect);
     }
     place(d);
     this.request();
   }
 
+  private applyBig() {
+    const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
+    if (this.extra) this.extra.visible = big;
+    if (this.floor) this.floor.visible = !big;
+    const bg = new THREE.Color(big ? 0x39403f : currentTheme().bg3d);
+    (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
+    this.big = big;
+  }
+  /** Pour les tests : grand écran avec décor actif. */
+  bigView() { return this.big; }
+  /** Pour les tests : arène posée en longueur (PC), et où tombe à l'écran une case donnée. */
+  lengthwise() { return !!this.g.rot; }
+  /** Pour les tests : inclinaison réelle de la caméra, en degrés. */
+  camTilt() { const d = new THREE.Vector3(); this.camera.getWorldDirection(d); return Math.round(-Math.asin(d.y) * 180 / Math.PI); }
+  cellScreen(x: number, y: number) { const w = sqWorld(x, y, this.g); return this.toScreen(new THREE.Vector3(w.x, ARENA_TOP, w.z)); }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
+    this.applyBig();
     if (this.key) this.fit();
   }
 
@@ -234,7 +267,7 @@ export class Arena3D {
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : ''].join();
-      const w = sqWorld(f.x, f.y, v.n), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
+      const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone() }; this.figs.set(f.id, e); this.figGroup.add(o); }
@@ -250,7 +283,7 @@ export class Arena3D {
     const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
     const vg = this.got('veilg', () => new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
     v.reach.forEach(c => {
-      const w = sqWorld(c.x, c.y, v.n);
+      const w = sqWorld(c.x, c.y, this.g);
       const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z);
       const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z);
       this.markGroup.add(a, b);
@@ -283,7 +316,7 @@ export class Arena3D {
     this.ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
     const fh = this.ray.intersectObjects(this.figGroup.children, true)[0];
     const th = this.ray.intersectObject(this.proxy, false)[0];
-    return { id: fh ? (fh.object.userData.id as number) : null, cell: th ? sqCell(th.point.x, th.point.z, this.n) : null };
+    return { id: fh ? (fh.object.userData.id as number) : null, cell: th ? sqCell(th.point.x, th.point.z, this.g) : null };
   }
   private toScreen(v: THREE.Vector3) {
     const r = this.canvas.getBoundingClientRect(), p = v.clone().project(this.camera);
@@ -301,7 +334,7 @@ export class Arena3D {
   }
   /** Un point visible de la case à toucher (centre, puis bords si un pion la cache en partie). */
   tapCell(x: number, y: number) {
-    const w = sqWorld(x, y, this.n);
+    const w = sqWorld(x, y, this.g);
     for (const [dx, dz] of [[0, 0], [0, 0.35], [-0.35, 0.3], [0.35, 0.3], [-0.38, 0], [0.38, 0], [0, -0.38]]) {
       const s = this.toScreen(new THREE.Vector3(w.x + dx, ARENA_TOP, w.z + dz)), p = this.pick(s.x, s.y);
       if (p.id === null && p.cell && p.cell.x === x && p.cell.y === y) return s;
@@ -310,8 +343,8 @@ export class Arena3D {
   }
   /** Pour les tests : position, arme et dégâts affichés de chaque pion, et où tombent les cases au bord de l'écran. */
   shown() {
-    const cv = this.canvas.getBoundingClientRect(), n = this.n;
-    const corners = [[0, 0], [n - 1, 0], [0, n - 1], [n - 1, n - 1]].map(([x, y]) => { const w = sqWorld(x, y, n); return this.toScreen(new THREE.Vector3(w.x, ARENA_TOP, w.z)); });
+    const cv = this.canvas.getBoundingClientRect(), n = this.g;
+    const corners = [[0, 0], [n.w - 1, 0], [0, n.h - 1], [n.w - 1, n.h - 1]].map(([x, y]) => { const w = sqWorld(x, y, n); return this.toScreen(new THREE.Vector3(w.x, ARENA_TOP, w.z)); });
     const inside = corners.every(p => p.x > cv.left && p.x < cv.right && p.y > cv.top && p.y < cv.bottom);
     const figs = [...this.figs.entries()].map(([id, e]) => {
       const c = sqCell(e.to.x, e.to.z, n), wpn = e.obj.getObjectByName('wpn'), dmg = e.obj.getObjectByName('dmg'), top = new THREE.Vector3();

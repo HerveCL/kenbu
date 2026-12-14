@@ -15,6 +15,9 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   document.documentElement.dataset.theme = k;
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
+{ // PC (grand écran) : paysage naturel et panneaux posés dessus (choix d'Hervé, 14/12/2026) ; ?pc=classique = ancien affichage
+  document.documentElement.dataset.pc = new URLSearchParams(location.search).get('pc') === 'classique' ? 'off' : 'N';
+}
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
@@ -105,7 +108,7 @@ function ensure3d() {
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost });
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { $('overview').hidden = !z; } });
     a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
@@ -118,7 +121,7 @@ function legendHtml() {
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
   // sur téléphone la légende est repliée derrière un bouton « Terrains » (demande d'Hervé) ; sur PC elle reste ouverte
   $('legend').classList.toggle('open', legendOpen);
-  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
+  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
@@ -138,6 +141,7 @@ function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
   return new Map<string, S.Dest>();
 }
+let viewTurn = -1;
 function drawBoard() {
   ensure3d();
   const use = !!b3d && want3d();
@@ -154,6 +158,7 @@ function drawBoard() {
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
+  if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé)
   b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
 }
 
@@ -240,11 +245,11 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
 
 // ---------- panneau ----------
 function unitCard(u: Unit | null | undefined) {
-  if (!u) return `<div class="card"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
+  if (!u) return `<div class="card ucard"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card ucard"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -270,7 +275,7 @@ function renameEntry(i: number, raw: string) {
 
 // options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
 let optsOpen = false;
-document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opts') optsOpen = (e.target as HTMLDetailsElement).open; }, true);
+document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'opts') optsOpen = t.open; if (t.id === 'logBox') logOpen = t.open; }, true);
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="an">+ ${rankIcon(t, 12)}${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></button>`).join('');
@@ -308,8 +313,16 @@ function playPanel() {
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
     ${g.winner === null || u ? unitCard(u) : ''}
-    <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+    ${pcWide() ? '' : `<div class="card"><h3>Journal</h3>${logList()}</div>`}`;
 }
+const logList = () => `<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>`;
+/** PC : la dernière action du journal, en haut entre « Vue d'ensemble » et les boutons aide/menu ; un clic ouvre le journal complet (idée d'Hervé, 14/12/2026). */
+function logTopHtml() {
+  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Ouvrir le journal complet" aria-label="Journal : dernière action"><span class="last">${esc(log[log.length - 1] || '')}</span></summary>${logList()}</details>`;
+}
+/** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
+let logOpen = false;
+function pcWide() { return document.documentElement.dataset.pc === 'N' && matchMedia('(min-width:1100px) and (min-height:620px)').matches; }
 
 // ---------- barre d'action (toujours sous le pouce sur téléphone, sous le plateau sur PC) ----------
 function combatNote() {
@@ -324,6 +337,16 @@ function turnTag() {
   el.hidden = !show; el.textContent = show ? turnTagText(turnNo(), g.calm) : '';
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
 }
+/** Pion sélectionné en une ligne, pour le bandeau du bas sur PC (maquette paysage) ; masqué ailleurs par le style. */
+function selChip() {
+  const u = sel ? g.units.find(x => x.id === sel) : null;
+  if (!u) return `<span class="selchip empty">Clique sur un pion pour voir où il peut aller, ou sur un pion adverse pour l'examiner.</span>`;
+  const known = u.owner === 0 || u.revealed, t = g.terrain[S.key(u.q, u.r)];
+  const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, t);
+  const chip = (k: Parameters<typeof statPicto>[0], v: string | number, lab: string) => `<span class="sst">${statPicto(k, 13)}<b>${v}</b><small>${lab}</small></span>`;
+  return `<span class="selchip">${portraitHtml(u, 52)}<span class="sc1"><b>${esc(u.name || S.TYPES[u.type].name)}</b>${rankIcon(u.type)}<span>${S.TYPES[u.type].long}</span><span class="muted">· ${esc(known ? S.WEAPONS[u.weapon].name : 'Arme inconnue')} · niv. ${S.level(u.xp)} (${u.xp} XP) · ${S.TERRAINS[t].name}${S.guarded(u) ? ' · ' + shieldIcon() + ' +1 DÉF (zone)' : ''}</span></span>`
+    + `<span class="sc2">${chip('hp', st.hp, 'PV')}${chip('att', st.att, 'ATT')}${chip('def', st.def, 'DÉF')}${chip('dmg', known ? st.dmg : '?', 'DÉG')}${chip('init', known ? st.init : '?', 'INI')}</span></span>`;
+}
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
@@ -333,12 +356,15 @@ function actionBar() {
   const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
   // aides qui étaient dans la carte « À toi de jouer » : combat prévu, plus aucun déplacement possible
   const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
-  const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
+  // points de déplacement : sandales (le picto « Mvt » de l'arène, choix d'Hervé le 14/12/2026), pleines = restantes
+  const dots = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 24)}</i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
-  bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
+  // PC : les sandales sont dans le bouton principal, au-dessus du texte (maquette S1 choisie par Hervé le 14/12/2026)
+  const steps = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`, inBtn = pcWide();
+  bar.innerHTML = selChip() + (inBtn ? '' : steps)
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
-    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
+    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}${inBtn ? ' withsteps' : ''}" ${can ? '' : 'disabled'}>${inBtn ? steps + `<span class="lbl">${label}</span>` : label}</button>`;
 }
 /** Barre d'action de l'arène : annuler le déplacement, finir l'action (ou ne pas attaquer), résolution auto ; « Continuer » à la fin. */
 function arenaBar(bar: HTMLElement) {
@@ -384,7 +410,9 @@ document.addEventListener('keydown', e => {
   if (t && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) || !$('modal').hidden || arena) return;
   if (e.key === 'Enter') { const b = document.getElementById('endTurn') as HTMLButtonElement | null; if (b && !b.disabled) { e.preventDefault(); finishTurn(); } }
   else if (e.key === 'Backspace') { e.preventDefault(); undoStep(); }
+  else if (e.key === ' ' && b3d) { e.preventDefault(); b3d.overview(); }
 });
+$('overview').addEventListener('click', () => b3d?.overview());
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
 {
   const menu = $('menuList'), btn = $('menu');
@@ -408,6 +436,7 @@ document.addEventListener('keydown', e => {
 
 function render() {
   actionBar(); turnTag();
+  $('logTop').innerHTML = !arena && g && g.phase === 'play' && pcWide() ? logTopHtml() : '';
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
   if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
@@ -524,8 +553,8 @@ function endArena() {
 // ---------- arène : affichage ----------
 const CS = 50;
 function drawArena() {
-  const view = arena!, A = view.A, svg = $('board'), N = Arena.N;
-  svg.setAttribute('viewBox', `-4 -4 ${N * CS + 8} ${N * CS + 8}`);
+  const view = arena!, A = view.A, svg = $('board'), AW = Arena.W, AH = Arena.H;
+  svg.setAttribute('viewBox', `-4 -4 ${AW * CS + 8} ${AH * CS + 8}`);
   $('legend').hidden = true;
   const f = A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
@@ -536,13 +565,13 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, n: N, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
   }
   let h = PATTERNS;
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
     const k = x + ',' + y, ob = A.obs.has(k);
     h += `<rect class="acell" data-x="${x}" data-y="${y}" x="${x * CS}" y="${y * CS}" width="${CS - 2}" height="${CS - 2}" rx="3" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
     h += `<rect x="${x * CS + 2}" y="${y * CS + 2}" width="${CS - 6}" height="${CS - 6}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;

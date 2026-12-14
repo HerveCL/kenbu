@@ -16,9 +16,9 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 #board3d{display:block;width:100%;aspect-ratio:1.28/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .boardwrap.v3d #board,.boardwrap:not(.v3d) #board3d{display:none}
 /* arène en relief (vue haute) : remplace l'arène 2D quand la 3D est disponible */
-#arena3d{display:none;width:100%;aspect-ratio:1.13/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+#arena3d{display:none;width:100%;aspect-ratio:1.35/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .boardwrap.a3d #arena3d{display:block}.boardwrap.a3d #board{display:none}
-@media(max-width:600px){#arena3d{aspect-ratio:1/1;border-radius:4px}}
+@media(max-width:600px){#arena3d{aspect-ratio:1.2/1;border-radius:4px}}
 #board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
 .zone0{stroke:var(--bengara);stroke-width:2.6}.zone1{stroke:var(--aigo);stroke-width:2.6}
@@ -231,3 +231,151 @@ button .rank{color:inherit;margin-right:3px;vertical-align:-2px}
 .legend .lgtog{display:none}
 @media(max-width:600px){.legend .lgtog{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;font-size:13px;border-radius:17px;background:#ffffff0f;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff26}
   .legend:not(.open) > :not(.lgtog){display:none}}
+/* Grand écran (PC) : plateau et arène en plein écran, panneaux et bandeau posés sur le paysage (choix d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] header{max-width:none;padding:6px 22px 0}
+html[data-pc=N] header h1{font-size:30px}
+html[data-pc=N] main{max-width:none;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:6px 22px 14px}
+html[data-pc=N] .boardwrap{display:flex;flex-direction:column;height:calc(100vh - 66px)}
+html[data-pc=N] #board3d,html[data-pc=N] #arena3d,html[data-pc=N] #board{flex:1 1 0;height:auto;min-height:0;aspect-ratio:auto;max-height:none}
+html[data-pc=N] .panel{max-height:calc(100vh - 66px);overflow:auto}
+html[data-pc=N] body{overflow:hidden}
+html[data-pc=N] header{position:fixed;top:0;left:0;right:0;z-index:5;pointer-events:none;padding:10px 22px}
+html[data-pc=N] header>*{pointer-events:auto}
+html[data-pc=N] header h1{text-shadow:0 2px 10px #000c}
+html[data-pc=N] main{display:block;padding:0}
+html[data-pc=N] .boardwrap{position:fixed;inset:0;height:auto;border:0;border-radius:0;padding:0;background:none;box-shadow:none}
+html[data-pc=N] #board3d,html[data-pc=N] #arena3d{border-radius:0}
+html[data-pc=N] .panel{position:fixed;top:66px;right:18px;width:380px;max-height:calc(100vh - 84px);z-index:4;filter:drop-shadow(0 10px 24px #000a)}
+html[data-pc=N] .actionbar{position:fixed;left:22px;right:416px;bottom:16px;z-index:4;margin:0;max-width:820px;margin-inline:auto;padding:8px 10px;border-radius:10px;background:#1d2023d9;box-shadow:0 8px 24px #0009;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html[data-pc=N] .legend{position:fixed;left:22px;bottom:92px;z-index:4;margin:0;max-width:calc(100vw - 440px);padding:6px 8px;border-radius:10px;background:#1d2023cc}
+html[data-pc=N] .frise{position:fixed;left:22px;top:64px;z-index:4;margin:0}
+html[data-pc=N] .turntag{position:fixed;top:66px;left:22px}
+}
+/* bouton « Vue d'ensemble » : visible seulement quand on a zoomé sur le plateau (PC) */
+.overview[hidden]{display:none}.overview{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;min-height:36px;font-size:14px;border-radius:18px;background:#1d2023e0;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff40,0 6px 16px #0008}
+html[data-pc=N] .overview{position:fixed;top:14px}
+/* paysage naturel (N) : panneaux posés sur le paysage, un peu transparents, pour ne former qu'un seul écran */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .panel{filter:drop-shadow(0 10px 24px #0009)}
+html[data-pc=N] .panel>.card{opacity:.95}
+html[data-pc=N] header h1{color:#f1e9d6}
+}
+/* PC paysage : un seul bandeau en bas = pion sélectionné, points, boutons, terrains (demande d'Hervé) */
+.selchip{display:none}
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .panel .ucard{display:none}
+html[data-pc=N] .actionbar{left:16px;right:16px;bottom:12px;max-width:none;margin:0;padding:8px 10px 8px 10px;padding-right:560px;gap:12px}
+html[data-pc=N] .actionbar #endTurn{flex:0 0 210px;min-height:48px;font-size:16px}
+html[data-pc=N] .selchip{display:grid;grid-template-columns:52px minmax(0,1fr);justify-content:start;column-gap:12px;row-gap:3px;align-items:center;flex:1 1 auto;min-width:0;color:var(--light);font-size:14px;line-height:1.25}
+html[data-pc=N] .selchip .portrait{grid-row:1/3}
+html[data-pc=N] .selchip>span{min-width:0}
+html[data-pc=N] .selchip .sc1{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .selchip .sc1 b{font:700 17px "Shippori Mincho",serif}
+html[data-pc=N] .selchip .muted{color:var(--lmute);overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .selchip .sc2{display:flex;gap:6px;flex-wrap:nowrap}
+html[data-pc=N] .selchip .sst{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1f}
+html[data-pc=N] .selchip .sst b{font-size:15px}html[data-pc=N] .selchip .sst small{font-size:11px;letter-spacing:.02em;color:var(--lmute)}
+html[data-pc=N] .selchip.empty{display:block;color:var(--lmute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .legend{left:auto;right:28px;bottom:22px;max-width:540px;background:none;padding:0;gap:6px;flex-wrap:nowrap;z-index:5}
+html[data-pc=N] .legend .lg{min-height:30px;padding:0 9px;font-size:12px}
+html[data-pc=N] .legend>span{display:none}
+}
+@media(min-width:1100px) and (min-height:620px) and (max-width:1560px){
+html[data-pc=N] .actionbar{padding-right:210px}
+html[data-pc=N] .legend{max-width:190px}
+html[data-pc=N] .legend .lg{font-size:0;gap:0;padding:0 8px}html[data-pc=N] .legend .lg .tpic{font-size:13px}
+}
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .legend .tinfo{position:absolute;right:0;bottom:46px;width:380px;margin:0;padding:10px 12px;border-radius:10px;background:#1d2023f2;color:var(--light);font-size:13px;box-shadow:0 8px 24px #0009}
+}
+/* PC : journal replié par défaut (demande d'Hervé), il s'ouvre d'un clic */
+.logcard summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}.logcard summary::-webkit-details-marker{display:none}
+.logcard summary::after{content:"▾";margin-left:auto;color:var(--mute)}.logcard[open] summary::after{content:"▴"}
+.logcard summary .muted{font-size:13px}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .panel{width:330px}html[data-pc=N] .logcard{padding:10px 14px}html[data-pc=N] .logcard[open] #log{max-height:50vh;overflow:auto;margin-top:8px}}
+/* PC : points de mouvement en colonne juste à gauche du bouton principal ; titre réduit au symbole 剣舞 ; boutons aide/menu bien visibles (demande d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .actionbar .selchip{order:0}html[data-pc=N] .actionbar #undo,html[data-pc=N] .actionbar #undoAll{order:1}
+html[data-pc=N] .actionbar .dots{order:2;flex-direction:column;gap:5px}html[data-pc=N] .actionbar .dots i{width:13px;height:13px}
+html[data-pc=N] .actionbar #endTurn{order:3}
+html[data-pc=N] header h1{font-size:0;line-height:1}
+html[data-pc=N] header h1 span{display:inline-block;font-size:30px;line-height:1;padding:6px 9px 8px;border-radius:8px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
+html[data-pc=N] .hbtns{gap:10px}
+html[data-pc=N] .hbtns>button.ghost{width:48px;min-height:48px;font-size:22px;background:#1d2023e6;color:#f1e9d6;box-shadow:0 6px 18px #0008,inset 0 0 0 1.5px #f1e9d6aa}
+html[data-pc=N] .hbtns>button.ghost:hover{background:#2c3135;box-shadow:0 6px 18px #0008,inset 0 0 0 1.5px #fff}
+}
+/* PC : dans l'arène, bandeau compact et centré, bouton principal de taille modeste comme sur le plateau (demande d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .actionbar:has(#aPass),html[data-pc=N] .actionbar:has(#aNext){left:50%;right:auto;transform:translateX(-50%);width:max-content;padding-right:10px;justify-content:center}
+html[data-pc=N] .actionbar #aPass,html[data-pc=N] .actionbar #aNext{flex:0 0 240px;min-height:48px;font-size:16px}
+}
+/* points de déplacement = sandales (choix d'Hervé, 14/12/2026) : couleur du clan quand il reste le point, pâles une fois utilisés */
+.actionbar .dots i.step{width:auto;height:auto;border:0;border-radius:0;background:none;display:flex;color:#e3d9c0;opacity:.32}
+.actionbar .dots i.step.on{color:#e0705a;opacity:1}
+@media(max-width:380px){.actionbar .dots i.step svg{width:19px;height:19px}}
+.actionbar .dots:has(i.step){gap:1px}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .actionbar .dots i.step{width:auto;height:auto}html[data-pc=N] .actionbar .dots{gap:0}html[data-pc=N] .actionbar .dots i.step svg{width:22px;height:22px}}
+/* PC : bandeau du bas de hauteur fixe, chips des terrains centrés en hauteur dedans (remarque d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .actionbar:not(:has(#aPass)):not(:has(#aNext)){height:72px;min-height:72px;box-sizing:border-box;align-items:center}
+html[data-pc=N] .legend{bottom:calc(12px + 36px);transform:translateY(50%);align-items:center}
+}
+/* symbole de l'application (kabuto) + « Kenbu » en haut à gauche sur PC (maquette L3 choisie par Hervé, 14/12/2026) */
+header h1 .logo{display:none}
+#logTop:empty{display:none}
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] header h1{display:inline-flex;align-items:center;gap:10px;font:800 26px "Shippori Mincho",serif;line-height:1;color:#f1e9d6;padding:4px 14px 4px 4px;border-radius:10px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
+html[data-pc=N] header h1 span{display:none}
+html[data-pc=N] header h1 .logo{display:block;width:38px;height:38px;border-radius:8px}
+html[data-pc=N] .turntag{top:70px}
+/* journal : dernière action en haut, entre le bouton « Vue d'ensemble » (au centre) et les boutons aide/menu */
+html[data-pc=N] #logTop{position:fixed;top:14px;right:140px;width:min(560px,calc(50vw - 240px));z-index:6}
+html[data-pc=N] .logtop{color:#f1e9d6;font-size:14px}
+html[data-pc=N] .logtop summary{display:flex;align-items:center;gap:10px;min-height:48px;box-sizing:border-box;padding:6px 14px;border-radius:10px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;cursor:pointer;list-style:none}
+html[data-pc=N] .logtop summary::-webkit-details-marker{display:none}
+html[data-pc=N] .logtop summary::after{content:"▾";margin-left:auto;opacity:.6}html[data-pc=N] .logtop[open] summary::after{content:"▴"}
+html[data-pc=N] .logtop summary b{font:700 16px "Shippori Mincho",serif;white-space:nowrap}
+html[data-pc=N] .logtop .last{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lmute)}
+html[data-pc=N] .logtop #log{margin:6px 0 0;padding:10px 14px 10px 34px;max-height:50vh;overflow:auto;border-radius:10px;background:#1d2023f2;box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffffff26;line-height:1.4}
+/* sandales dans le bouton principal, au-dessus du texte (maquette S1) */
+html[data-pc=N] .actionbar #endTurn.withsteps{gap:2px;padding:4px 10px}
+html[data-pc=N] .actionbar #endTurn .dots{order:0;flex-direction:row;gap:2px}
+html[data-pc=N] .actionbar #endTurn .dots i.step svg{width:19px;height:19px}
+html[data-pc=N] .actionbar #endTurn .lbl{display:flex;flex-direction:column;align-items:center}
+}
+/* L2 (Hervé s'est ravisé le 14/12/2026) : le kabuto seul, sans « Kenbu » */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] header h1{font-size:0;padding:0;background:none;box-shadow:none;gap:0}
+html[data-pc=N] header h1 .logo{width:48px;height:48px;border-radius:10px;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26}
+}
+/* la dernière action seule, sans le mot « Journal » (demande d'Hervé, 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .logtop .last{color:#f1e9d6}}
+/* journal aligné ; kabuto = bouton menu à côté de « ? » en haut à gauche ; journal à droite (demandes d'Hervé le 14/12/2026) */
+#menu .mlogo{display:none}
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] #logTop{top:10px}
+html[data-pc=N] .logtop summary{height:48px;min-height:48px;margin-top:0}
+html[data-pc=N] header h1{display:none}
+html[data-pc=N] header{justify-content:flex-start}
+html[data-pc=N] #menu{order:-1;padding:0;overflow:hidden}
+html[data-pc=N] #menu .m3{display:none}
+html[data-pc=N] #menu .mlogo{display:block;width:100%;height:100%;object-fit:cover}
+html[data-pc=N] .hbtns>button.ghost{width:48px;height:48px;border-radius:10px;transition:transform .12s,box-shadow .12s,background .12s}
+html[data-pc=N] .hbtns>button.ghost:hover{transform:translateY(-2px);box-shadow:0 8px 20px #000a,inset 0 0 0 2px #f5b82e}
+html[data-pc=N] #menu:hover .mlogo{filter:brightness(1.15)}
+html[data-pc=N] .menu{left:0;right:auto}
+html[data-pc=N] #logTop{right:22px;width:min(560px,calc(50vw - 150px))}
+}
+/* chips des caractéristiques du pion sur fond washi clair (les terrains, cliquables, restent sombres), boutons en crème comme le prénom (maquette A, choix d'Hervé le 14/12/2026) */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .selchip .sst{background:#efe6d2;color:#2a2622;box-shadow:inset 0 0 0 1px #00000026}
+html[data-pc=N] .selchip .sst small{color:#5d554a}
+html[data-pc=N] .actionbar #undo,html[data-pc=N] .actionbar #undoAll{color:#e3d9c0}
+}
+/* bouton principal en bengara tant qu'il reste des points (accord d'Hervé le 14/12/2026) ; il passe toujours au doré quand le tour peut finir */
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .actionbar #endTurn:disabled{background:linear-gradient(#8f4536,#74362a);color:#f1e4cf;box-shadow:inset 0 1px #ffffff26,0 2px 0 #4a2119;cursor:default}
+html[data-pc=N] .actionbar #endTurn:disabled .step,html[data-pc=N] .actionbar #endTurn:disabled .step svg.sico{color:#f1e4cf}
+html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
+}
