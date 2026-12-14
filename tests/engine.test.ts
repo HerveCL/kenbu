@@ -102,7 +102,7 @@ test('combat déterministe, ordre par initiative', () => {
   const r2 = S.simulate([mk(1, 0, 'cavalier', 'katana')], [mk(2, 1, 'cavalier', 'katana')], 'plaine');
   assert.deepStrictEqual(r1.log, r2.log);
   // à initiative égale, le défenseur frappe en premier à chaque round : il gagne le duel miroir, et les camps alternent
-  assert.match(r1.log[0], /^Le cavalier ennemi/); // le défenseur (IA) frappe d'abord
+  assert.match(r1.log[0], /^Le kiba-musha ennemi/); // le défenseur (IA) frappe d'abord
   assert.strictEqual(r1.attWin, false);
   const sides = r1.log.map(l => l.startsWith('Ton ') ? 'A' : 'D').join('');
   assert.ok(!sides.includes('DD'), sides);
@@ -184,7 +184,7 @@ test('IA : joue une partie complète contre elle-même sans erreur', () => {
 test('le plus rapide frappe en premier : sabre court (+2 Init) devance le katana', () => {
   const mk = (id, owner, w) => ({ id, owner, type: 'soldat', weapon: w, q: 0, r: 0, xp: 0, leftZone: true });
   const r = S.simulate([mk(1, 0, 'wakizashi')], [mk(2, 1, 'katana')], 'plaine');
-  assert.match(r.log[0], /^Ton soldat/); // l'attaquant (joueur) frappe d'abord
+  assert.match(r.log[0], /^Ton ashigaru/); // l'attaquant (joueur) frappe d'abord
 });
 
 test('journal lisible : le nodachi touche deux cibles en une seule ligne, les tirs sont signalés', () => {
@@ -212,4 +212,12 @@ test('plateau de 4 cases de côté : 37 cases, zones de 9, 19 neutres, partie IA
   assert.notStrictEqual(g.winner, null);
   S.newGame({ seed: 1 });
   assert.strictEqual(S.CELLS.length, 61, 'retour à 5 cases de côté');
+});
+
+test('bilan de fin de partie : les pions tombés gardent leur camp, leur type et le nom du chef', () => {
+  const g = game();
+  const u = S.addUnit(g, 0, 'soldat', 'katana', 0, 4, { name: 'Ren' });
+  S.applyCombat(g, { q: u.q, r: u.r, terrain: 'plaine', att: [u], def: [] }, { attWin: false, deadIds: [u.id], kills: {}, log: [] });
+  assert.deepStrictEqual(g.fallen, [{ owner: 0, type: 'soldat', name: 'Ren' }]);
+  assert.strictEqual(g.units.length, 0);
 });

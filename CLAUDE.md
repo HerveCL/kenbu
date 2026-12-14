@@ -6,7 +6,7 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 ## Structure
 - `src/engine/board.ts` : règles du plateau hexagonal + IA du plateau (aucun affichage).
 - `src/engine/arena.ts` : arène tactique 7×7 + IA de l'arène (aucun affichage).
-- `src/ui/` et `src/main.ts` : interface sans framework. `src/ui/board3d.ts` : plateau en relief (Three.js, chargé à part, rendu seulement quand quelque chose change) ; `hexmath.ts` et `pick.ts` : géométrie et toucher, testés sans navigateur. Arène et plan 2D de secours en SVG.
+- `src/ui/` et `src/main.ts` : interface sans framework. `src/ui/board3d.ts` : plateau en relief (Three.js, chargé à part, rendu seulement quand quelque chose change) ; `src/ui/arena3d.ts` : arène en relief (vue haute, mêmes pions que le plateau, chargée avec le plateau 3D). `hexmath.ts` et `pick.ts` : géométrie et toucher, testés sans navigateur. Plan 2D et arène 2D de secours en SVG.
 - `tests/` : tests Vitest des règles et du toucher. `e2e/play.mjs` : parties complètes jouées dans Chrome (Playwright), en relief 3D (clics à l'écran, WebGL logiciel) et en plan 2D.
 - Les règles et l'affichage restent séparés : les versions suivantes (plateau 3D, figurines) ne changent que l'affichage.
 
@@ -26,14 +26,17 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 
 ## Décisions de jeu (ne pas changer sans l'accord d'Hervé)
-- Clan de 6 points : roi 3, cavalier 2, soldat 1. 3 points de mouvement obligatoires par tour.
+- Chaque pion est une troupe menée par un chef (choix d'Hervé le 13/12/2026) : nom court en partie « Daimyō / Kiba-musha / Ashigaru », nom long dans l'aide et la fiche « Seigneur daimyō / Cavalier kiba-musha / Fantassin ashigaru » (`TYPES` dans `board.ts` ; clés internes roi/cavalier/soldat inchangées). Prévoir des traductions plus tard : garder les textes rassemblés. Rang montré par des chevrons militaires (choix d'Hervé le 14/12/2026, `rankIcon` dans `pictos.ts`) : 3 daimyō, 2 kiba-musha, 1 ashigaru, à côté du type partout où il est écrit, pour les joueurs qui ne lisent pas le japonais.
+- Clan de 6 points : daimyō 3, kiba-musha 2, ashigaru 1. 3 points de mouvement obligatoires par tour.
 - Plateau allongé de 44 cases (rangées 5-6-7-8-7-6-5, 4 faces de 4 cases et 2 faces de 5), posé en longueur : zones de départ de 8 cases, rouge à gauche, bleue à droite (tranché par Hervé le 12/12/2026, remplace l'hexagone de 5 cases de côté). Bonus de défense perdu définitivement en sortant de sa zone. En 3D : sur écran large (PC), vue de côté, armées face à face à gauche et à droite (demande d'Hervé) ; sur téléphone en hauteur, caméra derrière la zone du joueur.
 - Renforts (tranché par Hervé le 12/12/2026) : quand un combat éclate, les pions collés à la case, des deux camps, s'y joignent ; 3 par camp au plus, les plus forts d'abord ; un seul combat par tour ; gratuit ; le renfort reste sur sa case. Les anciennes sauvegardes (hexagone, sans renforts) se reprennent telles quelles.
 - Marais : traversée 1 point, 2 pour le cavalier (tranché par Hervé le 13/12/2026). Textes des terrains : ligne « Plateau » + ligne « Combat » (`src/ui/terrainText.ts`).
+- Expérience (confirmée par Hervé le 13/12/2026) : +1 XP par combat survécu, +1 par ennemi achevé ; niveaux à 2, 5 et 9 XP donnant +2 PV, puis +1 Attaque, puis +1 Défense.
 - Ordre de frappe : Initiative (type + arme), défenseur d'abord à égalité.
 - Armes cachées tant qu'on n'a pas combattu le pion ; l'IA ne triche pas.
 - Kanabō : règle B (recul 1 case, 1 PV si bloqué), tranchée par Hervé ; plus de réglage dans le jeu.
 
 ## Direction artistique
 Ambiance « pierre » (choix d'Hervé le 13/12/2026, `src/ui/theme.ts`) : fond et cadres gris ardoise, le bois du plateau reste le seul brun ; palette minérale, accents vifs réservés à l'information. Titre « Kenbu 剣舞 » avec le kanji en rouge #c3362b ; sous-titre « La Guerre des clans » (onglet, application installée, stores).
+Arène en relief, vue haute (maquette A choisie par Hervé le 14/12/2026) : caméra presque au-dessus, derrière le clan du joueur, pour que les 49 cases restent faciles à toucher et qu'aucun pion n'en cache un autre ; rochers ou touffes de bambous pour les obstacles. Barre de PV posée à plat sur le bord bas de la case, devant le pion, pour ne pas cacher son picto (demande d'Hervé le 14/12/2026).
 Bengara #8F4536 pour le joueur, aigo #3E4D62 pour l'adversaire. Barres et sceaux droits (pas d'inclinaison).

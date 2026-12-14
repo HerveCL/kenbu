@@ -78,15 +78,15 @@ test('ancienne sauvegarde sans noms : chaque pion en reçoit un, rien d\'autre n
   assert.strictEqual(JSON.stringify(old.units.map(u => [u.id, u.q, u.r, u.type, u.weapon])), before);
 });
 
-test('déroulé de l\'arène et du combat rapide : les pions sont nommés (« ton cavalier Kenji », « le roi ennemi Ren »)', () => {
+test('déroulé de l\'arène et du combat rapide : les pions sont nommés (« ton kiba-musha Kenji », « le daimyō ennemi Ren »)', () => {
   const U = (id: number, owner: S.Player, type: S.UnitType, name: string) => ({ id, owner, type, weapon: 'katana', name, q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
   const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [U(1, 0, 'cavalier', 'Kenji')], def: [U(2, 1, 'roi', 'Ren')] }, { seed: 4 });
   A.autoResolve(st);
   const hits = st.log.filter(l => / frappe /.test(l));
   assert.ok(hits.length > 0);
-  hits.forEach(l => assert.match(l, /^(Ton cavalier Kenji frappe le roi ennemi Ren|Le roi ennemi Ren frappe ton cavalier Kenji)/, l));
+  hits.forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le daimyō ennemi Ren|Le daimyō ennemi Ren frappe ton kiba-musha Kenji)/, l));
   const sim = S.simulate([U(1, 0, 'cavalier', 'Kenji')], [U(2, 1, 'roi', 'Ren')], 'plaine');
-  sim.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton cavalier Kenji frappe le roi ennemi Ren|Le roi ennemi Ren frappe ton cavalier Kenji)/, l));
+  sim.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le daimyō ennemi Ren|Le daimyō ennemi Ren frappe ton kiba-musha Kenji)/, l));
 });
 
 test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réserve>', async () => {
@@ -105,4 +105,11 @@ test('réserve complète : un dessin pour chaque portrait des deux clans (22 en 
   const files = readdirSync(new URL('../src/assets/portraits/', import.meta.url));
   for (const clan of ['hishi', 'mitsuboshi']) for (const t of S.TYPE_KEYS) for (let n = 1; n <= N.PORTRAITS[t]; n++)
     assert.ok(files.some(f => f.startsWith(`${clan}-${t}-${n}.`)), `portrait manquant : ${clan}-${t}-${n}`);
+});
+
+test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et la fiche', () => {
+  const S2 = S;
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru']);
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Seigneur daimyō', 'Cavalier kiba-musha', 'Fantassin ashigaru']);
+  S2.TYPE_KEYS.forEach(t => assert.ok(S2.TYPES[t].name.length <= 10, 'nom court pour les boutons du téléphone'));
 });

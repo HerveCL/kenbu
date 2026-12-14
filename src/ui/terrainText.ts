@@ -8,12 +8,12 @@ const COMBAT: Record<TerrainKey, string> = {
   plaine: 'aucun bonus.',
   bambou: 'sabre court +1 Dégât, nodachi −1 Dégât.',
   colline: 'défenseurs +1 Défense.',
-  riziere: 'Mouvement −1 (cavalier −2), cavalier Initiative −2.',
+  riziere: 'Mouvement −1 (kiba-musha −2), kiba-musha Initiative −2.',
 };
 
 export function terrainPlateau(t: TerrainKey): string {
   const T = TERRAINS[t];
-  return `traversée ${pts(T.cost)}` + (T.costCav && T.costCav !== T.cost ? ` (cavalier ${T.costCav})` : '') + '.';
+  return `traversée ${pts(T.cost)}` + (T.costCav && T.costCav !== T.cost ? ` (kiba-musha ${T.costCav})` : '') + '.';
 }
 export function terrainCombat(t: TerrainKey): string {
   const [lo, hi] = OBST[t];

@@ -4,7 +4,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon } from './ui/pictos';
+import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -20,9 +20,10 @@ import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
 import type { Board3D, BoardView } from './ui/board3d';
+import type { Arena3D } from './ui/arena3d';
 
 declare global {
-  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null }
+  interface Window { kenbuFast?: boolean; kenbuDebug?: unknown; kenbu3d?: Board3D | null; kenbuArena3d?: Arena3D | null }
 }
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -37,14 +38,14 @@ type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
-let history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
+let logMarks: number[] = [], history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
 // Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
 const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 type ViewMode = '3d' | '2d';
-let viewMode: ViewMode = '3d', b3d: Board3D | null = null, b3dLoading = false, b3dFailed = false;
+let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
 
 // ---------- sauvegarde locale ----------
@@ -100,13 +101,13 @@ function want3d() { return viewMode === '3d' && !b3dFailed; }
 function ensure3d() {
   if (b3d || b3dLoading || !want3d()) return;
   b3dLoading = true;
-  import('./ui/board3d').then(M => {
+  // plateau et arène en relief arrivent ensemble (même bibliothèque) ; si l'un perd la 3D, les deux repassent en 2D
+  Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), {
-      fast: () => !!window.kenbuFast,
-      onLost: () => { b3dFailed = true; b3d = null; window.kenbu3d = null; render(); },
-    });
-    window.kenbu3d = b3d; b3dLoading = false; render();
+    const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost });
+    window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
 const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
@@ -115,7 +116,9 @@ let terrInfo: TerrainKey | null = null;
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
-  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
+  // sur téléphone la légende est repliée derrière un bouton « Terrains » (demande d'Hervé) ; sur PC elle reste ouverte
+  $('legend').classList.toggle('open', legendOpen);
+  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
@@ -123,7 +126,9 @@ $('frise').addEventListener('click', e => {
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
   arenaTerrOpen = !arenaTerrOpen; render();
 });
+let legendOpen = false;
 $('legend').addEventListener('click', e => {
+  if ((e.target as Element).closest('#lgTog')) { legendOpen = !legendOpen; if (!legendOpen) terrInfo = null; $('legend').innerHTML = legendHtml(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
   const t = b.dataset.terr as TerrainKey;
   terrInfo = terrInfo === t ? null : t;
@@ -190,7 +195,8 @@ function drawBoard2D() {
 
 $('board').addEventListener('click', e => {
   if (busy) return;
-  if (arena) { arenaClick(e); return; }
+  if (arena) { const t = e.target as Element, fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
+    arenaPick(fe ? +fe.dataset.id! : null, ce ? { x: +ce.dataset.x!, y: +ce.dataset.y! } : null); return; }
   const tg = e.target as Element;
   const ue = tg.closest<SVGElement>('.unit'), he = tg.closest<SVGElement>('.hex');
   boardPick(ue ? +ue.dataset.id! : null, he ? { q: +he.dataset.q!, r: +he.dataset.r! } : null);
@@ -207,30 +213,28 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
     }
   } else if (a.kind === 'move') {
     const u = g.units.find(x => x.id === a.id)!;
-    history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement
+    logMarks.push(log.length); history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement (et efface sa ligne du journal)
     S.move(g, a.id, a.q, a.r);
-    addLog(`${S.TYPES[u.type].name} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
+    addLog(`${capF(S.unitLabel(u))} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
     if (a.attack || g.movesLeft === 0) sel = null;
     render();
   } else if (a.kind === 'select') { sel = a.id; render(); }
 }
 
 let arenaFocus: number | null = null, focusFor: number | null = null; // pion dont la fiche est mise en avant (touché sur l'arène ou dans les fiches)
-function arenaClick(e: Event) {
-  if (!arena) return;
+/** Toucher l'arène (2D ou relief) : un pion (attaquer une cible, sinon voir sa fiche) ou une case (s'y déplacer). */
+function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
+  if (!arena || busy) return;
   const A = arena.A;
-  const t = e.target as Element;
-  const fe = t.closest<SVGElement>('.afig'), ce = t.closest<SVGElement>('.acell');
   const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
-  if (fe) {
-    const id = +fe.dataset.id!;
+  if (id !== null) {
     if (mine && Arena.targets(A, f!).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; arenaFocus = null; render(); arenaTick(); return; }
     arenaFocus = arenaFocus === id ? null : id; render(); return;
   }
   if (!mine || !f) return;
-  if (!ce) return;
-  const x = +ce.dataset.x!, y = +ce.dataset.y!;
+  if (!cell) return;
+  const { x, y } = cell;
   if (!A.moved && Arena.reach(A, f).has(x + ',' + y)) { arena.prev = { x: f.x, y: f.y }; Arena.doMove(A, x, y); render(); }
 }
 
@@ -240,7 +244,7 @@ function unitCard(u: Unit | null | undefined) {
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${u.name ? S.TYPES[u.type].name + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -269,11 +273,11 @@ let optsOpen = false;
 document.addEventListener('toggle', e => { if ((e.target as Element).id === 'opts') optsOpen = (e.target as HTMLDetailsElement).open; }, true);
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
-  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}>+ ${S.TYPES[t].name} <span class="muted">${S.TYPES[t].cost}</span></button>`).join('');
-  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, 40)}<span class="uname"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><span class="muted">${S.TYPES[c.type].name} · ${S.WEAPONS[c.weapon].name}</span></span>
+  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="an">+ ${rankIcon(t, 12)}${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></button>`).join('');
+  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, 40)}<span class="uname"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><span class="muted">${rankIcon(c.type)}${S.TYPES[c.type].long} · ${S.WEAPONS[c.weapon].name}</span></span>
     <span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <button class="del" data-del="${i}" aria-label="Retirer ce pion">×</button><span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></div>`).join('');
-  return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6</span></div>
+  return resumeCard() + `<div class="card"><div class="status" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
     <div class="btns" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
@@ -291,19 +295,19 @@ function settings() {
 function placePanel() {
   const next = placing && placing[0];
   return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
-    ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : <b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].name.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
+    ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : ${rankIcon(next.type)}<b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].long.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
     <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
 }
 
 function playPanel() {
   const u = sel ? g.units.find(x => x.id === sel) : null;
   // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
-  const end = g.winner === null ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
+  // pendant que la fenêtre de fin est ouverte, pas de carte « Victoire / Défaite » en double derrière
+  const end = g.winner === null || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
     <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
-    ${unitCard(u)}
-    <div class="card"><h3>Réglages</h3>${settings()}</div>
+    ${g.winner === null || u ? unitCard(u) : ''}
     <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
 }
 
@@ -358,7 +362,11 @@ function undoStep(all = false) {
   if (!history.length || g.turn !== 0 || busy) return;
   g = S.clone(all ? history[0] : history[history.length - 1]);
   history = all ? [] : history.slice(0, -1);
-  sel = null; addLog(all ? 'Tour recommencé.' : 'Déplacement annulé.'); render();
+  // le journal ne garde pas les déplacements annulés (demande d'Hervé) : on efface leurs lignes au lieu d'écrire « annulé »
+  const m = all ? logMarks[0] : logMarks[logMarks.length - 1];
+  if (m !== undefined && m <= log.length) log.length = m;
+  logMarks = all ? [] : logMarks.slice(0, -1);
+  sel = null; render();
 }
 {
   const bar = $('actionbar');
@@ -383,6 +391,12 @@ document.addEventListener('keydown', e => {
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
   document.addEventListener('click', e => { if (!menu.hidden && !(e.target as Element).closest('#menuList')) close(); });
+  $('settingsAsk').addEventListener('click', () => {
+    close();
+    $('modalBody').className = 'card';
+    $('modalBody').innerHTML = `<h2>Réglages</h2><div class="settings">${settings()}</div><div class="btns"><button class="primary" id="setDone">Fermer</button></div>`;
+    $('modal').hidden = false;
+  });
   $('newGameAsk').addEventListener('click', () => {
     close();
     if (g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); newGame(); return; }
@@ -396,12 +410,14 @@ function render() {
   actionBar(); turnTag();
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
-  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
+  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
   fr.hidden = true; arenaFocus = null; arenaTerrOpen = false;
+  $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
-function addLog(s: string) { log.push(s); if (log.length > 60) log.shift(); }
+function addLog(s: string) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
+const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
@@ -420,7 +436,8 @@ $('panel').addEventListener('click', e => {
   else if (arena && /^a(Pass|Undo|Auto|Next)$/.test(b.id)) arenaButton(b.id);
   else if (arena && b.dataset.fig) { arenaFocus = arenaFocus === +b.dataset.fig ? null : +b.dataset.fig; render(); }
 });
-$('panel').addEventListener('change', e => {
+// réglages : dans la composition du clan et dans la fenêtre « Réglages » du menu ⋯
+document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
@@ -437,7 +454,7 @@ function startGame() {
   beginTurn();
 }
 function beginTurn() {
-  history = []; sel = null; saveGame(); render();
+  history = []; logMarks = []; sel = null; saveGame(); render();
   if (g.turn === 1 && g.winner === null) aiTurn();
 }
 function aiTurn() {
@@ -449,7 +466,7 @@ function aiTurn() {
       if (i < plan.length) {
         const p = plan[i++], u = g.units.find(x => x.id === p.id)!;
         const d = S.move(g, p.id, p.q, p.r);
-        addLog(`IA : ${S.TYPES[u.type].name} avance de ${d.cost}` + (d.attack ? ' et attaque !' : '.'));
+        addLog(`${capF(S.unitLabel(u))} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
         sel = p.id; render(); setTimeout(step, wait(550));
       } else { busy = false; sel = null; finishTurn(); }
     };
@@ -514,6 +531,16 @@ function drawArena() {
   const mine = !!f && f.owner === 0 && !busy;
   const reach = mine && !A.moved ? Arena.reach(A, f!) : new Map();
   const tg = mine ? Arena.targets(A, f!) : [];
+  const use3d = !!a3d && want3d();
+  $('boardwrap').classList.toggle('a3d', use3d);
+  if (a3d) a3d.setVisible(use3d);
+  if (use3d && a3d) {
+    $('board').innerHTML = '';
+    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, n: N, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+      figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
+    return;
+  }
   let h = PATTERNS;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const k = x + ',' + y, ob = A.obs.has(k);
@@ -579,7 +606,7 @@ function arenaPanel() {
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
     return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
   const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">
-    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}</span></span>
+    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}</span></span>
     <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
     ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div>`;
   // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
@@ -608,6 +635,12 @@ function arenaPanel() {
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------
 function sideList(list: Unit[]) { return list.map(u => `${u.name ? u.name + ', ' + S.TYPES[u.type].name.toLowerCase() : S.TYPES[u.type].name} (${S.WEAPONS[u.weapon].name}${u.owner === 1 ? ', IA' : ''})`).join(' ; '); }
+/** Bilan de fin de partie : tours joués, pions perdus et ennemis vaincus (avec leurs chefs). */
+function bilanHtml() {
+  const f = g.fallen || [], mine = f.filter(x => x.owner === 0), theirs = f.filter(x => x.owner === 1);
+  const who = (l: typeof f) => l.length ? ' : ' + l.map(x => esc(x.name ? x.name + ' (' + S.TYPES[x.type].name.toLowerCase() + ')' : S.TYPES[x.type].name)).join(', ') : '';
+  return `<ul class="bilan"><li><b>${turnNo()}</b> tour${turnNo() > 1 ? 's' : ''} joué${turnNo() > 1 ? 's' : ''}</li><li><b>${theirs.length}</b> ennemi${theirs.length > 1 ? 's' : ''} vaincu${theirs.length > 1 ? 's' : ''}${who(theirs)}</li><li><b>${mine.length}</b> pion${mine.length > 1 ? 's' : ''} perdu${mine.length > 1 ? 's' : ''}${who(mine)}</li></ul>`;
+}
 function showReports(list: CombatReport[], who: Player) {
   let h = list.length ? `<h2>${list.length > 1 ? list.length + ' combats' : 'Combat'}</h2>` : '';
   list.forEach(rp => {
@@ -618,7 +651,7 @@ function showReports(list: CombatReport[], who: Player) {
   });
   if (g.winner !== null) {
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
-    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p></div>
+    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
       <div class="btns"><button class="primary" id="again">Nouvelle partie</button><button id="look">Voir le plateau</button></div>`;
   } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
@@ -647,8 +680,9 @@ const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: 'Compose ton clan', b: () => `<p>Tu as <b>6 points</b> : Roi 3, Cavalier 2, Soldat 1. Choisis ensuite une arme pour chaque pion (page suivante).</p>
-      <p>Chaque pion reçoit un <b>nom</b> et un <b>portrait</b>. Touche son nom pour le changer (3 à 6 lettres).</p>
+  { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `${rankIcon(t)}<b>${S.TYPES[t].long}</b> ${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}`).join(', ')}. Tu as <b>6 points</b>.</p>
+      <p class="muted">Le daimyō est le seigneur et sa garde, le kiba-musha une poignée de samouraïs à cheval, l'ashigaru une bande de fantassins. Choisis ensuite une arme pour chaque troupe (page suivante).</p>
+      <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Touche son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
   { t: 'Les armes', b: weaponsBoard },
   { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>

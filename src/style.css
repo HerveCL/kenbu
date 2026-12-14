@@ -15,6 +15,10 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 .boardwrap{background:linear-gradient(#2a251f,#201c18);border:1px solid #3a3229;border-radius:12px;padding:8px;box-shadow:0 18px 40px -22px #000}
 #board3d{display:block;width:100%;aspect-ratio:1.28/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
 .boardwrap.v3d #board,.boardwrap:not(.v3d) #board3d{display:none}
+/* arène en relief (vue haute) : remplace l'arène 2D quand la 3D est disponible */
+#arena3d{display:none;width:100%;aspect-ratio:1.13/1;max-height:80vh;border-radius:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.boardwrap.a3d #arena3d{display:block}.boardwrap.a3d #board{display:none}
+@media(max-width:600px){#arena3d{aspect-ratio:1/1;border-radius:4px}}
 #board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
 .zone0{stroke:var(--bengara);stroke-width:2.6}.zone1{stroke:var(--aigo);stroke-width:2.6}
@@ -50,7 +54,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .uname{flex:1 1 56px;line-height:1.15;font-size:15px}.uname .muted{font-size:12px}
 .chips{display:flex;gap:3px}.chip{width:34px;min-height:40px;padding:0;font:700 17px "Shippori Mincho",serif}.chip.on{background:linear-gradient(#a0483a,#86392c);color:#fff;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
 .del{width:34px;padding:0}
-@media(max-width:380px){.chip,.del{width:30px}.uname{flex-basis:46px;font-size:14px}.uname .muted{font-size:11px}.card .btns button[data-add]{padding:0 9px}}
+@media(max-width:380px){.chip,.del{width:30px}.uname{flex-basis:46px;font-size:14px}.uname .muted{font-size:11px}.card .btns button[data-add]{padding:0 2px}}
 .pts{font:800 26px "Shippori Mincho",serif}.pts.ok{color:var(--bengara)}
 #log{max-height:220px;overflow:auto;font-size:14px;margin:0;padding-left:30px}#log li{margin:2px 0}
 .legend[hidden]{display:none}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--lmute);margin:8px 4px 2px}.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px;border:1px solid #0006}
@@ -201,3 +205,29 @@ html[data-theme=pierre] .boardwrap{background:linear-gradient(#2c3034,#202326);b
 html[data-theme=pierre] .actionbar{--ab:#1c1f22f0}
 html[data-theme=pierre] button.wood{background:linear-gradient(#5d6266,#4a4f53);color:#eef0f1;box-shadow:inset 0 1px #ffffff26,0 2px 0 #2a2d30}
 @media(max-width:600px){html[data-theme] .actionbar{background:var(--ab,#1c1916f0)}}
+/* boutons « + Daimyō / + Kiba-musha / + Ashigaru » : toujours sur une ligne, même sur petit téléphone */
+.btns:has(> [data-add]){flex-wrap:nowrap}.btns > button[data-add]{flex:1 1 auto;padding:0 6px;white-space:nowrap;font-size:15px}
+@media(max-width:420px){.btns > button[data-add]{font-size:14px;padding:0 4px}}
+@media(max-width:380px){.btns:has(> [data-add]){gap:6px}.btns > button[data-add]{font-size:13px;padding:0 2px}}
+/* chevrons de rang (daimyō 3, kiba-musha 2, ashigaru 1) : couleur du joueur sur les cartes, couleur du texte sur les boutons */
+.rank{color:var(--bengara);vertical-align:-3px;margin-right:4px;flex:none}
+button .rank{color:inherit;margin-right:3px;vertical-align:-2px}
+/* boutons d'ajout sur deux lignes : type, puis son coût en points à dépenser (demande d'Hervé) */
+.btns > button[data-add]{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-height:52px;padding-block:5px}
+.btns > button[data-add] .an{display:flex;align-items:center;gap:1px}
+.btns > button[data-add] .ap{font-size:12px;opacity:.75;font-weight:400}
+.pts small{font:600 14px "Zen Kaku Gothic New",sans-serif;opacity:.8}
+.pts{white-space:nowrap}
+
+/* fiche du pion : nom, puis rang et type sur leur ligne, puis arme et niveau */
+.nm .utype{display:block;font-size:14px;line-height:1.35;margin:2px 0 1px}
+.nm .utype .kamon{vertical-align:-3px}
+/* menu ⋯ : plusieurs entrées */
+.menu button{display:block;width:100%;text-align:left}.menu button+button{margin-top:4px}
+.settings{display:grid;gap:4px;margin:6px 0 10px}
+/* bilan de fin de partie */
+.bilan{margin:6px 0 0;padding-left:18px}.bilan li{margin:2px 0}
+/* légende : bouton « Terrains » sur téléphone, légende ouverte sur PC */
+.legend .lgtog{display:none}
+@media(max-width:600px){.legend .lgtog{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;font-size:13px;border-radius:17px;background:#ffffff0f;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff26}
+  .legend:not(.open) > :not(.lgtog){display:none}}
