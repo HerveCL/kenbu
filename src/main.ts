@@ -313,7 +313,12 @@ function playPanel() {
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
     ${g.winner === null || u ? unitCard(u) : ''}
-    ${pcWide() ? `<details class="card logcard" id="logBox" ${logOpen ? 'open' : ''}><summary><h3>Journal</h3><span class="muted">${log.length} ${log.length > 1 ? 'lignes' : 'ligne'}</span></summary>` : '<div class="card"><h3>Journal</h3>'}<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>${pcWide() ? '</details>' : '</div>'}`;
+    ${pcWide() ? '' : `<div class="card"><h3>Journal</h3>${logList()}</div>`}`;
+}
+const logList = () => `<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>`;
+/** PC : la dernière action du journal, en haut entre « Vue d'ensemble » et les boutons aide/menu ; un clic ouvre le journal complet (idée d'Hervé, 14/12/2026). */
+function logTopHtml() {
+  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Journal complet"><b>Journal</b><span class="last">${esc(log[log.length - 1] || '')}</span></summary>${logList()}</details>`;
 }
 /** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
 let logOpen = false;
@@ -354,10 +359,12 @@ function actionBar() {
   // points de déplacement : sandales (le picto « Mvt » de l'arène, choix d'Hervé le 14/12/2026), pleines = restantes
   const dots = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 24)}</i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
-  bar.innerHTML = selChip() + `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
+  // PC : les sandales sont dans le bouton principal, au-dessus du texte (maquette S1 choisie par Hervé le 14/12/2026)
+  const steps = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`, inBtn = pcWide();
+  bar.innerHTML = selChip() + (inBtn ? '' : steps)
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
-    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
+    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}${inBtn ? ' withsteps' : ''}" ${can ? '' : 'disabled'}>${inBtn ? steps + `<span class="lbl">${label}</span>` : label}</button>`;
 }
 /** Barre d'action de l'arène : annuler le déplacement, finir l'action (ou ne pas attaquer), résolution auto ; « Continuer » à la fin. */
 function arenaBar(bar: HTMLElement) {
@@ -429,6 +436,7 @@ $('overview').addEventListener('click', () => b3d?.overview());
 
 function render() {
   actionBar(); turnTag();
+  $('logTop').innerHTML = !arena && g && g.phase === 'play' && pcWide() ? logTopHtml() : '';
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
   if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
