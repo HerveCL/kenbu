@@ -123,6 +123,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   if (await page.$('#bsize') || await page.$('#kmode')) note(vp.name, 'réglages plateau 4 / kanabō A encore proposés');
 
+  // légende : repliée derrière « Terrains » sur téléphone (demande d'Hervé), ouverte sur PC
+  const phoneW = vp.width <= 600;
+  if (phoneW !== await page.isVisible('#lgTog')) note(vp.name, 'bouton « Terrains » de la légende ' + (phoneW ? 'absent sur téléphone' : 'affiché sur PC'));
+  if (phoneW && await page.isVisible('#legend button[data-terr="colline"]')) note(vp.name, 'légende pas repliée sur téléphone');
+  if (phoneW) await page.click('#lgTog');
   // légende : toucher un terrain affiche ses effets, retoucher les masque
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
@@ -312,8 +317,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (p1 && await clickUnit(p1.id) && await clickCell(p1.q, p1.r)) {
         if (await snap() === s0) note(vp.name, 'déplacement de test raté');
         await once('bar', `shots/${vp.name}-3d-barre.png`, false);
+        const named = await page.evaluate(() => document.getElementById('log').textContent);
+        if (!/Ton (daimyō|kiba-musha|ashigaru) [A-Z][a-z]+ avance/.test(named)) note(vp.name, 'journal sans le nom du chef : ' + named.slice(0, 120));
+        // fiche du pion : nom seul, puis chevrons + type long sur leur ligne
+        if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#panel .nm .utype'); return !!t && !!t.querySelector('svg.rank') && /Seigneur|Cavalier|Fantassin/.test(t.textContent); });
+        if (!card) note(vp.name, 'fiche du pion : ligne « chevrons + type » absente'); }
         await page.click('#undo');
         if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
+        const logAfter = await page.evaluate(() => document.getElementById('log').textContent);
+        if (/annulé|recommencé/.test(logAfter) || logAfter.includes(named.match(/Ton [^.]*avance[^.]*\./)?.[0] || '@@')) note(vp.name, 'journal : le déplacement annulé reste ou « annulé » est écrit');
         // deux déplacements puis « Début » : tout revient comme au début du tour ; « Annuler » ne défait que le dernier
         const plan2 = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
         if (plan2.length >= 2) {
@@ -328,6 +340,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (await snap() !== s0) note(vp.name, '« Début » ne remet pas les pions comme au début du tour');
         } else note(vp.name, 'test de « Début » non fait (plan trop court)');
       }
+      // réglages : plus dans le panneau en partie, mais dans le menu ⋯
+      if (await page.$('#panel #vmode')) note(vp.name, 'réglages encore affichés dans le panneau en pleine partie');
+      await page.click('#menu'); await page.click('#settingsAsk');
+      if (!await page.isVisible('#modal #vmode') || !await page.isVisible('#modal #cmode')) note(vp.name, 'menu ⋯ : fenêtre Réglages absente');
+      await once('settings', `shots/${vp.name}-3f-reglages.png`, false);
+      await page.click('#setDone');
       await page.click('#menu'); await page.click('#newGameAsk');
       if (await page.isHidden('#modal')) note(vp.name, 'pas de confirmation avant « Nouvelle partie »');
       else { await once('confirm', `shots/${vp.name}-3e-confirm.png`, false); await page.click('#keep'); }
@@ -361,10 +379,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (fin.w === null) note(vp.name, 'partie non terminée');
   if (!savedChecked) note(vp.name, 'sauvegarde non testée');
   await page.screenshot({ path: `shots/${vp.name}-5-end.png` });
-  const txt = await page.textContent('.who'); if (/réfléchit/.test(txt)) note(vp.name, 'statut faux en fin de partie : ' + txt);
+  const endUi = await page.evaluate(() => ({ dup: !!document.querySelector('#panel #restart'), sel: /Sélection/.test(document.getElementById('panel').textContent), bilan: document.querySelectorAll('#modal .bilan li').length }));
+  if (endUi.dup || endUi.sel) note(vp.name, 'fin de partie : carte en double ou « Sélection » derrière la fenêtre ' + JSON.stringify(endUi));
+  if (endUi.bilan !== 3) note(vp.name, 'fin de partie : bilan absent (tours, ennemis vaincus, pions perdus)');
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
   await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
+  const txt = await page.textContent('.who', { timeout: 3000 }).catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
   if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (téléphone qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur

@@ -120,14 +120,14 @@ export class Arena3D {
     cam.aspect = w / h;
     const tilt = 68 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (half + 0.1), 0, sz * (half + 0.1)));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (half - 0.02), 0, sz * (half - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * half, PAWN_H.roi + 0.75, -half + 0.5)); // dégâts prévus au-dessus des pions du fond
     const target = new THREE.Vector3(); let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return { x0, x1, y0, y1 }; };
     for (let it = 0; it < 4; it++) {
       let lo = 3, hi = 120;
-      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.97) lo = d; else hi = d; }
+      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.99) lo = d; else hi = d; }
       d = hi; place(d);
       const b = bbox(), hh = d * Math.tan(cam.fov * Math.PI / 360);
       target.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), (b.y0 + b.y1) / 2 * hh)

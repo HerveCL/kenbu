@@ -30,6 +30,8 @@ export interface Game {
   kanabo?: KanaboMode;
   shape?: BoardShape; // absent = 'hex' (anciennes sauvegardes)
   rules?: Variants;
+  /** Pions tombés au combat, pour le bilan de fin de partie (absent des anciennes sauvegardes). */
+  fallen?: { owner: Player; type: UnitType; name?: string }[];
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
@@ -314,6 +316,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
+  g.fallen = (g.fallen || []).concat(report.dead.map(u => ({ owner: u.owner, type: u.type, name: u.name })));
   return report;
 }
 export function simResult(c: Combat): CombatResult {

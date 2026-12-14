@@ -38,7 +38,7 @@ type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
-let history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
+let logMarks: number[] = [], history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
 // Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
@@ -116,7 +116,9 @@ let terrInfo: TerrainKey | null = null;
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
-  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
+  // sur téléphone la légende est repliée derrière un bouton « Terrains » (demande d'Hervé) ; sur PC elle reste ouverte
+  $('legend').classList.toggle('open', legendOpen);
+  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
@@ -124,7 +126,9 @@ $('frise').addEventListener('click', e => {
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
   arenaTerrOpen = !arenaTerrOpen; render();
 });
+let legendOpen = false;
 $('legend').addEventListener('click', e => {
+  if ((e.target as Element).closest('#lgTog')) { legendOpen = !legendOpen; if (!legendOpen) terrInfo = null; $('legend').innerHTML = legendHtml(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
   const t = b.dataset.terr as TerrainKey;
   terrInfo = terrInfo === t ? null : t;
@@ -209,9 +213,9 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
     }
   } else if (a.kind === 'move') {
     const u = g.units.find(x => x.id === a.id)!;
-    history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement
+    logMarks.push(log.length); history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement (et efface sa ligne du journal)
     S.move(g, a.id, a.q, a.r);
-    addLog(`${S.TYPES[u.type].name} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
+    addLog(`${capF(S.unitLabel(u))} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
     if (a.attack || g.movesLeft === 0) sel = null;
     render();
   } else if (a.kind === 'select') { sel = a.id; render(); }
@@ -240,7 +244,7 @@ function unitCard(u: Unit | null | undefined) {
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)} <span class="muted" style="font:14px 'Zen Kaku Gothic New'">${rankIcon(u.type)}${u.name ? S.TYPES[u.type].long + ' · ' : ''}${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></h3><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -298,12 +302,12 @@ function placePanel() {
 function playPanel() {
   const u = sel ? g.units.find(x => x.id === sel) : null;
   // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
-  const end = g.winner === null ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
+  // pendant que la fenêtre de fin est ouverte, pas de carte « Victoire / Défaite » en double derrière
+  const end = g.winner === null || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
     <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
-    ${unitCard(u)}
-    <div class="card"><h3>Réglages</h3>${settings()}</div>
+    ${g.winner === null || u ? unitCard(u) : ''}
     <div class="card"><h3>Journal</h3><ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
 }
 
@@ -358,7 +362,11 @@ function undoStep(all = false) {
   if (!history.length || g.turn !== 0 || busy) return;
   g = S.clone(all ? history[0] : history[history.length - 1]);
   history = all ? [] : history.slice(0, -1);
-  sel = null; addLog(all ? 'Tour recommencé.' : 'Déplacement annulé.'); render();
+  // le journal ne garde pas les déplacements annulés (demande d'Hervé) : on efface leurs lignes au lieu d'écrire « annulé »
+  const m = all ? logMarks[0] : logMarks[logMarks.length - 1];
+  if (m !== undefined && m <= log.length) log.length = m;
+  logMarks = all ? [] : logMarks.slice(0, -1);
+  sel = null; render();
 }
 {
   const bar = $('actionbar');
@@ -383,6 +391,12 @@ document.addEventListener('keydown', e => {
   const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
   document.addEventListener('click', e => { if (!menu.hidden && !(e.target as Element).closest('#menuList')) close(); });
+  $('settingsAsk').addEventListener('click', () => {
+    close();
+    $('modalBody').className = 'card';
+    $('modalBody').innerHTML = `<h2>Réglages</h2><div class="settings">${settings()}</div><div class="btns"><button class="primary" id="setDone">Fermer</button></div>`;
+    $('modal').hidden = false;
+  });
   $('newGameAsk').addEventListener('click', () => {
     close();
     if (g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); newGame(); return; }
@@ -402,7 +416,8 @@ function render() {
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
-function addLog(s: string) { log.push(s); if (log.length > 60) log.shift(); }
+function addLog(s: string) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
+const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
@@ -421,7 +436,8 @@ $('panel').addEventListener('click', e => {
   else if (arena && /^a(Pass|Undo|Auto|Next)$/.test(b.id)) arenaButton(b.id);
   else if (arena && b.dataset.fig) { arenaFocus = arenaFocus === +b.dataset.fig ? null : +b.dataset.fig; render(); }
 });
-$('panel').addEventListener('change', e => {
+// réglages : dans la composition du clan et dans la fenêtre « Réglages » du menu ⋯
+document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
@@ -438,7 +454,7 @@ function startGame() {
   beginTurn();
 }
 function beginTurn() {
-  history = []; sel = null; saveGame(); render();
+  history = []; logMarks = []; sel = null; saveGame(); render();
   if (g.turn === 1 && g.winner === null) aiTurn();
 }
 function aiTurn() {
@@ -450,7 +466,7 @@ function aiTurn() {
       if (i < plan.length) {
         const p = plan[i++], u = g.units.find(x => x.id === p.id)!;
         const d = S.move(g, p.id, p.q, p.r);
-        addLog(`IA : ${S.TYPES[u.type].name} avance de ${d.cost}` + (d.attack ? ' et attaque !' : '.'));
+        addLog(`${capF(S.unitLabel(u))} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
         sel = p.id; render(); setTimeout(step, wait(550));
       } else { busy = false; sel = null; finishTurn(); }
     };
@@ -619,6 +635,12 @@ function arenaPanel() {
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------
 function sideList(list: Unit[]) { return list.map(u => `${u.name ? u.name + ', ' + S.TYPES[u.type].name.toLowerCase() : S.TYPES[u.type].name} (${S.WEAPONS[u.weapon].name}${u.owner === 1 ? ', IA' : ''})`).join(' ; '); }
+/** Bilan de fin de partie : tours joués, pions perdus et ennemis vaincus (avec leurs chefs). */
+function bilanHtml() {
+  const f = g.fallen || [], mine = f.filter(x => x.owner === 0), theirs = f.filter(x => x.owner === 1);
+  const who = (l: typeof f) => l.length ? ' : ' + l.map(x => esc(x.name ? x.name + ' (' + S.TYPES[x.type].name.toLowerCase() + ')' : S.TYPES[x.type].name)).join(', ') : '';
+  return `<ul class="bilan"><li><b>${turnNo()}</b> tour${turnNo() > 1 ? 's' : ''} joué${turnNo() > 1 ? 's' : ''}</li><li><b>${theirs.length}</b> ennemi${theirs.length > 1 ? 's' : ''} vaincu${theirs.length > 1 ? 's' : ''}${who(theirs)}</li><li><b>${mine.length}</b> pion${mine.length > 1 ? 's' : ''} perdu${mine.length > 1 ? 's' : ''}${who(mine)}</li></ul>`;
+}
 function showReports(list: CombatReport[], who: Player) {
   let h = list.length ? `<h2>${list.length > 1 ? list.length + ' combats' : 'Combat'}</h2>` : '';
   list.forEach(rp => {
@@ -629,7 +651,7 @@ function showReports(list: CombatReport[], who: Player) {
   });
   if (g.winner !== null) {
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
-    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p></div>
+    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
       <div class="btns"><button class="primary" id="again">Nouvelle partie</button><button id="look">Voir le plateau</button></div>`;
   } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();

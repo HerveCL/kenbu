@@ -213,3 +213,11 @@ test('plateau de 4 cases de côté : 37 cases, zones de 9, 19 neutres, partie IA
   S.newGame({ seed: 1 });
   assert.strictEqual(S.CELLS.length, 61, 'retour à 5 cases de côté');
 });
+
+test('bilan de fin de partie : les pions tombés gardent leur camp, leur type et le nom du chef', () => {
+  const g = game();
+  const u = S.addUnit(g, 0, 'soldat', 'katana', 0, 4, { name: 'Ren' });
+  S.applyCombat(g, { q: u.q, r: u.r, terrain: 'plaine', att: [u], def: [] }, { attWin: false, deadIds: [u.id], kills: {}, log: [] });
+  assert.deepStrictEqual(g.fallen, [{ owner: 0, type: 'soldat', name: 'Ren' }]);
+  assert.strictEqual(g.units.length, 0);
+});
