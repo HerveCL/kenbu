@@ -354,3 +354,15 @@ html[data-pc=N] header h1 .logo{width:48px;height:48px;border-radius:10px;box-sh
 /* dernière action du journal alignée sur les boutons aide/menu (demande d'Hervé le 14/12/2026) */
 html[data-pc=N] #logTop{top:10px}
 html[data-pc=N] .logtop summary{height:48px;min-height:48px;margin-top:0}
+/* kabuto = bouton menu, à côté de « ? » en haut à gauche ; journal à droite (demande d'Hervé le 14/12/2026) */
+#menu .mlogo{display:none}
+html[data-pc=N] header h1{display:none}
+html[data-pc=N] header{justify-content:flex-start}
+html[data-pc=N] #menu{order:-1;padding:0;overflow:hidden}
+html[data-pc=N] #menu .m3{display:none}
+html[data-pc=N] #menu .mlogo{display:block;width:100%;height:100%;object-fit:cover}
+html[data-pc=N] .hbtns>button.ghost{width:48px;height:48px;border-radius:10px;transition:transform .12s,box-shadow .12s,background .12s}
+html[data-pc=N] .hbtns>button.ghost:hover{transform:translateY(-2px);box-shadow:0 8px 20px #000a,inset 0 0 0 2px #f5b82e}
+html[data-pc=N] #menu:hover .mlogo{filter:brightness(1.15)}
+html[data-pc=N] .menu{left:0;right:auto}
+html[data-pc=N] #logTop{right:22px;width:min(560px,calc(50vw - 150px))}
