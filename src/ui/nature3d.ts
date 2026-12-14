@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
-import { DecorKit } from './decor3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -191,24 +190,6 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey) {
   for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
   const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
   gm.renderOrder = 2; out.add(gm);
-  // alentours selon le terrain du combat
-  const bag = new Bag(), k = new DecorKit(Y), r = (i: number, j = 0) => h2(i, j, 55);
-  for (let i = 0; i < 70; i++) {
-    const a = r(i) * 6.28, far = 0.9 + r(i, 1) * 5, x = Math.cos(a) * (hx + far), z = Math.sin(a) * (hz + far);
-    if (z > hz + 0.3) continue; // le bas de l'écran (côté joueur) reste dégagé
-    const y = hf(x, z);
-    if (terrain === 'bambou') {
-      const hh = 1.4 + r(i, 2) * 1.2;
-      bag.add(new THREE.CylinderGeometry(0.03, 0.04, hh, 5).translate(x, y + hh / 2, z), new THREE.Color(0x9aa463).multiplyScalar(0.8 + r(i, 3) * 0.3));
-      bag.add(new THREE.IcosahedronGeometry(0.28, 0).scale(1, 0.7, 1).translate(x, y + hh, z), 0x5f7a3c);
-    } else if (terrain === 'colline' || (terrain === 'plaine' && i % 4 === 0)) {
-      const s = 0.22 + r(i, 2) * 0.4; bag.add(new THREE.DodecahedronGeometry(s, 0).scale(1, 0.75, 0.9).rotateY(r(i, 4) * 6).translate(x, y + s * 0.3, z), r(i, 5) > 0.5 ? COL.rock : COL.rock2);
-    } else if (terrain === 'riziere') {
-      for (let j = 0; j < 4; j++) { const hh = 0.3 + r(i, j + 6) * 0.4; bag.add(new THREE.ConeGeometry(0.03, hh, 3).translate(x + (r(i, j + 10) - 0.5) * 0.4, y + hh / 2, z + (r(i, j + 12) - 0.5) * 0.4), 0x77744a); }
-    }
-    if (far > 3 && i % 2 === 0 && terrain !== 'bambou') { k.y0 = y; k.pine(x, z, 0.8 + r(i, 7) * 0.5); }
-  }
-  const m = bag.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }), false); if (m) out.add(m);
-  if (k.parts.length) out.add(k.mesh());
+  // pas de décor autour de l'arène (retiré à la demande d'Hervé le 14/12/2026)
   return out;
 }

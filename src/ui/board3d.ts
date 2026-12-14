@@ -7,6 +7,8 @@ import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
 import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
+/** Inclinaison de la caméra en degrés, partagée par le plateau et l'arène (demande d'Hervé le 14/12/2026). */
+export const CAM_TILT = 50;
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
@@ -130,6 +132,8 @@ export class Board3D {
   private outline(cells: Hex[], m: number) { return outline0(cells, m).map(p => ({ x: p.x * this.sx, z: p.z })); }
   /** Pour les tests : étirement en largeur du plateau affiché. */
   stretch() { return this.sx; }
+  /** Pour les tests : inclinaison réelle de la caméra, en degrés. */
+  camTilt() { const d = new THREE.Vector3(); this.camera.getWorldDirection(d); return Math.round(-Math.asin(d.y) * 180 / Math.PI); }
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
@@ -279,7 +283,7 @@ export class Board3D {
     if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
     const look = this.big ? pcLook() : null;
     const safe = safeNdc(this.canvas, 0.97);
-    const tilt = 50 * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const tilt = CAM_TILT * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
     const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };

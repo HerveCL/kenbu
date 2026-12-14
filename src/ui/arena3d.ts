@@ -11,7 +11,7 @@ import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { SqGrid } from './hexmath';
-import { hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
+import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
 
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
@@ -135,7 +135,7 @@ export class Arena3D {
   private fit() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, cam = this.camera, { ex, ez } = sqSize(this.g), hx = ex / 2, hz = ez / 2;
     cam.aspect = w / h;
-    const tilt = 68 * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const tilt = CAM_TILT * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * hx, PAWN_H.roi + 0.75, -hz + 0.5)); // dégâts prévus au-dessus des pions du fond
@@ -166,6 +166,8 @@ export class Arena3D {
   bigView() { return this.big; }
   /** Pour les tests : arène posée en longueur (PC), et où tombe à l'écran une case donnée. */
   lengthwise() { return !!this.g.rot; }
+  /** Pour les tests : inclinaison réelle de la caméra, en degrés. */
+  camTilt() { const d = new THREE.Vector3(); this.camera.getWorldDirection(d); return Math.round(-Math.asin(d.y) * 180 / Math.PI); }
   cellScreen(x: number, y: number) { const w = sqWorld(x, y, this.g); return this.toScreen(new THREE.Vector3(w.x, ARENA_TOP, w.z)); }
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
