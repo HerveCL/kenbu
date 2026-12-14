@@ -108,7 +108,10 @@ export function natureBoard(v: NatureBoardIn) {
 
   // reliefs : rochers des montagnes, bambous, roseaux (en couronne autour du centre : la place du pion reste libre)
   const bag = new Bag(), r = (i: number, k: number) => h2(i, k, 77);
+  /** Bambous devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
+  const fronts = new Map<string, THREE.Mesh>();
   cells.forEach((c, ci) => {
+    const fb = new Bag(), pick = (z: number) => (z > c.z + 0.1 ? fb : bag);
     if (c.t === 'colline') {
       for (let i = 0; i < 4; i++) { // pics rocheux plutôt au fond de la case (vers le haut de l'écran) : ils ne cachent pas le pion
         const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.66 + r(ci, i + 9) * 0.22, x = c.x + Math.cos(a) * rr, z = c.z - Math.sin(a) * rr, hh = 0.6 + r(ci, i + 3) * 0.6;
@@ -121,18 +124,20 @@ export function natureBoard(v: NatureBoardIn) {
         const a = r(ci, i) * 6.28, rr = 0.55 + r(ci, i + 50) * 0.36, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
         const front = z > c.z + 0.15 ? 0.55 : 1; // devant le pion (vers la caméra) : tiges plus basses
         const hh = (0.75 + r(ci, i + 60) * 0.5) * front, y = hf(x, z), lean = (r(ci, i + 70) - 0.5) * 0.16;
-        bag.add(new THREE.CylinderGeometry(0.024, 0.03, hh, 5).translate(0, hh / 2, 0).rotateZ(lean).translate(x, y, z), new THREE.Color(0xa4ad6a).multiplyScalar(0.8 + r(ci, i + 80) * 0.35));
+        pick(z).add(new THREE.CylinderGeometry(0.024, 0.03, hh, 5).translate(0, hh / 2, 0).rotateZ(lean).translate(x, y, z), new THREE.Color(0xa4ad6a).multiplyScalar(0.8 + r(ci, i + 80) * 0.35));
         for (let j = 0; j < 3; j++) { // feuilles fines en éventail, en haut de la tige
           const la = r(ci, i * 3 + j + 100) * 6.28, ly = y + hh * (0.72 + j * 0.12);
-          bag.add(new THREE.ConeGeometry(0.06, 0.34, 3).scale(1, 1, 0.4).rotateZ(Math.PI / 2 - 0.35).rotateY(la).translate(x - lean * hh * 0.8 + Math.cos(la) * 0.1, ly, z - Math.sin(la) * 0.1), new THREE.Color(0x6a8442).multiplyScalar(0.85 + r(ci, i + 95) * 0.3));
+          pick(z).add(new THREE.ConeGeometry(0.06, 0.34, 3).scale(1, 1, 0.4).rotateZ(Math.PI / 2 - 0.35).rotateY(la).translate(x - lean * hh * 0.8 + Math.cos(la) * 0.1, ly, z - Math.sin(la) * 0.1), new THREE.Color(0x6a8442).multiplyScalar(0.85 + r(ci, i + 95) * 0.3));
         }
       }
     } else if (c.t === 'riziere') {
       for (let i = 0; i < 18; i++) {
         const a = r(ci, i) * 6.28, rr = 0.6 + r(ci, i + 50) * 0.38, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr, hh = 0.25 + r(ci, i + 60) * 0.35;
-        bag.add(new THREE.ConeGeometry(0.025, hh, 3).translate(x, Math.max(hf(x, z), WATER_Y - 0.05) + hh / 2, z), new THREE.Color(0x77744a).multiplyScalar(0.8 + r(ci, i + 70) * 0.4));
+        pick(z).add(new THREE.ConeGeometry(0.025, hh, 3).translate(x, Math.max(hf(x, z), WATER_Y - 0.05) + hh / 2, z), new THREE.Color(0x77744a).multiplyScalar(0.8 + r(ci, i + 70) * 0.4));
       }
     }
+    const fm = fb.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true, transparent: true }));
+    if (fm) { fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
   const rel = bag.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true })); if (rel) out.add(rel);
 
@@ -162,7 +167,7 @@ export function natureBoard(v: NatureBoardIn) {
     const y = hf(x, z) - OUT; k.y0 = OUT + y; (i % 5 === 0 ? k.bush(x, z, 1 + rr(i + 200) * 0.5) : k.pine(x, z, 0.9 + rr(i + 200) * 0.7)); k.y0 = OUT;
   }
   const dm = k.mesh(); out.add(dm);
-  return { group: out, height: hf };
+  return { group: out, height: hf, fronts };
 }
 
 // ---------------------------------------------------------------- arène

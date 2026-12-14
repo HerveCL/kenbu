@@ -123,6 +123,8 @@ export class Board3D {
   private dark = woodTex('#3a2a1e', '#120c08', 11);
   private visible = true;
   private decor: THREE.Group | null = null;
+  /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
+  private fronts = new Map<string, THREE.Mesh>();
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
@@ -237,7 +239,7 @@ export class Board3D {
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone });
-      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group);
+      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
     } else if (look && this.shape === 'allonge') { // grand écran (PC) : décor autour du plateau vu de côté
       const o = outline(v.cells, 1.8), xs = o.map(p => p.x), zs = o.map(p => p.z);
       const d = new THREE.Group(); d.add(boardDecor(look, { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, -0.92), decorGround(look, -0.921));
@@ -264,7 +266,7 @@ export class Board3D {
       outline(this.cells, 0.95).forEach(p => pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, -0.5, p.z)));
       // pions du fond (du côté adverse) : leur tête doit rester dans le cadre
       const far = this.turn(0, -1), dmax = Math.max(...this.cells.map(c => { const w = toWorld(c.q, c.r); return w.x * far.x + w.z * far.z; }));
-      this.cells.forEach(c => { const w = toWorld(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, 1.8, w.z)); });
+      this.cells.forEach(c => { const w = toWorld(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, this.big ? 2.2 : 1.8, w.z)); });
     } else for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
       const cx = SQ3 * rb * Math.cos(a), cz = SQ3 * rb * Math.sin(a), dx = SQ3 * rb * Math.cos(b), dz = SQ3 * rb * Math.sin(b);
@@ -274,7 +276,7 @@ export class Board3D {
     const look = this.big ? pcLook() : null;
     if (look && look !== 'N') { // un peu du décor du fond (lisière, camps) reste dans le cadre
       const zs = pts.map(p => p.z), z0 = Math.min(...zs) - 3.4;
-      pts.push(new THREE.Vector3(0, look === 'C' ? 2.2 : look === 'N' ? 0.8 : 1.6, z0));
+      pts.push(new THREE.Vector3(0, look === 'C' ? 2.2 : 1.6, z0));
     }
     const safe = safeNdc(this.canvas, 0.97);
     const tilt = (look === 'C' ? 42 : 50) * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
@@ -475,6 +477,8 @@ export class Board3D {
       e.to = to; e.cell = { q: p.q, r: p.r };
     });
     [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { this.pawnGroup.remove(this.pawns.get(id)!.obj); this.pawns.delete(id); } });
+    const occ = new Set(v.pawns.map(p => key(p.q, p.r)));
+    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; });
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
@@ -490,6 +494,11 @@ export class Board3D {
         if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); this.markGroup.add(f); }
         const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.scale.setScalar(m.spot ? 0.5 : 0.7); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       }
+    });
+    if (this.big && this.fronts.size) v.pawns.forEach(p => { // paysage : vaguelettes autour d'un pion dans le marais
+      if (this.terrain[key(p.q, p.r)] !== 'riziere') return; const w = toWorld(p.q, p.r);
+      [0.42, 0.56].forEach((r0, i) => { const m = new THREE.Mesh(this.got('rip' + i, () => new THREE.RingGeometry(r0, r0 + 0.03, 32).rotateX(-Math.PI / 2)), this.got('ripm', () => new THREE.MeshBasicMaterial({ color: 0xe8eee8, transparent: true, opacity: 0.5, depthWrite: false })));
+        m.position.set(w.x, WATER_Y + 0.004, w.z); this.markGroup.add(m); });
     });
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);

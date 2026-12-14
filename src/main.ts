@@ -244,11 +244,11 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
 
 // ---------- panneau ----------
 function unitCard(u: Unit | null | undefined) {
-  if (!u) return `<div class="card"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
+  if (!u) return `<div class="card ucard"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
   const known = u.owner === 0 || u.revealed;
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
   const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
+  return `<div class="card ucard"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
     <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
@@ -328,6 +328,15 @@ function turnTag() {
   el.hidden = !show; el.textContent = show ? turnTagText(turnNo(), g.calm) : '';
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
 }
+/** Pion sélectionné en une ligne, pour le bandeau du bas sur PC (maquette paysage) ; masqué ailleurs par le style. */
+function selChip() {
+  const u = sel ? g.units.find(x => x.id === sel) : null;
+  if (!u) return `<span class="selchip empty">Touche un pion pour voir où il peut aller</span>`;
+  const known = u.owner === 0 || u.revealed, t = g.terrain[S.key(u.q, u.r)];
+  const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, t);
+  return `<span class="selchip">${portraitHtml(u, 44)}<span class="sc1"><b>${esc(u.name || S.TYPES[u.type].name)}</b> ${rankIcon(u.type)}<span class="muted">${S.TYPES[u.type].name}</span></span>`
+    + `<span class="sc2">${statPicto('hp', 12)}${st.hp} PV · ${statPicto('att', 12)}${st.att} · ${statPicto('def', 12)}${st.def}${S.guarded(u) ? ' ' + shieldIcon() : ''} · ${esc(known ? S.WEAPONS[u.weapon].name : 'Arme inconnue')} · ${S.TERRAINS[t].name}</span></span>`;
+}
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
@@ -339,7 +348,7 @@ function actionBar() {
   const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
   const dots = [0, 1, 2].map(i => `<i class="${i < g.movesLeft ? 'on' : ''}"></i>`).join('');
   const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
-  bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
+  bar.innerHTML = selChip() + `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
     + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
     + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
