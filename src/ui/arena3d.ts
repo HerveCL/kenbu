@@ -8,6 +8,7 @@ import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { pcLook, isBig, arenaDecor, decorGround, safeNdc } from './decor3d';
+import { natureArena } from './nature3d';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import { hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
 
@@ -41,7 +42,7 @@ export class Arena3D {
   private cache = new Map<string, unknown>();
   private last: ArenaView3D | null = null;
   private extra: THREE.Group | null = null;
-  private floor: THREE.Mesh | null = null;
+  private floor: THREE.Object3D | null = null;
   private big = false;
   frames = 0;
 
@@ -97,7 +98,10 @@ export class Arena3D {
     this.decor.add(tm, frame, base, floor);
     const look = pcLook();
     this.extra = null; this.floor = floor;
-    if (look) { // grand écran (PC) : enclos de rideaux, bannières, braseros autour de l'arène
+    if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
+      const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
+      const d = natureArena(n, v.terrain); this.extra = d; this.floor = classic; this.decor.add(d);
+    } else if (look) { // grand écran (PC) : enclos de rideaux, bannières, braseros autour de l'arène
       const d = new THREE.Group(); d.add(arenaDecor(look, n, -0.45), decorGround(look, -0.451));
       this.extra = d; this.decor.add(d);
     }
@@ -153,6 +157,8 @@ export class Arena3D {
     const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
     if (this.extra) this.extra.visible = big;
     if (this.floor) this.floor.visible = !big;
+    const bg = new THREE.Color(big && pcLook() === 'N' ? 0x39403f : currentTheme().bg3d);
+    (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big;
   }
   /** Pour les tests : grand écran avec décor actif. */

@@ -17,7 +17,7 @@ import { pickTheme, THEME_KEY } from './ui/theme';
 }
 { // maquettes PC (grand écran) : ?pc=A|B|C, en essai
   const k = new URLSearchParams(location.search).get('pc');
-  if (k === 'A' || k === 'B' || k === 'C') document.documentElement.dataset.pc = k;
+  if (k === 'A' || k === 'B' || k === 'C' || k === 'N') document.documentElement.dataset.pc = k;
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
@@ -109,7 +109,7 @@ function ensure3d() {
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost });
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { $('overview').hidden = !z; } });
     a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
@@ -388,7 +388,9 @@ document.addEventListener('keydown', e => {
   if (t && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) || !$('modal').hidden || arena) return;
   if (e.key === 'Enter') { const b = document.getElementById('endTurn') as HTMLButtonElement | null; if (b && !b.disabled) { e.preventDefault(); finishTurn(); } }
   else if (e.key === 'Backspace') { e.preventDefault(); undoStep(); }
+  else if (e.key === ' ' && b3d) { e.preventDefault(); b3d.overview(); }
 });
+$('overview').addEventListener('click', () => b3d?.overview());
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
 {
   const menu = $('menuList'), btn = $('menu');

@@ -5,10 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Maquettes PC proposées à Hervé (14/12/2026) : A grande table + panneau, B plein écran, C champ de bataille. */
-export type PcLook = 'A' | 'B' | 'C';
+export type PcLook = 'A' | 'B' | 'C' | 'N';
 export function pcLook(): PcLook | null {
   const k = typeof document !== 'undefined' ? document.documentElement.dataset.pc : undefined;
-  return k === 'A' || k === 'B' || k === 'C' ? k : null;
+  return k === 'A' || k === 'B' || k === 'C' || k === 'N' ? k : null;
 }
 /** Grand écran : dessin assez large et en paysage (PC). Le téléphone garde son affichage. */
 export const isBig = (w: number, h: number) => w >= 900 && h >= 420 && w / h >= 1.15;
@@ -153,7 +153,7 @@ export function arenaDecor(look: PcLook, n: number, y0: number) {
  *  flottent par-dessus le dessin : on cadre le plateau dans la partie libre (à gauche du panneau, entre le titre et la barre). */
 export function safeNdc(canvas: HTMLCanvasElement, m: number) {
   const s = { x0: -m, x1: m, y0: -m, y1: m };
-  if (pcLook() !== 'B' || typeof document === 'undefined') return s;
+  if ((pcLook() !== 'B' && pcLook() !== 'N') || typeof document === 'undefined') return s;
   const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return s;
   const nx = (px: number) => (px - r.left) / r.width * 2 - 1, ny = (py: number) => 1 - (py - r.top) / r.height * 2;
   const box = (id: string) => { const e = document.getElementById(id) || document.querySelector(id); if (!e || (e as HTMLElement).hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
