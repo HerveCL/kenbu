@@ -24,6 +24,9 @@ export interface ArenaPick { id: number | null; cell: { x: number; y: number } |
 const TILE_COL: Record<TerrainKey, number> = { ...TERRAIN_COL, riziere: 0x6d7b7b };
 const HP_COL = ['#c0644f', '#7b93bf'];
 
+/** L'arène est toujours posée en longueur (essai demandé par Hervé le 14/12/2026 : debout, elle coupait les pions du haut sur téléphone). */
+export const ARENA_LONG = true;
+
 export class Arena3D {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -83,8 +86,8 @@ export class Arena3D {
   private build(v: ArenaView3D) {
     this.decor.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     this.decor.clear();
-    // sur grand écran (PC), l'arène est posée en longueur : ton clan à gauche, l'adversaire à droite (choix d'Hervé)
-    const n = this.g = { w: v.w, h: v.h, rot: isBig(this.canvas.clientWidth, this.canvas.clientHeight) }, { ex, ez } = sqSize(n), tiles: THREE.BufferGeometry[] = [];
+    // arène posée en longueur, sur PC comme sur téléphone : ton clan à gauche, l'adversaire à droite (choix d'Hervé, 14/12/2026)
+    const n = this.g = { w: v.w, h: v.h, rot: ARENA_LONG }, { ex, ez } = sqSize(n), tiles: THREE.BufferGeometry[] = [];
     for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) {
       const w = sqWorld(x, y, n), c = new THREE.Color(TILE_COL[v.terrain]).multiplyScalar(((x + y) % 2 ? 0.9 : 1) * (0.96 + hash(x, y) * 0.08));
       tiles.push(paint(new THREE.BoxGeometry(0.96, ARENA_TOP, 0.96).translate(w.x, ARENA_TOP / 2, w.z), c));
@@ -136,7 +139,7 @@ export class Arena3D {
     const pts: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * hx, PAWN_H.roi + 0.75, -hz + 0.5)); // dégâts prévus au-dessus des pions du fond
-    const target = new THREE.Vector3(); let d = 30; const safe = safeNdc(this.canvas, this.g.rot ? 0.94 : 0.99); // en longueur (PC) : un peu d'air autour de l'arène
+    const target = new THREE.Vector3(); let d = 30; const safe = safeNdc(this.canvas, isBig(w, h) ? 0.94 : 0.97); // en longueur (PC) : un peu d'air autour de l'arène
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return { x0, x1, y0, y1 }; };
     for (let it = 0; it < 4; it++) {
@@ -169,8 +172,6 @@ export class Arena3D {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.applyBig();
-    // passage téléphone ↔ grand écran : l'arène se tourne (en longueur sur PC), on la reconstruit
-    if (this.last && this.key && isBig(w, h) !== !!this.g.rot) { this.key = ''; this.update(this.last); return; }
     if (this.key) this.fit();
   }
 
