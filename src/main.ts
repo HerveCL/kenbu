@@ -15,6 +15,10 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   document.documentElement.dataset.theme = k;
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
+{ // maquettes PC (grand écran) : ?pc=A|B|C, en essai
+  const k = new URLSearchParams(location.search).get('pc');
+  if (k === 'A' || k === 'B' || k === 'C') document.documentElement.dataset.pc = k;
+}
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { portraitHtml } from './ui/portraits';

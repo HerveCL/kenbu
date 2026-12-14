@@ -17,6 +17,7 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 
 const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
+import { pcLook, isBig, boardDecor, decorGround, safeNdc } from './decor3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
@@ -24,6 +25,8 @@ const ZONE_TINT = [0x8f4536, 0x3e4d62];
 export const TEAM = ['#8F4536', '#3E4D62'];
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
+/** Pions agrandis sur grand écran (PC). */
+export const PC_PAWN = 1.2;
 
 export function webglOk(): boolean {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
@@ -118,6 +121,10 @@ export class Board3D {
   private wood = woodTex('#a98559', '#5a3d22', 7);
   private dark = woodTex('#3a2a1e', '#120c08', 11);
   private visible = true;
+  private decor: THREE.Group | null = null;
+  private floor: THREE.Mesh | null = null;
+  /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
+  private big = false;
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
@@ -222,6 +229,15 @@ export class Board3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
+    this.floor = floor; this.decor = null;
+    const look = pcLook();
+    if (look && this.shape === 'allonge') { // grand écran (PC) : décor autour du plateau vu de côté
+      const o = outline(v.cells, 1.8), xs = o.map(p => p.x), zs = o.map(p => p.z);
+      const d = new THREE.Group(); d.add(boardDecor(look, { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, -0.92), decorGround(look, -0.921));
+      if (look === 'C') { top.material.color.set(0x9a8466); base.material.color.set(0x5f4f3a); }
+      this.decor = d; this.terrainGroup.add(d);
+    }
+    this.applyBig();
 
     // ombres : la caméra de la lumière couvre juste le socle (meilleure netteté)
     const ext = rp + 1.5, sc = this.sun.shadow.camera;
@@ -248,21 +264,27 @@ export class Board3D {
       for (let k = 0; k <= 4; k++) { const x = cx + (dx - cx) * k / 4, z = cz + (dz - cz) * k / 4; pts.push(new THREE.Vector3(x, 0, z), new THREE.Vector3(x, -0.5, z)); }
     }
     if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
-    const tilt = 50 * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const look = this.big ? pcLook() : null;
+    if (look) { // un peu du décor du fond (lisière, camps) reste dans le cadre
+      const zs = pts.map(p => p.z), z0 = Math.min(...zs) - 3.4;
+      pts.push(new THREE.Vector3(0, look === 'C' ? 2.2 : 1.6, z0));
+    }
+    const safe = safeNdc(this.canvas, 0.97);
+    const tilt = (look === 'C' ? 42 : 50) * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
     const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const v = p.clone().project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }); return { x0, x1, y0, y1 }; };
     for (let it = 0; it < 4; it++) {
       let lo = 4, hi = 120;
-      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(-b.x0, b.x1, -b.y0, b.y1) > 0.97) lo = d; else hi = d; }
+      for (let k = 0; k < 30; k++) { d = (lo + hi) / 2; place(d); const b = bbox(); if (Math.max(safe.x0 - b.x0, b.x1 - safe.x1, safe.y0 - b.y0, b.y1 - safe.y1) > 0) lo = d; else hi = d; }
       d = hi; place(d);
-      const b = bbox(), cy = (b.y0 + b.y1) / 2, cx = (b.x0 + b.x1) / 2, half = d * Math.tan(cam.fov * Math.PI / 360);
+      const b = bbox(), cy = (b.y0 + b.y1) / 2 - (safe.y0 + safe.y1) / 2, cx = (b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2, half = d * Math.tan(cam.fov * Math.PI / 360);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
       target.addScaledVector(up, cy * half).addScaledVector(right, cx * half * cam.aspect);
     }
     place(d);
-    const fog = this.scene.fog as THREE.Fog; fog.near = d * 0.92; fog.far = d * 1.9;
+    const fog = this.scene.fog as THREE.Fog; fog.near = d * (look ? 1.05 : 0.92); fog.far = d * (look ? 2.6 : 1.9);
     this.request();
   }
 
@@ -278,6 +300,16 @@ export class Board3D {
     const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
     const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
   }
+  /** Décor et pions agrandis seulement sur grand écran vu de côté ; renvoie vrai si ça a changé. */
+  private applyBig() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const big = !!this.decor && this.yaw === 0 && isBig(w, h);
+    if (this.decor) this.decor.visible = big;
+    if (this.floor) this.floor.visible = !big;
+    const ch = big !== this.big; this.big = big; return ch;
+  }
+  /** Pour les tests : grand écran avec décor actif. */
+  bigView() { return this.big; }
   /** Pour les tests : angle de vue (0 = de côté / depuis le bas, -90 = depuis la zone rouge). */
   viewAngle() { return Math.round(this.yaw * 180 / Math.PI); }
 
@@ -288,6 +320,7 @@ export class Board3D {
     if (!this.terrainKey) return;
     const y = this.chooseYaw();
     if (y !== this.yaw) { this.yaw = y; this.placeLights(); if (this.last) this.update(this.last); } // pions refaits (picto du dessus tourné)
+    if (this.applyBig() && this.last) this.update(this.last);
     this.fit();
   }
 
@@ -379,7 +412,7 @@ export class Board3D {
       const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
       if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
-      e.obj.scale.setScalar(off.scale);
+      e.obj.scale.setScalar(off.scale * (this.big ? PC_PAWN : 1));
       const far = e.obj.position.distanceTo(to) > 0.3;
       if (!fast && far) e.tween = { from: e.obj.position.clone(), t0: performance.now(), dur: 380 };
       else { e.obj.position.copy(to); e.tween = undefined; }
