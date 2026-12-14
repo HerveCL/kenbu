@@ -40,6 +40,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const hpHidden = sh.figs.filter(m => !m.hpVisible).length, actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
+    if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
@@ -208,6 +209,26 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (new Set(ids.map(u => u.n)).size !== ids.length || ids.some(u => !u.n || u.p === undefined)) note(vp.name, 'noms en double ou manquants entre les deux clans : ' + JSON.stringify(ids));
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
+  if (vp.v3d && vp.width >= 1100) { // PC : paysage naturel en plein écran, bandeau du bas sur une ligne, zoom et vue d'ensemble (demande d'Hervé)
+    const pc = await page.evaluate(() => { const b = window.kenbu3d, bar = document.getElementById('actionbar').getBoundingClientRect(), leg = document.getElementById('legend').getBoundingClientRect(), cv = document.getElementById('board3d').getBoundingClientRect();
+      return { big: b.bigView(), bar: { top: bar.top, bottom: bar.bottom, h: bar.height }, leg: { top: leg.top, bottom: leg.bottom, left: leg.left }, barRight: bar.right, cv: { w: cv.width, h: cv.height }, win: { w: innerWidth, h: innerHeight },
+        chip: !!document.querySelector('#actionbar .selchip') && getComputedStyle(document.querySelector('#actionbar .selchip')).display !== 'none', ov: document.getElementById('overview').hidden }; });
+    if (!pc.big) note(vp.name, 'PC : paysage naturel pas affiché');
+    if (pc.cv.w < pc.win.w - 2 || pc.cv.h < pc.win.h - 2) note(vp.name, 'PC : le paysage ne remplit pas la fenêtre ' + JSON.stringify(pc.cv));
+    if (pc.bar.h > 84 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
+    if (!pc.chip) note(vp.name, 'PC : pion sélectionné absent du bandeau');
+    if (!pc.ov) note(vp.name, 'PC : bouton « Vue d\'ensemble » visible sans zoom');
+    const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
+    await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
+    if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
+    await page.screenshot({ path: `shots/${vp.name}-3z-zoom.png` });
+    await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Space'); await page.waitForTimeout(100);
+    if (await page.evaluate(() => window.kenbu3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'PC : Espace ne remet pas la vue d\'ensemble');
+    // bambous et roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
+    const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
+      return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
+    if (!fr.n || fr.bad.length) note(vp.name, 'PC : bambous devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+  }
   // plus de carte « À toi de jouer » (choix d'Hervé) : le n° du tour est dans le coin du plateau
   const tag = await page.evaluate(() => ({ txt: document.getElementById('turntag').textContent, vis: !document.getElementById('turntag').hidden, card: /À toi de jouer|L'IA réfléchit/.test(document.getElementById('panel').textContent) }));
   if (!tag.vis || !/^Tour \d+$/.test(tag.txt)) note(vp.name, 'coin du plateau : n° du tour absent ou faux (' + tag.txt + ')');

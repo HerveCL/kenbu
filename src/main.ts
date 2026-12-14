@@ -15,9 +15,8 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   document.documentElement.dataset.theme = k;
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
-{ // maquettes PC (grand écran) : ?pc=A|B|C, en essai
-  const k = new URLSearchParams(location.search).get('pc');
-  if (k === 'A' || k === 'B' || k === 'C' || k === 'N') document.documentElement.dataset.pc = k;
+{ // PC (grand écran) : paysage naturel et panneaux posés dessus (choix d'Hervé, 14/12/2026) ; ?pc=classique = ancien affichage
+  document.documentElement.dataset.pc = new URLSearchParams(location.search).get('pc') === 'classique' ? 'off' : 'N';
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
@@ -122,7 +121,7 @@ function legendHtml() {
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
   // sur téléphone la légende est repliée derrière un bouton « Terrains » (demande d'Hervé) ; sur PC elle reste ouverte
   $('legend').classList.toggle('open', legendOpen);
-  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="Touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
+  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
@@ -142,6 +141,7 @@ function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
   return new Map<string, S.Dest>();
 }
+let viewTurn = -1;
 function drawBoard() {
   ensure3d();
   const use = !!b3d && want3d();
@@ -158,6 +158,7 @@ function drawBoard() {
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
+  if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé)
   b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
 }
 

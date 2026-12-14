@@ -17,7 +17,7 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 
 const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
-import { pcLook, isBig, boardDecor, decorGround, safeNdc } from './decor3d';
+import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -240,11 +240,6 @@ export class Board3D {
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
-    } else if (look && this.shape === 'allonge') { // grand écran (PC) : décor autour du plateau vu de côté
-      const o = outline(v.cells, 1.8), xs = o.map(p => p.x), zs = o.map(p => p.z);
-      const d = new THREE.Group(); d.add(boardDecor(look, { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, -0.92), decorGround(look, -0.921));
-      if (look === 'C') { top.material.color.set(0x9a8466); base.material.color.set(0x5f4f3a); }
-      this.decor = d; this.terrainGroup.add(d);
     }
     this.applyBig();
 
@@ -274,12 +269,8 @@ export class Board3D {
     }
     if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
     const look = this.big ? pcLook() : null;
-    if (look && look !== 'N') { // un peu du décor du fond (lisière, camps) reste dans le cadre
-      const zs = pts.map(p => p.z), z0 = Math.min(...zs) - 3.4;
-      pts.push(new THREE.Vector3(0, look === 'C' ? 2.2 : 1.6, z0));
-    }
     const safe = safeNdc(this.canvas, 0.97);
-    const tilt = (look === 'C' ? 42 : 50) * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const tilt = 50 * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
     const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
@@ -362,10 +353,12 @@ export class Board3D {
     const big = !!this.decor && this.yaw === 0 && isBig(w, h);
     if (this.decor) this.decor.visible = big;
     if (this.floor) this.floor.visible = !big;
-    const nat = big && pcLook() === 'N', bg = new THREE.Color(nat ? 0x39403f : TH().bg3d);
+    const nat = big, bg = new THREE.Color(nat ? 0x39403f : TH().bg3d);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
     const ch = big !== this.big; this.big = big; return ch;
   }
+  /** Pour les tests : cases dont les bambous/roseaux de devant sont écartés, et cases qui en ont. */
+  fronts3d() { return { faded: [...this.fronts].filter(([, m]) => (m.material as THREE.Material).opacity < 1).map(([k]) => k), all: [...this.fronts.keys()] }; }
   /** Pour les tests : grand écran avec décor actif. */
   bigView() { return this.big; }
   /** Pour les tests : angle de vue (0 = de côté / depuis le bas, -90 = depuis la zone rouge). */

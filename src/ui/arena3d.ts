@@ -7,7 +7,7 @@ import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
-import { pcLook, isBig, arenaDecor, decorGround, safeNdc } from './decor3d';
+import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import { hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
@@ -101,9 +101,6 @@ export class Arena3D {
     if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
       const d = natureArena(n, v.terrain); this.extra = d; this.floor = classic; this.decor.add(d);
-    } else if (look) { // grand écran (PC) : enclos de rideaux, bannières, braseros autour de l'arène
-      const d = new THREE.Group(); d.add(arenaDecor(look, n, -0.45), decorGround(look, -0.451));
-      this.extra = d; this.decor.add(d);
     }
     this.applyBig();
 
@@ -137,7 +134,6 @@ export class Arena3D {
     const pts: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (half - 0.02), 0, sz * (half - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * half, PAWN_H.roi + 0.75, -half + 0.5)); // dégâts prévus au-dessus des pions du fond
-    if (this.big) pts.push(new THREE.Vector3(0, 0.6, -half - 1.6)); // grand écran : le rideau du fond reste dans le cadre
     const target = new THREE.Vector3(); let d = 30; const safe = safeNdc(this.canvas, 0.99);
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
     const bbox = () => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; pts.forEach(p => { const q = p.clone().project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return { x0, x1, y0, y1 }; };
@@ -157,7 +153,7 @@ export class Arena3D {
     const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
     if (this.extra) this.extra.visible = big;
     if (this.floor) this.floor.visible = !big;
-    const bg = new THREE.Color(big && pcLook() === 'N' ? 0x39403f : currentTheme().bg3d);
+    const bg = new THREE.Color(big ? 0x39403f : currentTheme().bg3d);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big;
   }

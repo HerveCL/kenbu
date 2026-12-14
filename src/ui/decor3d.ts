@@ -1,14 +1,14 @@
-/* Kenbu – décor autour du plateau et de l'arène, sur grand écran (PC). Formes simples et facettées, couleurs minérales sourdes :
+/* Kenbu – éléments de décor du paysage PC (autour du plateau et de l'arène). Formes simples et facettées, couleurs minérales sourdes :
    pins, lanternes de pierre, rochers, collines, camps des deux clans (rideaux jinmaku et bannières nobori aux couleurs des clans,
    sans kamon). Tout le décor est fusionné en un seul objet (un appel de dessin). Affichage seulement. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-/** Maquettes PC proposées à Hervé (14/12/2026) : A grande table + panneau, B plein écran, C champ de bataille. */
-export type PcLook = 'A' | 'B' | 'C' | 'N';
+/** Affichage PC choisi par Hervé le 14/12/2026 : paysage naturel (N), plein écran, panneaux posés sur le paysage.
+ *  ?pc=classique dans l'adresse garde l'ancien plateau en tuiles (comparaison). */
+export type PcLook = 'N';
 export function pcLook(): PcLook | null {
-  const k = typeof document !== 'undefined' ? document.documentElement.dataset.pc : undefined;
-  return k === 'A' || k === 'B' || k === 'C' || k === 'N' ? k : null;
+  return typeof document !== 'undefined' && document.documentElement.dataset.pc === 'N' ? 'N' : null;
 }
 /** Grand écran : dessin assez large et en paysage (PC). Le téléphone garde son affichage. */
 export const isBig = (w: number, h: number) => w >= 900 && h >= 420 && w / h >= 1.15;
@@ -100,60 +100,11 @@ export class DecorKit {
   }
 }
 
-/** Sol du décor : gravier gris (maquettes A et B) ou herbe (C), grand disque qui s'efface dans la brume. */
-export function decorGround(look: PcLook, y: number) {
-  const c = look === 'C' ? C.grass : C.gravel;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const x = cv.getContext('2d')!, r = rnd(5);
-  x.fillStyle = '#' + new THREE.Color(c).getHexString(); x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2400; i++) { const v = r(); x.fillStyle = v > 0.5 ? '#ffffff' : '#000000'; x.globalAlpha = 0.02 + r() * 0.03; x.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 60);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, y, 0), new THREE.MeshStandardMaterial({ map: t, roughness: 1 }));
-  m.receiveShadow = true; m.name = 'decorGround';
-  return m;
-}
-
-/** Décor autour du plateau allongé vu de côté (rouge à gauche, bleu à droite). b = emprise du socle. */
-export function boardDecor(look: PcLook, b: { x0: number; x1: number; z0: number; z1: number }, y0: number) {
-  const k = new DecorKit(y0), r = rnd(31);
-  // camps des clans, en retrait derrière chaque zone de départ (coins hauts de l'écran, hors du plateau)
-  k.camp(b.x0 + 0.4, b.z0 - 1.2, 0, 1);
-  k.camp(b.x1 - 0.4, b.z0 - 1.2, 1, -1);
-  // lisière de pins au fond, collines plus loin
-  for (let i = 0; i < 16; i++) { const x = b.x0 - 3 + (b.x1 - b.x0 + 6) * i / 15 + (r() - 0.5) * 0.8, z = b.z0 - 3.8 - r() * 2.2; (i % 4 === 2 ? k.bush(x, z, 1 + r() * 0.4) : k.pine(x, z, 1.1 + r() * 0.6)); }
-  for (let i = 0; i < 7; i++) k.hill(b.x0 - 6 + (b.x1 - b.x0 + 12) * i / 6, b.z0 - 10 - r() * 4, 5 + r() * 3, 2.5 + r() * 2.5, C.hillFar);
-  // lanternes et rochers aux coins bas (bas de l'écran : bas, pour ne rien cacher)
-  k.lantern(b.x0 - 0.2, b.z1 - 1.6, 1); k.lantern(b.x1 + 0.2, b.z1 - 1.6, 1);
-  k.rock(b.x0 - 1.4, b.z1 - 1.5, 1.2, 1); k.rock(b.x1 + 1.5, b.z1 - 1.2, 1.4, 2); k.rock(b.x0 - 0.6, b.z1 + 1.4, 0.8, 3); k.rock(b.x1 + 0.4, b.z1 + 1.6, 0.9, 4);
-  if (look === 'C') { // champ de bataille : forêt plus dense sur les côtés, collines proches
-    for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, x = (s < 0 ? b.x0 - 2.5 : b.x1 + 2.5) + s * r() * 4, z = b.z0 + 3 + r() * (b.z1 - b.z0 + 2); k.pine(x, z, 1 + r() * 0.7); }
-    k.hill(b.x0 - 5, b.z1 + 1, 3.5, 1.6); k.hill(b.x1 + 5, b.z1 + 1.5, 3.8, 1.8);
-  }
-  return k.mesh();
-}
-
-/** Décor de l'arène (carré n×n) : enclos de rideaux jinmaku, bannières des deux clans, braseros, lanternes. */
-export function arenaDecor(look: PcLook, n: number, y0: number) {
-  const k = new DecorKit(y0), h = n / 2 + 1.3, r = rnd(17);
-  // rideaux sur les côtés et au fond ; le côté du joueur (devant la caméra) reste ouvert
-  k.curtain(-h - 1.2, -h - 0.8, -h - 1.2, 0, 0, 0.6);
-  k.curtain(h + 1.2, -h - 0.8, h + 1.2, 0, 1, 0.6);
-  k.curtain(-h - 1.2, -h - 0.8, h + 1.2, -h - 0.8, 1, 0.6);
-  // bannières : joueur (rouge) devant, adversaire (bleu) au fond
-  k.banner(-h - 0.7, h - 1.2, 0, 0.6); k.banner(-h - 0.7, 1.2, 0, 0.6); k.banner(h + 0.7, -h + 0.4, 1, 0.6, Math.PI); k.banner(h + 0.7, -1.2, 1, 0.6, Math.PI);
-  k.brazier(-h - 0.7, -h + 0.6, 0.9); k.brazier(h + 0.7, h - 0.8, 0.9);
-  k.lantern(-h - 0.8, h + 0.2, 0.8); k.lantern(h + 0.8, h + 0.2, 0.8);
-  k.rock(-h - 2.2, 2.5, 1, 5); k.rock(h + 2.4, 1.8, 1.2, 6); k.rock(-h - 2.6, -1.5, 0.8, 7);
-  for (let i = 0; i < 8; i++) { const s = i % 2 ? 1 : -1; k.pine(s * (h + 4 + r() * 3), -h - 1 + r() * h, 0.9 + r() * 0.4); }
-  if (look === 'C') for (let i = 0; i < 6; i++) k.hill(-12 + i * 5, -h - 7 - r() * 3, 4 + r() * 2, 2 + r() * 2, C.hillFar);
-  return k.mesh();
-}
-
 /** Zone de l'écran où cadrer le plateau, en coordonnées normalisées (−1..1). En plein écran (maquette B), les panneaux
  *  flottent par-dessus le dessin : on cadre le plateau dans la partie libre (à gauche du panneau, entre le titre et la barre). */
 export function safeNdc(canvas: HTMLCanvasElement, m: number) {
   const s = { x0: -m, x1: m, y0: -m, y1: m };
-  if ((pcLook() !== 'B' && pcLook() !== 'N') || typeof document === 'undefined') return s;
+  if (pcLook() !== 'N' || typeof document === 'undefined') return s;
   const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return s;
   const nx = (px: number) => (px - r.left) / r.width * 2 - 1, ny = (py: number) => 1 - (py - r.top) / r.height * 2;
   const box = (id: string) => { const e = document.getElementById(id) || document.querySelector(id); if (!e || (e as HTMLElement).hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
