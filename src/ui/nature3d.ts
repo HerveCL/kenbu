@@ -157,16 +157,7 @@ export function natureBoard(v: NatureBoardIn) {
   if (gm) { gm.renderOrder = 2; out.add(gm); }
   [0x9a3b2c, 0x3d5f8f].forEach((c, p) => { const m = zbag[p].mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false); if (m) { m.renderOrder = 3; out.add(m); } });
 
-  // autour : forêt, camps des clans, collines (décor de la maquette précédente, posé sur le sol naturel)
-  const x0 = Math.min(...xs) - 1.8, x1 = Math.max(...xs) + 1.8, z0 = Math.min(...zs) - 1.6, z1 = Math.max(...zs) + 1.6;
-  const k = new DecorKit(OUT), rr = (i: number) => h2(i, 3, 91);
-  k.camp(x0 - 0.3, z0 - 0.6, 0, 1); k.camp(x1 + 0.3, z0 - 0.6, 1, -1);
-  for (let i = 0; i < 40; i++) { // lisière de forêt : au fond et sur les côtés, jamais devant
-    const t = rr(i), side = i % 3, x = side === 0 ? x0 - 2 + t * (x1 - x0 + 4) : side === 1 ? x0 - 2.5 - rr(i + 50) * 4 : x1 + 2.5 + rr(i + 50) * 4;
-    const z = side === 0 ? z0 - 2.6 - rr(i + 100) * 3 : z0 - 1 + rr(i + 150) * (z1 - z0 + 1);
-    const y = hf(x, z) - OUT; k.y0 = OUT + y; (i % 5 === 0 ? k.bush(x, z, 1 + rr(i + 200) * 0.5) : k.pine(x, z, 0.9 + rr(i + 200) * 0.7)); k.y0 = OUT;
-  }
-  const dm = k.mesh(); out.add(dm);
+  // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)
   return { group: out, height: hf, fronts };
 }
 

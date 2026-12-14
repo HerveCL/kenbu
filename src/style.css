@@ -351,3 +351,6 @@ html[data-pc=N] header h1 .logo{width:48px;height:48px;border-radius:10px;box-sh
 }
 /* la dernière action seule, sans le mot « Journal » (demande d'Hervé, 14/12/2026) */
 @media(min-width:1100px) and (min-height:620px){html[data-pc=N] .logtop .last{color:#f1e9d6}}
+/* dernière action du journal alignée sur les boutons aide/menu (demande d'Hervé le 14/12/2026) */
+html[data-pc=N] #logTop{top:10px}
+html[data-pc=N] .logtop summary{height:48px;min-height:48px;margin-top:0}
