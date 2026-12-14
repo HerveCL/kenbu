@@ -562,7 +562,7 @@ export class Board3D {
       const s = this.toScreen(v), p = this.pick(s.x, s.y);
       const pawn = p.unitId !== null ? this.pawns.get(p.unitId) : undefined;
       const hit = p.mark ? p.mark : pawn ? pawn.cell : p.cell;
-      if (hit && hit.q === q && hit.r === r) return s;
+      if (hit && hit.q === q && hit.r === r && this.free(s)) return s;
     }
     return null;
   }
@@ -572,10 +572,12 @@ export class Board3D {
     const sc = e.obj.scale.x;
     for (const [fy, fx] of [[0.8, 0], [0.98, 0], [0.55, 0], [0.3, 0], [0.8, 0.15], [0.8, -0.15], [0.5, 0.2], [0.5, -0.2]]) {
       const s = this.toScreen(e.to.clone().add(new THREE.Vector3(fx * sc, e.h * sc * fy, 0)));
-      if (this.pick(s.x, s.y).unitId === id) return s;
+      if (this.pick(s.x, s.y).unitId === id && this.free(s)) return s;
     }
     return null;
   }
+  /** Pour les tests : le point n'est caché par aucun panneau posé sur le plateau (journal, bandeau, boutons). */
+  private free(s: { x: number; y: number }) { return typeof document === 'undefined' || document.elementFromPoint(s.x, s.y) === this.canvas; }
   /** Pour les tests : cases des pions dessinés. */
   /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
