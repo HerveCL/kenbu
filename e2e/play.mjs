@@ -414,6 +414,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       }
       if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); break; }
       await once('sel', `shots/${vp.name}-3b-select.png`);
+      if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
+          return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
+        if (ch.sst < 0.7 || ch.lg > 0.3) note(vp.name, 'PC : chips du pion sur fond clair, terrains (cliquables) sombres : pas respecté ' + JSON.stringify(ch));
+        if (ch.endDis && !/rgb\(1[2-5]\d, 6\d, 5\d\)/.test(ch.endBg)) note(vp.name, 'PC : bouton principal pas en rouge bengara tant qu\'il reste des points ' + JSON.stringify(ch));
+        if (ch.endDis && ch.sand < 0.7) note(vp.name, 'PC : sandales peu visibles sur le bouton rouge ' + JSON.stringify(ch));
+        if (ch.undo !== ch.name || ch.undoAll !== ch.name) note(vp.name, 'PC : texte des boutons Annuler/Début pas de la même couleur que le prénom ' + JSON.stringify(ch)); }
       const before = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
       const foe = await page.evaluate(([q, r]) => { const u = window.kenbuDebug.game.units.find(x => x.q === q && x.r === r); return u ? u.id : null; }, [p.q, p.r]);
       if (!(await (foe !== null && !vp.v3d ? clickUnit(foe) : clickCell(p.q, p.r)))) { note(vp.name, `case ${p.q},${p.r} impossible à toucher (cachée)`); break; }
