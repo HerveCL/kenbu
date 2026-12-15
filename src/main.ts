@@ -41,7 +41,9 @@ type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean }
 
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
-let logMarks: number[] = [], history: Game[] = [], log: string[] = [], seed = 1, terrainOn = true;
+/** Une ligne du journal, ou un combat : sa ligne de résultat et le détail de ses actions (journal commun plateau + arène, choix d'Hervé le 15/12/2026). */
+type LogItem = string | { h: string; l: string[] };
+let logMarks: number[] = [], history: Game[] = [], log: LogItem[] = [], seed = 1, terrainOn = true;
 // Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
@@ -64,7 +66,7 @@ function loadSettings() {
     if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
   } catch { /* réglages par défaut */ }
 }
-interface Save { v: 1; g: Game; log: string[]; seed: number; clan: ClanEntry[]; date: number }
+interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
   if (!g || g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); return; }
   const s: Save = { v: 1, g, log, seed, clan, date: Date.now() };
@@ -126,6 +128,7 @@ function legendHtml() {
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
 $('frise').addEventListener('click', e => {
+  if ((e.target as Element).closest('#jPill')) { journalOpen = true; render(); return; }
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
   arenaTerrOpen = !arenaTerrOpen; render();
 });
@@ -275,7 +278,10 @@ function renameEntry(i: number, raw: string) {
 
 // options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
 let optsOpen = false;
-document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'opts') optsOpen = t.open; if (t.id === 'logBox') logOpen = t.open; }, true);
+document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'opts') optsOpen = t.open;
+  if (t.id === 'logBox') { logOpen = t.open; const ol = t.querySelector<HTMLElement>('#log'); if (ol && t.open) ol.scrollTop = ol.scrollHeight; } }, true);
+$('journal').addEventListener('click', e => { if ((e.target as Element).closest('[data-jclose]')) { journalOpen = false; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && journalOpen) { journalOpen = false; render(); } });
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="an">+ ${rankIcon(t, 12)}${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></button>`).join('');
@@ -313,12 +319,36 @@ function playPanel() {
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return `${end}
     ${g.winner === null || u ? unitCard(u) : ''}
-    ${pcWide() ? '' : `<div class="card"><h3>Journal</h3>${logList()}</div>`}`;
+`;
 }
-const logList = () => `<ol id="log" reversed>${log.slice().reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ol>`;
+/** Journal commun au plateau et à l'arène, dans l'ordre (la dernière action en bas, surlignée) ; chaque combat est regroupé sous sa ligne « Combat (…) ». */
+function journalItems(): LogItem[] {
+  if (!arena) return log;
+  const A = arena.A, c = arena.c;
+  return [...log, { h: `Combat en cours (${S.TERRAINS[A.terrain].name}, ${c.att.length} contre ${c.def.length})`, l: A.log.length ? A.log : ['Le combat commence.'] }];
+}
+function lastAction() {
+  if (arena) return arena.A.log[arena.A.log.length - 1] || 'Le combat commence.';
+  const x = log[log.length - 1];
+  return x === undefined ? '' : typeof x === 'string' ? x : x.h;
+}
+/** Téléphone : la dernière action sur une ligne, sous le plateau ou l'arène ; un toucher ouvre le journal complet, qui monte du bas (maquette A, 15/12/2026). */
+const jPillHtml = () => `<button class="jpill" id="jPill" aria-haspopup="dialog" title="Ouvrir le journal complet"><span class="last">${esc(lastAction())}</span><b aria-hidden="true">▾</b></button>`;
+let journalOpen = false;
+function journalSheet(show: boolean) {
+  const el = $('journal'); el.hidden = !(show && journalOpen);
+  if (el.hidden) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="jback" data-jclose="1"></div><div class="card jcard" role="dialog" aria-modal="true" aria-label="Journal"><span class="jgrip" aria-hidden="true"></span><div class="jhead"><h3>Journal</h3><button class="wood" id="jClose" data-jclose="1" aria-label="Fermer le journal">✕</button></div>${logList()}</div>`;
+  const ol = el.querySelector<HTMLElement>('#log'); if (ol) ol.scrollTop = ol.scrollHeight;
+}
+const logList = () => {
+  const it = journalItems();
+  return `<ol id="log" class="jlog">${it.map((x, i) => typeof x === 'string' ? `<li${i === it.length - 1 ? ' class="last"' : ''}>${esc(x)}</li>`
+    : `<li class="jgrp"><b>⚔ ${esc(x.h)}</b><ol>${x.l.map((l, j) => `<li${i === it.length - 1 && j === x.l.length - 1 ? ' class="last"' : ''}>${esc(l)}</li>`).join('')}</ol></li>`).join('')}</ol>`;
+};
 /** PC : la dernière action du journal, en haut entre « Vue d'ensemble » et les boutons aide/menu ; un clic ouvre le journal complet (idée d'Hervé, 14/12/2026). */
 function logTopHtml() {
-  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Ouvrir le journal complet" aria-label="Journal : dernière action"><span class="last">${esc(log[log.length - 1] || '')}</span></summary>${logList()}</details>`;
+  return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Ouvrir le journal complet" aria-label="Journal : dernière action"><span class="last">${esc(lastAction())}</span></summary>${logList()}</details>`;
 }
 /** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
 let logOpen = false;
@@ -370,10 +400,12 @@ function actionBar() {
 function arenaBar(bar: HTMLElement) {
   const view = arena!, A = view.A;
   bar.hidden = false; document.body.classList.add('hasbar');
-  if (view.done || A.winner) { bar.innerHTML = `<button id="aNext" class="primary ready">Continuer</button>`; return; }
+  // PC : fiche, étapes et aide dans le bandeau du bas, à gauche des boutons (maquette B, 15/12/2026)
+  const info = pcWide() ? (() => { const p = arenaParts(); return `<div class="abar" id="aturn">${p.sheet}<div class="amid"><div class="steps">${p.steps}</div><p class="ahint" id="ahint">${p.hint}</p></div></div>`; })() : '';
+  if (view.done || A.winner) { bar.innerHTML = info + `<button id="aNext" class="primary ready">Continuer</button>`; return; }
   const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f) : [];
   const label = !mine ? 'L\'IA joue…' : A.moved || !tg.length ? 'Terminer l\'action' : 'Ne pas attaquer';
-  bar.innerHTML = `<button id="aUndo" class="wood ico" ${mine && A.moved && view.prev ? '' : 'disabled'} aria-label="Annuler le déplacement">${ARROW1}<small>Annuler</small></button>`
+  bar.innerHTML = info + `<button id="aUndo" class="wood ico" ${mine && A.moved && view.prev ? '' : 'disabled'} aria-label="Annuler le déplacement">${ARROW1}<small>Annuler</small></button>`
     + `<button id="aPass" class="primary" ${mine ? '' : 'disabled'}>${label}</button>`
     + `<button id="aAuto" class="wood ico" ${busy ? 'disabled' : ''} aria-label="Résolution automatique" title="Résoudre tout le combat automatiquement">${ico('M5 4 L5 20 M9 5 L19 12 L9 19 Z')}<small>Auto</small></button>`;
 }
@@ -413,6 +445,8 @@ document.addEventListener('keydown', e => {
   else if (e.key === ' ' && b3d) { e.preventDefault(); b3d.overview(); }
 });
 $('overview').addEventListener('click', () => b3d?.overview());
+// PC : la frise de l'arène est en haut au centre ; toucher un portrait montre sa fiche dans le bandeau du bas
+$('afrise').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('button[data-fig]'); if (b && arena) { arenaFocus = arenaFocus === +b.dataset.fig! ? null : +b.dataset.fig!; render(); } });
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
 {
   const menu = $('menuList'), btn = $('menu');
@@ -435,17 +469,25 @@ $('overview').addEventListener('click', () => b3d?.overview());
 }
 
 function render() {
+  document.body.classList.toggle('inarena', !!arena); $('actionbar').classList.toggle('arena', !!arena);
   actionBar(); turnTag();
-  $('logTop').innerHTML = !arena && g && g.phase === 'play' && pcWide() ? logTopHtml() : '';
+  const inPlay = !!g && g.phase === 'play', phoneLog = inPlay && !pcWide();
+  $('logTop').innerHTML = inPlay && pcWide() ? logTopHtml() : '';
+  if (logOpen) { const ol = document.querySelector<HTMLElement>('#logTop #log'); if (ol) ol.scrollTop = ol.scrollHeight; }
+  journalSheet(phoneLog);
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
-  if (arena) { $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); fr.innerHTML = arenaTagHtml(); fr.hidden = false; $('panel').innerHTML = arenaPanel(); return; }
-  fr.hidden = true; arenaFocus = null; arenaTerrOpen = false;
+  if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
+    const pc = pcWide(), af = $('afrise'); af.hidden = !pc; af.innerHTML = pc ? arenaParts().strip : ''; $('panel').innerHTML = pc ? '' : arenaPanel();
+    fr.innerHTML = arenaTagHtml() + (phoneLog ? jPillHtml() : ''); fr.hidden = false;
+    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); return; }
+  $('afrise').hidden = true; $('afrise').innerHTML = '';
+  fr.hidden = !phoneLog; fr.innerHTML = phoneLog ? jPillHtml() : ''; arenaFocus = null; arenaTerrOpen = false;
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   drawBoard();
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
 }
-function addLog(s: string) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
+function addLog(s: LogItem) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 $('panel').addEventListener('click', e => {
@@ -522,7 +564,7 @@ function nextArena() {
 }
 function afterCombats() {
   if (reports.length) S.closeTurn(g, reports.length);
-  reports.forEach(rp => addLog(`Combat (${S.TERRAINS[rp.terrain].name}, ${rp.attackers.length} contre ${rp.defenders.length}) : ${rp.attWin === (turnWho === 0) ? 'victoire' : 'défaite'} pour toi.`));
+  reports.forEach(rp => addLog({ h: `Combat (${S.TERRAINS[rp.terrain].name}, ${rp.attackers.length} contre ${rp.defenders.length}) : ${rp.attWin === (turnWho === 0) ? 'victoire' : 'défaite'} pour toi.`, l: rp.log.slice() }));
   if (g.winner !== null) store.del(SAVE_KEY);
   if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
 }
@@ -611,8 +653,14 @@ function arenaTagHtml() {
 }
 const ACHIPS: [Arena.ModKey, string][] = [['att', 'Att'], ['def', 'Déf'], ['dmg', 'Dég'], ['move', 'Mvt'], ['init', 'Init']];
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }
-/** Panneau de l'arène, à hauteur fixe (demande d'Hervé) : frise de portraits = liste des combattants, une seule fiche, étapes, aide sur 2 lignes. */
+/** Panneau de l'arène, à hauteur fixe (demande d'Hervé) : frise de portraits = liste des combattants, une seule fiche, étapes, aide sur 2 lignes.
+ *  Sur PC (maquette B choisie par Hervé le 15/12/2026) : la frise passe en haut au centre, la fiche, les étapes et l'aide dans le bandeau du bas. */
 function arenaPanel() {
+  const p = arenaParts();
+  return `<div class="card aturn" id="aturn">${p.strip}${p.sheet}<div class="steps">${p.steps}</div><p class="ahint" id="ahint">${p.hint}</p></div>`;
+}
+function arenaParts() {
+  const pc = pcWide();
   const view = arena!, A = view.A, over = !!(view.done || A.winner);
   const f = over ? null : Arena.fighter(A, A.active)!, mine = !!f && f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
   // PV que chaque ennemi perdrait si tu l'attaques maintenant (hachurés dans sa barre)
@@ -624,7 +672,7 @@ function arenaPanel() {
   const tile = (id: number) => {
     const x = Arena.fighter(A, id)!, now = id === A.active && !over, gone = x.hp <= 0;
     return `<button class="ftile p${x.owner} ${now ? 'now' : ''} ${id === arenaFocus ? 'focus' : ''} ${gone ? 'dead' : ''}" data-fig="${id}" aria-label="${esc(figLine(x))}${gone ? ', tombé' : ''}" title="${esc(figLine(x))} · Initiative ${x.s.init}">
-      ${portraitHtml(x, now ? 46 : 36, gone)}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}</button>`;
+      ${portraitHtml(x, pc ? (now ? 58 : 46) : now ? 46 : 36, gone)}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}${pc ? `<span class="fnm">${esc(x.name || S.TYPES[x.type].name)}</span>` : ''}</button>`;
   };
   const strip = `<div class="fstrip" id="fstrip">${o.now.map(tile).join('')}`
     + (later.length && !over ? `<span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>` : '') + (over ? o.next : later).map(tile).join('')
@@ -634,10 +682,10 @@ function arenaPanel() {
   const W = S.WEAPONS[s.weapon], sdead = s.hp <= 0;
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
     return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
-  const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">
+  const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">${pc ? portraitHtml(s, 56, sdead) : ''}<div class="sbody">
     <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}</span></span>
     <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
-    ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div>`;
+    ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div></div>`;
   // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
   let steps: string, hint: string;
   const step = (n: number, txt: string, on: boolean, done: boolean) => `<span class="step ${on ? 'on' : ''} ${done ? 'done' : ''}">${n}. ${txt}</span>`;
@@ -656,10 +704,7 @@ function arenaPanel() {
       : tg.length ? 'Touche un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
   }
-  const older = A.log.slice(0, -3), last = A.log.slice(-3);
-  return `<div class="card aturn" id="aturn">${strip}${sheet}<div class="steps">${steps}</div><p class="ahint" id="ahint">${hint}</p></div>
-    <div class="card"><h3>Déroulé</h3>${older.length ? `<details><summary class="muted">Voir le début (${older.length} action${older.length > 1 ? 's' : ''})</summary><ol class="short">${older.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}
-    <ol id="log" class="short" start="${older.length + 1}">${last.map(l => `<li>${esc(l)}</li>`).join('') || '<li class="muted">Le combat commence.</li>'}</ol></div>`;
+  return { strip, sheet, steps, hint };
 }
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------

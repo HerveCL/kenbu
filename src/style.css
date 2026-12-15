@@ -379,3 +379,52 @@ html[data-pc=N] .actionbar #endTurn:disabled{background:linear-gradient(#8f4536,
 html[data-pc=N] .actionbar #endTurn:disabled .step,html[data-pc=N] .actionbar #endTurn:disabled .step svg.sico{color:#f1e4cf}
 html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
 }
+/* Journal commun plateau + arène (choix d'Hervé le 15/12/2026) : chaque combat regroupé sous sa ligne « Combat (…) », dernière action surlignée */
+#log.jlog{list-style:none;padding:0}
+#log.jlog>li{padding:5px 0;border-bottom:1px solid #00000012;margin:0}
+#log.jlog .jgrp>b{display:block;font:800 15px "Shippori Mincho",serif;color:var(--bengara);margin:4px 0 2px}
+#log.jlog .jgrp>ol{list-style:none;margin:0;padding:0 0 0 10px;border-left:3px solid #8f453655}
+#log.jlog .jgrp>ol>li{padding:3px 0}
+#log.jlog li.last{background:#c9a43a2e;border-radius:3px}
+/* Téléphone : la dernière action sur une ligne, sous le plateau ou l'arène ; un toucher ouvre le journal qui monte du bas */
+.jpill{flex:1 1 180px;min-width:0;display:flex;align-items:center;gap:8px;min-height:34px;padding:0 12px;border-radius:17px;background:#ffffff0f;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff26;font-size:13px;font-weight:400;text-align:left}
+.jpill .last{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jpill b{opacity:.6;font-size:11px}
+.jsheet[hidden]{display:none}.jsheet{position:fixed;inset:0;z-index:30}
+.jsheet .jback{position:absolute;inset:0;background:#0009}
+.jsheet .jcard{position:absolute;left:0;right:0;bottom:0;max-height:75vh;display:flex;flex-direction:column;border-radius:16px 16px 0 0;padding:8px 16px calc(12px + env(safe-area-inset-bottom));margin:0}
+.jsheet .jgrip{width:44px;height:5px;border-radius:3px;background:#00000030;margin:0 auto 6px}
+.jsheet .jhead{display:flex;align-items:center;justify-content:space-between}.jsheet .jhead h3{margin:0}
+.jsheet #jClose{min-height:40px;width:44px;padding:0;font-size:18px}
+.jsheet #log{flex:1;max-height:none;overflow:auto;margin-top:6px}
+.afrise[hidden]{display:none}
+@media(min-width:1100px) and (min-height:620px){
+html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
+html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}
+html[data-pc=N] .logtop #log.jlog .jgrp>b{color:#e0705a}
+html[data-pc=N] .logtop #log.jlog li.last{background:#c9a43a33}
+/* Arène sur PC (maquette B choisie par Hervé le 15/12/2026) : frise de l'ordre de jeu en haut au centre, fiche + étapes + boutons dans un seul bandeau en bas */
+html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 330px))}
+html[data-pc=N] .afrise{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;padding:2px 14px 6px;border-radius:12px;background:#1d2023e0;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;max-width:min(640px,calc(100vw - 2 * (min(400px,50vw - 330px) + 40px)))}
+html[data-pc=N] .afrise .fstrip{height:auto;gap:12px;padding:10px 6px 0}
+html[data-pc=N] .afrise .ftile{color:var(--light);cursor:pointer}
+html[data-pc=N] .afrise .ftile .fnm{font-size:12px;font-weight:700;max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+html[data-pc=N] .afrise .ftile .hpbar{height:5px}
+html[data-pc=N] .afrise .ftile.focus .portrait{outline-color:var(--light)}
+html[data-pc=N] .afrise .fsep{color:var(--lmute);border-right-color:#ffffff40}
+html[data-pc=N] #actionbar.arena{left:16px;right:16px;transform:none;width:auto;padding-right:10px;justify-content:flex-end;gap:10px}
+html[data-pc=N] .abar{flex:1;min-width:0;display:flex;align-items:center;gap:16px}
+html[data-pc=N] .abar .asheet{flex:0 0 380px;display:flex;align-items:center;gap:12px;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--light)}
+html[data-pc=N] .abar .asheet .portrait{box-shadow:0 0 0 2px #00000060}
+html[data-pc=N] .abar .asheet .sbody{flex:1;min-width:0}
+html[data-pc=N] .abar .asheet .who{font-size:17px;color:#e3d9c0}
+html[data-pc=N] .abar .asheet .sw{color:var(--lmute);font-size:12px}html[data-pc=N] .abar .asheet .sw .swpic{color:#e3d9c0}
+html[data-pc=N] .abar .asheet .shp{color:#e3d9c0}
+html[data-pc=N] .abar .asheet .hpbar{margin:4px 0;height:6px}
+html[data-pc=N] .abar .schips span{background:#efe6d2;border-radius:4px;color:#6d655a}html[data-pc=N] .abar .schips b{font-size:14px;color:#2a2623}
+html[data-pc=N] .abar .amid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+html[data-pc=N] .abar .steps{margin:0;flex-wrap:nowrap;white-space:nowrap;color:var(--lmute)}
+html[data-pc=N] .abar .steps .step{background:#ffffff14}html[data-pc=N] .abar .steps .step.on{background:var(--bengara);color:#fff}html[data-pc=N] .abar .steps .ia{background:var(--aigo);color:#fff}
+html[data-pc=N] .abar .steps .res{font:800 18px "Shippori Mincho",serif}html[data-pc=N] .abar .steps .res.win{color:#e0705a}html[data-pc=N] .abar .steps .res.lose{color:#9fb3cf}
+html[data-pc=N] .abar .ahint{color:#cfc8b8;font-size:13px;margin-top:4px}
+html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{flex:0 0 240px}
+}
