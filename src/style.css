@@ -465,3 +465,30 @@ html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{
   html[data-pc=N] .card.clan .nmin{font-size:17px;width:6.6ch}
   html[data-pc=N] .card.clan .chips{gap:4px}html[data-pc=N] .card.clan .chip{width:32px;height:32px;min-height:0}
 }
+
+/* Placement (maquette B choisie par Hervé le 15/12/2026) : file du clan, prochain pion, consigne courte ; panneau sur téléphone, bandeau du bas sur PC */
+.pqueue{display:flex;align-items:flex-end;gap:8px}
+.pq{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:1.1}
+.pq small{font-size:12px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pq.done{opacity:.5}.pq.done::after{content:"✓";position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:#4d6b3a;color:#fff;font-size:12px;display:grid;place-items:center}
+.pq.next .portrait{box-shadow:0 0 0 3px #f5b82e}.pq.next small{font-weight:700}
+.pnext{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.pnext b{font:700 18px "Shippori Mincho",serif}
+.pwpn{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;color:var(--mute)}.pwpn svg{width:18px;height:18px}
+.phint{margin:4px 0 0;font-size:13.5px;color:var(--mute)}.phint b{color:var(--bengara)}
+.card.place .pqueue{margin:10px 0 8px}.card.place .phint{margin-bottom:2px}
+@media(min-width:1100px) and (min-height:620px){
+  html[data-pc=N] #actionbar.place{height:auto;min-height:0;gap:22px;padding:12px 18px;padding-right:18px;max-width:none;right:16px;left:16px}
+  html[data-pc=N] #actionbar.place .pqueue{flex:none;gap:10px}
+  html[data-pc=N] #actionbar.place .pq{color:var(--light)}
+  html[data-pc=N] #actionbar.place .pmid{flex:1;min-width:0}
+  html[data-pc=N] #actionbar.place .pnext{flex-wrap:nowrap;color:var(--light)}
+  html[data-pc=N] #actionbar.place .utype,html[data-pc=N] #actionbar.place .pwpn,html[data-pc=N] #actionbar.place .phint{color:var(--lmute)}
+  html[data-pc=N] #actionbar.place .pwpn svg{color:var(--light)}
+  html[data-pc=N] #actionbar.place .phint b{color:#f0a493}
+  html[data-pc=N] #actionbar.place > button{flex:none;min-height:48px;white-space:nowrap}
+  html[data-pc=N] #actionbar.place > button:not(.primary){background:#2e2a26;color:#e3d9c0;box-shadow:inset 0 0 0 1px #ffffff22}
+  html[data-pc=N] #actionbar.place > button:not(.primary):disabled{opacity:.45}
+  html[data-pc=N] #actionbar.place #start:disabled{background:linear-gradient(#8f4536,#74362a);color:#f1e4cf;opacity:.55}
+  html[data-pc=N] #actionbar.place #start.ready{background:linear-gradient(#ecd37c,#cfa94a);color:#1c1916;box-shadow:inset 0 1px #ffffff60,0 2px 0 #8a6f2a,0 0 16px #e3c46866}
+}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] body:has(#actionbar.place:not([hidden])) .legend{bottom:118px}}

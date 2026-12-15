@@ -306,11 +306,25 @@ function settings() {
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
 }
 
+/** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
+function placeParts() {
+  const next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
+  const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
+  const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
+  const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 56 : 44)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
+  const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
+  const hint = next ? `<p class="phint">Touche une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>+1 DÉF</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
+  const btns = `<button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary${next ? '' : ' ready'}" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button>`;
+  return { queue, head, hint, btns, done };
+}
 function placePanel() {
-  const next = placing && placing[0];
-  return `<div class="card"><h2>Place tes pions</h2><p class="muted" style="margin:0">Touche une case de ta zone (bord rouge, ${S.shape() === 'allonge' && !want3d() ? 'à gauche' : 'de ton côté'}). Tant qu'un pion ne quitte pas sa zone, il garde un bonus de défense.</p>
-    ${next ? `<div class="row">${portraitHtml({ ...next, owner: 0 }, 40)}<span class="nm">À placer : ${rankIcon(next.type)}<b>${esc(next.name || S.TYPES[next.type].name)}</b> (${next.name ? S.TYPES[next.type].long.toLowerCase() + ', ' : ''}${S.WEAPONS[next.weapon].name})</span></div><p class="muted" style="margin:0">Encore ${placing!.length} pion${placing!.length > 1 ? 's' : ''}.</p>` : '<p>Tous tes pions sont placés.</p>'}
-    <div class="btns"><button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button></div></div>`;
+  const p = placeParts();
+  return `<div class="card place"><div class="status" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><h2 style="margin:0">Place tes pions</h2><span class="pts">${p.done} / ${clan.length}</span></div>
+    ${p.queue}${p.head}${p.hint}<div class="btns">${p.btns}</div></div>`;
+}
+function placeBar(bar: HTMLElement) {
+  const p = placeParts();
+  bar.innerHTML = `${p.queue}<div class="pmid">${p.head}${p.hint}</div>${p.btns}`;
 }
 
 function playPanel() {
@@ -383,6 +397,9 @@ function selChip() {
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
+  const placeOnBar = g.phase === 'placement' && pcWide();
+  bar.classList.toggle('place', placeOnBar);
+  if (placeOnBar) { bar.hidden = false; document.body.classList.add('hasbar'); placeBar(bar); return; }
   const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
   if (!show) { bar.innerHTML = ''; return; }
@@ -437,6 +454,7 @@ function undoStep(all = false) {
     else if (b.id === 'undo') undoStep();
     else if (b.id === 'undoAll') undoStep(true);
     else if (b.id === 'endTurn') finishTurn();
+    else placeButton(b.id);
   });
 }
 // raccourcis clavier (PC) : Entrée = fin du tour, Retour arrière = annuler
@@ -487,8 +505,14 @@ function render() {
   $('afrise').hidden = true; $('afrise').innerHTML = '';
   fr.hidden = !phoneLog; fr.innerHTML = phoneLog ? jPillHtml() : ''; arenaFocus = null; arenaTerrOpen = false;
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
+  // panneau avant le plateau : le relief se cadre autour (sur PC, le placement passe dans le bandeau du bas, plus de panneau)
+  $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? (pcWide() ? '' : placePanel()) : playPanel();
   drawBoard();
-  $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? placePanel() : playPanel();
+}
+function placeButton(id: string) {
+  if (id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
+  else if (id === 'resetPlace') { g.units = g.units.filter(u => u.owner !== 0); placing = clan.slice(); render(); }
+  else if (id === 'start') startGame();
 }
 function addLog(s: LogItem) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -501,9 +525,7 @@ $('panel').addEventListener('click', e => {
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
   else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
-  else if (b.id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
-  else if (b.id === 'resetPlace') { g.units = g.units.filter(u => u.owner !== 0); placing = clan.slice(); render(); }
-  else if (b.id === 'start') startGame();
+  else if (/^(autoPlace|resetPlace|start)$/.test(b.id)) placeButton(b.id);
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
