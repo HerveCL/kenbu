@@ -651,9 +651,9 @@ function arenaPanel() {
   } else {
     steps = `${step(1, 'Déplace-toi', !A.moved, A.moved)}<span aria-hidden="true">→</span>${step(2, 'Attaque', A.moved || !Arena.reach(A, f!).size, false)}`;
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
-    hint = !A.moved && tg.length ? 'Touche une case dorée pour te déplacer, ou un ennemi cerclé de rouge pour l\'attaquer.'
+    hint = !A.moved && tg.length ? 'Touche une case dorée pour te déplacer, ou un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
       : !A.moved ? 'Touche une case dorée pour te déplacer, en ligne droite. Aucun ennemi à portée.'
-      : tg.length ? 'Touche un ennemi cerclé de rouge : le chiffre donne ses PV perdus.' + extra
+      : tg.length ? 'Touche un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
   }
   const older = A.log.slice(0, -3), last = A.log.slice(-3);
@@ -721,7 +721,7 @@ const TUTO = [
       <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
   { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p><b>Renforts</b> : les pions collés à la case du combat, des deux camps, s'y joignent (3 par camp au plus). Reste groupé, un pion isolé est une proie.</p>
-      <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi cerclé de rouge est à portée, le chiffre donne les dégâts.</p>
+      <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi marqué d'un chiffre rouge est à portée : ce chiffre donne les dégâts.</p>
       <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
 ];
 function showTuto(step = 0) {
