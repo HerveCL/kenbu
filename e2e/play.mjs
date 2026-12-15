@@ -23,9 +23,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) note(vp.name, 'console ' + m.text()); });
   // clics : en 3D on vise l'écran (projection du dessin), en 2D les éléments SVG
-  const at = async pt => { if (!pt) return false; await page.mouse.click(pt.x, pt.y); return true; };
-  const clickUnit = id => vp.v3d ? page.evaluate(id => window.kenbu3d.tapUnit(id), id).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
-  const clickCell = (q, r) => vp.v3d ? page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r]).then(at)
+  // en 3D, on attend deux images avant de viser : la caméra se recale parfois juste après un changement d'écran (retour de l'arène, redimensionnement)
+  const settle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  let lastTap = null;
+  const at = async pt => { lastTap = pt; if (!pt) return false; await page.mouse.click(pt.x, pt.y); return true; };
+  const clickUnit = id => vp.v3d ? settle().then(() => page.evaluate(id => window.kenbu3d.tapUnit(id), id)).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
+  const clickCell = (q, r) => vp.v3d ? settle().then(() => page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r])).then(at)
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
   const clickFig = id => vp.v3d ? page.evaluate(id => window.kenbuArena3d.tapFighter(id), id).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
@@ -50,7 +53,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
     { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
-      if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - 64) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 64° (choix d\'Hervé) ' + JSON.stringify(tl)); }
+      if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
     if (vp.width >= 1100) { const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'); return p ? { w: p.getBoundingClientRect().width, bar: document.getElementById('actionbar').getBoundingClientRect().width } : null; });
       if (ab && (ab.w > 260 || ab.bar > 600)) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
@@ -416,7 +419,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (vp.v3d) console.log(await page.evaluate(id => { const b = window.kenbu3d, s = b.screenOfUnit(id); return JSON.stringify({ s, pick: b.pick(s.x, s.y), cells: b.pawnCells(), units: window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r]), sel: window.kenbuDebug.selected }); }, p.id));
         break;
       }
-      if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); if (vp.v3d) console.log('diagnostic sélection', await page.evaluate(id => { const b = window.kenbu3d, s = b.tapUnit(id), el = s && document.elementFromPoint(s.x, s.y); return JSON.stringify({ s, pick: s && b.pick(s.x, s.y), el: el && (el.id || el.className), sel: window.kenbuDebug.selected, phase: window.kenbuDebug.game.phase, turn: window.kenbuDebug.game.turn, left: window.kenbuDebug.game.movesLeft }); }, p.id)); break; }
+      if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); if (vp.v3d) console.log('diagnostic sélection', JSON.stringify(lastTap), await page.evaluate(id => { const b = window.kenbu3d, s = b.tapUnit(id), el = s && document.elementFromPoint(s.x, s.y); return JSON.stringify({ s, pick: s && b.pick(s.x, s.y), el: el && (el.id || el.className), sel: window.kenbuDebug.selected, phase: window.kenbuDebug.game.phase, turn: window.kenbuDebug.game.turn, left: window.kenbuDebug.game.movesLeft }); }, p.id)); break; }
       await once('sel', `shots/${vp.name}-3b-select.png`);
       if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
           return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
