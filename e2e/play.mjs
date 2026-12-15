@@ -200,6 +200,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
   if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
   if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
+  // Compose ton clan, maquette A (Hervé 15/12/2026) : corbeille ronde sans fond, différente des cases d'armes ; sur PC panneau 470 px, une ligne par pion
+  const clanA = await page.evaluate(() => { const d = document.querySelector('.urow .del'), c = document.querySelector('.urow .chip:not(.on)'), cs = getComputedStyle(d), ks = getComputedStyle(c);
+    const rows = [...document.querySelectorAll('.urow')].map(r => { const n = r.querySelector('.uname').getBoundingClientRect(), w = r.querySelector('.uwpn').getBoundingClientRect(); return Math.abs(n.top + n.height / 2 - (w.top + w.height / 2)) < 12 && w.left > n.left; });
+    return { round: parseFloat(cs.borderTopLeftRadius) >= d.offsetWidth / 2 - 1, clear: cs.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor), same: cs.backgroundImage === ks.backgroundImage && cs.borderRadius === ks.borderRadius,
+      trash: !!d.querySelector('svg.trash'), pen: document.querySelectorAll('.urow .pen').length, rk: document.querySelectorAll('.urow .utype .rk svg.rank').length, wpnInType: /·/.test(document.querySelector('.urow .utype').textContent),
+      w: document.getElementById('panel').getBoundingClientRect().width, oneLine: rows.every(Boolean) }; });
+  if (!clanA.round || !clanA.clear || clanA.same || !clanA.trash) note(vp.name, 'bouton « Retirer ce pion » qui ressemble aux cases d\'armes : ' + JSON.stringify(clanA));
+  if (clanA.pen !== 3 || clanA.rk !== 3 || clanA.wpnInType) note(vp.name, 'ligne de pion (✎, chevrons du type, nom de l\'arme retiré) : ' + JSON.stringify(clanA));
+  if (vp.name === 'desktop' && (Math.abs(clanA.w - 470) > 2 || !clanA.oneLine)) note(vp.name, 'Compose ton clan sur PC : panneau de 470 px, une ligne par pion attendus : ' + JSON.stringify(clanA));
   // noms et portraits (demande d'Hervé) : un nom par pion, tous différents, renommable ; un cadre de portrait par pion
   const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.urow input.nmin')].map(i => i.value), frames: document.querySelectorAll('.urow .portrait').length }));
   if (nm.names.length !== 3 || nm.names.some(n => !/^[A-Z][a-z]{2,5}$/.test(n)) || new Set(nm.names).size !== 3) note(vp.name, 'noms du clan absents ou en double : ' + JSON.stringify(nm.names));

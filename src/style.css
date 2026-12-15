@@ -432,3 +432,36 @@ html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{
 /* étape « Attaque » impossible : grisée, jamais en rouge (Hervé, 15/12/2026) */
 .steps .step.none{background:none;box-shadow:inset 0 0 0 1px #00000030;color:var(--mute);font-style:italic}
 @media(min-width:1100px) and (min-height:620px){html[data-pc=N] .abar .steps .step.none{background:none;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--lmute)}}
+
+/* Compose ton clan (maquette A choisie par Hervé le 15/12/2026) : ✎ près du nom, type = chevrons dans un carré bengara + nom long,
+   armes et illustration ensemble, corbeille ronde sans fond (ne pas ressembler aux cases d'armes) */
+.nmw{display:inline-flex;align-items:center;gap:5px;max-width:100%}.nmw .pen{font-style:normal;color:#8a8175;font-size:13px}
+.utype{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12.5px;color:var(--mute,#5a5249)}
+.utype .rk{flex:none;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:4px;background:var(--bengara)}
+.utype .rk svg{color:#f4ead6!important;width:10px;height:13px}
+.uwpn{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.uwpn .uart{flex:none;padding:0;width:170px;max-width:100%}
+.urow .del{flex:none;width:34px;height:34px;min-height:0;padding:0;border-radius:50%;background:transparent;box-shadow:none;border:1px solid transparent;color:#8a8175;display:inline-grid;place-items:center}
+.urow .del:hover,.urow .del:focus-visible{color:var(--bengara);background:#8F453614;border-color:#8F453640}
+.btns.adds > button[data-add]{flex-direction:row;gap:6px}
+.btns.adds > button[data-add] .at{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+.btns.adds > button[data-add] .rk{display:inline-grid;place-items:center;color:var(--bengara)}
+.btns.adds > button[data-add]:disabled .rk{opacity:.55}
+@media(max-width:560px){
+  .urow .uwpn{order:2;flex:1 0 100%;padding-left:46px;align-items:flex-start}.urow .uwpn .chips{padding-left:0}
+  .urow .uwpn .uart{width:auto;max-width:300px}
+  .btns.adds > button[data-add]{gap:3px}
+}
+@media(min-width:1100px) and (min-height:620px){
+  html[data-pc=N] .panel:has(> .card.clan){width:470px}
+  html[data-pc=N] .card.clan{padding:16px 18px}
+  html[data-pc=N] .card.clan .btns.adds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 6px!important}
+  html[data-pc=N] .card.clan .btns.adds > button[data-add]{justify-content:flex-start;gap:8px;min-height:52px;padding:0 10px;text-align:left}
+  html[data-pc=N] .card.clan .btns.adds .rk{width:28px;height:28px;border-radius:6px;background:#8F453622}
+  html[data-pc=N] .card.clan .btns.adds .rk svg{width:14px;height:18px}
+  html[data-pc=N] .card.clan .btns.adds .an{font-size:14px}html[data-pc=N] .card.clan .btns.adds .ap{font-size:11.5px}
+  html[data-pc=N] .card.clan .urow{flex-wrap:nowrap;gap:12px;padding:10px 0}
+  html[data-pc=N] .card.clan .uname{flex:1;min-width:0;gap:4px}
+  html[data-pc=N] .card.clan .nmin{font-size:17px;width:6.6ch}
+  html[data-pc=N] .card.clan .chips{gap:4px}html[data-pc=N] .card.clan .chip{width:32px;height:32px;min-height:0}
+}
