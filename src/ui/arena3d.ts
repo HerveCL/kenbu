@@ -11,7 +11,7 @@ import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { SqGrid } from './hexmath';
-import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
+import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
 
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
@@ -49,6 +49,14 @@ export class Arena3D {
   private floor: THREE.Object3D | null = null;
   private big = false;
   frames = 0;
+  /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue) et du cadre doré, en cases. */
+  goldSizes() {
+    const size = (o: THREE.Object3D) => { const b = new THREE.Box3().setFromObject(o), s = new THREE.Vector3(); b.getSize(s); return Math.min(s.x, s.z); }; // cases de côté 1
+    const out: number[] = [];
+    this.markGroup.children.forEach(m => { if (m.name === 'veil') out.push(size(m)); });
+    this.figGroup.traverse(o => { if (o.name === 'act' || o.name === 'actfill') out.push(size(o)); });
+    return out;
+  }
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
@@ -135,7 +143,7 @@ export class Arena3D {
   private fit() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, cam = this.camera, { ex, ez } = sqSize(this.g), hx = ex / 2, hz = ez / 2;
     cam.aspect = w / h;
-    const tilt = CAM_TILT * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const tilt = camTiltFor(this.big) * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * hx, PAWN_H.roi + 0.75, -hz + 0.5)); // dégâts prévus au-dessus des pions du fond
@@ -181,9 +189,9 @@ export class Arena3D {
   private spriteTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
     return this.got('st' + k, () => new THREE.SpriteMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
   }
-  private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-    // dessinée par-dessus tout : un pion posé juste devant ne la cache jamais (remarque d'Hervé)
-    return this.got('ft' + k, () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: false }));
+  private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, top = false) {
+    // barre de PV : cachée par un pion posé devant elle, sauf pour le pion qui joue ou celui qu'on a touché, dont la barre passe par-dessus (choix d'Hervé, 15/12/2026)
+    return this.got('ft' + k + (top ? ':top' : ''), () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top }));
   }
   private svgSprite(k: string, svg: string) {
     return this.got('sv' + k, () => {
@@ -231,22 +239,25 @@ export class Arena3D {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < f.hp - loss ? HP_COL[f.owner] : i < f.hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
-    }));
-    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = 7; g.add(hb);
+    }, f.active || f.focus));
+    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus; g.add(hb);
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
       const gold = this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e }));
       const frame = new THREE.Mesh(this.got('actframe', () => {
-        const sh = new THREE.Shape([new THREE.Vector2(-0.47, -0.47), new THREE.Vector2(0.47, -0.47), new THREE.Vector2(0.47, 0.47), new THREE.Vector2(-0.47, 0.47)]);
-        sh.holes.push(new THREE.Path([new THREE.Vector2(-0.39, -0.39), new THREE.Vector2(-0.39, 0.39), new THREE.Vector2(0.39, 0.39), new THREE.Vector2(0.39, -0.39)]));
+        const sh = new THREE.Shape([new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0.5, 0.5), new THREE.Vector2(-0.5, 0.5)]);
+        sh.holes.push(new THREE.Path([new THREE.Vector2(-0.42, -0.42), new THREE.Vector2(-0.42, 0.42), new THREE.Vector2(0.42, 0.42), new THREE.Vector2(0.42, -0.42)]));
         return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
       }), gold);
       frame.name = 'act'; frame.position.y = 0.008; g.add(frame);
+      // la case du pion qui joue est dorée en entier, jusqu'aux bords (remarque d'Hervé le 15/12/2026)
+      const fill = new THREE.Mesh(this.got('actfillg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), this.got('actfill', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e, transparent: true, opacity: 0.35, depthWrite: false })));
+      fill.name = 'actfill'; fill.position.y = 0.006; g.add(fill);
       const r = new THREE.Mesh(ringGeo(0.41, 0.47), gold); r.position.y = 0.011; g.add(r);
     }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
     if (f.target) {
-      const r = new THREE.Mesh(ringGeo(0.38, 0.47), this.got('red', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }))); r.position.y = 0.01; g.add(r);
+      // pas d'anneau rouge sous la cible (Hervé, 15/12/2026) : l'étiquette « −N » et les crans rouges de la barre de PV suffisent
       const txt = '−' + f.target.dmg + (f.target.kill ? '†' : '');
       const t = new THREE.Sprite(this.spriteTex('dmg' + txt, 96, 48, c => {
         c.fillStyle = '#D2392B'; c.fillRect(2, 2, 92, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(2, 2, 92, 44);
@@ -277,18 +288,62 @@ export class Arena3D {
     });
     [...this.figs.keys()].forEach(id => { if (!seen.has(id)) { this.figGroup.remove(this.figs.get(id)!.obj); this.figs.delete(id); } });
 
-    // cases atteignables : voile doré et point
+    // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point
     this.markGroup.clear();
     const veil = this.got('veil', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.3, depthWrite: false }));
     const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
-    const vg = this.got('veilg', () => new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
+    const vg = this.got('veilg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
     v.reach.forEach(c => {
       const w = sqWorld(c.x, c.y, this.g);
-      const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z);
-      const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z);
+      const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z); a.name = 'veil';
+      const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z); b.name = 'dot'; b.userData.cell = c.x + ',' + c.y;
       this.markGroup.add(a, b);
     });
+    // solution A d'Hervé (15/12/2026) : un pion devant une case marquée devient presque transparent, sauf le pion qui joue et les cibles ;
+    // une pastille dorée cachée par l'un de ceux-là (restés pleins) est dessinée par-dessus lui
+    const key = (x: number, y: number) => { const w = sqWorld(x, y, this.g); return Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2; };
+    const front = (x: number, y: number) => { const [a, b] = key(x, y).split(',').map(Number); return a + ',' + (b + 1); };
+    const marked = this.markedCells(v), solid = new Set<string>();
+    v.figs.forEach(f => {
+      const e = this.figs.get(f.id); if (!e) return;
+      const k = key(f.x, f.y), fade = !f.active && !f.target && [...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; });
+      this.setFade(e.obj, fade);
+      if (!fade) solid.add(k);
+    });
+    const topDot = this.got('dotTop', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, depthTest: false, depthWrite: false }));
+    this.markGroup.children.forEach(m => { if (m.name !== 'dot') return; const [x, y] = (m.userData.cell as string).split(',').map(Number); if (solid.has(front(x, y))) { (m as THREE.Mesh).material = topDot; m.renderOrder = 8; } });
     this.request();
+  }
+  /** Cases marquées (atteignables, ou occupées par une cible), en coordonnées du monde arrondies au demi. */
+  private markedCells(v: ArenaView3D) {
+    const k = (x: number, y: number) => { const w = sqWorld(x, y, this.g); return Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2; };
+    return new Set([...v.reach.map(c => k(c.x, c.y)), ...v.figs.filter(f => f.target).map(f => k(f.x, f.y))]);
+  }
+  private setFade(obj: THREE.Object3D, on: boolean) {
+    obj.userData.faded = on;
+    (obj.children[0] as THREE.Group).traverse(o => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const orig = (m.userData.orig ??= m.material) as THREE.Material;
+      m.material = on ? this.got('fade' + orig.uuid, () => { const c = orig.clone(); c.transparent = true; c.opacity = 0.3; c.depthWrite = false; return c; }) : orig;
+    });
+  }
+  /** Pour les tests : pions rendus transparents. */
+  fadedIds() { return [...this.figs].filter(([, e]) => e.obj.userData.faded).map(([id]) => id); }
+  /** Pour les tests : cases dorées dont le centre est caché par un pion opaque. */
+  hiddenMarks() {
+    const v = this.last; if (!v) return -1;
+    this.scene.updateMatrixWorld();
+    const onTop = (m?: THREE.Object3D) => !!m && ((m as THREE.Mesh).material as THREE.Material).depthTest === false;
+    const dotOf = (c: { x: number; y: number }) => this.markGroup.children.find(m => m.name === 'dot' && m.userData.cell === c.x + ',' + c.y);
+    const pts = [...v.reach.filter(c => !onTop(dotOf(c))).map(c => ({ c, own: -1 })), ];
+    let n = 0;
+    for (const { c, own } of pts) {
+      const w = sqWorld(c.x, c.y, this.g), p = new THREE.Vector3(w.x, ARENA_TOP + 0.01, w.z), dir = p.clone().sub(this.camera.position);
+      const dist = dir.length(); this.ray.set(this.camera.position, dir.normalize()); this.ray.camera = this.camera;
+      const hit = this.ray.intersectObjects(this.figGroup.children, true).find(h => h.distance < dist - 0.05 && (h.object as THREE.Mesh).isMesh && !(h.object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.transparent);
+      if (hit) { let o: THREE.Object3D | null = hit.object; while (o && o.parent !== this.figGroup) o = o.parent; if (o && o.userData.id !== own) n++; }
+    }
+    return n;
   }
 
   // ---------- rendu à la demande ----------
@@ -355,9 +410,9 @@ export class Arena3D {
         const p = new THREE.Vector3(dx, 0, 0).applyMatrix4(hp.matrixWorld), dir = p.clone().sub(this.camera.position).normalize();
         this.ray.set(this.camera.position, dir); this.ray.camera = this.camera; // les sprites en ont besoin
         const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)[0];
-        return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === false;
+        return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === !hp.userData.top;
       });
-      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right, hpVisible, active: !!e.obj.getObjectByName('act') };
+      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right, hpVisible, hpTop: !!e.obj.getObjectByName('hp')!.userData.top, active: !!e.obj.getObjectByName('act') };
     });
     return { inside, figs, marks: this.markGroup.children.length / 2 };
   }

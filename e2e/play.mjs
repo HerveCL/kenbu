@@ -23,9 +23,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) note(vp.name, 'console ' + m.text()); });
   // clics : en 3D on vise l'écran (projection du dessin), en 2D les éléments SVG
-  const at = async pt => { if (!pt) return false; await page.mouse.click(pt.x, pt.y); return true; };
-  const clickUnit = id => vp.v3d ? page.evaluate(id => window.kenbu3d.tapUnit(id), id).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
-  const clickCell = (q, r) => vp.v3d ? page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r]).then(at)
+  // en 3D, on attend deux images avant de viser : la caméra se recale parfois juste après un changement d'écran (retour de l'arène, redimensionnement)
+  const settle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  let lastTap = null;
+  const at = async pt => { lastTap = pt; if (!pt) return false; await page.mouse.click(pt.x, pt.y); return true; };
+  const clickUnit = id => vp.v3d ? settle().then(() => page.evaluate(id => window.kenbu3d.tapUnit(id), id)).then(at) : page.click(`.unit[data-id="${id}"] .hit`, { force: true }).then(() => true);
+  const clickCell = (q, r) => vp.v3d ? settle().then(() => page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r])).then(at)
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
   const clickFig = id => vp.v3d ? page.evaluate(id => window.kenbuArena3d.tapFighter(id), id).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
@@ -37,8 +40,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
-      const hpHidden = sh.figs.filter(m => !m.hpVisible).length, actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
-      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, actBad }; });
+      const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
+      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpTopBad, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
@@ -46,13 +49,27 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (vp.width < 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : téléphone, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
     if (vp.width < 1100) { const ph = await page.evaluate(() => ({ dots: document.querySelector('#menu .m3').getBoundingClientRect().width, img: document.querySelector('#menu .mlogo').getBoundingClientRect().width, menuR: document.getElementById('menu').getBoundingClientRect().right, w: innerWidth }));
       if (!ph.dots || ph.img || ph.menuR < ph.w - 40) note(vp.name, when + ' : téléphone, le bouton menu ⋯ doit rester à droite (le kabuto-menu est pour le PC) ' + JSON.stringify(ph)); }
+    { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
+    { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
+    { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
-      if (tl.b == null || Math.abs(tl.a - tl.b) > 1) note(vp.name, when + ' : caméra de l\'arène pas inclinée comme celle du plateau ' + JSON.stringify(tl)); }
-    if (vp.width >= 1100) { const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'); return p ? { w: p.getBoundingClientRect().width, bar: document.getElementById('actionbar').getBoundingClientRect().width } : null; });
-      if (ab && (ab.w > 260 || ab.bar > 600)) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab)); }
+      if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
+    if (vp.width >= 1100) { // arène sur PC, maquette B (Hervé, 15/12/2026) : frise en haut au centre, un seul bandeau en bas (fiche, étapes, boutons), journal en haut à droite
+      const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'),
+        af = r(document.getElementById('afrise')), lt = r(document.querySelector('#logTop summary')), sh = document.getElementById('asheet');
+        return p ? { w: p.getBoundingClientRect().width, bar: bar.getBoundingClientRect().width, iw: innerWidth, af: af && { c: (af.left + af.right) / 2, top: af.top, right: af.right, h: af.height }, lt: lt && { left: lt.left, top: lt.top },
+          sheetInBar: !!sh && bar.contains(sh), panel: document.getElementById('panel').innerHTML.trim() === '', strip: document.querySelectorAll('#afrise .ftile .fnm').length } : null; });
+      if (ab && ab.w > 260) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab));
+      if (ab && ab.bar < ab.iw * 0.9) note(vp.name, when + ' : PC, le bandeau du bas de l\'arène ne prend pas toute la largeur ' + JSON.stringify(ab));
+      if (ab && (!ab.af || Math.abs(ab.af.c - ab.iw / 2) > 3 || ab.af.top > 30 || !ab.strip)) note(vp.name, when + ' : PC, frise de l\'arène pas en haut au centre, ou sans prénoms ' + JSON.stringify(ab));
+      if (ab && (!ab.lt || ab.lt.top > 30 || (ab.af && ab.af.right > ab.lt.left - 4))) note(vp.name, when + ' : PC, journal absent en haut à droite de l\'arène, ou collé à la frise ' + JSON.stringify(ab));
+      if (ab && (!ab.sheetInBar || !ab.panel)) note(vp.name, when + ' : PC, fiche pas dans le bandeau du bas, ou panneau de droite encore là ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
+    { const gs = await page.evaluate(() => window.kenbuArena3d.goldSizes()); // le doré (cases atteignables, case du pion qui joue) remplit toute la case (remarque d'Hervé le 15/12/2026)
+      if (gs.some(v => v < 0.98 || v > 1.02)) note(vp.name, when + ' : doré qui ne remplit pas toute la case ' + JSON.stringify(gs)); }
+    if (st.hpTopBad) note(vp.name, when + ` : barre de PV par-dessus les pions pour un pion qui ne joue pas et n'est pas touché (${st.hpTopBad})`);
     if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D`);
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
     if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
@@ -183,6 +200,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
   if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
   if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
+  // Compose ton clan, maquette A (Hervé 15/12/2026) : corbeille ronde sans fond, différente des cases d'armes ; sur PC panneau 470 px, une ligne par pion
+  const clanA = await page.evaluate(() => { const d = document.querySelector('.urow .del'), c = document.querySelector('.urow .chip:not(.on)'), cs = getComputedStyle(d), ks = getComputedStyle(c);
+    const rows = [...document.querySelectorAll('.urow')].map(r => { const n = r.querySelector('.uname').getBoundingClientRect(), w = r.querySelector('.uwpn').getBoundingClientRect(); return Math.abs(n.top + n.height / 2 - (w.top + w.height / 2)) < 12 && w.left > n.left; });
+    return { round: parseFloat(cs.borderTopLeftRadius) >= d.offsetWidth / 2 - 1, clear: cs.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor), same: cs.backgroundImage === ks.backgroundImage && cs.borderRadius === ks.borderRadius,
+      trash: !!d.querySelector('svg.trash'), pen: document.querySelectorAll('.urow .pen').length, rk: document.querySelectorAll('.urow .utype .rk svg.rank').length, wpnInType: /·/.test(document.querySelector('.urow .utype').textContent),
+      w: document.getElementById('panel').getBoundingClientRect().width, oneLine: rows.every(Boolean) }; });
+  if (!clanA.round || !clanA.clear || clanA.same || !clanA.trash) note(vp.name, 'bouton « Retirer ce pion » qui ressemble aux cases d\'armes : ' + JSON.stringify(clanA));
+  if (clanA.pen !== 3 || clanA.rk !== 3 || clanA.wpnInType) note(vp.name, 'ligne de pion (✎, chevrons du type, nom de l\'arme retiré) : ' + JSON.stringify(clanA));
+  if (vp.name === 'desktop' && (Math.abs(clanA.w - 470) > 2 || !clanA.oneLine)) note(vp.name, 'Compose ton clan sur PC : panneau de 470 px, une ligne par pion attendus : ' + JSON.stringify(clanA));
   // noms et portraits (demande d'Hervé) : un nom par pion, tous différents, renommable ; un cadre de portrait par pion
   const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.urow input.nmin')].map(i => i.value), frames: document.querySelectorAll('.urow .portrait').length }));
   if (nm.names.length !== 3 || nm.names.some(n => !/^[A-Z][a-z]{2,5}$/.test(n)) || new Set(nm.names).size !== 3) note(vp.name, 'noms du clan absents ou en double : ' + JSON.stringify(nm.names));
@@ -192,6 +218,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.fill('input[data-nm="0"]', 'hervé'); await page.press('input[data-nm="0"]', 'Tab');
   if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn')) note(vp.name, 'renommage « Hervé » raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
+  if (/Touche un nom/.test(await page.textContent('#panel'))) note(vp.name, 'phrase « Touche un nom… » encore là (supprimée par Hervé le 15/12/2026)');
   await page.click('#toPlace');
   // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
   const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
@@ -211,6 +238,17 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await clickCell(first.q, first.r);
   if (await page.isDisabled('#resetPlace')) note(vp.name, '« Retirer mes pions » inactif après un pion posé');
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
+  // placement (maquette B, Hervé 15/12/2026) : file du clan (1 placé, le prochain encadré), type avec chevrons, consigne courte ;
+  // sur PC dans le bandeau du bas, plus de panneau, rien ne chevauche (terrains, bandeau, plateau)
+  const pl = await page.evaluate(() => { const box = document.querySelector('#actionbar.place') || document.querySelector('#panel .card.place'); if (!box) return null;
+    const r = e => e && e.getBoundingClientRect(), bar = r(document.getElementById('actionbar')), lg = r(document.querySelector('.legend'));
+    return { inBar: box.id === 'actionbar', panel: document.getElementById('panel').textContent.trim().length, q: box.querySelectorAll('.pq').length, done: box.querySelectorAll('.pq.done').length, next: box.querySelectorAll('.pq.next').length,
+      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /\+1 DÉF/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start'),
+      over: box.scrollWidth - box.clientWidth, legendHit: !!lg && lg.width > 0 && bar.width > 0 && box.id === 'actionbar' && lg.bottom > bar.top && lg.top < bar.bottom && lg.right > bar.left && lg.left < bar.right }; });
+  if (!pl || pl.q !== 3 || pl.done !== 1 || pl.next !== 1 || !pl.rk || !pl.hint || !pl.btns || pl.over > 1) note(vp.name, 'fenêtre de placement incomplète : ' + JSON.stringify(pl));
+  else if (vp.name === 'desktop' && (!pl.inBar || pl.panel || pl.legendHit)) note(vp.name, 'PC : placement pas dans le bandeau du bas, panneau encore là, ou terrains qui chevauchent : ' + JSON.stringify(pl));
+  else if (vp.name !== 'desktop' && pl.inBar) note(vp.name, 'téléphone : placement dans le bandeau au lieu du panneau');
+  await page.screenshot({ path: `shots/${vp.name}-2p-placement.png` });
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
   const ids = await page.evaluate(() => window.kenbuDebug.game.units.map(u => ({ o: u.owner, t: u.type, n: u.name, p: u.portrait })));
@@ -275,6 +313,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
   let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false;
   const shot = {};
+  // journal complet : sur PC dans le bandeau du haut (replié, mais présent) ; sur téléphone il faut l'ouvrir d'un toucher sur le bandeau sous le plateau
+  const journalText = async () => { if (await page.$('#log')) return page.textContent('#log'); await page.click('#jPill'); const t = await page.textContent('#log'); await page.click('#jClose'); return t; };
   const once = async (k, path, full = true) => { if (!shot[k]) { shot[k] = 1; await page.screenshot({ path, fullPage: full }); } };
   while (guard++ < 3000) {
     const st = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, ar = d.arena; return { w: g.winner, t: g.turn, modal: !document.getElementById('modal').hidden,
@@ -293,7 +333,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             pics: document.querySelectorAll('#asheet .schips svg.sico').length,
             wpn: (window.kenbuArena3d && document.getElementById('boardwrap').classList.contains('a3d') ? true : [...document.querySelectorAll('.afig')].length > 0 && [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path'))) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
             joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
-            terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
+            redAtk: [...document.querySelectorAll('#aturn .steps .step.on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.targets(A, window.kenbuDebug.Arena.fighter(A, A.active)).length > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
           if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
           if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
@@ -302,6 +342,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
           if (ui.focus == null && ui.sheet !== ui.active) note(vp.name, 'la fiche ne montre pas le pion qui joue : ' + JSON.stringify(ui));
           if (!ui.named) note(vp.name, 'frise de l\'arène sans nom ou sans portrait');
+          if (ui.redAtk && !ui.canAtk) note(vp.name, 'étape « Attaque » en rouge alors qu\'aucune attaque n\'est possible');
           if (ui.hintOver) note(vp.name, 'aide de l\'arène coupée (plus de 2 lignes) : ' + ui.hintTxt);
           if (!ui.terr || ui.terrInPanel) note(vp.name, 'terrain encore dans le panneau, ou étiquette absente de l\'arène');
           (panelH[vp.name] ||= new Set()).add(ui.h);
@@ -323,9 +364,23 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
       if (!vp.v3d && await page.isVisible('#arena3d')) note(vp.name, 'arène en relief visible en mode plan 2D');
       if (vp.v3d && !st.done && (arena3dChecks[vp.name] || 0) < 6) { arena3dChecks[vp.name] = (arena3dChecks[vp.name] || 0) + 1; await checkArena3d('arène'); }
-      if (st.done) { // déroulé : numéros dans l'ordre chronologique (la dernière action porte le plus grand numéro)
-        const lg = await page.evaluate(() => { const ol = document.getElementById('log'), n = window.kenbuDebug.arena.A.log.length; return { start: +ol.getAttribute('start'), items: ol.children.length, n, last: ol.lastElementChild.textContent, real: window.kenbuDebug.arena.A.log[n - 1] }; });
-        if (lg.n && (lg.start + lg.items - 1 !== lg.n || lg.last !== lg.real)) note(vp.name, 'déroulé mal numéroté : ' + JSON.stringify(lg));
+      if (st.done) { // journal commun (Hervé, 15/12/2026) : plus de carte « Déroulé » ; la dernière action du combat dans le bandeau, le combat regroupé dans le journal
+        const pcw = vp.width >= 1100, lg = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, el = document.querySelector('#jPill .last') || document.querySelector('#logTop .last'), p = document.getElementById('jPill')?.getBoundingClientRect(), bar = document.getElementById('actionbar').getBoundingClientRect();
+          return { shown: el && el.textContent, last: A.log[A.log.length - 1] || 'Le combat commence.', n: A.log.length, deroule: /Déroulé/.test(document.getElementById('panel').textContent), pill: p && { top: p.top, bottom: p.bottom }, barTop: bar.top, ih: innerHeight }; });
+        if (lg.shown !== lg.last) note(vp.name, 'dernière action du combat absente du bandeau du journal : ' + JSON.stringify(lg));
+        if (lg.deroule) note(vp.name, 'carte « Déroulé » encore affichée');
+        if (!pcw && (!lg.pill || lg.pill.bottom > Math.min(lg.ih, lg.barTop) || lg.pill.top < 0)) note(vp.name, 'téléphone : bandeau du journal pas visible sans faire défiler ' + JSON.stringify(lg));
+        if (!shot.journal) { shot.journal = 1; // ouvrir le journal, y trouver le combat en cours avec toutes ses actions, puis le refermer
+          await page.click(pcw ? '#logTop summary' : '#jPill'); await page.waitForTimeout(60); // l'événement « toggle » du journal PC arrive juste après le clic
+          const jr = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, g = [...document.querySelectorAll('#log .jgrp')].pop(), ol = document.getElementById('log'), r = ol && ol.getBoundingClientRect(), last = ol && ol.querySelector('li.last');
+            return { grp: !!g && /Combat en cours/.test(g.querySelector('b').textContent), lines: g ? g.querySelectorAll('ol>li').length : 0, n: Math.max(1, A.log.length), last: last && last.textContent, real: A.log[A.log.length - 1] || 'Le combat commence.',
+              vis: !!r && r.height > 40 && r.top >= 0 && r.bottom <= innerHeight + 1, atEnd: !!ol && ol.scrollTop + ol.clientHeight >= ol.scrollHeight - 2 }; });
+          await once('jshot', `shots/${vp.name}-7j-journal.png`, false);
+          if (!jr.grp || jr.lines !== jr.n || jr.last !== jr.real) note(vp.name, 'journal : combat pas regroupé, ou actions manquantes ' + JSON.stringify(jr));
+          if (!jr.vis || !jr.atEnd) note(vp.name, 'journal ouvert hors de l\'écran, ou pas descendu jusqu\'à la dernière action ' + JSON.stringify(jr));
+          await page.click(pcw ? '#logTop summary' : '#jClose');
+          if (await page.evaluate(pc => pc ? document.getElementById('logBox').open : !document.getElementById('journal').hidden, pcw)) note(vp.name, 'journal : ne se referme pas');
+        }
       }
       if (st.done) { arenas++; (panelH[vp.name] ||= new Set()).add(await page.evaluate(() => document.getElementById('aturn').offsetHeight)); await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
@@ -370,14 +425,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (p1 && await clickUnit(p1.id) && await clickCell(p1.q, p1.r)) {
         if (await snap() === s0) note(vp.name, 'déplacement de test raté');
         await once('bar', `shots/${vp.name}-3d-barre.png`, false);
-        const named = await page.evaluate(() => document.getElementById('log').textContent);
+        const named = await journalText();
         if (!/Ton (daimyō|kiba-musha|ashigaru) [A-Z][a-z]+ avance/.test(named)) note(vp.name, 'journal sans le nom du chef : ' + named.slice(0, 120));
         // fiche du pion : nom seul, puis chevrons + type long sur leur ligne
         if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#panel .nm .utype'); return !!t && !!t.querySelector('svg.rank') && /Seigneur|Cavalier|Fantassin/.test(t.textContent); });
         if (!card) note(vp.name, 'fiche du pion : ligne « chevrons + type » absente'); }
         await page.click('#undo');
         if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
-        const logAfter = await page.evaluate(() => document.getElementById('log').textContent);
+        const logAfter = await journalText();
         if (/annulé|recommencé/.test(logAfter) || logAfter.includes(named.match(/Ton [^.]*avance[^.]*\./)?.[0] || '@@')) note(vp.name, 'journal : le déplacement annulé reste ou « annulé » est écrit');
         // deux déplacements puis « Début » : tout revient comme au début du tour ; « Annuler » ne défait que le dernier
         const plan2 = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
@@ -405,6 +460,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (await snap() !== s0) note(vp.name, 'la partie a changé après « Continuer la partie »');
       continue;
     }
+    if (arenas && !shot.bjournal) { shot.bjournal = 1; // de retour au plateau : le combat est rangé dans le même journal, sous sa ligne de résultat
+      const pcw = vp.width >= 1100;
+      if (await page.evaluate(() => !!document.querySelector('#panel #log'))) note(vp.name, 'journal encore dans une carte du panneau');
+      await page.click(pcw ? '#logTop summary' : '#jPill');
+      const bj = await page.evaluate(() => { const g = [...document.querySelectorAll('#log .jgrp')]; return { n: g.length, ok: g.every(x => /^⚔ Combat \(.+\) : (victoire|défaite) pour toi\.$/.test(x.querySelector('b').textContent) && x.querySelectorAll('ol>li').length > 0) }; });
+      await once('bjshot', `shots/${vp.name}-3j-journal-plateau.png`, false);
+      if (!bj.n || !bj.ok) note(vp.name, 'journal du plateau : combat pas regroupé avec son détail ' + JSON.stringify(bj));
+      await page.click(pcw ? '#logTop summary' : '#jClose');
+    }
     const plan = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
     for (const p of plan) {
       if (!(await clickUnit(p.id))) {
@@ -412,7 +476,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (vp.v3d) console.log(await page.evaluate(id => { const b = window.kenbu3d, s = b.screenOfUnit(id); return JSON.stringify({ s, pick: b.pick(s.x, s.y), cells: b.pawnCells(), units: window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r]), sel: window.kenbuDebug.selected }); }, p.id));
         break;
       }
-      if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); break; }
+      if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); if (vp.v3d) console.log('diagnostic sélection', JSON.stringify(lastTap), await page.evaluate(id => { const b = window.kenbu3d, s = b.tapUnit(id), el = s && document.elementFromPoint(s.x, s.y); return JSON.stringify({ s, pick: s && b.pick(s.x, s.y), el: el && (el.id || el.className), sel: window.kenbuDebug.selected, phase: window.kenbuDebug.game.phase, turn: window.kenbuDebug.game.turn, left: window.kenbuDebug.game.movesLeft }); }, p.id)); break; }
       await once('sel', `shots/${vp.name}-3b-select.png`);
       if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
           return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
