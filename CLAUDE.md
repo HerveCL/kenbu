@@ -35,6 +35,7 @@ Commandes : `npm run check` enchaîne tout. `npm run dev` lance le jeu en local.
 - Expérience (confirmée par Hervé le 13/12/2026) : +1 XP par combat survécu, +1 par ennemi achevé ; niveaux à 2, 5 et 9 XP donnant +2 PV, puis +1 Attaque, puis +1 Défense.
 - Ordre de frappe : Initiative (type + arme), défenseur d'abord à égalité.
 - Armes cachées tant qu'on n'a pas combattu le pion ; l'IA ne triche pas.
+- Niveaux de l'adversaire (demande d'Hervé le 15/12/2026) : Facile / Normal (par défaut, l'IA d'origine) / Difficile, réglage « Adversaire » dans les Options et les Réglages (`AiLevel` dans `board.ts`). Facile place mal ses pions, voit mal les menaces et hésite dans l'arène ; Difficile prévoit la réponse de l'adversaire sur le plateau et joue en pensée la fin du combat dans l'arène avant de choisir. Aucun niveau ne triche (pas de bonus de caractéristiques, armes cachées devinées). Mesures (`tests/niveaux-ia.test.ts`, `SIM=1`) : en parties complètes, Normal bat Facile 75 %, Difficile bat Normal 84 % ; dans l'arène à armées égales, 69 % et 59 %. Ton camp, en résolution auto, joue toujours en Normal.
 - Kanabō : règle B (recul 1 case, 1 PV si bloqué), tranchée par Hervé ; plus de réglage dans le jeu.
 - Arène de 6 cases de large et 8 de long (idée et choix d'Hervé le 14/12/2026, remplace le 7×7) : les clans partent des deux petits côtés et se font face sur la longueur (`W`, `H` dans `arena.ts`). À surveiller : une rangée d'approche de plus avantage un peu l'arc (simulation 1 contre 1 : arc 58 % → 64 % de victoires).
 

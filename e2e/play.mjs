@@ -142,6 +142,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!ptsRow) note(vp.name, 'compteur « N / 6 points » passé sous le titre « Compose ton clan »');
   if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
+  // niveau de l'adversaire (Hervé 15/12/2026) : réglage à 3 choix dans les Options, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
+  const lv = await page.evaluate(() => { const s = document.getElementById('ailevel'); return s ? [...s.options].map(o => o.value).join() + '/' + s.value : null; });
+  if (lv !== 'facile,normal,difficile/normal') note(vp.name, 'réglage « Adversaire » absent ou mauvais défaut : ' + lv);
+  if (vp.name === 'phoneB') {
+    await page.click('#opts summary'); await page.selectOption('#ailevel', 'difficile');
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel);
+    if (kept !== 'difficile') note(vp.name, 'niveau « Difficile » non enregistré : ' + kept);
+    await page.click('#opts summary');
+  }
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
   if (!setupUi.folded) note(vp.name, 'options de départ pas repliées');
