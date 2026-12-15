@@ -49,6 +49,14 @@ export class Arena3D {
   private floor: THREE.Object3D | null = null;
   private big = false;
   frames = 0;
+  /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue) et du cadre doré, en cases. */
+  goldSizes() {
+    const size = (o: THREE.Object3D) => { const b = new THREE.Box3().setFromObject(o), s = new THREE.Vector3(); b.getSize(s); return Math.min(s.x, s.z); }; // cases de côté 1
+    const out: number[] = [];
+    this.markGroup.children.forEach(m => { if (m.name === 'veil') out.push(size(m)); });
+    this.figGroup.traverse(o => { if (o.name === 'act' || o.name === 'actfill') out.push(size(o)); });
+    return out;
+  }
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
@@ -237,11 +245,14 @@ export class Arena3D {
     if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
       const gold = this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e }));
       const frame = new THREE.Mesh(this.got('actframe', () => {
-        const sh = new THREE.Shape([new THREE.Vector2(-0.47, -0.47), new THREE.Vector2(0.47, -0.47), new THREE.Vector2(0.47, 0.47), new THREE.Vector2(-0.47, 0.47)]);
-        sh.holes.push(new THREE.Path([new THREE.Vector2(-0.39, -0.39), new THREE.Vector2(-0.39, 0.39), new THREE.Vector2(0.39, 0.39), new THREE.Vector2(0.39, -0.39)]));
+        const sh = new THREE.Shape([new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0.5, 0.5), new THREE.Vector2(-0.5, 0.5)]);
+        sh.holes.push(new THREE.Path([new THREE.Vector2(-0.42, -0.42), new THREE.Vector2(-0.42, 0.42), new THREE.Vector2(0.42, 0.42), new THREE.Vector2(0.42, -0.42)]));
         return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2);
       }), gold);
       frame.name = 'act'; frame.position.y = 0.008; g.add(frame);
+      // la case du pion qui joue est dorée en entier, jusqu'aux bords (remarque d'Hervé le 15/12/2026)
+      const fill = new THREE.Mesh(this.got('actfillg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), this.got('actfill', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e, transparent: true, opacity: 0.35, depthWrite: false })));
+      fill.name = 'actfill'; fill.position.y = 0.006; g.add(fill);
       const r = new THREE.Mesh(ringGeo(0.41, 0.47), gold); r.position.y = 0.011; g.add(r);
     }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
@@ -277,14 +288,14 @@ export class Arena3D {
     });
     [...this.figs.keys()].forEach(id => { if (!seen.has(id)) { this.figGroup.remove(this.figs.get(id)!.obj); this.figs.delete(id); } });
 
-    // cases atteignables : voile doré et point
+    // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point
     this.markGroup.clear();
     const veil = this.got('veil', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.3, depthWrite: false }));
     const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
-    const vg = this.got('veilg', () => new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
+    const vg = this.got('veilg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
     v.reach.forEach(c => {
       const w = sqWorld(c.x, c.y, this.g);
-      const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z);
+      const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z); a.name = 'veil';
       const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z); b.name = 'dot'; b.userData.cell = c.x + ',' + c.y;
       this.markGroup.add(a, b);
     });

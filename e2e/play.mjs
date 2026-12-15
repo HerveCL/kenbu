@@ -67,6 +67,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
+    { const gs = await page.evaluate(() => window.kenbuArena3d.goldSizes()); // le doré (cases atteignables, case du pion qui joue) remplit toute la case (remarque d'Hervé le 15/12/2026)
+      if (gs.some(v => v < 0.98 || v > 1.02)) note(vp.name, when + ' : doré qui ne remplit pas toute la case ' + JSON.stringify(gs)); }
     if (st.hpTopBad) note(vp.name, when + ` : barre de PV par-dessus les pions pour un pion qui ne joue pas et n'est pas touché (${st.hpTopBad})`);
     if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D`);
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
@@ -207,6 +209,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.fill('input[data-nm="0"]', 'hervé'); await page.press('input[data-nm="0"]', 'Tab');
   if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn')) note(vp.name, 'renommage « Hervé » raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
+  if (/Touche un nom/.test(await page.textContent('#panel'))) note(vp.name, 'phrase « Touche un nom… » encore là (supprimée par Hervé le 15/12/2026)');
   await page.click('#toPlace');
   // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
   const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
