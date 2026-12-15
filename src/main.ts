@@ -49,6 +49,8 @@ const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
 const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+/** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
+let aiLevel: S.AiLevel = 'normal';
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
@@ -59,11 +61,11 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
-    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; }
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; }
   } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
@@ -300,10 +302,12 @@ function setupPanel() {
     <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}</details></div>`;
 }
 
+const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
 function settings() {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
-    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`;
+    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
+    + `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>`;
 }
 
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
@@ -538,6 +542,7 @@ document.addEventListener('change', e => {
   if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
+  if (t.id === 'ailevel' && S.AI_LEVELS.includes(t.value as S.AiLevel)) aiLevel = t.value as S.AiLevel;
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }
   saveSettings();
 });
@@ -556,7 +561,7 @@ function beginTurn() {
 function aiTurn() {
   busy = true; render();
   setTimeout(() => {
-    const plan = S.aiPlan(g);
+    const plan = S.aiPlan(g, aiLevel);
     let i = 0;
     const step = () => {
       if (i < plan.length) {
@@ -576,7 +581,7 @@ function finishTurn() {
   reports = [];
   if (!pending.length) { S.closeTurn(g, 0); return afterCombats(); }
   if (combatMode === 'auto') {
-    pending.forEach(c => reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed)(c, g))));
+    pending.forEach(c => reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed, { 1: aiLevel })(c, g))));
     return afterCombats();
   }
   queue = pending; nextArena();
@@ -584,7 +589,7 @@ function finishTurn() {
 function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo }), prev: null, done: false };
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
   busy = false; render(); arenaTick();
 }
 function afterCombats() {

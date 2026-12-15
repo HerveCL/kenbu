@@ -345,26 +345,39 @@ export function endTurn(g: Game, resolver?: Resolver): CombatReport[] {
 }
 export const clone = <T>(g: T): T => JSON.parse(JSON.stringify(g));
 
-// ---------- IA simple du plateau ----------
+// ---------- IA du plateau ----------
+/** Niveaux de l'IA (demande d'Hervé le 15/12/2026). Facile : voit les prises évidentes mais place mal ses pions et sous-estime les menaces ;
+ *  normal : l'IA d'origine ; difficile : prévoit aussi la meilleure réponse de l'adversaire avant de choisir. Elle ne triche jamais sur les armes cachées. */
+export type AiLevel = 'facile' | 'normal' | 'difficile';
+export const AI_LEVELS: AiLevel[] = ['facile', 'normal', 'difficile'];
 const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
-export function aiPlan(g: Game): PlanStep[] {
-  const me = g.turn, rand = rng((g.seed + g.turnCount * 101) >>> 0);
+const AIW: Record<AiLevel, { threat: number; noise: number; approach: number }> = {
+  facile: { threat: 0.25, noise: 7, approach: 0.15 },
+  normal: { threat: 1, noise: 0.3, approach: 1 },
+  difficile: { threat: 1, noise: 0.3, approach: 1 },
+};
+/** Nombre de meilleurs plans examinés en regardant la réponse de l'adversaire (niveau difficile). */
+const HARD_TOP = 6;
+export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
+  const me = g.turn, rand = rng((g.seed + g.turnCount * 101) >>> 0), W = AIW[level] || AIW.normal;
   const guess = (u: Unit): WeaponKey => (u.owner === me || u.revealed ? u.weapon : 'katana'); // l'IA ne triche pas sur les armes cachées
-  let best: { plan: PlanStep[]; score: number; used: number } | null = null;
-  const seen = new Set<string>();
-  function evaluate(s: Game) {
+  /** Combats de fin de tour simulés pour le camp « who » : points gagnés ou perdus et pions restants. */
+  function fights(units: Unit[], who: Player, s: Game) {
     let score = 0;
-    // 1) combats de fin de tour simulés
-    let units = s.units.map(u => ({ ...u }));
-    gather(units, me, s.terrain, s.rules).forEach(c => {
+    gather(units, who, s.terrain, s.rules).forEach(c => {
       const res = simulate(c.att, c.def, c.terrain, { weaponOf: guess, nombre: c.nombre });
       res.dead.forEach(d => { score += (d.owner === me ? -12 : 10) * VAL[d.type]; });
       const ids = new Set(res.dead.map(d => d.id));
       units = units.filter(u => !ids.has(u.id));
     });
+    return { score, units };
+  }
+  /** Position après les combats : menaces au prochain tour, approche de l'ennemi le plus faible (roi prudent). */
+  function position(units: Unit[], s: Game) {
+    let score = 0;
     const mine = units.filter(u => u.owner === me), foes = units.filter(u => u.owner !== me);
-    if (!foes.length) return score + 1000;
-    // 2) menace au prochain tour
+    if (!foes.length) return 1000;
+    if (!mine.length) return -1000;
     mine.forEach(u => {
       const near = foes.map(f => ({ f, d: dist(f, u) })).filter(x => x.d <= MOVES).sort((a, b) => a.d - b.d);
       if (!near.length) return;
@@ -373,14 +386,19 @@ export function aiPlan(g: Game): PlanStep[] {
       const defs = units.filter(o => o.q === u.q && o.r === u.r && o.owner === me);
       if (s.rules?.renfort) units.forEach(o => { if (o.owner === me && dist(o, u) === 1 && defs.length < MAX_ATT && !defs.includes(o)) defs.push(o); });
       const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess, nombre: s.rules?.nombre });
-      if (res.attWin) score -= 5 * VAL[u.type];
-      else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type]; });
+      if (res.attWin) score -= 5 * VAL[u.type] * W.threat;
+      else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type] * W.threat; });
     });
-    // 3) se rapprocher de l'ennemi le plus faible, roi plus prudent
     const target = foes.slice().sort((a, b) => VAL[a.type] - VAL[b.type])[0];
-    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target); });
-    return score + rand() * 0.3;
+    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * W.approach; });
+    return score;
   }
+  function evaluate(s: Game) {
+    const f = fights(s.units.map(u => ({ ...u })), me, s);
+    return f.score + position(f.units, s) + rand() * W.noise;
+  }
+  const leaves: { plan: PlanStep[]; score: number; used: number; s: Game }[] = [];
+  const seen = new Set<string>();
   function search(s: Game, plan: PlanStep[]) {
     const h = s.units.filter(u => u.owner === me).map(u => u.id + ':' + u.q + ',' + u.r).join('|') + '/' + s.movesLeft;
     if (seen.has(h)) return; seen.add(h);
@@ -388,13 +406,27 @@ export function aiPlan(g: Game): PlanStep[] {
     s.units.filter(u => u.owner === me && !u.attacking).forEach(u => {
       reachable(s, u).forEach(d => { if (d.attack || dist(d, u) === 1 || d.cost === s.movesLeft) opts.push({ id: u.id, q: d.q, r: d.r, cost: d.cost }); });
     });
-    if (!opts.length || s.movesLeft === 0) {
-      const sc = evaluate(s), used = MOVES - s.movesLeft;
-      if (!best || used > best.used || (used === best.used && sc > best.score)) best = { plan, score: sc, used };
-      return;
-    }
+    if (!opts.length || s.movesLeft === 0) { leaves.push({ plan, score: evaluate(s), used: MOVES - s.movesLeft, s }); return; }
     opts.forEach(o => { const n = clone(s); move(n, o.id, o.q, o.r); search(n, plan.concat([o])); });
   }
   search(clone(g), []);
-  return best ? (best as { plan: PlanStep[] }).plan : [];
+  if (!leaves.length) return [];
+  const maxUsed = Math.max(...leaves.map(l => l.used));
+  const full = leaves.filter(l => l.used === maxUsed).sort((a, b) => b.score - a.score);
+  if (level !== 'difficile' || full.length < 2) return full[0].plan;
+  // difficile : pour les meilleurs plans, on joue la réponse de l'adversaire (IA normale, armes cachées devinées) et on garde le plan qui tient le mieux
+  let best = full[0], bestScore = -Infinity;
+  full.slice(0, HARD_TOP).forEach(l => {
+    const n = clone(l.s);
+    const mine = fights(n.units.map(u => ({ ...u })), me, n);
+    n.units = n.units.filter(u => mine.units.some(o => o.id === u.id));
+    if (!n.units.some(u => u.owner !== me)) { if (1000 + mine.score > bestScore) { bestScore = 1000 + mine.score; best = l; } return; }
+    n.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; if (u.owner !== me && !u.revealed) u.weapon = 'katana'; }); // pas de triche : arme supposée
+    n.turn = (1 - me) as Player; n.movesLeft = MOVES; n.turnCount++;
+    aiPlan(n, 'normal').forEach(p => move(n, p.id, p.q, p.r));
+    const reply = fights(n.units.map(u => ({ ...u })), n.turn, n);
+    const sc = mine.score + reply.score + position(reply.units, n);
+    if (sc > bestScore) { bestScore = sc; best = l; }
+  });
+  return best.plan;
 }
