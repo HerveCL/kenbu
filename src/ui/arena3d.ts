@@ -288,7 +288,41 @@ export class Arena3D {
       const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z);
       this.markGroup.add(a, b);
     });
+    // pions devant une case marquée (déplacement ou cible) : presque transparents, pour voir le doré et le rouge derrière (remarque d'Hervé)
+    const marked = this.markedCells(v), behind = new Set([...marked].map(k => { const [x, z] = k.split(',').map(Number); return x + ',' + (z + 1); }));
+    v.figs.forEach(f => {
+      const e = this.figs.get(f.id); if (!e) return;
+      const w = sqWorld(f.x, f.y, this.g), fade = behind.has(Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2);
+      this.setFade(e.obj, fade);
+    });
     this.request();
+  }
+  /** Cases marquées (atteignables, ou occupées par une cible), en coordonnées du monde arrondies au demi. */
+  private markedCells(v: ArenaView3D) {
+    const k = (x: number, y: number) => { const w = sqWorld(x, y, this.g); return Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2; };
+    return new Set([...v.reach.map(c => k(c.x, c.y)), ...v.figs.filter(f => f.target).map(f => k(f.x, f.y))]);
+  }
+  private setFade(obj: THREE.Object3D, on: boolean) {
+    obj.userData.faded = on;
+    (obj.children[0] as THREE.Group).traverse(o => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const orig = (m.userData.orig ??= m.material) as THREE.Material;
+      m.material = on ? this.got('fade' + orig.uuid, () => { const c = orig.clone(); c.transparent = true; c.opacity = 0.3; c.depthWrite = false; return c; }) : orig;
+    });
+  }
+  /** Pour les tests : marques (doré, rouge) dont le centre est caché par un pion opaque. */
+  hiddenMarks() {
+    const v = this.last; if (!v) return -1;
+    this.scene.updateMatrixWorld();
+    const pts = [...v.reach.map(c => ({ c, own: -1 })), ...v.figs.filter(f => f.target).map(f => ({ c: { x: f.x, y: f.y }, own: f.id }))];
+    let n = 0;
+    for (const { c, own } of pts) {
+      const w = sqWorld(c.x, c.y, this.g), p = new THREE.Vector3(w.x, ARENA_TOP + 0.01, w.z), dir = p.clone().sub(this.camera.position);
+      const dist = dir.length(); this.ray.set(this.camera.position, dir.normalize()); this.ray.camera = this.camera;
+      const hit = this.ray.intersectObjects(this.figGroup.children, true).find(h => h.distance < dist - 0.05 && (h.object as THREE.Mesh).isMesh && !(h.object as THREE.Mesh<THREE.BufferGeometry, THREE.Material>).material.transparent);
+      if (hit) { let o: THREE.Object3D | null = hit.object; while (o && o.parent !== this.figGroup) o = o.parent; if (o && o.userData.id !== own) n++; }
+    }
+    return n;
   }
 
   // ---------- rendu à la demande ----------

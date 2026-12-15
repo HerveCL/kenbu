@@ -233,14 +233,14 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
   const A = arena.A;
   const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
-  if (id !== null) {
-    if (mine && Arena.targets(A, f!).some(x => x.id === id)) { Arena.doAttack(A, id); arena.prev = null; arenaFocus = null; render(); arenaTick(); return; }
-    arenaFocus = arenaFocus === id ? null : id; render(); return;
-  }
-  if (!mine || !f) return;
-  if (!cell) return;
-  const { x, y } = cell;
-  if (!A.moved && Arena.reach(A, f).has(x + ',' + y)) { arena.prev = { x: f.x, y: f.y }; Arena.doMove(A, x, y); render(); }
+  // ordre (remarque d'Hervé : en 3D, un pion peut cacher une case) : cible touchée > case dorée sous le doigt > cible sur la case > examiner le pion
+  const targets = mine ? Arena.targets(A, f!) : [];
+  const attack = (tid: number) => { Arena.doAttack(A, tid); arena!.prev = null; arenaFocus = null; render(); arenaTick(); };
+  if (id !== null && targets.some(x => x.id === id)) { attack(id); return; }
+  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); render(); return; }
+  const onCell = cell ? targets.find(t => { const o = Arena.fighter(A, t.id); return !!o && o.x === cell.x && o.y === cell.y; }) : undefined;
+  if (onCell) { attack(onCell.id); return; }
+  if (id !== null) { arenaFocus = arenaFocus === id ? null : id; render(); }
 }
 
 // ---------- panneau ----------

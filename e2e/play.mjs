@@ -46,6 +46,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (vp.width < 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : téléphone, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
     if (vp.width < 1100) { const ph = await page.evaluate(() => ({ dots: document.querySelector('#menu .m3').getBoundingClientRect().width, img: document.querySelector('#menu .mlogo').getBoundingClientRect().width, menuR: document.getElementById('menu').getBoundingClientRect().right, w: innerWidth }));
       if (!ph.dots || ph.img || ph.menuR < ph.w - 40) note(vp.name, when + ' : téléphone, le bouton menu ⋯ doit rester à droite (le kabuto-menu est pour le PC) ' + JSON.stringify(ph)); }
+    { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1) note(vp.name, when + ' : caméra de l\'arène pas inclinée comme celle du plateau ' + JSON.stringify(tl)); }
     if (vp.width >= 1100) { const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'); return p ? { w: p.getBoundingClientRect().width, bar: document.getElementById('actionbar').getBoundingClientRect().width } : null; });
