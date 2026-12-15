@@ -428,3 +428,7 @@ html[data-pc=N] .abar .steps .res{font:800 18px "Shippori Mincho",serif}html[dat
 html[data-pc=N] .abar .ahint{color:#cfc8b8;font-size:13px;margin-top:4px}
 html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{flex:0 0 240px}
 }
+
+/* étape « Attaque » impossible : grisée, jamais en rouge (Hervé, 15/12/2026) */
+.steps .step.none{background:none;box-shadow:inset 0 0 0 1px #00000030;color:var(--mute);font-style:italic}
+@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .abar .steps .step.none{background:none;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--lmute)}}

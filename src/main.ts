@@ -697,7 +697,9 @@ function arenaParts() {
     steps = `<span class="step on ia">Tour de ${esc(f!.name || S.TYPES[f!.type].name)} (IA)</span>`;
     hint = 'L\'IA réfléchit à son action.';
   } else {
-    steps = `${step(1, 'Déplace-toi', !A.moved, A.moved)}<span aria-hidden="true">→</span>${step(2, 'Attaque', A.moved || !Arena.reach(A, f!).size, false)}`;
+    // étape 2 en rouge seulement si une attaque est possible ; sinon grisée « Pas d'attaque » (remarque d'Hervé le 15/12/2026)
+    const atkNow = A.moved || !Arena.reach(A, f!).size;
+    steps = `${step(1, 'Déplace-toi', !A.moved, A.moved)}<span aria-hidden="true">→</span>${atkNow && !tg.length ? '<span class="step none">2. Pas d\'attaque</span>' : step(2, 'Attaque', atkNow, false)}`;
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
     hint = !A.moved && tg.length ? 'Touche une case dorée pour te déplacer, ou un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
       : !A.moved ? 'Touche une case dorée pour te déplacer, en ligne droite. Aucun ennemi à portée.'

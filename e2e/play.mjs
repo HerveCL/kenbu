@@ -313,7 +313,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             pics: document.querySelectorAll('#asheet .schips svg.sico').length,
             wpn: (window.kenbuArena3d && document.getElementById('boardwrap').classList.contains('a3d') ? true : [...document.querySelectorAll('.afig')].length > 0 && [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path'))) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
             joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
-            terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
+            redAtk: [...document.querySelectorAll('#aturn .steps .step.on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.targets(A, window.kenbuDebug.Arena.fighter(A, A.active)).length > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
           if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
           if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
@@ -322,6 +322,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
           if (ui.focus == null && ui.sheet !== ui.active) note(vp.name, 'la fiche ne montre pas le pion qui joue : ' + JSON.stringify(ui));
           if (!ui.named) note(vp.name, 'frise de l\'arène sans nom ou sans portrait');
+          if (ui.redAtk && !ui.canAtk) note(vp.name, 'étape « Attaque » en rouge alors qu\'aucune attaque n\'est possible');
           if (ui.hintOver) note(vp.name, 'aide de l\'arène coupée (plus de 2 lignes) : ' + ui.hintTxt);
           if (!ui.terr || ui.terrInPanel) note(vp.name, 'terrain encore dans le panneau, ou étiquette absente de l\'arène');
           (panelH[vp.name] ||= new Set()).add(ui.h);
