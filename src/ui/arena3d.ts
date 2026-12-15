@@ -246,7 +246,7 @@ export class Arena3D {
     }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
     if (f.target) {
-      const r = new THREE.Mesh(ringGeo(0.38, 0.47), this.got('red', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }))); r.position.y = 0.01; g.add(r);
+      const r = new THREE.Mesh(ringGeo(0.38, 0.47), this.got('red', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }))); r.name = 'tring'; r.position.y = 0.01; g.add(r);
       const txt = '−' + f.target.dmg + (f.target.kill ? '†' : '');
       const t = new THREE.Sprite(this.spriteTex('dmg' + txt, 96, 48, c => {
         c.fillStyle = '#D2392B'; c.fillRect(2, 2, 92, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(2, 2, 92, 44);
@@ -285,16 +285,24 @@ export class Arena3D {
     v.reach.forEach(c => {
       const w = sqWorld(c.x, c.y, this.g);
       const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z);
-      const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z);
+      const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z); b.name = 'dot'; b.userData.cell = c.x + ',' + c.y;
       this.markGroup.add(a, b);
     });
-    // pions devant une case marquée (déplacement ou cible) : presque transparents, pour voir le doré et le rouge derrière (remarque d'Hervé)
-    const marked = this.markedCells(v), behind = new Set([...marked].map(k => { const [x, z] = k.split(',').map(Number); return x + ',' + (z + 1); }));
+    // solution A d'Hervé (15/12/2026) : un pion devant une case marquée devient presque transparent, sauf le pion qui joue et les cibles ;
+    // une marque cachée par l'un de ceux-là (restés pleins) est dessinée par-dessus lui
+    const key = (x: number, y: number) => { const w = sqWorld(x, y, this.g); return Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2; };
+    const front = (x: number, y: number) => { const [a, b] = key(x, y).split(',').map(Number); return a + ',' + (b + 1); };
+    const marked = this.markedCells(v), solid = new Set<string>();
     v.figs.forEach(f => {
       const e = this.figs.get(f.id); if (!e) return;
-      const w = sqWorld(f.x, f.y, this.g), fade = behind.has(Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2);
+      const k = key(f.x, f.y), fade = !f.active && !f.target && [...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; });
       this.setFade(e.obj, fade);
+      if (!fade) solid.add(k);
     });
+    const topDot = this.got('dotTop', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, depthTest: false, depthWrite: false }));
+    this.markGroup.children.forEach(m => { if (m.name !== 'dot') return; const [x, y] = (m.userData.cell as string).split(',').map(Number); if (solid.has(front(x, y))) { (m as THREE.Mesh).material = topDot; m.renderOrder = 8; } });
+    const topRed = this.got('redTop', () => new THREE.MeshBasicMaterial({ color: 0xd2392b, depthTest: false, depthWrite: false }));
+    v.figs.forEach(f => { const r = f.target ? this.figs.get(f.id)?.obj.getObjectByName('tring') as THREE.Mesh | undefined : undefined; if (!r) return; const top = solid.has(front(f.x, f.y)); r.material = top ? topRed : this.got('red', () => new THREE.MeshBasicMaterial({ color: 0xd2392b })); r.renderOrder = top ? 8 : 0; });
     this.request();
   }
   /** Cases marquées (atteignables, ou occupées par une cible), en coordonnées du monde arrondies au demi. */
@@ -310,11 +318,15 @@ export class Arena3D {
       m.material = on ? this.got('fade' + orig.uuid, () => { const c = orig.clone(); c.transparent = true; c.opacity = 0.3; c.depthWrite = false; return c; }) : orig;
     });
   }
+  /** Pour les tests : pions rendus transparents. */
+  fadedIds() { return [...this.figs].filter(([, e]) => e.obj.userData.faded).map(([id]) => id); }
   /** Pour les tests : marques (doré, rouge) dont le centre est caché par un pion opaque. */
   hiddenMarks() {
     const v = this.last; if (!v) return -1;
     this.scene.updateMatrixWorld();
-    const pts = [...v.reach.map(c => ({ c, own: -1 })), ...v.figs.filter(f => f.target).map(f => ({ c: { x: f.x, y: f.y }, own: f.id }))];
+    const onTop = (m?: THREE.Object3D) => !!m && ((m as THREE.Mesh).material as THREE.Material).depthTest === false;
+    const dotOf = (c: { x: number; y: number }) => this.markGroup.children.find(m => m.name === 'dot' && m.userData.cell === c.x + ',' + c.y);
+    const pts = [...v.reach.filter(c => !onTop(dotOf(c))).map(c => ({ c, own: -1 })), ...v.figs.filter(f => f.target && !onTop(this.figs.get(f.id)?.obj.getObjectByName('tring'))).map(f => ({ c: { x: f.x, y: f.y }, own: f.id }))];
     let n = 0;
     for (const { c, own } of pts) {
       const w = sqWorld(c.x, c.y, this.g), p = new THREE.Vector3(w.x, ARENA_TOP + 0.01, w.z), dir = p.clone().sub(this.camera.position);
