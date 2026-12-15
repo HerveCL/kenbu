@@ -8,7 +8,7 @@ import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, partagée par le plateau et l'arène (demande d'Hervé le 14/12/2026). */
-export const CAM_TILT = 50;
+export const CAM_TILT = 64;
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
