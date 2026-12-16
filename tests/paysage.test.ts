@@ -38,3 +38,34 @@ test('paysage étiré en largeur (PC) : sol toujours à la bonne hauteur au cent
     if (t !== 'riziere') assert.ok(Math.abs(h - TOP[t]) < 0.01, `${t} ${c.q},${c.r} : sol ${h.toFixed(3)} au lieu de ${TOP[t]}`);
   }
 });
+
+// Estampe à l'encre (choix d'Hervé le 16/12/2026) : collines plus hautes (crête rocheuse au fond), marais aux bords irréguliers, aplats.
+test('estampe : collines plus hautes au fond de la case, centre plat', () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true), n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf });
+  const hills = S.CELLS.filter(c => terrain[S.key(c.q, c.r)] === 'colline'); assert.ok(hills.length);
+  for (const c of hills) {
+    const w = toWorld(c.q, c.r);
+    let top = 0; for (let a = 0.2; a < Math.PI - 0.2; a += 0.1) top = Math.max(top, n.height(w.x + Math.cos(a) * 0.65, w.z - Math.sin(a) * 0.65));
+    assert.ok(top > TOP.colline + 0.2, `colline ${c.q},${c.r} : crête trop basse (${top.toFixed(2)})`);
+  }
+});
+test('estampe : bords des marais irréguliers (pas des ronds)', () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true), n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf });
+  const m = S.CELLS.filter(c => terrain[S.key(c.q, c.r)] === 'riziere'); assert.ok(m.length);
+  let spread = 0;
+  for (const c of m) {
+    const w = toWorld(c.q, c.r), radii: number[] = [];
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) { let d = 0.3; while (d < 1.6 && n.height(w.x + Math.cos(a) * d, w.z + Math.sin(a) * d) < WATER_Y) d += 0.02; radii.push(d); }
+    spread = Math.max(spread, Math.max(...radii) - Math.min(...radii));
+  }
+  assert.ok(spread > 0.15, `rive du marais trop régulière (écart ${spread.toFixed(2)})`);
+});
+test('estampe : sol et objets en aplats (ombrage à 3 tons), rochers cernés d\'encre', () => {
+  S.setSize(5, 'allonge');
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf });
+  const ground = n.group.getObjectByName('natureGround') as any; assert.ok(ground.material.isMeshToonMaterial);
+  assert.ok(n.group.getObjectByName('ink'), 'contour à l\'encre absent');
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) { const a = natureArena(8, 6, t); let toon = false; a.traverse((o: any) => { if (o.material?.isMeshToonMaterial) toon = true; }); assert.ok(toon, t); }
+});

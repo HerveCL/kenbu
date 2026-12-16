@@ -1,0 +1,225 @@
+/* Kenbu – style « estampe à l'encre » du paysage PC (choix d'Hervé le 16/12/2026, maquette B) : ombrage en aplats (3 tons),
+   contour à l'encre sur les rochers et les pins, palette washi claire et sourde, brume blanche au loin, sol à grain de papier.
+   Objets dessinés par le code : rochers taillés à strates, pins japonais tordus, bambous à nœuds avec feuilles, roseaux et massettes,
+   nénuphars, touffes d'herbe (un seul appel de dessin). Affichage PC seulement. */
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+
+type G = THREE.BufferGeometry;
+function h2(i: number, j: number, k = 0) { let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function vn(x: number, z: number, k = 0) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const a = h2(i, j, k), b = h2(i + 1, j, k), c = h2(i, j + 1, k), d = h2(i + 1, j + 1, k);
+  return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+}
+const n3 = (x: number, y: number, z: number, k = 0) => (vn(x, y, k) + vn(y, z, k + 1) + vn(z, x, k + 2)) / 3;
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function rng(seed: number) { let s = (Math.abs(Math.floor(seed)) % 2147483646) + 1; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
+
+/** Palette de l'estampe : tons washi, gris d'encre, verts sourds ; le rouge bengara reste aux pions et aux zones. */
+export const INK = {
+  rockA: 0x6f6d67, rockB: 0x43423f, rockC: 0x94908a, moss: 0x66704f, bark: 0x332e2a, pine: 0x3a4637, pineTop: 0x56654f,
+  culm: 0x8f9870, culmNode: 0x545a40, leaf: 0x45553b, leaf2: 0x5e6d51, reed: 0x948c66, cattail: 0x52402f, pad: 0x67755a,
+  grass: [0x858b62, 0x90926b, 0x767e5a], flower: [0xd9d2c2, 0x8f4536], fog: 0xefe9dc, bg: 0xcfc6b0, water: 0x76857f, line: 0x1d1a17,
+  sun: 0xfff3e2, sunI: 2.7, hemiS: 0xeee8da, hemiG: 0x6e6450, hemiI: 1.35, exposure: 1.05,
+};
+/** Couleur du sol : verts et gris désaturés, un peu éclaircis (papier). */
+export function inkGround(c: THREE.Color) { const h = { h: 0, s: 0, l: 0 }; c.getHSL(h); return c.setHSL(h.h, h.s * 0.6, Math.min(0.6, h.l * 1.02 + 0.03)); }
+
+function faceColors(g: G, f: (ny: number, x: number, y: number, z: number) => THREE.Color) {
+  const p = g.attributes.position, n = p.count, a = new Float32Array(n * 3), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, i + k);
+    e1.subVectors(v[1], v[0]); e2.subVectors(v[2], v[0]); const nn = e1.cross(e2).normalize();
+    const c = f(nn.y, (v[0].x + v[1].x + v[2].x) / 3, (v[0].y + v[1].y + v[2].y) / 3, (v[0].z + v[1].z + v[2].z) / 3);
+    for (let k = 0; k < 3; k++) { a[(i + k) * 3] = c.r; a[(i + k) * 3 + 1] = c.g; a[(i + k) * 3 + 2] = c.b; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
+}
+function solid(g: G, c: number | THREE.Color, k = 1) {
+  g = g.index ? g.toNonIndexed() : g;
+  const cc = (c instanceof THREE.Color ? c.clone() : new THREE.Color(c)).multiplyScalar(k), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv'); return g;
+}
+
+/** Rocher taillé : bloc facetté à strates, mousse sur le dessus. tall : étirement en hauteur. */
+export function rock(x: number, y: number, z: number, s: number, seed: number, tall = 1) {
+  const r = rng(seed * 977 + 3);
+  let g: G = new THREE.IcosahedronGeometry(1, 2); g = g.index ? g.toNonIndexed() : g;
+  const p = g.attributes.position, sx = 0.8 + r() * 0.5, sz = 0.7 + r() * 0.5, rot = r() * 6.28, off = r() * 50;
+  for (let i = 0; i < p.count; i++) {
+    let px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
+    const d = 1 + (n3(px * 1.6 + off, py * 1.6, pz * 1.6) - 0.5) * 0.9 + (n3(px * 4 + off, py * 4, pz * 4, 5) - 0.5) * 0.25;
+    px *= d * sx; py *= d * tall; pz *= d * sz;
+    py = Math.round(py * 7) / 7 * 0.35 + py * 0.65; // gradins : strates
+    if (py < -0.15) py = -0.15 - (py + 0.15) * 0.1;
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    p.setXYZ(i, (px * c - pz * sn) * s + x, (py + 0.15) * s + y, (px * sn + pz * c) * s + z);
+  }
+  const A = new THREE.Color(INK.rockA), B = new THREE.Color(INK.rockB), C = new THREE.Color(INK.rockC), M = new THREE.Color(INK.moss), t = new THREE.Color();
+  return faceColors(g, (ny, fx, fy, fz) => {
+    const band = Math.sin(fy * 9 / s + off) * 0.5 + 0.5;
+    t.copy(A).lerp(B, band * 0.6 + (1 - ny) * 0.3).lerp(C, smooth(0.55, 0.9, ny) * 0.64);
+    if (ny > 0.62 && n3(fx * 3, fy * 3, fz * 3, 9) > 0.42) t.lerp(M, 0.45);
+    return t.clone().multiplyScalar(0.9 + h2(Math.floor(fx * 40), Math.floor(fz * 40)) * 0.18);
+  });
+}
+
+/** Pin japonais tordu : tronc coudé, plateaux d'aiguilles en nuages. */
+export function pine(x: number, y: number, z: number, s: number, seed: number) {
+  const r = rng(seed * 31 + 7), parts: G[] = [];
+  let px = x, py = y, pz = z, dx = (r() - 0.5) * 0.6, dz = (r() - 0.5) * 0.4;
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i < 5; i++) { pts.push(new THREE.Vector3(px, py, pz)); px += dx * 0.25 * s; py += 0.3 * s; pz += dz * 0.25 * s; dx = -dx * 0.8 + (r() - 0.5) * 0.6; dz += (r() - 0.5) * 0.3; }
+  const curve = new THREE.CatmullRomCurve3(pts), trunk = new THREE.TubeGeometry(curve, 10, 0.06 * s, 6, false), tp = trunk.attributes.position;
+  for (let i = 0; i < tp.count; i++) { // tronc plus fin vers le haut
+    const t = Math.max(0, Math.min(1, (tp.getY(i) - y) / (1.2 * s))), cp = curve.getPoint(t);
+    tp.setX(i, cp.x + (tp.getX(i) - cp.x) * (1.2 - t * 0.6)); tp.setZ(i, cp.z + (tp.getZ(i) - cp.z) * (1.2 - t * 0.6));
+  }
+  parts.push(solid(trunk, INK.bark));
+  const D = new THREE.Color(INK.pine), T = new THREE.Color(INK.pineTop);
+  [[0.95, 0.75], [0.7, 0.55], [1.0, 0.5], [0.55, 0.4], [0.82, 0.62]].forEach(([t, w], i) => {
+    const cp = curve.getPoint(t), a = r() * 6.28, out = (i ? 0.35 : 0.1) * s, bx = cp.x + Math.cos(a) * out, bz = cp.z + Math.sin(a) * out, by = cp.y + (r() - 0.3) * 0.1 * s;
+    if (i) parts.push(solid(new THREE.CylinderGeometry(0.02 * s, 0.03 * s, out, 4).rotateZ(Math.PI / 2).rotateY(-a).translate((cp.x + bx) / 2, (cp.y + by) / 2, (cp.z + bz) / 2), INK.bark));
+    const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed(), gp = g.attributes.position;
+    for (let k = 0; k < gp.count; k++) { const d = 1 + (n3(gp.getX(k) * 2 + i, gp.getY(k) * 2, gp.getZ(k) * 2) - 0.5) * 0.5; gp.setXYZ(k, gp.getX(k) * d, Math.max(-0.35, gp.getY(k)) * d, gp.getZ(k) * d); }
+    g.scale(w * 0.55 * s, w * 0.2 * s, w * 0.45 * s); g.rotateY(a); g.translate(bx, by, bz);
+    parts.push(faceColors(g, ny => D.clone().lerp(T, smooth(0.1, 0.9, ny))));
+  });
+  return mergeGeometries(parts, false)!;
+}
+
+/** Chaume de bambou à nœuds, bouquets de feuilles retombantes sur le haut. */
+export function bambooCulm(x: number, y: number, z: number, h: number, seed: number) {
+  const r = rng(seed * 13 + 1), parts: G[] = [], lean = (r() - 0.5) * 0.14, leanZ = (r() - 0.5) * 0.1, rad = 0.028 + r() * 0.016;
+  const cul = new THREE.Color(INK.culm).multiplyScalar(0.85 + r() * 0.3), segs = Math.max(3, Math.round(h / 0.22));
+  for (let i = 0; i < segs; i++) {
+    const y0 = h * i / segs, y1 = h * (i + 1) / segs, ax = x + lean * y0, az = z + leanZ * y0, bx = x + lean * y1, bz = z + leanZ * y1;
+    parts.push(solid(new THREE.CylinderGeometry(rad * 0.95, rad, y1 - y0 - 0.012, 6).translate((ax + bx) / 2, y + (y0 + y1) / 2, (az + bz) / 2), cul));
+    parts.push(solid(new THREE.CylinderGeometry(rad * 1.25, rad * 1.25, 0.018, 6).translate(bx, y + y1, bz), INK.culmNode));
+  }
+  const nb = 3 + Math.floor(r() * 3);
+  for (let j = 0; j < nb; j++) {
+    const yy = h * (0.55 + 0.45 * j / nb), cx = x + lean * yy, cz = z + leanZ * yy;
+    for (let k = 0; k < 8; k++) {
+      const a = r() * 6.28, len = 0.22 + r() * 0.18, droop = 0.25 + r() * 0.55;
+      parts.push(solid(new THREE.ConeGeometry(0.045, len, 3).scale(1, 1, 0.22).translate(0, len / 2, 0).rotateZ(-Math.PI / 2 + droop).rotateY(a).translate(cx, y + yy, cz), r() > 0.4 ? INK.leaf : INK.leaf2, 0.85 + r() * 0.3));
+    }
+  }
+  return mergeGeometries(parts, false)!;
+}
+
+/** Roseaux, parfois une massette. */
+export function reed(x: number, y: number, z: number, h: number, seed: number) {
+  const r = rng(seed * 17 + 5), parts: G[] = [], n = 3 + Math.floor(r() * 4);
+  for (let i = 0; i < n; i++) {
+    const ox = (r() - 0.5) * 0.12, oz = (r() - 0.5) * 0.12, hh = h * (0.6 + r() * 0.5), bend = (r() - 0.5) * 0.5, a = r() * 6.28;
+    parts.push(solid(new THREE.ConeGeometry(0.014, hh, 3).scale(1, 1, 0.4).translate(0, hh / 2, 0).rotateZ(bend * 0.4).rotateY(a).translate(x + ox, y, z + oz), INK.reed, 0.8 + r() * 0.4));
+  }
+  if (r() > 0.45) { const hh = h * 1.05; parts.push(solid(new THREE.CylinderGeometry(0.005, 0.006, hh, 3).translate(x, y + hh / 2, z), INK.reed, 0.8), solid(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6).translate(x, y + hh - 0.05, z), INK.cattail)); }
+  return mergeGeometries(parts, false)!;
+}
+export function lilyPad(x: number, y: number, z: number, s: number, seed: number) {
+  return solid(new THREE.CircleGeometry(s, 10, 0.4, 5.6).rotateX(-Math.PI / 2).rotateY(h2(seed, 3) * 6).translate(x, y, z), INK.pad, 0.8 + h2(seed, 4) * 0.4);
+}
+
+let ramp: THREE.DataTexture | null = null;
+/** Trois tons d'ombre, sans dégradé : l'aplat de l'estampe. */
+export function toonRamp() {
+  if (ramp) return ramp;
+  const d = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 235, 235, 235, 255, 255, 255, 255, 255]);
+  ramp = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true; return ramp;
+}
+export const inkMat = (transparent = false) => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), transparent });
+
+/** Touffes d'herbe instanciées (un seul appel de dessin). place() renvoie [x, y, z, échelle] ou null. */
+export function grass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1) {
+  const blades: G[] = [];
+  for (let i = 0; i < 5; i++) blades.push(new THREE.ConeGeometry(0.014, 0.1, 2).translate(0, 0.05, 0).rotateZ((i % 2 ? 1 : -1) * 0.25).rotateY(i / 5 * Math.PI + 0.3));
+  const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, new THREE.MeshToonMaterial({ gradientMap: toonRamp() }), count);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), r = rng(seed);
+  let n = 0;
+  for (let i = 0; i < count * 3 && n < count; i++) {
+    const p = place(r); if (!p) continue;
+    if (vn(p[0] * 0.9, p[2] * 0.9, 21) < 0.38 + r() * 0.25) continue; // touffes groupées, sol visible entre elles
+    e.set((r() - 0.5) * 0.2, r() * 6.28, (r() - 0.5) * 0.2); q.setFromEuler(e);
+    const s = p[3] * (0.7 + r() * 0.7); m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(s, s * (0.8 + r() * 0.6), s)); mesh.setMatrixAt(n, m);
+    const fl = r() < 0.015;
+    c.set(fl ? INK.flower[Math.floor(r() * INK.flower.length)] : INK.grass[Math.floor(r() * INK.grass.length)]).multiplyScalar(fl ? 1 : 0.85 + r() * 0.3); mesh.setColorAt(n, c);
+    n++;
+  }
+  mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'grass';
+  return mesh;
+}
+
+/** Contour à l'encre (coque inversée, faces arrière noires un peu gonflées). */
+export function inkOutline(g: G, w = 0.016) {
+  const base = g.clone(); ['color', 'uv', 'normal'].forEach(a => base.hasAttribute(a) && base.deleteAttribute(a));
+  const m = mergeVertices(base, 1e-4); m.computeVertexNormals();
+  const p = m.attributes.position, n = m.attributes.normal;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w);
+  const mesh = new THREE.Mesh(m, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide })); mesh.name = 'ink';
+  return mesh;
+}
+
+const canvas = (S: number) => { if (typeof document === 'undefined') return null; const c = document.createElement('canvas'); c.width = c.height = S; return c; };
+/** Grain de papier et coups de pinceau légers, multipliés par les couleurs du sol. Sans navigateur (tests) : pas de texture. */
+export function paperTex(seed = 1) {
+  const cv = canvas(512); if (!cv) return null;
+  const S = 512, c = cv.getContext('2d'); if (!c) return null;
+  const r = rng(seed);
+  c.fillStyle = '#e6e6e6'; c.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1400; i++) {
+    const x = r() * S, y = r() * S, l = 10 + r() * 18, a = -0.5 + (r() - 0.5) * 0.9, v = Math.floor(200 + r() * 55);
+    c.strokeStyle = `rgba(${v},${v},${v},0.35)`; c.lineWidth = 1 + r() * 3; c.lineCap = 'round';
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); c.stroke(); }
+  }
+  const id = c.getImageData(0, 0, S, S); for (let i = 0; i < id.data.length; i += 4) { const k = (r() - 0.5) * 22; id.data[i] += k; id.data[i + 1] += k; id.data[i + 2] += k; } c.putImageData(id, 0, 0);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** Sol de l'estampe : aplats et grain de papier. */
+export function groundMat(repeatX: number, repeatZ: number) {
+  const t = paperTex(4); if (t) t.repeat.set(repeatX, repeatZ);
+  return new THREE.MeshToonMaterial({ vertexColors: true, map: t, gradientMap: toonRamp() });
+}
+
+/** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz). */
+export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3) {
+  const out = new THREE.Group(); out.name = 'fog';
+  ys.forEach((y, li) => {
+    const S = 256, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c) return;
+    const id = c.createImageData(S, S);
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+      const wx = cx + (i / S - 0.5) * W, wz = cz + (j / S - 0.5) * D, e = Math.hypot((wx - cx) / rx, (wz - cz) / rz);
+      const f = vn(wx * 0.35 + li * 7, wz * 0.5, seed + li) * 0.6 + vn(wx * 1.1, wz * 1.3, seed + 9 + li) * 0.4;
+      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255;
+    }
+    c.putImageData(id, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
+    m.renderOrder = 5 + li; m.raycast = () => {}; out.add(m);
+  });
+  return out;
+}
+/** Voile de brume posé sur une case de marais. */
+export function wisp(x: number, y: number, z: number, seed: number) {
+  const S = 128, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c) return null;
+  const id = c.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const e = Math.hypot((i / S - 0.5) * 2, (j / S - 0.5) * 2.6), a = (1 - smooth(0.3, 1, e)) * smooth(0.25, 0.8, vn(i / 18, j / 14, seed)) * 0.3; const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255; }
+  c.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6).rotateX(-Math.PI / 2).translate(x, y, z), new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false }));
+  m.renderOrder = 4; m.raycast = () => {}; return m;
+}
+
+/** Lumière de l'estampe (grand écran) ou lumière d'origine (téléphone, ?pc=classique). */
+export interface LightSet { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; renderer: THREE.WebGLRenderer; base: { sun: number; sunI: number; hs: number; hg: number; hi: number; exp: number } }
+export function lightSet(renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight): LightSet {
+  return { sun, hemi, renderer, base: { sun: sun.color.getHex(), sunI: sun.intensity, hs: hemi.color.getHex(), hg: hemi.groundColor.getHex(), hi: hemi.intensity, exp: renderer.toneMappingExposure } };
+}
+export function applyInkLight(L: LightSet, on: boolean) {
+  const b = L.base;
+  L.sun.color.set(on ? INK.sun : b.sun); L.sun.intensity = on ? INK.sunI : b.sunI;
+  L.hemi.color.set(on ? INK.hemiS : b.hs); L.hemi.groundColor.set(on ? INK.hemiG : b.hg); L.hemi.intensity = on ? INK.hemiI : b.hi;
+  L.renderer.toneMappingExposure = on ? INK.exposure : b.exp;
+}

@@ -2,11 +2,12 @@
    mais un terrain continu (prairie, petites montagnes rocheuses, bosquets de bambous, marais avec roseaux), les cases
    hexagonales restent dessinées en filigrane. Même chose pour l'arène (grille 6×8 en filigrane sur un sol naturel).
    Les hauteurs au centre des cases restent celles des règles d'affichage (TOP) : pions, marques et toucher ne changent pas.
-   Affichage seulement. */
+   Style « estampe à l'encre » (choix d'Hervé le 16/12/2026) : objets et matières dans estampe3d.ts. Affichage seulement. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
+import * as E from './estampe3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -36,7 +37,6 @@ const COL = {
   meadow: new THREE.Color(0x7c8a4c), meadow2: new THREE.Color(0x8d8c55), wild: new THREE.Color(0x5b6639), bambooFloor: new THREE.Color(0x56643a),
   rock: new THREE.Color(0x8b8476), rock2: new THREE.Color(0x6f695e), mud: new THREE.Color(0x4d4e36), shore: new THREE.Color(0x6b6f45),
 };
-const vmat = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 });
 
 /** Ruban posé sur le sol le long d'une ligne (filigrane des cases, contour des zones de départ). */
 function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number }, w: number, hf: (x: number, z: number) => number, lift: number, c: number) {
@@ -61,13 +61,16 @@ export function natureBoard(v: NatureBoardIn) {
   const OUT = -0.02;
   /** Sol à l'endroit (x, z) : 0,22 sur la prairie, plateau de 0,68 au sommet des montagnes, cuvette sous l'eau au marais. */
   const info = (x: number, z: number) => {
-    let dmin = 99, near = cells[0], bump = 0, dip = 0, bam = 0, mount = 0, marsh = 0;
+    let dmin = 99, near = cells[0], bump = 0, dip = 0, bam = 0, mount = 0, marsh = 0, ridge = 0;
+    const wob = (vnoise(x * 2.4, z * 2.4, 61) - 0.5) * 0.5; // bords du marais irréguliers (remarque d'Hervé : trop ronds)
     for (const c of cells) {
       const d = Math.hypot(x - c.x, z - c.z);
       if (d < dmin) { dmin = d; near = c; }
       if (d > 1.5) continue;
-      if (c.t === 'colline') { const f = 1 - smooth(0.42, 1.32, d); bump = Math.max(bump, f); mount = Math.max(mount, f); }
-      else if (c.t === 'riziere') { const f = 1 - smooth(0.6, 1.04, d); dip = Math.max(dip, f); marsh = Math.max(marsh, 1 - smooth(0.7, 1.15, d)); }
+      if (c.t === 'colline') { const f = 1 - smooth(0.42, 1.32, d); bump = Math.max(bump, f); mount = Math.max(mount, f);
+        // crête rocheuse au fond de la case (collines plus hautes, remarque d'Hervé) ; le centre reste plat pour le pion
+        ridge = Math.max(ridge, smooth(0.45, 0.72, d) * (1 - smooth(0.82, 1.08, d)) * smooth(-0.1, 0.7, (c.z - z) / Math.max(d, 0.01))); }
+      else if (c.t === 'riziere') { const dd = d + wob; const f = 1 - smooth(0.6, 1.04, dd); dip = Math.max(dip, f); marsh = Math.max(marsh, 1 - smooth(0.7, 1.15, dd)); }
       else if (c.t === 'bambou') bam = Math.max(bam, 1 - smooth(0.55, 1.0, d));
     }
     const base = dmin <= 0.95 ? TOP.plaine : TOP.plaine + (OUT - TOP.plaine) * smooth(0.95, 2.4, dmin);
@@ -75,6 +78,7 @@ export function natureBoard(v: NatureBoardIn) {
     let h = base + bump * (TOP.colline - TOP.plaine) - (bump > 0 ? 0 : dip * (TOP.plaine - 0.03)) + (bump > 0 || dip > 0 ? 0 : bam * (TOP.bambou - TOP.plaine)); // sol de la bambouseraie à sa hauteur de pose
     h += (vnoise(x * 1.7, z * 1.7) - 0.5) * 0.05 * flat;
     if (bump > 0) h += (vnoise(x * 3.1, z * 3.1, 2) - 0.5) * 0.22 * bump * (1 - bump) * 4 * flat;
+    h += ridge * (0.32 + vnoise(x * 2.6, z * 2.6, 63) * 0.25);
     // au loin : douces collines autour du champ de bataille
     const far = smooth(2.5, 9, dmin); h += far * (vnoise(x * 0.16, z * 0.16, 5) * 1.6 - 0.25);
     return { h, dmin, near, bump, mount, marsh, bam, far };
@@ -94,51 +98,51 @@ export function natureBoard(v: NatureBoardIn) {
     if (f.bam) tmp.lerp(COL.bambooFloor, f.bam);
     if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? COL.rock : COL.rock2, smooth(0.15, 0.6, f.mount));
     if (f.marsh) tmp.lerp(f.h < WATER_Y ? COL.mud : COL.shore, f.marsh);
+    E.inkGround(tmp);
     const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; colA[i * 3] = tmp.r * k; colA[i * 3 + 1] = tmp.g * k; colA[i * 3 + 2] = tmp.b * k;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, vmat()); ground.receiveShadow = true; ground.name = 'natureGround';
+  const ground = new THREE.Mesh(geo, E.groundMat(W / 2.2, D / 2.2)); ground.receiveShadow = true; ground.name = 'natureGround';
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
 
   // eau des marais
   const water: G[] = [];
   cells.filter(c => c.t === 'riziere').forEach(c => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const p = corner(i); i ? s.lineTo(p.x * 1.02 * SX, -p.z * 1.02) : s.moveTo(p.x * 1.02 * SX, -p.z * 1.02); } const g = new THREE.ShapeGeometry(s, 6); g.rotateX(-Math.PI / 2); g.translate(c.x, WATER_Y, c.z); water.push(g); });
-  if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshStandardMaterial({ color: 0x7d9a98, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.78 })); w.receiveShadow = true; out.add(w); }
+  if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.9 })); w.receiveShadow = true; out.add(w); }
 
-  // reliefs : rochers des montagnes, bambous, roseaux (en couronne autour du centre : la place du pion reste libre)
-  const bag = new Bag(), r = (i: number, k: number) => h2(i, k, 77);
-  /** Bambous devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
+  // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
+  const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [];
+  /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   cells.forEach((c, ci) => {
-    const fb = new Bag(), pick = (z: number) => (z > c.z + 0.1 ? fb : bag);
+    const fb: G[] = [], put = (z: number, g: G) => (z > c.z + 0.1 ? fb : hero).push(g);
     if (c.t === 'colline') {
-      for (let i = 0; i < 4; i++) { // pics rocheux plutôt au fond de la case (vers le haut de l'écran) : ils ne cachent pas le pion
-        const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.66 + r(ci, i + 9) * 0.22, x = c.x + Math.cos(a) * rr, z = c.z - Math.sin(a) * rr, hh = 0.6 + r(ci, i + 3) * 0.6;
-        bag.add(new THREE.DodecahedronGeometry(0.3, 0).scale(1, hh / 0.3 * 0.9, 0.9).rotateY(r(ci, i + 5) * 6).translate(x, hf(x, z) + hh * 0.35, z), r(ci, i + 7) > 0.5 ? COL.rock : COL.rock2, 0.95);
-      }
-      for (let i = 0; i < 5; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.5, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
-        bag.add(new THREE.DodecahedronGeometry(0.09 + r(ci, i + 40) * 0.08, 0).translate(x, hf(x, z) + 0.04, z), COL.rock2); }
+      for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
+        const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.7 + r(ci, i + 9) * 0.2, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
+        inked.push(E.rock(x, hf(x, z) - 0.06, z, 0.26 + r(ci, i + 11) * 0.08, ci * 10 + i, 1.5 + r(ci, i + 3) * 0.8)); }
+      for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.45, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
+      if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
-      for (let i = 0; i < 24; i++) {
-        const a = r(ci, i) * 6.28, rr = 0.55 + r(ci, i + 50) * 0.36, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr;
-        const front = z > c.z + 0.15 ? 0.55 : 1; // devant le pion (vers la caméra) : tiges plus basses
-        const hh = (0.75 + r(ci, i + 60) * 0.5) * front, y = hf(x, z), lean = (r(ci, i + 70) - 0.5) * 0.16;
-        pick(z).add(new THREE.CylinderGeometry(0.024, 0.03, hh, 5).translate(0, hh / 2, 0).rotateZ(lean).translate(x, y, z), new THREE.Color(0xa4ad6a).multiplyScalar(0.8 + r(ci, i + 80) * 0.35));
-        for (let j = 0; j < 3; j++) { // feuilles fines en éventail, en haut de la tige
-          const la = r(ci, i * 3 + j + 100) * 6.28, ly = y + hh * (0.72 + j * 0.12);
-          pick(z).add(new THREE.ConeGeometry(0.06, 0.34, 3).scale(1, 1, 0.4).rotateZ(Math.PI / 2 - 0.35).rotateY(la).translate(x - lean * hh * 0.8 + Math.cos(la) * 0.1, ly, z - Math.sin(la) * 0.1), new THREE.Color(0x6a8442).multiplyScalar(0.85 + r(ci, i + 95) * 0.3));
-        }
-      }
+      for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // devant le pion : tiges plus basses
     } else if (c.t === 'riziere') {
-      for (let i = 0; i < 18; i++) {
-        const a = r(ci, i) * 6.28, rr = 0.6 + r(ci, i + 50) * 0.38, x = c.x + Math.cos(a) * rr, z = c.z + Math.sin(a) * rr, hh = 0.25 + r(ci, i + 60) * 0.35;
-        pick(z).add(new THREE.ConeGeometry(0.025, hh, 3).translate(x, Math.max(hf(x, z), WATER_Y - 0.05) + hh / 2, z), new THREE.Color(0x77744a).multiplyScalar(0.8 + r(ci, i + 70) * 0.4));
-      }
+      for (let i = 0; i < 14; i++) { const a = r(ci, i) * 6.28, rr = 0.62 + r(ci, i + 50) * 0.36, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        put(z, E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, (0.3 + r(ci, i + 60) * 0.3) * (z > c.z + 0.15 ? 0.7 : 1), ci * 30 + i)); }
+      for (let i = 0; i < 4; i++) { const a = r(ci, i + 70) * 6.28, rr = 0.3 + r(ci, i + 80) * 0.35; hero.push(E.lilyPad(c.x + Math.cos(a) * rr * SX, WATER_Y + 0.004, c.z + Math.sin(a) * rr, 0.07 + r(ci, i + 90) * 0.05, ci * 9 + i)); }
+      const w = E.wisp(c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z, ci); if (w) out.add(w);
     }
-    const fm = fb.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true, transparent: true }));
-    if (fm) { fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
+    if (fb.length) { const fm = new THREE.Mesh(mergeGeometries(fb, false)!, E.inkMat(true)); fm.castShadow = fm.receiveShadow = true; fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
-  const rel = bag.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true })); if (rel) out.add(rel);
+  if (hero.length || inked.length) { const hm = new THREE.Mesh(mergeGeometries([...hero, ...inked], false)!, E.inkMat()); hm.castShadow = hm.receiveShadow = true; out.add(hm); }
+  if (inked.length) out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.016)); // contour à l'encre des rochers et des pins
+  { // herbe en touffes (pas au centre des cases), brume au loin
+    const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
+    out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
+      if (f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
+      return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11));
+    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, [0.5, 1.1, 1.8]); out.add(fog);
+  }
 
   // filigrane des cases + contour des zones de départ, posés sur le sol
   const edges = new Map<string, { a: { x: number; z: number }; b: { x: number; z: number }; n: number; zones: number[] }>();
@@ -179,11 +183,17 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey) {
     const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, hf(x, z));
     const d = Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
     tmp.copy(base).lerp(terrain === 'colline' ? COL.rock2 : COL.meadow2, vnoise(x, z, 6) * 0.5).lerp(COL.wild, smooth(0, 3, d) * 0.6);
+    E.inkGround(tmp);
     const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; ca[i * 3] = tmp.r * k; ca[i * 3 + 1] = tmp.g * k; ca[i * 3 + 2] = tmp.b * k;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(ca, 3)); geo.computeVertexNormals();
-  const g = new THREE.Mesh(geo, vmat()); g.receiveShadow = true; out.add(g);
-  if (wet) { const w = new THREE.Mesh(new THREE.CircleGeometry(1, 40).scale(ex * 0.82, ez * 0.82, 1).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshStandardMaterial({ color: 0x7d9a98, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.55 })); w.receiveShadow = true; out.add(w); }
+  const g = new THREE.Mesh(geo, E.groundMat(S / 2.2, S / 2.2)); g.receiveShadow = true; out.add(g);
+  if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse)
+    const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = 0.82 + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.6 })); w.receiveShadow = true; out.add(w); }
+  if (!wet) out.add(E.grass(2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
+    if (Math.abs(x) < hx && Math.abs(z) < hz && Math.hypot(fx, fz) < 0.34) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
+  out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
   // grille en filigrane
   const grid = new Bag(), lift = wet ? 0.07 : 0.01;
   for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);

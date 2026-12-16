@@ -22,6 +22,7 @@ const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
+import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
@@ -141,6 +142,7 @@ export class Board3D {
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
+  private ink: E.LightSet;
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
@@ -162,7 +164,8 @@ export class Board3D {
     this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
-    this.scene.add(new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7));
+    const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
+    this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
 
@@ -371,7 +374,7 @@ export class Board3D {
     const big = !!this.decor && this.yaw === 0 && isBig(w, h);
     if (this.decor) this.decor.visible = big;
     if (this.floor) this.floor.visible = !big;
-    const nat = big, bg = new THREE.Color(nat ? 0x39403f : TH().bg3d);
+    const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
     const ch = big !== this.big; this.big = big; return ch;
   }
