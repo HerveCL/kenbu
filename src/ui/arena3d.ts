@@ -9,6 +9,8 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
+import * as E from './estampe3d';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { SqGrid } from './hexmath';
 import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
@@ -48,6 +50,7 @@ export class Arena3D {
   private extra: THREE.Group | null = null;
   private floor: THREE.Object3D | null = null;
   private big = false;
+  private ink: E.LightSet;
   frames = 0;
   /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue) et du cadre doré, en cases. */
   goldSizes() {
@@ -75,7 +78,9 @@ export class Arena3D {
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 60 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7));
+    const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
+    this.scene.add(this.sun, this.sun.target, hemi);
+    this.ink = E.lightSet(this.renderer, this.sun, hemi);
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
     this.scene.add(this.decor, this.figGroup, this.markGroup);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
@@ -134,8 +139,21 @@ export class Arena3D {
         rocks.push(big, small);
       }
     });
-    if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; this.decor.add(m); }
-    if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; this.decor.add(m); }
+    // le téléphone garde ces obstacles simples ; le grand écran (paysage) a ceux de l'estampe
+    const simple = this.extra ? this.floor as THREE.Group : this.decor;
+    if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
+    if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
+    if (this.extra) { // estampe (choix d'Hervé le 16/12/2026) : rochers taillés cernés d'encre, touffes de bambous à feuilles
+      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [];
+      v.obs.forEach(k => {
+        const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
+        if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
+        else { ink.push(E.rock(w.x - 0.05, ARENA_TOP - 0.04, w.z, 0.3, x * 31 + y, 0.95), E.rock(w.x + 0.26, ARENA_TOP - 0.02, w.z + 0.2, 0.14, x * 31 + y + 7, 0.9)); if (hash(x, y, 4) > 0.5) ink.push(E.rock(w.x - 0.25, ARENA_TOP - 0.02, w.z + 0.25, 0.09, x * 7 + y, 0.8)); }
+      });
+      if (ink.length) this.extra.add(E.inkOutline(mergeGeometries(ink, false)!, 0.014));
+      const all = [...ink, ...cul];
+      if (all.length) { const m = new THREE.Mesh(merge(all), E.inkMat()); m.castShadow = m.receiveShadow = true; this.extra.add(m); }
+    }
     this.fit();
   }
 
@@ -166,7 +184,7 @@ export class Arena3D {
     const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
     if (this.extra) this.extra.visible = big;
     if (this.floor) this.floor.visible = !big;
-    const bg = new THREE.Color(big ? 0x39403f : currentTheme().bg3d);
+    const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big;
   }
