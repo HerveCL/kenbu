@@ -22,8 +22,6 @@ export function peinture(): Peinture | null {
   return q === 'non' ? null : q === 'couleur' ? 'couleur' : 'estampe';
 }
 
-/** Essai des lanternes et des torii (?proposer=1), montré à Hervé avant décision. */
-export const proposer = () => typeof location !== 'undefined' && new URLSearchParams(location.search).get('proposer') === '1';
 
 /** Palette vers laquelle la peinture « estampe » ramène chaque facette. */
 const PAL = [INK.rockA, INK.rockB, INK.rockC, 0xa9a598, INK.moss, 0x7d8660, INK.bark, 0x5a4a3c, INK.pine, INK.pineTop,

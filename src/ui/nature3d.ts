@@ -55,7 +55,7 @@ function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number 
 // ---------------------------------------------------------------- plateau
 export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number;
   /** Objets modélisés (Meshy) au fond des collines et des bambouseraies, posés plus tard (objets3d.ts) ; sinon tout est dessiné par le code. */
-  objets?: boolean; /** Essai : lanternes et torii (proposition à Hervé, 18/12/2026). */ proposer?: boolean }
+  objets?: boolean }
 const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return { x: Math.cos(a), z: -Math.sin(a) }; };
 
 export function natureBoard(v: NatureBoardIn) {
@@ -179,13 +179,13 @@ export function natureBoard(v: NatureBoardIn) {
   if (gm) { gm.renderOrder = 2; out.add(gm); }
   [0x9a3b2c, 0x3d5f8f].forEach((c, p) => { const m = zbag[p].mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false); if (m) { m.renderOrder = 3; out.add(m); } });
 
-  if (v.proposer) { // essai montré à Hervé (18/12/2026) : une lanterne au fond de 2 cases de chaque zone de départ, un torii au bout de chaque zone
+  if (M) { // lanternes et torii (Hervé, 18/12/2026) : une lanterne au fond de 2 cases de plaine de chaque zone de départ ;
+    // un seul torii, au fond du champ de bataille, au milieu, juste derrière les cases
     for (const p of [0, 1] as const) {
       const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
       [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
-      const zx = cells.filter(c => v.zone(c.q, c.r) === p).map(c => c.x), ex = p === 0 ? Math.min(...zx) - 1.55 * SX : Math.max(...zx) + 1.55 * SX;
-      poses.push({ k: 'torii', x: ex, y: hf(ex, cz) - 0.05, z: cz, h: 1.25, rot: p === 0 ? 0.5 : -0.5 });
     }
+    const back = Math.min(...zs) - 1.7; poses.push({ k: 'torii', x: cx, y: hf(cx, back) - 0.05, z: back, h: 1.5, rot: 0 });
   }
   // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)
   return { group: out, height: hf, fronts, poses };

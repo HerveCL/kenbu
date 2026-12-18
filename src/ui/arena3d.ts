@@ -9,7 +9,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
-import { loadObjets, poser, peinture, proposer } from './objets3d';
+import { loadObjets, poser, peinture } from './objets3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -151,8 +151,8 @@ export class Arena3D {
       const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = [];
       v.obs.forEach((k, oi) => {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
-        if (paint) { // objets modélisés (Meshy) : touffe de bambous ou amas de rochers ; essai : une lanterne sur certains obstacles de la plaine
-          const lant = proposer() && v.terrain === 'plaine' && oi % 2 === 0;
+        if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
+          const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
           if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
             : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06 - hash(x, y, 5) * 0.15, z: w.z, h: 0.5 + hash(x, y, 2) * 0.35, rot: hash(x, y) * 6.28, sx: 0.75 + hash(x, y, 7) * 0.5, sz: 0.7 + hash(x, y, 9) * 0.5 });

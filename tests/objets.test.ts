@@ -29,8 +29,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   assert.ok(new Set(rocks.map(sig)).size === rocks.length, 'chaque amas de rochers a sa forme');
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
   assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 3, 'trois touffes par bambouseraie');
-  assert.ok(!on.poses.some(p => p.k === 'torii' || p.k === 'lanterne'), 'torii et lanternes : seulement en essai, en attendant Hervé');
-  for (const p of on.poses) {
+  for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];
     assert.ok(near.d > 0.5, `${p.k} trop près du centre d'une case (${near.d.toFixed(2)})`);
     assert.ok(p.z < near.z, `${p.k} devant le pion (côté caméra)`);
@@ -38,11 +37,18 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   }
 });
 
-test('objets : essai (proposer) = lanternes dans les zones de départ et un torii au bout de chacune', () => {
+test('objets : un seul torii, derrière le plateau au milieu ; deux lanternes dans chaque zone de départ (Hervé, 18/12/2026)', () => {
   S.setSize(5, 'allonge');
-  const terrain = S.makeTerrain(42, true), n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, objets: true, proposer: true });
-  assert.strictEqual(n.poses.filter(p => p.k === 'torii').length, 2);
-  assert.ok(n.poses.filter(p => p.k === 'lanterne').length >= 2);
+  for (const seed of [1, 42, 2026]) {
+    const terrain = S.makeTerrain(seed, true), cells = S.CELLS.slice(), n = natureBoard({ cells, terrain, zone: S.zoneOf, objets: true });
+    const t = n.poses.filter(p => p.k === 'torii'); assert.strictEqual(t.length, 1, 'un seul torii');
+    const zs = cells.map(c => toWorld(c.q, c.r).z), xs = cells.map(c => toWorld(c.q, c.r).x);
+    assert.ok(t[0].z < Math.min(...zs) - 1, 'torii hors des cases, au fond'); assert.ok(Math.abs(t[0].x - (Math.min(...xs) + Math.max(...xs)) / 2) < 0.5, 'torii au milieu');
+    const l = n.poses.filter(p => p.k === 'lanterne'); assert.strictEqual(l.length, 4, 'deux lanternes par zone');
+    for (const p of l) { const c = cells.map(c => ({ c, d: Math.hypot(p.x - toWorld(c.q, c.r).x, p.z - toWorld(c.q, c.r).z) })).sort((a, b) => a.d - b.d)[0];
+      assert.ok(S.zoneOf(c.c.q, c.c.r) !== -1, 'lanterne dans une zone de départ'); assert.ok(c.d > 0.5, 'lanterne loin du centre de la case'); }
+    assert.strictEqual(natureBoard({ cells, terrain, zone: S.zoneOf }).poses.length, 0);
+  }
 });
 
 test('objets : peinture estampe = couleurs de la palette ; socle retiré ; attributs compressés recopiés sans écrêtage', () => {
