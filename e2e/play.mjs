@@ -17,6 +17,39 @@ const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 const panelH = {}, arena3dChecks = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
 
+/** Écran d'accueil : fond chargé et qui couvre l'écran, titre 剣舞 chargé, boutons visibles, rien qui dépasse. */
+async function checkAccueil(page, name, withSave) {
+  if (await page.isHidden('#accueil')) { note(name, 'écran d\'accueil absent au lancement'); return; }
+  await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete), null, { timeout: 8000 }).catch(() => {});
+  const a = await page.evaluate(() => {
+    const vw = innerWidth, vh = innerHeight, bg = document.querySelector('#accueil .accbg'), k = document.querySelector('#accueil .acckanji');
+    const r = e => e.getBoundingClientRect(), btns = [...document.querySelectorAll('#accueil button')];
+    return { bg: bg.naturalWidth > 0 && r(bg).width >= vw - 1 && r(bg).height >= vh - 1, src: bg.currentSrc, kanji: k.naturalWidth > 0 && r(k).width > 120,
+      btns: btns.map(b => b.id).join(), out: btns.filter(b => { const x = r(b); return x.bottom > vh || x.top < 0 || b.scrollWidth > b.clientWidth + 1; }).length,
+      overlap: btns.some(b => r(b).top < r(k).bottom), name: document.querySelector('#accueil .accname').textContent, sub: document.querySelector('#accueil .accsub').textContent };
+  });
+  if (!a.bg) note(name, 'accueil : image de fond absente ou qui ne couvre pas l\'écran');
+  if (!/accueil-(tel|pc)/.test(a.src) || /tel/.test(a.src) !== (page.viewportSize().height > page.viewportSize().width)) note(name, 'accueil : mauvaise image de fond pour ce format ' + a.src);
+  if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
+  if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
+  if (a.btns !== (withSave ? 'aResume,aNew,aHelp' : 'aNew,aHelp')) note(name, 'accueil : boutons ' + a.btns);
+  if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
+  await page.screenshot({ path: `shots/${name}-00-accueil.png` });
+}
+// Écran d'accueil aux formats courants (PC 1920, 1366, téléphone petit), « Comment jouer » puis retour à l'accueil
+for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1366', width: 1366, height: 768 }, { name: 'acc-se', width: 375, height: 667 }]) {
+  const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height } });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => note(v.name, 'erreur JS ' + e.message));
+  await page.goto(BASE + '?seed=3');
+  await checkAccueil(page, v.name, false);
+  await page.click('#aHelp');
+  if (await page.isHidden('#modal')) note(v.name, 'accueil : « Comment jouer » n\'ouvre pas l\'aide');
+  await page.click('#tSkip');
+  if (await page.isHidden('#accueil')) note(v.name, 'accueil : « Passer » dans l\'aide ferme aussi l\'accueil');
+  await ctx.close();
+}
+
 for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
@@ -99,6 +132,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   };
   await page.goto(BASE + '?seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
 
+  // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Nouvelle partie » ; pas de « Reprendre » sans sauvegarde
+  await checkAccueil(page, vp.name, false);
+  await page.click('#aNew');
+  if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
   // 1) tutoriel à la première visite
   if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
   await page.screenshot({ path: `shots/${vp.name}-0-tuto.png` });
@@ -113,6 +150,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const txt = await page.textContent('#modalBody');
       for (const w of ['Sabre court', 'Katana', 'Nodachi', 'Kanabō', 'Arc']) if (!txt.includes(w)) note(vp.name, 'planche des armes : ' + w + ' absent');
       if (/undefined|NaN/.test(txt)) note(vp.name, 'planche des armes : valeur manquante');
+      const effs = await page.evaluate(() => [...document.querySelectorAll('#modalBody .wrow .eff')].map(e => e.dataset.eff).join());
+      if (effs !== 'double,push,range') note(vp.name, 'planche des armes : pictos des effets ' + effs + ' au lieu de double (nodachi), push (kanabō), range (arc)');
       const over = await page.evaluate(() => { const m = document.getElementById('modalBody'); return m.scrollWidth - m.clientWidth; });
       if (over > 0) note(vp.name, 'planche des armes : débordement horizontal');
       const scroll = await page.evaluate(() => { const b = document.querySelector('#modalBody .tbody'); return b.scrollHeight - b.clientHeight; });
@@ -130,7 +169,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
   await page.click('#tDone');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
+  if (!(await page.isHidden('#accueil'))) note(vp.name, '« Jouer » à la fin du tutoriel ne ferme pas l\'écran d\'accueil');
   await page.reload();
+  if (await page.isHidden('#accueil')) note(vp.name, 'écran d\'accueil absent au lancement');
+  await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
@@ -417,9 +459,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       await page.reload();
       await page.evaluate(() => { window.kenbuFast = true; });
-      if (!(await page.isVisible('#resume'))) { note(vp.name, 'pas de bouton « Reprendre » après rechargement'); break; }
+      if (!(await page.isVisible('#aResume'))) { note(vp.name, 'pas de bouton « Reprendre » sur l\'écran d\'accueil après rechargement'); break; }
       await once('resume', `shots/${vp.name}-4-resume.png`);
-      await page.click('#resume');
+      await page.click('#aResume');
+      if (!(await page.isHidden('#accueil'))) note(vp.name, '« Reprendre » ne ferme pas l\'écran d\'accueil');
       await ready3d();
       const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
@@ -510,7 +553,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (await page.evaluate(t => window.kenbuDebug.game.turnCount === t && !window.kenbuDebug.arena, t0)) note(vp.name, 'Entrée ne finit pas le tour'); continue; }
     await page.click('#endTurn');
   }
-  const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, turns: window.kenbuDebug.game.turnCount }));
+  const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
   console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');
   if (fin.w === null) note(vp.name, 'partie non terminée');
@@ -519,6 +562,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const endUi = await page.evaluate(() => ({ dup: !!document.querySelector('#panel #restart'), sel: /Sélection/.test(document.getElementById('panel').textContent), bilan: document.querySelectorAll('#modal .bilan li').length }));
   if (endUi.dup || endUi.sel) note(vp.name, 'fin de partie : carte en double ou « Sélection » derrière la fenêtre ' + JSON.stringify(endUi));
   if (endUi.bilan !== 3) note(vp.name, 'fin de partie : bilan absent (tours, ennemis vaincus, pions perdus)');
+  // illustration de fin (victoire : bannière dressée, défaite : bannière brisée), chargée et entière dans la fenêtre
+  if (!fin.draw) {
+    await page.waitForFunction(() => document.querySelector('#modal img.endart')?.complete, null, { timeout: 5000 }).catch(() => {});
+    const art = await page.evaluate(() => { const i = document.querySelector('#modal img.endart'); if (!i) return null; const r = i.getBoundingClientRect(), m = document.getElementById('modalBody').getBoundingClientRect(); return { ok: i.naturalWidth > 0, src: i.getAttribute('src'), w: r.width, inside: r.left >= m.left && r.right <= m.right }; });
+    if (!art || !art.ok) note(vp.name, 'fin de partie : illustration absente');
+    else { if (!new RegExp(fin.w === 0 ? 'victoire' : 'defaite').test(art.src)) note(vp.name, 'fin de partie : mauvaise illustration ' + art.src); if (art.w < 120 || !art.inside) note(vp.name, 'fin de partie : illustration trop petite ou qui déborde ' + JSON.stringify(art)); }
+  }
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
   await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
@@ -544,6 +594,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.setItem('shobu.tuto.v1', '1'); } });
   const page = await ctx.newPage();
   await page.goto(BASE + '?seed=42');
+  await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note('migration', 'tutoriel réaffiché malgré l\'ancienne sauvegarde Shobu');
   const keys = await page.evaluate(() => [localStorage.getItem('kenbu.tuto.v1'), localStorage.getItem('shobu.tuto.v1')]);
   if (keys[0] !== '1' || keys[1] !== null) note('migration', 'clés non migrées : ' + JSON.stringify(keys));
