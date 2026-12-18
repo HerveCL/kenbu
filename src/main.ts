@@ -20,6 +20,12 @@ import { pickTheme, THEME_KEY } from './ui/theme';
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
+import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './ui/effetPictos';
+import accueilPc from './assets/accueil/accueil-pc.webp';
+import accueilTel from './assets/accueil/accueil-tel.webp';
+import titreKenbu from './assets/accueil/titre-kenbu.svg';
+import imgVictoire from './assets/fin/victoire.webp';
+import imgDefaite from './assets/fin/defaite.webp';
 import { portraitHtml } from './ui/portraits';
 import * as Names from './engine/names';
 import type { Board3D, BoardView } from './ui/board3d';
@@ -713,7 +719,7 @@ function arenaParts() {
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
     return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
   const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">${pc ? portraitHtml(s, 56, sdead) : ''}<div class="sbody">
-    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}</span></span>
+    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}${effetTag(s.weapon, 14)}</span></span>
     <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
     ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div></div>`;
   // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
@@ -757,7 +763,8 @@ function showReports(list: CombatReport[], who: Player) {
   });
   if (g.winner !== null) {
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
-    h += `<div class="fight"><h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
+    const art = g.draw ? '' : `<img class="endart" src="${g.winner === 0 ? imgVictoire : imgDefaite}" alt="" width="560" height="560" decoding="async">`;
+    h += `<div class="fight end">${art}<h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
       <div class="btns"><button class="primary" id="again">Nouvelle partie</button><button id="look">Voir le plateau</button></div>`;
   } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
@@ -771,6 +778,8 @@ const WEAPON_TXT: Record<S.WeaponKey, string> = {
   kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
   yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
 };
+/** Picto de l'effet propre à l'arme (portée, recul, double coup), avec son nom au survol ; rien pour les autres armes. */
+function effetTag(k: S.WeaponKey, px: number) { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}" aria-label="${EFFET_NAME[e]}">${effetPicto(e, px)}</span>` : ''; }
 const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 // Pictogrammes des caractéristiques (planches d'Hervé) : lame = dégâts, éclair = initiative (qui frappe en premier), sandales = mouvement
 const statIcon = (k: 'dmg' | 'init' | 'move') => statPicto(k);
@@ -780,7 +789,7 @@ function weaponsBoard() {
   return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
     <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
     <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
-      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${weaponPicto(k, 24)}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
+      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${weaponPicto(k, 24)}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${effetTag(k, 20)}${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
 }
 const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
@@ -812,11 +821,28 @@ function showTuto(step = 0) {
   $('modal').hidden = false;
 }
 $('help').addEventListener('click', () => showTuto(0));
+
+// ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
+function showAccueil() {
+  const s = readSave(), el = $('accueil');
+  el.innerHTML = `<picture><source media="(orientation: portrait)" srcset="${accueilTel}"><img class="accbg" src="${accueilPc}" alt=""></picture>
+    <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
+    <div class="accbtns">${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}<button id="aHelp">Comment jouer</button></div>`;
+  el.hidden = false;
+}
+function hideAccueil() { $('accueil').hidden = true; }
+$('accueil').addEventListener('click', e => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
+  if (b.id === 'aHelp') { showTuto(0); return; }
+  hideAccueil();
+  if (b.id === 'aResume') resumeGame();
+  else if (!store.get(TUTO_KEY)) showTuto(0);
+});
 $('modal').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
-  if (b.id === 'tDone' || b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; return; }
+  if (b.id === 'tDone' || b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; if (b.id === 'tDone') hideAccueil(); return; }
   $('modal').hidden = true;
   if (b.id === 'cont') beginTurn(); else if (b.id === 'again') { store.del(SAVE_KEY); newGame(); } else render();
 });
@@ -836,4 +862,4 @@ for (const k of ['save', 'settings', 'tuto']) {
 loadSettings();
 const qs = new URLSearchParams(location.search);
 newGame(+(qs.get('seed') || 0) || undefined);
-if (!store.get(TUTO_KEY) && !qs.has('notuto')) showTuto(0);
+if (qs.has('notuto')) hideAccueil(); else showAccueil();
