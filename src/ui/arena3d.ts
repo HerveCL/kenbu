@@ -10,6 +10,7 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
+import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx } from './vie3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
@@ -43,7 +44,14 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number } }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; wasWalking?: boolean }>();
+  /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
+  private dying: { obj: THREE.Group; fx: Fx }[] = [];
+  /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
+  private prevActive: { id: number; weapon: WeaponKey } | null = null;
+  private idleAt = 0;
+  /** Pour les tests : mouvements de vie lancés (élan, tir, coup reçu, chute), dans l'ordre. */
+  fxSeen: string[] = [];
   private key = '';
   private g: SqGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -99,7 +107,7 @@ export class Arena3D {
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
-  setVisible(v: boolean) { const was = this.visible; this.visible = v; if (v && !was) this.resize(); }
+  setVisible(v: boolean) { const was = this.visible; this.visible = v; if (v && !was) { this.resize(); this.request(); } }
   private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
 
   // ---------- décor ----------
@@ -217,7 +225,7 @@ export class Arena3D {
   private figLib: FigLib | null = null;
   private figFor(f: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, f.type, f.owner) : null; }
   /** Pour les tests : figurines posées (id, arme tenue). */
-  figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null })); }
+  figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau') })); }
   /** Pour les tests : grand écran avec décor actif. */
   bigView() { return this.big; }
   /** Pour les tests : arène posée en longueur (PC), et où tombe à l'écran une case donnée. */
@@ -278,7 +286,7 @@ export class Arena3D {
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
       const fg = buildFigure(fig, { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle() });
-      fg.scale.setScalar(ARENA_FIG); if (f.active) fg.position.y = 0.08; g.add(fg);
+      fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'anneau reste au sol, sous la barre de PV
     } else { body.add(m1, m2, m3); g.add(body); }
 
     // pastille d'arme (même picto que partout ailleurs)
@@ -326,19 +334,35 @@ export class Arena3D {
     this.last = v;
     if (v.key !== this.key) { this.key = v.key; this.build(v); }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const seen = new Set<number>();
+    const seen = new Set<number>(), now = performance.now();
+    // un peu de vie (Hervé, 18/12/2026) : qui vient de frapper prend son élan, l'ennemi touché recule, celui qui tombe finit sa chute
+    const hurt = v.figs.filter(f => { const e = this.figs.get(f.id); return e && f.hp < e.hp; }).map(f => f.id);
+    const gone = [...this.figs.keys()].filter(id => !v.figs.some(f => f.id === id));
+    const atk = this.prevActive && this.figs.get(this.prevActive.id), struck = [...hurt, ...gone].filter(id => atk && this.figs.get(id)?.owner !== atk.owner);
+    if (!fast && atk && struck.length && v.key === this.key) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' : ''].join();
       const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone() }; this.figs.set(f.id, e); this.figGroup.add(o); }
+      if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
+      if (!fast && f.hp < e.hp && v.key === this.key) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); }
+      e.hp = f.hp;
       if (!fast && e.obj.position.distanceTo(to) > 0.3) e.tween = { from: e.obj.position.clone(), t0: performance.now() };
       else { e.obj.position.copy(to); e.tween = undefined; }
       e.to = to;
     });
-    [...this.figs.keys()].forEach(id => { if (!seen.has(id)) { this.figGroup.remove(this.figs.get(id)!.obj); this.figs.delete(id); } });
+    [...this.figs.keys()].forEach(id => {
+      if (seen.has(id)) return;
+      const e = this.figs.get(id)!; this.figs.delete(id);
+      if (!fast && v.key === this.key) { // tombé au combat : il finit sa chute, puis disparaît
+        e.obj.traverse(o => { if (o.name === 'hp' || o.name === 'wpn' || o.name === 'dmg') o.visible = false; });
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0: now + (struck.includes(id) ? FX_DELAY : 0) } }); this.fxSeen.push('mort');
+      } else this.figGroup.remove(e.obj);
+    });
+    if (v.key !== this.key || fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
+    const act = v.figs.find(f => f.active); this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
     // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
     v.figs.forEach(f => {
       const o = this.figs.get(f.id)?.obj.getObjectByName('figurine'); if (!o) return;
@@ -347,7 +371,7 @@ export class Arena3D {
       const dx = c.x - me.x, dz = c.z - me.z, l = Math.hypot(dx, dz) || 1;
       // un peu tournées vers la caméra (vue de 3/4 plutôt que de profil), sauf le cavalier : toujours de profil, vers la gauche ou la droite,
       // sinon son cheval, de biais ou vers le fond, déborde sur le bord de la case et cache sa barre de PV
-      const long = (o.getObjectByName('base')?.scale.z || 1) > 1;
+      const long = ((o.getObjectByName('base') || o.getObjectByName('anneau'))?.scale.z || 1) > 1;
       o.rotation.y = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
     });
 
@@ -415,15 +439,25 @@ export class Arena3D {
     this.raf = 0;
     const now = performance.now();
     let moving = false;
-    this.figs.forEach(e => {
-      if (!e.tween) return;
-      const k = Math.min(1, (now - e.tween.t0) / 320), s = k * k * (3 - 2 * k);
-      e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * 0.25;
-      if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else moving = true;
+    // respiration au repos sur PC (figurines), à cadence réduite ; rien quand le joueur demande moins de mouvements
+    const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
+    this.figs.forEach((e, id) => {
+      let walk: number | null = null;
+      if (e.tween) {
+        const k = Math.min(1, (now - e.tween.t0) / 320), s = k * k * (3 - 2 * k);
+        e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (e.obj.getObjectByName('corps') ? 0.06 : 0.25);
+        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
+      }
+      const p = animPart(e.obj); if (!p) return;
+      if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });
-    if ((this.dirty || moving) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    this.dying = this.dying.filter(d => { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } this.figGroup.remove(d.obj); this.dirty = true; return false; });
+    if (idleTick) this.idleAt = now;
+    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
+    else if (breathe && this.figs.size) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
 
@@ -469,13 +503,15 @@ export class Arena3D {
       e.obj.getObjectByName('hp')!.getWorldPosition(top);
       const t = this.toScreen(top);
       // barre de PV visible : dessinée par-dessus les autres pions, et son propre pion ne la cache pas (milieu et bouts)
+      let hpBy = '';
       const hp = e.obj.getObjectByName('hp')!, hpVisible = [-0.3, 0, 0.3].every(dx => {
         const p = new THREE.Vector3(dx, 0, 0).applyMatrix4(hp.matrixWorld), dir = p.clone().sub(this.camera.position).normalize();
         this.ray.set(this.camera.position, dir); this.ray.camera = this.camera; // les sprites en ont besoin
         const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)[0];
+        if (hit && hit.object !== hp) { let o: THREE.Object3D | null = hit.object; const path: string[] = []; while (o && o !== e.obj) { if (o.name) path.push(o.name); o = o.parent; } hpBy = path.join('<') || 'pion'; }
         return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === !hp.userData.top;
       });
-      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right, hpVisible, hpTop: !!e.obj.getObjectByName('hp')!.userData.top, active: !!e.obj.getObjectByName('act') };
+      return { id, x: c?.x, y: c?.y, weapon: wpn?.userData.weapon as string, dmg: dmg ? dmg.userData.txt as string : null, topIn: t.y > cv.top && t.x > cv.left && t.x < cv.right, hpVisible, hpBy, hpTop: !!e.obj.getObjectByName('hp')!.userData.top, active: !!e.obj.getObjectByName('act') };
     });
     return { inside, figs, marks: this.markGroup.children.length / 2 };
   }

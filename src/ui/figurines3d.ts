@@ -189,74 +189,48 @@ export function weaponInHand(fig: Fig, w: WeaponKey) {
 /** Hauteur de la figurine (socle compris) en unités du jeu, et du socle. */
 export const FIG_H = 1.7, SOCLE_H = 0.12;
 
-/** Essai du 18/12/2026 (Hervé : « que les figurines ne soient plus de simples pions ») : sans socle, le clan et le rang se lisent autrement.
- *  ?socle=anneau : anneau peint au sol (couleur du clan, lignes de rang) ; ?socle=banniere : sashimono (bannière dans le dos) à la couleur du clan,
- *  chevrons du rang dessus, et ombre teintée au sol ; ?socle=mixte : les deux. Sans réglage : le socle laqué actuel. */
-export type SocleStyle = 'socle' | 'anneau' | 'banniere' | 'mixte';
+/** Sans socle (choix d'Hervé le 18/12/2026, essai A) : la figurine pose les pieds dans l'herbe, sur un anneau peint au sol
+ *  (couleur du clan, lignes de rang en dedans, ombre douce). ?socle=oui : l'ancien socle laqué, pour comparer. */
+export type SocleStyle = 'socle' | 'anneau';
 export function socleStyle(): SocleStyle {
-  if (typeof location === 'undefined') return 'socle';
-  const v = new URLSearchParams(location.search).get('socle');
-  return v === 'anneau' || v === 'banniere' || v === 'mixte' ? v : 'socle';
+  if (typeof location === 'undefined') return 'anneau';
+  return new URLSearchParams(location.search).get('socle') === 'oui' ? 'socle' : 'anneau';
 }
 function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+  if (typeof document === 'undefined') return null; // tests sans navigateur : pas de dessin
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** Anneau peint au sol : voile de la couleur du clan, bord franc, lignes de rang en dedans. */
-function groundRing(r: number, top: number, lacquer: number, lines: number, ring: boolean) {
-  const k = [top, lacquer, lines, ring].join();
+function groundRing(r: number, top: number, lacquer: number, lines: number) {
+  const k = [top, lacquer, lines].join();
   if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;
       const gr = c.createRadialGradient(C, C, R * 0.2, C, C, R);
       gr.addColorStop(0, 'rgba(20,16,12,.42)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); // ombre douce sous les pieds
       c.fillStyle = gr; c.beginPath(); c.arc(C, C, R, 0, 7); c.fill();
-      if (!ring) { c.globalAlpha = 0.45; c.fillStyle = hex(top); c.beginPath(); c.arc(C, C, R * 0.78, 0, 7); c.fill(); return; }
       c.globalAlpha = 0.32; c.fillStyle = hex(top); c.beginPath(); c.arc(C, C, R * 0.9, 0, 7); c.fill();
       c.globalAlpha = 1; c.strokeStyle = hex(top); c.lineWidth = R * 0.14; c.beginPath(); c.arc(C, C, R * 0.88, 0, 7); c.stroke();
-      c.strokeStyle = hex(lacquer); c.lineWidth = R * 0.035;
-      for (let i = 0; i < lines; i++) { c.beginPath(); c.arc(C, C, R * (0.71 - i * 0.075), 0, 7); c.stroke(); }
+      // lignes de rang crème, comme les chevrons sur la couleur du clan ailleurs dans le jeu (le rouge laqué se perdait sur le voile)
+      c.strokeStyle = '#e9dfc6'; c.lineWidth = R * 0.045;
+      for (let i = 0; i < lines; i++) { c.beginPath(); c.arc(C, C, R * (0.7 - i * 0.09), 0, 7); c.stroke(); }
     }) }));
   return new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get(k)!);
 }
 const ringMats = new Map<string, THREE.Material>();
-/** Sashimono : hampe dans le dos, traverse en haut, bannière à la couleur du clan avec les chevrons du rang. */
-const flagMats = new Map<string, THREE.Material>();
-function sashimono(fig: Fig, top: number, lines: number) {
-  const g = new THREE.Group(); g.name = 'banniere';
-  const rider = fig.size.z > 0.5, z = rider ? -0.11 : -fig.size.z * 0.42, y0 = rider ? 0.62 : 0.42, y1 = 1.3, fw = 0.2, fh = 0.34;
-  const pole = new THREE.MeshToonMaterial({ color: 0x2b2724, gradientMap: toonRamp() });
-  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, y1 - y0, 6).translate(0, (y1 + y0) / 2, z), pole);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, fw + 0.02, 6).rotateZ(Math.PI / 2).translate(0, y1 - 0.01, z - 0.012), pole);
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh, 1, 6).translate(0, y1 - 0.015 - fh / 2, z - 0.014),
-    flagMats.get(top + ',' + lines) || flagMats.set(top + ',' + lines, new THREE.MeshToonMaterial({ gradientMap: toonRamp(), side: THREE.DoubleSide, map: tex(128, 218, c => {
-      c.fillStyle = hex(top); c.fillRect(0, 0, 128, 218);
-      c.strokeStyle = '#e9dfc6'; c.lineWidth = 14; c.lineJoin = 'miter';
-      const y0c = 109 - (lines - 1) * 17;
-      for (let i = 0; i < lines; i++) { const y = y0c + i * 34 + 14; c.beginPath(); c.moveTo(22, y); c.lineTo(64, y - 34); c.lineTo(106, y); c.stroke(); }
-      c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 128, 10);
-    }) })).get(top + ',' + lines)!);
-  // la bannière ondule un peu (bas plus en arrière) : moins plate qu'un panneau
-  const pa = flag.geometry.attributes.position;
-  for (let i = 0; i < pa.count; i++) { const t = (y1 - 0.015 - pa.getY(i)) / fh; pa.setZ(i, pa.getZ(i) - 0.03 * t * t + 0.012 * Math.sin(pa.getX(i) * 25)); }
-  flag.geometry.computeVertexNormals();
-  [p, bar, flag].forEach(m => { m.castShadow = true; });
-  g.add(p, bar, flag); return g;
-}
-
-/** Figurine complète : socle laqué (lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
+/** Figurine complète : anneau au sol (ou socle laqué avec ?socle=oui) avec les lignes de rang, figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
 export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle }) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'figurine';
-  const r = opts.radius, style = opts.style || 'socle';
-  if (style !== 'socle') { // essai sans socle : la figurine pose les pieds dans l'herbe
-    const ring = groundRing(r, opts.top, opts.lacquer, opts.lines, style !== 'banniere'); ring.name = 'anneau'; ring.position.y = 0.02;
+  const r = opts.radius, style = opts.style || 'anneau';
+  if (style === 'anneau') { // sans socle : la figurine pose les pieds dans l'herbe, sur l'anneau de son clan
+    const ring = groundRing(r, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
     ring.scale.z = Math.max(1, fig.size.z * FIG_H / 2 / r * 0.85); g.add(ring);
     const body = new THREE.Group(); body.name = 'corps';
     const m = new THREE.Mesh(fig.geo, toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
     body.add(o, m);
     if (opts.weapon) body.add(weaponInHand(fig, opts.weapon));
-    if (style !== 'anneau') body.add(sashimono(fig, opts.top, opts.lines));
     body.scale.setScalar(FIG_H); g.add(body);
     return g;
   }

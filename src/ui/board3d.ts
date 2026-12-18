@@ -23,6 +23,7 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
+import { pose, animPart, IDLE_FPS } from './vie3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
@@ -117,7 +118,8 @@ export class Board3D {
   private pawnGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxies: THREE.Mesh[] = [];
-  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number } }>();
+  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number }; wasWalking?: boolean }>();
+  private idleAt = 0;
   private terrainKey = '';
   private terrain: Record<string, TerrainKey> = {};
   private radius = 4;
@@ -191,7 +193,7 @@ export class Board3D {
   /** Tourne un vecteur (x, z) du plan « vue depuis le bas » vers l'angle de caméra du plateau. */
   private turn(x: number, z: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
 
-  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); } }
+  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); this.request(); } }
 
   // ---------- décor ----------
   private buildTerrain(v: BoardView) {
@@ -410,7 +412,7 @@ export class Board3D {
     return Math.atan2(d.x + back.x * FACE_CAM, d.z + back.z * FACE_CAM); // un peu tournées vers la caméra : de 3/4 plutôt que de profil
   }
   /** Pour les tests : figurines posées (id, arme tenue). */
-  figures3d() { return [...this.pawns].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null })); }
+  figures3d() { return [...this.pawns].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau') })); }
   /** Pour les tests : cases dont les bambous/roseaux de devant sont écartés, et cases qui en ont. */
   fronts3d() { return { faded: [...this.fronts].filter(([, m]) => (m.material as THREE.Material).opacity < 1).map(([k]) => k), all: [...this.fronts.keys()] }; }
   /** Pour les tests : grand écran avec décor actif. */
@@ -567,17 +569,28 @@ export class Board3D {
     this.raf = 0;
     const now = performance.now();
     let moving = false;
-    this.pawns.forEach(e => {
-      if (!e.tween) return;
-      const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
-      e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * 0.35;
-      if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else moving = true;
+    // un peu de vie (Hervé, 18/12/2026) : les figurines respirent au repos (PC, cadence réduite) et marchent en se balançant
+    const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
+    let figs = 0;
+    this.pawns.forEach((e, id) => {
+      const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
+      let walk: number | null = null;
+      if (e.tween) {
+        const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
+        e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (fig ? 0.08 : 0.35);
+        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
+      }
+      if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });
-    if ((this.dirty || moving) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    if (idleTick) this.idleAt = now;
+    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
-    if (moving) this.raf = requestAnimationFrame(() => this.frame());
+    if (moving || (breathe && figs)) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */
+  poke() { this.request(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): Pick {
