@@ -1,6 +1,6 @@
 /* Kenbu – objets modélisés (Meshy, déposés par Hervé le 18/12/2026) pour le décor PC « estampe à l'encre » :
    pin sur rocher, rochers moussus, touffe de bambous, lanterne de pierre, torii. Fichiers allégés (de 15-166 Mo à 0,15-0,8 Mo :
-   simplification, texture 1024 en webp, compression meshopt) dans src/assets/objets/.
+   simplification, texture 1024 en webp, compression meshopt) dans src/assets/objets/, en glTF JSON (le jeu publié ne sert pas les .glb).
    Peinture « estampe » choisie par Hervé le 18/12/2026 (?objets=couleur pour comparer, ?objets=non pour les objets du code) :
    - couleur : la texture peinte par Meshy, ombrée en aplats comme le reste ;
    - estampe : la texture ramenée à la palette de l'estampe (une couleur par facette, tons INK), sans texture.
@@ -36,7 +36,8 @@ export function nearestInk(c: THREE.Color) {
 /** Un objet prêt à poser : base à y = 0, centré en x/z, 1 de haut. */
 export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.BufferGeometry; size: THREE.Vector3 }
 type Lib = Record<ObjetKey, Objet>;
-const URLS = import.meta.glob('../assets/objets/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+// glTF en JSON (données intégrées) : le serveur du jeu publié ne sert pas les fichiers .glb
+const URLS = import.meta.glob('../assets/objets/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const cache = new Map<Peinture, Promise<Lib>>();
 
 function sample(img: ImageData, u: number, v: number, out: THREE.Color) {
@@ -139,7 +140,7 @@ export function loadObjets(paint: Peinture): Promise<Lib> {
   if (!p) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     p = Promise.all(OBJETS.map(async k => {
-      const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.glb'))![1];
+      const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
       const gl = await loader.loadAsync(url); gl.scene.updateMatrixWorld(true);
       let mesh: THREE.Mesh | null = null; gl.scene.traverse(o => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
       return [k, prepare(mesh!, paint, k)] as const;

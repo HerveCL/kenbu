@@ -2,7 +2,7 @@
 // rien autour du plateau sans l'accord d'Hervé (le torii n'apparaît qu'en essai), outils de géométrie.
 import { test } from 'vitest';
 import assert from 'node:assert';
-import { statSync, readdirSync } from 'node:fs';
+import { statSync, readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
@@ -10,9 +10,13 @@ import { toWorld } from '../src/ui/hexmath';
 import { OBJETS, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone } from '../src/ui/objets3d';
 import { INK } from '../src/ui/estampe3d';
 
-test('objets : les cinq fichiers sont là et allégés (moins de 1 Mo chacun)', () => {
+test('objets : les cinq fichiers sont là, allégés (moins de 1,1 Mo chacun) et dans un format que le jeu publié sait servir (.json, pas .glb)', () => {
   const files = readdirSync('src/assets/objets');
-  for (const k of OBJETS) { assert.ok(files.includes(k + '.glb'), k); assert.ok(statSync('src/assets/objets/' + k + '.glb').size < 1_000_000, k + ' trop lourd'); }
+  assert.ok(!files.some(f => f.endsWith('.glb')), 'aucun .glb : refusé à la mise en ligne');
+  for (const k of OBJETS) {
+    assert.ok(files.includes(k + '.json'), k); assert.ok(statSync('src/assets/objets/' + k + '.json').size < 1_100_000, k + ' trop lourd');
+    const j = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')); assert.ok(j.asset?.version === '2.0' && j.buffers[0].uri.startsWith('data:'), k + ' : glTF avec données intégrées');
+  }
 });
 
 for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond des collines et bambouseraies, loin du centre des cases`, () => {
