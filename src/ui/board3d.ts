@@ -23,7 +23,9 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
-import { loadFigurines, pickFig, buildFigure, figurinesOn, FIG_H, type FigLib } from './figurines3d';
+import { pose, animPart, IDLE_FPS } from './vie3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -117,7 +119,8 @@ export class Board3D {
   private pawnGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxies: THREE.Mesh[] = [];
-  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number } }>();
+  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number }; wasWalking?: boolean }>();
+  private idleAt = 0;
   private terrainKey = '';
   private terrain: Record<string, TerrainKey> = {};
   private radius = 4;
@@ -148,6 +151,7 @@ export class Board3D {
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
+  private animLib: AnimLib | null = null;
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
@@ -191,7 +195,7 @@ export class Board3D {
   /** Tourne un vecteur (x, z) du plan « vue depuis le bas » vers l'angle de caméra du plateau. */
   private turn(x: number, z: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
 
-  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); } }
+  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); this.request(); } }
 
   // ---------- décor ----------
   private buildTerrain(v: BoardView) {
@@ -393,13 +397,15 @@ export class Board3D {
     const ch = big !== this.big; this.big = big;
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
-      loadFigurines().then(lib => { this.figLib = lib; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
     }
     return ch;
   }
   /** Figurine à montrer pour ce pion (PC seulement), ou null : pion en bois. */
   private figFor(p: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, p.type, p.owner) : null; }
+  /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
+  private animFor(p: { type: UnitType; owner: Player }) { return this.big && this.figLib ? pickAnim(this.animLib, p.type, p.owner) : null; }
   /** Angle qui tourne une figurine (face à +z) vers la zone adverse, un peu vers la caméra. */
   private faceYaw(owner: Player) {
     const v = this.last; if (!v) return 0;
@@ -410,7 +416,7 @@ export class Board3D {
     return Math.atan2(d.x + back.x * FACE_CAM, d.z + back.z * FACE_CAM); // un peu tournées vers la caméra : de 3/4 plutôt que de profil
   }
   /** Pour les tests : figurines posées (id, arme tenue). */
-  figures3d() { return [...this.pawns].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null })); }
+  figures3d() { return [...this.pawns].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau'), anim: (e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined)?.now() || null })); }
   /** Pour les tests : cases dont les bambous/roseaux de devant sont écartés, et cases qui en ont. */
   fronts3d() { return { faded: [...this.fronts].filter(([, m]) => (m.material as THREE.Material).opacity < 1).map(([k]) => k), all: [...this.fronts.keys()] }; }
   /** Pour les tests : grand écran avec décor actif. */
@@ -461,7 +467,8 @@ export class Board3D {
     });
     const g = new THREE.Group();
     if (fig) { // PC : figurine sur son socle laqué, tournée vers l'ennemi, arme en main si on la connaît
-      const f = buildFigure(fig, { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat });
+      const fo = { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat, style: socleStyle() };
+      const af = socleStyle() === 'anneau' ? this.animFor(p) : null, f = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       f.rotation.y = this.faceYaw(p.owner); g.add(f);
     } else {
       const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
@@ -518,7 +525,7 @@ export class Board3D {
     const seen = new Set<number>();
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') : ''].join();
+      const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
       const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
@@ -567,17 +574,33 @@ export class Board3D {
     this.raf = 0;
     const now = performance.now();
     let moving = false;
-    this.pawns.forEach(e => {
-      if (!e.tween) return;
-      const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
-      e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * 0.35;
-      if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else moving = true;
+    // un peu de vie (Hervé, 18/12/2026) : les figurines respirent au repos (PC, cadence réduite) et marchent en se balançant
+    const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
+    let figs = 0;
+    this.pawns.forEach((e, id) => {
+      const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
+      let walk: number | null = null;
+      if (e.tween) {
+        const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
+        e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (fig ? 0.08 : 0.35);
+        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
+      }
+      const ctl = e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
+      if (ctl) { // figurine animée (Meshy) : marche pendant le déplacement, attente sinon (à cadence réduite au repos)
+        ctl.loop(walk !== null ? 'walk' : 'idle');
+        if (walk !== null || idleTick || e.wasWalking) ctl.update(now);
+        e.wasWalking = walk !== null;
+      } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });
-    if ((this.dirty || moving) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    if (idleTick) this.idleAt = now;
+    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
-    if (moving) this.raf = requestAnimationFrame(() => this.frame());
+    if (moving || (breathe && figs)) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */
+  poke() { this.request(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): Pick {

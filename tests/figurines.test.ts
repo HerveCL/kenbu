@@ -48,9 +48,9 @@ test('armes 3D : les cinq armes du jeu, à la bonne longueur, colorées', () => 
   }
 });
 
-test('figurine : socle avec les lignes de rang, arme en main seulement si elle est connue', () => {
+test('figurine : socle avec les lignes de rang (?socle=oui), arme en main seulement si elle est connue', () => {
   const fig = load('soldat-mitsuboshi'), wood = new THREE.MeshStandardMaterial();
-  const base = { type: 'soldat' as const, owner: 1 as const, radius: 0.4, lacquer: 0x3d5f8f, top: 0x3E4D62, wood };
+  const base = { type: 'soldat' as const, owner: 1 as const, radius: 0.4, lacquer: 0x3d5f8f, top: 0x3E4D62, wood, style: 'socle' as const };
   const shown = buildFigure(fig, { ...base, weapon: 'katana', lines: 1 }), hidden = buildFigure(fig, { ...base, lines: 1 });
   assert.strictEqual(shown.getObjectByName('arme')?.userData.weapon, 'katana');
   assert.ok(!hidden.getObjectByName('arme'), 'arme cachée montrée');
@@ -62,6 +62,20 @@ test('figurine : socle avec les lignes de rang, arme en main seulement si elle e
   assert.ok(tip.z > 0.95, 'sabre pas pointé devant ' + JSON.stringify(tip));
   if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', weapon: 'katana', lines: 2 }).getObjectByName('arme')!.scale.x < 0.9, 'arme du cavalier pas réduite');
   for (const n of [1, 2, 3]) { let k = 0; buildFigure(fig, { ...base, lines: n }).traverse(o => { if (o.name === 'rang') k++; }); assert.strictEqual(k, n, 'lignes de rang'); }
+});
+
+test("figurine sans socle (choix d'Hervé le 18/12/2026) : pieds dans l'herbe sur l'anneau du clan, rang dans l'anneau, ovale sous le cavalier", () => {
+  const fig = load('soldat-mitsuboshi'), wood = new THREE.MeshStandardMaterial();
+  const base = { type: 'soldat' as const, owner: 1 as const, radius: 0.4, lacquer: 0x3d5f8f, top: 0x3E4D62, wood };
+  const g = buildFigure(fig, { ...base, weapon: 'katana', lines: 1 }); // sans réglage : sans socle
+  assert.ok(!g.getObjectByName('socle') && !g.getObjectByName('base'), 'socle encore là');
+  const ring = g.getObjectByName('anneau')!, corps = g.getObjectByName('corps')!;
+  assert.ok(ring && ring.position.y < 0.012, 'anneau pas posé au sol');
+  assert.ok(Math.abs(corps.position.y) < 1e-6, 'figurine pas posée au sol');
+  assert.strictEqual(g.getObjectByName('arme')?.userData.weapon, 'katana');
+  for (const n of [1, 2, 3]) assert.strictEqual(buildFigure(fig, { ...base, lines: n }).getObjectByName('anneau')!.userData.lines, n, 'lignes de rang');
+  assert.strictEqual(ring.scale.z, 1);
+  if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', lines: 2 }).getObjectByName('anneau')!.scale.z > 1.3, 'anneau du cavalier pas allongé');
 });
 
 test("figurine : celle de l'autre clan en attendant la sienne, aucune pour un rang pas encore modélisé (pion en bois)", () => {

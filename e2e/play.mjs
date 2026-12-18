@@ -73,7 +73,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
-      const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return o ? o.type + '/' + o.weapon : m.id; }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
+      const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return (o ? o.type + '/' + o.weapon : m.id) + (m.hpBy ? ' (caché par ' + m.hpBy + ')' : ''); }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpWho, hpTopBad, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
@@ -350,7 +350,22 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const fg = await page.waitForFunction(() => window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, 'PC : figurines 3D du plateau non chargées (' + fg + ')');
       else { const fb = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'soldat').filter(u => { const m = F.find(x => x.id === u.id), want = u.owner === 0 || u.revealed ? u.weapon : null; return !m || m.weapon !== want; }).map(u => ({ id: u.id, owner: u.owner, w: u.weapon, got: F.find(x => x.id === u.id) || null })); });
-        if (fb.length) note(vp.name, 'PC : ashigaru du plateau sans figurine, ou arme montrée à tort ' + JSON.stringify(fb)); } }
+        if (fb.length) note(vp.name, 'PC : ashigaru du plateau sans figurine, ou arme montrée à tort ' + JSON.stringify(fb));
+        // sans socle (choix d'Hervé le 18/12/2026) : chaque figurine sur l'anneau de son clan, plus de socle
+        const sc = await page.evaluate(() => window.kenbu3d.figures3d().filter(f => f.socle || !f.anneau));
+        if (sc.length) note(vp.name, 'PC : figurine encore sur un socle, ou sans anneau au sol ' + JSON.stringify(sc));
+        // respiration au repos : le plateau se redessine tout seul (au moins 2 images sans rien toucher), sans dépasser ~30 images par seconde
+        // (le rendu logiciel des machines de test en ligne peut mettre plus d'une seconde par image : on attend jusqu'à 15 s)
+        await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200);
+        const f0 = await page.evaluate(() => window.kenbu3d.frames), t0 = Date.now();
+        const alive = await page.waitForFunction(f => window.kenbu3d.frames - f >= 2, f0, { timeout: 15000 }).then(() => true, () => false);
+        const g0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
+        const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
+        if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
+        if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
+        // daimyō et ashigaru animés (Meshy, Hervé le 18/12/2026) : chacun est une figurine animée, à l'attente
+        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
+        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
@@ -454,7 +469,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const acts = await page.evaluate(() => { const d = window.kenbuDebug; return d.Arena.aiChoose(d.arena.A); });
       for (const a of acts) {
         if (a.type === 'move') { if (!await clickACell(a.x, a.y)) note(vp.name, `arène : case ${a.x},${a.y} impossible à toucher`); moves++; }
-        else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque'); if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++; }
+        else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque');
+          // un peu de vie (Hervé, 18/12/2026) : une fois par partie PC en 3D, attaque jouée sans le mode rapide : élan de l'attaquant puis coup reçu ou chute
+          const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
+          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; });
+          if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
+          if (anim) { await page.waitForTimeout(260); await once('anim', `shots/${vp.name}-9b-arena-elan.png`, false);
+            const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
+            if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
+            await page.waitForTimeout(1100); await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
       }
       continue;
