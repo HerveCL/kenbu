@@ -22,6 +22,7 @@ const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
+import { loadObjets, poser, peinture, proposer } from './objets3d';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -139,6 +140,8 @@ export class Board3D {
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
+  /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
+  objets: '' | 'charge' | 'ok' | 'erreur' = '';
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
@@ -255,8 +258,13 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, proposer: proposer() });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
+      if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
+        this.objets = 'charge';
+        loadObjets(paint).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
+          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
+      }
     }
     this.applyBig();
 

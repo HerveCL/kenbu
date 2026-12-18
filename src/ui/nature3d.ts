@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
+import type { Pose } from './objets3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -52,7 +53,9 @@ function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number 
 }
 
 // ---------------------------------------------------------------- plateau
-export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number }
+export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number;
+  /** Objets modélisés (Meshy) au fond des collines et des bambouseraies, posés plus tard (objets3d.ts) ; sinon tout est dessiné par le code. */
+  objets?: boolean; /** Essai : lanternes et torii (proposition à Hervé, 18/12/2026). */ proposer?: boolean }
 const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return { x: Math.cos(a), z: -Math.sin(a) }; };
 
 export function natureBoard(v: NatureBoardIn) {
@@ -111,20 +114,30 @@ export function natureBoard(v: NatureBoardIn) {
   if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.9 })); w.receiveShadow = true; out.add(w); }
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
-  const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [];
+  const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets;
   /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   cells.forEach((c, ci) => {
     const fb: G[] = [], put = (z: number, g: G) => (z > c.z + 0.1 ? fb : hero).push(g);
     if (c.t === 'colline') {
-      for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
+      const side = r(ci, 97) > 0.5 ? 1 : -1; // objets modélisés : amas de rochers d'un côté du fond, pin de l'autre
+      if (M) [[0.3, 0.55], [-0.3, 0.4]].forEach(([da, h], i) => { // deux amas de rochers modélisés au fond, de part et d'autre du pin
+        const a = Math.PI * (0.5 + side * (da + (r(ci, 96 + i) - 0.5) * 0.1)), x = c.x + Math.cos(a) * 0.64 * SX, z = c.z - Math.sin(a) * 0.68;
+        poses.push({ k: 'rochers', x, y: hf(x, z) - 0.05, z, h: h + r(ci, 95 - i) * 0.12, rot: r(ci, 94 + i * 7) * 6.28 }); });
+      else for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
         const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.7 + r(ci, i + 9) * 0.2, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.06, z, 0.26 + r(ci, i + 11) * 0.08, ci * 10 + i, 1.5 + r(ci, i + 3) * 0.8)); }
       for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.45, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
-      if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
+      if (M) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.12), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74;
+        poses.push({ k: 'pin', x, y: hf(x, z) - 0.06, z, h: 1.25 + r(ci, 93) * 0.25, rot: (r(ci, 92) - 0.5) * 1.2 + (side > 0 ? Math.PI : 0) }); }
+      else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
+      if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)
+        const a = Math.PI * (0.18 + 0.64 * (i + 0.2 + r(ci, i + 120) * 0.6) / 3), rr = 0.66 + r(ci, i + 130) * 0.16, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
+        poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: 1.1 + r(ci, i + 140) * 0.25, rot: r(ci, i + 150) * 6.28 }); }
       for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        if (M && z <= c.z + 0.1 && i % 3) continue; // au fond : les touffes modélisées remplacent la plupart des tiges
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // devant le pion : tiges plus basses
     } else if (c.t === 'riziere') {
       for (let i = 0; i < 14; i++) { const a = r(ci, i) * 6.28, rr = 0.62 + r(ci, i + 50) * 0.36, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
@@ -160,8 +173,16 @@ export function natureBoard(v: NatureBoardIn) {
   if (gm) { gm.renderOrder = 2; out.add(gm); }
   [0x9a3b2c, 0x3d5f8f].forEach((c, p) => { const m = zbag[p].mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false); if (m) { m.renderOrder = 3; out.add(m); } });
 
+  if (v.proposer) { // essai montré à Hervé (18/12/2026) : une lanterne au fond de 2 cases de chaque zone de départ, un torii au bout de chaque zone
+    for (const p of [0, 1] as const) {
+      const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
+      [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
+      const zx = cells.filter(c => v.zone(c.q, c.r) === p).map(c => c.x), ex = p === 0 ? Math.min(...zx) - 1.55 * SX : Math.max(...zx) + 1.55 * SX;
+      poses.push({ k: 'torii', x: ex, y: hf(ex, cz) - 0.05, z: cz, h: 1.25, rot: p === 0 ? 0.5 : -0.5 });
+    }
+  }
   // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)
-  return { group: out, height: hf, fronts };
+  return { group: out, height: hf, fronts, poses };
 }
 
 // ---------------------------------------------------------------- arène
