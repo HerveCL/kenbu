@@ -354,10 +354,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         // sans socle (choix d'Hervé le 18/12/2026) : chaque figurine sur l'anneau de son clan, plus de socle
         const sc = await page.evaluate(() => window.kenbu3d.figures3d().filter(f => f.socle || !f.anneau));
         if (sc.length) note(vp.name, 'PC : figurine encore sur un socle, ou sans anneau au sol ' + JSON.stringify(sc));
-        // respiration au repos : le plateau se redessine tout seul, sans dépasser ~30 images par seconde (rendu lent en test : au moins 2)
-        await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200); const f0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
-        const df = await page.evaluate(() => window.kenbu3d.frames) - f0; await page.evaluate(() => { window.kenbuFast = true; });
-        if (df < 2 || df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s');
+        // respiration au repos : le plateau se redessine tout seul (au moins 2 images sans rien toucher), sans dépasser ~30 images par seconde
+        // (le rendu logiciel des machines de test en ligne peut mettre plus d'une seconde par image : on attend jusqu'à 15 s)
+        await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200);
+        const f0 = await page.evaluate(() => window.kenbu3d.frames), t0 = Date.now();
+        const alive = await page.waitForFunction(f => window.kenbu3d.frames - f >= 2, f0, { timeout: 15000 }).then(() => true, () => false);
+        const g0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
+        const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
+        if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
+        if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
         // daimyō animés (Meshy, Hervé le 18/12/2026) : chaque daimyō est une figurine animée, à l'attente
         const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi').map(u => F.find(x => x.id === u.id)?.anim || null); });
         if (!an.length || an.some(a => a !== 'idle')) note(vp.name, 'PC : daimyō pas animés (attente attendue) ' + JSON.stringify(an)); } }
