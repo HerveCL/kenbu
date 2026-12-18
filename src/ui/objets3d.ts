@@ -8,9 +8,24 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
-export type ObjetKey = 'pin' | 'rochers' | 'bambou' | 'lanterne' | 'torii';
+export type ObjetKey = 'pin' | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue;
+/** Rochers sans mousse déposés par Hervé le 18/12/2026 au soir : rocher dressé, dalle plate, petite falaise en gradins. */
+export type RocheNue = 'dresse' | 'dalle' | 'falaise';
+export const ROCHES_NUES: RocheNue[] = ['dresse', 'dalle', 'falaise'];
+/** Toutes les sortes de rochers modélisés (amas moussu compris), mélangées sur les collines et dans l'arène. */
+export const ROCHES: ObjetKey[] = ['rochers', ...ROCHES_NUES];
+export const isRoche = (k: ObjetKey) => ROCHES.includes(k);
+/** Hauteur (min, écart) de chaque rocher pour une emprise au sol voisine : la dalle est 4,5 fois plus large que haute, le rocher dressé 2 fois plus haut que large. */
+const ROCHE_H: Record<string, [number, number]> = { rochers: [0.38, 0.4], falaise: [0.36, 0.34], dresse: [0.5, 0.35], dalle: [0.15, 0.08] };
+/** Taille d'un rocher (a, b, c : tirages entre 0 et 1 ; scale : 1 sur les collines, plus dans l'arène) : hauteur, étirements. */
+export function rocheTaille(k: ObjetKey, a: number, b: number, c: number, scale = 1) {
+  const [h0, dh] = ROCHE_H[k] || ROCHE_H.rochers, h = (h0 + a * dh) * scale;
+  if (k === 'rochers') return { h, sx: 0.6 + b * 0.9, sz: 0.6 + c * 0.7 };
+  if (k === 'dresse') return { h, sx: 1 + b * 0.5, sz: 0.9 + c * 0.4 };
+  return { h, sx: 0.85 + b * 0.35, sz: 0.85 + c * 0.35 };
+}
 export type Peinture = 'estampe';
-export const OBJETS: ObjetKey[] = ['pin', 'rochers', 'bambou', 'lanterne', 'torii'];
+export const OBJETS: ObjetKey[] = ['pin', 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -49,7 +64,7 @@ export function toFloat(src: THREE.BufferGeometry) {
 }
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
-const LINE: Record<ObjetKey, number> = { pin: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01 };
+const LINE: Record<ObjetKey, number> = { pin: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
 const isMoss = (p: THREE.Color) => MOSS.some(m => m.equals(p));
@@ -88,6 +103,8 @@ export function trim(src: THREE.BufferGeometry, y0: number) {
  *  rochers (et rocher du pin) peints comme la pierre du jeu, clair dessus, sombre sur les flancs, un peu de mousse sur le dessus
  *  seulement (remarque d'Hervé : trop moussus). Sert à la préparation des fichiers (tools/objets). */
 export function paintFace(key: ObjetKey, c: THREE.Color, y: number, ny: number, i: number) {
+  if ((ROCHES_NUES as ObjetKey[]).includes(key)) { // rochers sans mousse : pierre du jeu, fissures sombres de la texture gardées
+    const t = stoneTone(ny, y, i), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return l < 0.2 ? t.multiplyScalar(0.72) : t; }
   const p = nearestInk(c);
   if (key === 'rochers' || (key === 'pin' && y < 0.32 && (isMoss(p) || STONE.some(t => t.equals(p))))) return moussu(key === 'pin' ? 'rochers' : key, y, ny, i) ? stoneTone(ny, y, i) : MOSS[0];
   if (isMoss(p) && moussu(key, y, ny, i)) return stoneOf(c);
@@ -120,7 +137,7 @@ function prepare(d: Baked, key: ObjetKey): Objet {
   return { geo: g, mat, outline, size };
 }
 
-/** Charge les cinq objets une seule fois. */
+/** Charge les objets une seule fois. */
 export function loadObjets(): Promise<Lib> {
   if (!cache) cache = Promise.all(OBJETS.map(async k => {
     const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];

@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
-import type { Pose } from './objets3d';
+import { ROCHES, rocheTaille, type Pose } from './objets3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -126,8 +126,9 @@ export function natureBoard(v: NatureBoardIn) {
         const das = hasPine ? [0.3, -0.3] : [0.28, 0, -0.3];
         das.forEach((da, i) => {
           const a = Math.PI * (0.5 + side * (da + (r(ci, 96 + i) - 0.5) * 0.12)), x = c.x + Math.cos(a) * (0.62 + r(ci, 60 + i) * 0.1) * SX, z = c.z - Math.sin(a) * 0.68;
-          const h = 0.38 + r(ci, 95 - i) * 0.4, sink = r(ci, 70 + i) * 0.35 * h;
-          poses.push({ k: 'rochers', x, y: hf(x, z) - 0.05 - sink, z, h, rot: r(ci, 94 + i * 7) * 6.28, sx: 0.6 + r(ci, 80 + i) * 0.9, sz: 0.6 + r(ci, 85 + i) * 0.7 }); });
+          // sorte de rocher (rochers sans mousse d'Hervé, 18/12/2026) : amas moussu, rocher dressé, dalle, petite falaise, jamais deux pareils sur une colline
+          const k = ROCHES[(Math.floor(r(ci, 110) * ROCHES.length) + i) % ROCHES.length], t = rocheTaille(k, r(ci, 95 - i), r(ci, 80 + i), r(ci, 85 + i)), sink = r(ci, 70 + i) * 0.35 * t.h;
+          poses.push({ k, x, y: hf(x, z) - 0.05 - sink, z, h: t.h, rot: r(ci, 94 + i * 7) * 6.28, sx: t.sx, sz: t.sz }); });
       }
       for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
         if (M && (i === 0 || i === 3 || r(ci, i + 50) < 0.4)) continue; // avec les objets modélisés : un ou deux rochers taillés seulement, pour varier
@@ -146,8 +147,9 @@ export function natureBoard(v: NatureBoardIn) {
         if (M && z <= c.z + 0.1 && i % 3) continue; // au fond : les touffes modélisées remplacent la plupart des tiges
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // devant le pion : tiges plus basses
     } else if (c.t === 'riziere') {
-      for (let i = 0; i < 14; i++) { const a = r(ci, i) * 6.28, rr = 0.62 + r(ci, i + 50) * 0.36, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
-        put(z, E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, (0.3 + r(ci, i + 60) * 0.3) * (z > c.z + 0.15 ? 0.7 : 1), ci * 30 + i)); }
+      for (let i = 0; i < 26; i++) { const a = r(ci, i) * 6.28, rr = 0.56 + r(ci, i + 50) * 0.42, // plus de roseaux (Hervé, 18/12/2026) ; le centre reste libre pour le pion
+        x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        put(z, E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, (0.35 + r(ci, i + 60) * 0.35) * (z > c.z + 0.15 ? 0.7 : 1), ci * 30 + i)); }
       for (let i = 0; i < 4; i++) { const a = r(ci, i + 70) * 6.28, rr = 0.3 + r(ci, i + 80) * 0.35; hero.push(E.lilyPad(c.x + Math.cos(a) * rr * SX, WATER_Y + 0.004, c.z + Math.sin(a) * rr, 0.07 + r(ci, i + 90) * 0.05, ci * 9 + i)); }
       const w = E.wisp(c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z, ci); if (w) out.add(w);
     }
@@ -218,6 +220,16 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey) {
   if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse)
     const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = 0.82 + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
     const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.6 })); w.receiveShadow = true; out.add(w); }
+  if (wet) { // roseaux et massettes (Hervé, 18/12/2026 : plus de roseaux dans les marais) : touffes serrées autour de l'arène,
+    // et petites touffes aux coins des cases, jamais au centre où se tient le pion
+    const reeds: G[] = [], rr = (k: number) => h2(k, 7, 31);
+    for (let i = 0; i < 110; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * 1.3;
+      const x = side < 2 ? t * (hx + 0.6) : (side === 2 ? -1 : 1) * (hx + out_), z = side < 2 ? (side ? -1 : 1) * (hz + out_) : t * (hz + 0.6);
+      reeds.push(E.reed(x, hf(x, z), z, 0.45 + rr(i + 400) * 0.4, 900 + i)); }
+    for (let i = 0; i < 18; i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
+      reeds.push(E.reed(cx + (rr(i + 800) - 0.5) * 0.12, hf(cx, cz), cz + (rr(i + 850) - 0.5) * 0.12, 0.22 + rr(i + 500) * 0.12, 1000 + i)); }
+    const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
+  }
   if (!wet) out.add(E.grass(2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
     if (Math.abs(x) < hx && Math.abs(z) < hz && Math.hypot(fx, fz) < 0.34) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
   out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));

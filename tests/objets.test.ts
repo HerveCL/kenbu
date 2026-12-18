@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
+import { OBJETS, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
 import { INK } from '../src/ui/estampe3d';
 
 test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au format préparé que le jeu publié sait servir', () => {
@@ -30,18 +30,34 @@ test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au 
   assert.ok(green / (rc.count / 3) < 0.25, 'rochers trop moussus : ' + Math.round(green / (rc.count / 3) * 100) + ' %');
 });
 
+test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise, peints en pierre sans une facette verte', () => {
+  assert.deepStrictEqual(ROCHES_NUES, ['dresse', 'dalle', 'falaise']);
+  for (const k of ROCHES_NUES) {
+    const d = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked, g = fromBaked(d), c = g.attributes.color;
+    assert.ok(c.count / 3 > 2000 && c.count / 3 < 12000, k + ' : assez de facettes pour la forme, pas trop pour le PC');
+    for (let i = 0; i < c.count; i += 3) assert.ok(!(c.getY(i) > c.getX(i) + 0.04 && c.getY(i) > c.getZ(i) + 0.04), k + ' : facette verte');
+  }
+  // formes : dalle plus large que haute, rocher dressé plus haut que large
+  const size = (k: string) => (JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked).size;
+  assert.ok(size('dalle')[0] > 2.5, 'dalle plate'); assert.ok(size('dresse')[0] < 0.7, 'rocher dressé');
+  // emprise au sol voisine pour les quatre sortes (aucune ne déborde de sa place sur la colline)
+  for (const k of ROCHES) for (const a of [0, 1]) { const t = rocheTaille(k, a, 1, 1), w = t.h * size(k)[0] * t.sx; assert.ok(w > 0.3 && w < 2, k + ' emprise ' + w.toFixed(2)); }
+});
+
 for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond des collines et bambouseraies, loin du centre des cases`, () => {
   S.setSize(5, 'allonge');
   const terrain = S.makeTerrain(seed, true), cells = S.CELLS.slice();
   const off = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2 }), on = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2, objets: true });
   assert.strictEqual(off.poses.length, 0, 'sans objets : tout dessiné par le code');
   const hills = cells.filter(c => terrain[c.q + ',' + c.r] === 'colline').length, bams = cells.filter(c => terrain[c.q + ',' + c.r] === 'bambou').length;
-  const pins = on.poses.filter(p => p.k === 'pin'), rocks = on.poses.filter(p => p.k === 'rochers');
+  const pins = on.poses.filter(p => p.k === 'pin'), rocks = on.poses.filter(p => isRoche(p.k));
   assert.ok(pins.length <= hills && (hills < 3 || pins.length >= 1), 'un pin sur la plupart des collines, pas toutes');
   assert.ok(rocks.length >= hills * 2, 'au moins deux amas de rochers par colline');
   // variété (remarque d'Hervé le 18/12/2026 : trop répétitif) : tailles et étirements différents
   const sig = (p: { h: number; sx?: number }) => p.h.toFixed(2) + '/' + (p.sx || 1).toFixed(2);
   assert.ok(new Set(rocks.map(sig)).size === rocks.length, 'chaque amas de rochers a sa forme');
+  // rochers sans mousse d'Hervé (18/12/2026) : les quatre sortes mêlées, jamais deux pareilles sur une même colline
+  if (rocks.length >= 4) assert.ok(new Set(rocks.map(p => p.k)).size >= 3, 'au moins trois sortes de rochers mêlées');
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
   assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 3, 'trois touffes par bambouseraie');
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {

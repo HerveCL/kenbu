@@ -69,3 +69,12 @@ test('estampe : sol et objets en aplats (ombrage à 3 tons), rochers cernés d\'
   assert.ok(n.group.getObjectByName('ink'), 'contour à l\'encre absent');
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) { const a = natureArena(8, 6, t); let toon = false; a.traverse((o: any) => { if (o.material?.isMeshToonMaterial) toon = true; }); assert.ok(toon, t); }
 });
+
+test('marais : plus de roseaux (Hervé, 18/12/2026), autour de l\'arène et aux coins des cases, jamais au centre d\'une case', () => {
+  const a = natureArena(8, 6, 'riziere'), m = a.getObjectByName('roseaux') as any;
+  assert.ok(m, 'roseaux dans l\'arène du marais'); assert.ok(!natureArena(8, 6, 'plaine').getObjectByName('roseaux'), 'pas de roseaux en plaine');
+  const p = m.geometry.attributes.position; let tufts = 0;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (Math.abs(x) < 4 && Math.abs(z) < 3) {
+    const fx = x + 4 - Math.floor(x + 4) - 0.5, fz = z + 3 - Math.floor(z + 3) - 0.5; assert.ok(Math.hypot(fx, fz) > 0.3, 'roseau au centre d\'une case'); tufts++; } }
+  assert.ok(tufts > 0, 'quelques touffes aux coins des cases');
+});
