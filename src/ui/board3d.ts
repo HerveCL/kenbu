@@ -23,7 +23,7 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
-import { loadFigurines, pickFig, buildFigure, figurinesOn, FIG_H, type FigLib } from './figurines3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -461,7 +461,7 @@ export class Board3D {
     });
     const g = new THREE.Group();
     if (fig) { // PC : figurine sur son socle laqué, tournée vers l'ennemi, arme en main si on la connaît
-      const f = buildFigure(fig, { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat });
+      const f = buildFigure(fig, { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat, style: socleStyle() });
       f.rotation.y = this.faceYaw(p.owner); g.add(f);
     } else {
       const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);

@@ -10,7 +10,7 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
-import { loadFigurines, pickFig, buildFigure, figurinesOn, FIG_H, type FigLib } from './figurines3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -277,7 +277,7 @@ export class Arena3D {
     const m3 = new THREE.Mesh(this.got('capg', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2)), capMat);
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
-      const fg = buildFigure(fig, { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood });
+      const fg = buildFigure(fig, { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle() });
       fg.scale.setScalar(ARENA_FIG); if (f.active) fg.position.y = 0.08; g.add(fg);
     } else { body.add(m1, m2, m3); g.add(body); }
 
