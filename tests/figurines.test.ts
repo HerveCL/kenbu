@@ -43,6 +43,9 @@ test('figurine : socle avec les lignes de rang, arme en main seulement si elle e
   const shown = buildFigure(fig, { ...base, weapon: 'katana', lines: 1 }), hidden = buildFigure(fig, { ...base, lines: 1 });
   assert.strictEqual(shown.getObjectByName('arme')?.userData.weapon, 'katana');
   assert.ok(!hidden.getObjectByName('arme'), 'arme cachée montrée');
+  // socle rond sous un fantassin, ovale sous un cavalier (le cheval dépasserait)
+  assert.strictEqual(shown.getObjectByName('base')!.scale.z, 1);
+  if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', lines: 2 }).getObjectByName('base')!.scale.z > 1.3, 'socle du cavalier pas allongé');
   for (const n of [1, 2, 3]) { let k = 0; buildFigure(fig, { ...base, lines: n }).traverse(o => { if (o.name === 'rang') k++; }); assert.strictEqual(k, n, 'lignes de rang'); }
 });
 

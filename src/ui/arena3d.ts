@@ -345,7 +345,10 @@ export class Arena3D {
       const foes = v.figs.filter(e => e.owner !== f.owner); if (!foes.length) return;
       const me = sqWorld(f.x, f.y, this.g), c = foes.reduce((a, e) => { const w = sqWorld(e.x, e.y, this.g); return { x: a.x + w.x / foes.length, z: a.z + w.z / foes.length }; }, { x: 0, z: 0 });
       const dx = c.x - me.x, dz = c.z - me.z, l = Math.hypot(dx, dz) || 1;
-      o.rotation.y = Math.atan2(dx / l, dz / l + FACE_CAM); // un peu tournées vers la caméra (vue de 3/4 plutôt que de profil)
+      // un peu tournées vers la caméra (vue de 3/4 plutôt que de profil), sauf le cavalier : toujours de profil, vers la gauche ou la droite,
+      // sinon son cheval, de biais ou vers le fond, déborde sur le bord de la case et cache sa barre de PV
+      const long = (o.getObjectByName('base')?.scale.z || 1) > 1;
+      o.rotation.y = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
     });
 
     // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point

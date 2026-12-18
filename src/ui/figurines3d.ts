@@ -174,12 +174,14 @@ export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; wea
   // dessus du socle : laque sourde du clan (bengara ou aigo), lignes de rang plus vives comme sur les pions
   const top = new THREE.Mesh(cached('stop' + r, () => new THREE.CircleGeometry(r * 0.97, 36).rotateX(-Math.PI / 2).translate(0, SOCLE_H + 0.002, 0)), new THREE.MeshStandardMaterial({ color: opts.top, roughness: 0.55 }));
   socle.name = 'socle'; top.name = 'socle-dessus'; socle.castShadow = socle.receiveShadow = true;
-  g.add(socle, top);
+  // socle ovale sous une figurine longue (cavalier : le cheval dépasserait d'un socle rond)
+  const oval = Math.max(1, fig.size.z * (FIG_H - SOCLE_H) / 2 / r * 0.85), base = new THREE.Group(); base.name = 'base'; base.scale.z = oval;
+  base.add(socle, top); g.add(base);
   // lignes de rang : anneaux laqués sur le pourtour du socle (3 daimyō, 2 kiba-musha, 1 ashigaru)
   for (let i = 0; i < opts.lines; i++) {
     const h = SOCLE_H * 0.13, y = SOCLE_H * (opts.lines === 1 ? 0.5 : 0.22 + i * (0.56 / (opts.lines - 1)));
     const band = new THREE.Mesh(cached('band' + r + i + opts.lines, () => new THREE.CylinderGeometry(r * 1.025, r * 1.03, h, 36, 1, true).translate(0, y, 0)), lac);
-    band.name = 'rang'; g.add(band);
+    band.name = 'rang'; base.add(band);
   }
   const body = new THREE.Group(); body.name = 'corps';
   const m = new THREE.Mesh(fig.geo, toon), o = new THREE.Mesh(fig.outline, line);

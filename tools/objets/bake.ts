@@ -71,8 +71,15 @@ async function bakeFig(name: string): Promise<BakedFig> {
   const col = new Uint8Array(n);
   faces.forEach((_, f) => { const c = cent[lab[f]], i = f * 3; col[i] = Math.round(c.r * 255); col[i + 1] = Math.round(c.g * 255); col[i + 2] = Math.round(c.b * 255); });
   // mains : de chaque côté, le point le plus bas des bras (sommets écartés du corps au-dessus des genoux), moyenné sur 3 cm
+  // cavalier : mains sur les rênes, au-dessus du garrot (les plus écartées entre la selle et les épaules, à l'avant du buste)
+  const mounted = name.startsWith('cavalier');
   const hand = (side: number): [number, number, number] => {
     const pts: THREE.Vector3[] = []; const v = new THREE.Vector3();
+    if (mounted) {
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); if (side * v.x > 0.04 && v.y > 0.55 && v.y < 0.68 && v.z > 0.02 && v.z < 0.3) pts.push(v.clone()); }
+      const far = Math.max(...pts.map(p => side * p.x)), near = pts.filter(p => side * p.x > far - 0.03), c = new THREE.Vector3();
+      near.forEach(p => c.add(p)); c.multiplyScalar(1 / near.length); return [c.x, c.y, c.z];
+    }
     for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); if (side * v.x > 0.17 && v.y > 0.33 && v.y < 0.7) pts.push(v.clone()); }
     const lo = Math.min(...pts.map(p => p.y)), near = pts.filter(p => p.y < lo + 0.03), c = new THREE.Vector3();
     near.forEach(p => c.add(p)); c.multiplyScalar(1 / near.length); return [c.x, c.y + 0.02, c.z];
