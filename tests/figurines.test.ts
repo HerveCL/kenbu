@@ -29,7 +29,7 @@ test('figurines : fichiers légers (moins de 400 Ko), nommés <rang>-<clan>, 1 d
 
 test('armes 3D : les cinq armes du jeu, à la bonne longueur, colorées', () => {
   assert.deepStrictEqual(Object.keys(WEAPON_3D_LEN).sort(), [...WEAPON_KEYS].sort());
-  assert.ok(WEAPON_3D_LEN.wakizashi < WEAPON_3D_LEN.katana && WEAPON_3D_LEN.katana < WEAPON_3D_LEN.nodachi && WEAPON_3D_LEN.yumi > WEAPON_3D_LEN.nodachi, 'proportions des armes');
+  assert.ok(WEAPON_3D_LEN.wakizashi < WEAPON_3D_LEN.katana && WEAPON_3D_LEN.katana < WEAPON_3D_LEN.nodachi && WEAPON_3D_LEN.yumi > WEAPON_3D_LEN.nodachi && WEAPON_3D_LEN.kanabo === WEAPON_3D_LEN.katana, 'proportions des armes');
   // Hervé (18/12/2026) : armes trop grosses ; aucune plus longue que la figurine n'est haute
   for (const w of WEAPON_KEYS) assert.ok(WEAPON_3D_LEN[w] <= 0.9, w + ' trop longue');
   for (const w of WEAPON_KEYS) {

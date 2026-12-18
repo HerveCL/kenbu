@@ -91,8 +91,8 @@ export function pickFig(lib: FigLib | null, type: UnitType, owner: Player): Fig 
 
 // ---------- armes (fabriquées par le code) ----------
 /** Longueur de chaque arme pour une figurine de 1 de haut (proportions des vraies armes pour un homme de 1,60 m). */
-// réduites le 18/12/2026 (Hervé : trop grosses, surtout nodachi, kanabō et arc)
-export const WEAPON_3D_LEN: Record<WeaponKey, number> = { wakizashi: 0.3, katana: 0.42, nodachi: 0.58, kanabo: 0.42, yumi: 0.9 };
+// réduites le 18/12/2026 (Hervé : trop grosses, surtout nodachi, kanabō et arc), puis sabres et kanabō rallongés d'un tiers (Hervé, 19 h)
+export const WEAPON_3D_LEN: Record<WeaponKey, number> = { wakizashi: 0.4, katana: 0.56, nodachi: 0.77, kanabo: 0.56, yumi: 0.9 };
 /** Épaisseur des armes Meshy par rapport à leurs proportions d'origine (Meshy épaissit les objets longs). */
 export const WEAPON_THIN = 0.75;
 const M = (c: number) => new THREE.Color(c);
