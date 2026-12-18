@@ -29,7 +29,9 @@ test('figurines : fichiers légers (moins de 400 Ko), nommés <rang>-<clan>, 1 d
 
 test('armes 3D : les cinq armes du jeu, à la bonne longueur, colorées', () => {
   assert.deepStrictEqual(Object.keys(WEAPON_3D_LEN).sort(), [...WEAPON_KEYS].sort());
-  assert.ok(WEAPON_3D_LEN.wakizashi < WEAPON_3D_LEN.katana && WEAPON_3D_LEN.katana < WEAPON_3D_LEN.nodachi && WEAPON_3D_LEN.yumi > 1, 'proportions des armes');
+  assert.ok(WEAPON_3D_LEN.wakizashi < WEAPON_3D_LEN.katana && WEAPON_3D_LEN.katana < WEAPON_3D_LEN.nodachi && WEAPON_3D_LEN.yumi > WEAPON_3D_LEN.nodachi, 'proportions des armes');
+  // Hervé (18/12/2026) : armes trop grosses ; aucune plus longue que la figurine n'est haute
+  for (const w of WEAPON_KEYS) assert.ok(WEAPON_3D_LEN[w] <= 0.9, w + ' trop longue');
   for (const w of WEAPON_KEYS) {
     const g = weaponGeo(w); g.computeBoundingBox(); const s = new THREE.Vector3(); g.boundingBox!.getSize(s);
     assert.ok(Math.abs(s.y - WEAPON_3D_LEN[w]) < 0.06, w + ' : longueur ' + s.y);
@@ -46,6 +48,10 @@ test('figurine : socle avec les lignes de rang, arme en main seulement si elle e
   // socle rond sous un fantassin, ovale sous un cavalier (le cheval dépasserait)
   assert.strictEqual(shown.getObjectByName('base')!.scale.z, 1);
   if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', lines: 2 }).getObjectByName('base')!.scale.z > 1.3, 'socle du cavalier pas allongé');
+  // arme tenue perpendiculaire au corps, pointée devant (+z) ; réduite sur un cavalier (Hervé, 18/12/2026)
+  const arme = shown.getObjectByName('arme')!, tip = new THREE.Vector3(0, 1, 0).applyEuler(arme.rotation);
+  assert.ok(tip.z > 0.95, 'sabre pas pointé devant ' + JSON.stringify(tip));
+  if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', weapon: 'katana', lines: 2 }).getObjectByName('arme')!.scale.x < 0.9, 'arme du cavalier pas réduite');
   for (const n of [1, 2, 3]) { let k = 0; buildFigure(fig, { ...base, lines: n }).traverse(o => { if (o.name === 'rang') k++; }); assert.strictEqual(k, n, 'lignes de rang'); }
 });
 

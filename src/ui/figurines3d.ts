@@ -63,7 +63,7 @@ export const WEAPON_GRIP: Record<WeaponKey, number> = { wakizashi: 0.15, katana:
 /** Arme Meshy prête à tenir : à sa longueur de jeu, la main (point de prise) à l'origine. */
 export function prepareArme(w: WeaponKey, d: Baked) {
   const g = fromBaked(d), L = WEAPON_3D_LEN[w];
-  g.scale(L, L, L); g.translate(0, -WEAPON_GRIP[w] * L, 0); return g;
+  g.scale(L * WEAPON_THIN, L, L * WEAPON_THIN); g.translate(0, -WEAPON_GRIP[w] * L, 0); return g;
 }
 export function armesChargees() { return Object.keys(armesMeshy) as WeaponKey[]; }
 
@@ -91,7 +91,10 @@ export function pickFig(lib: FigLib | null, type: UnitType, owner: Player): Fig 
 
 // ---------- armes (fabriquées par le code) ----------
 /** Longueur de chaque arme pour une figurine de 1 de haut (proportions des vraies armes pour un homme de 1,60 m). */
-export const WEAPON_3D_LEN: Record<WeaponKey, number> = { wakizashi: 0.4, katana: 0.6, nodachi: 0.9, kanabo: 0.68, yumi: 1.25 };
+// réduites le 18/12/2026 (Hervé : trop grosses, surtout nodachi, kanabō et arc)
+export const WEAPON_3D_LEN: Record<WeaponKey, number> = { wakizashi: 0.3, katana: 0.42, nodachi: 0.58, kanabo: 0.42, yumi: 0.9 };
+/** Épaisseur des armes Meshy par rapport à leurs proportions d'origine (Meshy épaissit les objets longs). */
+export const WEAPON_THIN = 0.75;
 const M = (c: number) => new THREE.Color(c);
 const STEEL = M(0xd8d6cc), STEEL_D = M(0x9c9a92), HANDLE = M(0x2b2724), TSUBA = M(0x5a4a3c), WOOD = M(0x6b5240), WOOD_L = M(0x8c6c4f), IRON = M(0x3a3632), STRING = M(0xe9e2cf);
 
@@ -166,17 +169,20 @@ const mats = () => {
 };
 const cached = (k: string, make: () => THREE.BufferGeometry) => { if (!geoCache.has(k)) geoCache.set(k, make()); return geoCache.get(k)!; };
 
+/** Le cavalier n'occupe que le haut de sa figurine (le cheval compte dans la hauteur) : ses armes sont réduites d'autant. */
+export const RIDER_SCALE = 0.75;
 /** Arme en main, prête à poser dans le repère de la figurine (1 de haut, face à +z).
- *  Wakizashi et katana : tenus à droite, en garde basse, pointe vers le bas et vers l'arrière. Nodachi et kanabō : tenus à droite, sur l'épaule.
- *  Yumi : tenu à gauche, debout. */
+ *  Sabres et kanabō : tenus à droite, pointés droit devant, perpendiculaires au corps (demande d'Hervé le 18/12/2026).
+ *  Yumi : tenu à gauche, debout devant lui. */
 export function weaponInHand(fig: Fig, w: WeaponKey) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'arme'; g.userData.weapon = w;
   const geo = cached('w' + w, () => armesMeshy[w] || weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.004));
   g.add(new THREE.Mesh(ol, line), new THREE.Mesh(geo, toon));
-  if (w === 'yumi') { g.position.copy(fig.hands.l); g.rotation.set(0, Math.PI / 2, 0.08); }
-  else if (w === 'kanabo' || w === 'nodachi') { g.position.copy(fig.hands.r); g.rotation.set(-0.42, 0, -0.06); } // trop longs pour la garde basse : sur l'épaule
-  else { g.position.copy(fig.hands.r); g.rotation.set(3.55, 0, 0.22); } // garde basse, pointe vers le bas et vers l'arrière : jamais devant la barre de PV de l'arène (le côté droit de la figurine est tourné vers la caméra)
+  if (w === 'yumi') { g.position.copy(fig.hands.l); g.rotation.set(0, Math.PI / 2, 0); }
+  const rider = fig.size.z > 0.5; // cavalier (figurine longue : le cheval)
+  if (w !== 'yumi') { g.position.copy(fig.hands.r); g.rotation.set(Math.PI / 2 - (rider ? 0.5 : 0.12), 0, 0); } // pointe devant, perpendiculaire au corps ; le cavalier la relève au-dessus de l'encolure
+  if (rider) g.scale.setScalar(RIDER_SCALE);
   return g;
 }
 
