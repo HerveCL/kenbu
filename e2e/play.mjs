@@ -78,7 +78,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
-      if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')'); }
+      if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')');
+      // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
+      const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
+      if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
+      else { const fb = await page.evaluate(() => { const a = window.kenbuDebug.arena.A, F = window.kenbuArena3d.figures3d(); return a.fighters.filter(o => o.hp > 0 && o.type === 'soldat').filter(o => { const m = F.find(x => x.id === o.id); return !m || m.weapon !== o.weapon; }).map(o => o.id); });
+        if (fb.length) note(vp.name, when + ' : PC, ashigaru de l\'arène sans figurine ou sans son arme ' + JSON.stringify(fb)); } }
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if (vp.width >= 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw));
       if (vp.width < 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : téléphone, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
@@ -341,6 +346,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     { // objets modélisés (Meshy, 18/12/2026) : chargés et posés sur le paysage PC
       const ob = await page.waitForFunction(() => !['charge'].includes(window.kenbu3d.objets) && window.kenbu3d.objets, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (ob !== 'ok') note(vp.name, 'PC : objets 3D du plateau non posés (' + ob + ')'); }
+    { // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine ; elle tient son arme, sauf l'ennemi jamais combattu (arme cachée)
+      const fg = await page.waitForFunction(() => window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
+      if (fg !== 'ok') note(vp.name, 'PC : figurines 3D du plateau non chargées (' + fg + ')');
+      else { const fb = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'soldat').filter(u => { const m = F.find(x => x.id === u.id), want = u.owner === 0 || u.revealed ? u.weapon : null; return !m || m.weapon !== want; }).map(u => ({ id: u.id, owner: u.owner, w: u.weapon, got: F.find(x => x.id === u.id) || null })); });
+        if (fb.length) note(vp.name, 'PC : ashigaru du plateau sans figurine, ou arme montrée à tort ' + JSON.stringify(fb)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
@@ -637,6 +647,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
+  const fg = await page.waitForFunction(() => window.kenbu3d?.figurines && window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
+  if (fg !== 'ok') note('page sécurisée', 'figurines 3D non chargées sous la politique de sécurité du jeu publié (' + fg + ')');
   await ctx.close();
 }
 await browser.close();

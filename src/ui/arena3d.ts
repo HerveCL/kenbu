@@ -10,12 +10,13 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { SqGrid } from './hexmath';
-import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL } from './board3d';
+import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM } from './board3d';
 
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
@@ -30,6 +31,8 @@ const HP_COL = ['#c0644f', '#7b93bf'];
 
 /** L'arène est toujours posée en longueur (essai demandé par Hervé le 14/12/2026 : debout, elle coupait les pions du haut sur téléphone). */
 export const ARENA_LONG = true;
+/** Taille des figurines dans l'arène par rapport au plateau (une case de l'arène est plus petite). */
+const ARENA_FIG = 0.8;
 
 export class Arena3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -203,7 +206,18 @@ export class Arena3D {
     const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big;
+    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
+      this.figurines = 'charge';
+      loadFigurines().then(lib => { this.figLib = lib; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+        .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
+    }
   }
+  /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
+  figurines: '' | 'charge' | 'ok' | 'erreur' = '';
+  private figLib: FigLib | null = null;
+  private figFor(f: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, f.type, f.owner) : null; }
+  /** Pour les tests : figurines posées (id, arme tenue). */
+  figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null })); }
   /** Pour les tests : grand écran avec décor actif. */
   bigView() { return this.big; }
   /** Pour les tests : arène posée en longueur (PC), et où tombe à l'écran une case donnée. */
@@ -237,7 +251,8 @@ export class Arena3D {
     });
   }
   private figObj(f: ArenaFig) {
-    const H = PAWN_H[f.type];
+    const fig = this.figFor(f);
+    const H = fig ? FIG_H * ARENA_FIG : PAWN_H[f.type];
     const g = new THREE.Group(), body = new THREE.Group();
     body.scale.set(ARENA_PAWN, 1, ARENA_PAWN);
     if (f.active) body.position.y = 0.08; // le pion qui joue est un peu soulevé : l'anneau doré se voit dessous
@@ -261,7 +276,10 @@ export class Arena3D {
     const m1 = new THREE.Mesh(geo, wood), m2 = new THREE.Mesh(band, lac);
     const m3 = new THREE.Mesh(this.got('capg', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2)), capMat);
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
-    body.add(m1, m2, m3); g.add(body);
+    if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
+      const fg = buildFigure(fig, { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood });
+      fg.scale.setScalar(ARENA_FIG); if (f.active) fg.position.y = 0.08; g.add(fg);
+    } else { body.add(m1, m2, m3); g.add(body); }
 
     // pastille d'arme (même picto que partout ailleurs)
     const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
@@ -311,7 +329,7 @@ export class Arena3D {
     const seen = new Set<number>();
     v.figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : ''].join();
+      const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' : ''].join();
       const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
@@ -321,6 +339,14 @@ export class Arena3D {
       e.to = to;
     });
     [...this.figs.keys()].forEach(id => { if (!seen.has(id)) { this.figGroup.remove(this.figs.get(id)!.obj); this.figs.delete(id); } });
+    // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
+    v.figs.forEach(f => {
+      const o = this.figs.get(f.id)?.obj.getObjectByName('figurine'); if (!o) return;
+      const foes = v.figs.filter(e => e.owner !== f.owner); if (!foes.length) return;
+      const me = sqWorld(f.x, f.y, this.g), c = foes.reduce((a, e) => { const w = sqWorld(e.x, e.y, this.g); return { x: a.x + w.x / foes.length, z: a.z + w.z / foes.length }; }, { x: 0, z: 0 });
+      const dx = c.x - me.x, dz = c.z - me.z, l = Math.hypot(dx, dz) || 1;
+      o.rotation.y = Math.atan2(dx / l, dz / l + FACE_CAM); // un peu tournées vers la caméra (vue de 3/4 plutôt que de profil)
+    });
 
     // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point
     this.markGroup.clear();

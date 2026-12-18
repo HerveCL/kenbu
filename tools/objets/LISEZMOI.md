@@ -8,3 +8,11 @@ Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions
 2. Préparation pour le jeu : `node tools/objets/bake.mjs` (depuis la racine) écrit `src/assets/objets/*.json` :
    peinture « teintes de l'estampe » (`paintFace` dans `src/ui/objets3d.ts`), sommets entiers, une couleur par facette.
    Le jeu ne charge ni .glb (refusé à la mise en ligne), ni décodeur WebAssembly, ni adresse blob:/data: (bloqués par la page publiée).
+
+## Figurines (pions du PC)
+
+Originaux d'Hervé : dossier du projet `kenbu/figurines-3d/<rang>-<clan>/` (ex. `ashigaru-mitsuboshi`, version `_texture`).
+1. Même allègement, avec `--simplify-ratio 0.008` (≈ 9 000 facettes, 300 Ko), puis `strip-extras.py` ; enregistrer sous `src/<rang>-<clan>.glb`
+   avec les clés du jeu : `roi`, `cavalier`, `soldat` et `hishi`, `mitsuboshi` (ex. `src/soldat-mitsuboshi.glb`).
+2. `node tools/objets/bake.mjs soldat-mitsuboshi` (plusieurs noms possibles) écrit `src/assets/figurines/soldat-mitsuboshi.json` :
+   couleurs de la texture réduites à 12 aplats, position des deux mains (pour l'arme, fabriquée par le code : `src/ui/figurines3d.ts`).
