@@ -24,3 +24,18 @@ Originaux d'Hervé : dossier du projet `kenbu/figurines-3d/<rang>-<clan>/` (ex. 
 Originaux d'Hervé : `kenbu/armes-3d/<arme>/` (Meshy, couchées le long de x). Allègement `--texture-size 512 --simplify-ratio 0.02 --simplify-error 0.01`,
 enregistrer sous `src/arme-<arme>.glb`, puis `node tools/objets/bake.mjs arme-katana …` écrit `src/assets/armes3d/<arme>.json` (arme debout,
 pommeau en bas : `ARME_FLIP` dans `bake.ts` dit lesquelles retourner). Point de prise : `WEAPON_GRIP` dans `src/ui/figurines3d.ts`.
+
+## Figurines animées (squelette Mixamo, 18/12/2026)
+
+Hervé anime la figurine dans Meshy (Rig → Humanoid, squelette Mixamo, puis Animate) et dépose le `.glb` dans
+`kenbu/figurines-animees/<daimyo|kiba-musha|ashigaru>-<clan>/` (dossier du projet). Préparation, sans navigateur :
+
+```
+python3 -I tools/objets/bake-anim.py <fichier.glb> src/assets/figurines-anim/<roi|cavalier|soldat>-<clan> \
+  idle=Idle_11 walk=Walking attack=<coup> [shoot=Archery_Shot] hit=Hit_Reaction death=Dead
+```
+
+Sortie : `<nom>.json` (maillage, squelette, gestes à 20 images/s, rotations sur 16 bits, pistes immobiles retirées ;
+les hanches restent sur la case, sauf un peu d'élan pour le coup et la chute) et `<nom>.webp` (texture 1024 ravivée).
+Gestes choisis le 18/12/2026 : Hishi `attack=Attack shoot=Archery_Shot`, Mitsuboshi `attack=Right_Hand_Sword_Slash`.
+Une figurine animée remplace la figurine fixe de son rang et de son clan (`src/ui/anim3d.ts`) ; `?anim=non` pour comparer.

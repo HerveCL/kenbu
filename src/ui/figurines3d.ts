@@ -208,11 +208,16 @@ export const RIDER_SCALE = 0.75;
 /** Arme en main, prête à poser dans le repère de la figurine (1 de haut, face à +z).
  *  Sabres et kanabō : tenus à droite, pointés droit devant, perpendiculaires au corps (demande d'Hervé le 18/12/2026).
  *  Yumi : tenu à gauche, debout devant lui. */
-export function weaponInHand(fig: Fig, w: WeaponKey) {
+/** Arme seule (contour à l'encre compris), à sa longueur de jeu pour une figurine de 1 de haut, la main (point de prise) à l'origine, le long de +y. */
+export function weaponMesh(w: WeaponKey) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'arme'; g.userData.weapon = w;
   const geo = cached('w' + w, () => armesMeshy[w] || weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.004));
   g.add(new THREE.Mesh(ol, line), new THREE.Mesh(geo, toon));
+  return g;
+}
+export function weaponInHand(fig: Fig, w: WeaponKey) {
+  const g = weaponMesh(w);
   if (w === 'yumi') { g.position.copy(fig.hands.l); g.rotation.set(0, Math.PI / 2, 0); }
   const rider = fig.size.z > 0.5; // cavalier (figurine longue : le cheval)
   if (w !== 'yumi') { g.position.copy(fig.hands.r); g.rotation.set(Math.PI / 2 - (rider ? 0.5 : 0.12), 0, 0); } // pointe devant, perpendiculaire au corps ; le cavalier la relève au-dessus de l'encolure
@@ -237,7 +242,7 @@ function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) 
 }
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** Anneau peint au sol : voile de la couleur du clan, bord franc, lignes de rang en dedans. */
-function groundRing(r: number, top: number, lacquer: number, lines: number) {
+export function groundRing(r: number, top: number, lacquer: number, lines: number) {
   const k = [top, lacquer, lines].join();
   if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;

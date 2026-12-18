@@ -1,0 +1,120 @@
+"""Kenbu – figurines animées (Meshy, squelette Mixamo, déposées par Hervé le 18/12/2026) préparées pour le jeu.
+
+Le jeu publié ne lit pas les .glb : on garde le maillage (sommets entiers, texture ravivée comme les figurines fixes),
+le squelette (os, pose de repos, matrices inverses de liaison) et quelques animations choisies par rôle (attente, marche,
+coup, tir, coup reçu, mort), rééchantillonnées à 20 images/s, les pistes immobiles retirées, les rotations sur 16 bits.
+
+Usage : python3 -I tools/objets/bake-anim.py <fichier.glb> <sortie sans extension> role=Animation ...
+ex.   : python3 -I tools/objets/bake-anim.py daimyo.glb src/assets/figurines-anim/roi-hishi idle=Idle_11 walk=Walking attack=Attack hit=Hit_Reaction death=Dead
+"""
+import base64, io, json, struct, sys
+import numpy as np
+from PIL import Image
+
+FPS = 20
+TEX = 1024
+TEX_SAT, TEX_GAMMA = 1.35, 0.85
+ROOT_XZ = {'attack': 0.5, 'death': 0.4}  # part du déplacement au sol des hanches gardée, par rôle  # comme tools/objets/bake.ts (figurines fixes)
+
+src, out, roles = sys.argv[1], sys.argv[2], dict(a.split('=', 1) for a in sys.argv[3:])
+b = open(src, 'rb').read()
+jl = struct.unpack('<I', b[12:16])[0]
+j = json.loads(b[20:20 + jl])
+bin_off = 20 + jl + 8
+BIN = b[bin_off:bin_off + struct.unpack('<I', b[20 + jl:24 + jl])[0]]
+
+CT = {5126: np.float32, 5123: np.uint16, 5121: np.uint8, 5125: np.uint32, 5122: np.int16, 5120: np.int8}
+NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
+
+
+def acc(i):
+    a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]
+    dt = np.dtype(CT[a['componentType']]); n = NC[a['type']]
+    start = bv.get('byteOffset', 0) + a.get('byteOffset', 0); stride = bv.get('byteStride', 0)
+    if stride and stride != dt.itemsize * n:
+        raw = np.frombuffer(BIN, np.uint8, a['count'] * stride, start).reshape(a['count'], stride)[:, :dt.itemsize * n]
+        arr = np.frombuffer(raw.tobytes(), dt).reshape(a['count'], n)
+    else:
+        arr = np.frombuffer(BIN, dt, a['count'] * n, start).reshape(a['count'], n)
+    if a.get('normalized'):
+        arr = arr.astype(np.float32) / np.iinfo(dt).max
+    return arr
+
+
+b64 = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+
+mesh_node = next(n for n in j['nodes'] if 'mesh' in n)
+prim = j['meshes'][mesh_node['mesh']]['primitives'][0]
+P = acc(prim['attributes']['POSITION']).astype(np.float64)
+U = acc(prim['attributes']['TEXCOORD_0'])
+J = acc(prim['attributes']['JOINTS_0']).astype(np.uint8)
+W = acc(prim['attributes']['WEIGHTS_0']).astype(np.float64)
+I = acc(prim['indices']).reshape(-1)
+H = float(P[:, 1].max())  # hauteur (mètres) : le jeu ramène la figurine à 1 de haut
+size = [float(np.abs(P[:, 0]).max() * 2), H, float(np.abs(P[:, 2]).max() * 2)]
+q = np.stack([P[:, 0] / (size[0] / 2), P[:, 1] / size[1] * 2 - 1, P[:, 2] / (size[2] / 2)], 1)
+q = np.round(np.clip(q, -1, 1) * 32767).astype(np.int16)
+uq = np.round(np.clip(U, 0, 1) * 65535).astype(np.uint16)
+W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+wq = np.round(W * 255).astype(np.int32)
+wq[:, 0] += 255 - wq.sum(1)  # somme exacte de 255
+big = len(P) > 65535
+idx = I.astype(np.uint32 if big else np.uint16)
+
+skin = j['skins'][mesh_node['skin']]
+joints = skin['joints']
+parent = {c: i for i, n in enumerate(j['nodes']) for c in n.get('children', [])}
+bones = []
+for ni in joints:
+    n = j['nodes'][ni]
+    p = parent.get(ni)
+    bones.append({'n': n['name'].replace('mixamorig:', ''), 'p': joints.index(p) if p in joints else -1,
+                  't': n.get('translation', [0, 0, 0]), 'r': n.get('rotation', [0, 0, 0, 1]), 's': n.get('scale', [1, 1, 1])})
+ibm = acc(skin['inverseBindMatrices']).astype(np.float32)
+
+anims = {a['name']: a for a in j['animations']}
+clips = {}
+for role, name in roles.items():
+    a = anims[name]; tracks = []; dur = 0.0
+    for ch in a['channels']:
+        node = ch['target']['node']
+        if node not in joints: continue
+        s = a['samplers'][ch['sampler']]
+        t = acc(s['input']).reshape(-1).astype(np.float64); v = acc(s['output']).astype(np.float64)
+        dur = max(dur, float(t[-1]))
+        path = ch['target']['path']
+        if path == 'scale': continue  # échelles fixes chez Meshy : inutiles
+        rest = np.array(j['nodes'][node].get('rotation' if path == 'rotation' else 'translation', [0, 0, 0, 1] if path == 'rotation' else [0, 0, 0]))
+        if np.abs(v - v[0]).max() < 1e-4 and np.abs(v[0] - rest).max() < 1e-4: continue  # piste immobile, à la pose de repos
+        tracks.append((joints.index(node), path, t, v))
+    n = max(2, int(round(dur * FPS)) + 1); tt = np.linspace(0, dur, n)
+    out_tracks = []
+    for bi, path, t, v in tracks:
+        r = np.stack([np.interp(tt, t, v[:, c]) for c in range(v.shape[1])], 1)
+        if path == 'rotation':
+            for k in range(1, n):  # même hémisphère que la clé précédente (interpolation sans saut)
+                if np.dot(r[k], r[k - 1]) < 0: r[k] = -r[k]
+            r /= np.linalg.norm(r, axis=1, keepdims=True)
+            out_tracks.append({'b': bi, 'k': 'r', 'v': b64(np.round(r * 32767).astype(np.int16))})
+        else:
+            if bones[bi]['n'] != 'Hips': continue  # seules les hanches se déplacent (les autres os gardent leur longueur)
+            # la figurine reste sur sa case : le déplacement au sol des hanches est retiré (coup reçu : 1 m en arrière chez Meshy),
+            # sauf un peu d'élan pour le coup et la chute ; la hauteur (accroupi, à terre) est gardée
+            k = ROOT_XZ.get(role, 0.0)
+            r[:, 0] = r[0, 0] + (r[:, 0] - r[0, 0]) * k; r[:, 2] = r[0, 2] + (r[:, 2] - r[0, 2]) * k
+            out_tracks.append({'b': bi, 'k': 't', 'v': b64(r.astype(np.float32))})
+    clips[role] = {'name': name, 'd': dur, 'n': n, 'tr': out_tracks}
+
+img = Image.open(io.BytesIO(BIN[j['bufferViews'][j['images'][0]['bufferView']]['byteOffset']:][:j['bufferViews'][j['images'][0]['bufferView']]['byteLength']])).convert('RGB')
+img = img.resize((TEX, TEX), Image.LANCZOS)
+a = np.asarray(img).astype(np.float64) / 255
+y = (0.3 * a[..., 0] + 0.59 * a[..., 1] + 0.11 * a[..., 2])[..., None]
+a = np.power(np.clip(y + (a - y) * TEX_SAT, 0, 1), TEX_GAMMA)
+Image.fromarray(np.round(a * 255).astype(np.uint8)).save(out + '.webp', 'WEBP', quality=90)
+
+d = {'v': 1, 'size': size, 'pos': b64(q), 'uv': b64(uq), 'idx': b64(idx), 'big': big, 'j': b64(J), 'w': b64(wq.astype(np.uint8)),
+     'bones': bones, 'ibm': b64(ibm), 'fps': FPS, 'clips': clips}
+open(out + '.json', 'w').write(json.dumps(d, separators=(',', ':')))
+import os
+print(out, len(P), 'sommets', len(I) // 3, 'triangles', len(bones), 'os', {k: (c['name'], len(c['tr']), 'pistes') for k, c in clips.items()},
+      os.path.getsize(out + '.json') // 1024, 'Ko +', os.path.getsize(out + '.webp') // 1024, 'Ko')

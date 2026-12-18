@@ -357,7 +357,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         // respiration au repos : le plateau se redessine tout seul, sans dépasser ~30 images par seconde (rendu lent en test : au moins 2)
         await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200); const f0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
         const df = await page.evaluate(() => window.kenbu3d.frames) - f0; await page.evaluate(() => { window.kenbuFast = true; });
-        if (df < 2 || df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s'); } }
+        if (df < 2 || df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s');
+        // daimyō animés (Meshy, Hervé le 18/12/2026) : chaque daimyō est une figurine animée, à l'attente
+        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi').map(u => F.find(x => x.id === u.id)?.anim || null); });
+        if (!an.length || an.some(a => a !== 'idle')) note(vp.name, 'PC : daimyō pas animés (attente attendue) ' + JSON.stringify(an)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');

@@ -1,0 +1,154 @@
+/* Kenbu – figurines animées (Meshy, squelette Mixamo ; daimyō des deux clans déposés par Hervé le 18/12/2026).
+   Préparées par tools/objets/bake-anim.py (le jeu publié ne lit pas les .glb) : maillage texturé, squelette, animations par rôle.
+   Une figurine animée remplace la figurine fixe de son rang et de son clan ; même anneau au sol, même contour à l'encre
+   (qui suit le corps), arme accrochée à l'os de la main (elle suit le coup). Affichage PC seulement, comme les figurines fixes.
+   Rôles : idle (attente, en boucle), walk (marche, en boucle pendant un déplacement), attack (coup), shoot (tir à l'arc),
+   hit (coup reçu), death (chute, reste à terre). ?anim=non : figurines fixes, pour comparer. */
+import * as THREE from 'three';
+import type { Player, UnitType, WeaponKey } from '../engine/board';
+import { INK } from './estampe3d';
+import { figMaterial, groundRing, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
+
+export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death';
+interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
+export interface BakedAnim {
+  v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
+  bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
+}
+export interface AnimFig { key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export type AnimLib = Record<string, AnimFig>;
+
+/** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
+export const ROLE_SECONDS: Partial<Record<AnimRole, number>> = { attack: 1.1, shoot: 1.3, hit: 0.7, death: 1.5 };
+/** Prise de l'arme dans la main (repère de l'os de la main, Mixamo) : axe qui va de l'auriculaire à l'index (la lame en sort),
+ *  point de prise au creux du poing. Mesuré sur le daimyō Hishi (doigts complets). */
+export const GRIP = {
+  r: { axis: new THREE.Vector3(0.046, 0.01, -0.052).normalize(), at: new THREE.Vector3(0, 0.085, 0.02) },
+  l: { axis: new THREE.Vector3(-0.045, 0.014, -0.047).normalize(), at: new THREE.Vector3(0, 0.085, 0.02) },
+};
+
+export function animOn() {
+  if (typeof location === 'undefined') return true;
+  return new URLSearchParams(location.search).get('anim') !== 'non';
+}
+
+const unb64 = (s: string) => typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array((globalThis as unknown as { Buffer: { from(s: string, e: string): Uint8Array } }).Buffer.from(s, 'base64'));
+const f32 = (s: string) => new Float32Array(unb64(s).slice().buffer);
+
+/** Contour à l'encre qui suit le corps animé : la coque est gonflée après le calcul du squelette. */
+function outlineMat(w: number) {
+  const m = new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w.toFixed(5)};`); };
+  m.customProgramCacheKey = () => 'kenbu-outline-' + w;
+  return m;
+}
+
+export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null): AnimFig {
+  const q = new Int16Array(unb64(d.pos).slice().buffer), uq = new Uint16Array(unb64(d.uv).slice().buffer), ib = unb64(d.idx).slice();
+  const [sx, sy, sz] = d.size, n = q.length / 3, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  for (let v = 0; v < n; v++) {
+    pos[v * 3] = q[v * 3] / 32767 * sx / 2; pos[v * 3 + 1] = (q[v * 3 + 1] / 32767 + 1) * sy / 2; pos[v * 3 + 2] = q[v * 3 + 2] / 32767 * sz / 2;
+    uv[v * 2] = uq[v * 2] / 65535; uv[v * 2 + 1] = uq[v * 2 + 1] / 65535;
+  }
+  const w = unb64(d.w), wf = new Float32Array(w.length); for (let i = 0; i < w.length; i++) wf[i] = w[i] / 255;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(unb64(d.j)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wf, 4));
+  g.setIndex(new THREE.BufferAttribute(d.big ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+  const m = f32(d.ibm), ibm = d.bones.map((_, i) => new THREE.Matrix4().fromArray(m, i * 16));
+  const clips: AnimFig['clips'] = {};
+  (Object.keys(d.clips) as AnimRole[]).forEach(role => {
+    const c = d.clips[role]!, times = Float32Array.from({ length: c.n }, (_, k) => c.d * k / (c.n - 1));
+    const tracks = c.tr.map(t => {
+      const name = d.bones[t.b].n;
+      if (t.k === 'r') { const r = new Int16Array(unb64(t.v).slice().buffer), v = Float32Array.from(r, x => x / 32767); return new THREE.QuaternionKeyframeTrack(name + '.quaternion', times, v); }
+      return new THREE.VectorKeyframeTrack(name + '.position', times, f32(t.v));
+    });
+    clips[role] = new THREE.AnimationClip(role, c.d, tracks);
+  });
+  return { key, geo: g, mat: figMaterial(map), outline: outlineMat(0.006 * d.size[1]), data: d, clips, ibm, H: d.size[1] };
+}
+
+const URLS = import.meta.glob('../assets/figurines-anim/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const TEX_URLS = import.meta.glob('../assets/figurines-anim/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+let cache: Promise<AnimLib> | null = null;
+export function loadAnimFigs(): Promise<AnimLib> {
+  if (!cache) cache = Promise.all(Object.entries(URLS).map(async ([f, url]) => {
+    const k = f.split('/').pop()!.replace('.json', ''), d = await (await fetch(url)).json() as BakedAnim;
+    const tu = TEX_URLS[f.replace('.json', '.webp')], map = tu ? await new THREE.TextureLoader().loadAsync(tu) : null;
+    if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
+    return [k, prepareAnim(k, d, map)] as const;
+  })).then(e => Object.fromEntries(e));
+  return cache;
+}
+/** Figurine animée de ce rang et de ce clan, s'il y en a une (sinon la figurine fixe). */
+export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { return lib?.[figKey(type, owner)] || null; }
+
+/** Commande d'une figurine animée posée dans la scène. */
+export interface AnimCtl {
+  mixer: THREE.AnimationMixer; role: AnimRole; once: AnimRole | null; started: number;
+  /** Lance un geste (une fois) ; la figurine revient ensuite à l'attente (ou à la marche), sauf la mort. */
+  play(role: AnimRole, delayMs?: number): void;
+  /** Marche ou attente, selon que le pion se déplace. */
+  loop(role: 'idle' | 'walk'): void;
+  /** Avance l'animation jusqu'à l'instant `now` (ms) ; vrai tant qu'un geste est en cours. */
+  update(now: number): boolean;
+  last: number;
+  /** Pour les tests : geste joué en ce moment. */
+  now(): AnimRole;
+}
+
+export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number }) {
+  const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
+  const ring = groundRing(opts.radius, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; g.add(ring);
+  const body = new THREE.Group(); body.name = 'corps'; body.scale.setScalar(FIG_H / af.H); g.add(body);
+  const d = af.data, bones = d.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
+  d.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : body).add(bones[i]));
+  const skel = new THREE.Skeleton(bones, af.ibm.map(m => m.clone()));
+  const mesh = new THREE.SkinnedMesh(af.geo, af.mat), ol = new THREE.SkinnedMesh(af.geo, af.outline);
+  [mesh, ol].forEach(m => { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; });
+  mesh.castShadow = true; ol.raycast = () => {};
+  body.add(ol, mesh);
+  if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu (figurine de 1 de haut)
+    const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
+    if (hand) {
+      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at);
+      w.scale.setScalar(af.H * (opts.type === 'cavalier' ? RIDER_SCALE : 1)); hand.add(w);
+    }
+  }
+  const mixer = new THREE.AnimationMixer(body);
+  const act = (r: AnimRole) => { const c = af.clips[r]; return c ? mixer.clipAction(c) : null; };
+  const ctl: AnimCtl = {
+    mixer, role: 'idle', once: null, started: 0, last: 0,
+    loop(r) {
+      if (ctl.once === 'death' || (ctl.role === r && !ctl.once)) { ctl.role = r; return; }
+      const prev = ctl.role; ctl.role = r; if (ctl.once) return; // le geste en cours finit d'abord
+      const a = act(r), p = act(prev); if (!a) return;
+      a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.2).play(); if (p && p !== a) p.fadeOut(0.2);
+      if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
+    },
+    play(r, delayMs = 0) {
+      if (!af.clips[r] && r === 'shoot') r = 'attack'; // pas de tir chez ce daimyō : un coup
+      const a = act(r); if (!a) return;
+      const cur = ctl.once ? act(ctl.once) : act(ctl.role);
+      ctl.once = r; ctl.started = performance.now();
+      const dur = a.getClip().duration, want = ROLE_SECONDS[r] || dur;
+      a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur / want;
+      a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur && cur !== a) cur.fadeOut(0.12 + delayMs / 1000);
+    },
+    update(now) {
+      const dt = ctl.last ? Math.min(0.1, (now - ctl.last) / 1000) : 0; ctl.last = now;
+      mixer.update(dt);
+      if (ctl.once && ctl.once !== 'death') {
+        const a = act(ctl.once)!;
+        if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }
+      }
+      return !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && act('death')!.isRunning());
+    },
+    now() { return ctl.once || ctl.role; },
+  };
+  const idle = act('idle'); if (idle) { idle.play(); idle.time = Math.random() * idle.getClip().duration; }
+  mixer.update(0);
+  g.userData.anim = ctl;
+  return g;
+}

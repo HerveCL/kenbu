@@ -10,7 +10,11 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
-import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx } from './vie3d';
+import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx, type FxKind } from './vie3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
+/** Geste de la figurine animée pour chaque mouvement de vie. */
+const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
+const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
@@ -44,9 +48,9 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; wasWalking?: boolean }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; on?: boolean }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -216,7 +220,7 @@ export class Arena3D {
     this.big = big;
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
-      loadFigurines().then(lib => { this.figLib = lib; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
     }
   }
@@ -224,8 +228,11 @@ export class Arena3D {
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
   private figFor(f: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, f.type, f.owner) : null; }
+  private animLib: AnimLib | null = null;
+  /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
+  private animFor(f: { type: UnitType; owner: Player }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner) : null; }
   /** Pour les tests : figurines posées (id, arme tenue). */
-  figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau') })); }
+  figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau'), anim: (e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined)?.now() || null })); }
   /** Pour les tests : grand écran avec décor actif. */
   bigView() { return this.big; }
   /** Pour les tests : arène posée en longueur (PC), et où tombe à l'écran une case donnée. */
@@ -285,7 +292,8 @@ export class Arena3D {
     const m3 = new THREE.Mesh(this.got('capg', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2)), capMat);
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
-      const fg = buildFigure(fig, { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle() });
+      const fo = { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle() };
+      const af = this.animFor(f), fg = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'anneau reste au sol, sous la barre de PV
     } else { body.add(m1, m2, m3); g.add(body); }
 
@@ -342,7 +350,7 @@ export class Arena3D {
     if (!fast && atk && struck.length && v.key === this.key) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); }
     v.figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' : ''].join();
+      const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
       const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
@@ -371,7 +379,8 @@ export class Arena3D {
       const dx = c.x - me.x, dz = c.z - me.z, l = Math.hypot(dx, dz) || 1;
       // un peu tournées vers la caméra (vue de 3/4 plutôt que de profil), sauf le cavalier : toujours de profil, vers la gauche ou la droite,
       // sinon son cheval, de biais ou vers le fond, déborde sur le bord de la case et cache sa barre de PV
-      const long = ((o.getObjectByName('base') || o.getObjectByName('anneau'))?.scale.z || 1) > 1;
+      // figurine animée aussi de profil : au repos, son sabre pointe devant elle et cachait sa barre de PV (nodachi, e2e du 18/12/2026)
+      const long = ((o.getObjectByName('base') || o.getObjectByName('anneau'))?.scale.z || 1) > 1 || !!o.userData.animated;
       o.rotation.y = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
     });
 
@@ -450,9 +459,21 @@ export class Arena3D {
         if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
       }
       const p = animPart(e.obj); if (!p) return;
-      if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
+      const ctl = ctlOf(e.obj);
+      if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
+        if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now)); }
+        ctl.loop(walk !== null ? 'walk' : 'idle');
+        if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
+        e.wasWalking = walk !== null;
+      } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });
-    this.dying = this.dying.filter(d => { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } this.figGroup.remove(d.obj); this.dirty = true; return false; });
+    this.dying = this.dying.filter(d => {
+      const ctl = ctlOf(d.obj);
+      if (ctl) { // figurine animée : elle joue sa chute, reste un instant à terre, puis disparaît
+        if (!d.on) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
+        if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
+      } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
+      this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) this.idleAt = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
