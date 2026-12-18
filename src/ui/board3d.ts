@@ -3,14 +3,14 @@
    Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change (batterie du téléphone). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Hex, Player, TerrainKey, UnitType } from '../engine/board';
+import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène : 50° sur grand écran (PC), 64° sur téléphone, où un pion ne cache plus la case derrière lui (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = { pc: 50, phone: 64 } as const;
 export const camTiltFor = (big: boolean) => big ? CAM_TILT.pc : CAM_TILT.phone;
-export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number }
+export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>;
@@ -23,12 +23,15 @@ import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureBoard } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, FIG_H, type FigLib } from './figurines3d';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
 const ZONE_TINT = [0x8f4536, 0x3e4d62];
 export const TEAM = ['#8F4536', '#3E4D62'];
+/** Part de la direction de la caméra ajoutée à celle de l'ennemi pour tourner les figurines (0 = de profil, 0,6 ≈ 30° vers la caméra). */
+export const FACE_CAM = 0.6;
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
 /** Pions agrandis sur grand écran (PC). */
@@ -142,6 +145,9 @@ export class Board3D {
   private fronts = new Map<string, THREE.Mesh>();
   /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
   objets: '' | 'charge' | 'ok' | 'erreur' = '';
+  /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
+  figurines: '' | 'charge' | 'ok' | 'erreur' = '';
+  private figLib: FigLib | null = null;
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
@@ -384,8 +390,27 @@ export class Board3D {
     if (this.floor) this.floor.visible = !big;
     const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
-    const ch = big !== this.big; this.big = big; return ch;
+    const ch = big !== this.big; this.big = big;
+    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
+      this.figurines = 'charge';
+      loadFigurines().then(lib => { this.figLib = lib; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+        .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
+    }
+    return ch;
   }
+  /** Figurine à montrer pour ce pion (PC seulement), ou null : pion en bois. */
+  private figFor(p: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, p.type, p.owner) : null; }
+  /** Angle qui tourne une figurine (face à +z) vers la zone adverse, un peu vers la caméra. */
+  private faceYaw(owner: Player) {
+    const v = this.last; if (!v) return 0;
+    const c = [new THREE.Vector3(), new THREE.Vector3()], n = [0, 0];
+    v.cells.forEach(h => { const z = v.zone(h.q, h.r); if (z === 0 || z === 1) { const w = this.w(h.q, h.r); c[z].x += w.x; c[z].z += w.z; n[z]++; } });
+    if (!n[0] || !n[1]) return 0;
+    const d = c[1 - owner].multiplyScalar(1 / n[1 - owner]).sub(c[owner].multiplyScalar(1 / n[owner])).normalize(), back = this.turn(0, 1);
+    return Math.atan2(d.x + back.x * FACE_CAM, d.z + back.z * FACE_CAM); // un peu tournées vers la caméra : de 3/4 plutôt que de profil
+  }
+  /** Pour les tests : figurines posées (id, arme tenue). */
+  figures3d() { return [...this.pawns].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null })); }
   /** Pour les tests : cases dont les bambous/roseaux de devant sont écartés, et cases qui en ont. */
   fronts3d() { return { faded: [...this.fronts].filter(([, m]) => (m.material as THREE.Material).opacity < 1).map(([k]) => k), all: [...this.fronts.keys()] }; }
   /** Pour les tests : grand écran avec décor actif. */
@@ -408,7 +433,8 @@ export class Board3D {
   // ---------- pions en bois ----------
   private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
   private pawnObj(p: PawnView) {
-    const H = PAWN_H[p.type];
+    const fig = this.figFor(p);
+    const H = fig ? FIG_H : PAWN_H[p.type];
     const body = this.got('body' + p.type, () => {
       const prof = pawnProfile(H).map(([r, y]) => new THREE.Vector2(r, y));
       return new THREE.LatheGeometry(prof, 22);
@@ -434,10 +460,15 @@ export class Board3D {
       return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
     });
     const g = new THREE.Group();
-    const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
-    m3.position.y = H + 0.003; m3.rotation.y = this.yaw; // picto du dessus lisible depuis la caméra
-    m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
-    g.add(m1, m2, m3);
+    if (fig) { // PC : figurine sur son socle laqué, tournée vers l'ennemi, arme en main si on la connaît
+      const f = buildFigure(fig, { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat });
+      f.rotation.y = this.faceYaw(p.owner); g.add(f);
+    } else {
+      const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
+      m3.position.y = H + 0.003; m3.rotation.y = this.yaw; // picto du dessus lisible depuis la caméra
+      m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
+      g.add(m1, m2, m3);
+    }
     if (p.guard) { // bonus de défense : petit bouclier droit devant le pion, toujours face au joueur (même dessin que la légende)
       const sh = new THREE.Sprite(this.got('shieldm', () => new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => {
         c.scale(64 / 24, 64 / 24); const path = new Path2D(SHIELD);
@@ -487,7 +518,7 @@ export class Board3D {
     const seen = new Set<number>();
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.guard, p.level, this.yaw].join();
+      const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
       const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);

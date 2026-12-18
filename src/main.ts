@@ -168,7 +168,7 @@ function drawBoard() {
   const groups: Record<string, Unit[]> = {};
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
-  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length })));
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé)
   b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
 }
