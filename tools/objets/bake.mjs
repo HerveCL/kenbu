@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
-mkdirSync('src/assets/figurines', { recursive: true });
+mkdirSync('src/assets/figurines', { recursive: true }); mkdirSync('src/assets/armes3d', { recursive: true });
 // node tools/objets/bake.mjs : objets du décor ; node tools/objets/bake.mjs soldat-mitsuboshi … : figurines (src/assets/figurines/)
 const FIGS = process.argv.slice(2), PORT = 5288, BASE = `http://localhost:${PORT}/tools/objets/bake.html` + (FIGS.length ? '?figs=' + FIGS.join(',') : '');
 const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { stdio: 'ignore' });

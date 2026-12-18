@@ -56,3 +56,14 @@ test("figurine : celle de l'autre clan en attendant la sienne, aucune pour un ra
   assert.strictEqual(pickFig(lib, 'roi', 0), null);
   assert.strictEqual(pickFig(null, 'soldat', 0), null);
 });
+
+test('armes Meshy (18/12/2026) : les cinq, légères, à leur longueur de jeu, la main sur la poignée', async () => {
+  const { prepareArme, WEAPON_GRIP } = await import('../src/ui/figurines3d');
+  for (const w of WEAPON_KEYS) {
+    const f = 'src/assets/armes3d/' + w + '.json';
+    assert.ok(statSync(f).size < 150_000, w + ' trop lourde');
+    const g = prepareArme(w, JSON.parse(readFileSync(f, 'utf8'))); g.computeBoundingBox(); const b = g.boundingBox!;
+    assert.ok(Math.abs(b.max.y - b.min.y - WEAPON_3D_LEN[w]) < 0.01, w + ' : longueur');
+    assert.ok(Math.abs(b.min.y + WEAPON_GRIP[w] * WEAPON_3D_LEN[w]) < 0.01, w + ' : la main (origine) doit être sur la poignée');
+  }
+});

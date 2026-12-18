@@ -55,12 +55,31 @@ export function prepareFig(d: BakedFig): Fig {
   };
 }
 
-/** Charge les figurines disponibles une seule fois. */
+const ARME_URLS = import.meta.glob('../assets/armes3d/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/** Armes modélisées (Meshy, déposées par Hervé le 18/12/2026, à la place de celles du code jugées trop grossières) : debout, pommeau à y = 0, 1 de long. */
+const armesMeshy: Partial<Record<WeaponKey, THREE.BufferGeometry>> = {};
+/** Où la main tient chaque arme, en part de sa longueur depuis le pommeau (milieu de la poignée ; prise de l'arc). */
+export const WEAPON_GRIP: Record<WeaponKey, number> = { wakizashi: 0.15, katana: 0.13, nodachi: 0.13, kanabo: 0.13, yumi: 0.36 };
+/** Arme Meshy prête à tenir : à sa longueur de jeu, la main (point de prise) à l'origine. */
+export function prepareArme(w: WeaponKey, d: Baked) {
+  const g = fromBaked(d), L = WEAPON_3D_LEN[w];
+  g.scale(L, L, L); g.translate(0, -WEAPON_GRIP[w] * L, 0); return g;
+}
+export function armesChargees() { return Object.keys(armesMeshy) as WeaponKey[]; }
+
+/** Charge les figurines disponibles, et les armes modélisées, une seule fois. */
 export function loadFigurines(): Promise<FigLib> {
-  if (!cache) cache = Promise.all(Object.entries(URLS).map(async ([f, url]) => {
-    const k = f.split('/').pop()!.replace('.json', '');
-    return [k, prepareFig(await (await fetch(url)).json() as BakedFig)] as const;
-  })).then(e => Object.fromEntries(e));
+  if (!cache) cache = Promise.all([
+    ...Object.entries(ARME_URLS).map(async ([f, url]) => {
+      const w = f.split('/').pop()!.replace('.json', '') as WeaponKey;
+      armesMeshy[w] = prepareArme(w, await (await fetch(url)).json() as Baked); geoCache.delete('w' + w); geoCache.delete('wo' + w);
+      return null;
+    }),
+    ...Object.entries(URLS).map(async ([f, url]) => {
+      const k = f.split('/').pop()!.replace('.json', '');
+      return [k, prepareFig(await (await fetch(url)).json() as BakedFig)] as const;
+    }),
+  ]).then(e => Object.fromEntries(e.filter(x => x) as [string, Fig][]));
   return cache;
 }
 
@@ -148,16 +167,16 @@ const mats = () => {
 const cached = (k: string, make: () => THREE.BufferGeometry) => { if (!geoCache.has(k)) geoCache.set(k, make()); return geoCache.get(k)!; };
 
 /** Arme en main, prête à poser dans le repère de la figurine (1 de haut, face à +z).
- *  Wakizashi et katana : tenus à droite, lame vers l'avant et vers le bas, en garde basse. Nodachi et kanabō : tenus à droite, sur l'épaule.
+ *  Wakizashi et katana : tenus à droite, en garde basse, pointe vers le bas et vers l'arrière. Nodachi et kanabō : tenus à droite, sur l'épaule.
  *  Yumi : tenu à gauche, debout. */
 export function weaponInHand(fig: Fig, w: WeaponKey) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'arme'; g.userData.weapon = w;
-  const geo = cached('w' + w, () => weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.005));
+  const geo = cached('w' + w, () => armesMeshy[w] || weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.004));
   g.add(new THREE.Mesh(ol, line), new THREE.Mesh(geo, toon));
   if (w === 'yumi') { g.position.copy(fig.hands.l); g.rotation.set(0, Math.PI / 2, 0.08); }
   else if (w === 'kanabo' || w === 'nodachi') { g.position.copy(fig.hands.r); g.rotation.set(-0.42, 0, -0.06); } // trop longs pour la garde basse : sur l'épaule
-  else { g.position.copy(fig.hands.r); g.rotation.set(2.1, 0, 0.3); } // pointe vers l'avant et vers le bas
+  else { g.position.copy(fig.hands.r); g.rotation.set(3.55, 0, 0.22); } // garde basse, pointe vers le bas et vers l'arrière : jamais devant la barre de PV de l'arène (le côté droit de la figurine est tourné vers la caméra)
   return g;
 }
 

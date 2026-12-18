@@ -53,6 +53,9 @@ async function bakeFig(name: string): Promise<BakedFig> {
   let src: THREE.Mesh | null = null; gl.scene.traverse(o => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; });
   const mesh = src as unknown as THREE.Mesh;
   let g = toFloat(mesh.geometry); g.applyMatrix4(mesh.matrixWorld);
+  // arme (arme-<nom>) : couchée le long de x chez Meshy, mise debout le long de y, pommeau (ou bas de l'arc) en bas
+  const arme = name.startsWith('arme-');
+  if (arme) g.rotateZ(ARME_FLIP.includes(name) ? -Math.PI / 2 : Math.PI / 2);
   g.computeBoundingBox(); const b0 = g.boundingBox!, s0 = new THREE.Vector3(); b0.getSize(s0);
   g.translate(-(b0.min.x + b0.max.x) / 2, -b0.min.y, -(b0.min.z + b0.max.z) / 2); g.scale(1 / s0.y, 1 / s0.y, 1 / s0.y);
   g = g.index ? g.toNonIndexed() : g;
@@ -60,7 +63,7 @@ async function bakeFig(name: string): Promise<BakedFig> {
   const faces: THREE.Color[] = [], sc = new THREE.Color();
   for (let i = 0; i < n; i += 3) { const c = new THREE.Color(0, 0, 0); if (img && uv) for (let j = 0; j < 3; j++) c.add(sample(img, uv.getX(i + j), uv.getY(i + j), sc)); faces.push(c.multiplyScalar(1 / 3)); }
   // k-moyennes (12 couleurs), départ réparti sur les clartés
-  const K = 12, sorted = faces.slice().sort((a, b) => a.getHSL({ h: 0, s: 0, l: 0 }).l - b.getHSL({ h: 0, s: 0, l: 0 }).l);
+  const K = arme ? 8 : 12, sorted = faces.slice().sort((a, b) => a.getHSL({ h: 0, s: 0, l: 0 }).l - b.getHSL({ h: 0, s: 0, l: 0 }).l);
   let cent = Array.from({ length: K }, (_, k) => sorted[Math.floor((k + 0.5) / K * sorted.length)].clone());
   const lab = new Int32Array(faces.length);
   for (let it = 0; it < 12; it++) {
@@ -91,9 +94,11 @@ async function bakeFig(name: string): Promise<BakedFig> {
   for (let i = 0; i < mp.count; i++) { q[i * 3] = Math.round(mp.getX(i) / (size[0] / 2) * 32767); q[i * 3 + 1] = Math.round((mp.getY(i) / size[1] * 2 - 1) * 32767); q[i * 3 + 2] = Math.round(mp.getZ(i) / (size[2] / 2) * 32767); }
   const big = mp.count > 65535, ia = big ? new Uint32Array(m.index!.array) : new Uint16Array(m.index!.array);
   // la main droite de la figurine est du côté -x (elle regarde vers +z)
-  return { v: 1, size, pos: b64(new Uint8Array(q.buffer)), idx: b64(new Uint8Array(ia.buffer)), big, col: b64(col), hands: { r: hand(-1), l: hand(1) } };
+  return { v: 1, size, pos: b64(new Uint8Array(q.buffer)), idx: b64(new Uint8Array(ia.buffer)), big, col: b64(col), ...(arme ? {} : { hands: { r: hand(-1), l: hand(1) } }) };
 }
+/** Armes dont le pommeau est du côté +x chez Meshy (retournées pour l'avoir en bas). */
+const ARME_FLIP: string[] = ['arme-wakizashi', 'arme-katana', 'arme-nodachi', 'arme-kanabo'];
 const FIGS = (new URLSearchParams(location.search).get('figs') || '').split(',').filter(Boolean);
 (window as unknown as { baked: Promise<Record<string, Baked>> }).baked = FIGS.length
-  ? Promise.all(FIGS.map(async k => ['../figurines/' + k, await bakeFig(k)] as const)).then(Object.fromEntries)
+  ? Promise.all(FIGS.map(async k => [k.startsWith('arme-') ? '../armes3d/' + k.slice(5) : '../figurines/' + k, await bakeFig(k)] as const)).then(Object.fromEntries)
   : Promise.all(OBJETS.map(async k => [k, await bake(k)] as const)).then(Object.fromEntries);

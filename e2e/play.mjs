@@ -73,8 +73,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
-      const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
-      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpTopBad, actBad }; });
+      const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return o ? o.type + '/' + o.weapon : m.id; }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
+      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpWho, hpTopBad, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
@@ -110,7 +110,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     { const gs = await page.evaluate(() => window.kenbuArena3d.goldSizes()); // le doré (cases atteignables, case du pion qui joue) remplit toute la case (remarque d'Hervé le 15/12/2026)
       if (gs.some(v => v < 0.98 || v > 1.02)) note(vp.name, when + ' : doré qui ne remplit pas toute la case ' + JSON.stringify(gs)); }
     if (st.hpTopBad) note(vp.name, when + ` : barre de PV par-dessus les pions pour un pion qui ne joue pas et n'est pas touché (${st.hpTopBad})`);
-    if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D`);
+    if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D ` + JSON.stringify(st.hpWho));
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
     if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
     if (!st.inside) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran');
