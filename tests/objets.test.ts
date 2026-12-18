@@ -7,16 +7,27 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone } from '../src/ui/objets3d';
+import { OBJETS, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
 import { INK } from '../src/ui/estampe3d';
 
-test('objets : les cinq fichiers sont là, allégés (moins de 1,1 Mo chacun) et dans un format que le jeu publié sait servir (.json, pas .glb)', () => {
+test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au format préparé que le jeu publié sait servir', () => {
   const files = readdirSync('src/assets/objets');
   assert.ok(!files.some(f => f.endsWith('.glb')), 'aucun .glb : refusé à la mise en ligne');
   for (const k of OBJETS) {
-    assert.ok(files.includes(k + '.json'), k); assert.ok(statSync('src/assets/objets/' + k + '.json').size < 1_100_000, k + ' trop lourd');
-    const j = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')); assert.ok(j.asset?.version === '2.0' && j.buffers[0].uri.startsWith('data:'), k + ' : glTF avec données intégrées');
+    assert.ok(files.includes(k + '.json'), k); assert.ok(statSync('src/assets/objets/' + k + '.json').size < 600_000, k + ' trop lourd');
+    const d = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked;
+    assert.strictEqual(d.v, 1); assert.ok(!JSON.stringify(d).includes('data:'), 'aucune adresse data: à charger');
+    const g = fromBaked(d); g.computeBoundingBox(); const bb = g.boundingBox!;
+    assert.ok(Math.abs(bb.max.y - 1) < 0.02 && Math.abs(bb.min.y) < 0.02, k + ' : 1 de haut, posé à y = 0');
+    assert.ok(Math.abs(bb.max.x + bb.min.x) < 0.05 && Math.abs(bb.max.z + bb.min.z) < 0.05, k + ' : centré');
+    assert.ok(g.attributes.position.count % 3 === 0 && g.attributes.color.count === g.attributes.position.count);
+    // une couleur par facette
+    const c = g.attributes.color; for (let i = 0; i < c.count; i += 3) { assert.ok(c.getX(i) === c.getX(i + 2) && c.getY(i) === c.getY(i + 1)); if (i > 3000) break; }
   }
+  // rochers peu moussus (remarque d'Hervé) : moins d'un quart des facettes vertes
+  const r = fromBaked(JSON.parse(readFileSync('src/assets/objets/rochers.json', 'utf8'))), rc = r.attributes.color; let green = 0;
+  for (let i = 0; i < rc.count; i += 3) if (rc.getY(i) > rc.getX(i) + 0.04 && rc.getY(i) > rc.getZ(i) + 0.04) green++;
+  assert.ok(green / (rc.count / 3) < 0.25, 'rochers trop moussus : ' + Math.round(green / (rc.count / 3) * 100) + ' %');
 });
 
 for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond des collines et bambouseraies, loin du centre des cases`, () => {
@@ -64,7 +75,7 @@ test('objets : peinture estampe = couleurs de la palette ; socle retiré ; attri
   const f = toFloat(q); f.scale(3, 3, 3); assert.ok(Math.abs(f.attributes.position.getX(0) - 3) < 1e-3, 'mise à l\'échelle après décompression');
 });
 
-test('objets : peinture « estampe » par défaut (choix d\'Hervé le 18/12/2026)', async () => {
+test('objets : objets modélisés par défaut (peinture « estampe », choix d\'Hervé le 18/12/2026)', async () => {
   const { peinture } = await import('../src/ui/objets3d');
   assert.strictEqual(peinture(), 'estampe');
 });

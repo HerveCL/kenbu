@@ -166,7 +166,7 @@ export class Arena3D {
       if (all.length) { const m = new THREE.Mesh(merge(all), E.inkMat()); m.castShadow = m.receiveShadow = true; this.extra.add(m); }
       if (paint && poses.length) {
         const ex0 = this.extra; this.objets = 'charge';
-        loadObjets(paint).then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
+        loadObjets().then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
       }
     }

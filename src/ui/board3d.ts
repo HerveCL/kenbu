@@ -262,7 +262,7 @@ export class Board3D {
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';
-        loadObjets(paint).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
+        loadObjets().then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
       }
     }

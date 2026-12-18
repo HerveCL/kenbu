@@ -1,25 +1,21 @@
 /* Kenbu – objets modélisés (Meshy, déposés par Hervé le 18/12/2026) pour le décor PC « estampe à l'encre » :
    pin sur rocher, rochers moussus, touffe de bambous, lanterne de pierre, torii. Fichiers allégés (de 15-166 Mo à 0,15-0,8 Mo :
    simplification, texture 1024 en webp, compression meshopt) dans src/assets/objets/, en glTF JSON (le jeu publié ne sert pas les .glb).
-   Peinture « estampe » choisie par Hervé le 18/12/2026 (?objets=couleur pour comparer, ?objets=non pour les objets du code) :
-   - couleur : la texture peinte par Meshy, ombrée en aplats comme le reste ;
-   - estampe : la texture ramenée à la palette de l'estampe (une couleur par facette, tons INK), sans texture.
-   Les deux gardent l'ombrage à 3 tons et le contour à l'encre. Chargés à part, après le paysage. Affichage PC seulement. */
+   Peinture « teintes de l'estampe » choisie par Hervé le 18/12/2026 : couleurs de la texture Meshy ramenées à la palette du jeu,
+   une par facette, préparées une fois pour toutes (tools/objets/bake.html) ; ombrage à 3 tons et contour à l'encre.
+   ?objets=non : objets dessinés par le code, pour comparer. Chargés à part, après le paysage. Affichage PC seulement. */
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
 export type ObjetKey = 'pin' | 'rochers' | 'bambou' | 'lanterne' | 'torii';
-export type Peinture = 'couleur' | 'estampe';
+export type Peinture = 'estampe';
 export const OBJETS: ObjetKey[] = ['pin', 'rochers', 'bambou', 'lanterne', 'torii'];
 
-/** Peinture choisie dans l'adresse (?objets=couleur|estampe|non) ; « non » garde les objets dessinés par le code. */
+/** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
   if (typeof location === 'undefined') return 'estampe';
-  const q = new URLSearchParams(location.search).get('objets');
-  return q === 'non' ? null : q === 'couleur' ? 'couleur' : 'estampe';
+  return new URLSearchParams(location.search).get('objets') === 'non' ? null : 'estampe';
 }
 
 
@@ -36,19 +32,9 @@ export function nearestInk(c: THREE.Color) {
 /** Un objet prêt à poser : base à y = 0, centré en x/z, 1 de haut. */
 export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.BufferGeometry; size: THREE.Vector3 }
 type Lib = Record<ObjetKey, Objet>;
-// glTF en JSON (données intégrées) : le serveur du jeu publié ne sert pas les fichiers .glb
+// fichiers préparés par tools/objets (JSON : le jeu publié ne sert pas les .glb)
 const URLS = import.meta.glob('../assets/objets/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const cache = new Map<Peinture, Promise<Lib>>();
-
-function sample(img: ImageData, u: number, v: number, out: THREE.Color) {
-  const x = Math.min(img.width - 1, Math.max(0, Math.floor((u - Math.floor(u)) * img.width))), y = Math.min(img.height - 1, Math.max(0, Math.floor((v - Math.floor(v)) * img.height)));
-  const k = (y * img.width + x) * 4; return out.setRGB(img.data[k] / 255, img.data[k + 1] / 255, img.data[k + 2] / 255, THREE.SRGBColorSpace);
-}
-function pixels(tex: THREE.Texture | null) {
-  const im = tex?.image as (CanvasImageSource & { width: number; height: number }) | undefined; if (!im) return null;
-  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); if (!x) return null;
-  x.drawImage(im, 0, 0); return x.getImageData(0, 0, c.width, c.height);
-}
+let cache: Promise<Lib> | null = null;
 
 /** Attributs compressés (entiers normalisés, meshopt) recopiés en flottants : sinon la mise à l'échelle les écrête à ±1. */
 export function toFloat(src: THREE.BufferGeometry) {
@@ -84,7 +70,7 @@ export function moussu(k: ObjetKey, y: number, ny: number, i: number) {
 }
 
 /** Socle plat livré par Meshy sous l'objet (terre claire) : retiré, le sol du paysage le remplace. */
-const TRIM: Partial<Record<ObjetKey, number>> = { bambou: 0.03, rochers: 0.025 };
+export const TRIM: Partial<Record<ObjetKey, number>> = { bambou: 0.03, rochers: 0.025 };
 /** Retire les triangles entièrement sous la hauteur y0 (le socle). */
 export function trim(src: THREE.BufferGeometry, y0: number) {
   const g = src.index ? src.toNonIndexed() : src, p = g.attributes.position, keep: number[] = [];
@@ -98,56 +84,49 @@ export function trim(src: THREE.BufferGeometry, y0: number) {
   return out;
 }
 
-function prepare(src: THREE.Mesh, paint: Peinture, key: ObjetKey): Objet {
-  let g = toFloat(src.geometry); g.applyMatrix4(src.matrixWorld);
-  g.computeBoundingBox(); const b = g.boundingBox!, size = new THREE.Vector3(); b.getSize(size);
-  const k = 1 / size.y; g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(k, k, k); size.multiplyScalar(k);
-  if (TRIM[key]) g = trim(g, TRIM[key]);
-  const map = (src.material as THREE.MeshStandardMaterial).map;
-  let mat: THREE.Material;
-  if (paint === 'couleur') {
-    if (map) map.colorSpace = THREE.SRGBColorSpace;
-    mat = new THREE.MeshToonMaterial({ map, gradientMap: toonRamp(), side: THREE.DoubleSide });
-  } else { // une couleur par facette, prise dans la texture puis ramenée à la palette de l'estampe
-    const img = pixels(map); g = g.index ? g.toNonIndexed() : g;
-    const uv = g.attributes.uv, n = g.attributes.position.count, col = new Float32Array(n * 3), c = new THREE.Color(), s = new THREE.Color();
-    const pos = g.attributes.position, e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
-    for (let i = 0; i < n; i += 3) {
-      if (img && uv) { c.setRGB(0, 0, 0); for (let j = 0; j < 3; j++) c.add(sample(img, uv.getX(i + j), uv.getY(i + j), s)); c.multiplyScalar(1 / 3); }
-      else c.set(INK.rockA);
-      a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); d.fromBufferAttribute(pos, i + 2);
-      const ny = e1.subVectors(b, a).cross(e2.subVectors(d, a)).normalize().y, y = (a.y + b.y + d.y) / 3;
-      let p = nearestInk(c);
-      // rochers (et rocher du pin) : pierre peinte comme les rochers du code (clair dessus, sombre sur les flancs), un peu de mousse
-      // sur le dessus seulement (remarque d'Hervé le 18/12/2026 : trop moussus)
-      if (key === 'rochers' || (key === 'pin' && y < 0.32 && (isMoss(p) || STONE.some(t => t.equals(p))))) p = moussu(key === 'pin' ? 'rochers' : key, y, ny, i) ? stoneTone(ny, y, i) : MOSS[0];
-      else if (isMoss(p) && moussu(key, y, ny, i)) p = stoneOf(c);
-      for (let j = 0; j < 3; j++) { col[(i + j) * 3] = p.r; col[(i + j) * 3 + 1] = p.g; col[(i + j) * 3 + 2] = p.b; }
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.deleteAttribute('uv');
-    mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+/** Couleur d'une facette pour la peinture « estampe » (choix d'Hervé le 18/12/2026) : couleur de la texture Meshy ramenée à la palette ;
+ *  rochers (et rocher du pin) peints comme la pierre du jeu, clair dessus, sombre sur les flancs, un peu de mousse sur le dessus
+ *  seulement (remarque d'Hervé : trop moussus). Sert à la préparation des fichiers (tools/objets). */
+export function paintFace(key: ObjetKey, c: THREE.Color, y: number, ny: number, i: number) {
+  const p = nearestInk(c);
+  if (key === 'rochers' || (key === 'pin' && y < 0.32 && (isMoss(p) || STONE.some(t => t.equals(p))))) return moussu(key === 'pin' ? 'rochers' : key, y, ny, i) ? stoneTone(ny, y, i) : MOSS[0];
+  if (isMoss(p) && moussu(key, y, ny, i)) return stoneOf(c);
+  return p;
+}
+
+/** Fichier préparé (tools/objets/bake.html) : sommets entiers (16 bits) dans la boîte de l'objet, triangles, une couleur par facette.
+ *  Aucun décodeur ni adresse data:/blob: à charger : marche sous la politique de sécurité du jeu publié. */
+export interface Baked { v: 1; size: [number, number, number]; pos: string; idx: string; big: boolean; col: string }
+const b64 = (s: string) => typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array((globalThis as unknown as { Buffer: { from(s: string, e: string): Uint8Array } }).Buffer.from(s, 'base64'));
+/** Reconstitue la géométrie (une couleur par facette, normales par facette : l'aplat de l'estampe). */
+export function fromBaked(d: Baked) {
+  const q = new Int16Array(b64(d.pos).buffer), ib = b64(d.idx), idx = d.big ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer), col = b64(d.col);
+  const n = idx.length, pos = new Float32Array(n * 3), c = new Float32Array(n * 3), [sx, sy, sz] = d.size;
+  for (let t = 0; t < n; t++) {
+    const v = idx[t]; pos[t * 3] = q[v * 3] / 32767 * sx / 2; pos[t * 3 + 1] = (q[v * 3 + 1] / 32767 + 1) * sy / 2; pos[t * 3 + 2] = q[v * 3 + 2] / 32767 * sz / 2;
+    const f = Math.floor(t / 3) * 3; c[t * 3] = col[f] / 255; c[t * 3 + 1] = col[f + 1] / 255; c[t * 3 + 2] = col[f + 2] / 255;
   }
-  const base = g.clone(); ['color', 'uv', 'normal'].forEach(a => base.hasAttribute(a) && base.deleteAttribute(a));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals();
+  return g;
+}
+
+function prepare(d: Baked, key: ObjetKey): Objet {
+  const g = fromBaked(d), size = new THREE.Vector3(...d.size);
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+  const base = g.clone(); ['color', 'normal'].forEach(a => base.deleteAttribute(a));
   const outline = mergeVertices(base, 1e-3); base.dispose(); outline.computeVertexNormals();
   const op = outline.attributes.position, on = outline.attributes.normal, w = LINE[key]; // contour : coque gonflée le long des normales
   for (let i = 0; i < op.count; i++) op.setXYZ(i, op.getX(i) + on.getX(i) * w, op.getY(i) + on.getY(i) * w, op.getZ(i) + on.getZ(i) * w);
   return { geo: g, mat, outline, size };
 }
 
-/** Charge les cinq objets une seule fois par peinture. */
-export function loadObjets(paint: Peinture): Promise<Lib> {
-  let p = cache.get(paint);
-  if (!p) {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    p = Promise.all(OBJETS.map(async k => {
-      const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
-      const gl = await loader.loadAsync(url); gl.scene.updateMatrixWorld(true);
-      let mesh: THREE.Mesh | null = null; gl.scene.traverse(o => { if (!mesh && (o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh; });
-      return [k, prepare(mesh!, paint, k)] as const;
-    })).then(e => Object.fromEntries(e) as Lib);
-    cache.set(paint, p);
-  }
-  return p;
+/** Charge les cinq objets une seule fois. */
+export function loadObjets(): Promise<Lib> {
+  if (!cache) cache = Promise.all(OBJETS.map(async k => {
+    const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
+    return [k, prepare(await (await fetch(url)).json() as Baked, k)] as const;
+  })).then(e => Object.fromEntries(e) as Lib);
+  return cache;
 }
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */

@@ -628,6 +628,17 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   await ctx.close();
 }
+{ // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
+  // (bug du 18/12/2026 : le décodeur meshopt et les textures blob: étaient bloqués)
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+  await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
+  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
+  if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
+  await ctx.close();
+}
 await browser.close();
 server.kill();
 for (const [k, hs] of Object.entries(panelH)) { console.log(k, 'hauteur du panneau de l\'arène :', [...hs].join(', ')); if (hs.size > 1) note(k, 'le panneau de l\'arène change de hauteur : ' + [...hs].join(', ')); }
