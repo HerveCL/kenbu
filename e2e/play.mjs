@@ -77,6 +77,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpTopBad, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
+    if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
+      if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')'); }
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if (vp.width >= 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw));
       if (vp.width < 1100 && (!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : téléphone, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
@@ -336,6 +338,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (pc.bar.h > 84 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
     if (!pc.chip) note(vp.name, 'PC : pion sélectionné absent du bandeau');
     if (!pc.ov) note(vp.name, 'PC : bouton « Vue d\'ensemble » visible sans zoom');
+    { // objets modélisés (Meshy, 18/12/2026) : chargés et posés sur le paysage PC
+      const ob = await page.waitForFunction(() => !['charge'].includes(window.kenbu3d.objets) && window.kenbu3d.objets, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
+      if (ob !== 'ok') note(vp.name, 'PC : objets 3D du plateau non posés (' + ob + ')'); }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
@@ -621,6 +626,17 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (noName) note('ancienne sauvegarde', noName + ' pions sans nom ou portrait après reprise');
     await page.screenshot({ path: 'shots/ancienne-sauvegarde.png' });
   }
+  await ctx.close();
+}
+{ // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
+  // (bug du 18/12/2026 : le décodeur meshopt et les textures blob: étaient bloqués)
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+  await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
+  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
+  if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
   await ctx.close();
 }
 await browser.close();

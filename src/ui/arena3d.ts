@@ -9,6 +9,8 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
+import { loadObjets, poser, peinture } from './objets3d';
+import type { Pose } from './objets3d';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
@@ -48,6 +50,8 @@ export class Arena3D {
   private cache = new Map<string, unknown>();
   private last: ArenaView3D | null = null;
   private extra: THREE.Group | null = null;
+  /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
+  objets: '' | 'charge' | 'ok' | 'erreur' = '';
   private floor: THREE.Object3D | null = null;
   private big = false;
   private ink: E.LightSet;
@@ -144,15 +148,27 @@ export class Arena3D {
     if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (this.extra) { // estampe (choix d'Hervé le 16/12/2026) : rochers taillés cernés d'encre, touffes de bambous à feuilles
-      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [];
-      v.obs.forEach(k => {
+      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = [];
+      v.obs.forEach((k, oi) => {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
+        if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
+          const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
+          if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
+          else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
+            : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06 - hash(x, y, 5) * 0.15, z: w.z, h: 0.5 + hash(x, y, 2) * 0.35, rot: hash(x, y) * 6.28, sx: 0.75 + hash(x, y, 7) * 0.5, sz: 0.7 + hash(x, y, 9) * 0.5 });
+          return;
+        }
         if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
         else { ink.push(E.rock(w.x - 0.05, ARENA_TOP - 0.04, w.z, 0.3, x * 31 + y, 0.95), E.rock(w.x + 0.26, ARENA_TOP - 0.02, w.z + 0.2, 0.14, x * 31 + y + 7, 0.9)); if (hash(x, y, 4) > 0.5) ink.push(E.rock(w.x - 0.25, ARENA_TOP - 0.02, w.z + 0.25, 0.09, x * 7 + y, 0.8)); }
       });
       if (ink.length) this.extra.add(E.inkOutline(mergeGeometries(ink, false)!, 0.014));
       const all = [...ink, ...cul];
       if (all.length) { const m = new THREE.Mesh(merge(all), E.inkMat()); m.castShadow = m.receiveShadow = true; this.extra.add(m); }
+      if (paint && poses.length) {
+        const ex0 = this.extra; this.objets = 'charge';
+        loadObjets().then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
+          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
+      }
     }
     this.fit();
   }
