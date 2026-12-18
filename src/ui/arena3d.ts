@@ -80,7 +80,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -106,7 +106,11 @@ export class Arena3D {
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.position.y = ARENA_TOP; this.proxy.updateMatrixWorld();
 
-    canvas.addEventListener('click', e => { const p = this.pick(e.clientX, e.clientY); if (p.id !== null || p.cell) this.onPick(p); });
+    this.bindView();
+    canvas.addEventListener('click', e => {
+      if (this.dragged) { this.dragged = false; return; } // fin d'un glisser : pas un toucher
+      const p = this.pick(e.clientX, e.clientY); if (p.id !== null || p.cell) this.onPick(p);
+    });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -207,8 +211,55 @@ export class Arena3D {
       target.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), ((b.y0 + b.y1) / 2 - (safe.y0 + safe.y1) / 2) * hh)
         .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), ((b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2) * hh * cam.aspect);
     }
-    place(d);
+    this.cam0 = { target: target.clone(), dir: dir.clone(), d };
+    if (!this.big) { this.zoom = 1; this.pan.set(0, 0, 0); }
+    this.clampPan(); this.applyView();
+  }
+
+  // ---------- zoom (molette) et déplacement (glisser) sur grand écran, comme le plateau (demande d'Hervé le 18/12/2026) ----------
+  private cam0 = { target: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), d: 30 };
+  private zoom = 1;
+  private pan = new THREE.Vector3();
+  private applyView() {
+    const cam = this.camera, v = this.cam0, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
+    cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    this.opts.onView?.(this.zoom > 1.01);
     this.request();
+  }
+  private ground(clientX: number, clientY: number) {
+    const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const p = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -ARENA_TOP), p) ? p : null;
+  }
+  /** Le centre de la vue reste au-dessus de l'arène : on ne peut pas la perdre de vue en glissant. */
+  private clampPan() {
+    const { ex, ez } = sqSize(this.g), k = 1 - 1 / this.zoom, hx = (ex / 2) * k + 0.3 * k, hz = (ez / 2) * k + 0.3 * k;
+    this.pan.x = Math.max(-hx, Math.min(hx, this.pan.x)); this.pan.z = Math.max(-hz, Math.min(hz, this.pan.z)); this.pan.y = 0;
+  }
+  /** Zoom vers un point de l'écran (1 = vue d'ensemble, jusqu'à 2,4). */
+  zoomAt(clientX: number, clientY: number, factor: number) {
+    if (!this.big) return;
+    const z1 = Math.max(1, Math.min(2.4, this.zoom * factor)), p = this.ground(clientX, clientY);
+    if (p && z1 > this.zoom) this.pan.add(p.sub(this.cam0.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
+    this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
+  }
+  /** Retour à la vue d'ensemble de toute l'arène. */
+  overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
+  zoomed() { return this.zoom > 1.01; }
+  private drag: { x: number; y: number; p: THREE.Vector3; moved: boolean } | null = null;
+  private dragged = false;
+  private bindView() {
+    const c = this.canvas;
+    c.addEventListener('wheel', e => { if (!this.big) return; e.preventDefault(); this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    c.addEventListener('pointerdown', e => { if (!this.big || this.zoom <= 1.01) return; const p = this.ground(e.clientX, e.clientY); if (p) this.drag = { x: e.clientX, y: e.clientY, p, moved: false }; });
+    c.addEventListener('pointermove', e => {
+      const d = this.drag; if (!d || !(e.buttons & 1)) { this.drag = null; return; }
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
+      d.moved = true; const p = this.ground(e.clientX, e.clientY); if (!p) return;
+      this.pan.sub(p.sub(d.p)); this.clampPan(); this.applyView();
+      const q = this.ground(e.clientX, e.clientY); if (q) d.p = q;
+    });
+    c.addEventListener('pointerup', () => { this.dragged = !!this.drag?.moved; this.drag = null; });
   }
 
   private applyBig() {
@@ -340,7 +391,7 @@ export class Arena3D {
   // ---------- mise à jour ----------
   update(v: ArenaView3D) {
     this.last = v;
-    if (v.key !== this.key) { this.key = v.key; this.build(v); }
+    if (v.key !== this.key) { this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.build(v); } // nouveau combat : vue d'ensemble
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = performance.now();
     // un peu de vie (Hervé, 18/12/2026) : qui vient de frapper prend son élan, l'ennemi touché recule, celui qui tombe finit sa chute

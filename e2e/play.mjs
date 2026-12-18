@@ -445,6 +445,33 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (vp.v3d && await page.isVisible('#board3d')) note(vp.name, 'relief 3D visible pendant l\'arène');
       if (!vp.v3d && await page.isVisible('#arena3d')) note(vp.name, 'arène en relief visible en mode plan 2D');
       if (vp.v3d && !st.done && (arena3dChecks[vp.name] || 0) < 6) { arena3dChecks[vp.name] = (arena3dChecks[vp.name] || 0) + 1; await checkArena3d('arène'); }
+      if (vp.v3d && vp.width >= 1100 && st.mine && !shot.azoom) { shot.azoom = 1; // zoom dans l'arène sur PC, comme sur le plateau (demande d'Hervé le 18/12/2026)
+        await page.evaluate(() => document.activeElement && document.activeElement.blur());
+        if (await page.evaluate(() => !document.getElementById('overview').hidden)) note(vp.name, 'arène : bouton « Vue d\'ensemble » visible sans zoom');
+        const mid = await page.evaluate(() => { const r = document.getElementById('arena3d').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; });
+        const c0 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
+        await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(250);
+        const z = await page.evaluate(() => { const ov = document.getElementById('overview'), r = ov.getBoundingClientRect(), af = document.getElementById('afrise').getBoundingClientRect();
+          return { z: window.kenbuArena3d.zoomed(), ov: !ov.hidden, overFrise: !ov.hidden && r.top < af.bottom && r.bottom > af.top && r.left < af.right && r.right > af.left, c1: window.kenbuArena3d.cellScreen(0, 0) }; });
+        if (!z.z || !z.ov) note(vp.name, 'arène : le zoom à la molette ne marche pas, ou pas de bouton « Vue d\'ensemble » ' + JSON.stringify(z));
+        if (z.overFrise) note(vp.name, 'arène : bouton « Vue d\'ensemble » posé sur la frise');
+        if (Math.hypot(z.c1.x - c0.x, z.c1.y - c0.y) < 20) note(vp.name, 'arène : le zoom ne rapproche pas la vue');
+        await page.screenshot({ path: `shots/${vp.name}-7z-arena-zoom.png` });
+        // glisser déplace la vue sans jouer de coup
+        const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp])) + window.kenbuDebug.arena.A.active);
+        const c2 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
+        await page.mouse.move(mid.x, mid.y); await page.mouse.down(); await page.mouse.move(mid.x + 60, mid.y + 10, { steps: 6 }); await page.mouse.move(mid.x + 120, mid.y + 20, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200);
+        const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp])) + window.kenbuDebug.arena.A.active), c3 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
+        if (after !== before) note(vp.name, 'arène : glisser pour déplacer la vue a joué un coup');
+        if (Math.hypot(c3.x - c2.x, c3.y - c2.y) < 30) note(vp.name, 'arène : glisser ne déplace pas la vue zoomée');
+        await page.keyboard.press('Space'); await page.waitForTimeout(150);
+        if (await page.evaluate(() => window.kenbuArena3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'arène : Espace ne remet pas la vue d\'ensemble');
+        for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(150);
+        await page.click('#overview'); await page.waitForTimeout(150);
+        if (await page.evaluate(() => window.kenbuArena3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'arène : le bouton « Vue d\'ensemble » ne remet pas la vue');
+        const c4 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
+        if (Math.hypot(c4.x - c0.x, c4.y - c0.y) > 2) note(vp.name, 'arène : la vue d\'ensemble ne revient pas au cadrage de départ ' + JSON.stringify({ c0, c4 }));
+      }
       if (st.done) { // journal commun (Hervé, 15/12/2026) : plus de carte « Déroulé » ; la dernière action du combat dans le bandeau, le combat regroupé dans le journal
         const pcw = vp.width >= 1100, lg = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, el = document.querySelector('#jPill .last') || document.querySelector('#logTop .last'), p = document.getElementById('jPill')?.getBoundingClientRect(), bar = document.getElementById('actionbar').getBoundingClientRect();
           return { shown: el && el.textContent, last: A.log[A.log.length - 1] || 'Le combat commence.', n: A.log.length, deroule: /Déroulé/.test(document.getElementById('panel').textContent), pill: p && { top: p.top, bottom: p.bottom }, barTop: bar.top, ih: innerHeight }; });
