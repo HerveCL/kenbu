@@ -10,16 +10,25 @@ import { WEAPON_KEYS } from '../src/engine/board';
 const files = readdirSync('src/assets/figurines').filter(f => f.endsWith('.json'));
 const load = (k: string) => prepareFig(JSON.parse(readFileSync('src/assets/figurines/' + k + '.json', 'utf8')) as BakedFig);
 
-test('figurines : fichiers légers (moins de 400 Ko), nommés <rang>-<clan>, 1 de haut, mains de chaque côté à hauteur des hanches', () => {
+test('figurines : fichiers légers (moins de 800 Ko + texture de 350 Ko), nommés <rang>-<clan>, 1 de haut, mains de chaque côté à hauteur des hanches', () => {
   assert.ok(files.includes('soldat-mitsuboshi.json'));
   assert.ok(!readdirSync('src/assets/figurines').some(f => f.endsWith('.glb')), 'aucun .glb : refusé à la mise en ligne');
   for (const f of files) {
     const k = f.replace('.json', ''), [type, clan] = k.split('-');
     assert.ok(FIG_TYPES.includes(type as never) && CLAN_FIG.includes(clan as never), k + ' : nom attendu <rang>-<clan>');
-    assert.ok(statSync('src/assets/figurines/' + f).size < 400_000, k + ' trop lourd');
+    // budget relevé le 18/12/2026 (Hervé : figurines trop floues) : ~32 000 facettes et vraie texture
+    assert.ok(statSync('src/assets/figurines/' + f).size < 800_000, k + ' trop lourd');
     const d = JSON.parse(readFileSync('src/assets/figurines/' + f, 'utf8')) as BakedFig;
+    assert.ok(d.uv && d.tex, k + ' : figurine texturée attendue');
+    assert.ok(statSync('src/assets/figurines/' + k + '.webp').size < 350_000, k + ' : texture trop lourde');
     assert.ok(d.hands, k + ' : mains non trouvées');
     const fig = load(k); fig.geo.computeBoundingBox(); const bb = fig.geo.boundingBox!;
+    assert.ok(fig.geo.index!.count / 3 > 25_000, k + ' : pas assez de détail (' + fig.geo.index!.count / 3 + ' facettes)');
+    const uv = fig.geo.attributes.uv; let lo = 1, hi = 0; for (let i = 0; i < uv.count; i++) { lo = Math.min(lo, uv.getX(i), uv.getY(i)); hi = Math.max(hi, uv.getX(i), uv.getY(i)); }
+    assert.ok(lo >= 0 && hi <= 1 && hi - lo > 0.5, k + ' : coordonnées de texture');
+    // contour à l'encre : mêmes facettes que la figurine, sans valeur invalide (bug du 18/12/2026 : index oublié, normales NaN)
+    assert.strictEqual(fig.outline.index!.count, fig.geo.index!.count, k + ' : contour');
+    for (const a of [fig.outline.attributes.position.array, fig.outline.attributes.normal.array, fig.geo.attributes.normal.array]) assert.ok(a.every(Number.isFinite), k + ' : valeur invalide');
     assert.ok(Math.abs(bb.max.y - 1) < 0.02 && Math.abs(bb.min.y) < 0.02, k + ' : 1 de haut, pieds à y = 0');
     // face à +z : la main droite est du côté -x
     assert.ok(fig.hands.r.x < -0.1 && fig.hands.l.x > 0.1, k + ' : mains ' + JSON.stringify(fig.hands));
