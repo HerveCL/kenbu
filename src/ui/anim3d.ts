@@ -27,6 +27,9 @@ export const GRIP = {
   l: { axis: new THREE.Vector3(-0.045, 0.014, -0.047).normalize(), at: new THREE.Vector3(0, 0.085, 0.02) },
 };
 
+/** Arc pendant le tir : debout, penché vers l'avant de la figurine (+z). */
+export const BOW_UP = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0.2).normalize());
+
 export function animOn() {
   if (typeof location === 'undefined') return true;
   return new URLSearchParams(location.search).get('anim') !== 'non';
@@ -109,14 +112,28 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   [mesh, ol].forEach(m => { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; });
   mesh.castShadow = true; ol.raycast = () => {};
   body.add(ol, mesh);
+  let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu (figurine de 1 de haut)
     const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
     if (hand) {
       w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at);
       w.scale.setScalar(af.H * (opts.type === 'cavalier' ? RIDER_SCALE : 1)); hand.add(w);
+      if (side === 'l') bow = { w, hand, grip: w.quaternion.clone() };
     }
   }
   const mixer = new THREE.AnimationMixer(body);
+  /** Pendant le tir, l'arc se redresse (debout, un peu penché vers l'avant) quelle que soit l'orientation du poing :
+   *  chez les ashigaru, le poing tendu tenait l'arc à plat. Suit le poids du geste de tir (fondu d'entrée et de sortie). */
+  const bowUpright = () => {
+    if (!bow) return;
+    const sa = af.clips.shoot ? mixer.existingAction(af.clips.shoot) : null, k = sa && sa.isRunning() ? sa.getEffectiveWeight() : 0;
+    if (k <= 0) { bow.w.quaternion.copy(bow.grip); return; }
+    body.updateMatrixWorld(true);
+    const qb = body.getWorldQuaternion(new THREE.Quaternion()), qh = bow.hand.getWorldQuaternion(new THREE.Quaternion());
+    const rel = qb.invert().multiply(qh); // main dans le repère du corps
+    const up = rel.invert().multiply(BOW_UP); // arc debout, exprimé dans le repère de la main
+    bow.w.quaternion.copy(bow.grip).slerp(up, Math.min(1, k));
+  };
   const act = (r: AnimRole) => { const c = af.clips[r]; return c ? mixer.clipAction(c) : null; };
   const ctl: AnimCtl = {
     mixer, role: 'idle', once: null, started: 0, last: 0,
@@ -138,7 +155,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     },
     update(now) {
       const dt = ctl.last ? Math.min(0.1, (now - ctl.last) / 1000) : 0; ctl.last = now;
-      mixer.update(dt);
+      mixer.update(dt); bowUpright();
       if (ctl.once && ctl.once !== 'death') {
         const a = act(ctl.once)!;
         if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }

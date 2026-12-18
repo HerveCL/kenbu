@@ -363,9 +363,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
         if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
-        // daimyō animés (Meshy, Hervé le 18/12/2026) : chaque daimyō est une figurine animée, à l'attente
-        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi').map(u => F.find(x => x.id === u.id)?.anim || null); });
-        if (!an.length || an.some(a => a !== 'idle')) note(vp.name, 'PC : daimyō pas animés (attente attendue) ' + JSON.stringify(an)); } }
+        // daimyō et ashigaru animés (Meshy, Hervé le 18/12/2026) : chacun est une figurine animée, à l'attente
+        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
+        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
