@@ -121,16 +121,22 @@ export function natureBoard(v: NatureBoardIn) {
     const fb: G[] = [], put = (z: number, g: G) => (z > c.z + 0.1 ? fb : hero).push(g);
     if (c.t === 'colline') {
       const side = r(ci, 97) > 0.5 ? 1 : -1; // objets modélisés : amas de rochers d'un côté du fond, pin de l'autre
-      if (M) [[0.3, 0.55], [-0.3, 0.4]].forEach(([da, h], i) => { // deux amas de rochers modélisés au fond, de part et d'autre du pin
-        const a = Math.PI * (0.5 + side * (da + (r(ci, 96 + i) - 0.5) * 0.1)), x = c.x + Math.cos(a) * 0.64 * SX, z = c.z - Math.sin(a) * 0.68;
-        poses.push({ k: 'rochers', x, y: hf(x, z) - 0.05, z, h: h + r(ci, 95 - i) * 0.12, rot: r(ci, 94 + i * 7) * 6.28 }); });
-      else for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
+      const hasPine = !M || r(ci, 91) > 0.3;
+      if (M) { // amas de rochers modélisés au fond, chacun étiré, tourné et plus ou moins enfoncé : formes variées (remarque d'Hervé le 18/12/2026)
+        const das = hasPine ? [0.3, -0.3] : [0.28, 0, -0.3];
+        das.forEach((da, i) => {
+          const a = Math.PI * (0.5 + side * (da + (r(ci, 96 + i) - 0.5) * 0.12)), x = c.x + Math.cos(a) * (0.62 + r(ci, 60 + i) * 0.1) * SX, z = c.z - Math.sin(a) * 0.68;
+          const h = 0.38 + r(ci, 95 - i) * 0.4, sink = r(ci, 70 + i) * 0.35 * h;
+          poses.push({ k: 'rochers', x, y: hf(x, z) - 0.05 - sink, z, h, rot: r(ci, 94 + i * 7) * 6.28, sx: 0.6 + r(ci, 80 + i) * 0.9, sz: 0.6 + r(ci, 85 + i) * 0.7 }); });
+      }
+      for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
+        if (M && (i === 0 || i === 3 || r(ci, i + 50) < 0.4)) continue; // avec les objets modélisés : un ou deux rochers taillés seulement, pour varier
         const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.7 + r(ci, i + 9) * 0.2, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.06, z, 0.26 + r(ci, i + 11) * 0.08, ci * 10 + i, 1.5 + r(ci, i + 3) * 0.8)); }
       for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.45, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
-      if (M) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.12), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74;
-        poses.push({ k: 'pin', x, y: hf(x, z) - 0.06, z, h: 1.25 + r(ci, 93) * 0.25, rot: (r(ci, 92) - 0.5) * 1.2 + (side > 0 ? Math.PI : 0) }); }
+      if (M) { if (hasPine) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.3), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74, k = 0.8 + r(ci, 89) * 0.45;
+        poses.push({ k: 'pin', x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: 1.0 + r(ci, 93) * 0.6, rot: r(ci, 92) * 6.28, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
       else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
       if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)

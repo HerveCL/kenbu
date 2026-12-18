@@ -155,7 +155,7 @@ export class Arena3D {
           const lant = proposer() && v.terrain === 'plaine' && oi % 2 === 0;
           if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
-            : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06, z: w.z, h: 0.62 + hash(x, y, 2) * 0.1, rot: hash(x, y) * 6.28 });
+            : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06 - hash(x, y, 5) * 0.15, z: w.z, h: 0.5 + hash(x, y, 2) * 0.35, rot: hash(x, y) * 6.28, sx: 0.75 + hash(x, y, 7) * 0.5, sz: 0.7 + hash(x, y, 9) * 0.5 });
           return;
         }
         if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
