@@ -58,6 +58,7 @@ async function bakeFig(name: string): Promise<BakedFig> {
   if (arme) g.rotateZ(ARME_FLIP.includes(name) ? -Math.PI / 2 : Math.PI / 2);
   g.computeBoundingBox(); const b0 = g.boundingBox!, s0 = new THREE.Vector3(); b0.getSize(s0);
   g.translate(-(b0.min.x + b0.max.x) / 2, -b0.min.y, -(b0.min.z + b0.max.z) / 2); g.scale(1 / s0.y, 1 / s0.y, 1 / s0.y);
+  const gi = g; // figurine : géométrie indexée d'origine (sommets partagés, coordonnées de texture), gardée telle quelle
   g = g.index ? g.toNonIndexed() : g;
   const img = pixels((mesh.material as THREE.MeshStandardMaterial).map), uv = g.attributes.uv, P = g.attributes.position, n = P.count;
   const faces: THREE.Color[] = [], sc = new THREE.Color();
@@ -94,8 +95,31 @@ async function bakeFig(name: string): Promise<BakedFig> {
   for (let i = 0; i < mp.count; i++) { q[i * 3] = Math.round(mp.getX(i) / (size[0] / 2) * 32767); q[i * 3 + 1] = Math.round((mp.getY(i) / size[1] * 2 - 1) * 32767); q[i * 3 + 2] = Math.round(mp.getZ(i) / (size[2] / 2) * 32767); }
   const big = mp.count > 65535, ia = big ? new Uint32Array(m.index!.array) : new Uint16Array(m.index!.array);
   // la main droite de la figurine est du côté -x (elle regarde vers +z)
+  if (!arme) return { ...textured(gi, img!), hands: { r: hand(-1), l: hand(1) } };
   return { v: 1, size, pos: b64(new Uint8Array(q.buffer)), idx: b64(new Uint8Array(ia.buffer)), big, col: b64(col), ...(arme ? {} : { hands: { r: hand(-1), l: hand(1) } }) };
 }
+/** Figurine texturée (Hervé le 18/12/2026 : les aplats étaient trop flous, les couleurs des armures presque invisibles) :
+ *  sommets entiers, coordonnées de texture sur 16 bits, et la vraie texture Meshy (1024 px), ravivée : couleurs plus saturées, sombres éclaircis. */
+function textured(g: THREE.BufferGeometry, img: ImageData): BakedFig {
+  g.computeBoundingBox(); const b = g.boundingBox!;
+  const size: [number, number, number] = [Math.max(Math.abs(b.min.x), b.max.x) * 2, b.max.y, Math.max(Math.abs(b.min.z), b.max.z) * 2];
+  const P = g.attributes.position, U = g.attributes.uv, q = new Int16Array(P.count * 3), uq = new Uint16Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    q[i * 3] = Math.round(P.getX(i) / (size[0] / 2) * 32767); q[i * 3 + 1] = Math.round((P.getY(i) / size[1] * 2 - 1) * 32767); q[i * 3 + 2] = Math.round(P.getZ(i) / (size[2] / 2) * 32767);
+    uq[i * 2] = Math.round(Math.min(1, Math.max(0, U.getX(i))) * 65535); uq[i * 2 + 1] = Math.round(Math.min(1, Math.max(0, U.getY(i))) * 65535);
+  }
+  const big = P.count > 65535, ia = big ? new Uint32Array(g.index!.array) : new Uint16Array(g.index!.array);
+  // texture ravivée : saturation ×SAT autour de la clarté, sombres relevés (gamma)
+  const d = img.data;
+  for (let k = 0; k < d.length; k += 4) {
+    const r = d[k] / 255, gg = d[k + 1] / 255, bl = d[k + 2] / 255, y = 0.3 * r + 0.59 * gg + 0.11 * bl;
+    const f = (c: number) => Math.round(Math.pow(Math.min(1, Math.max(0, y + (c - y) * TEX_SAT)), TEX_GAMMA) * 255);
+    d[k] = f(r); d[k + 1] = f(gg); d[k + 2] = f(bl);
+  }
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d')!.putImageData(img, 0, 0);
+  return { v: 1, size, pos: b64(new Uint8Array(q.buffer)), idx: b64(new Uint8Array(ia.buffer)), big, col: '', uv: b64(new Uint8Array(uq.buffer)), tex: c.toDataURL('image/webp', 0.9) };
+}
+const TEX_SAT = 1.35, TEX_GAMMA = 0.85;
 /** Armes dont le pommeau est du côté +x chez Meshy (retournées pour l'avoir en bas). */
 const ARME_FLIP: string[] = ['arme-wakizashi', 'arme-katana', 'arme-nodachi', 'arme-kanabo'];
 const FIGS = (new URLSearchParams(location.search).get('figs') || '').split(',').filter(Boolean);

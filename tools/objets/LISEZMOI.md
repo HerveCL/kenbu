@@ -12,10 +12,12 @@ Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions
 ## Figurines (pions du PC)
 
 Originaux d'Hervé : dossier du projet `kenbu/figurines-3d/<rang>-<clan>/` (ex. `ashigaru-mitsuboshi`, version `_texture`).
-1. Même allègement, avec `--simplify-ratio 0.008` (≈ 9 000 facettes, 300 Ko), puis `strip-extras.py` ; enregistrer sous `src/<rang>-<clan>.glb`
-   avec les clés du jeu : `roi`, `cavalier`, `soldat` et `hishi`, `mitsuboshi` (ex. `src/soldat-mitsuboshi.glb`).
-2. `node tools/objets/bake.mjs soldat-mitsuboshi` (plusieurs noms possibles) écrit `src/assets/figurines/soldat-mitsuboshi.json` :
-   couleurs de la texture réduites à 12 aplats, position des deux mains (pour l'arme, fabriquée par le code : `src/ui/figurines3d.ts`).
+1. Même allègement, mais plus fin (Hervé, 18/12/2026 : figurines trop floues) : `--texture-size 1024 --simplify-error 0.004` et un
+   `--simplify-ratio` choisi pour garder ≈ 32 000 facettes (32000 / facettes de l'original, ex. 0.0273 pour 1,17 million), puis `strip-extras.py` ;
+   enregistrer sous `src/<rang>-<clan>.glb` avec les clés du jeu : `roi`, `cavalier`, `soldat` et `hishi`, `mitsuboshi` (ex. `src/soldat-mitsuboshi.glb`).
+2. `node tools/objets/bake.mjs soldat-mitsuboshi` (plusieurs noms possibles) écrit `src/assets/figurines/soldat-mitsuboshi.json`
+   (sommets, coordonnées de texture, position des deux mains) et `soldat-mitsuboshi.webp` : la vraie texture Meshy, ravivée
+   (couleurs plus saturées, sombres éclaircis : `TEX_SAT`, `TEX_GAMMA` dans `bake.ts`), pour que les couleurs des armures se voient.
 
 ## Armes (en main des figurines)
 

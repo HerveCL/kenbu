@@ -1,8 +1,9 @@
 /* Kenbu – figurines modélisées (Meshy, 1ʳᵉ déposée par Hervé le 18/12/2026 : ashigaru Mitsuboshi) à la place des pions en bois, sur PC.
-   Chaque figurine se tient sur un socle de bois laqué : dessus à la couleur du clan, lignes de rang laquées sur le pourtour
-   (3 daimyō, 2 kiba-musha, 1 ashigaru), comme les pions. L'arme, fabriquée ici par le code (même ombrage et même contour que le décor),
+   Sans socle depuis le 18/12/2026 (choix d'Hervé) : la figurine pose les pieds sur un anneau peint au sol, à la couleur du clan,
+   avec les lignes de rang en dedans (3 daimyō, 2 kiba-musha, 1 ashigaru) ; ?socle=oui remet l'ancien socle laqué. L'arme, fabriquée ici par le code (même ombrage et même contour que le décor),
    est dans la main : à droite pour les sabres et le kanabō, à gauche pour l'arc. Une arme cachée (ennemi jamais combattu) n'est pas montrée.
-   Fichiers préparés une fois pour toutes par tools/objets (bake) : sommets entiers, une couleur par facette, position des mains.
+   Fichiers préparés une fois pour toutes par tools/objets (bake) : ~32 000 facettes, vraie texture Meshy ravivée (<nom>.webp), position des mains
+   (Hervé, 18/12/2026 : les 12 aplats de couleur étaient flous et les armures presque invisibles) ; ombrage 3 tons plus doux que le décor.
    Une figurine absente (pas encore modélisée) laisse le pion en bois ; le clan sans figurine prend celle de l'autre clan.
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
 import * as THREE from 'three';
@@ -11,7 +12,11 @@ import { INK, toonRamp } from './estampe3d';
 import { fromBaked, type Baked } from './objets3d';
 
 /** Figurine préparée : en plus du format des objets, la position des deux mains (figurine de 1 de haut, face à +z). */
-export interface BakedFig extends Baked { hands?: { r: [number, number, number]; l: [number, number, number] } }
+export interface BakedFig extends Baked {
+  hands?: { r: [number, number, number]; l: [number, number, number] };
+  /** figurine texturée (18/12/2026) : coordonnées de texture (16 bits, base64) ; la texture est <nom>.webp à côté du .json */
+  uv?: string; tex?: boolean;
+}
 export const CLAN_FIG = ['hishi', 'mitsuboshi'] as const;
 export const FIG_TYPES: UnitType[] = ['roi', 'cavalier', 'soldat'];
 /** Clé d'une figurine : `<rang>-<clan>`, comme les fichiers de src/assets/figurines/. */
@@ -23,14 +28,40 @@ export function figurinesOn() {
   return new URLSearchParams(location.search).get('figurines') !== 'non';
 }
 
-export interface Fig { geo: THREE.BufferGeometry; outline: THREE.BufferGeometry; size: THREE.Vector3; hands: { r: THREE.Vector3; l: THREE.Vector3 } }
+export interface Fig { geo: THREE.BufferGeometry; outline: THREE.BufferGeometry; size: THREE.Vector3; hands: { r: THREE.Vector3; l: THREE.Vector3 }; mat?: THREE.Material }
 export type FigLib = Record<string, Fig>;
 const URLS = import.meta.glob('../assets/figurines/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const TEX_URLS = import.meta.glob('../assets/figurines/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const unb64 = (s: string) => typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array((globalThis as unknown as { Buffer: { from(s: string, e: string): Uint8Array } }).Buffer.from(s, 'base64'));
+/** Figurine texturée : sommets partagés, normales lissées (plus de facettes visibles), coordonnées de texture. */
+export function fromBakedTex(d: BakedFig) {
+  const q = new Int16Array(unb64(d.pos).slice().buffer), ib = unb64(d.idx).slice(), uq = new Uint16Array(unb64(d.uv!).slice().buffer), [sx, sy, sz] = d.size;
+  const n = q.length / 3, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  for (let v = 0; v < n; v++) {
+    pos[v * 3] = q[v * 3] / 32767 * sx / 2; pos[v * 3 + 1] = (q[v * 3 + 1] / 32767 + 1) * sy / 2; pos[v * 3 + 2] = q[v * 3 + 2] / 32767 * sz / 2;
+    uv[v * 2] = uq[v * 2] / 65535; uv[v * 2 + 1] = uq[v * 2 + 1] / 65535;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(d.big ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer), 1)); g.computeVertexNormals();
+  return g;
+}
+/** Ombrage des figurines : 3 tons comme le décor, mais plus doux (le ton sombre du décor noircissait les armures). */
+let figRampTex: THREE.DataTexture | null = null;
+export const FIG_RAMP = [165, 215, 245, 255];
+function figRamp() {
+  if (figRampTex) return figRampTex;
+  const d = new Uint8Array(FIG_RAMP.flatMap(v => [v, v, v, 255]));
+  figRampTex = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); figRampTex.minFilter = figRampTex.magFilter = THREE.NearestFilter; figRampTex.needsUpdate = true; return figRampTex;
+}
+/** Matière d'une figurine texturée (sans texture, en test : gris neutre). */
+export function figMaterial(map: THREE.Texture | null) {
+  return new THREE.MeshToonMaterial({ map, color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
+}
 let cache: Promise<FigLib> | null = null;
 
 /** Coque gonflée le long des normales (contour à l'encre, comme les objets du décor). */
 function hull(g: THREE.BufferGeometry, w: number) {
-  const base = new THREE.BufferGeometry(); base.setAttribute('position', g.attributes.position.clone());
+  const base = new THREE.BufferGeometry(); base.setAttribute('position', (g.index ? g.toNonIndexed() : g).attributes.position.clone()); // figurine texturée : indexée
   const o = mergeByPos(base); o.computeVertexNormals();
   const p = o.attributes.position, n = o.attributes.normal;
   for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * w, p.getY(i) + n.getY(i) * w, p.getZ(i) + n.getZ(i) * w);
@@ -47,10 +78,10 @@ function mergeByPos(g: THREE.BufferGeometry) {
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o;
 }
 
-export function prepareFig(d: BakedFig): Fig {
-  const geo = fromBaked(d), h = d.hands;
+export function prepareFig(d: BakedFig, map: THREE.Texture | null = null): Fig {
+  const geo = d.uv ? fromBakedTex(d) : fromBaked(d), h = d.hands;
   return {
-    geo, outline: hull(geo, 0.006), size: new THREE.Vector3(...d.size),
+    geo, ...(d.uv ? { mat: figMaterial(map) } : {}), outline: hull(geo, 0.006), size: new THREE.Vector3(...d.size),
     hands: { r: new THREE.Vector3(...(h?.r || [-0.2, 0.45, 0])), l: new THREE.Vector3(...(h?.l || [0.2, 0.45, 0])) },
   };
 }
@@ -76,8 +107,11 @@ export function loadFigurines(): Promise<FigLib> {
       return null;
     }),
     ...Object.entries(URLS).map(async ([f, url]) => {
-      const k = f.split('/').pop()!.replace('.json', '');
-      return [k, prepareFig(await (await fetch(url)).json() as BakedFig)] as const;
+      const k = f.split('/').pop()!.replace('.json', ''), d = await (await fetch(url)).json() as BakedFig;
+      const tu = d.tex ? TEX_URLS[f.replace('.json', '.webp')] : null;
+      const map = tu ? await new THREE.TextureLoader().loadAsync(tu) : null;
+      if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
+      return [k, prepareFig(d, map)] as const;
     }),
   ]).then(e => Object.fromEntries(e.filter(x => x) as [string, Fig][]));
   return cache;
@@ -228,7 +262,7 @@ export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; wea
     const ring = groundRing(r, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
     ring.scale.z = Math.max(1, fig.size.z * FIG_H / 2 / r * 0.85); g.add(ring);
     const body = new THREE.Group(); body.name = 'corps';
-    const m = new THREE.Mesh(fig.geo, toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
+    const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
     body.add(o, m);
     if (opts.weapon) body.add(weaponInHand(fig, opts.weapon));
     body.scale.setScalar(FIG_H); g.add(body);
@@ -249,7 +283,7 @@ export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; wea
     band.name = 'rang'; base.add(band);
   }
   const body = new THREE.Group(); body.name = 'corps';
-  const m = new THREE.Mesh(fig.geo, toon), o = new THREE.Mesh(fig.outline, line);
+  const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line);
   m.castShadow = true; o.raycast = () => {};
   body.add(o, m);
   if (opts.weapon) body.add(weaponInHand(fig, opts.weapon));
