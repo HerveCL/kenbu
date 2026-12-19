@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
-import { ROCHES, rocheTaille, type Pose } from './objets3d';
+import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, type Pose } from './objets3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -137,7 +137,9 @@ export function natureBoard(v: NatureBoardIn) {
       for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.45, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
       if (M) { if (hasPine) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.3), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74, k = 0.8 + r(ci, 89) * 0.45;
-        poses.push({ k: 'pin', x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: 1.0 + r(ci, 93) * 0.6, rot: r(ci, 92) * 6.28, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
+        // trois pins mêlés (Hervé, 19/12/2026), face large vers la caméra (un pin plat vu par la tranche se remarque) : retourné ou non, à PIN_ROT près
+        const pk = PINS[Math.floor(r(ci, 86) * PINS.length) % PINS.length], rot = (r(ci, 92) < 0.5 ? 0 : Math.PI) + (r(ci, 84) - 0.5) * 2 * PIN_ROT;
+        poses.push({ k: pk, x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: (1.0 + r(ci, 93) * 0.6) * PIN_H[pk], rot, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
       else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
       if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)

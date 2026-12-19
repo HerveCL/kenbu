@@ -8,10 +8,19 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
-export type ObjetKey = 'pin' | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue;
+export type ObjetKey = PinKey | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue;
 /** Rochers sans mousse déposés par Hervé le 18/12/2026 au soir : rocher dressé, dalle plate, petite falaise en gradins. */
 export type RocheNue = 'dresse' | 'dalle' | 'falaise';
 export const ROCHES_NUES: RocheNue[] = ['dresse', 'dalle', 'falaise'];
+/** Pins noueux sur rocher : le premier (16/12) et deux autres déposés par Hervé le 19/12/2026 (Japanese Black Pine, Pine Bonsai Volumetric).
+ *  Tous assez plats (Meshy part d'une image de profil) : posés face large vers la caméra (PIN_ROT), jamais par la tranche (demande d'Hervé). */
+export type PinKey = 'pin' | 'pin2' | 'pin3';
+export const PINS: PinKey[] = ['pin', 'pin2', 'pin3'];
+export const isPin = (k: ObjetKey) => (PINS as ObjetKey[]).includes(k);
+/** Écart maximal (radians) entre la face large d'un pin et la caméra : au-delà, on verrait qu'il est plat. */
+export const PIN_ROT = 0.35;
+/** Hauteur relative de chaque pin, pour une largeur voisine (le pin parasol est 1,5 fois plus large que le premier). */
+export const PIN_H: Record<PinKey, number> = { pin: 1, pin2: 0.72, pin3: 0.9 };
 /** Toutes les sortes de rochers modélisés (amas moussu compris), mélangées sur les collines et dans l'arène. */
 export const ROCHES: ObjetKey[] = ['rochers', ...ROCHES_NUES];
 export const isRoche = (k: ObjetKey) => ROCHES.includes(k);
@@ -25,7 +34,7 @@ export function rocheTaille(k: ObjetKey, a: number, b: number, c: number, scale 
   return { h, sx: 0.85 + b * 0.35, sz: 0.85 + c * 0.35 };
 }
 export type Peinture = 'estampe';
-export const OBJETS: ObjetKey[] = ['pin', 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES];
+export const OBJETS: ObjetKey[] = [...PINS, 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -64,7 +73,7 @@ export function toFloat(src: THREE.BufferGeometry) {
 }
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
-const LINE: Record<ObjetKey, number> = { pin: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012 };
+const LINE: Record<ObjetKey, number> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
 const isMoss = (p: THREE.Color) => MOSS.some(m => m.equals(p));
@@ -79,7 +88,7 @@ export function stoneTone(ny: number, y: number, i: number) {
 }
 /** La mousse devient de la pierre, sauf un peu sur le dessus des rochers ; les aiguilles du pin (en haut) restent vertes. */
 export function moussu(k: ObjetKey, y: number, ny: number, i: number) {
-  if (k === 'pin') return y < 0.32;
+  if (isPin(k)) return y < 0.32;
   if (k === 'rochers' || k === 'lanterne') return !(ny > 0.8 && ((i * 2654435761) >>> 0) % 100 < 35);
   return false;
 }
@@ -106,7 +115,7 @@ export function paintFace(key: ObjetKey, c: THREE.Color, y: number, ny: number, 
   if ((ROCHES_NUES as ObjetKey[]).includes(key)) { // rochers sans mousse : pierre du jeu, fissures sombres de la texture gardées
     const t = stoneTone(ny, y, i), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return l < 0.2 ? t.multiplyScalar(0.72) : t; }
   const p = nearestInk(c);
-  if (key === 'rochers' || (key === 'pin' && y < 0.32 && (isMoss(p) || STONE.some(t => t.equals(p))))) return moussu(key === 'pin' ? 'rochers' : key, y, ny, i) ? stoneTone(ny, y, i) : MOSS[0];
+  if (key === 'rochers' || (isPin(key) && y < 0.32 && (isMoss(p) || STONE.some(t => t.equals(p))))) return moussu(isPin(key) ? 'rochers' : key, y, ny, i) ? stoneTone(ny, y, i) : MOSS[0];
   if (isMoss(p) && moussu(key, y, ny, i)) return stoneOf(c);
   return p;
 }

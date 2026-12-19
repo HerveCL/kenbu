@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
+import { OBJETS, PINS, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
 import { INK } from '../src/ui/estampe3d';
 
 test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au format préparé que le jeu publié sait servir', () => {
@@ -30,6 +30,19 @@ test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au 
   assert.ok(green / (rc.count / 3) < 0.25, 'rochers trop moussus : ' + Math.round(green / (rc.count / 3) * 100) + ' %');
 });
 
+test('trois pins noueux (Hervé, 19/12/2026) : tous chargés, plus larges que profonds (d\'où la face large vers la caméra), aiguilles vertes', () => {
+  assert.deepStrictEqual(PINS, ['pin', 'pin2', 'pin3']);
+  for (const k of PINS) {
+    const d = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked; assert.ok(d.size[0] > d.size[2], k + ' : plus large que profond');
+    const c = fromBaked(d).attributes.color; let green = 0; for (let i = 0; i < c.count; i += 3) if (c.getY(i) > c.getX(i) + 0.02) green++;
+    assert.ok(green / (c.count / 3) > 0.2, k + ' : aiguilles vertes');
+  }
+  // les trois sortes apparaissent sur le plateau (sur quelques graines)
+  S.setSize(5, 'allonge'); const seen = new Set<string>();
+  for (const seed of [1, 2, 3, 4, 5, 6, 42, 2026]) { const terrain = S.makeTerrain(seed, true); natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.forEach(p => isPin(p.k) && seen.add(p.k)); }
+  assert.strictEqual(seen.size, 3, 'les trois pins : ' + [...seen]);
+});
+
 test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise, peints en pierre sans une facette verte', () => {
   assert.deepStrictEqual(ROCHES_NUES, ['dresse', 'dalle', 'falaise']);
   for (const k of ROCHES_NUES) {
@@ -50,7 +63,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   const off = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2 }), on = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2, objets: true });
   assert.strictEqual(off.poses.length, 0, 'sans objets : tout dessiné par le code');
   const hills = cells.filter(c => terrain[c.q + ',' + c.r] === 'colline').length, bams = cells.filter(c => terrain[c.q + ',' + c.r] === 'bambou').length;
-  const pins = on.poses.filter(p => p.k === 'pin'), rocks = on.poses.filter(p => isRoche(p.k));
+  const pins = on.poses.filter(p => isPin(p.k)), rocks = on.poses.filter(p => isRoche(p.k));
   assert.ok(pins.length <= hills && (hills < 3 || pins.length >= 1), 'un pin sur la plupart des collines, pas toutes');
   assert.ok(rocks.length >= hills * 2, 'au moins deux amas de rochers par colline');
   // variété (remarque d'Hervé le 18/12/2026 : trop répétitif) : tailles et étirements différents
@@ -59,6 +72,8 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   // rochers sans mousse d'Hervé (18/12/2026) : les quatre sortes mêlées, jamais deux pareilles sur une même colline
   if (rocks.length >= 4) assert.ok(new Set(rocks.map(p => p.k)).size >= 3, 'au moins trois sortes de rochers mêlées');
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
+  // pins plats (Hervé, 19/12/2026) : toujours face large vers la caméra (rotation proche de 0 ou d'un demi-tour), jamais par la tranche
+  for (const p of pins) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
   assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 3, 'trois touffes par bambouseraie');
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];

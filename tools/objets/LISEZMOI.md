@@ -4,7 +4,9 @@ Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions
 
 1. Allègement (gltf-transform CLI v4) : `gltf-transform optimize in.glb out.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify-ratio R --simplify-error 0.02`
    (R : pin 0.006, bambou 0.01, rochers 0.004, lanterne 0.008, torii 0.007 ; rochers sans mousse du 18/12 au soir : dresse 0.005 (Standing_Rock),
-   dalle 0.005 (Flat_Stone_Slab), falaise 0.004 (Tiered_Rock_Formation), ≈ 5 000 facettes chacun), puis `python3 strip-extras.py out.glb`
+   dalle 0.005 (Flat_Stone_Slab), falaise 0.004 (Tiered_Rock_Formation), ≈ 5 000 facettes chacun ;
+   pins du 19/12 : pin2 0.0045 (Japanese_Black_Pine_3D), pin3 0.005 (Pine_Bonsai_Volumetric) ; leurs aiguilles résistent à la simplification,
+   bake.ts garde alors les 36 000 plus grandes facettes (`MAX_FACES`)), puis `python3 strip-extras.py out.glb`
    (Meshy/trimesh range ~14 Mo de données inutiles dans `meshes[].extras`). Résultat dans `src/` ici.
 2. Préparation pour le jeu : `node tools/objets/bake.mjs` (depuis la racine) écrit `src/assets/objets/*.json` :
    peinture « teintes de l'estampe » (`paintFace` dans `src/ui/objets3d.ts`), sommets entiers, une couleur par facette.
