@@ -8,7 +8,7 @@ export type FxKind = 'frappe' | 'tir' | 'touche' | 'mort';
 /** Durée de chaque mouvement, en millisecondes. */
 export const FX_MS: Record<FxKind, number> = { frappe: 420, tir: 380, touche: 420, mort: 900 };
 /** Le coup reçu (et la chute) part un peu après l'élan de l'attaquant : on voit d'abord qui frappe. */
-export const FX_DELAY = 200;
+export const FX_DELAY = 450;
 /** Images par seconde de la respiration au repos : lente, inutile de tout redessiner 60 fois par seconde. */
 export const IDLE_FPS = 24;
 

@@ -363,9 +363,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
         if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
-        // daimyō et ashigaru animés (Meshy, Hervé le 18/12/2026) : chacun est une figurine animée, à l'attente
+        // ashigaru animés (Meshy, Hervé le 18/12/2026) : chacun est une figurine animée, à l'attente ;
+        // daimyō animés retirés le 19/12/2026 (Hervé les refait) : figurine fixe en attendant
         const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
-        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an)); } }
+        if (!an.some(a => a.startsWith('soldat')) || an.some(a => a.startsWith('soldat') && !a.endsWith(':idle')) || an.some(a => a.startsWith('roi') && !a.endsWith(':null'))) note(vp.name, 'PC : ashigaru pas animés, ou daimyō encore animé ' + JSON.stringify(an)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
@@ -392,7 +393,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false;
   const shot = {};
   // journal complet : sur PC dans le bandeau du haut (replié, mais présent) ; sur téléphone il faut l'ouvrir d'un toucher sur le bandeau sous le plateau
   const journalText = async () => { if (await page.$('#log')) return page.textContent('#log'); await page.click('#jPill'); const t = await page.textContent('#log'); await page.click('#jClose'); return t; };
@@ -472,11 +473,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque');
           // un peu de vie (Hervé, 18/12/2026) : une fois par partie PC en 3D, attaque jouée sans le mode rapide : élan de l'attaquant puis coup reçu ou chute
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
-          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; });
+          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; });
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
           if (anim) { await page.waitForTimeout(260); await once('anim', `shots/${vp.name}-9b-arena-elan.png`, false);
             const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
             if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
+            // le défenseur réagit une fraction de seconde après l'élan (Hervé, 19/12/2026)
+            const gap = await page.evaluate(() => window.kenbuArena3d.fxGap.slice());
+            if (!gap.length || gap.some(d => d < 400)) note(vp.name, 'arène : le défenseur réagit en même temps que l\'attaquant ' + JSON.stringify(gap));
             await page.waitForTimeout(1100); await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
       }
@@ -584,8 +588,19 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!(await page.evaluate(() => document.getElementById('endTurn').classList.contains('ready')))) note(vp.name, 'bouton de fin du tour pas mis en valeur après 3 points');
     if (vp.name === 'desktop' && !keyChecked) { keyChecked = true; const t0 = await page.evaluate(() => window.kenbuDebug.game.turnCount); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Enter');
       if (await page.evaluate(t => window.kenbuDebug.game.turnCount === t && !window.kenbuDebug.arena, t0)) note(vp.name, 'Entrée ne finit pas le tour'); continue; }
+    // temps d'arrêt avant que l'adversaire joue (Hervé, 19/12/2026 : l'IA enchaînait aussitôt) : mesuré une fois par partie, hors mode rapide
+    if (!pauseChecked) {
+      await page.evaluate(() => { window.kenbuFast = false; window.kenbuDebug.aiWaits.length = 0; });
+      await page.click('#endTurn');
+      await page.waitForFunction(() => { const d = window.kenbuDebug; return d.aiWaits.length > 0 || d.game.winner !== null || (d.arena && !d.arena.done && d.Arena.fighter(d.arena.A, d.arena.A.active).owner === 0); }, null, { timeout: 10000 }).catch(() => {});
+      const w = await page.evaluate(() => window.kenbuDebug.aiWaits.slice());
+      if (w.length) { pauseChecked = true; if (w[0] < 800) note(vp.name, 'adversaire : pas de temps d\'arrêt avant de jouer (' + Math.round(w[0]) + ' ms)'); }
+      await page.evaluate(() => { window.kenbuFast = true; });
+      continue;
+    }
     await page.click('#endTurn');
   }
+  if (!pauseChecked) note(vp.name, 'temps d\'arrêt de l\'adversaire jamais mesuré');
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
   console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');

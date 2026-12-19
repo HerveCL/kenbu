@@ -41,6 +41,11 @@ const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
 const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
+/** Petit temps d'arrêt avant que l'adversaire joue, sur le plateau et à chaque pion de l'arène (Hervé, 19/12/2026 : l'IA enchaînait aussitôt). */
+const AI_PAUSE = 900;
+/** Attentes mesurées avant le premier geste de l'adversaire (ms), hors mode rapide : vérifiées par les parties jouées (e2e). */
+const aiWaits: number[] = [];
+const aiWaitFrom = () => { const t0 = performance.now(); return () => { if (!window.kenbuFast) aiWaits.push(performance.now() - t0); }; };
 const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
 
 type CombatMode = 'arene' | 'auto';
@@ -566,7 +571,9 @@ function beginTurn() {
 }
 function aiTurn() {
   busy = true; render();
+  const waited = aiWaitFrom();
   setTimeout(() => {
+    waited();
     const plan = S.aiPlan(g, aiLevel);
     let i = 0;
     const step = () => {
@@ -578,7 +585,7 @@ function aiTurn() {
       } else { busy = false; sel = null; finishTurn(); }
     };
     step();
-  }, wait(300));
+  }, wait(AI_PAUSE));
 }
 
 function finishTurn() {
@@ -611,8 +618,10 @@ function arenaTick() {
   const f = Arena.fighter(A, A.active)!;
   if (f.owner === 0) { busy = false; render(); return; }
   busy = true; render();
-  const acts = Arena.aiChoose(A);
+  const acts = Arena.aiChoose(A), waited = aiWaitFrom();
+  let first = true;
   const run = () => {
+    if (first) { first = false; waited(); }
     const a = acts.shift();
     if (!a) return arenaTick();
     Arena.apply(A, a);
@@ -620,7 +629,7 @@ function arenaTick() {
     render();
     setTimeout(run, wait(a.type === 'move' ? 450 : 650));
   };
-  setTimeout(run, wait(350));
+  setTimeout(run, wait(AI_PAUSE));
 }
 function endArena() {
   if (!arena) return;
@@ -852,7 +861,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM,
+window.kenbuDebug = { get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.

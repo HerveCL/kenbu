@@ -56,6 +56,8 @@ export class Arena3D {
   private idleAt = 0;
   /** Pour les tests : mouvements de vie lancés (élan, tir, coup reçu, chute), dans l'ordre. */
   fxSeen: string[] = [];
+  /** Retard du coup reçu ou de la chute sur l'élan de l'attaquant (ms), pour les tests. */
+  fxGap: number[] = [];
   private key = '';
   private g: SqGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -355,7 +357,7 @@ export class Arena3D {
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && v.key === this.key) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); }
+      if (!fast && f.hp < e.hp && v.key === this.key) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); }
       e.hp = f.hp;
       if (!fast && e.obj.position.distanceTo(to) > 0.3) e.tween = { from: e.obj.position.clone(), t0: performance.now() };
       else { e.obj.position.copy(to); e.tween = undefined; }
@@ -366,7 +368,7 @@ export class Arena3D {
       const e = this.figs.get(id)!; this.figs.delete(id);
       if (!fast && v.key === this.key) { // tombé au combat : il finit sa chute, puis disparaît
         e.obj.traverse(o => { if (o.name === 'hp' || o.name === 'wpn' || o.name === 'dmg') o.visible = false; });
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0: now + (struck.includes(id) ? FX_DELAY : 0) } }); this.fxSeen.push('mort');
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0: now + (struck.includes(id) ? FX_DELAY : 0) } }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(FX_DELAY);
       } else this.figGroup.remove(e.obj);
     });
     if (v.key !== this.key || fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
