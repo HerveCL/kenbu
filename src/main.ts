@@ -26,7 +26,7 @@ import accueilTel from './assets/accueil/accueil-tel.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
 import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
-import { portraitHtml } from './ui/portraits';
+import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -60,6 +60,8 @@ const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
 const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+/** Numéro du combat en cours : deux combats de suite sur le même terrain et les mêmes obstacles restent deux combats pour l'arène 3D. */
+let arenaNo = 0;
 /** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
 let aiLevel: S.AiLevel = 'normal';
 type ViewMode = '3d' | '2d';
@@ -605,6 +607,7 @@ function finishTurn() {
 function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
+  arenaNo++;
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
   busy = false; render(); arenaTick();
 }
@@ -655,7 +658,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
@@ -864,7 +867,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM,
+window.kenbuDebug = { get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
@@ -873,6 +876,7 @@ for (const k of ['save', 'settings', 'tuto']) {
   if (old !== null && store.get('kenbu.' + k + '.v1') === null) store.set('kenbu.' + k + '.v1', old);
   store.del('shobu.' + k + '.v1');
 }
+retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
 newGame(+(qs.get('seed') || 0) || undefined);

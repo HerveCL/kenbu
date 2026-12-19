@@ -389,14 +389,22 @@ export class Arena3D {
   // ---------- mise à jour ----------
   update(v: ArenaView3D) {
     this.last = v;
-    if (v.key !== this.key) { this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.build(v); } // nouveau combat : vue d'ensemble
+    // nouveau combat : vue d'ensemble, et on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
+    // « tombait » une seconde au début : bug vu par Hervé le 19/12/2026 ; les numéros des pions repartent de zéro à chaque combat)
+    const fresh = v.key !== this.key;
+    if (fresh) {
+      this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.build(v);
+      this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
+      this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
+      this.prevActive = null;
+    }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = performance.now();
     // un peu de vie (Hervé, 18/12/2026) : qui vient de frapper prend son élan, l'ennemi touché recule, celui qui tombe finit sa chute
     const hurt = v.figs.filter(f => { const e = this.figs.get(f.id); return e && f.hp < e.hp; }).map(f => f.id);
     const gone = [...this.figs.keys()].filter(id => !v.figs.some(f => f.id === id));
     const atk = this.prevActive && this.figs.get(this.prevActive.id), struck = [...hurt, ...gone].filter(id => atk && this.figs.get(id)?.owner !== atk.owner);
-    if (!fast && atk && struck.length && v.key === this.key) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); }
+    if (!fast && atk && struck.length && !fresh) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
@@ -404,7 +412,7 @@ export class Arena3D {
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && v.key === this.key) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); }
+      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); }
       e.hp = f.hp;
       if (!fast && e.obj.position.distanceTo(to) > 0.3) e.tween = { from: e.obj.position.clone(), t0: performance.now() };
       else { e.obj.position.copy(to); e.tween = undefined; }
@@ -413,12 +421,12 @@ export class Arena3D {
     [...this.figs.keys()].forEach(id => {
       if (seen.has(id)) return;
       const e = this.figs.get(id)!; this.figs.delete(id);
-      if (!fast && v.key === this.key) { // tombé au combat : il finit sa chute, puis disparaît
+      if (!fast && !fresh) { // tombé au combat : il finit sa chute, puis disparaît
         e.obj.traverse(o => { if (o.name === 'hp' || o.name === 'wpn' || o.name === 'dmg') o.visible = false; });
         this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0: now + (struck.includes(id) ? FX_DELAY : 0) } }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(FX_DELAY);
       } else this.figGroup.remove(e.obj);
     });
-    if (v.key !== this.key || fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
+    if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
     const act = v.figs.find(f => f.active); this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
     // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
     v.figs.forEach(f => {

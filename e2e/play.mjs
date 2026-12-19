@@ -53,6 +53,9 @@ for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1
 for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
+  // hébergeur capricieux : le premier envoi de chaque portrait échoue (portraits adverses vides chez Hervé le 19/12/2026) ; le jeu doit les redemander
+  const failedOnce = new Set();
+  await page.route(/\/assets\/(hishi|mitsuboshi)-(roi|cavalier|soldat)-\d.*\.webp/, r => { const u = r.request().url(); if (failedOnce.has(u)) return r.continue(); failedOnce.add(u); return r.abort('failed'); });
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) note(vp.name, 'console ' + m.text()); });
   // clics : en 3D on vise l'écran (projection du dessin), en 2D les éléments SVG
@@ -401,6 +404,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const st = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, ar = d.arena; return { w: g.winner, t: g.turn, modal: !document.getElementById('modal').hidden,
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
+      if (!shot.pics) { shot.pics = true; // tous les portraits de l'arène affichés, ceux de l'adversaire compris, sans avoir à cliquer
+        const pics = await page.waitForFunction(() => { const im = [...document.querySelectorAll('#fstrip .portrait img, #afrise .portrait img')]; return im.length > 0 && im.every(i => i.complete && i.naturalWidth > 0) && window.kenbuDebug.portraitsLoaded?.() === window.kenbuDebug.portraitCount?.(); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+        // un portrait dont le premier envoi échoue, sans que rien ne redessine l'écran (fiche d'un pion adverse touché sur le plateau) : il doit finir par s'afficher
+        const retried = await page.evaluate(async () => { const src = document.querySelector('.portrait img').getAttribute('src') + '?essai=1', s = document.createElement('span'); s.className = 'portrait'; s.innerHTML = `<img src="${src}" alt="">`; document.body.appendChild(s);
+          const img = s.firstChild; for (let i = 0; i < 40 && !(img.complete && img.naturalWidth > 0); i++) await new Promise(r => setTimeout(r, 100)); const ok = img.complete && img.naturalWidth > 0; s.remove(); return ok; });
+        if (!retried) note(vp.name, 'portrait resté vide après un chargement raté (rien ne le redemande)');
+        if (!pics) note(vp.name, 'arène : portrait(s) vide(s) dans la frise ' + JSON.stringify(await page.evaluate(() => ({ broken: [...document.querySelectorAll('.portrait img')].filter(i => !(i.complete && i.naturalWidth > 0)).length, loaded: window.kenbuDebug.portraitsLoaded?.(), of: window.kenbuDebug.portraitCount?.() })))); }
       await once('arena', `shots/${vp.name}-7-arena.png`);
       if (await page.evaluate(() => !document.getElementById('turntag').hidden)) note(vp.name, 'coin « Tour N » encore visible dans l\'arène');
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
@@ -490,6 +500,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (await page.evaluate(pc => pc ? document.getElementById('logBox').open : !document.getElementById('journal').hidden, pcw)) note(vp.name, 'journal : ne se referme pas');
         }
       }
+      if (st.done && vp.v3d && !shot.ghost) { shot.ghost = true; // bug vu par Hervé le 19/12/2026 : au combat suivant, un pion du combat d'avant apparaissait une seconde et tombait
+        const gh = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; if (!v || !v.figs.length) return null; const was = window.kenbuFast; window.kenbuFast = false; a.fxSeen = [];
+          a.update({ ...v, key: 'combat-suivant', figs: [{ ...v.figs[0], active: false, focus: false, target: undefined }], reach: [] });
+          const r = { dying: a.dying.length, shown: a.figGroup.children.length, fx: a.fxSeen.slice() }; window.kenbuFast = was; a.update(v); return r; });
+        if (gh && (gh.dying || gh.shown !== 1 || gh.fx.length)) note(vp.name, 'arène : au combat suivant, des pions du combat précédent restent ou tombent ' + JSON.stringify(gh)); }
       if (st.done) { arenas++; (panelH[vp.name] ||= new Set()).add(await page.evaluate(() => document.getElementById('aturn').offsetHeight)); await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
