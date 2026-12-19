@@ -40,7 +40,7 @@ python3 -I tools/objets/bake-anim.py <fichier.glb> src/assets/figurines-anim/<ro
 
 Sortie : `<nom>.json` (maillage, squelette, gestes à 20 images/s, rotations sur 16 bits, pistes immobiles retirées ;
 les hanches restent sur la case, sauf un peu d'élan pour le coup et la chute) et `<nom>.webp` (texture 1024 ravivée).
-Gestes choisis le 18/12/2026 : daimyō Hishi `attack=Attack shoot=Archery_Shot`, daimyō Mitsuboshi `attack=Right_Hand_Sword_Slash`.
+Daimyō refaits par Hervé le 19/12/2026 : Hishi `idle=Idle_3`, Mitsuboshi `idle=Idle_11`, les deux `walk=Walking attack=Attack shoot=Archery_Shot_1 hit=Hit_Reaction death=Dead`.
 Ashigaru (18/12/2026) : Hishi `idle=Idle_11 attack=Charged_Slash`, Mitsuboshi `idle=Idle_5 attack=Thrust_Slash`, les deux
 `walk=Walking shoot=Archery_Shot_1 hit=Hit_Reaction death=Fall_Dead_from_Abdominal_Injury`.
 Une figurine animée remplace la figurine fixe de son rang et de son clan (`src/ui/anim3d.ts`) ; `?anim=non` pour comparer.

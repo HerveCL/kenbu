@@ -15,9 +15,36 @@ export function portraitUrl(owner: Player, type: UnitType, n: number): string | 
   return null;
 }
 
+/* Portraits chargés une fois pour toutes au lancement, et gardés : les panneaux sont redessinés souvent (chaque coup de l'IA),
+   et un portrait qui arrivait en retard ou dont le premier chargement échouait restait vide jusqu'au clic suivant
+   (bug vu par Hervé le 19/12/2026 sur les portraits du clan adverse, qu'on ne voit qu'en partie). */
+const kept: HTMLImageElement[] = [];
+const MAX_TRIES = 4;
+/** Nombre de portraits chargés (pour les tests du navigateur). */
+export const portraitsLoaded = () => kept.filter(i => i.complete && i.naturalWidth > 0).length;
+export const portraitCount = () => Object.keys(FILES).length;
+function load(url: string, tries = 0) {
+  const i = new Image();
+  i.onerror = () => { if (tries + 1 < MAX_TRIES) setTimeout(() => load(url, tries + 1), 300 * (tries + 1)); };
+  i.onload = () => { i.decode?.().catch(() => { /* rien */ }); };
+  i.src = url; kept[Object.values(FILES).indexOf(url)] = i;
+}
+export function preloadPortraits() { Object.values(FILES).forEach(u => load(u)); }
+/** Un portrait affiché qui n'a pas pu se charger est redemandé (quelques fois, de plus en plus tard). */
+export function retryBrokenPortraits(root: Document = document) {
+  root.addEventListener('error', e => {
+    const img = e.target as HTMLImageElement;
+    if (!(img instanceof HTMLImageElement) || !img.closest('.portrait')) return;
+    const n = +(img.dataset.try || 0); if (n + 1 >= MAX_TRIES) return;
+    img.dataset.try = String(n + 1);
+    const src = img.getAttribute('src')!;
+    setTimeout(() => { if (img.isConnected) { img.removeAttribute('src'); img.setAttribute('src', src); } }, 300 * (n + 1));
+  }, true);
+}
+
 /** Portrait carré encadré aux couleurs du clan. */
 export function portraitHtml(u: { owner: Player; type: UnitType; portrait?: number; name?: string }, size = 56, dim = false): string {
   const url = u.portrait === undefined ? null : portraitUrl(u.owner, u.type, u.portrait);
-  const inner = url ? `<img src="${url}" alt="" decoding="async">` : sealHtml(u.type, u.owner, Math.round(size * 0.72));
+  const inner = url ? `<img src="${url}" alt="">` : sealHtml(u.type, u.owner, Math.round(size * 0.72));
   return `<span class="portrait p${u.owner}${url ? '' : ' empty'}${dim ? ' dim' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${inner}</span>`;
 }

@@ -34,3 +34,10 @@ test('vie : respiration légère, marche balancée, sans déformer la figurine',
   pose(c, 0, 0, false, undefined, 0.125); assert.ok(Math.abs(c.rotation.z) > 0.05, 'pas de balancement');
   pose(c, 0, 0, false, undefined, null); assert.strictEqual(c.rotation.z, 0);
 });
+
+test("arène : écart d'angle le plus court, pour se tourner vers la cible sans faire un tour complet", async () => {
+  const { angleDiff } = await import('../src/ui/arena3d');
+  assert.ok(Math.abs(angleDiff(0, Math.PI / 2) - Math.PI / 2) < 1e-9);
+  assert.ok(Math.abs(angleDiff(3, -3) - (2 * Math.PI - 6)) < 1e-9, 'passe par le côté court');
+  assert.ok(Math.abs(angleDiff(-Math.PI / 2, Math.PI / 2 + 4 * Math.PI)) <= Math.PI + 1e-9);
+});

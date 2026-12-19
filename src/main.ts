@@ -26,7 +26,7 @@ import accueilTel from './assets/accueil/accueil-tel.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
 import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
-import { portraitHtml } from './ui/portraits';
+import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -41,6 +41,13 @@ const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
 const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
+/** Petit temps d'arrêt avant que l'adversaire joue, sur le plateau et à chaque pion de l'arène (Hervé, 19/12/2026 : l'IA enchaînait aussitôt). */
+const AI_PAUSE = 900;
+/** Temps qu'il reste aux gestes en cours dans l'arène en relief (ms). */
+const gestLeft = () => (a3d && want3d() ? a3d.fxLeft() : 0);
+/** Attentes mesurées avant le premier geste de l'adversaire (ms), hors mode rapide : vérifiées par les parties jouées (e2e). */
+const aiWaits: number[] = [];
+const aiWaitFrom = () => { const t0 = performance.now(); return () => { if (!window.kenbuFast) aiWaits.push(performance.now() - t0); }; };
 const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
 
 type CombatMode = 'arene' | 'auto';
@@ -55,6 +62,8 @@ const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
 const boardShape: S.BoardShape = 'allonge', renfort = true;
 let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
+/** Numéro du combat en cours : deux combats de suite sur le même terrain et les mêmes obstacles restent deux combats pour l'arène 3D. */
+let arenaNo = 0;
 /** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
 let aiLevel: S.AiLevel = 'normal';
 type ViewMode = '3d' | '2d';
@@ -569,7 +578,9 @@ function beginTurn() {
 }
 function aiTurn() {
   busy = true; render();
+  const waited = aiWaitFrom();
   setTimeout(() => {
+    waited();
     const plan = S.aiPlan(g, aiLevel);
     let i = 0;
     const step = () => {
@@ -581,7 +592,7 @@ function aiTurn() {
       } else { busy = false; sel = null; finishTurn(); }
     };
     step();
-  }, wait(300));
+  }, wait(AI_PAUSE));
 }
 
 function finishTurn() {
@@ -598,6 +609,7 @@ function finishTurn() {
 function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
+  arenaNo++;
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
   busy = false; render(); arenaTick();
 }
@@ -614,16 +626,19 @@ function arenaTick() {
   const f = Arena.fighter(A, A.active)!;
   if (f.owner === 0) { busy = false; render(); return; }
   busy = true; render();
-  const acts = Arena.aiChoose(A);
+  const acts = Arena.aiChoose(A), waited = aiWaitFrom();
+  let first = true;
   const run = () => {
+    if (first) { first = false; waited(); }
     const a = acts.shift();
     if (!a) return arenaTick();
     Arena.apply(A, a);
     if (A.winner) return arenaTick();
     render();
-    setTimeout(run, wait(a.type === 'move' ? 450 : 650));
+    // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
+    setTimeout(run, wait(a.type === 'move' ? 450 : Math.max(650, gestLeft() + 250)));
   };
-  setTimeout(run, wait(350));
+  setTimeout(run, wait(Math.max(AI_PAUSE, gestLeft() + 250)));
 }
 function endArena() {
   if (!arena) return;
@@ -646,7 +661,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: `${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
@@ -855,7 +870,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { get game() { return g; }, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM,
+window.kenbuDebug = { get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
@@ -864,6 +879,7 @@ for (const k of ['save', 'settings', 'tuto']) {
   if (old !== null && store.get('kenbu.' + k + '.v1') === null) store.set('kenbu.' + k + '.v1', old);
   store.del('shobu.' + k + '.v1');
 }
+retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
 newGame(+(qs.get('seed') || 0) || undefined);
