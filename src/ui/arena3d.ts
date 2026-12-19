@@ -16,6 +16,10 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type Ani
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
+/** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe. */
+export const TURN_MS = 260;
+/** Écart signé le plus court entre deux angles. */
+export const angleDiff = (a: number, b: number) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
 const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -51,7 +55,7 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
   private dying: { obj: THREE.Group; fx: Fx; on?: boolean }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
@@ -63,6 +67,13 @@ export class Arena3D {
   fxGap: number[] = [];
   /** Durée du geste de l'attaquant (ms) à chaque coup, pour les tests : le retard du défenseur doit la couvrir. */
   fxNeed: number[] = [];
+  /** Visées de l'attaquant (pion, angle voulu, cible), pour les tests. */
+  aimSeen: { id: number; yaw: number; target: number }[] = [];
+  /** Pions qui se sont bien retrouvés face à leur cible pendant leur coup. */
+  aimFaced: number[] = [];
+  private lastFrame = 0;
+  /** Angle (radians) dont une figurine (face à +z) est tournée, pour les tests. */
+  yawOf(id: number) { return this.figs.get(id)?.obj.getObjectByName('figurine')?.rotation.y ?? null; }
   /** Heure (performance.now) où le dernier coup reçu ou la dernière chute finit. */
   private fxUntil = 0;
   /** Temps qu'il reste (ms) avant la fin des gestes en cours : l'adversaire attend avant d'enchaîner. */
@@ -413,14 +424,21 @@ export class Arena3D {
     const gone = [...this.figs.keys()].filter(id => !v.figs.some(f => f.id === id));
     const atk = this.prevActive && this.figs.get(this.prevActive.id), struck = [...hurt, ...gone].filter(id => atk && this.figs.get(id)?.owner !== atk.owner);
     // le défenseur ne réagit qu'une fois le geste de l'attaquant fini (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
+    // et l'attaquant se tourne d'abord vers sa cible (Hervé, 19/12/2026 : il frappait parfois de dos ou de profil)
     let hitDelay = 0;
-    if (!fast && atk && struck.length && !fresh) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); hitDelay = fxDur(atk.obj, atk.fx.kind); this.fxNeed.push(hitDelay); }
+    if (!fast && atk && struck.length && !fresh) {
+      const tgt = this.figs.get(struck[0])!, d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z);
+      const fo = atk.obj.getObjectByName('figurine'), turn = fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0;
+      atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now + turn }; this.fxSeen.push(atk.fx.kind);
+      hitDelay = turn + fxDur(atk.obj, atk.fx.kind); this.fxNeed.push(hitDelay);
+      atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
+    }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
       const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
-      if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
+      if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       e.hp = f.hp;
@@ -448,7 +466,9 @@ export class Arena3D {
       // sinon son cheval, de biais ou vers le fond, déborde sur le bord de la case et cache sa barre de PV
       // figurine animée aussi de profil : au repos, son sabre pointe devant elle et cachait sa barre de PV (nodachi, e2e du 18/12/2026)
       const long = ((o.getObjectByName('base') || o.getObjectByName('anneau'))?.scale.z || 1) > 1 || !!o.userData.animated;
-      o.rotation.y = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
+      const e = this.figs.get(f.id)!, first = e.restYaw === undefined;
+      e.restYaw = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
+      if (first || fast) { o.rotation.y = e.aim && !fast ? e.aim.yaw : e.restYaw; if (fast) e.aim = undefined; }
     });
 
     // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point
@@ -525,6 +545,13 @@ export class Arena3D {
         e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (e.obj.getObjectByName('corps') ? 0.06 : 0.25);
         if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
       }
+      const fo = e.obj.getObjectByName('figurine');
+      if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pendant le coup, puis revient à sa pose
+        if (e.aim && now > e.aim.until) e.aim = undefined;
+        const want = e.aim ? e.aim.yaw : e.restYaw, dy = angleDiff(fo.rotation.y, want);
+        if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }
+        if (Math.abs(dy) > 1e-3) { const step = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now)); fo.rotation.y += Math.abs(dy) <= step ? dy : Math.sign(dy) * step; moving = true; }
+      }
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
@@ -542,6 +569,7 @@ export class Arena3D {
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) this.idleAt = now;
+    this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
