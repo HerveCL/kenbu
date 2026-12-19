@@ -1,4 +1,4 @@
-// Figurines animées (ashigaru Meshy des deux clans, déposés par Hervé le 18/12/2026 ; daimyō retirés le 19/12/2026, Hervé les refait) : fichiers légers, squelette, gestes, arme dans la main.
+// Figurines animées (ashigaru Meshy des deux clans, déposés par Hervé le 18/12/2026 ; daimyō retirés le 19/12/2026, Hervé les refait : Mitsuboshi revenu le 19/12/2026) : fichiers légers, squelette, gestes, arme dans la main.
 import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -11,8 +11,8 @@ const files = readdirSync(DIR).filter(f => f.endsWith('.json'));
 const load = (f: string) => prepareAnim(f.replace('.json', ''), JSON.parse(readFileSync(DIR + f, 'utf8')) as BakedAnim, null);
 const opts = { type: 'roi' as const, owner: 0 as const, weapon: 'katana' as const, radius: 0.4, lines: 3, lacquer: 0xb3352a, top: 0x8F4536 };
 
-test('figurines animées : ashigaru des deux clans (daimyō retirés), fichiers légers (moins de 700 Ko + texture), pas de .glb, gestes attendus', () => {
-  assert.deepStrictEqual(files.sort(), ['soldat-hishi.json', 'soldat-mitsuboshi.json']);
+test('figurines animées : ashigaru des deux clans et nouveau daimyō Mitsuboshi, fichiers légers (moins de 700 Ko + texture), pas de .glb, gestes attendus', () => {
+  assert.deepStrictEqual(files.sort(), ['roi-mitsuboshi.json', 'soldat-hishi.json', 'soldat-mitsuboshi.json']);
   assert.ok(!readdirSync(DIR).some(f => f.endsWith('.glb')), 'aucun .glb : refusé à la mise en ligne');
   for (const f of files) {
     assert.ok(statSync(DIR + f).size < 700_000, f + ' trop lourd');
@@ -51,7 +51,7 @@ test('figurine animée : le coup se joue puis revient à l\'attente ; la mort re
 });
 
 test("tir à l'arc : l'arc se redresse pendant le geste (le poing tendu des ashigaru le tenait à plat), puis reprend sa prise", () => {
-  for (const f of files.filter(f => f.startsWith('soldat'))) {
+  for (const f of files) {
     const a = load(f), g = buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }), ctl = g.userData.anim as AnimCtl, bow = g.getObjectByName('arme')!;
     assert.ok(a.clips.shoot, f + ' : pas de tir');
     const grip = bow.quaternion.clone(), axis = () => { g.updateMatrixWorld(true); return new THREE.Vector3(0, 1, 0).applyQuaternion(bow.getWorldQuaternion(new THREE.Quaternion())); };

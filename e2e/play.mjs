@@ -364,9 +364,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
         // ashigaru animés (Meshy, Hervé le 18/12/2026) : chacun est une figurine animée, à l'attente ;
-        // daimyō animés retirés le 19/12/2026 (Hervé les refait) : figurine fixe en attendant
-        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
-        if (!an.some(a => a.startsWith('soldat')) || an.some(a => a.startsWith('soldat') && !a.endsWith(':idle')) || an.some(a => a.startsWith('roi') && !a.endsWith(':null'))) note(vp.name, 'PC : ashigaru pas animés, ou daimyō encore animé ' + JSON.stringify(an)); } }
+        // daimyō animés retirés le 19/12/2026 (Hervé les refait) : le nouveau Mitsuboshi (adversaire) est animé, le Hishi garde sa figurine fixe en attendant
+        const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + u.owner + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
+        if (!an.some(a => a.startsWith('soldat')) || an.some(a => a.startsWith('soldat') && !a.endsWith(':idle')) || an.some(a => a.startsWith('roi0') && !a.endsWith(':null')) || an.some(a => a.startsWith('roi1') && !a.endsWith(':idle'))) note(vp.name, 'PC : ashigaru ou daimyō Mitsuboshi pas animés, ou daimyō Hishi animé ' + JSON.stringify(an)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
