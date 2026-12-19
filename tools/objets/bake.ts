@@ -19,6 +19,19 @@ function sample(img: ImageData, u: number, v: number, out: THREE.Color) {
   const k = (y * img.width + x) * 4; return out.setRGB(img.data[k] / 255, img.data[k + 1] / 255, img.data[k + 2] / 255, THREE.SRGBColorSpace);
 }
 
+/** Facettes au plus par objet : les pins du 19/12 (aiguilles en milliers de petits morceaux) résistent à la simplification ;
+ *  au-delà, on retire les plus petites facettes (bouts d'aiguilles, invisibles à l'écran) pour rester sous 600 Ko. */
+const MAX_FACES = 36000;
+function cap(g: THREE.BufferGeometry, max: number) {
+  const P = g.attributes.position, n = P.count / 3; if (n <= max) return g;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), area = new Float32Array(n);
+  for (let t = 0; t < n; t++) { a.fromBufferAttribute(P, t * 3); b.fromBufferAttribute(P, t * 3 + 1); c.fromBufferAttribute(P, t * 3 + 2); area[t] = b.sub(a).cross(c.sub(a)).length(); }
+  const cut = Float32Array.from(area).sort()[n - max], keep: number[] = []; for (let t = 0; t < n && keep.length < max; t++) if (area[t] >= cut) keep.push(t);
+  const out = new THREE.BufferGeometry();
+  for (const [name, at] of Object.entries(g.attributes)) { const k = at.itemSize, f = new Float32Array(keep.length * 3 * k);
+    keep.forEach((t, j) => { for (let v = 0; v < 3; v++) for (let i = 0; i < k; i++) f[(j * 3 + v) * k + i] = at.getComponent(t * 3 + v, i); }); out.setAttribute(name, new THREE.BufferAttribute(f, k)); }
+  return out;
+}
 async function bake(key: ObjetKey): Promise<Baked> {
   const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`./src/${key}.glb`); gl.scene.updateMatrixWorld(true);
   let src: THREE.Mesh | null = null; gl.scene.traverse(o => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; });
@@ -28,6 +41,7 @@ async function bake(key: ObjetKey): Promise<Baked> {
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s0.y, 1 / s0.y, 1 / s0.y);
   if (TRIM[key]) g = trim(g, TRIM[key]!);
   g = g.index ? g.toNonIndexed() : g;
+  g = cap(g, MAX_FACES);
   const img = pixels((mesh.material as THREE.MeshStandardMaterial).map), uv = g.attributes.uv, P = g.attributes.position, n = P.count;
   const col = new Uint8Array(n), c = new THREE.Color(), sc = new THREE.Color(), a = new THREE.Vector3(), bb = new THREE.Vector3(), d = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   for (let i = 0; i < n; i += 3) {

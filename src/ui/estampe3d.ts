@@ -112,10 +112,10 @@ export function bambooCulm(x: number, y: number, z: number, h: number, seed: num
 
 /** Roseaux, parfois une massette. */
 export function reed(x: number, y: number, z: number, h: number, seed: number) {
-  const r = rng(seed * 17 + 5), parts: G[] = [], n = 3 + Math.floor(r() * 4);
+  const r = rng(seed * 17 + 5), parts: G[] = [], n = 6 + Math.floor(r() * 5); // touffes plus fournies (Hervé, 18/12/2026 : plus de roseaux)
   for (let i = 0; i < n; i++) {
-    const ox = (r() - 0.5) * 0.12, oz = (r() - 0.5) * 0.12, hh = h * (0.6 + r() * 0.5), bend = (r() - 0.5) * 0.5, a = r() * 6.28;
-    parts.push(solid(new THREE.ConeGeometry(0.014, hh, 3).scale(1, 1, 0.4).translate(0, hh / 2, 0).rotateZ(bend * 0.4).rotateY(a).translate(x + ox, y, z + oz), INK.reed, 0.8 + r() * 0.4));
+    const ox = (r() - 0.5) * 0.16, oz = (r() - 0.5) * 0.16, hh = h * (0.6 + r() * 0.5), bend = (r() - 0.5) * 0.5, a = r() * 6.28;
+    parts.push(solid(new THREE.ConeGeometry(0.02, hh, 3).scale(1, 1, 0.4).translate(0, hh / 2, 0).rotateZ(bend * 0.4).rotateY(a).translate(x + ox, y, z + oz), INK.reed, 0.8 + r() * 0.4));
   }
   if (r() > 0.45) { const hh = h * 1.05; parts.push(solid(new THREE.CylinderGeometry(0.005, 0.006, hh, 3).translate(x, y + hh / 2, z), INK.reed, 0.8), solid(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6).translate(x, y + hh - 0.05, z), INK.cattail)); }
   return mergeGeometries(parts, false)!;

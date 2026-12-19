@@ -10,7 +10,7 @@ import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
-import { loadObjets, poser, peinture } from './objets3d';
+import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
@@ -175,7 +175,9 @@ export class Arena3D {
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
           if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
-            : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06 - hash(x, y, 5) * 0.15, z: w.z, h: 0.5 + hash(x, y, 2) * 0.35, rot: hash(x, y) * 6.28, sx: 0.75 + hash(x, y, 7) * 0.5, sz: 0.7 + hash(x, y, 9) * 0.5 });
+            : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
+              const rk = ROCHES[Math.floor(hash(x, y, 11) * ROCHES.length) % ROCHES.length], t = rocheTaille(rk, hash(x, y, 2), hash(x, y, 7), hash(x, y, 9), 1.25);
+              return { k: rk, x: w.x, y: ARENA_TOP - 0.04 - hash(x, y, 5) * 0.2 * t.h, z: w.z, h: t.h, rot: hash(x, y) * 6.28, sx: t.sx, sz: t.sz }; })());
           return;
         }
         if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
