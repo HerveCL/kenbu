@@ -499,14 +499,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque');
           // un peu de vie (Hervé, 18/12/2026) : une fois par partie PC en 3D, attaque jouée sans le mode rapide : élan de l'attaquant puis coup reçu ou chute
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
-          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; });
+          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxNeed = []; });
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
           if (anim) { await page.waitForTimeout(260); await once('anim', `shots/${vp.name}-9b-arena-elan.png`, false);
             const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
             if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
-            // le défenseur réagit une fraction de seconde après l'élan (Hervé, 19/12/2026)
-            const gap = await page.evaluate(() => window.kenbuArena3d.fxGap.slice());
-            if (!gap.length || gap.some(d => d < 400)) note(vp.name, 'arène : le défenseur réagit en même temps que l\'attaquant ' + JSON.stringify(gap));
+            // le défenseur ne réagit qu'à la fin du geste de l'attaquant (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
+            const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), need: window.kenbuArena3d.fxNeed.slice() }));
+            if (!gap.gap.length || !gap.need.length || gap.need[0] < 380 || gap.gap.some(d => d < gap.need[0] - 1)) note(vp.name, 'arène : le défenseur réagit avant la fin du geste de l\'attaquant ' + JSON.stringify(gap));
             await page.waitForTimeout(1100); await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
       }

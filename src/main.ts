@@ -43,6 +43,8 @@ const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i =
 const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
 /** Petit temps d'arrêt avant que l'adversaire joue, sur le plateau et à chaque pion de l'arène (Hervé, 19/12/2026 : l'IA enchaînait aussitôt). */
 const AI_PAUSE = 900;
+/** Temps qu'il reste aux gestes en cours dans l'arène en relief (ms). */
+const gestLeft = () => (a3d && want3d() ? a3d.fxLeft() : 0);
 /** Attentes mesurées avant le premier geste de l'adversaire (ms), hors mode rapide : vérifiées par les parties jouées (e2e). */
 const aiWaits: number[] = [];
 const aiWaitFrom = () => { const t0 = performance.now(); return () => { if (!window.kenbuFast) aiWaits.push(performance.now() - t0); }; };
@@ -630,9 +632,10 @@ function arenaTick() {
     Arena.apply(A, a);
     if (A.winner) return arenaTick();
     render();
-    setTimeout(run, wait(a.type === 'move' ? 450 : 650));
+    // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
+    setTimeout(run, wait(a.type === 'move' ? 450 : Math.max(650, gestLeft() + 250)));
   };
-  setTimeout(run, wait(AI_PAUSE));
+  setTimeout(run, wait(Math.max(AI_PAUSE, gestLeft() + 250)));
 }
 function endArena() {
   if (!arena) return;
