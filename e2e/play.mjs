@@ -688,6 +688,47 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   await ctx.close();
 }
+{ // téléphone tactile : pincer à deux doigts zoome le plateau et l'arène, glisser un doigt déplace, « Vue d'ensemble » revient (Hervé, 19/12/2026)
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await ctx.newPage();
+  page.on('pageerror', e => note('pincement', 'erreur JS ' + e.message));
+  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.frames > 1, null, { timeout: 30000 }).catch(() => {});
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
+  const pinch = async (sel, from, to) => { // deux doigts posés autour du centre, écartés de « from » à « to » pixels
+    const r = await page.evaluate(s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel);
+    await touch('touchStart', [[r.x - from / 2, r.y], [r.x + from / 2, r.y]]);
+    for (let k = 1; k <= 8; k++) { const d = from + (to - from) * k / 8; await touch('touchMove', [[r.x - d / 2, r.y], [r.x + d / 2, r.y]]); }
+    await touch('touchEnd', []); await page.waitForTimeout(200); return r;
+  };
+  const swipe = async (r, dx) => { await touch('touchStart', [[r.x, r.y]]); for (let k = 1; k <= 8; k++) await touch('touchMove', [[r.x + dx * k / 8, r.y]]); await touch('touchEnd', []); await page.waitForTimeout(150); };
+  for (const [what, sel, api] of [['plateau', '#board3d', 'kenbu3d'], ['arène', '#arena3d', 'kenbuArena3d']]) {
+    if (what === 'arène') { await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); // l'adversaire peut jouer d'abord : on attend ton tour
+      await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena && d.arena.A; return A && !A.winner && d.Arena.fighter(A, A.active).owner === 0 && !document.getElementById('aPass').disabled; }, null, { timeout: 20000 }).catch(() => note('pincement', 'arène : ton tour n\'arrive pas'));
+      await page.waitForTimeout(300); }
+    const ok = await page.evaluate(a => !!window[a], api); if (!ok) { note('pincement', what + ' en relief non chargé'); continue; }
+    const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena ? window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp]) : window.kenbuDebug.game.units.map(u => [u.q, u.r])));
+    if (await page.evaluate(() => !document.getElementById('overview').hidden)) note('pincement', what + ' : bouton « Vue d\'ensemble » visible sans zoom');
+    const r = await pinch(sel, 60, 200);
+    const z = await page.evaluate(a => ({ z: window[a].zoomed(), ov: !document.getElementById('overview').hidden }), api);
+    if (!z.z || !z.ov) note('pincement', what + ' : écarter deux doigts ne zoome pas, ou pas de bouton « Vue d\'ensemble » ' + JSON.stringify(z));
+    const c0 = await page.evaluate(a => window[a] === window.kenbuArena3d ? window[a].cellScreen(0, 0) : null, api);
+    await swipe(r, 80);
+    if (c0) { const c1 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0)); if (Math.hypot(c1.x - c0.x, c1.y - c0.y) < 30) note('pincement', what + ' : glisser un doigt ne déplace pas la vue zoomée'); }
+    const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena ? window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp]) : window.kenbuDebug.game.units.map(u => [u.q, u.r])));
+    if (after !== before) note('pincement', what + ' : pincer ou glisser a joué un coup');
+    const ovr = await page.evaluate(s => { const o = document.getElementById('overview').getBoundingClientRect(), c = document.querySelector(s).getBoundingClientRect(); return { inside: o.top >= c.top && o.bottom <= c.bottom && o.left >= c.left && o.right <= c.right }; }, sel);
+    if (!ovr.inside) note('pincement', what + ' : bouton « Vue d\'ensemble » hors du dessin (il cache le titre ou le panneau)');
+    await page.screenshot({ path: `shots/phone-pincement-${what === 'arène' ? 'arene' : 'plateau'}.png` });
+    await page.tap('#overview'); await page.waitForTimeout(200);
+    if (await page.evaluate(a => window[a].zoomed() || !document.getElementById('overview').hidden, api)) note('pincement', what + ' : « Vue d\'ensemble » ne remet pas la vue');
+    await pinch(sel, 60, 200); await pinch(sel, 200, 40);
+    if (await page.evaluate(a => window[a].zoomed(), api)) note('pincement', what + ' : resserrer deux doigts ne revient pas à la vue d\'ensemble');
+  }
+  await ctx.close();
+}
 { // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
   // (bug du 18/12/2026 : le décodeur meshopt et les textures blob: étaient bloqués)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();

@@ -7,6 +7,7 @@ import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
+import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture } from './objets3d';
@@ -212,7 +213,6 @@ export class Arena3D {
         .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), ((b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2) * hh * cam.aspect);
     }
     this.cam0 = { target: target.clone(), dir: dir.clone(), d };
-    if (!this.big) { this.zoom = 1; this.pan.set(0, 0, 0); }
     this.clampPan(); this.applyView();
   }
 
@@ -238,7 +238,6 @@ export class Arena3D {
   }
   /** Zoom vers un point de l'écran (1 = vue d'ensemble, jusqu'à 2,4). */
   zoomAt(clientX: number, clientY: number, factor: number) {
-    if (!this.big) return;
     const z1 = Math.max(1, Math.min(2.4, this.zoom * factor)), p = this.ground(clientX, clientY);
     if (p && z1 > this.zoom) this.pan.add(p.sub(this.cam0.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
     this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
@@ -246,20 +245,15 @@ export class Arena3D {
   /** Retour à la vue d'ensemble de toute l'arène. */
   overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
   zoomed() { return this.zoom > 1.01; }
-  private drag: { x: number; y: number; p: THREE.Vector3; moved: boolean } | null = null;
-  private dragged = false;
+  private zp = { dragged: false };
+  private get dragged() { return this.zp.dragged; }
+  private set dragged(v: boolean) { this.zp.dragged = v; }
+  /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
   private bindView() {
-    const c = this.canvas;
-    c.addEventListener('wheel', e => { if (!this.big) return; e.preventDefault(); this.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-    c.addEventListener('pointerdown', e => { if (!this.big || this.zoom <= 1.01) return; const p = this.ground(e.clientX, e.clientY); if (p) this.drag = { x: e.clientX, y: e.clientY, p, moved: false }; });
-    c.addEventListener('pointermove', e => {
-      const d = this.drag; if (!d || !(e.buttons & 1)) { this.drag = null; return; }
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
-      d.moved = true; const p = this.ground(e.clientX, e.clientY); if (!p) return;
-      this.pan.sub(p.sub(d.p)); this.clampPan(); this.applyView();
-      const q = this.ground(e.clientX, e.clientY); if (q) d.p = q;
-    });
-    c.addEventListener('pointerup', () => { this.dragged = !!this.drag?.moved; this.drag = null; });
+    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), panBy: (x0, y0, x1, y1) => {
+      const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
+      this.pan.sub(b.sub(a)); this.clampPan(); this.applyView();
+    } });
   }
 
   private applyBig() {
