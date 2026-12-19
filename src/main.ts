@@ -118,8 +118,8 @@ function ensure3d() {
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost });
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -470,12 +470,13 @@ function undoStep(all = false) {
 // raccourcis clavier (PC) : Entrée = fin du tour, Retour arrière = annuler
 document.addEventListener('keydown', e => {
   const t = e.target as HTMLElement;
-  if (t && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) || !$('modal').hidden || arena) return;
+  if (t && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName) || !$('modal').hidden) return;
+  if (arena) { if (e.key === ' ' && a3d) { e.preventDefault(); a3d.overview(); } return; } // arène : Espace = vue d'ensemble, comme sur le plateau
   if (e.key === 'Enter') { const b = document.getElementById('endTurn') as HTMLButtonElement | null; if (b && !b.disabled) { e.preventDefault(); finishTurn(); } }
   else if (e.key === 'Backspace') { e.preventDefault(); undoStep(); }
   else if (e.key === ' ' && b3d) { e.preventDefault(); b3d.overview(); }
 });
-$('overview').addEventListener('click', () => b3d?.overview());
+$('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 // PC : la frise de l'arène est en haut au centre ; toucher un portrait montre sa fiche dans le bandeau du bas
 $('afrise').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('button[data-fig]'); if (b && arena) { arenaFocus = arenaFocus === +b.dataset.fig! ? null : +b.dataset.fig!; render(); } });
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
@@ -511,13 +512,15 @@ function render() {
   if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
     const pc = pcWide(), af = $('afrise'); af.hidden = !pc; af.innerHTML = pc ? arenaParts().strip : ''; $('panel').innerHTML = pc ? '' : arenaPanel();
     fr.innerHTML = arenaTagHtml() + (phoneLog ? jPillHtml() : ''); fr.hidden = false;
-    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); return; }
+    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena();
+    const ov = $('overview'); ov.hidden = !a3d?.zoomed(); ov.style.top = pc ? Math.round(af.getBoundingClientRect().bottom + 8) + 'px' : ''; // PC : sous la frise de l'ordre de jeu
+    return; }
   $('afrise').hidden = true; $('afrise').innerHTML = '';
   fr.hidden = !phoneLog; fr.innerHTML = phoneLog ? jPillHtml() : ''; arenaFocus = null; arenaTerrOpen = false;
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   // panneau avant le plateau : le relief se cadre autour (sur PC, le placement passe dans le bandeau du bas, plus de panneau)
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? (pcWide() ? '' : placePanel()) : playPanel();
-  drawBoard();
+  drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
 }
 function placeButton(id: string) {
   if (id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
