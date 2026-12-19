@@ -11,11 +11,13 @@ import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
 import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
-import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx, type FxKind } from './vie3d';
-import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
+import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
+/** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
+const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import * as E from './estampe3d';
@@ -59,6 +61,12 @@ export class Arena3D {
   fxSeen: string[] = [];
   /** Retard du coup reçu ou de la chute sur l'élan de l'attaquant (ms), pour les tests. */
   fxGap: number[] = [];
+  /** Durée du geste de l'attaquant (ms) à chaque coup, pour les tests : le retard du défenseur doit la couvrir. */
+  fxNeed: number[] = [];
+  /** Heure (performance.now) où le dernier coup reçu ou la dernière chute finit. */
+  private fxUntil = 0;
+  /** Temps qu'il reste (ms) avant la fin des gestes en cours : l'adversaire attend avant d'enchaîner. */
+  fxLeft() { return Math.max(0, this.fxUntil - performance.now()); }
   private key = '';
   private g: SqGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -396,7 +404,7 @@ export class Arena3D {
       this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
-      this.prevActive = null;
+      this.prevActive = null; this.fxUntil = 0;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = performance.now();
@@ -404,7 +412,9 @@ export class Arena3D {
     const hurt = v.figs.filter(f => { const e = this.figs.get(f.id); return e && f.hp < e.hp; }).map(f => f.id);
     const gone = [...this.figs.keys()].filter(id => !v.figs.some(f => f.id === id));
     const atk = this.prevActive && this.figs.get(this.prevActive.id), struck = [...hurt, ...gone].filter(id => atk && this.figs.get(id)?.owner !== atk.owner);
-    if (!fast && atk && struck.length && !fresh) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); }
+    // le défenseur ne réagit qu'une fois le geste de l'attaquant fini (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
+    let hitDelay = 0;
+    if (!fast && atk && struck.length && !fresh) { atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now }; this.fxSeen.push(atk.fx.kind); hitDelay = fxDur(atk.obj, atk.fx.kind); this.fxNeed.push(hitDelay); }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
@@ -412,7 +422,7 @@ export class Arena3D {
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? FX_DELAY : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); }
+      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       e.hp = f.hp;
       if (!fast && e.obj.position.distanceTo(to) > 0.3) e.tween = { from: e.obj.position.clone(), t0: performance.now() };
       else { e.obj.position.copy(to); e.tween = undefined; }
@@ -423,7 +433,7 @@ export class Arena3D {
       const e = this.figs.get(id)!; this.figs.delete(id);
       if (!fast && !fresh) { // tombé au combat : il finit sa chute, puis disparaît
         e.obj.traverse(o => { if (o.name === 'hp' || o.name === 'wpn' || o.name === 'dmg') o.visible = false; });
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0: now + (struck.includes(id) ? FX_DELAY : 0) } }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(FX_DELAY);
+        const t0 = now + (struck.includes(id) ? hitDelay : 0); this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 } }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(t0 - now); this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
