@@ -7,9 +7,10 @@ import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
+import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc } from './decor3d';
 import { natureArena } from './nature3d';
-import { loadObjets, poser, peinture } from './objets3d';
+import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_DELAY, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
@@ -82,7 +83,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -108,7 +109,11 @@ export class Arena3D {
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.position.y = ARENA_TOP; this.proxy.updateMatrixWorld();
 
-    canvas.addEventListener('click', e => { const p = this.pick(e.clientX, e.clientY); if (p.id !== null || p.cell) this.onPick(p); });
+    this.bindView();
+    canvas.addEventListener('click', e => {
+      if (this.dragged) { this.dragged = false; return; } // fin d'un glisser : pas un toucher
+      const p = this.pick(e.clientX, e.clientY); if (p.id !== null || p.cell) this.onPick(p);
+    });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -172,7 +177,9 @@ export class Arena3D {
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
           if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
-            : { k: 'rochers', x: w.x, y: ARENA_TOP - 0.06 - hash(x, y, 5) * 0.15, z: w.z, h: 0.5 + hash(x, y, 2) * 0.35, rot: hash(x, y) * 6.28, sx: 0.75 + hash(x, y, 7) * 0.5, sz: 0.7 + hash(x, y, 9) * 0.5 });
+            : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
+              const rk = ROCHES[Math.floor(hash(x, y, 11) * ROCHES.length) % ROCHES.length], t = rocheTaille(rk, hash(x, y, 2), hash(x, y, 7), hash(x, y, 9), 1.25);
+              return { k: rk, x: w.x, y: ARENA_TOP - 0.04 - hash(x, y, 5) * 0.2 * t.h, z: w.z, h: t.h, rot: hash(x, y) * 6.28, sx: t.sx, sz: t.sz }; })());
           return;
         }
         if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
@@ -209,8 +216,48 @@ export class Arena3D {
       target.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), ((b.y0 + b.y1) / 2 - (safe.y0 + safe.y1) / 2) * hh)
         .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), ((b.x0 + b.x1) / 2 - (safe.x0 + safe.x1) / 2) * hh * cam.aspect);
     }
-    place(d);
+    this.cam0 = { target: target.clone(), dir: dir.clone(), d };
+    this.clampPan(); this.applyView();
+  }
+
+  // ---------- zoom (molette) et déplacement (glisser) sur grand écran, comme le plateau (demande d'Hervé le 18/12/2026) ----------
+  private cam0 = { target: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), d: 30 };
+  private zoom = 1;
+  private pan = new THREE.Vector3();
+  private applyView() {
+    const cam = this.camera, v = this.cam0, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
+    cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    this.opts.onView?.(this.zoom > 1.01);
     this.request();
+  }
+  private ground(clientX: number, clientY: number) {
+    const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const p = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -ARENA_TOP), p) ? p : null;
+  }
+  /** Le centre de la vue reste au-dessus de l'arène : on ne peut pas la perdre de vue en glissant. */
+  private clampPan() {
+    const { ex, ez } = sqSize(this.g), k = 1 - 1 / this.zoom, hx = (ex / 2) * k + 0.3 * k, hz = (ez / 2) * k + 0.3 * k;
+    this.pan.x = Math.max(-hx, Math.min(hx, this.pan.x)); this.pan.z = Math.max(-hz, Math.min(hz, this.pan.z)); this.pan.y = 0;
+  }
+  /** Zoom vers un point de l'écran (1 = vue d'ensemble, jusqu'à 2,4). */
+  zoomAt(clientX: number, clientY: number, factor: number) {
+    const z1 = Math.max(1, Math.min(2.4, this.zoom * factor)), p = this.ground(clientX, clientY);
+    if (p && z1 > this.zoom) this.pan.add(p.sub(this.cam0.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
+    this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
+  }
+  /** Retour à la vue d'ensemble de toute l'arène. */
+  overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
+  zoomed() { return this.zoom > 1.01; }
+  private zp = { dragged: false };
+  private get dragged() { return this.zp.dragged; }
+  private set dragged(v: boolean) { this.zp.dragged = v; }
+  /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
+  private bindView() {
+    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), panBy: (x0, y0, x1, y1) => {
+      const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
+      this.pan.sub(b.sub(a)); this.clampPan(); this.applyView();
+    } });
   }
 
   private applyBig() {
@@ -342,7 +389,7 @@ export class Arena3D {
   // ---------- mise à jour ----------
   update(v: ArenaView3D) {
     this.last = v;
-    if (v.key !== this.key) { this.key = v.key; this.build(v); }
+    if (v.key !== this.key) { this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.build(v); } // nouveau combat : vue d'ensemble
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = performance.now();
     // un peu de vie (Hervé, 18/12/2026) : qui vient de frapper prend son élan, l'ennemi touché recule, celui qui tombe finit sa chute
