@@ -130,6 +130,8 @@ export class Board3D {
   private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean }>();
   /** Pour les tests : marches vues (pion, nombre de cases, durée) et pions vus tournés dans le sens de la marche. */
   walkSeen: { id: number; cells: number; ms: number; pts: { x: number; z: number }[] }[] = []; walkFaced: number[] = [];
+  /** Pour les tests : pions dont les jambes ont marché. */
+  legs = new Set<number>();
   private lastFrame = 0;
   private idleAt = 0;
   private terrainKey = '';
@@ -617,7 +619,7 @@ export class Board3D {
         const w = walkAt(e.walk, now);
         e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!fig) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.15; // pion en bois : un petit bond par case
-        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; if (e.walk.turn) heading = w.yaw; }
+        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; if (e.walk.turn) { walk = w.steps / 2; heading = w.yaw; this.legs.add(id); } } // jambes seulement pour une vraie marche (Hervé, 20/12/2026 : le pion sélectionné, soulevé, bougeait les jambes)
       }
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.rest !== undefined) { // tourné dans le sens de la marche, puis retour à sa pose face à l'ennemi
