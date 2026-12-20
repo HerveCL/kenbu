@@ -181,12 +181,12 @@ export function natureBoard(v: NatureBoardIn) {
       if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)
         const a = Math.PI * (0.18 + 0.64 * (i + 0.2 + r(ci, i + 120) * 0.6) / 3), rr = 0.66 + r(ci, i + 130) * 0.16, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
         poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: 1.1 + r(ci, i + 140) * 0.25, rot: r(ci, i + 150) * 6.28 }); }
-      if (M) flore(ci, c, [['fougere', 2, 0.16, 0.06], ['tronc', r(ci, 171) < 0.55 ? 1 : 0, 0.11, 0.03]]);
+      if (M) flore(ci, c, [['fougere', 2, 0.32, 0.12], ['tronc', r(ci, 171) < 0.55 ? 1 : 0, 0.22, 0.06]]);
       for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         if (M && z <= c.z + 0.1 && i % 3) continue; // au fond : les touffes modélisées remplacent la plupart des tiges
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // devant le pion : tiges plus basses
     } else if (c.t === 'riziere') {
-      if (M) flore(ci, c, [['iris', 2, 0.2, 0.08], [r(ci, 172) < 0.5 ? 'flotte' : 'souche', r(ci, 173) < 0.6 ? 1 : 0, 0.12, 0.04]]);
+      if (M) flore(ci, c, [['iris', 2, 0.4, 0.16], [r(ci, 172) < 0.5 ? 'flotte' : 'souche', r(ci, 173) < 0.6 ? 1 : 0, 0.24, 0.08]]);
       for (let i = 0; i < 26; i++) { const a = r(ci, i) * 6.28, rr = 0.56 + r(ci, i + 50) * 0.42, // plus de roseaux (Hervé, 18/12/2026) ; le centre reste libre pour le pion
         x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         put(z, E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, (0.35 + r(ci, i + 60) * 0.35) * (z > c.z + 0.15 ? 0.7 : 1), ci * 30 + i)); }

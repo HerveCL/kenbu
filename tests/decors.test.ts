@@ -149,7 +149,9 @@ test('plateau : troncs, fougères et iris dans les bambous et le marais, à la t
   for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k) || (FLORE_PLATEAU as string[]).includes(p.k), 'objet inattendu : ' + p.k);
   for (const k of ['fougere', 'iris']) assert.ok(flore.some(p => p.k === k), 'aucun ' + k + ' sur le plateau');
   assert.ok(flore.some(p => p.k === 'tronc'), 'aucun tronc couché dans les bambous');
-  for (const p of flore) assert.ok(p.h <= 0.3, 'végétation trop grande pour la case : ' + p.k + ' ' + p.h);
+  // Hervé, 20/12/2026 : taille doublée (trop petits)
+  assert.ok(Math.max(...flore.filter(p => p.k === 'fougere').map(p => p.h)) >= 0.32, 'fougères trop petites');
+  for (const p of flore) assert.ok(p.h <= 0.6, 'végétation trop grande pour la case : ' + p.k + ' ' + p.h);
 });
 
 test('plateau : texture de roche sur les collines seulement si on la donne', () => {
