@@ -13,6 +13,9 @@ for (let i = 0; i < 60; i++) { try { await fetch(BASE); break; } catch { await n
 const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bin/google-chrome' } : {};
 // WebGL sans carte graphique : rendu logiciel (SwiftShader), plus lent qu'un téléphone mais complet
 const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+// Sur GitHub, la 3D tourne en WebGL logiciel sur une machine lente : les captures et les clics y prennent parfois plus de 30 s.
+const _newContext = browser.newContext.bind(browser);
+browser.newContext = async (o) => { const c = await _newContext(o); c.setDefaultTimeout(process.env.CI ? 90000 : 30000); return c; };
 const errors = [];
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 const panelH = {}, arena3dChecks = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
