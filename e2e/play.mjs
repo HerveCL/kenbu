@@ -82,6 +82,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
       if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')');
+      // arène du terrain (Hervé, 20/12/2026) : sol continu fait d'un seul sol peint (couleur + relief), sans mélange ; fond peint mis de côté
+      const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 2, null, { timeout: 30000 }).catch(() => null)
+        .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, d: window.kenbuArena3d.dalles3d(), f: window.kenbuArena3d.fond3d() })));
+      if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, ni dalles ni fond peint) ' + JSON.stringify(ad));
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
@@ -382,6 +386,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
       return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
     if (!fr.n || fr.bad.length) note(vp.name, 'PC : bambous devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+    // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
+    const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
+    await page.waitForTimeout(700);
+    const w1 = await page.evaluate(() => window.kenbu3d.wind3d());
+    await page.evaluate(() => { window.kenbuFast = true; });
+    if (w0.tufts < 3000) note(vp.name, 'PC : herbes hautes absentes ou trop rares (' + w0.tufts + ' touffes)');
+    if (!(w1.t > w0.t)) note(vp.name, 'PC : les herbes hautes ne bougent pas avec le vent');
+    if (w0.fond) note(vp.name, 'PC : fond peint du plateau affiché alors qu\'Hervé l\'a mis de côté');
   }
   // plus de carte « À toi de jouer » (choix d'Hervé) : le n° du tour est dans le coin du plateau
   const tag = await page.evaluate(() => ({ txt: document.getElementById('turntag').textContent, vis: !document.getElementById('turntag').hidden, card: /À toi de jouer|L'IA réfléchit/.test(document.getElementById('panel').textContent) }));

@@ -22,6 +22,8 @@ function sample(img: ImageData, u: number, v: number, out: THREE.Color) {
 /** Facettes au plus par objet : les pins du 19/12 (aiguilles en milliers de petits morceaux) résistent à la simplification ;
  *  au-delà, on retire les plus petites facettes (bouts d'aiguilles, invisibles à l'écran) pour rester sous 600 Ko. */
 const MAX_FACES = 36000;
+/** Le susuki (20/12/2026, des milliers de brins fins) reste au-dessus de 600 Ko à 36 000 facettes. */
+const MAX_BY: Partial<Record<ObjetKey, number>> = { susuki: 32000 };
 function cap(g: THREE.BufferGeometry, max: number) {
   const P = g.attributes.position, n = P.count / 3; if (n <= max) return g;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), area = new Float32Array(n);
@@ -41,7 +43,7 @@ async function bake(key: ObjetKey): Promise<Baked> {
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s0.y, 1 / s0.y, 1 / s0.y);
   if (TRIM[key]) g = trim(g, TRIM[key]!);
   g = g.index ? g.toNonIndexed() : g;
-  g = cap(g, MAX_FACES);
+  g = cap(g, MAX_BY[key] ?? MAX_FACES);
   const img = pixels((mesh.material as THREE.MeshStandardMaterial).map), uv = g.attributes.uv, P = g.attributes.position, n = P.count;
   const col = new Uint8Array(n), c = new THREE.Color(), sc = new THREE.Color(), a = new THREE.Vector3(), bb = new THREE.Vector3(), d = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   for (let i = 0; i < n; i += 3) {

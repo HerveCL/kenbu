@@ -1,0 +1,141 @@
+// Décors du 20/12/2026 (demande d'Hervé) : herbes hautes au vent sur les plaines du plateau, arène habillée selon son terrain
+// (dalles, pentes rocheuses et pins, forêt de bambous, eau et roseaux), sol qui se perd dans la brume sur le fond peint.
+import { test } from 'vitest';
+import assert from 'node:assert';
+import * as THREE from 'three';
+import * as S from '../src/engine/board';
+import { natureBoard, natureArena, solVersion, solPoids, SOL_VERSIONS, SOL_PEINT } from '../src/ui/nature3d';
+import { existsSync } from 'node:fs';
+import { toWorld } from '../src/ui/hexmath';
+import { fondStyle, areneStyle, herbesOn } from '../src/ui/decor3d';
+import { isPin, isRoche, BOIS } from '../src/ui/objets3d';
+
+const tufts = (g: THREE.Object3D) => { const m = g.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined; if (!m) return [];
+  const out: THREE.Vector3[] = [], mt = new THREE.Matrix4(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mt); out.push(new THREE.Vector3().setFromMatrixPosition(mt)); } return out; };
+
+// Hervé, 20/12/2026 : herbes sèches sur toute la case de plaine, centre compris
+for (const seed of [42, 2026]) test(`herbes hautes (graine ${seed}) : seulement sur les plaines, sur toute la case`, () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(seed, true), sx = 1.2, n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx });
+  const pts = tufts(n.group), cells = S.CELLS.map(c => ({ ...c, w: toWorld(c.q, c.r), t: terrain[S.key(c.q, c.r)] }));
+  assert.ok(pts.length > 6000, 'herbes hautes trop rares : ' + pts.length);
+  let onPlain = 0, centre = 0;
+  for (const p of pts) {
+    let best = cells[0], bd = 99; for (const c of cells) { const d = Math.hypot((p.x - c.w.x * sx) / sx, p.z - c.w.z); if (d < bd) { bd = d; best = c; } }
+    if (bd > 0.95) continue; // prairie autour du plateau
+    assert.strictEqual(best.t, 'plaine', `touffe dans une case ${best.t} (${best.q},${best.r})`);
+    if (bd < 0.2) centre++;
+    onPlain++;
+  }
+  assert.ok(onPlain > 3000, 'trop peu d\'herbes hautes sur les plaines : ' + onPlain);
+  assert.ok(centre > onPlain * 0.03, 'le centre des cases de plaine doit avoir ses herbes : ' + centre + ' / ' + onPlain);
+  assert.strictEqual(tufts(natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx, herbes: false }).group).length, 0, '?herbes=non les retire');
+});
+
+test('fond peint : le sol du plateau se perd dans la brume loin des cases, pas sur le champ de bataille', () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true), n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, fondu: true });
+  const g = n.group.getObjectByName('natureGround') as THREE.Mesh, col = g.geometry.attributes.color, pos = g.geometry.attributes.position;
+  assert.strictEqual(col.itemSize, 4, 'couleurs avec transparence');
+  let far0 = 0, nearHidden = 0;
+  for (let i = 0; i < pos.count; i += 7) {
+    const x = pos.getX(i), z = pos.getZ(i), d = Math.min(...S.CELLS.map(c => { const w = toWorld(c.q, c.r); return Math.hypot(x - w.x, z - w.z); }));
+    if (d < 1.2 && col.getW(i) < 0.99) nearHidden++;
+    if (d > 4.5 && col.getW(i) < 0.01) far0++;
+  }
+  assert.strictEqual(nearHidden, 0, 'le sol des cases doit rester opaque');
+  assert.ok(far0 > 100, 'le sol lointain doit disparaître pour montrer la peinture');
+});
+
+const inGrid = (p: { x: number; z: number }, ex: number, ez: number) => Math.abs(p.x) < ex / 2 && Math.abs(p.z) < ez / 2;
+test('arène en dalles : une dalle par case, décor du terrain autour et jamais sur les cases', () => {
+  const ex = 8, ez = 6;
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) {
+    const a = natureArena(ex, ez, t, { style: 'dalles', fondu: true });
+    assert.ok(a.getObjectByName('dalles'), t + ' : pas de dalles');
+    for (const p of a.userData.poses) assert.ok(!inGrid(p, ex, ez), `${t} : objet ${p.k} posé sur une case (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+  }
+  const col = natureArena(ex, ez, 'colline', { style: 'dalles' }).userData.poses as { k: any }[];
+  assert.ok(col.filter(p => isRoche(p.k)).length >= 8 && col.some(p => isPin(p.k)), 'colline : rochers et pins autour (montagne)');
+  assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => p.k === 'bambou').length >= 12, 'bambouseraie : forêt de bambous autour');
+  assert.ok(natureArena(ex, ez, 'riziere', { style: 'dalles' }).getObjectByName('roseaux'), 'marais : roseaux');
+  const plaine = tufts(natureArena(ex, ez, 'plaine', { style: 'dalles' }));
+  assert.ok(plaine.length > 1000 && plaine.every(p => !inGrid(p, ex - 0.2, ez - 0.2)), 'plaine : herbes hautes autour, pas sur les cases');
+  assert.strictEqual(natureArena(ex, ez, 'colline', { style: 'avant' }).userData.poses.length, 0, 'arène d\'avant : rien autour');
+  // massifs Meshy d'Hervé (20/12/2026) : susuki en plaine et sur la colline, fougères en bambouseraie et sur la colline
+  const kinds = (t: S.TerrainKey) => (natureArena(ex, ez, t, { style: 'sol' }).userData.poses as { k: string }[]).map(p => p.k);
+  assert.ok(kinds('plaine').filter(k => k === 'susuki').length >= 8, 'plaine : touffes de susuki');
+  assert.ok(kinds('bambou').filter(k => k === 'fougere').length >= 8, 'bambouseraie : fougères');
+  assert.ok(kinds('colline').includes('susuki') && kinds('colline').includes('fougere'), 'colline : susuki et fougères');
+  // Hervé, 20/12/2026 : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
+  assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
+  assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
+  assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
+});
+
+// Hervé, 20/12/2026 : fond peint mis de côté, arène en sol continu (solution 2)
+test('réglages des décors : valeurs par défaut sans navigateur', () => {
+  assert.strictEqual(fondStyle(), 'non'); assert.strictEqual(areneStyle(), 'sol'); assert.ok(herbesOn());
+});
+
+// Hervé, 20/12/2026 : sols de l'arène tirés de ses textures Poly Haven, 2 ou 3 mêlés en zones, plusieurs versions par terrain
+test('sols de l\'arène : chaque version existe, la même pendant un combat, et varie d\'un combat à l\'autre', () => {
+  for (const [jeu, V] of [['photo', SOL_VERSIONS], ['peint', SOL_PEINT]] as const) for (const [t, vs] of Object.entries(V) as [S.TerrainKey, string[][]][]) {
+    // photos : 3 versions mêlées ; sols peints : un seul sol, sans mélange (Hervé, 20/12/2026)
+    if (jeu === 'photo') assert.ok(vs.length >= 3, t + ' : au moins 3 versions');
+    else assert.ok(vs.length === 1 && new Set(vs[0]).size === 1, t + ' : un seul sol peint, sans mélange');
+    for (const v of vs) { assert.strictEqual(v.length, 3); for (const n of v) for (const f of [n, n + '-relief'])
+      assert.ok(existsSync(`src/assets/sols/${f}.webp`), `${t} : fichier ${f}.webp manquant`); }
+    const seen = new Set<number>();
+    for (let k = 0; k < 40; k++) { const cle = `${t}:${k},2|${k % 5},4`, a = solVersion(t, cle, jeu), b = solVersion(t, cle, jeu);
+      assert.deepStrictEqual(a, b, 'même combat, même sol'); assert.deepStrictEqual(a.noms, vs[a.index]); seen.add(a.index); }
+    assert.strictEqual(seen.size, vs.length, t + ' : toutes les versions doivent sortir');
+  }
+  // Hervé, 20/12/2026 : ses sols peints au style des objets, par défaut ; le sol du terrain domine toujours
+  assert.ok(solVersion('colline', 'x').noms.every(n => n.startsWith('peint-')), 'sols peints par défaut');
+  for (const [t, main] of [['colline', 'peint-roche'], ['riziere', 'peint-vase'], ['bambou', 'peint-feuilles'], ['plaine', 'peint-prairie']] as const)
+    assert.ok(SOL_PEINT[t].every(v => v[0] === main), t + ' : le sol du terrain domine');
+});
+
+test('sols de l\'arène : trois zones visibles sur la grille (un sol dominant, des plaques, des taches)', () => {
+  for (let v = 0; v < 12; v++) {
+    let n = 0, b = 0, c = 0;
+    for (let x = -4; x <= 4; x += 0.25) for (let z = -3; z <= 3; z += 0.25) { const w = solPoids(x, z, v * 83); n++; if (w[1] > 1) b++; if (w[2] > 1) c++; }
+    assert.ok(b > 0 && b < n * 0.8, `variante ${v} : 2e sol ${(b / n * 100).toFixed(0)} % de la grille`);
+    assert.ok(n - b > n * 0.2, `variante ${v} : le 1er sol doit rester visible`);
+    void c;
+  }
+  const tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
+  const a = natureArena(8, 6, 'colline', { style: 'sol', sol: { couches: [tx(), tx(), tx()], variante: 5 } });
+  const g = a.getObjectByName('natureGround') as THREE.Mesh;
+  assert.strictEqual((g.material as THREE.Material).name, 'solPhoto');
+  assert.strictEqual(g.geometry.attributes.splat?.itemSize, 3, 'poids des sols par sommet');
+  const b2 = natureArena(8, 6, 'colline', { style: 'sol', sol: { couches: [tx(), tx(), tx()], variante: 600 } }).getObjectByName('natureGround') as THREE.Mesh;
+  let diff = 0; for (let i = 0; i < g.geometry.attributes.splat.count; i += 13) if (Math.abs(g.geometry.attributes.splat.getY(i) - b2.geometry.attributes.splat.getY(i)) > 0.5) diff++;
+  assert.ok(diff > 50, 'deux variantes doivent dessiner des zones différentes');
+});
+
+// Hervé, 20/12/2026 : eau du marais avec troncs, rochers et végétation
+test('arène du marais : troncs et rochers dans l\'eau, jamais sur les cases', () => {
+  const ex = 8, ez = 6, tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
+  for (const variante of [0, 7, 300]) {
+    const a = natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [tx(), tx(), tx()], variante }, ecorce: tx() });
+    const poses = a.userData.poses as { k: any; x: number; z: number }[];
+    // troncs Meshy d'Hervé (tronc couché, bois flotté, souche) et iris, autour de la grille
+    assert.ok(poses.filter(q => BOIS.includes(q.k)).length >= 5, 'troncs, souches et bois flotté dans l\'eau');
+    assert.ok(poses.filter(q => q.k === 'iris').length >= 6, 'iris au bord de l\'eau');
+    assert.ok(!a.getObjectByName('troncs'), 'troncs du code remplacés par ceux de Meshy');
+    assert.ok(poses.filter(q => isRoche(q.k)).length >= 4, 'rochers dans l\'eau');
+    for (const q of poses) assert.ok(!inGrid(q, ex, ez), 'objet sur une case');
+    assert.ok(a.getObjectByName('roseaux') && a.getObjectByName('herbesHautes'), 'roseaux et touffes de végétation');
+  }
+});
+
+// CI du 20/12/2026 : préparer les plantes de l'arène avec le plateau retardait sa première image ; le plateau n'en charge aucune
+test('le plateau ne charge que ses objets (ni troncs ni plantes de l\'arène)', async () => {
+  const { OBJETS_PLATEAU, FLORE } = await import('../src/ui/objets3d');
+  assert.ok(FLORE.every(k => !OBJETS_PLATEAU.includes(k)));
+  S.setSize(5, 'allonge');
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 });
+  for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k), 'objet du plateau non chargé : ' + p.k);
+});

@@ -8,7 +8,11 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
-export type ObjetKey = PinKey | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue;
+export type ObjetKey = PinKey | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue | Flore;
+/** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
+export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki';
+export const FLORE: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'susuki'];
+export const BOIS: Flore[] = ['tronc', 'souche', 'flotte'];
 /** Rochers sans mousse déposés par Hervé le 18/12/2026 au soir : rocher dressé, dalle plate, petite falaise en gradins. */
 export type RocheNue = 'dresse' | 'dalle' | 'falaise';
 export const ROCHES_NUES: RocheNue[] = ['dresse', 'dalle', 'falaise'];
@@ -34,7 +38,7 @@ export function rocheTaille(k: ObjetKey, a: number, b: number, c: number, scale 
   return { h, sx: 0.85 + b * 0.35, sz: 0.85 + c * 0.35 };
 }
 export type Peinture = 'estampe';
-export const OBJETS: ObjetKey[] = [...PINS, 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES];
+export const OBJETS: ObjetKey[] = [...PINS, 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES, ...FLORE];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -58,7 +62,6 @@ export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline
 type Lib = Record<ObjetKey, Objet>;
 // fichiers préparés par tools/objets (JSON : le jeu publié ne sert pas les .glb)
 const URLS = import.meta.glob('../assets/objets/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-let cache: Promise<Lib> | null = null;
 
 /** Attributs compressés (entiers normalisés, meshopt) recopiés en flottants : sinon la mise à l'échelle les écrête à ±1. */
 export function toFloat(src: THREE.BufferGeometry) {
@@ -73,7 +76,8 @@ export function toFloat(src: THREE.BufferGeometry) {
 }
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
-const LINE: Record<ObjetKey, number> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012 };
+const LINE: Record<ObjetKey, number> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012,
+  tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, susuki: 0.002 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
 const isMoss = (p: THREE.Color) => MOSS.some(m => m.equals(p));
@@ -108,10 +112,19 @@ export function trim(src: THREE.BufferGeometry, y0: number) {
   return out;
 }
 
+/** Palette des troncs et des plantes (20/12/2026) : celle du jeu, plus la paille et les plumets du susuki, le violet éteint des iris,
+ *  le bois pâle du bois flotté et l'écorce brune (sinon tout tombait dans le vert ou le gris). */
+const PAL_FLORE = [...PAL, ...[0xb8a565, 0xd0bb7c, 0xe2d8bb, 0x9f8a55, 0x6b5a86, 0x8a74a3, 0xb0a898, 0x7c756a, 0x5e4c3a, 0x86934f].map(c => new THREE.Color(c))];
+function nearestFlore(c: THREE.Color) {
+  let best = PAL_FLORE[0], bd = 1e9;
+  for (const p of PAL_FLORE) { const dr = c.r - p.r, dg = c.g - p.g, db = c.b - p.b, rm = (c.r + p.r) / 2, d = (2 + rm) * dr * dr + 4 * dg * dg + (3 - rm) * db * db; if (d < bd) { bd = d; best = p; } }
+  return best;
+}
 /** Couleur d'une facette pour la peinture « estampe » (choix d'Hervé le 18/12/2026) : couleur de la texture Meshy ramenée à la palette ;
  *  rochers (et rocher du pin) peints comme la pierre du jeu, clair dessus, sombre sur les flancs, un peu de mousse sur le dessus
  *  seulement (remarque d'Hervé : trop moussus). Sert à la préparation des fichiers (tools/objets). */
 export function paintFace(key: ObjetKey, c: THREE.Color, y: number, ny: number, i: number) {
+  if ((FLORE as ObjetKey[]).includes(key)) return nearestFlore(c).clone();
   if ((ROCHES_NUES as ObjetKey[]).includes(key)) { // rochers sans mousse : pierre du jeu, fissures sombres de la texture gardées
     const t = stoneTone(ny, y, i), l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; return l < 0.2 ? t.multiplyScalar(0.72) : t; }
   const p = nearestInk(c);
@@ -146,14 +159,20 @@ function prepare(d: Baked, key: ObjetKey): Objet {
   return { geo: g, mat, outline, size };
 }
 
-/** Charge les objets une seule fois. */
-export function loadObjets(): Promise<Lib> {
-  if (!cache) cache = Promise.all(OBJETS.map(async k => {
-    const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
-    return [k, prepare(await (await fetch(url)).json() as Baked, k)] as const;
+/** Charge les objets une seule fois chacun. Le plateau ne charge pas les troncs et les plantes de l'arène (FLORE) : leur préparation
+ *  (contour de plusieurs dizaines de milliers de facettes) retardait la première image du plateau sur une machine lente. */
+const one = new Map<ObjetKey, Promise<Objet>>();
+export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
+  return Promise.all(keys.map(k => {
+    if (!one.has(k)) one.set(k, (async () => {
+      const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
+      return prepare(await (await fetch(url)).json() as Baked, k);
+    })());
+    return one.get(k)!.then(o => [k, o] as const);
   })).then(e => Object.fromEntries(e) as Lib);
-  return cache;
 }
+/** Objets du plateau (tout sauf les troncs et plantes de l'arène). */
+export const OBJETS_PLATEAU: ObjetKey[] = OBJETS.filter(k => !(FLORE as ObjetKey[]).includes(k));
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number }

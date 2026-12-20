@@ -41,7 +41,7 @@ test('trois pins noueux (Hervé, 19/12/2026) : tous chargés, plus larges que pr
   S.setSize(5, 'allonge'); const seen = new Set<string>();
   for (const seed of [1, 2, 3, 4, 5, 6, 42, 2026]) { const terrain = S.makeTerrain(seed, true); natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.forEach(p => isPin(p.k) && seen.add(p.k)); }
   assert.strictEqual(seen.size, 3, 'les trois pins : ' + [...seen]);
-});
+}, 20000); // lit et décode trois gros fichiers : plus de 5 s sur une machine d'intégration chargée par les autres tests en parallèle
 
 test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise, peints en pierre sans une facette verte', () => {
   assert.deepStrictEqual(ROCHES_NUES, ['dresse', 'dalle', 'falaise']);
