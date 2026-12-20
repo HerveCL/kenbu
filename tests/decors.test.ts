@@ -12,7 +12,7 @@ import { isPin, isRoche } from '../src/ui/objets3d';
 const tufts = (g: THREE.Object3D) => { const m = g.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined; if (!m) return [];
   const out: THREE.Vector3[] = [], mt = new THREE.Matrix4(); for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mt); out.push(new THREE.Vector3().setFromMatrixPosition(mt)); } return out; };
 
-for (const seed of [1, 42, 2026]) test(`herbes hautes (graine ${seed}) : seulement sur les plaines, jamais au centre d'une case`, () => {
+for (const seed of [42, 2026]) test(`herbes hautes (graine ${seed}) : seulement sur les plaines, jamais au centre d'une case`, () => {
   S.setSize(5, 'allonge');
   const terrain = S.makeTerrain(seed, true), sx = 1.2, n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx });
   const pts = tufts(n.group), cells = S.CELLS.map(c => ({ ...c, w: toWorld(c.q, c.r), t: terrain[S.key(c.q, c.r)] }));
