@@ -21,8 +21,9 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 const key = (q: number, r: number) => q + ',' + r;
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
-import { pcLook, isBig, safeNdc } from './decor3d';
+import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
+import { Backdrop } from './fond3d';
 import { loadObjets, poser, peinture } from './objets3d';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
@@ -157,6 +158,7 @@ export class Board3D {
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
   private ink: E.LightSet;
+  private backdrop: Backdrop;
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
@@ -182,6 +184,8 @@ export class Board3D {
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
+    // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
+    this.backdrop = new Backdrop('plateau', fondStyle(), 11); this.backdrop.group.visible = false; this.camera.add(this.backdrop.group); this.scene.add(this.camera);
 
     this.bindView();
     canvas.addEventListener('click', e => {
@@ -269,7 +273,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non' });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';
@@ -331,6 +335,7 @@ export class Board3D {
     const cam = this.camera, v = this.view, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
     cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) + (v.d - d);
+    this.backdrop.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
     this.opts.onView?.(this.zoom > 1.01);
     this.request();
   }
@@ -386,6 +391,7 @@ export class Board3D {
     const big = !!this.decor && this.yaw === 0 && isBig(w, h);
     if (this.decor) this.decor.visible = big;
     if (this.floor) this.floor.visible = !big;
+    this.backdrop.group.visible = big;
     const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
     const ch = big !== this.big; this.big = big;
@@ -587,11 +593,17 @@ export class Board3D {
         e.wasWalking = walk !== null;
       } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });
-    if (idleTick) this.idleAt = now;
+    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
-    if (moving || (breathe && figs)) this.raf = requestAnimationFrame(() => this.frame());
+    if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
   }
+  /** Herbes hautes au vent dans le paysage affiché : la boucle continue pour les faire bouger. */
+  private windy() { return !!this.decor?.visible && !!this.decor.getObjectByName('herbesHautes'); }
+  /** Pour les tests : herbes hautes (nombre de touffes) et heure du vent. */
+  /** Pour les tests : fond peint affiché (nombre de plans). */
+  fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
+  wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */
   poke() { this.request(); }

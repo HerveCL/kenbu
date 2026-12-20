@@ -55,7 +55,13 @@ function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number 
 // ---------------------------------------------------------------- plateau
 export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number;
   /** Objets modélisés (Meshy) au fond des collines et des bambouseraies, posés plus tard (objets3d.ts) ; sinon tout est dessiné par le code. */
-  objets?: boolean }
+  objets?: boolean;
+  /** Herbes hautes au vent sur les cases de plaine (demande d'Hervé le 20/12/2026) ; false pour les retirer (?herbes=non). */
+  herbes?: boolean;
+  /** Fond peint (fond3d.ts) : le sol se perd dans la brume autour du champ de bataille et laisse voir la peinture. */
+  fondu?: boolean }
+/** Sol qui se perd dans la brume (fond peint) : entre ces deux distances au centre de la case la plus proche. */
+const FADE = [1.9, 3.3];
 const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return { x: Math.cos(a), z: -Math.sin(a) }; };
 
 export function natureBoard(v: NatureBoardIn) {
@@ -92,9 +98,10 @@ export function natureBoard(v: NatureBoardIn) {
   const W = Math.max(...xs) - Math.min(...xs) + 34, D = Math.max(...zs) - Math.min(...zs) + 30, step = 0.13;
   const nx = Math.ceil(W / step), nz = Math.ceil(D / step);
   const geo = new THREE.PlaneGeometry(W, D, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate(cx, 0, cz);
-  const pos = geo.attributes.position, colA = new Float32Array(pos.count * 3), tmp = new THREE.Color();
+  const pos = geo.attributes.position, CS = v.fondu ? 4 : 3, colA = new Float32Array(pos.count * CS), tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), f = info(x, z); pos.setY(i, f.h);
+    if (CS === 4) colA[i * 4 + 3] = 1 - smooth(FADE[0], FADE[1], f.dmin + (vnoise(x * 0.8, z * 0.8, 71) - 0.5) * 0.9); // bord déchiré, comme un lavis
     const n1 = vnoise(x * 0.9, z * 0.9, 7);
     tmp.copy(COL.meadow).lerp(COL.meadow2, n1);
     tmp.lerp(COL.wild, smooth(0.9, 2.2, f.dmin) * 0.8);
@@ -102,10 +109,11 @@ export function natureBoard(v: NatureBoardIn) {
     if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? COL.rock : COL.rock2, smooth(0.15, 0.6, f.mount));
     if (f.marsh) tmp.lerp(f.h < WATER_Y ? COL.mud : COL.shore, f.marsh);
     E.inkGround(tmp);
-    const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; colA[i * 3] = tmp.r * k; colA[i * 3 + 1] = tmp.g * k; colA[i * 3 + 2] = tmp.b * k;
+    const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; colA[i * CS] = tmp.r * k; colA[i * CS + 1] = tmp.g * k; colA[i * CS + 2] = tmp.b * k;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(colA, 3)); geo.computeVertexNormals();
+  geo.setAttribute('color', new THREE.BufferAttribute(colA, CS)); geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, E.groundMat(W / 2.2, D / 2.2)); ground.receiveShadow = true; ground.name = 'natureGround';
+  if (CS === 4) { const gm0 = ground.material as THREE.Material; gm0.transparent = true; ground.renderOrder = -1; }
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
 
   // eau des marais
@@ -162,9 +170,27 @@ export function natureBoard(v: NatureBoardIn) {
   { // herbe en touffes (pas au centre des cases), brume au loin
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
-      if (f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
+      if ((v.fondu && f.dmin > FADE[0] + 0.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
       return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11));
-    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, [0.5, 1.1, 1.8]); out.add(fog);
+    if (v.herbes !== false) out.add(E.tallGrass(14000, rr => { // herbes hautes au vent : partout sur les plaines, et la prairie autour
+      const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
+      if (f.marsh > 0.2 || f.mount > 0.2 || f.bam > 0.25 || f.h < WATER_Y + 0.02) return null;
+      // case qui contient le point : la plus proche une fois l'étirement en largeur retiré (les hexagones sont étirés)
+      let nc = cells[0], nd = 99; for (const c of cells) { const d = Math.hypot((x - c.x) / SX, z - c.z); if (d < nd) { nd = d; nc = c; } }
+      const inBoard = nd <= 0.95;
+      if (inBoard && nc.t !== 'plaine') return null;
+      const lx = (x - nc.x) / SX, lz = z - nc.z, rr0 = Math.hypot(lx, lz);
+      if (inBoard) {
+        if (rr0 < 0.36) return null; // le centre reste dégagé : pied du pion, anneau, marques
+        let e = 0; for (let k = 0; k < 6; k++) e = Math.max(e, lx * Math.cos(k * Math.PI / 3) + lz * Math.sin(k * Math.PI / 3));
+        if (0.866 - e < 0.045) return null; // les traits des cases et des zones restent visibles
+        const front = lz > 0 && rr0 < 0.75; // devant le pion (côté caméra) : herbes plus basses, elles ne le cachent pas
+        return [x, f.h - 0.01, z, (front ? 0.16 : 0.27) * (0.6 + 0.4 * smooth(0.36, 0.6, rr0))];
+      }
+      if (f.dmin > FADE[1] || rr() < smooth(1.4, v.fondu ? FADE[0] + 0.3 : 3.2, f.dmin)) return null;
+      return [x, f.h - 0.01, z, 0.3];
+    }, 13));
+    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8]); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
   // filigrane des cases + contour des zones de départ, posés sur le sol
@@ -196,51 +222,136 @@ export function natureBoard(v: NatureBoardIn) {
 }
 
 // ---------------------------------------------------------------- arène
-export function natureArena(ex: number, ez: number, terrain: TerrainKey) {
+/** Arène du terrain (demande d'Hervé le 20/12/2026 : tuiles et décor extérieur propres à chaque terrain).
+ *  style « dalles » : chaque case est une dalle du terrain (pierre grise et cailloux en colline, pierres mouillées à fleur d'eau au marais,
+ *  terre sombre et feuilles mortes en bambouseraie, mottes d'herbe en plaine), joints creusés entre elles ;
+ *  « sol » : sol continu du terrain, grille en filigrane ; « avant » : l'arène d'avant (sol neutre, rien autour).
+ *  Autour : pentes rocheuses et pins (colline), eau, roseaux et nénuphars (marais), forêt de bambous (bambouseraie), herbes hautes (plaine) ;
+ *  puis le sol se perd dans la brume sur le fond peint (fondu). Les objets modélisés à poser sont rendus dans userData.poses. */
+export interface NatureArenaOpts { style?: 'dalles' | 'sol' | 'avant'; fondu?: boolean; herbes?: boolean }
+export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: NatureArenaOpts = {}) {
   const hx = ex / 2, hz = ez / 2, out = new THREE.Group(); out.name = 'natureArena';
-  const wet = terrain === 'riziere', Y = ARENA_TOP;
+  const style = o.style || 'avant', themed = style !== 'avant', dal = style === 'dalles';
+  const wet = terrain === 'riziere', Y = ARENA_TOP, poses: Pose[] = []; out.userData.poses = poses;
+  const R = (i: number, k: number) => h2(i, k, 31);
+  /** distance au bord de la grille (négative dedans) */
+  const dEdge = (x: number, z: number) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
   const hf = (x: number, z: number) => {
-    const d = Math.max(Math.abs(x) - hx, Math.abs(z) - hz); // distance au bord de la grille
+    const d = dEdge(x, z);
     let h = Y + (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.03 * smooth(-0.3, 0.2, d);
     if (wet) h -= 0.05;
+    if (dal && d < 0.05) h -= wet ? 0.03 : 0.035; // joints creusés entre les dalles
     h += smooth(0.5, 6, d) * (vnoise(x * 0.2, z * 0.2, 4) * 1.2 - 0.3);
-    if (terrain === 'colline') h += smooth(0.8, 4, d) * vnoise(x * 0.5, z * 0.5, 8) * 1.4;
+    if (terrain === 'colline') h += themed ? smooth(0.35, 2.6, d) * (0.5 + vnoise(x * 0.6, z * 0.6, 8) * 2.2) : smooth(0.8, 4, d) * vnoise(x * 0.5, z * 0.5, 8) * 1.4; // la montagne monte autour
+    if (themed && wet) h -= smooth(0.2, 1.2, d) * 0.12; // l'eau s'étend autour
     return h;
   };
-  const base = { plaine: COL.meadow, bambou: COL.bambooFloor, colline: COL.rock, riziere: COL.mud }[terrain];
+  const C = {
+    plaine: [COL.meadow, COL.meadow2], bambou: [new THREE.Color(0x4f553a), new THREE.Color(0x5e5738)], colline: [new THREE.Color(0x8e8b84), new THREE.Color(0x77746d)], riziere: [COL.mud, COL.shore],
+  }[terrain];
+  const base = themed ? C[0] : { plaine: COL.meadow, bambou: COL.bambooFloor, colline: COL.rock, riziere: COL.mud }[terrain];
+  const fade = (x: number, z: number) => o.fondu ? 1 - smooth(2.4, 4.2, dEdge(x, z) + (vnoise(x * 0.7, z * 0.7, 71) - 0.5) * 1.2) : 1;
   const S = 40, geo = new THREE.PlaneGeometry(S, S, 220, 220); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, ca = new Float32Array(pos.count * 3), tmp = new THREE.Color();
+  const CS = o.fondu ? 4 : 3, pos = geo.attributes.position, ca = new Float32Array(pos.count * CS), tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i); pos.setY(i, hf(x, z));
-    const d = Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
-    tmp.copy(base).lerp(terrain === 'colline' ? COL.rock2 : COL.meadow2, vnoise(x, z, 6) * 0.5).lerp(COL.wild, smooth(0, 3, d) * 0.6);
+    const x = pos.getX(i), z = pos.getZ(i), h = hf(x, z); pos.setY(i, h);
+    const d = dEdge(x, z);
+    if (themed) {
+      tmp.copy(C[0]).lerp(C[1], vnoise(x * 1.3, z * 1.3, 6));
+      if (terrain === 'colline') tmp.lerp(COL.wild, smooth(0.3, 0.9, vnoise(x * 0.9, z * 0.9, 12)) * smooth(0.6, 2, d) * 0.5); // un peu d'herbe rase sur les pentes
+      else if (terrain === 'plaine') tmp.lerp(COL.wild, smooth(0, 3, d) * 0.5);
+      else if (terrain === 'bambou') tmp.lerp(new THREE.Color(0x3d4630), smooth(0, 2, d) * 0.6);
+      else tmp.lerp(COL.mud, smooth(-0.5, 1, d));
+    } else tmp.copy(base).lerp(terrain === 'colline' ? COL.rock2 : COL.meadow2, vnoise(x, z, 6) * 0.5).lerp(COL.wild, smooth(0, 3, d) * 0.6);
     E.inkGround(tmp);
-    const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; ca[i * 3] = tmp.r * k; ca[i * 3 + 1] = tmp.g * k; ca[i * 3 + 2] = tmp.b * k;
+    const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; ca[i * CS] = tmp.r * k; ca[i * CS + 1] = tmp.g * k; ca[i * CS + 2] = tmp.b * k;
+    if (CS === 4) ca[i * 4 + 3] = fade(x, z);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(ca, 3)); geo.computeVertexNormals();
-  const g = new THREE.Mesh(geo, E.groundMat(S / 2.2, S / 2.2)); g.receiveShadow = true; out.add(g);
-  if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse)
-    const sh = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = 0.82 + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
-    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.6 })); w.receiveShadow = true; out.add(w); }
+  geo.setAttribute('color', new THREE.BufferAttribute(ca, CS)); geo.computeVertexNormals();
+  const g = new THREE.Mesh(geo, E.groundMat(S / 2.2, S / 2.2)); g.receiveShadow = true; g.name = 'natureGround'; out.add(g);
+  if (CS === 4) { (g.material as THREE.Material).transparent = true; g.renderOrder = -1; }
+  if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse) ; plus grande autour de l'arène du marais
+    const sh = new THREE.Shape(), big = themed ? 1.55 : 0.82; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + (dal ? -0.012 : 0.005), 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: themed ? 0.72 : 0.6 })); w.receiveShadow = true; out.add(w); }
+
+  // dalles : une par case, bords un peu irréguliers, teinte propre au terrain
+  if (dal) {
+    const tiles: G[] = [], bits: G[] = [], inked: G[] = [];
+    const tc = { colline: [0x9a978f, 0x86837b], riziere: [0x6f7466, 0x5d6356], bambou: [0x5c5440, 0x4e4836], plaine: [0x8e9461, 0x7f8756] }[terrain];
+    for (let i = 0; i < Math.round(ex); i++) for (let j = 0; j < Math.round(ez); j++) {
+      const cx = -hx + i + 0.5, cz = -hz + j + 0.5, s = new THREE.Shape(), id = i * 31 + j;
+      for (let k = 0; k < 8; k++) { const a = Math.PI / 4 + k * Math.PI / 4, cr = k % 2 === 0, rr = (cr ? 0.455 * Math.SQRT2 * 0.93 : 0.455) + (R(id, k) - 0.5) * 0.04;
+        const px = Math.cos(a) * rr, pz = Math.sin(a) * rr; k ? s.lineTo(px, pz) : s.moveTo(px, pz); }
+      const th = wet ? 0.05 : 0.06, t = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.015, bevelSegments: 1, steps: 1 });
+      t.rotateX(-Math.PI / 2); t.translate(cx, Y - th - 0.015, cz); // dessus de la dalle à la hauteur des pions
+      const col = new THREE.Color(tc[(i + j) % 2]).multiplyScalar(0.92 + R(id, 9) * 0.16);
+      tiles.push(colorize(t.index ? t.toNonIndexed() : t, col));
+      if (terrain === 'colline') for (let k = 0; k < 2 + Math.floor(R(id, 11) * 2); k++) { // cailloux aux coins, jamais au centre
+        const a = Math.PI / 4 + Math.floor(R(id, 20 + k) * 4) * Math.PI / 2 + (R(id, 30 + k) - 0.5) * 0.5, rr = 0.34 + R(id, 40 + k) * 0.08;
+        inked.push(E.rock(cx + Math.cos(a) * rr, Y - 0.02, cz + Math.sin(a) * rr, 0.035 + R(id, 50 + k) * 0.03, id * 7 + k, 0.8)); }
+      if (terrain === 'bambou') for (let k = 0; k < 6; k++) { // feuilles de bambou tombées
+        const a = R(id, 60 + k) * 6.28, rr = 0.12 + R(id, 70 + k) * 0.3, L = 0.09 + R(id, 80 + k) * 0.05;
+        bits.push(colorize(new THREE.PlaneGeometry(L, L * 0.22).rotateX(-Math.PI / 2).rotateY(R(id, 90 + k) * 6.28).translate(cx + Math.cos(a) * rr, Y + 0.003, cz + Math.sin(a) * rr), new THREE.Color([0x9b8a55, 0x7d7a4a, 0xa8925c][k % 3]))); }
+      if (terrain === 'riziere' && R(id, 12) > 0.6) { const a = R(id, 13) * 6.28; bits.push(E.lilyPad(cx + Math.cos(a) * 0.5, Y - 0.008, cz + Math.sin(a) * 0.5, 0.06 + R(id, 14) * 0.03, id)); }
+    }
+    const tm = new THREE.Mesh(mergeGeometries(tiles, false)!, E.inkMat()); tm.receiveShadow = true; tm.castShadow = false; tm.name = 'dalles'; out.add(tm);
+    if (bits.length) { const m = new THREE.Mesh(mergeGeometries(bits, false)!, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: E.toonRamp(), side: THREE.DoubleSide })); m.receiveShadow = true; out.add(m); }
+    if (inked.length) { const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.008)); }
+  } else if (themed && terrain === 'colline') { // sol continu : cailloux semés
+    const inked: G[] = [];
+    for (let k = 0; k < 70; k++) { const x = (R(k, 1) - 0.5) * ex, z = (R(k, 2) - 0.5) * ez, fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
+      if (Math.hypot(fx, fz) < 0.32) continue; inked.push(E.rock(x, hf(x, z) - 0.015, z, 0.03 + R(k, 3) * 0.035, k, 0.8)); }
+    const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.008));
+  }
+
+  // décor autour de l'arène, propre au terrain (Hervé, 20/12/2026 : « on doit se croire dans une montagne »)
+  /** Point au hasard autour de la grille, entre d0 et d1 du bord, plutôt au fond et sur les côtés (le devant reste dégagé pour la vue). */
+  const around = (k: number, d0: number, d1: number) => {
+    for (let t = 0; t < 12; t++) { const x = (R(k, 100 + t) - 0.5) * (ex + 2 * d1), z = -hz - d1 + R(k, 200 + t) * (ez + d1 + d0 + 0.6), d = dEdge(x, z);
+      if (d >= d0 && d <= d1) return { x, z, d }; }
+    return null;
+  };
+  if (themed) {
+    if (terrain === 'colline') {
+      const inked: G[] = [];
+      for (let k = 0; k < 40; k++) { const p = around(k, 0.45, 2.6); if (!p) continue; inked.push(E.rock(p.x, hf(p.x, p.z) - 0.06, p.z, 0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4), 300 + k, 1.2 + R(k, 4) * 0.8)); }
+      const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.014));
+      for (let k = 0; k < 16; k++) { const p = around(k + 50, 0.7, 2.8); if (!p) continue; const rk = ROCHES[k % ROCHES.length], t = rocheTaille(rk, R(k, 5), R(k, 6), R(k, 7), 1.5 + p.d * 0.3);
+        poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.08 - R(k, 8) * 0.2 * t.h, z: p.z, h: t.h, rot: R(k, 9) * 6.28, sx: t.sx, sz: t.sz }); }
+      for (let k = 0; k < 7; k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
+        poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
+    } else if (terrain === 'bambou') { // forêt de bambous serrée autour
+      const cul: G[] = [];
+      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28 }); }
+      for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
+      const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);
+    } else if (terrain === 'plaine' && o.herbes !== false) {
+      out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.12 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, z > hz ? 0.22 : 0.32]; }, 17));
+      for (let k = 0; k < 4; k++) { const p = around(k + 800, 1.2, 2.6); if (!p) continue; const pk = PINS[k % PINS.length]; poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.06, z: p.z, h: 1.2 * PIN_H[pk], rot: (R(k, 16) < 0.5 ? 0 : Math.PI) + (R(k, 17) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
+    }
+  }
   if (wet) { // roseaux et massettes (Hervé, 18/12/2026 : plus de roseaux dans les marais) : touffes serrées autour de l'arène,
     // et petites touffes aux coins des cases, jamais au centre où se tient le pion
-    const reeds: G[] = [], rr = (k: number) => h2(k, 7, 31);
-    for (let i = 0; i < 110; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * 1.3;
+    const reeds: G[] = [], rr = (k: number) => h2(k, 7, 31), nOut = themed ? 200 : 110, spread = themed ? 2.4 : 1.3;
+    for (let i = 0; i < nOut; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * spread;
       const x = side < 2 ? t * (hx + 0.6) : (side === 2 ? -1 : 1) * (hx + out_), z = side < 2 ? (side ? -1 : 1) * (hz + out_) : t * (hz + 0.6);
-      reeds.push(E.reed(x, hf(x, z), z, 0.45 + rr(i + 400) * 0.4, 900 + i)); }
+      reeds.push(E.reed(x, Math.max(hf(x, z), Y - 0.06), z, (0.45 + rr(i + 400) * 0.4) * (side === 0 ? 0.6 : 1), 900 + i)); }
     for (let i = 0; i < 18; i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
       reeds.push(E.reed(cx + (rr(i + 800) - 0.5) * 0.12, hf(cx, cz), cz + (rr(i + 850) - 0.5) * 0.12, 0.22 + rr(i + 500) * 0.12, 1000 + i)); }
+    if (themed) for (let i = 0; i < 40; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) reeds.push(E.lilyPad(p.x, Y - 0.01, p.z, 0.07 + rr(i) * 0.06, i)); }
     const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
+    if (themed) for (let i = 0; i < 3; i++) { const w = E.wisp((i - 1) * 4, Y + 0.3, -hz - 1.2, 40 + i); if (w) out.add(w); }
   }
-  if (!wet) out.add(E.grass(2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
-    if (Math.abs(x) < hx && Math.abs(z) < hz && Math.hypot(fx, fz) < 0.34) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
-  out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
-  // grille en filigrane
+  if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
+    if (Math.abs(x) < hx && Math.abs(z) < hz && (Math.hypot(fx, fz) < (dal ? 0.62 : 0.34))) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
+  if (!o.fondu) out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
+  // grille en filigrane (les dalles se suffisent : traits plus légers)
   const grid = new Bag(), lift = wet ? 0.07 : 0.01;
-  for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
-  for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
-  const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
-  gm.renderOrder = 2; out.add(gm);
-  // pas de décor autour de l'arène (retiré à la demande d'Hervé le 14/12/2026)
+  if (!dal) {
+    for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
+    for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
+    const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
+    gm.renderOrder = 2; out.add(gm);
+  }
   return out;
 }

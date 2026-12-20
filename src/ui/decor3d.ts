@@ -118,3 +118,15 @@ export function safeNdc(canvas: HTMLCanvasElement, m: number) {
   if (low.length) s.y0 = Math.max(s.y0, ny(Math.min(...low) - 8));
   return s;
 }
+
+const param = (k: string) => typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(k);
+/** Herbes hautes au vent sur les plaines (demande d'Hervé le 20/12/2026) ; ?herbes=non pour comparer. */
+export const herbesOn = () => param('herbes') !== 'non';
+/** Fond peint derrière le plateau et l'arène (propositions du 20/12/2026) : A montagnes à l'encre, B paravent aux nuages d'or,
+ *  C château et fumées de bataille ; ?fond=non : pas de fond (affichage d'avant). */
+export type FondStyle = 'A' | 'B' | 'C' | 'non';
+export function fondStyle(): FondStyle { const v = (param('fond') || 'A').toUpperCase(); return v === 'B' || v === 'C' ? v : v === 'NON' ? 'non' : 'A'; }
+/** Arène (propositions du 20/12/2026) : « dalles » = cases en dalles du terrain, « sol » = sol continu du terrain, grille en filigrane ;
+ *  « avant » = arène d'avant (sol neutre, pas de décor autour). */
+export type AreneStyle = 'dalles' | 'sol' | 'avant';
+export function areneStyle(): AreneStyle { const v = param('arene'); return v === 'sol' || v === 'avant' ? v : 'dalles'; }

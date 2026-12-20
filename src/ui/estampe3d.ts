@@ -223,3 +223,65 @@ export function applyInkLight(L: LightSet, on: boolean) {
   L.hemi.color.set(on ? INK.hemiS : b.hs); L.hemi.groundColor.set(on ? INK.hemiG : b.hg); L.hemi.intensity = on ? INK.hemiI : b.hi;
   L.renderer.toneMappingExposure = on ? INK.exposure : b.exp;
 }
+
+// ---------------------------------------------------------------- herbes hautes au vent
+/** Heure du vent (secondes), partagée par toutes les herbes hautes : avancée par la boucle de rendu (PC, 24 images/s). */
+export const WIND = { uTime: { value: 0 } };
+/** Herbes hautes au vent (demande d'Hervé le 20/12/2026, comme dans Wartales) : touffes de brins courbés, foncés au pied, clairs
+ *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
+ *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
+ *  place() renvoie [x, y, z, hauteur] ou null. */
+export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1) {
+  const blades: G[] = [], r0 = rng(seed * 7 + 1);
+  for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
+    const a = i / 9 * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = 0.03 + r0() * 0.015, ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
+    const pos: number[] = [], col: number[] = [], S = 4;
+    for (let s = 0; s < S; s++) {
+      const t0 = s / S, t1 = (s + 1) / S, p = (t: number) => ({ x: ox + Math.cos(a) * lean * t * t, y: h * t, z: oz + Math.sin(a) * lean * t * t, w: w * (1 - t * 0.92) });
+      const A = p(t0), B = p(t1), px = -Math.sin(a), pz = Math.cos(a);
+      const quad = [[A, -1], [B, -1], [B, 1], [A, -1], [B, 1], [A, 1]] as const;
+      quad.forEach(([q, sd]) => { pos.push(q.x + px * q.w * sd, q.y, q.z + pz * q.w * sd); const k = 0.5 + 0.6 * (q.y / h); col.push(k, k, k); });
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    blades.push(g);
+  }
+  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = WIND.uTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      vec4 mvPosition = vec4( transformed, 1.0 );
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+        float ih = length( instanceMatrix[1].xyz );
+      #else
+        float ih = 1.0;
+      #endif
+      vec2 wp = ( modelMatrix * mvPosition ).xz;
+      float kh = clamp( position.y, 0.0, 1.0 ); kh *= kh;
+      // vagues de vent qui traversent le champ (de gauche à droite, un peu vers le fond), et frémissement des brins
+      float band = sin( dot( wp, vec2( 0.55, -0.22 ) ) * 0.9 - uTime * 1.35 );
+      float gust = 0.35 + 0.65 * smoothstep( -0.2, 1.0, band );
+      float flutter = sin( uTime * 4.3 + wp.x * 3.1 + wp.y * 2.3 ) * 0.25 + sin( uTime * 2.2 + wp.x * 1.7 - wp.y * 2.9 ) * 0.2;
+      mvPosition.xz += vec2( 0.92, -0.38 ) * kh * ih * ( gust * 0.42 + flutter * 0.18 );
+      mvPosition.y -= kh * ih * gust * 0.12;
+      mvPosition = modelViewMatrix * mvPosition;
+      gl_Position = projectionMatrix * mvPosition;`);
+  };
+  mat.customProgramCacheKey = () => 'kenbu-tallgrass';
+  const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, mat, count);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), r = rng(seed);
+  const tones = [0x7f8a55, 0x8b9361, 0x6e7a4b, 0x9a9a62]; // verts d'été un peu passés, entre l'herbe rase et la paille
+  let n = 0;
+  for (let i = 0; i < count * 3 && n < count; i++) {
+    const p = place(r); if (!p) continue;
+    e.set((r() - 0.5) * 0.15, r() * 6.28, (r() - 0.5) * 0.15); q.setFromEuler(e);
+    const s = p[3] * (0.75 + r() * 0.5), wd = s * (0.8 + r() * 0.5);
+    m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(wd, s, wd)); mesh.setMatrixAt(n, m);
+    c.set(tones[Math.floor(r() * tones.length)]).multiplyScalar(0.88 + r() * 0.24); mesh.setColorAt(n, c);
+    n++;
+  }
+  mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'herbesHautes';
+  mesh.frustumCulled = false; // le vent déplace les pointes au-delà de la boîte calculée
+  mesh.raycast = () => {}; // le toucher passe à travers
+  return mesh;
+}

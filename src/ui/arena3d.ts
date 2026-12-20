@@ -8,8 +8,9 @@ import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
-import { pcLook, isBig, safeNdc } from './decor3d';
+import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena } from './nature3d';
+import { Backdrop } from './fond3d';
 import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
@@ -87,6 +88,10 @@ export class Arena3D {
   private cache = new Map<string, unknown>();
   private last: ArenaView3D | null = null;
   private extra: THREE.Group | null = null;
+  private backdrop: Backdrop | null = null;
+  /** Pour les tests : fond peint affiché (nombre de plans) et style des cases. */
+  fond3d() { return this.backdrop?.group.visible ? this.backdrop.group.children.length : 0; }
+  dalles3d() { return !!this.extra?.visible && !!this.extra.getObjectByName('dalles'); }
   /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
   objets: '' | 'charge' | 'ok' | 'erreur' = '';
   private floor: THREE.Object3D | null = null;
@@ -123,7 +128,7 @@ export class Arena3D {
     this.scene.add(this.sun, this.sun.target, hemi);
     this.ink = E.lightSet(this.renderer, this.sun, hemi);
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
-    this.scene.add(this.decor, this.figGroup, this.markGroup);
+    this.scene.add(this.decor, this.figGroup, this.markGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.position.y = ARENA_TOP; this.proxy.updateMatrixWorld();
@@ -163,7 +168,12 @@ export class Arena3D {
     this.extra = null; this.floor = floor;
     if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
-      const d = natureArena(ex, ez, v.terrain); this.extra = d; this.floor = classic; this.decor.add(d);
+      const st = areneStyle(), fondu = st !== 'avant' && fondStyle() !== 'non';
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn() }); this.extra = d; this.floor = classic; this.decor.add(d);
+      // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
+      if (this.backdrop) this.camera.remove(this.backdrop.group);
+      this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;
+      if (this.backdrop) this.camera.add(this.backdrop.group);
     }
     this.applyBig();
 
@@ -189,7 +199,7 @@ export class Arena3D {
     if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (this.extra) { // estampe (choix d'Hervé le 16/12/2026) : rochers taillés cernés d'encre, touffes de bambous à feuilles
-      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = [];
+      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = paint ? [...(this.extra.userData.poses as Pose[] || [])] : [];
       v.obs.forEach((k, oi) => {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
@@ -246,6 +256,7 @@ export class Arena3D {
   private applyView() {
     const cam = this.camera, v = this.cam0, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
     cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    this.backdrop?.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
     this.opts.onView?.(this.zoom > 1.01);
     this.request();
   }
@@ -283,6 +294,7 @@ export class Arena3D {
     const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
     if (this.extra) this.extra.visible = big;
     if (this.floor) this.floor.visible = !big;
+    if (this.backdrop) this.backdrop.group.visible = big;
     const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big;
@@ -568,12 +580,12 @@ export class Arena3D {
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
-    if (idleTick) this.idleAt = now;
+    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
-    else if (breathe && this.figs.size) this.raf = requestAnimationFrame(() => this.frame());
+    else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes'))) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
 
