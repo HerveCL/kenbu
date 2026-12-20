@@ -70,8 +70,11 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   // Hervé, 20/12/2026 : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
   assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
   assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
+  // Hervé, 20/12/2026 : arène de plaine sans pins, avec troncs couchés et rochers
+  assert.ok(!kinds('plaine').some(k => isPin(k as any)), 'plaine : encore des pins');
+  assert.ok(kinds('plaine').filter(k => k === 'tronc').length >= 3 && kinds('plaine').filter(k => isRoche(k as any)).length >= 3, 'plaine : troncs et rochers');
   assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
-});
+}, 20000); // 4 arènes complètes à construire : le serveur de GitHub est lent
 
 // Hervé, 20/12/2026 : fond peint mis de côté, arène en sol continu (solution 2)
 test('réglages des décors : valeurs par défaut sans navigateur', () => {
@@ -138,4 +141,28 @@ test('le plateau ne charge que ses objets (ni troncs ni plantes de l\'arène)', 
   S.setSize(5, 'allonge');
   const n = natureBoard({ cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 });
   for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k), 'objet du plateau non chargé : ' + p.k);
+});
+
+test('plateau : troncs, fougères et iris dans les bambous et le marais, à la taille de la case', async () => {
+  const { OBJETS_PLATEAU, FLORE_PLATEAU } = await import('../src/ui/objets3d');
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true);
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true });
+  const flore = n.poses.filter(p => (FLORE_PLATEAU as string[]).includes(p.k));
+  for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k) || (FLORE_PLATEAU as string[]).includes(p.k), 'objet inattendu : ' + p.k);
+  for (const k of ['fougere', 'iris']) assert.ok(flore.some(p => p.k === k), 'aucun ' + k + ' sur le plateau');
+  assert.ok(flore.some(p => p.k === 'tronc'), 'aucun tronc couché dans les bambous');
+  // Hervé, 20/12/2026 : taille doublée (trop petits)
+  assert.ok(Math.max(...flore.filter(p => p.k === 'fougere').map(p => p.h)) >= 0.32, 'fougères trop petites');
+  for (const p of flore) assert.ok(p.h <= 0.6, 'végétation trop grande pour la case : ' + p.k + ' ' + p.h);
+});
+
+test('plateau : texture de roche sur les collines seulement si on la donne', () => {
+  S.setSize(5, 'allonge');
+  const base = { cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 };
+  const find = (g: THREE.Object3D) => { let m: THREE.Object3D | undefined; g.traverse(o => { if (o.name === 'rocheColline') m = o; }); return m as THREE.Mesh | undefined; };
+  assert.ok(!find(natureBoard(base).group), 'roche sans texture');
+  const m = find(natureBoard({ ...base, roche: new THREE.Texture() }).group);
+  assert.ok(m, 'pas de roche sur les collines');
+  assert.ok(m!.geometry.index ? m!.geometry.index.count > 30 : m!.geometry.getAttribute('position').count > 30);
 });
