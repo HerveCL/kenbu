@@ -656,6 +656,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       }
       if ((await page.evaluate(() => window.kenbuDebug.selected)) !== p.id) { note(vp.name, `sélection du pion ${p.id} ratée`); if (vp.v3d) console.log('diagnostic sélection', JSON.stringify(lastTap), await page.evaluate(id => { const b = window.kenbu3d, s = b.tapUnit(id), el = s && document.elementFromPoint(s.x, s.y); return JSON.stringify({ s, pick: s && b.pick(s.x, s.y), el: el && (el.id || el.className), sel: window.kenbuDebug.selected, phase: window.kenbuDebug.game.phase, turn: window.kenbuDebug.game.turn, left: window.kenbuDebug.game.movesLeft }); }, p.id)); break; }
       await once('sel', `shots/${vp.name}-3b-select.png`);
+      // sélectionner un pion le soulève un peu, sans faire marcher ses jambes ni celles des voisins (Hervé, 20/12/2026)
+      if (vp.v3d && !shot.legs) { shot.legs = true;
+        const lg = await page.evaluate(() => { const b = window.kenbu3d, v = b.last; if (v.sel === null) return null; const was = window.kenbuFast;
+          window.kenbuFast = true; b.update({ ...v, sel: null }); const e = b.pawns.get(v.sel), y0 = e.obj.position.y;
+          window.kenbuFast = false; b.visible = false; b.legs.clear(); b.update(v); const t0 = performance.now();
+          while (performance.now() - t0 < 700) b.frame();
+          const r = { legs: [...b.legs], lift: e.obj.position.y - y0, fig: !!e.obj.getObjectByName('figurine') }; window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
+        if (lg && (lg.legs.length || (lg.fig ? Math.abs(lg.lift) > 0.01 : lg.lift < 0.05))) note(vp.name, 'plateau : sélection d\'un pion : jambes qui marchent, figurine soulevée (sursaut au clic) ou pion en bois pas soulevé ' + JSON.stringify(lg)); }
       if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
           return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
         if (ch.sst < 0.7 || ch.lg > 0.3) note(vp.name, 'PC : chips du pion sur fond clair, terrains (cliquables) sombres : pas respecté ' + JSON.stringify(ch));
@@ -672,9 +680,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           b.update({ ...v, pawns: v.pawns.map(x => x.id === pk.p.id ? { ...x, q: pk.c.q, r: pk.c.r, slot: 0, of: 1 } : x) });
           const e = b.pawns.get(pk.p.id), wa = b.w(pk.a.q, pk.a.r), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
           while (performance.now() - t0 < 1500) { b.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
-          const r = { seen: b.walkSeen.slice(), faced: b.walkFaced.slice(), mid, fig, id: pk.p.id };
+          const r = { seen: b.walkSeen.slice(), faced: b.walkFaced.slice(), mid, fig, id: pk.p.id, wa }; // mid : échantillonné à chaque image (images espacées sur machine lente) ; le chemin, lui, doit passer pile par le centre de la case du milieu
           window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
-        if (!wk || !wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id))) note(vp.name, 'plateau : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
+        if (!wk || !wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || Math.hypot(wk.seen[0].pts[1].x - wk.wa.x, wk.seen[0].pts[1].z - wk.wa.z) > 0.05 || wk.mid > 0.35 || (wk.fig && !wk.faced.includes(wk.id))) note(vp.name, 'plateau : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
       const before = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
       const foe = await page.evaluate(([q, r]) => { const u = window.kenbuDebug.game.units.find(x => x.q === q && x.r === r); return u ? u.id : null; }, [p.q, p.r]);
       if (!(await (foe !== null && !vp.v3d ? clickUnit(foe) : clickCell(p.q, p.r)))) { note(vp.name, `case ${p.q},${p.r} impossible à toucher (cachée)`); break; }
