@@ -496,6 +496,8 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (terrain === 'plaine') { // Hervé, 20/12/2026 : troncs couchés et rochers dans les herbes, plus de pins
       for (let i = 0; i < 5; i++) { const p = around(i + 2300 + v, 0.4, 2.3); if (!p) continue; const h = 0.26 + R(i, 64) * 0.12;
         poses.push({ k: 'tronc', x: p.x, y: hf(p.x, p.z) - h * 0.15, z: p.z, h, rot: R(i + v, 65) * 6.28 }); }
+      for (let i = 0, n = 0; i < 40 && n < 2; i++) { const p = around(i + 2700 + v, 0.4, 1.6); if (!p || p.z > hz - 0.3) continue; n++; const h = 0.3 + R(i, 70) * 0.14; // deux souches (Hervé, 20/12/2026), pas devant (cachées par la barre du bas)
+        poses.push({ k: 'souche', x: p.x, y: hf(p.x, p.z) - 0.03, z: p.z, h, rot: R(i + v, 71) * 6.28 }); }
       for (let i = 0; i < 6; i++) { const p = around(i + 2350 + v, 0.4, 2.4); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 77), R(i, 78), R(i, 79), 0.8 + R(i, 80) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 66) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 67) * 6.28, sx: t.sx, sz: t.sz }); }
     }

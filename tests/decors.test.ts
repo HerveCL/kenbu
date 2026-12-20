@@ -210,5 +210,6 @@ test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche mort
       assert.ok(len > 0.5 && len < 1.5, 'longueur de branche ' + len.toFixed(2)); }
     for (const other of ['tige', 'branche']) if (other !== k) assert.ok(!ps.some(p => p.k === other), `${t} : ${other} inattendue`); }
   assert.ok(!poses('riziere').some(p => p.k === 'tige' || p.k === 'branche'), 'pas de branche au marais');
+  assert.ok(poses('plaine').filter(p => p.k === 'souche').length >= 1, 'plaine : une ou deux souches (Hervé, 20/12/2026)');
   assert.ok(poses('colline').filter(p => p.k === 'tronc').length >= 5, 'colline : troncs couchés en plus (Hervé, 20/12/2026)');
 });
