@@ -189,14 +189,11 @@ test('nénuphars peints : sur l\'eau des marais du plateau, jamais au centre d\'
   for (const p of pts) { const d = Math.min(...marais.map(c => Math.hypot((p.x - c.x) / sx, p.z - c.z)));
     assert.ok(d > 0.4 && d < 0.75, 'nénuphar hors du bord de la case de marais : ' + d.toFixed(2)); }
 });
-test('arène du marais : nénuphars peints autour de la grille et aux coins des cases, jamais au centre', () => {
+test('arène du marais : nénuphars peints autour de la grille, jamais dans la zone quadrillée', () => {
   const ex = 8, ez = 6, hx = ex / 2, hz = ez / 2, tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
   const pts = nenCentres(natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [tx(), tx(), tx()] }, nen: new THREE.Texture() }));
   assert.ok(pts.length >= 30, 'trop peu de nénuphars');
-  for (const p of pts) { const fx = p.x + hx, fz = p.z + hz; if (fx < 0 || fx > ex || fz < 0 || fz > ez) continue;
-    const cx = Math.abs(fx - Math.floor(fx) - 0.5), cz = Math.abs(fz - Math.floor(fz) - 0.5);
-    assert.ok(Math.max(cx, cz) > 0.4, 'nénuphar au milieu d\'une case'); }
-  assert.ok(pts.some(p => Math.abs(p.x) < hx && Math.abs(p.z) < hz), 'aucun nénuphar aux coins des cases');
+  for (const p of pts) assert.ok(!(Math.abs(p.x) < hx && Math.abs(p.z) < hz), 'nénuphar sur la grille (Hervé, 20/12/2026 : non)');
 });
 // Hervé, 20/12/2026 au soir : branches Meshy au sol, tige de bambou dans la bambouseraie, branche ramifiée sur la colline et dans la plaine
 test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche morte en colline et plaine, hors des cases', async () => {
@@ -208,9 +205,10 @@ test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche mort
   const poses = (t: any) => natureArena(ex, ez, t, { style: 'sol', sol: { couches: [tx(), tx(), tx()] } }).userData.poses as { k: string; x: number; z: number; h: number }[];
   const want: Record<string, string> = { bambou: 'tige', colline: 'branche', plaine: 'branche' };
   for (const [t, k] of Object.entries(want)) { const ps = poses(t), b = ps.filter(p => p.k === k);
-    assert.ok(b.length >= 4, `${t} : trop peu de ${k}`);
+    assert.ok(b.length >= (t === 'bambou' ? 12 : 4), `${t} : trop peu de ${k}`);
     for (const p of b) { assert.ok(!inGrid(p, ex, ez), 'branche sur une case'); const len = p.h * BRANCHE_LONG[k as 'tige'];
       assert.ok(len > 0.5 && len < 1.5, 'longueur de branche ' + len.toFixed(2)); }
     for (const other of ['tige', 'branche']) if (other !== k) assert.ok(!ps.some(p => p.k === other), `${t} : ${other} inattendue`); }
   assert.ok(!poses('riziere').some(p => p.k === 'tige' || p.k === 'branche'), 'pas de branche au marais');
+  assert.ok(poses('colline').filter(p => p.k === 'tronc').length >= 5, 'colline : troncs couchés en plus (Hervé, 20/12/2026)');
 });

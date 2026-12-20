@@ -484,11 +484,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     // bois mort et rochers (Hervé, 20/12/2026) : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
     const bois = (n: number, seed: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.35, 2.2); if (!p) continue; const kind = i % 2 ? 'souche' : 'tronc';
       const h = kind === 'souche' ? 0.3 + R(i, 61) * 0.16 : 0.26 + R(i, 62) * 0.1; poses.push({ k: kind, x: p.x, y: hf(p.x, p.z) - (kind === 'souche' ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); } };
-    if (terrain === 'colline') bois(5, 2100);
+    if (terrain === 'colline') { bois(5, 2100); // plus quelques troncs couchés (Hervé, 20/12/2026)
+      for (let i = 0; i < 4; i++) { const p = around(i + 2600 + v, 0.4, 2.2); if (!p) continue; const h = 0.26 + R(i, 68) * 0.1;
+        poses.push({ k: 'tronc', x: p.x, y: hf(p.x, p.z) - h * 0.15, z: p.z, h, rot: R(i + v, 69) * 6.28 }); } }
     // branches au sol d'Hervé (20/12/2026, couchées à plat) : tige de bambou coupée dans la bambouseraie, branche morte ramifiée sur la colline et dans la plaine
     const branches = (k: Branche, n: number, seed: number, l0: number, dl: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.15, 1.9); if (!p) continue;
       const h = (l0 + R(i, seed % 83) * dl) * (p.z > hz ? 0.8 : 1) / BRANCHE_LONG[k]; poses.push({ k, x: p.x, y: hf(p.x, p.z) - h * 0.3, z: p.z, h, rot: R(i + v, seed % 79) * 6.28 }); } };
-    if (terrain === 'bambou') branches('tige', 9, 2400, 0.9, 0.5);
+    if (terrain === 'bambou') branches('tige', 18, 2400, 0.8, 0.6); // davantage (Hervé, 20/12/2026 : très bien, en ajouter)
     if (terrain === 'colline') branches('branche', 6, 2450, 0.8, 0.4);
     if (terrain === 'plaine') branches('branche', 7, 2500, 0.8, 0.4);
     if (terrain === 'plaine') { // Hervé, 20/12/2026 : troncs couchés et rochers dans les herbes, plus de pins
@@ -521,11 +523,10 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       reeds.push(E.reed(x, Math.max(hf(x, z), Y - 0.06), z, (0.45 + rr(i + 400) * 0.4) * (side === 0 ? 0.6 : 1), 900 + i)); }
     for (let i = 0; i < 18; i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
       reeds.push(E.reed(cx + (rr(i + 800) - 0.5) * 0.12, hf(cx, cz), cz + (rr(i + 850) - 0.5) * 0.12, 0.22 + rr(i + 500) * 0.12, 1000 + i)); }
-    if (themed && o.nen) { // nénuphars peints d'Hervé (20/12/2026) : massifs autour de la grille et petits massifs aux coins des cases
+    if (themed && o.nen) { // nénuphars peints d'Hervé (20/12/2026) : massifs autour de la grille, jamais dans la zone quadrillée
       const nen: E.Nenuphar[] = [];
       for (let i = 0; i < 44; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) nen.push({ x: p.x, y: Y - 0.006, z: p.z, d: 0.75 + rr(i) * 0.4, rot: rr(i + 40) * 6.28, i: Math.floor(rr(i + 80) * 6) }); }
-      for (let i = 0; i < 12; i++) { const cx = Math.floor(rr(i + 1300) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 1340) * (Math.round(ez) - 1)) + 1 - hz;
-        nen.push({ x: cx + (rr(i + 1380) - 0.5) * 0.1, y: Math.max(hf(cx, cz), Y) + 0.015, z: cz + (rr(i + 1420) - 0.5) * 0.1, d: 0.42 + rr(i + 1460) * 0.13, rot: rr(i + 1500) * 6.28, i: Math.floor(rr(i + 1540) * 6) }); }
+      // aucun nénuphar sur la grille (Hervé, 20/12/2026) : seulement dans l'eau autour
       out.add(E.nenuphars(nen, o.nen));
     } else if (themed) for (let i = 0; i < 40; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) reeds.push(E.lilyPad(p.x, Y - 0.01, p.z, 0.07 + rr(i) * 0.06, i)); }
     const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
