@@ -31,6 +31,7 @@ test('textes des terrains : une ligne Plateau, une ligne Combat, chiffres lus da
 test('étiquette du terrain de l\'arène ouverte : texte clair sur fond sombre (Hervé, 20/12/2026 : illisible sur le décor)', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync('src/style.css', 'utf8'), rule = css.match(/\.atip\{([^}]*)\}/)?.[1] || '';
-  if (!/background:\s*#1c1916/.test(rule)) throw new Error('.atip sans fond sombre : ' + rule);
+  const bar = css.match(/html\[data-pc=N\] \.actionbar\{[^}]*background:(#[0-9a-f]+)/)?.[1];
+  if (!bar || !rule.includes('background:' + bar)) throw new Error('.atip : fond différent de la barre du bas (' + bar + ') : ' + rule);
   if (!/max-width/.test(rule)) throw new Error('.atip sans largeur maximale (passait sous la frise)');
 });
