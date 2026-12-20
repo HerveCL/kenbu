@@ -25,3 +25,5 @@ Chaque arène mêle 3 de ces sols en zones (`SOL_VERSIONS` dans `src/ui/nature3d
 Images Gemini d'Hervé (dossier du projet `kenbu/decors-2012/sols-mixes/sol-*.png`), au style des objets : `peint-roche`, `peint-vase`,
 `peint-feuilles` (feuilles de bambou), `peint-prairie`. Couleur 1024 px telle quelle ; relief calculé à partir de la clarté de l'image (512 px).
 `?sols=photo` remet les sols photographiés ci-dessus.
+
+`peint-feuilles` remplacé le 20/12/2026 au soir par `sol-bambou-v3.jpg` d'Hervé (dossier du projet `kenbu/decors-2012/sols-mixes/`) : terre sombre, petites feuilles ; répété 15 fois (`SOL_REPEAT`).

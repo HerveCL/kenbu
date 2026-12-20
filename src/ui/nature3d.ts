@@ -285,7 +285,7 @@ export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
 /** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 /** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
-export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 20 };
+export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 15 };
 export const solRepeat = (nom: string) => SOL_REPEAT[nom as SolNom] ?? 13;
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
   colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],
