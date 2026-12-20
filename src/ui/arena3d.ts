@@ -20,12 +20,11 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type Ani
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
-/** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe. */
-export const TURN_MS = 260;
+import { TURN_MS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
+/** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
+export { TURN_MS, angleDiff };
 /** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
 export const HIT_AT: Record<'frappe' | 'tir', number> = { frappe: 0.6, tir: 0.7 };
-/** Écart signé le plus court entre deux angles. */
-export const angleDiff = (a: number, b: number) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
 const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -61,7 +60,7 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean } }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
   private dying: { obj: THREE.Group; fx: Fx; on?: boolean }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
@@ -79,6 +78,8 @@ export class Arena3D {
   aimFaced: number[] = [];
   /** Pions repoussés et retard de leur recul (ms), pour les tests. */
   pushSeen: { id: number; delay: number }[] = [];
+  /** Pour les tests : marches vues (pion, nombre de cases, durée) et pions vus tournés dans le sens de la marche. */
+  walkSeen: { id: number; cells: number; ms: number }[] = []; walkFaced: number[] = [];
   private lastFrame = 0;
   /** Angle (radians) dont une figurine (face à +z) est tournée, pour les tests. */
   yawOf(id: number) { return this.figs.get(id)?.obj.getObjectByName('figurine')?.rotation.y ?? null; }
@@ -86,6 +87,10 @@ export class Arena3D {
   private fxUntil = 0;
   /** Temps qu'il reste (ms) avant la fin des gestes en cours : l'adversaire attend avant d'enchaîner. */
   fxLeft() { return Math.max(0, this.fxUntil - performance.now()); }
+  /** Pour les tests : centre d'une case dans le monde. */
+  cellWorld(x: number, y: number) { return sqWorld(x, y, this.g); }
+  /** Temps qu'il reste aux marches en cours (ms). */
+  walkLeft() { let t = 0; const now = performance.now(); this.figs.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   private key = '';
   private g: SqGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -468,7 +473,7 @@ export class Arena3D {
       const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', fo = atk.obj.getObjectByName('figurine');
       // l'archer animé tire de profil, le bras de l'arc sur le côté : on tourne le corps pour que ce bras vise la cible (Hervé, 20/12/2026)
       const tgt = this.figs.get(struck[0])!, d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z) - (kind === 'tir' ? (fo?.userData.shootYaw as number || 0) : 0);
-      const turn = fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0;
+      const turn = (atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0) + (fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0); // il finit d'abord sa marche
       atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
       // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
       const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
@@ -480,12 +485,20 @@ export class Arena3D {
       const w = sqWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
+      if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), cell: { x: f.x, y: f.y }, hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       e.hp = f.hp;
       // un pion repoussé (kanabō) ne recule qu'au moment du coup, pas avant le geste de l'attaquant (Hervé, 20/12/2026)
-      if (!fast && e.obj.position.distanceTo(to) > 0.3) { e.tween = { from: e.obj.position.clone(), t0: now + (struck.includes(f.id) ? hitDelay : 0) }; if (struck.includes(f.id)) this.pushSeen.push({ id: f.id, delay: hitDelay }); }
-      else { e.obj.position.copy(to); e.tween = undefined; }
+      const moved = e.cell.x !== f.x || e.cell.y !== f.y;
+      if (!fast && moved && struck.includes(f.id)) { e.tween = { from: e.obj.position.clone(), t0: now + hitDelay }; this.pushSeen.push({ id: f.id, delay: hitDelay }); }
+      else if (!fast && moved) { // marche de case en case, tourné dans le sens de la marche (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
+        const obs = new Set(v.obs), cells = gridPath(e.cell, { x: f.x, y: f.y }, c => c.x + ',' + c.y,
+          c => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy })).filter(n => n.x >= 0 && n.y >= 0 && n.x < v.w && n.y < v.h),
+          c => (obs.has(c.x + ',' + c.y) || v.figs.some(o => o.owner !== f.owner && o.x === c.x && o.y === c.y) ? Infinity : 1));
+        const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = sqWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, ARENA_TOP, w.z); }), to.clone()];
+        e.walk = { pts, t0: now, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
+      } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
+      e.cell = { x: f.x, y: f.y };
       e.to = to;
     });
     [...this.figs.keys()].forEach(id => {
@@ -582,6 +595,12 @@ export class Arena3D {
     const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
     this.figs.forEach((e, id) => {
       let walk: number | null = null;
+      let heading: number | null = null;
+      if (e.walk) {
+        const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
+        if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
+        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; }
+      }
       if (e.tween && now < e.tween.t0) { e.obj.position.copy(e.tween.from); moving = true; } // recul en attente du coup
       else if (e.tween) {
         const k = Math.min(1, (now - e.tween.t0) / 320), s = k * k * (3 - 2 * k);
@@ -590,10 +609,11 @@ export class Arena3D {
       }
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pendant le coup, puis revient à sa pose
-        if (e.aim && now > e.aim.until) e.aim = undefined;
-        const want = e.aim ? e.aim.yaw : e.restYaw, dy = angleDiff(fo.rotation.y, want);
+        if (e.aim && now > e.aim.until && (e.aim.faced || now > e.aim.until + 2000)) e.aim = undefined; // pas avant de s'être tourné (images très espacées sur une machine lente : CI du 20/12/2026)
+        const want = e.aim && !heading ? e.aim.yaw : heading ?? e.restYaw, dy = angleDiff(fo.rotation.y, want);
+        if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
         if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }
-        if (Math.abs(dy) > 1e-3) { const step = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now)); fo.rotation.y += Math.abs(dy) <= step ? dy : Math.sign(dy) * step; moving = true; }
+        if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now))); moving = true; }
       }
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);

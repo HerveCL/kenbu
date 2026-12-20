@@ -19,6 +19,7 @@ export interface BoardView {
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
 const key = (q: number, r: number) => q + ',' + r;
+const HEX_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
@@ -27,6 +28,8 @@ import { Backdrop } from './fond3d';
 import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
+import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, type Walk } from './marche';
+import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import * as E from './estampe3d';
@@ -124,7 +127,10 @@ export class Board3D {
   private pawnGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxies: THREE.Mesh[] = [];
-  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; tween?: { from: THREE.Vector3; t0: number; dur: number }; wasWalking?: boolean }>();
+  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean }>();
+  /** Pour les tests : marches vues (pion, nombre de cases, durée) et pions vus tournés dans le sens de la marche. */
+  walkSeen: { id: number; cells: number; ms: number; pts: { x: number; z: number }[] }[] = []; walkFaced: number[] = [];
+  private lastFrame = 0;
   private idleAt = 0;
   private terrainKey = '';
   private terrain: Record<string, TerrainKey> = {};
@@ -544,12 +550,22 @@ export class Board3D {
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
       const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
-      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       e.obj.scale.setScalar(off.scale * (this.big ? PC_PAWN : 1));
-      const far = e.obj.position.distanceTo(to) > 0.3;
-      if (!fast && far) e.tween = { from: e.obj.position.clone(), t0: performance.now(), dur: 380 };
-      else { e.obj.position.copy(to); e.tween = undefined; }
+      e.rest = this.faceYaw(p.owner);
+      // marche de case en case, tourné dans le sens de la marche, puis retour à sa pose (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
+      const dest = key(p.q, p.r), moved = key(e.cell.q, e.cell.r) !== dest;
+      if (fast) { e.obj.position.copy(to); e.walk = undefined; const fo = e.obj.getObjectByName('figurine'); if (fo) fo.rotation.y = e.rest; }
+      else if (moved) {
+        const board = new Set(v.cells.map(c => key(c.q, c.r)));
+        const cells = gridPath<Hex>(e.cell, { q: p.q, r: p.r }, c => key(c.q, c.r), c => HEX_DIRS.map(([dq, dr]) => ({ q: c.q + dq, r: c.r + dr })).filter(n => board.has(key(n.q, n.r))),
+          c => (v.pawns.some(o => o.owner !== p.owner && o.q === c.q && o.r === c.r) ? Infinity : moveCost(v.terrain[key(c.q, c.r)] || 'plaine', p.type)));
+        const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = this.w(c.q, c.r); return new THREE.Vector3(w.x, TOP[v.terrain[key(c.q, c.r)] || 'plaine'], w.z); }), to.clone()];
+        e.walk = { pts, t0: performance.now(), step: STEP_MS, dest, turn: true };
+        this.walkSeen.push({ id: p.id, cells: pts.length - 1, ms: walkMs(e.walk), pts: pts.map(q => ({ x: q.x, z: q.z })) });
+      } else if (e.walk) e.walk.pts[e.walk.pts.length - 1] = to.clone(); // même destination : on ne recommence pas la marche (sélection, autre pion sur la case)
+      else if (e.obj.position.distanceTo(to) > 0.05) e.walk = { pts: [e.obj.position.clone(), to.clone()], t0: performance.now(), step: 380, dest, turn: false }; // place dans la case qui change
       e.to = to; e.cell = { q: p.q, r: p.r };
     });
     [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { this.pawnGroup.remove(this.pawns.get(id)!.obj); this.pawns.delete(id); } });
@@ -596,10 +612,18 @@ export class Board3D {
     this.pawns.forEach((e, id) => {
       const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
       let walk: number | null = null;
-      if (e.tween) {
-        const k = Math.min(1, (now - e.tween.t0) / e.tween.dur), s = k * k * (3 - 2 * k);
-        e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (fig ? 0.08 : 0.35);
-        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
+      let heading: number | null = null;
+      if (e.walk) {
+        const w = walkAt(e.walk, now);
+        e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
+        if (!fig) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.15; // pion en bois : un petit bond par case
+        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; if (e.walk.turn) heading = w.yaw; }
+      }
+      const fo = e.obj.getObjectByName('figurine');
+      if (fo && e.rest !== undefined) { // tourné dans le sens de la marche, puis retour à sa pose face à l'ennemi
+        const want = heading ?? e.rest, rate = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now));
+        if (Math.abs(angleDiff(fo.rotation.y, want)) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
+        if (heading !== null && Math.abs(angleDiff(fo.rotation.y, heading)) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
       }
       const ctl = e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
       if (ctl) { // figurine animée (Meshy) : marche pendant le déplacement, attente sinon (à cadence réduite au repos)
@@ -608,6 +632,7 @@ export class Board3D {
         e.wasWalking = walk !== null;
       } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });
+    this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
@@ -620,6 +645,8 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Temps qu'il reste aux marches en cours (ms) : l'adversaire attend que son pion soit arrivé avant d'enchaîner. */
+  walkLeft() { let t = 0; const now = performance.now(); this.pawns.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */
   poke() { this.request(); }
 
