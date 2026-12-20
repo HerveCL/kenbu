@@ -27,6 +27,7 @@ import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
 import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
+import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
@@ -165,6 +166,12 @@ export class Board3D {
     if (!this.rocheTex) { this.rocheTex = new THREE.TextureLoader().load(rocheUrl, () => this.request()); this.rocheTex.wrapS = this.rocheTex.wrapT = THREE.RepeatWrapping; this.rocheTex.colorSpace = THREE.SRGBColorSpace; this.rocheTex.anisotropy = 8; }
     return this.rocheTex;
   }
+  private nenTex: THREE.Texture | null = null;
+  /** Nénuphars peints d'Hervé (20/12/2026), chargés une fois ; image suivante dès qu'ils arrivent. */
+  private nen() {
+    if (!this.nenTex) { this.nenTex = new THREE.TextureLoader().load(nenUrl, () => this.request()); this.nenTex.colorSpace = THREE.SRGBColorSpace; this.nenTex.anisotropy = 8; }
+    return this.nenTex;
+  }
   /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
   objets: '' | 'charge' | 'ok' | 'erreur' = '';
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
@@ -290,7 +297,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche() });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';

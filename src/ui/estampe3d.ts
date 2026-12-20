@@ -124,6 +124,25 @@ export function lilyPad(x: number, y: number, z: number, s: number, seed: number
   return solid(new THREE.CircleGeometry(s, 10, 0.4, 5.6).rotateX(-Math.PI / 2).rotateY(h2(seed, 3) * 6).translate(x, y, z), INK.pad, 0.8 + h2(seed, 4) * 0.4);
 }
 
+/** Nénuphars peints (image Gemini d'Hervé, 20/12/2026, src/assets/sols/nenuphars.webp) : 6 massifs découpés, rangés en 3 × 2,
+ *  posés à plat sur l'eau du marais, jamais au centre d'une case. Remplacent les nénuphars dessinés par le code (lilyPad). */
+export const NEN_TAILLE = [0.94, 0.99, 1, 0.88, 0.98, 0.69];
+export interface Nenuphar { x: number; y: number; z: number; /** diamètre */ d: number; rot: number; /** massif (0 à 5) */ i: number }
+export function nenuphars(list: Nenuphar[], tex: THREE.Texture) {
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+  list.forEach((n, k) => {
+    const i = ((n.i % 6) + 6) % 6, s = n.d / 2 * NEN_TAILLE[i], c = Math.cos(n.rot), si = Math.sin(n.rot), col = i % 3, row = Math.floor(i / 3);
+    const u0 = col / 3, u1 = (col + 1) / 3, v1 = 1 - row / 2, v0 = 1 - (row + 1) / 2;
+    for (const [a, b, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) {
+      const lx = a * s, lz = -b * s; pos.push(n.x + lx * c - lz * si, n.y, n.z + lx * si + lz * c); uv.push(u, v); nor.push(0, 1, 0); }
+    const o = k * 4; idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshToonMaterial({ map: tex, gradientMap: toonRamp(), alphaTest: 0.5, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.name = 'nenuphars'; m.receiveShadow = false; m.renderOrder = 1; return m; // sans ombre portée : à l'ombre d'une colline, ils devenaient noirs
+}
+
 let ramp: THREE.DataTexture | null = null;
 /** Trois tons d'ombre, sans dégradé : l'aplat de l'estampe. */
 export function toonRamp() {

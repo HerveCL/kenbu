@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BakedFig } from '../../src/ui/figurines3d';
-import { OBJETS, toFloat, trim, TRIM, paintFace, type ObjetKey, type Baked } from '../../src/ui/objets3d';
+import { OBJETS, COUCHE, toFloat, trim, TRIM, paintFace, type ObjetKey, type Baked } from '../../src/ui/objets3d';
 
 const b64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 function pixels(tex: THREE.Texture | null) {
@@ -39,6 +39,7 @@ async function bake(key: ObjetKey): Promise<Baked> {
   let src: THREE.Mesh | null = null; gl.scene.traverse(o => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; });
   const mesh = src as unknown as THREE.Mesh;
   let g = toFloat(mesh.geometry); g.applyMatrix4(mesh.matrixWorld);
+  if (COUCHE.includes(key)) g.rotateX(Math.PI / 2); // branches debout chez Meshy : couchées à plat, la longueur le long de z
   g.computeBoundingBox(); let b = g.boundingBox!; const s0 = new THREE.Vector3(); b.getSize(s0);
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2); g.scale(1 / s0.y, 1 / s0.y, 1 / s0.y);
   if (TRIM[key]) g = trim(g, TRIM[key]!);
