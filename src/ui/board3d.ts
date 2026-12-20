@@ -24,7 +24,8 @@ import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { loadObjets, poser, peinture, OBJETS_PLATEAU } from './objets3d';
+import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetKey } from './objets3d';
+import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -150,6 +151,12 @@ export class Board3D {
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
+  private rocheTex: THREE.Texture | null = null;
+  /** Sol rocheux peint des montagnes (image de roche d'Hervé), chargé une fois ; image suivante dès qu'il arrive. */
+  private roche() {
+    if (!this.rocheTex) { this.rocheTex = new THREE.TextureLoader().load(rocheUrl, () => this.request()); this.rocheTex.wrapS = this.rocheTex.wrapT = THREE.RepeatWrapping; this.rocheTex.colorSpace = THREE.SRGBColorSpace; this.rocheTex.anisotropy = 8; }
+    return this.rocheTex;
+  }
   /** Objets modélisés du paysage PC : en cours de chargement, posés, en erreur (lu par les tests du navigateur). */
   objets: '' | 'charge' | 'ok' | 'erreur' = '';
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
@@ -275,11 +282,15 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non' });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche() });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';
-        loadObjets(OBJETS_PLATEAU).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
+        // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
+        const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), p1 = nat.poses.filter(p => !fl(p.k)), p2 = nat.poses.filter(p => fl(p.k));
+        loadObjets(OBJETS_PLATEAU).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, p1).group); this.request();
+          return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => loadObjets([...new Set(p2.map(p => p.k))])).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb as never, p2).group); }) : undefined; })
+          .then(() => { this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
       }
     }

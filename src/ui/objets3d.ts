@@ -171,8 +171,10 @@ export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
     return one.get(k)!.then(o => [k, o] as const);
   })).then(e => Object.fromEntries(e) as Lib);
 }
-/** Objets du plateau (tout sauf les troncs et plantes de l'arène). */
+/** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
 export const OBJETS_PLATEAU: ObjetKey[] = OBJETS.filter(k => !(FLORE as ObjetKey[]).includes(k));
+/** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
+export const FLORE_PLATEAU: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number }

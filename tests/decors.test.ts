@@ -139,3 +139,25 @@ test('le plateau ne charge que ses objets (ni troncs ni plantes de l\'arène)', 
   const n = natureBoard({ cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 });
   for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k), 'objet du plateau non chargé : ' + p.k);
 });
+
+test('plateau : troncs, fougères et iris dans les bambous et le marais, à la taille de la case', async () => {
+  const { OBJETS_PLATEAU, FLORE_PLATEAU } = await import('../src/ui/objets3d');
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true);
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true });
+  const flore = n.poses.filter(p => (FLORE_PLATEAU as string[]).includes(p.k));
+  for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k) || (FLORE_PLATEAU as string[]).includes(p.k), 'objet inattendu : ' + p.k);
+  for (const k of ['fougere', 'iris']) assert.ok(flore.some(p => p.k === k), 'aucun ' + k + ' sur le plateau');
+  assert.ok(flore.some(p => p.k === 'tronc'), 'aucun tronc couché dans les bambous');
+  for (const p of flore) assert.ok(p.h <= 0.3, 'végétation trop grande pour la case : ' + p.k + ' ' + p.h);
+});
+
+test('plateau : texture de roche sur les collines seulement si on la donne', () => {
+  S.setSize(5, 'allonge');
+  const base = { cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 };
+  const find = (g: THREE.Object3D) => { let m: THREE.Object3D | undefined; g.traverse(o => { if (o.name === 'rocheColline') m = o; }); return m as THREE.Mesh | undefined; };
+  assert.ok(!find(natureBoard(base).group), 'roche sans texture');
+  const m = find(natureBoard({ ...base, roche: new THREE.Texture() }).group);
+  assert.ok(m, 'pas de roche sur les collines');
+  assert.ok(m!.geometry.index ? m!.geometry.index.count > 30 : m!.geometry.getAttribute('position').count > 30);
+});
