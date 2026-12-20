@@ -610,7 +610,7 @@ export class Board3D {
       }
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.rest !== undefined) { // tourné dans le sens de la marche, puis retour à sa pose face à l'ennemi
-        const want = heading ?? e.rest, rate = Math.PI / TURN_MS * Math.min(100, Math.max(16, now - (this.lastFrame || now)));
+        const want = heading ?? e.rest, rate = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now));
         if (Math.abs(angleDiff(fo.rotation.y, want)) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
         if (heading !== null && Math.abs(angleDiff(fo.rotation.y, heading)) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
       }
