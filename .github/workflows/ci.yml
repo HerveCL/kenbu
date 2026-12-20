@@ -1,8 +1,19 @@
 name: Tests
-on: [push, pull_request]
+# Une seule passe par changement (pull request), pas de doublon au push,
+# et la passe précédente est arrêtée quand une nouvelle arrive :
+# le forfait gratuit d'un dépôt privé est de 2 000 minutes par mois.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
