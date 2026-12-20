@@ -149,8 +149,25 @@ export function fromBaked(d: Baked) {
   return g;
 }
 
+/** Fougères d'un vert plus vif et plus clair, pour ne pas se confondre avec les bambous (Hervé, 20/12/2026).
+ *  Seuls les tons verts changent ; tiges brunes et ombres gardent leur couleur. */
+export const FOUGERE_VIF = { hue: 0.25, sat: 1.6, light: 0.13 };
+const hsl = { h: 0, s: 0, l: 0 };
+export function raviver(key: ObjetKey, g: THREE.BufferGeometry) {
+  if (key !== 'fougere') return;
+  const c = g.getAttribute('color') as THREE.BufferAttribute, k = new THREE.Color();
+  for (let i = 0; i < c.count; i++) {
+    k.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(hsl);
+    if (hsl.h < 0.15 || hsl.h > 0.45 || hsl.s < 0.08) continue;
+    k.setHSL(hsl.h * 0.5 + FOUGERE_VIF.hue * 0.5, Math.min(0.75, hsl.s * FOUGERE_VIF.sat), Math.min(0.7, hsl.l + FOUGERE_VIF.light));
+    c.setXYZ(i, k.r, k.g, k.b);
+  }
+  c.needsUpdate = true;
+}
+
 function prepare(d: Baked, key: ObjetKey): Objet {
   const g = fromBaked(d), size = new THREE.Vector3(...d.size);
+  raviver(key, g);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
   const base = g.clone(); ['color', 'normal'].forEach(a => base.deleteAttribute(a));
   const outline = mergeVertices(base, 1e-3); base.dispose(); outline.computeVertexNormals();
