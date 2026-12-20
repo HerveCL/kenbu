@@ -15,7 +15,7 @@ export interface BakedAnim {
   v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
-export interface AnimFig { key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export interface AnimFig { shootYaw?: number; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
@@ -44,6 +44,22 @@ function outlineMat(w: number) {
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w.toFixed(5)};`); };
   m.customProgramCacheKey = () => 'kenbu-outline-' + w;
   return m;
+}
+
+/** Direction du tir dans le repère de la figurine (angle autour de la verticale, 0 = devant, +z) : au tir à l'arc (Mixamo),
+ *  le corps se met de profil et le bras de l'arc part sur le côté. On la mesure une fois, au milieu du geste, de l'épaule
+ *  gauche à la main gauche (Hervé, 20/12/2026 : l'archer ne tirait pas vers sa cible). */
+export function shootYaw(af: AnimFig) {
+  if (af.shootYaw !== undefined) return af.shootYaw;
+  const clip = af.clips.shoot; if (!clip) return (af.shootYaw = 0);
+  const root = new THREE.Group(), bones = af.data.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
+  af.data.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : root).add(bones[i]));
+  const mixer = new THREE.AnimationMixer(root), a = mixer.clipAction(clip); a.play(); mixer.setTime(clip.duration * 0.6);
+  root.updateMatrixWorld(true);
+  const sh = bones.find(b => b.name === 'LeftArm' || b.name === 'LeftShoulder'), hd = bones.find(b => b.name === 'LeftHand');
+  if (!sh || !hd) return (af.shootYaw = 0);
+  const d = hd.getWorldPosition(new THREE.Vector3()).sub(sh.getWorldPosition(new THREE.Vector3()));
+  return (af.shootYaw = Math.hypot(d.x, d.z) > 1e-4 ? Math.atan2(d.x, d.z) : 0);
 }
 
 export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null): AnimFig {
@@ -166,6 +182,6 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   };
   const idle = act('idle'); if (idle) { idle.play(); idle.time = Math.random() * idle.getClip().duration; }
   mixer.update(0);
-  g.userData.anim = ctl;
+  g.userData.anim = ctl; g.userData.shootYaw = shootYaw(af);
   return g;
 }

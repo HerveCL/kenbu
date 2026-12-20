@@ -39,6 +39,8 @@ export const FACE_CAM = 0.6;
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
 /** Pions agrandis sur grand écran (PC). */
 export const PC_PAWN = 1.2;
+/** Étoiles d'expérience : taille d'une étoile et hauteur au-dessus de la tête (figurine) ou du pion en bois. */
+export const XP_STAR = { fig: { s: 0.17, dy: 0.06 }, pawn: { s: 0.22, dy: 0.3 } };
 /** Cases étirées en largeur sur grand écran (PC). */
 export const PC_STRETCH = 1.2;
 
@@ -488,7 +490,9 @@ export class Board3D {
         }
       }), transparent: true, depthWrite: false })));
       xs.name = 'xp'; xs.userData.level = p.level;
-      xs.position.set(0, H + 0.48, 0); xs.scale.set(0.3 * n, 0.3, 1);
+      // plus petites et juste au-dessus de la tête (Hervé, 20/12/2026 : trop grosses et trop hautes)
+      const xsz = fig ? XP_STAR.fig : XP_STAR.pawn;
+      xs.position.set(0, H + xsz.dy, 0); xs.scale.set(xsz.s * n, xsz.s, 1);
       g.add(xs);
     }
     g.traverse(o => { o.userData.id = p.id; });
@@ -646,7 +650,7 @@ export class Board3D {
   /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
     return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
-      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v) }; });
+      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v), lift: xs.position.y - e.h, size: xs.scale.y, fig: !!e.obj.getObjectByName('figurine') }; });
   }
   pawnCells() { return [...this.pawns.entries()].map(([id, e]) => ({ id, ...e.to })); }
   /** Pour les tests : nombre de couleurs différentes à l'écran (un écran noir ou vide en a très peu). */

@@ -18,6 +18,8 @@ const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touc
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe. */
 export const TURN_MS = 260;
+/** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
+export const HIT_AT: Record<'frappe' | 'tir', number> = { frappe: 0.6, tir: 0.7 };
 /** Écart signé le plus court entre deux angles. */
 export const angleDiff = (a: number, b: number) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
@@ -66,11 +68,13 @@ export class Arena3D {
   /** Retard du coup reçu ou de la chute sur l'élan de l'attaquant (ms), pour les tests. */
   fxGap: number[] = [];
   /** Durée du geste de l'attaquant (ms) à chaque coup, pour les tests : le retard du défenseur doit la couvrir. */
-  fxNeed: number[] = [];
+  fxNeed: { delay: number; dur: number; turn: number }[] = [];
   /** Visées de l'attaquant (pion, angle voulu, cible), pour les tests. */
   aimSeen: { id: number; yaw: number; target: number }[] = [];
   /** Pions qui se sont bien retrouvés face à leur cible pendant leur coup. */
   aimFaced: number[] = [];
+  /** Pions repoussés et retard de leur recul (ms), pour les tests. */
+  pushSeen: { id: number; delay: number }[] = [];
   private lastFrame = 0;
   /** Angle (radians) dont une figurine (face à +z) est tournée, pour les tests. */
   yawOf(id: number) { return this.figs.get(id)?.obj.getObjectByName('figurine')?.rotation.y ?? null; }
@@ -427,10 +431,13 @@ export class Arena3D {
     // et l'attaquant se tourne d'abord vers sa cible (Hervé, 19/12/2026 : il frappait parfois de dos ou de profil)
     let hitDelay = 0;
     if (!fast && atk && struck.length && !fresh) {
-      const tgt = this.figs.get(struck[0])!, d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z);
-      const fo = atk.obj.getObjectByName('figurine'), turn = fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0;
-      atk.fx = { kind: this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', t0: now + turn }; this.fxSeen.push(atk.fx.kind);
-      hitDelay = turn + fxDur(atk.obj, atk.fx.kind); this.fxNeed.push(hitDelay);
+      const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', fo = atk.obj.getObjectByName('figurine');
+      // l'archer animé tire de profil, le bras de l'arc sur le côté : on tourne le corps pour que ce bras vise la cible (Hervé, 20/12/2026)
+      const tgt = this.figs.get(struck[0])!, d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z) - (kind === 'tir' ? (fo?.userData.shootYaw as number || 0) : 0);
+      const turn = fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0;
+      atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
+      // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
+      const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
       atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
     }
     v.figs.forEach(f => {
@@ -442,7 +449,8 @@ export class Arena3D {
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       e.hp = f.hp;
-      if (!fast && e.obj.position.distanceTo(to) > 0.3) e.tween = { from: e.obj.position.clone(), t0: performance.now() };
+      // un pion repoussé (kanabō) ne recule qu'au moment du coup, pas avant le geste de l'attaquant (Hervé, 20/12/2026)
+      if (!fast && e.obj.position.distanceTo(to) > 0.3) { e.tween = { from: e.obj.position.clone(), t0: now + (struck.includes(f.id) ? hitDelay : 0) }; if (struck.includes(f.id)) this.pushSeen.push({ id: f.id, delay: hitDelay }); }
       else { e.obj.position.copy(to); e.tween = undefined; }
       e.to = to;
     });
@@ -540,7 +548,8 @@ export class Arena3D {
     const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
     this.figs.forEach((e, id) => {
       let walk: number | null = null;
-      if (e.tween) {
+      if (e.tween && now < e.tween.t0) { e.obj.position.copy(e.tween.from); moving = true; } // recul en attente du coup
+      else if (e.tween) {
         const k = Math.min(1, (now - e.tween.t0) / 320), s = k * k * (3 - 2 * k);
         e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (e.obj.getObjectByName('corps') ? 0.06 : 0.25);
         if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
