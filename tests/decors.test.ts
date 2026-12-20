@@ -167,9 +167,11 @@ test('plateau : texture de roche sur les collines seulement si on la donne', () 
   assert.ok(m!.geometry.index ? m!.geometry.index.count > 30 : m!.geometry.getAttribute('position').count > 30);
 });
 
-test('sols peints v2 d\'Hervé (20/12/2026) : feuilles de bambou plus petites que les autres sols', async () => {
+// v2 (feuilles grandes dans l'image) répétée 20 fois ; v3 (Hervé, 20/12/2026 au soir : feuilles deux fois plus petites dans l'image) : 15 suffit,
+// davantage les rendait invisibles (captures) ; toujours plus répétée que les autres sols
+test('sols peints d\'Hervé (20/12/2026) : feuilles de bambou plus petites que les autres sols', async () => {
   const { solRepeat } = await import('../src/ui/nature3d');
-  assert.ok(solRepeat('peint-feuilles') >= 18, 'feuilles de bambou trop grosses');
+  assert.ok(solRepeat('peint-feuilles') >= 15, 'feuilles de bambou trop grosses');
   assert.equal(solRepeat('peint-vase'), 13);
   for (const f of ['peint-feuilles', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${f}.webp`) && existsSync(`src/assets/sols/${f}-relief.webp`), f);
 });
