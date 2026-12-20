@@ -9,8 +9,11 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena } from './nature3d';
+import { natureArena, solVersion, SOL_VERSIONS, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
+/** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
+const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
 import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
@@ -93,6 +96,20 @@ export class Arena3D {
   private last: ArenaView3D | null = null;
   private extra: THREE.Group | null = null;
   private backdrop: Backdrop | null = null;
+  /** Sols photographiés de l'arène (Poly Haven, CC0), chargés une fois chacun ; image suivante dès qu'ils arrivent. */
+  private sol(nom: string, repeat = 13): SolCouche {
+    return this.got('sol' + nom, () => {
+      const L = new THREE.TextureLoader(), rep = (tx: THREE.Texture, color: boolean) => { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(repeat, repeat); tx.anisotropy = 8; if (color) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+      const done = () => { this.solsLoaded++; this.request(); };
+      return { map: rep(L.load(solUrl(nom), done), true), normal: rep(L.load(solUrl(nom + '-relief'), done), false) };
+    });
+  }
+  /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
+  solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
+  /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
+  solsLoaded = 0;
+  /** Pour les tests : le sol de l'arène est-il la photo du terrain ? */
+  solPhoto() { const g = this.extra?.getObjectByName('natureGround') as THREE.Mesh | undefined; return !!this.extra?.visible && (g?.material as THREE.Material | undefined)?.name === 'solPhoto'; }
   /** Pour les tests : fond peint affiché (nombre de plans) et style des cases. */
   fond3d() { return this.backdrop?.group.visible ? this.backdrop.group.children.length : 0; }
   dalles3d() { return !!this.extra?.visible && !!this.extra.getObjectByName('dalles'); }
@@ -173,7 +190,12 @@ export class Arena3D {
     if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
       const st = areneStyle(), fondu = st !== 'avant' && fondStyle() !== 'non';
-      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn() }); this.extra = d; this.floor = classic; this.decor.add(d);
+      // sol du combat (Hervé, 20/12/2026) : 2 ou 3 sols mêlés en zones, une version tirée de la disposition du combat
+      const sv = solVersion(v.terrain, v.terrain + ':' + v.obs.join('|')), fv = Number(new URLSearchParams(location.search).get('solv') || NaN); // ?solv=0|1|2 : version imposée (comparaisons)
+      if (fv >= 0 && fv < SOL_VERSIONS[v.terrain].length) { sv.index = fv; sv.noms = SOL_VERSIONS[v.terrain][fv]; sv.variante = fv * 131; }
+      this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
+      const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n)), variante: sv.variante } : undefined;
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' ? this.sol('ecorce', 1) : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
       if (this.backdrop) this.camera.remove(this.backdrop.group);
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;

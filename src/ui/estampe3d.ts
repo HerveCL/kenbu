@@ -225,13 +225,17 @@ export function applyInkLight(L: LightSet, on: boolean) {
 }
 
 // ---------------------------------------------------------------- herbes hautes au vent
+/** Herbe sèche, jaune paille (Hervé, 20/12/2026 : pour bien distinguer la plaine des bambous et des marais). */
+export const SECHE = [0xb8a565, 0xc6b072, 0xa6935a, 0xd0bb7c, 0x9f9a5e];
+/** Massifs verts (arène : touffes de végétation entre les cases et autour). */
+export const VERTE = [0x5f6e3e, 0x6e7c48, 0x56643a, 0x7d8650];
 /** Heure du vent (secondes), partagée par toutes les herbes hautes : avancée par la boucle de rendu (PC, 24 images/s). */
 export const WIND = { uTime: { value: 0 } };
 /** Herbes hautes au vent (demande d'Hervé le 20/12/2026, comme dans Wartales) : touffes de brins courbés, foncés au pied, clairs
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
  *  place() renvoie [x, y, z, hauteur] ou null. */
-export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1) {
+export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = SECHE) {
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
   for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
     const a = i / 9 * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = 0.03 + r0() * 0.015, ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
@@ -270,7 +274,6 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
   mat.customProgramCacheKey = () => 'kenbu-tallgrass';
   const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, mat, count);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), r = rng(seed);
-  const tones = [0x7f8a55, 0x8b9361, 0x6e7a4b, 0x9a9a62]; // verts d'été un peu passés, entre l'herbe rase et la paille
   let n = 0;
   for (let i = 0; i < count * 3 && n < count; i++) {
     const p = place(r); if (!p) continue;

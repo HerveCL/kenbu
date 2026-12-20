@@ -125,8 +125,8 @@ export const herbesOn = () => param('herbes') !== 'non';
 /** Fond peint derrière le plateau et l'arène (propositions du 20/12/2026) : A montagnes à l'encre, B paravent aux nuages d'or,
  *  C château et fumées de bataille ; ?fond=non : pas de fond (affichage d'avant). */
 export type FondStyle = 'A' | 'B' | 'C' | 'non';
-export function fondStyle(): FondStyle { const v = (param('fond') || 'A').toUpperCase(); return v === 'B' || v === 'C' ? v : v === 'NON' ? 'non' : 'A'; }
-/** Arène (propositions du 20/12/2026) : « dalles » = cases en dalles du terrain, « sol » = sol continu du terrain, grille en filigrane ;
+export function fondStyle(): FondStyle { const v = (param('fond') || 'non').toUpperCase(); return v === 'A' || v === 'B' || v === 'C' ? v : 'non'; } // mis de côté par Hervé le 20/12/2026 : pas de fond par défaut
+/** Arène : « sol » = sol continu du terrain, grille en filigrane (solution 2 choisie par Hervé le 20/12/2026) ; « dalles » = cases en dalles du terrain ;
  *  « avant » = arène d'avant (sol neutre, pas de décor autour). */
 export type AreneStyle = 'dalles' | 'sol' | 'avant';
-export function areneStyle(): AreneStyle { const v = param('arene'); return v === 'sol' || v === 'avant' ? v : 'dalles'; }
+export function areneStyle(): AreneStyle { const v = param('arene'); return v === 'dalles' || v === 'avant' ? v : 'sol'; } // solution 2 choisie par Hervé le 20/12/2026
