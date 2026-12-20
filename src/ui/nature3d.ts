@@ -244,13 +244,11 @@ export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
   riziere: [['vase', 'boue-feuilles', 'vase'], ['boue-feuilles', 'vase', 'herbe-rase'], ['vase', 'herbe-rase', 'boue-feuilles']],
   plaine: [['prairie', 'herbe-rase', 'cailloux'], ['prairie', 'cailloux', 'feuilles'], ['prairie', 'feuilles', 'herbe-rase']], // prairie toujours dominante : les sols sombres en grandes plaques faisaient des taches comme des ombres
 };
-/** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut :
- *  le sol du terrain domine toujours, des plaques d'un autre sol peint le varient. */
+/** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
+ *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
-  colline: [['peint-roche', 'peint-prairie', 'peint-roche'], ['peint-roche', 'peint-feuilles', 'peint-prairie'], ['peint-roche', 'peint-vase', 'peint-prairie']],
-  riziere: [['peint-vase', 'peint-prairie', 'peint-vase'], ['peint-vase', 'peint-feuilles', 'peint-prairie'], ['peint-vase', 'peint-roche', 'peint-prairie']],
-  bambou: [['peint-feuilles', 'peint-vase', 'peint-feuilles'], ['peint-feuilles', 'peint-prairie', 'peint-vase'], ['peint-feuilles', 'peint-roche', 'peint-vase']],
-  plaine: [['peint-prairie', 'peint-feuilles', 'peint-prairie'], ['peint-prairie', 'peint-roche', 'peint-feuilles'], ['peint-prairie', 'peint-vase', 'peint-roche']],
+  colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],
+  bambou: [['peint-feuilles', 'peint-feuilles', 'peint-feuilles']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
 };
 /** Sols peints (par défaut) ou photographiés (?sols=photo, pour comparer). */
 export function solJeu(): 'peint' | 'photo' { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('sols') === 'photo' ? 'photo' : 'peint'; }
@@ -435,6 +433,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (terrain === 'plaine') put('susuki', 14, 1900, 0.5, 0.3);
     if (terrain === 'colline') { put('susuki', 7, 1950, 0.4, 0.25, 0.4, 2.0); put('fougere', 6, 2000, 0.25, 0.15, 0.3, 1.6); }
     if (terrain === 'bambou') put('fougere', 16, 2050, 0.28, 0.17, 0.25, 2.0);
+    // bois mort et rochers (Hervé, 20/12/2026) : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
+    const bois = (n: number, seed: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.35, 2.2); if (!p) continue; const kind = i % 2 ? 'souche' : 'tronc';
+      const h = kind === 'souche' ? 0.3 + R(i, 61) * 0.16 : 0.26 + R(i, 62) * 0.1; poses.push({ k: kind, x: p.x, y: hf(p.x, p.z) - (kind === 'souche' ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); } };
+    if (terrain === 'colline') bois(5, 2100);
+    if (terrain === 'bambou') { bois(4, 2150);
+      for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
+        poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 75) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 76) * 6.28, sx: t.sx, sz: t.sz }); } }
   }
   if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : aux coins des cases (jamais au centre, où se tient le pion) et autour
     const corners: [number, number][] = [];

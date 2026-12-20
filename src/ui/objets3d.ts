@@ -62,7 +62,6 @@ export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline
 type Lib = Record<ObjetKey, Objet>;
 // fichiers préparés par tools/objets (JSON : le jeu publié ne sert pas les .glb)
 const URLS = import.meta.glob('../assets/objets/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-let cache: Promise<Lib> | null = null;
 
 /** Attributs compressés (entiers normalisés, meshopt) recopiés en flottants : sinon la mise à l'échelle les écrête à ±1. */
 export function toFloat(src: THREE.BufferGeometry) {
@@ -160,14 +159,20 @@ function prepare(d: Baked, key: ObjetKey): Objet {
   return { geo: g, mat, outline, size };
 }
 
-/** Charge les objets une seule fois. */
-export function loadObjets(): Promise<Lib> {
-  if (!cache) cache = Promise.all(OBJETS.map(async k => {
-    const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
-    return [k, prepare(await (await fetch(url)).json() as Baked, k)] as const;
+/** Charge les objets une seule fois chacun. Le plateau ne charge pas les troncs et les plantes de l'arène (FLORE) : leur préparation
+ *  (contour de plusieurs dizaines de milliers de facettes) retardait la première image du plateau sur une machine lente. */
+const one = new Map<ObjetKey, Promise<Objet>>();
+export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
+  return Promise.all(keys.map(k => {
+    if (!one.has(k)) one.set(k, (async () => {
+      const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
+      return prepare(await (await fetch(url)).json() as Baked, k);
+    })());
+    return one.get(k)!.then(o => [k, o] as const);
   })).then(e => Object.fromEntries(e) as Lib);
-  return cache;
 }
+/** Objets du plateau (tout sauf les troncs et plantes de l'arène). */
+export const OBJETS_PLATEAU: ObjetKey[] = OBJETS.filter(k => !(FLORE as ObjetKey[]).includes(k));
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number }

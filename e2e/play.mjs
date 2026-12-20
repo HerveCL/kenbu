@@ -82,10 +82,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
       if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')');
-      // arène du terrain (Hervé, 20/12/2026) : sol continu fait de 2 ou 3 sols photographiés mêlés, fond peint mis de côté
-      const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 6, null, { timeout: 30000 }).catch(() => null)
+      // arène du terrain (Hervé, 20/12/2026) : sol continu fait d'un seul sol peint (couleur + relief), sans mélange ; fond peint mis de côté
+      const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 2, null, { timeout: 30000 }).catch(() => null)
         .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, d: window.kenbuArena3d.dalles3d(), f: window.kenbuArena3d.fond3d() })));
-      if (!ad.p || !ad.i || ad.i.noms.length !== 3 || ad.n < 6 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (photos mêlées attendues, ni dalles ni fond peint) ' + JSON.stringify(ad));
+      if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, ni dalles ni fond peint) ' + JSON.stringify(ad));
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');

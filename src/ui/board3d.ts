@@ -24,7 +24,7 @@ import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { loadObjets, poser, peinture } from './objets3d';
+import { loadObjets, poser, peinture, OBJETS_PLATEAU } from './objets3d';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -279,7 +279,7 @@ export class Board3D {
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';
-        loadObjets().then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
+        loadObjets(OBJETS_PLATEAU).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, nat.poses).group); this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
       }
     }

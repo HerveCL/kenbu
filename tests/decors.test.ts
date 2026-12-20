@@ -67,6 +67,9 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   assert.ok(kinds('plaine').filter(k => k === 'susuki').length >= 8, 'plaine : touffes de susuki');
   assert.ok(kinds('bambou').filter(k => k === 'fougere').length >= 8, 'bambouseraie : fougères');
   assert.ok(kinds('colline').includes('susuki') && kinds('colline').includes('fougere'), 'colline : susuki et fougères');
+  // Hervé, 20/12/2026 : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
+  assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
+  assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
   assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
 });
 
@@ -78,7 +81,9 @@ test('réglages des décors : valeurs par défaut sans navigateur', () => {
 // Hervé, 20/12/2026 : sols de l'arène tirés de ses textures Poly Haven, 2 ou 3 mêlés en zones, plusieurs versions par terrain
 test('sols de l\'arène : chaque version existe, la même pendant un combat, et varie d\'un combat à l\'autre', () => {
   for (const [jeu, V] of [['photo', SOL_VERSIONS], ['peint', SOL_PEINT]] as const) for (const [t, vs] of Object.entries(V) as [S.TerrainKey, string[][]][]) {
-    assert.ok(vs.length >= 3, t + ' : au moins 3 versions');
+    // photos : 3 versions mêlées ; sols peints : un seul sol, sans mélange (Hervé, 20/12/2026)
+    if (jeu === 'photo') assert.ok(vs.length >= 3, t + ' : au moins 3 versions');
+    else assert.ok(vs.length === 1 && new Set(vs[0]).size === 1, t + ' : un seul sol peint, sans mélange');
     for (const v of vs) { assert.strictEqual(v.length, 3); for (const n of v) for (const f of [n, n + '-relief'])
       assert.ok(existsSync(`src/assets/sols/${f}.webp`), `${t} : fichier ${f}.webp manquant`); }
     const seen = new Set<number>();
@@ -124,4 +129,13 @@ test('arène du marais : troncs et rochers dans l\'eau, jamais sur les cases', (
     for (const q of poses) assert.ok(!inGrid(q, ex, ez), 'objet sur une case');
     assert.ok(a.getObjectByName('roseaux') && a.getObjectByName('herbesHautes'), 'roseaux et touffes de végétation');
   }
+});
+
+// CI du 20/12/2026 : préparer les plantes de l'arène avec le plateau retardait sa première image ; le plateau n'en charge aucune
+test('le plateau ne charge que ses objets (ni troncs ni plantes de l\'arène)', async () => {
+  const { OBJETS_PLATEAU, FLORE } = await import('../src/ui/objets3d');
+  assert.ok(FLORE.every(k => !OBJETS_PLATEAU.includes(k)));
+  S.setSize(5, 'allonge');
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2 });
+  for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k), 'objet du plateau non chargé : ' + p.k);
 });
