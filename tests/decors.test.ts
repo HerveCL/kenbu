@@ -70,6 +70,9 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   // Hervé, 20/12/2026 : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
   assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
   assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
+  // Hervé, 20/12/2026 : arène de plaine sans pins, avec troncs couchés et rochers
+  assert.ok(!kinds('plaine').some(k => isPin(k as any)), 'plaine : encore des pins');
+  assert.ok(kinds('plaine').filter(k => k === 'tronc').length >= 3 && kinds('plaine').filter(k => isRoche(k as any)).length >= 3, 'plaine : troncs et rochers');
   assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
 }, 20000); // 4 arènes complètes à construire : le serveur de GitHub est lent
 

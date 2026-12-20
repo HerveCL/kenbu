@@ -461,7 +461,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);
     } else if (terrain === 'plaine' && o.herbes !== false) {
       out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.12 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, z > hz ? 0.22 : 0.32]; }, 17));
-      for (let k = 0; k < 4; k++) { const p = around(k + 800, 1.2, 2.6); if (!p) continue; const pk = PINS[k % PINS.length]; poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.06, z: p.z, h: 1.2 * PIN_H[pk], rot: (R(k, 16) < 0.5 ? 0 : Math.PI) + (R(k, 17) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
+      // plus de pins autour de l'arène de plaine (Hervé, 20/12/2026) : troncs couchés et rochers à la place, plus bas
     }
   }
   if (themed && peinture()) { // massifs Meshy d'Hervé (20/12/2026) autour de la grille : susuki (plaine, colline), fougères (bambouseraie, colline)
@@ -474,6 +474,12 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     const bois = (n: number, seed: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.35, 2.2); if (!p) continue; const kind = i % 2 ? 'souche' : 'tronc';
       const h = kind === 'souche' ? 0.3 + R(i, 61) * 0.16 : 0.26 + R(i, 62) * 0.1; poses.push({ k: kind, x: p.x, y: hf(p.x, p.z) - (kind === 'souche' ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); } };
     if (terrain === 'colline') bois(5, 2100);
+    if (terrain === 'plaine') { // Hervé, 20/12/2026 : troncs couchés et rochers dans les herbes, plus de pins
+      for (let i = 0; i < 5; i++) { const p = around(i + 2300 + v, 0.4, 2.3); if (!p) continue; const h = 0.26 + R(i, 64) * 0.12;
+        poses.push({ k: 'tronc', x: p.x, y: hf(p.x, p.z) - h * 0.15, z: p.z, h, rot: R(i + v, 65) * 6.28 }); }
+      for (let i = 0; i < 6; i++) { const p = around(i + 2350 + v, 0.4, 2.4); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 77), R(i, 78), R(i, 79), 0.8 + R(i, 80) * 0.5);
+        poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 66) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 67) * 6.28, sx: t.sx, sz: t.sz }); }
+    }
     if (terrain === 'bambou') { bois(4, 2150);
       for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 75) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 76) * 6.28, sx: t.sx, sz: t.sz }); } }
