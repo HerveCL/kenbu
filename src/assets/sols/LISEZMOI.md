@@ -19,3 +19,9 @@ Préparation : couleurs un peu retouchées (pierres rouges de la colline ramené
 rocky_terrain_03 n'a pas été gardé : sa couleur est la même image que rocky_terrain.
 Chaque arène mêle 3 de ces sols en zones (`SOL_VERSIONS` dans `src/ui/nature3d.ts`, 3 versions par terrain, tirée selon la disposition du combat ;
 `?solv=0|1|2` impose une version pour comparer).
+
+## Sols peints (par défaut depuis le 20/12/2026)
+
+Images Gemini d'Hervé (dossier du projet `kenbu/decors-2012/sols-mixes/sol-*.png`), au style des objets : `peint-roche`, `peint-vase`,
+`peint-feuilles` (feuilles de bambou), `peint-prairie`. Couleur 1024 px telle quelle ; relief calculé à partir de la clarté de l'image (512 px).
+`?sols=photo` remet les sols photographiés ci-dessus.

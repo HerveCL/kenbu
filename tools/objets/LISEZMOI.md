@@ -6,7 +6,9 @@ Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions
    (R : pin 0.006, bambou 0.01, rochers 0.004, lanterne 0.008, torii 0.007 ; rochers sans mousse du 18/12 au soir : dresse 0.005 (Standing_Rock),
    dalle 0.005 (Flat_Stone_Slab), falaise 0.004 (Tiered_Rock_Formation), ≈ 5 000 facettes chacun ;
    pins du 19/12 : pin2 0.0045 (Japanese_Black_Pine_3D), pin3 0.005 (Pine_Bonsai_Volumetric) ; leurs aiguilles résistent à la simplification,
-   bake.ts garde alors les 36 000 plus grandes facettes (`MAX_FACES`)), puis `python3 strip-extras.py out.glb`
+   bake.ts garde alors les 36 000 plus grandes facettes (`MAX_FACES`)) ; troncs et plantes du 20/12 : tronc 0.0053 (Mossy_Fallen_Log),
+   souche 0.0045 (Old_Tree_Stump), flotte 0.007 (Weathered_Driftwood_Branch), iris 0.0055, fougere 0.0042 (Fern_Plant_Clump),
+   susuki 0.0024 (Japanese_Pampas_Grass_Clump, limité à 32 000 facettes : `MAX_BY`), peints avec une palette élargie (`PAL_FLORE`), puis `python3 strip-extras.py out.glb`
    (Meshy/trimesh range ~14 Mo de données inutiles dans `meshes[].extras`). Résultat dans `src/` ici.
 2. Préparation pour le jeu : `node tools/objets/bake.mjs` (depuis la racine) écrit `src/assets/objets/*.json` :
    peinture « teintes de l'estampe » (`paintFace` dans `src/ui/objets3d.ts`), sommets entiers, une couleur par facette.

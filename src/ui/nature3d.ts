@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
-import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, type Pose } from './objets3d';
+import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, peinture, type Pose } from './objets3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -234,7 +234,8 @@ export interface NatureArenaOpts { style?: 'dalles' | 'sol' | 'avant'; fondu?: b
   ecorce?: SolCouche }
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
 /** Sols photographiés (src/assets/sols, LISEZMOI) : noms des fichiers. */
-export type SolNom = 'roc-mousse' | 'cailloux' | 'roc-gris' | 'herbe-rase' | 'boue-feuilles' | 'feuilles' | 'vase' | 'prairie';
+export type SolNom = 'roc-mousse' | 'cailloux' | 'roc-gris' | 'herbe-rase' | 'boue-feuilles' | 'feuilles' | 'vase' | 'prairie'
+  | 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
 /** Versions de sol par terrain (Hervé, 20/12/2026 : plusieurs versions pour varier d'une arène à l'autre) : le premier sol domine,
  *  le deuxième forme une ou deux grandes plaques, le troisième des taches. */
 export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
@@ -243,16 +244,26 @@ export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
   riziere: [['vase', 'boue-feuilles', 'vase'], ['boue-feuilles', 'vase', 'herbe-rase'], ['vase', 'herbe-rase', 'boue-feuilles']],
   plaine: [['prairie', 'herbe-rase', 'cailloux'], ['prairie', 'cailloux', 'feuilles'], ['prairie', 'feuilles', 'herbe-rase']], // prairie toujours dominante : les sols sombres en grandes plaques faisaient des taches comme des ombres
 };
+/** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut :
+ *  le sol du terrain domine toujours, des plaques d'un autre sol peint le varient. */
+export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
+  colline: [['peint-roche', 'peint-prairie', 'peint-roche'], ['peint-roche', 'peint-feuilles', 'peint-prairie'], ['peint-roche', 'peint-vase', 'peint-prairie']],
+  riziere: [['peint-vase', 'peint-prairie', 'peint-vase'], ['peint-vase', 'peint-feuilles', 'peint-prairie'], ['peint-vase', 'peint-roche', 'peint-prairie']],
+  bambou: [['peint-feuilles', 'peint-vase', 'peint-feuilles'], ['peint-feuilles', 'peint-prairie', 'peint-vase'], ['peint-feuilles', 'peint-roche', 'peint-vase']],
+  plaine: [['peint-prairie', 'peint-feuilles', 'peint-prairie'], ['peint-prairie', 'peint-roche', 'peint-feuilles'], ['peint-prairie', 'peint-vase', 'peint-roche']],
+};
+/** Sols peints (par défaut) ou photographiés (?sols=photo, pour comparer). */
+export function solJeu(): 'peint' | 'photo' { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('sols') === 'photo' ? 'photo' : 'peint'; }
 /** Version du sol d'un combat : tirée de sa disposition (obstacles), la même tant que dure le combat. */
-export function solVersion(terrain: TerrainKey, cle: string) {
+export function solVersion(terrain: TerrainKey, cle: string, jeu: 'peint' | 'photo' = solJeu()) {
   let h = 2166136261; for (let i = 0; i < cle.length; i++) { h ^= cle.charCodeAt(i); h = Math.imul(h, 16777619); }
-  h >>>= 0; const vs = SOL_VERSIONS[terrain];
+  h >>>= 0; const vs = (jeu === 'peint' ? SOL_PEINT : SOL_VERSIONS)[terrain];
   return { index: h % vs.length, noms: vs[h % vs.length], variante: (h >>> 8) % 997 };
 }
 /** Poids des sols en un point : 1er partout, 2e en grandes plaques, 3e en taches (une zone sur trois à peu près). */
 export function solPoids(x: number, z: number, variante = 0): [number, number, number] {
   const o = variante * 7.31, n1 = vnoise(x * 0.32 + o, z * 0.32 - o, 91), n2 = vnoise(x * 0.55 - o, z * 0.55 + o, 92);
-  return [1, smooth(0.42, 0.58, n1) * 1.6, smooth(0.56, 0.68, n2) * 1.9];
+  return [1, smooth(0.5, 0.64, n1) * 1.6, smooth(0.6, 0.72, n2) * 1.9]; // 2e sol sur un quart à un tiers de la grille : le sol du terrain domine
 }
 /** Vaguelettes de l'eau du marais : carte de relief faite de sinus (se répète sans couture), calculée une fois. */
 let ripples: THREE.DataTexture | null = null;
@@ -418,6 +429,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       for (let k = 0; k < 4; k++) { const p = around(k + 800, 1.2, 2.6); if (!p) continue; const pk = PINS[k % PINS.length]; poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.06, z: p.z, h: 1.2 * PIN_H[pk], rot: (R(k, 16) < 0.5 ? 0 : Math.PI) + (R(k, 17) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     }
   }
+  if (themed && peinture()) { // massifs Meshy d'Hervé (20/12/2026) autour de la grille : susuki (plaine, colline), fougères (bambouseraie, colline)
+    const v = o.sol?.variante || 0, put = (k: 'susuki' | 'fougere', n: number, seed: number, h0: number, dh: number, d0 = 0.3, d1 = 2.4) => {
+      for (let i = 0; i < n; i++) { const p = around(i + seed + v, d0, d1); if (!p) continue; poses.push({ k, x: p.x, y: hf(p.x, p.z) - 0.03, z: p.z, h: (h0 + R(i, seed % 97) * dh) * (p.z > hz ? 0.7 : 1), rot: R(i + v, seed % 89) * 6.28 }); } };
+    if (terrain === 'plaine') put('susuki', 14, 1900, 0.5, 0.3);
+    if (terrain === 'colline') { put('susuki', 7, 1950, 0.4, 0.25, 0.4, 2.0); put('fougere', 6, 2000, 0.25, 0.15, 0.3, 1.6); }
+    if (terrain === 'bambou') put('fougere', 16, 2050, 0.28, 0.17, 0.25, 2.0);
+  }
   if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : aux coins des cases (jamais au centre, où se tient le pion) et autour
     const corners: [number, number][] = [];
     for (let i = 0; i <= Math.round(ex); i++) for (let j = 0; j <= Math.round(ez); j++) if (R(i * 17 + j, 1300) < (terrain === 'riziere' ? 0.25 : 0.45)) corners.push([-hx + i, -hz + j]);
@@ -441,8 +459,14 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (themed) for (let i = 0; i < 40; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) reeds.push(E.lilyPad(p.x, Y - 0.01, p.z, 0.07 + rr(i) * 0.06, i)); }
     const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
     if (themed) { // eau du marais avec troncs, rochers et végétation (Hervé, 20/12/2026) : troncs tombés à moitié noyés, souches, rochers dans l'eau
-      const logs: G[] = [], v = o.sol?.variante || 0;
-      for (let k = 0; k < 9; k++) { const p = around(k + 1500 + v, 0.35, 2.4); if (!p) continue;
+      const logs: G[] = [], v = o.sol?.variante || 0, meshy = !!peinture();
+      if (meshy) { // troncs Meshy d'Hervé (20/12/2026) : tronc couché, bois flotté, souche, à moitié dans l'eau ; iris au bord de l'eau
+        for (let k = 0; k < 9; k++) { const p = around(k + 1500 + v, 0.4, 2.4); if (!p) continue; const kind = (['tronc', 'flotte', 'souche'] as const)[k % 3];
+          const h = kind === 'souche' ? 0.32 + R(k, 22) * 0.18 : kind === 'tronc' ? 0.3 + R(k, 23) * 0.12 : 0.26 + R(k, 23) * 0.1;
+          poses.push({ k: kind, x: p.x, y: Y - (kind === 'souche' ? 0.04 : h * 0.3), z: p.z, h, rot: R(k + v, 25) * 6.28 }); }
+        for (let k = 0; k < 12; k++) { const p = around(k + 1700 + v, 0.25, 1.8); if (!p) continue; poses.push({ k: 'iris', x: p.x, y: Y - 0.06, z: p.z, h: 0.42 + R(k, 41) * 0.25, rot: R(k + v, 42) * 6.28 }); }
+      }
+      for (let k = 0; k < (meshy ? 0 : 9); k++) { const p = around(k + 1500 + v, 0.35, 2.4); if (!p) continue;
         const r = 0.08 + R(k + v, 21) * 0.08, stump = k % 3 === 2, L = stump ? 0.12 + R(k, 22) * 0.18 : 0.8 + R(k + v, 23) * 1.1;
         const c = new THREE.CylinderGeometry(r * (stump ? 1.1 : 0.8), r * (stump ? 1.4 : 1), L, 9, 1, false);
         if (!stump) { c.rotateZ(Math.PI / 2 + (R(k, 24) - 0.5) * 0.25); c.rotateY(R(k + v, 25) * 6.28); }

@@ -9,7 +9,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena, solVersion, SOL_VERSIONS, type SolCouche } from './nature3d';
+import { natureArena, solVersion, solJeu, SOL_VERSIONS, SOL_PEINT, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -192,10 +192,10 @@ export class Arena3D {
       const st = areneStyle(), fondu = st !== 'avant' && fondStyle() !== 'non';
       // sol du combat (Hervé, 20/12/2026) : 2 ou 3 sols mêlés en zones, une version tirée de la disposition du combat
       const sv = solVersion(v.terrain, v.terrain + ':' + v.obs.join('|')), fv = Number(new URLSearchParams(location.search).get('solv') || NaN); // ?solv=0|1|2 : version imposée (comparaisons)
-      if (fv >= 0 && fv < SOL_VERSIONS[v.terrain].length) { sv.index = fv; sv.noms = SOL_VERSIONS[v.terrain][fv]; sv.variante = fv * 131; }
+      const VS = (solJeu() === 'peint' ? SOL_PEINT : SOL_VERSIONS)[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n)), variante: sv.variante } : undefined;
-      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' ? this.sol('ecorce', 1) : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
       if (this.backdrop) this.camera.remove(this.backdrop.group);
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;
