@@ -662,8 +662,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           window.kenbuFast = true; b.update({ ...v, sel: null }); const e = b.pawns.get(v.sel), y0 = e.obj.position.y;
           window.kenbuFast = false; b.visible = false; b.legs.clear(); b.update(v); const t0 = performance.now();
           while (performance.now() - t0 < 700) b.frame();
-          const r = { legs: [...b.legs], lift: e.obj.position.y - y0 }; window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
-        if (lg && (lg.legs.length || lg.lift < 0.05)) note(vp.name, 'plateau : jambes qui marchent alors qu\'on ne fait que sélectionner un pion ' + JSON.stringify(lg)); }
+          const r = { legs: [...b.legs], lift: e.obj.position.y - y0, fig: !!e.obj.getObjectByName('figurine') }; window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
+        if (lg && (lg.legs.length || (lg.fig ? Math.abs(lg.lift) > 0.01 : lg.lift < 0.05))) note(vp.name, 'plateau : sélection d\'un pion : jambes qui marchent, figurine soulevée (sursaut au clic) ou pion en bois pas soulevé ' + JSON.stringify(lg)); }
       if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
           return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
         if (ch.sst < 0.7 || ch.lg > 0.3) note(vp.name, 'PC : chips du pion sur fond clair, terrains (cliquables) sombres : pas respecté ' + JSON.stringify(ch));

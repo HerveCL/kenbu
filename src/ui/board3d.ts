@@ -551,7 +551,8 @@ export class Board3D {
       const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
-      const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id ? 0.12 : 0), w.z + od.z);
+      // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
+      const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id && !this.figFor(p) ? 0.12 : 0), w.z + od.z);
       if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       e.obj.scale.setScalar(off.scale * (this.big ? PC_PAWN : 1));
