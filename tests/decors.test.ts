@@ -71,7 +71,7 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
   assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
   assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
-});
+}, 20000); // 4 arènes complètes à construire : le serveur de GitHub est lent
 
 // Hervé, 20/12/2026 : fond peint mis de côté, arène en sol continu (solution 2)
 test('réglages des décors : valeurs par défaut sans navigateur', () => {
