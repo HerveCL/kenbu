@@ -120,3 +120,19 @@ test('objets : peu de mousse (remarque d\'Hervé le 18/12/2026) ; aiguilles du p
   assert.ok(stoneTone(0.95, 0.4, 0).r > stoneTone(-0.5, 0.4, 0).r, 'dessus plus clair que les flancs');
   const s = stoneOf(new THREE.Color(INK.moss)); assert.ok(Math.abs(s.r - s.g) < 0.05 && Math.abs(s.g - s.b) < 0.05, 'ton de pierre gris');
 });
+
+test('fougères d\'un vert plus vif et plus clair que les bambous (Hervé, 20/12/2026)', async () => {
+  const { fromBaked, raviver } = await import('../src/ui/objets3d');
+  const { readFileSync } = await import('node:fs');
+  const moy = (key: 'fougere' | 'bambou', vif: boolean) => {
+    const g = fromBaked(JSON.parse(readFileSync(`src/assets/objets/${key}.json`, 'utf8')));
+    if (vif) raviver(key, g);
+    const c = g.getAttribute('color'), k = new THREE.Color(), h = { h: 0, s: 0, l: 0 }; let s = 0, l = 0, n = 0;
+    for (let i = 0; i < c.count; i++) { k.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(h); if (h.h > 0.15 && h.h < 0.45 && h.s > 0.08) { s += h.s; l += h.l; n++; } }
+    return { s: s / n, l: l / n, n };
+  };
+  const avant = moy('fougere', false), apres = moy('fougere', true), bambou = moy('bambou', true);
+  assert.ok(apres.n > 1000, 'fougère sans vert');
+  assert.ok(apres.s > avant.s * 1.3 && apres.l > avant.l + 0.08, 'fougère pas plus vive ni plus claire');
+  assert.ok(apres.s > bambou.s + 0.1 && apres.l > bambou.l + 0.05, 'fougère encore proche du vert des bambous');
+});
