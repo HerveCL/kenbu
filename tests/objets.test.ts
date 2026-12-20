@@ -95,7 +95,7 @@ test('objets : un seul torii, derrière le plateau au milieu ; deux lanternes da
       assert.ok(S.zoneOf(c.c.q, c.c.r) !== -1, 'lanterne dans une zone de départ'); assert.ok(c.d > 0.5, 'lanterne loin du centre de la case'); }
     assert.strictEqual(natureBoard({ cells, terrain, zone: S.zoneOf }).poses.length, 0);
   }
-});
+}, 20000); // construit six paysages complets (roche des collines comprise) : 6 s sur la machine d'intégration GitHub, au-delà des 5 s par défaut
 
 test('objets : peinture estampe = couleurs de la palette ; socle retiré ; attributs compressés recopiés sans écrêtage', () => {
   assert.strictEqual(nearestInk(new THREE.Color(INK.moss)).getHex(), INK.moss);
