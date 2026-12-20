@@ -62,3 +62,12 @@ test("tir à l'arc : l'arc se redresse pendant le geste (le poing tendu des ashi
     assert.strictEqual(ctl.now(), 'idle'); assert.ok(bow.quaternion.angleTo(grip) < 1e-3, f + " : l'arc ne reprend pas sa prise");
   }
 });
+
+test("archer animé : le bras de l'arc tire sur le côté du corps, mesuré pour viser la cible (Hervé, 20/12/2026)", async () => {
+  const { shootYaw } = await import('../src/ui/anim3d');
+  for (const f of files) {
+    const a = load(f), y = shootYaw(a);
+    assert.ok(y > 0.8 && y < 1.6, f + ' : angle du bras de l\'arc ' + y);
+    assert.strictEqual(buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }).userData.shootYaw, y);
+  }
+});

@@ -132,12 +132,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const xpBad = g.units.filter(u => { const lv = window.kenbuDebug.S.level(u.xp), m = xp.find(c => c.id === u.id);
         return !m || m.level !== lv || (lv > 1 && (!m.pt || m.pt.x < cv.left || m.pt.x > cv.right || m.pt.y < cv.top || m.pt.y > cv.bottom)); }).length;
       const xpUnits = g.units.filter(u => window.kenbuDebug.S.level(u.xp) > 1).length;
-      return { ...s, wrong, xpBad, xpUnits, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
+      // étoiles d'expérience petites et juste au-dessus de la tête des figurines (Hervé, 20/12/2026 : trop grosses et trop hautes)
+      const xpBig = xp.filter(m => m.fig && m.level > 1 && (m.lift > 0.12 || m.size > 0.2)).map(m => ({ id: m.id, lift: +m.lift.toFixed(2), size: +m.size.toFixed(2) }));
+      return { ...s, wrong, xpBad, xpBig, xpUnits, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
     if (!st) { note(vp.name, when + ' : relief 3D non chargé'); return; }
     if (!st.shown) note(vp.name, when + ' : relief 3D masqué');
     if (st.colors < 30) note(vp.name, when + ' : relief 3D presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions 3D mal placés (${st.wrong} faux, ${st.extra} en trop)`);
     if (st.xpBad) note(vp.name, when + ` : losanges d'expérience absents ou faux sur ${st.xpBad} pion(s) 3D`);
+    if (st.xpBig && st.xpBig.length) note(vp.name, when + ' : étoiles d\'expérience trop grosses ou trop hautes ' + JSON.stringify(st.xpBig));
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
     return st;
   };
@@ -524,6 +527,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (a.type === 'move') { if (!await clickACell(a.x, a.y)) note(vp.name, `arène : case ${a.x},${a.y} impossible à toucher`); moves++; }
         else if (a.type === 'attack') { await once('atk', `shots/${vp.name}-9-arena-attack.png`); if (vp.v3d) await checkArena3d('avant une attaque');
           // un peu de vie (Hervé, 18/12/2026) : une fois par partie PC en 3D, attaque jouée sans le mode rapide : élan de l'attaquant puis coup reçu ou chute
+          // kanabō (Hervé, 20/12/2026) : le pion repoussé ne recule qu'au moment du coup, pas avant le geste de l'attaquant
+          if (vp.v3d && !shot.push) { shot.push = true;
+            const pu = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
+              const was = window.kenbuFast; window.kenbuFast = false; a.pushSeen = [];
+              const o = a.figGroup.children.find(c => c.userData.id === foe.id), p0 = o.position.clone();
+              a.update({ ...v, figs: v.figs.map(f => f.id === foe.id ? { ...f, hp: f.hp - 1, x: f.x === 0 ? 1 : f.x - 1 } : f) });
+              const o2 = a.figGroup.children.find(c => c.userData.id === foe.id), r = { seen: a.pushSeen.slice(), still: o2.position.distanceTo(p0) };
+              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(e => { e.aim = e.fx = e.tween = undefined; }); window.kenbuFast = was; return r; });
+            if (pu && (!pu.seen.length || pu.seen[0].delay < 200 || pu.still > 0.01)) note(vp.name, 'arène : le pion repoussé recule avant le coup ' + JSON.stringify(pu)); }
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
           if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
@@ -533,9 +545,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             // l'attaquant s'est tourné vers sa cible pour frapper (Hervé, 19/12/2026 : il frappait parfois de profil)
             const aim = await page.evaluate(() => { const a = window.kenbuArena3d; return { seen: a.aimSeen.slice(), faced: a.aimFaced.slice() }; });
             if (!aim.seen.length || !aim.faced.includes(aim.seen[0].id)) note(vp.name, 'arène : l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(aim));
-            // le défenseur ne réagit qu'à la fin du geste de l'attaquant (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
+            // le défenseur ne réagit pas avant que le coup porte (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
+            // … et au moment où le coup porte, vers la fin de ce geste (60 à 70 % : Hervé, 20/12/2026, l'impact venait trop tard à 100 %)
             const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), need: window.kenbuArena3d.fxNeed.slice() }));
-            if (!gap.gap.length || !gap.need.length || gap.need[0] < 380 || gap.gap.some(d => d < gap.need[0] - 1)) note(vp.name, 'arène : le défenseur réagit avant la fin du geste de l\'attaquant ' + JSON.stringify(gap));
+            const n0 = gap.need[0], late = n0 && (n0.delay - n0.turn) / n0.dur;
+            if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some(d => d < n0.delay - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
             await page.waitForTimeout(1100); await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
       }
