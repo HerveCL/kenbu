@@ -109,6 +109,10 @@ export class Arena3D {
       return { map: rep(L.load(solUrl(nom), done), true), normal: rep(L.load(solUrl(nom + '-relief'), done), false) };
     });
   }
+  /** Nénuphars peints d'Hervé (20/12/2026), à plat sur l'eau du marais. */
+  private nen(): THREE.Texture {
+    return this.got('nenuphars', () => { const t = new THREE.TextureLoader().load(solUrl('nenuphars'), () => this.request()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
+  }
   /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
   solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
   /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
@@ -200,7 +204,8 @@ export class Arena3D {
       const VS = (solJeu() === 'peint' ? SOL_PEINT : SOL_VERSIONS)[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
-      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined,
+        nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
       if (this.backdrop) this.camera.remove(this.backdrop.group);
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;

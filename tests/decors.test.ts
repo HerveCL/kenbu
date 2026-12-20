@@ -173,3 +173,44 @@ test('sols peints v2 d\'Hervé (20/12/2026) : feuilles de bambou plus petites qu
   assert.equal(solRepeat('peint-vase'), 13);
   for (const f of ['peint-feuilles', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${f}.webp`) && existsSync(`src/assets/sols/${f}-relief.webp`), f);
 });
+
+// Hervé, 20/12/2026 au soir : nénuphars peints (image Gemini) à plat sur l'eau du marais, plateau et arène, jamais au centre d'une case
+const nenCentres = (g: THREE.Object3D) => { let m: THREE.Mesh | undefined; g.traverse(o => { if (o.name === 'nenuphars') m = o as THREE.Mesh; });
+  if (!m) return []; const p = m.geometry.getAttribute('position'), out: THREE.Vector3[] = [];
+  for (let i = 0; i < p.count; i += 4) { const c = new THREE.Vector3(); for (let j = 0; j < 4; j++) c.add(new THREE.Vector3().fromBufferAttribute(p, i + j)); out.push(c.multiplyScalar(0.25)); }
+  return out; };
+test('nénuphars peints : sur l\'eau des marais du plateau, jamais au centre d\'une case', () => {
+  S.setSize(5, 'allonge');
+  const terrain = S.makeTerrain(42, true), sx = 1.2, base = { cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx, objets: true };
+  assert.strictEqual(nenCentres(natureBoard(base).group).length, 0, 'sans image, les nénuphars du code');
+  const pts = nenCentres(natureBoard({ ...base, nen: new THREE.Texture() }).group);
+  const marais = S.CELLS.filter(c => terrain[S.key(c.q, c.r)] === 'riziere').map(c => { const w = toWorld(c.q, c.r); return { x: w.x * sx, z: w.z }; });
+  assert.ok(marais.length && pts.length >= marais.length * 2, 'trop peu de nénuphars');
+  for (const p of pts) { const d = Math.min(...marais.map(c => Math.hypot((p.x - c.x) / sx, p.z - c.z)));
+    assert.ok(d > 0.4 && d < 0.75, 'nénuphar hors du bord de la case de marais : ' + d.toFixed(2)); }
+});
+test('arène du marais : nénuphars peints autour de la grille et aux coins des cases, jamais au centre', () => {
+  const ex = 8, ez = 6, hx = ex / 2, hz = ez / 2, tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
+  const pts = nenCentres(natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [tx(), tx(), tx()] }, nen: new THREE.Texture() }));
+  assert.ok(pts.length >= 30, 'trop peu de nénuphars');
+  for (const p of pts) { const fx = p.x + hx, fz = p.z + hz; if (fx < 0 || fx > ex || fz < 0 || fz > ez) continue;
+    const cx = Math.abs(fx - Math.floor(fx) - 0.5), cz = Math.abs(fz - Math.floor(fz) - 0.5);
+    assert.ok(Math.max(cx, cz) > 0.4, 'nénuphar au milieu d\'une case'); }
+  assert.ok(pts.some(p => Math.abs(p.x) < hx && Math.abs(p.z) < hz), 'aucun nénuphar aux coins des cases');
+});
+// Hervé, 20/12/2026 au soir : branches Meshy au sol, tige de bambou dans la bambouseraie, branche ramifiée sur la colline et dans la plaine
+test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche morte en colline et plaine, hors des cases', async () => {
+  const { BRANCHE_LONG } = await import('../src/ui/objets3d');
+  const { readFileSync } = await import('node:fs');
+  for (const k of ['tige', 'branche'] as const) { const s = JSON.parse(readFileSync(`src/assets/objets/${k}.json`, 'utf8')).size as number[];
+    assert.ok(Math.abs(s[2] / s[1] - BRANCHE_LONG[k]) < 0.05, k + ' : longueur du fichier ' + (s[2] / s[1]).toFixed(2)); }
+  const ex = 8, ez = 6, tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
+  const poses = (t: any) => natureArena(ex, ez, t, { style: 'sol', sol: { couches: [tx(), tx(), tx()] } }).userData.poses as { k: string; x: number; z: number; h: number }[];
+  const want: Record<string, string> = { bambou: 'tige', colline: 'branche', plaine: 'branche' };
+  for (const [t, k] of Object.entries(want)) { const ps = poses(t), b = ps.filter(p => p.k === k);
+    assert.ok(b.length >= 4, `${t} : trop peu de ${k}`);
+    for (const p of b) { assert.ok(!inGrid(p, ex, ez), 'branche sur une case'); const len = p.h * BRANCHE_LONG[k as 'tige'];
+      assert.ok(len > 0.5 && len < 1.5, 'longueur de branche ' + len.toFixed(2)); }
+    for (const other of ['tige', 'branche']) if (other !== k) assert.ok(!ps.some(p => p.k === other), `${t} : ${other} inattendue`); }
+  assert.ok(!poses('riziere').some(p => p.k === 'tige' || p.k === 'branche'), 'pas de branche au marais');
+});

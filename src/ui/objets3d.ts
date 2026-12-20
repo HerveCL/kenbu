@@ -10,8 +10,16 @@ import { INK, toonRamp } from './estampe3d';
 
 export type ObjetKey = PinKey | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
-export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki';
-export const FLORE: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'susuki'];
+export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
+/** Branches posées au sol, déposées par Hervé le 20/12/2026 au soir (Meshy) : tige de bambou coupée (arène bambouseraie),
+ *  branche morte ramifiée (arènes colline et plaine). Debout chez Meshy, couchées à plat à la préparation (COUCHE). */
+export type Branche = 'tige' | 'branche';
+export const BRANCHES: Branche[] = ['tige', 'branche'];
+export const FLORE: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
+/** Objets couchés à plat à la préparation (tools/objets/bake.ts) : leur « hauteur » devient leur épaisseur. */
+export const COUCHE: ObjetKey[] = [...BRANCHES];
+/** Longueur d'une branche couchée pour 1 d'épaisseur (taille du fichier préparé, vérifiée par tests/objets.test.ts). */
+export const BRANCHE_LONG: Record<Branche, number> = { tige: 9.19, branche: 13.26 };
 export const BOIS: Flore[] = ['tronc', 'souche', 'flotte'];
 /** Rochers sans mousse déposés par Hervé le 18/12/2026 au soir : rocher dressé, dalle plate, petite falaise en gradins. */
 export type RocheNue = 'dresse' | 'dalle' | 'falaise';
@@ -77,7 +85,7 @@ export function toFloat(src: THREE.BufferGeometry) {
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
 const LINE: Record<ObjetKey, number> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012,
-  tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, susuki: 0.002 };
+  tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, susuki: 0.002, tige: 0.06, branche: 0.06 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
 const isMoss = (p: THREE.Color) => MOSS.some(m => m.equals(p));
