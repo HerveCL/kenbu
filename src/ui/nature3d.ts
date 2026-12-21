@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
+import { eauVivante } from './eau3d';
 import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, peinture, type Pose, type Flore, type Branche } from './objets3d';
 
 type G = THREE.BufferGeometry;
@@ -269,7 +270,9 @@ export interface NatureArenaOpts { style?: 'dalles' | 'sol' | 'avant'; fondu?: b
   /** Écorce photographiée des troncs tombés du marais (Poly Haven, CC0). */
   ecorce?: SolCouche;
   /** Nénuphars peints (image Gemini d'Hervé, 20/12/2026), à plat sur l'eau du marais ; sans elle, ceux du code. */
-  nen?: THREE.Texture }
+  nen?: THREE.Texture;
+  /** Eau vivante du marais (essais du 21/12/2026, ?eau=A|B) : style et carte des vagues ; sans elle, l'eau d'avant. */
+  eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color } }
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
 /** Sols photographiés (src/assets/sols, LISEZMOI) : noms des fichiers. */
 export type SolNom = 'roc-mousse' | 'cailloux' | 'roc-gris' | 'herbe-rase' | 'boue-feuilles' | 'feuilles' | 'vase' | 'prairie'
@@ -317,7 +320,8 @@ function rippleTex() {
 }
 /** Eau du marais sur sol photographié (Hervé, 20/12/2026 : de la vraie eau) : claire sur les cases (on voit la vase), plus sombre et
  *  plus profonde autour, bords irréguliers, vaguelettes qui accrochent la lumière. */
-function eauMarais(ex: number, ez: number, big: number, Y: number, dEdge: (x: number, z: number) => number) {
+function eauMarais(ex: number, ez: number, big: number, Y: number, dEdge: (x: number, z: number) => number, vive?: NatureArenaOpts['eau']) {
+  if (vive) return eauMaraisVive(ex, ez, big, Y, dEdge, vive);
   const geo = new THREE.PlaneGeometry(ex * big * 2.2, ez * big * 2.2, 110, 80).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0);
   const pos = geo.attributes.position, ca = new Float32Array(pos.count * 4), sh = new THREE.Color(0x5d6f6c), deep = new THREE.Color(0x34484b), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
@@ -329,6 +333,19 @@ function eauMarais(ex: number, ez: number, big: number, Y: number, dEdge: (x: nu
   geo.setAttribute('color', new THREE.BufferAttribute(ca, 4));
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 0.07, metalness: 0.2, normalMap: rippleTex(), normalScale: new THREE.Vector2(0.6, 0.6) });
   const w = new THREE.Mesh(geo, m); w.name = 'eau'; w.receiveShadow = true; return w;
+}
+/** Même nappe (couleurs, bords, profondeur), dessinée par l'eau vivante d'eau3d.ts : plan non tourné, z du monde = −y. */
+function eauMaraisVive(ex: number, ez: number, big: number, Y: number, dEdge: (x: number, z: number) => number, vive: NonNullable<NatureArenaOpts['eau']>) {
+  const geo = new THREE.PlaneGeometry(ex * big * 2.2, ez * big * 2.2, 110, 80);
+  const pos = geo.attributes.position, ca = new Float32Array(pos.count * 4), pr = new Float32Array(pos.count), sh = new THREE.Color(0x5d6f6c), deep = new THREE.Color(0x2c3f43), c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = -pos.getY(i), a = Math.atan2(z / ez, x / ex), k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3;
+    const r = Math.hypot(x / ex, z / ez), d = dEdge(x, z), dp = smooth(-0.2, 1.4, d);
+    c.copy(sh).lerp(deep, dp * (0.7 + vnoise(x * 0.8, z * 0.8, 66) * 0.3));
+    ca[i * 4] = c.r; ca[i * 4 + 1] = c.g; ca[i * 4 + 2] = c.b; ca[i * 4 + 3] = (0.3 + dp * 0.55) * (1 - smooth(k - 0.08, k, r)); pr[i] = dp;
+  }
+  geo.setAttribute('aEau', new THREE.BufferAttribute(ca, 4)); geo.setAttribute('aProf', new THREE.BufferAttribute(pr, 1));
+  return eauVivante(geo, Y + 0.005, vive.style, vive.vagues, vive.soleil, vive.fond);
 }
 /** Sol photographié mêlant 3 textures : poids par sommet (attribut « splat »), transitions affinées par la clarté des photos
  *  (les cailloux et les pierres passent devant la terre), relief mêlé de la même façon. */
@@ -409,7 +426,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (CS === 4) { (g.material as THREE.Material).transparent = true; g.renderOrder = -1; }
   if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse) ; plus grande autour de l'arène du marais
     const sh = new THREE.Shape(), big = themed ? 1.55 : 0.82; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
-    if (themed && o.sol) out.add(eauMarais(ex, ez, big, Y, dEdge)); else {
+    if (themed && o.sol) out.add(eauMarais(ex, ez, big, Y, dEdge, o.eau)); else {
     const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + (dal ? -0.012 : 0.005), 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: o.sol ? 0.42 : themed ? 0.72 : 0.6 })); w.receiveShadow = true; out.add(w); } }
 
   // dalles : une par case, bords un peu irréguliers, teinte propre au terrain
