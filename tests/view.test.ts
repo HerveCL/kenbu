@@ -102,6 +102,15 @@ test('bonus de défense : un petit bouclier sur le pion (2D) et dans la légende
   assert.ok(shieldIcon().includes(SHIELD));
 });
 
+test('bouclier tate d\'Hervé (21/12/2026) : planches et traverses, contour fin, plus petit sur le pion 2D', async () => {
+  const { token, shieldIcon, SHIELD_PLANKS, SHIELD_BANDS, SHIELD_W } = await import('../src/ui/pictos');
+  const ic = shieldIcon();
+  assert.ok(ic.includes(SHIELD_PLANKS) && ic.includes(SHIELD_BANDS), 'planches et traverses dessinées');
+  assert.ok(SHIELD_W <= 1.2, 'contour trop épais');
+  const m = /scale\(([\d.]+)\)/.exec(token('roi', 0, 18, { guard: true }).split('class="shield"')[1])!;
+  assert.ok(Number(m[1]) * 24 <= 12, 'bouclier trop grand sur le pion 2D');
+});
+
 test('plateau allongé en relief : le socle entoure toutes les cases sans déborder exagérément', async () => {
   const { outline } = await import('../src/ui/hexmath');
   S.setSize(5, 'allonge');

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
-import { token, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
+import { token, drawShield } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène : 50° sur grand écran (PC), 64° sur téléphone, où un pion ne cache plus la case derrière lui (choix d'Hervé le 15/12/2026). */
@@ -506,11 +506,9 @@ export class Board3D {
     }
     if (p.guard) { // bonus de défense : petit bouclier droit devant le pion, toujours face au joueur (même dessin que la légende)
       const sh = new THREE.Sprite(this.got('shieldm', () => new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => {
-        c.scale(64 / 24, 64 / 24); const path = new Path2D(SHIELD);
-        c.fillStyle = SHIELD_FILL; c.fill(path); c.strokeStyle = SHIELD_LINE; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke(path);
-        c.globalAlpha = 0.55; c.lineWidth = 1.6; c.beginPath(); c.moveTo(12, 6.5); c.lineTo(12, 16.5); c.stroke();
+        c.scale(64 / 24, 64 / 24); drawShield(c);
       }), transparent: true })));
-      const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.34, so.z); sh.scale.setScalar(0.5);
+      const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.3, so.z); sh.scale.setScalar(0.42); // plus petit (Hervé, 20/12/2026)
       g.add(sh);
     }
     if (p.level > 1) { // expérience : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)

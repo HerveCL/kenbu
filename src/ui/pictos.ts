@@ -28,12 +28,23 @@ export const kamonIcon = (t: Player, px = 28, col = TEAM[t]) => `<svg class="kam
 export const CLAN_NAME = ['Clan Hishi', 'Clan Mitsuboshi'];
 export const TEAM = ['#8F4536', '#3E4D62'];
 
-/** Bouclier droit (bonus de défense), dessiné dans une boîte de 24×24. Même dessin dans la légende, en 2D et en 3D. */
-export const SHIELD = 'M4.5 3 H19.5 V13.5 L12 21 L4.5 13.5 Z';
-export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e';
+/** Bouclier tate en planches (bonus de défense), redessiné d'après l'image Gemini d'Hervé (21/12/2026), dans une boîte de 24×24.
+ *  Contour fin, 3 planches, 2 traverses avec un filet bengara. Même dessin dans la légende, en 2D et en 3D. */
+export const SHIELD = 'M6.4 3.6 Q12 0.6 17.6 3.6 L16.8 22 H7.2 Z';
+export const SHIELD_PLANKS = 'M10.1 2.6 V22 M13.9 2.6 V22';
+export const SHIELD_BANDS = 'M5.9 6.4 H18.1 V7.9 H5.9 Z M6.5 17.1 H17.5 V18.6 H6.5 Z';
+export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e', SHIELD_RED = '#8F4536', SHIELD_W = 1.1;
 export function shield(x: number, y: number, size: number): string {
   const k = size / 24;
-  return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})"><path d="${SHIELD}" fill="${SHIELD_FILL}" stroke="${SHIELD_LINE}" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5 V16.5" stroke="${SHIELD_LINE}" stroke-width="1.6" opacity=".55"/></g>`;
+  return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})" stroke="${SHIELD_LINE}" stroke-width="${SHIELD_W}" stroke-linejoin="round"><path d="${SHIELD}" fill="${SHIELD_FILL}"/><path d="${SHIELD_PLANKS}" stroke-width="${SHIELD_W * 0.7}" opacity=".8"/><path d="${SHIELD_BANDS}" fill="${SHIELD_FILL}"/><path d="M6.3 7.3 H17.7 M6.9 18 H17.1" stroke="${SHIELD_RED}" stroke-width=".6"/></g>`;
+}
+/** Même bouclier sur un canevas (sprite 3D), boîte 24×24 déjà mise à l'échelle. */
+export function drawShield(c: CanvasRenderingContext2D) {
+  c.lineJoin = 'round'; c.strokeStyle = SHIELD_LINE;
+  const o = new Path2D(SHIELD); c.fillStyle = SHIELD_FILL; c.fill(o); c.lineWidth = SHIELD_W; c.stroke(o);
+  c.globalAlpha = 0.8; c.lineWidth = SHIELD_W * 0.7; c.stroke(new Path2D(SHIELD_PLANKS)); c.globalAlpha = 1;
+  const b = new Path2D(SHIELD_BANDS); c.fill(b); c.lineWidth = SHIELD_W; c.stroke(b);
+  c.strokeStyle = SHIELD_RED; c.lineWidth = 0.6; c.stroke(new Path2D('M6.3 7.3 H17.7 M6.9 18 H17.1'));
 }
 export const shieldIcon = (px = 16) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:5px">${shield(12, 12, 24)}</svg>`;
 
@@ -43,7 +54,7 @@ export function token(type: UnitType, owner: Player, r: number, opts: { guard?: 
   return `<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
     + `<circle r="${r - 2.2}" fill="none" stroke="#ffffff30" stroke-width="1"/>`
     + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`
-    + (opts.guard ? shield(r * 0.78, r * 0.72, Math.max(9, r * 0.8)) : '');
+    + (opts.guard ? shield(r * 0.8, r * 0.7, Math.max(8, r * 0.64)) : '');
 }
 
 /** Petit pion en HTML (listes, fiches). */
