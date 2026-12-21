@@ -22,7 +22,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type Ani
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
-import { TURN_MS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
+import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
 /** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
@@ -72,6 +72,8 @@ export class Arena3D {
   fxSeen: string[] = [];
   /** Retard du coup reçu ou de la chute sur l'élan de l'attaquant (ms), pour les tests. */
   fxGap: number[] = [];
+  /** Pour les tests : moment où porte le coup qui a donné chaque entrée de fxGap. */
+  fxGapNeed: number[] = [];
   /** Durée du geste de l'attaquant (ms) à chaque coup, pour les tests : le retard du défenseur doit la couvrir. */
   fxNeed: { delay: number; dur: number; turn: number }[] = [];
   /** Visées de l'attaquant (pion, angle voulu, cible), pour les tests. */
@@ -533,7 +535,7 @@ export class Arena3D {
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), cell: { x: f.x, y: f.y }, hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
+      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) { this.fxGap.push(e.fx.t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       // les PV ne baissent qu'à l'impact, pas avant le geste de l'attaquant (Hervé, 21/12/2026)
       if (!fast && f.hp < e.hp && !fresh && e.fx && e.fx.t0 > now) e.hpAt = { t0: e.fx.t0, old: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp };
       if (fast || fresh) e.hpAt = undefined;
@@ -559,7 +561,7 @@ export class Arena3D {
         const t0 = now + (struck.includes(id) ? hitDelay : 0);
         e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(t0 - now); this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
@@ -642,6 +644,9 @@ export class Arena3D {
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
   private frame() {
+    // une seule image en attente : un appel direct (tests) annule celle déjà demandée, sinon chaque appel en ajoutait une
+    // et elles partaient toutes ensemble à l'image suivante (navigateur figé, partie complète bloquée sur GitHub le 21/12/2026)
+    if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const now = performance.now();
     let moving = false;
@@ -651,7 +656,7 @@ export class Arena3D {
     this.figs.forEach((e, id) => {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
-      let heading: number | null = null;
+      let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
       if (e.walk) {
         const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
@@ -670,13 +675,15 @@ export class Arena3D {
         if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
         if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }
         if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now))); moving = true; }
+        if (heading === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
       }
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
         if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now)); }
         ctl.loop(walk !== null ? 'walk' : 'idle');
-        if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
+        if (turnDir) ctl.turn(turnDir);
+        if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
         e.wasWalking = walk !== null;
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });

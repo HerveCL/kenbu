@@ -30,7 +30,7 @@ import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetK
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
-import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, type Walk } from './marche';
+import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -609,6 +609,9 @@ export class Board3D {
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
   private frame() {
+    // une seule image en attente : un appel direct (tests) annule celle déjà demandée, sinon chaque appel en ajoutait une
+    // et elles partaient toutes ensemble à l'image suivante (navigateur figé, partie complète bloquée sur GitHub le 21/12/2026)
+    if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const now = performance.now();
     let moving = false;
@@ -619,7 +622,7 @@ export class Board3D {
     this.pawns.forEach((e, id) => {
       const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
       let walk: number | null = null;
-      let heading: number | null = null;
+      let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
       if (e.walk) {
         const w = walkAt(e.walk, now);
         e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
@@ -629,13 +632,16 @@ export class Board3D {
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.rest !== undefined) { // tourné dans le sens de la marche, puis retour à sa pose face à l'ennemi
         const want = heading ?? e.rest, rate = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now));
-        if (Math.abs(angleDiff(fo.rotation.y, want)) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
+        const dy = angleDiff(fo.rotation.y, want);
+        if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
+        if (heading === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
         if (heading !== null && Math.abs(angleDiff(fo.rotation.y, heading)) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
       }
       const ctl = e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
       if (ctl) { // figurine animée (Meshy) : marche pendant le déplacement, attente sinon (à cadence réduite au repos)
         ctl.loop(walk !== null ? 'walk' : 'idle');
-        if (walk !== null || idleTick || e.wasWalking) ctl.update(now);
+        if (turnDir) ctl.turn(turnDir);
+        if (walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { if (ctl.update(now)) moving = true; }
         e.wasWalking = walk !== null;
       } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });
