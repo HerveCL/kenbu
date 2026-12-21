@@ -48,14 +48,17 @@ export function fromBakedTex(d: BakedFig) {
 /** Ombrage des figurines : 3 tons comme le décor, mais plus doux (le ton sombre du décor noircissait les armures). */
 let figRampTex: THREE.DataTexture | null = null;
 export const FIG_RAMP = [165, 215, 245, 255];
+/** Force de la carte de relief des figurines fines. */
+export const RELIEF = 2;
 function figRamp() {
   if (figRampTex) return figRampTex;
   const d = new Uint8Array(FIG_RAMP.flatMap(v => [v, v, v, 255]));
   figRampTex = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); figRampTex.minFilter = figRampTex.magFilter = THREE.NearestFilter; figRampTex.needsUpdate = true; return figRampTex;
 }
-/** Matière d'une figurine texturée (sans texture, en test : gris neutre). */
-export function figMaterial(map: THREE.Texture | null) {
-  return new THREE.MeshToonMaterial({ map, color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
+/** Matière d'une figurine texturée (sans texture, en test : gris neutre) ; carte de relief des figurines fines (hd.py). */
+export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null) {
+  // relief renforcé (×2) : l'ombrage en tons et la peinture de Meshy, déjà ombrée, l'effaçaient presque
+  return new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
 }
 let cache: Promise<FigLib> | null = null;
 

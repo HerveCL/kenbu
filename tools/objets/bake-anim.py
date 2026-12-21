@@ -17,6 +17,8 @@ TEX_SAT, TEX_GAMMA = 1.35, 0.85
 ROOT_XZ = {'attack': 0.5, 'death': 0.4}  # part du déplacement au sol des hanches gardée, par rôle  # comme tools/objets/bake.ts (figurines fixes)
 
 src, out, roles = sys.argv[1], sys.argv[2], dict(a.split('=', 1) for a in sys.argv[3:])
+HD, HAUT = roles.pop('hd', None), roles.pop('haut', None)  # forme fine (voir hd.py) : simplifiée et original détaillé
+if HD: TEX = 2048
 b = open(src, 'rb').read()
 jl = struct.unpack('<I', b[12:16])[0]
 j = json.loads(b[20:20 + jl])
@@ -50,6 +52,19 @@ U = acc(prim['attributes']['TEXCOORD_0'])
 J = acc(prim['attributes']['JOINTS_0']).astype(np.uint8)
 W = acc(prim['attributes']['WEIGHTS_0']).astype(np.float64)
 I = acc(prim['indices']).reshape(-1)
+if HD:  # forme fine : poids recopiés depuis la figurine animée, peinture et relief de l'original
+    import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import hd
+    from glbread import Glb
+    Ph, Uh, _, Ih = hd.mesh(Glb(HD)); Go = Glb(HAUT); Po, Uo, No, Io = hd.mesh(Go)
+    sc, off, med, p99 = hd.align(Po, P); print('alignement : écart médian %.1f mm, 99 %% sous %.1f mm' % (med * 1000, p99 * 1000))
+    Ph, Po = Ph * sc + off, Po * sc + off
+    Nh = hd.vertex_normals(Ph, Ih)
+    J, W, dmed, dmax = hd.transfer_weights(Ph, Nh, P, I.reshape(-1, 3).astype(np.int64), J, W)
+    print('poids recopiés : écart médian %.1f mm, max %.1f mm' % (dmed * 1000, dmax * 1000))
+    RELIEF, cov = hd.bake_normals(Ph, Uh, Ih, Po, Uo, Io, No, TEX); print('relief : %.0f %% de la texture couverte' % (cov * 100))
+    P, U, I = Ph, Uh.astype(np.float32), Ih.reshape(-1)
+    TEXIMG = Go.image(0)
 H = float(P[:, 1].max())  # hauteur (mètres) : le jeu ramène la figurine à 1 de haut
 size = [float(np.abs(P[:, 0]).max() * 2), H, float(np.abs(P[:, 2]).max() * 2)]
 q = np.stack([P[:, 0] / (size[0] / 2), P[:, 1] / size[1] * 2 - 1, P[:, 2] / (size[2] / 2)], 1)
@@ -105,15 +120,17 @@ for role, name in roles.items():
             out_tracks.append({'b': bi, 'k': 't', 'v': b64(r.astype(np.float32))})
     clips[role] = {'name': name, 'd': dur, 'n': n, 'tr': out_tracks}
 
-img = Image.open(io.BytesIO(BIN[j['bufferViews'][j['images'][0]['bufferView']]['byteOffset']:][:j['bufferViews'][j['images'][0]['bufferView']]['byteLength']])).convert('RGB')
+img = TEXIMG.convert('RGB') if HD else Image.open(io.BytesIO(BIN[j['bufferViews'][j['images'][0]['bufferView']]['byteOffset']:][:j['bufferViews'][j['images'][0]['bufferView']]['byteLength']])).convert('RGB')
 img = img.resize((TEX, TEX), Image.LANCZOS)
 a = np.asarray(img).astype(np.float64) / 255
 y = (0.3 * a[..., 0] + 0.59 * a[..., 1] + 0.11 * a[..., 2])[..., None]
 a = np.power(np.clip(y + (a - y) * TEX_SAT, 0, 1), TEX_GAMMA)
 Image.fromarray(np.round(a * 255).astype(np.uint8)).save(out + '.webp', 'WEBP', quality=90)
+if HD: Image.fromarray(RELIEF).save(out + '-relief.webp', 'WEBP', quality=90)
 
 d = {'v': 1, 'size': size, 'pos': b64(q), 'uv': b64(uq), 'idx': b64(idx), 'big': big, 'j': b64(J), 'w': b64(wq.astype(np.uint8)),
      'bones': bones, 'ibm': b64(ibm), 'fps': FPS, 'clips': clips}
+if HD: d['lisse'] = True
 open(out + '.json', 'w').write(json.dumps(d, separators=(',', ':')))
 import os
 print(out, len(P), 'sommets', len(I) // 3, 'triangles', len(bones), 'os', {k: (c['name'], len(c['tr']), 'pistes') for k, c in clips.items()},
