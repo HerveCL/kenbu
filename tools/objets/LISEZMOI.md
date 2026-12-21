@@ -63,5 +63,7 @@ python3 -I tools/objets/bake-anim.py <animé.glb> src/assets/figurines-anim/roi-
 de la surface animée, sans prendre une facette tournée à l'envers), garde la peinture en 2048 px et écrit en plus
 `<nom>-relief.webp`, la carte de relief calculée depuis l'original (même mise à plat : pas de rayons à lancer).
 Le jeu charge `<nom>-hd` à la place de `<nom>` quand il existe (`animFiles` dans `anim3d.ts`) ; `?fines=non` pour comparer.
-Essai sur le daimyō Hishi (≈ 2 Mo + 0,9 Mo de peinture + 0,8 Mo de relief, contre 0,6 + 0,25 Mo avant).
+Faites le 21/12/2026 : daimyō Hishi et Mitsuboshi (`--ratio 0.03`, 60 000 et 65 000 facettes), ashigaru Hishi et Mitsuboshi
+(`--ratio 0.05`, 49 000 et 59 000 facettes), mêmes gestes que ci-dessus. Environ 3 à 4 Mo par figurine (forme, peinture, relief),
+contre 0,6 + 0,25 Mo avant. Captures avant/après : dossier du projet `kenbu/figurines-fines-2112/`.
 
