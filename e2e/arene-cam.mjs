@@ -50,28 +50,24 @@ for (let k = 0; k < 8; k++) { await page.evaluate(() => { window.kenbuDebug.aren
 await page.waitForTimeout(600);
 await arene(); await posee();
 
-// 5. repères : trois maquettes dans les Réglages, petits, même taille à l'écran quel que soit le zoom ; étiquette au survol ; Alt montre tout
-const vus = () => page.evaluate(() => window.kenbuArena3d.marksShown()), info = () => page.evaluate(() => { const A = window.kenbuDebug.arena.A; return { ids: A.fighters.filter(f => f.hp > 0).map(f => f.id), active: A.active }; });
+// 5. repères : rien au repos ; Alt tenue les montre sur tous les pions, petits, même taille à l'écran quel que soit le zoom ; fine étiquette au survol
+const vus = () => page.evaluate(() => window.kenbuArena3d.marksShown()), nPions = () => page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0).length);
 const horsPion = () => page.mouse.move(640, 790); await horsPion(); await page.waitForTimeout(100);
-for (const [m, veut] of [['survol', i => []], ['moment', i => [i.active]], ['mini', i => i.ids]]) {
-  await page.click('#menu'); await page.click('#settingsAsk'); await page.selectOption('#amarks', m); await page.click('#setDone'); await horsPion(); await page.waitForTimeout(150);
-  const v = await vus(), i = await info(), dmg = await page.evaluate(() => window.kenbuArena3d.shown().figs.filter(f => f.dmg).map(f => f.id));
-  const w = [...new Set([...veut(i), ...(m === 'moment' ? dmg : [])])].sort().join(); if (Object.keys(v).map(Number).sort().join() !== w) note('repères ' + m, 'montrés ' + Object.keys(v) + ' au lieu de ' + w);
-  await page.keyboard.down('Alt'); if (Object.keys(await vus()).length !== i.ids.length) note('repères ' + m, 'Alt ne montre pas tous les repères');
-  await page.keyboard.up('Alt'); if (Object.keys(await vus()).sort().join() !== w) note('repères ' + m, 'Alt relâchée : repères encore là');
-}
-const tailles = Object.values(await vus()); if (tailles.some(t => t < 7 || t > 22)) note('repères', 'taille à l\'écran hors limites ' + tailles);
-const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, name: f.name }; });
+const alt = async quand => { if (Object.keys(await vus()).length) note('repères', quand + ' : montrés sans raison');
+  await page.keyboard.down('Alt'); const v = Object.values(await vus()); await page.keyboard.up('Alt');
+  if (v.length !== await nPions()) note('repères', quand + ' : Alt ne montre pas tous les repères'); if (v.some(t => t < 7 || t > 22)) note('repères', quand + ' : taille à l\'écran hors limites ' + v);
+  if (Object.keys(await vus()).length) note('repères', quand + ' : encore là après Alt'); };
+await alt('caméra automatique');
+const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
 await page.mouse.move(aimed.x, aimed.y); await page.waitForTimeout(150);
-const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('afrise').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, rank: !!t.querySelector('svg.rank'), n: t.querySelectorAll('svg').length, sous: r.top >= a.bottom, dans: r.left >= 0 && r.right <= innerWidth }; });
-if (!tip.on || !tip.txt.includes(aimed.name) || !/PV/.test(tip.txt) || !tip.rank || tip.n < 2 || !tip.sous || !tip.dans) note('survol', 'étiquette absente, incomplète ou mal placée ' + JSON.stringify(tip));
-if ((await vus())[aimed.id]) note('survol', 'mini-repères en double sous l\'étiquette');
+const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('afrise').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= a.bottom, dans: r.left >= 0 && r.right <= innerWidth }; });
+if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n !== 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
 await page.screenshot({ path: 'shots/desktop-survol.png' });
 await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('#figtip')) note('survol', 'étiquette encore là hors du pion');
 
 await page.mouse.move(640, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();
 if (!c.manual || !c.ov) note('caméra', 'la molette ne rend pas la caméra au joueur ' + JSON.stringify(c));
-const t2 = Object.values(await vus()); if (t2.some(t => t > 22)) note('repères', 'grossissent avec le zoom ' + t2);
+await horsPion(); await page.waitForTimeout(100); await alt('vue zoomée');
 await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
 if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2) note('caméra', 'Espace ne remet pas la vue d\'ensemble ' + JSON.stringify(c));
 await browser.close(); stop();

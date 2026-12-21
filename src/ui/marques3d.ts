@@ -1,18 +1,14 @@
 /** Repères d'une figurine dans l'arène, PC (Hervé, 21/12/2026) : chevrons de rang, picto d'arme et étoiles d'expérience, à la place du rond blanc.
- *  Première version jugée trop grossière : ligne presque trois fois plus petite, qui ne grossit pas quand la caméra s'approche, et étiquette au survol
- *  (`#figtip`, main.ts). Trois maquettes à comparer (Réglages, ou `?marques=survol|mini|moment`) : rien au repos ; mini-repères toujours là ;
- *  mini-repères seulement sur le pion qui joue et ses cibles. Touche Alt tenue : les repères de tous les pions. */
+ *  Rien au repos : une fine étiquette au survol de la souris (`#figtip`, `arenaTip` dans main.ts ; choix d'Hervé). Ces repères dessinés
+ *  au-dessus des têtes ne se montrent que tant que la touche Alt est tenue, sur tous les pions à la fois. */
 import type { UnitType, WeaponKey } from '../engine/board';
 import { RANK, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { weaponPicto } from './weaponArt';
 
-export type MarkStyle = 'survol' | 'mini' | 'moment';
-export const MARK_STYLES: MarkStyle[] = ['survol', 'mini', 'moment'];
-export const MARK_NAMES: Record<MarkStyle, string> = { survol: '1. Au survol seulement', mini: '2. Mini-repères + survol', moment: '3. Pion qui joue et cibles + survol' };
 /** Hauteur de la ligne à l'écran, en cases à la vue d'ensemble (l'ancienne faisait 0,21 et grossissait avec le zoom). */
 export const MARK_H = 0.125;
-/** La ligne de repères de ce pion est-elle montrée ? */
-export const markShown = (s: MarkStyle, f: { active: boolean; target?: unknown }, all: boolean, hovered: boolean) => !hovered && (all || s === 'mini' || (s === 'moment' && (f.active || !!f.target)));
+/** Trois lettres à côté du picto des sabres, qui se ressemblent en petit (Hervé, 21/12/2026) ; le kanabō et l'arc se reconnaissent seuls. */
+export const SABRES: Partial<Record<WeaponKey, string>> = { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' };
 export type Mark = { k: 'rang'; type: UnitType } | { k: 'arme'; weapon: WeaponKey } | { k: 'etoiles'; n: number };
 /** Côté d'un repère en points du dessin, et largeur de chaque repère. */
 export const MARK_PX = 64;

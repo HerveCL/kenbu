@@ -9,7 +9,7 @@ import { token, RANK } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
-import { markShown, marksWidth, drawMarks, MARK_H, MARK_PX, type Mark, type MarkStyle } from './marques3d';
+import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
 import { camGoal, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
@@ -162,7 +162,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** repères des figurines montrés (PC) */ marks?: () => MarkStyle; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null, x: number, y: number) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null, x: number, y: number) => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
@@ -425,18 +425,18 @@ export class Arena3D {
   private refreshHover() {
     const id = this.hovered(), was = this.hover; if (id === null && was === null) return;
     this.hover = id; if (id !== was) { this.refreshMarks(); this.request(); }
-    const e = id !== null ? this.figs.get(id) : null, s = e ? this.toScreen(e.obj.position.clone().add(new THREE.Vector3(0, this.topOf(e.f!) + (e.f!.target ? 0.1 + (MARK_H + DMG_H) / this.zoom : 0.06), 0))) : { x: 0, y: 0 };
+    const e = id !== null ? this.figs.get(id) : null, s = e ? this.toScreen(e.obj.position.clone().add(new THREE.Vector3(0, this.topOf(e.f!) + (e.f!.target ? 0.1 + ((this.allMarks ? MARK_H : 0) + DMG_H) / this.zoom : 0.06), 0))) : { x: 0, y: 0 };
     this.opts.onHover?.(id, s.x, s.y);
   }
   /** Touche Alt tenue : repères de tous les pions. */
   showAllMarks(on: boolean) { if (this.allMarks !== on) { this.allMarks = on; this.refreshMarks(); this.request(); } }
   /** Repères montrés ou non, toujours à la même taille à l'écran quel que soit le zoom. */
   private refreshMarks() {
-    const st = this.opts.marks?.() || 'mini', h = MARK_H / this.zoom, low = st === 'survol' && !this.allMarks ? 0 : h; // sans repères, le cadre des dégâts descend
+    const h = MARK_H / this.zoom, low = this.allMarks ? h : 0; // sans repères, le cadre des dégâts descend
     this.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'), d = e.obj.getObjectByName('dmg'); if (!m || !e.f) return;
       // dégâts annoncés : petit cadre (Hervé, 21/12/2026), posé juste au-dessus de la ligne de repères
       if (d) { const dh = DMG_H / this.zoom; d.scale.set(dh * 2, dh, 1); d.position.y = (m.userData.top as number) + 0.1 + low + dh / 2; }
-      m.visible = markShown(st, e.f, this.allMarks, id === this.hover); m.scale.set(h * (m.userData.ratio as number), h, 1); m.position.y = (m.userData.top as number) + 0.07 + h / 2; });
+      m.visible = this.allMarks && id !== this.hover; m.scale.set(h * (m.userData.ratio as number), h, 1); m.position.y = (m.userData.top as number) + 0.07 + h / 2; });
   }
   /** Pour les tests : repères visibles (id → hauteur à l'écran, en points). */
   marksShown() { const o: Record<number, number> = {}; this.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'); if (!m?.visible) return; const a = m.getWorldPosition(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(m.scale.y / 2);

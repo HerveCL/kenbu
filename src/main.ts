@@ -10,7 +10,7 @@ import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
-import { MARK_STYLES, MARK_NAMES, type MarkStyle } from './ui/marques3d';
+import { SABRES } from './ui/marques3d';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -74,8 +74,6 @@ let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 let arenaNo = 0;
 /** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
 let aiLevel: S.AiLevel = 'normal';
-/** Repères des figurines de l'arène sur PC (maquettes d'Hervé, 21/12/2026) : réglage du menu, ou ?marques=survol|mini|moment. */
-let arenaMarks: MarkStyle = 'mini';
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
@@ -88,13 +86,12 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel, arenaMarks })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
-    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; if (MARK_STYLES.includes(s.arenaMarks)) arenaMarks = s.arenaMarks; }
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; }
   } catch { /* réglages par défaut */ }
-  const m = new URLSearchParams(location.search).get('marques') as MarkStyle; if (MARK_STYLES.includes(m)) arenaMarks = m;
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -143,7 +140,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), marks: () => arenaMarks, onHover: arenaTip });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -261,17 +258,17 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
   } else if (a.kind === 'select') { sel = a.id; render(); }
 }
 
-/** Étiquette du pion survolé dans l'arène (PC) : nom, étoiles, rang, arme, PV. Posée au-dessus de sa tête, sous lui s'il est trop près du haut. */
+/** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
 let tipSig = '';
 function arenaTip(id: number | null, x: number, y: number) {
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
   el.hidden = !f; if (!f) { tipSig = ''; return; }
-  const lv = S.level(g.units.find(u => u.id === f.id)?.xp || 0), sig = [f.id, shp(f), lv].join();
-  if (sig !== tipSig) { tipSig = sig; el.dataset.own = String(f.owner);
-    el.innerHTML = `<b>${esc(f.name || S.TYPES[f.type].name)}</b>${lv > 1 ? `<span class="st" aria-label="${lv - 1} étoile${lv > 2 ? 's' : ''}">${'★'.repeat(lv - 1)}</span>` : ''}<span class="l2">${rankIcon(f.type)}${S.TYPES[f.type].name}<i></i>${weaponPicto(f.weapon, 18)}${S.WEAPONS[f.weapon].name}<i></i>${shp(f)}/${f.max} PV</span>`; }
+  const st = (f.level || 1) - 1, abr = SABRES[f.weapon], sig = [f.id, f.weapon, st].join();
+  if (sig !== tipSig) { tipSig = sig;
+    el.innerHTML = `${rankIcon(f.type, 9)}<span class="arme" title="${S.WEAPONS[f.weapon].name}">${weaponPicto(f.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${st ? `<span class="st" aria-label="${st} étoile${st > 1 ? 's' : ''}">${'★'.repeat(st)}</span>` : ''}`; }
   const top = document.getElementById('afrise')?.getBoundingClientRect().bottom || 0, w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))) + 'px';
-  el.style.top = Math.round(Math.max(top + 6, y - h - 6)) + 'px';
+  el.style.top = Math.round(Math.max(top + 4, y - h - 3)) + 'px';
 }
 // Alt tenue dans l'arène : repères de tous les pions (preventDefault : sinon Alt ouvre le menu du navigateur sous Windows)
 document.addEventListener('keydown', e => { if (e.key === 'Alt' && arena && a3d?.bigView()) { e.preventDefault(); a3d.showAllMarks(true); } });
@@ -390,8 +387,7 @@ function settings(level = true) {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
-    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '')
-    + (level && pcWide() ? `<label class="tog">Repères des pions dans l'arène (essai) <select id="amarks">${MARK_STYLES.map(m => `<option value="${m}" ${arenaMarks === m ? 'selected' : ''}>${MARK_NAMES[m]}</option>`).join('')}</select></label>` : '');
+    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '');
 }
 
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
@@ -641,7 +637,6 @@ document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
-  if (t.id === 'amarks') { arenaMarks = t.value as MarkStyle; if (arena) render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
   if (t.id === 'ailevel' && S.AI_LEVELS.includes(t.value as S.AiLevel)) aiLevel = t.value as S.AiLevel;
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }

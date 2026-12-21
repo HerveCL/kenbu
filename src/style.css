@@ -398,10 +398,9 @@ html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
 .jsheet #log{flex:1;max-height:none;overflow:auto;margin-top:6px}
 .afrise[hidden]{display:none}
 /* étiquette du pion survolé dans l'arène (PC) */
-.figtip{position:fixed;z-index:6;pointer-events:none;padding:5px 10px 6px;border-radius:6px;background:#1d2023ee;color:#efe6d2;box-shadow:0 4px 12px #0007;border-left:3px solid var(--bengara);font-size:13px;line-height:1.35;white-space:nowrap}
-.figtip[hidden]{display:none}.figtip[data-own="1"]{border-left-color:#6f87b0}
-.figtip b{font-size:14px}.figtip .st{color:#e8c15a;margin-left:7px;letter-spacing:1px}
-.figtip .l2{display:flex;align-items:center;gap:5px;color:#d5cab2}.figtip .l2 i{width:3px;height:3px;border-radius:50%;background:#8d8878;margin:0 3px}
+.figtip{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
+.figtip[hidden]{display:none}.figtip .rank{color:#dd5a45}.figtip .arme{display:flex;align-items:center;gap:2px}
+.figtip small{font-size:10px;color:#d5cab2}.figtip .st{color:#f2c53d;font-size:8px;letter-spacing:.5px}
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
 html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}
