@@ -228,7 +228,7 @@ export function wisp(x: number, y: number, z: number, seed: number) {
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const e = Math.hypot((i / S - 0.5) * 2, (j / S - 0.5) * 2.6), a = (1 - smooth(0.3, 1, e)) * smooth(0.25, 0.8, vn(i / 18, j / 14, seed)) * 0.3; const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255; }
   c.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6).rotateX(-Math.PI / 2).translate(x, y, z), new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false }));
-  m.renderOrder = 4; m.raycast = () => {}; return m;
+  m.renderOrder = 4; m.raycast = () => {}; m.name = 'brume'; return m;
 }
 
 /** Lumière de l'estampe (grand écran) ou lumière d'origine (téléphone, ?pc=classique). */
