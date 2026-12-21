@@ -46,3 +46,24 @@ Daimyō refaits par Hervé le 19/12/2026 : Hishi `idle=Idle_3`, Mitsuboshi `idle
 Ashigaru (18/12/2026) : Hishi `idle=Idle_11 attack=Charged_Slash`, Mitsuboshi `idle=Idle_5 attack=Thrust_Slash`, les deux
 `walk=Walking shoot=Archery_Shot_1 hit=Hit_Reaction death=Fall_Dead_from_Abdominal_Injury`.
 Une figurine animée remplace la figurine fixe de son rang et de son clan (`src/ui/anim3d.ts`) ; `?anim=non` pour comparer.
+
+### Figurines fines (21/12/2026)
+
+Le fichier animé de Meshy n'a qu'environ 10 000 facettes. Pour une figurine plus fine, on garde son squelette et ses gestes
+mais on prend la forme de l'original détaillé (`kenbu/figurines-3d/<rang>-<clan>/…_texture.glb`) :
+
+```
+gltf-transform weld original_texture.glb w.glb
+gltf-transform simplify w.glb fine.glb --ratio 0.03 --error 0.004        # ≈ 60 000 facettes (les coutures bloquent en dessous)
+python3 -I tools/objets/bake-anim.py <animé.glb> src/assets/figurines-anim/roi-hishi-hd <gestes comme ci-dessus> \
+  hd=fine.glb haut=original_texture.glb
+```
+
+`hd.py` pose l'original sur la figurine animée (écart médian ≈ 1 mm), recopie les poids du squelette (point le plus proche
+de la surface animée, sans prendre une facette tournée à l'envers), garde la peinture en 2048 px et écrit en plus
+`<nom>-relief.webp`, la carte de relief calculée depuis l'original (même mise à plat : pas de rayons à lancer).
+Le jeu charge `<nom>-hd` à la place de `<nom>` quand il existe (`animFiles` dans `anim3d.ts`) ; `?fines=non` pour comparer.
+Faites le 21/12/2026 : daimyō Hishi et Mitsuboshi (`--ratio 0.03`, 60 000 et 65 000 facettes), ashigaru Hishi et Mitsuboshi
+(`--ratio 0.05`, 49 000 et 59 000 facettes), mêmes gestes que ci-dessus. Environ 3 à 4 Mo par figurine (forme, peinture, relief),
+contre 0,6 + 0,25 Mo avant. Captures avant/après : dossier du projet `kenbu/figurines-fines-2112/`.
+
