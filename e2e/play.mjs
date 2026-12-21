@@ -89,6 +89,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 2, null, { timeout: 30000 }).catch(() => null)
         .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, d: window.kenbuArena3d.dalles3d(), f: window.kenbuArena3d.fond3d() })));
       if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, ni dalles ni fond peint) ' + JSON.stringify(ad));
+      // eau du marais B (Hervé, 21/12/2026) : vagues lentes + reflets
+      const eau = await page.evaluate(() => ({ t: window.kenbuArena3d.solInfo?.terrain, e: window.kenbuArena3d.eau3d() }));
+      if (eau.t === 'riziere' && eau.e !== 'B') note(vp.name, when + ' : PC, eau du marais pas en version B (vagues + reflets) ' + JSON.stringify(eau));
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
