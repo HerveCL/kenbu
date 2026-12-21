@@ -1,5 +1,5 @@
 /* Kenbu – moteur de la campagne (sans affichage). Fiche « Kenbu – Mode campagne (proposition) », choix d'Hervé le 21/12/2026 :
- * 6 batailles sur une carte mixte (1re bataille et château fixes, provinces du milieu tirées au hasard), vraies provinces et clans inventés,
+ * 8 étapes (6 au départ, 8 depuis le 21/12/2026 au soir : trop court) sur une carte mixte (1re bataille et château fixes, provinces du milieu tirées au hasard), vraies provinces et clans inventés,
  * clan qui dure (XP, blessures, mort définitive), koku, mort du seigneur = fin de la campagne, mode Honneur en option.
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
 import {
@@ -8,9 +8,11 @@ import {
 } from './board';
 import { pickName, pickPortrait } from './names';
 
-export const STEPS = 6;
-/** Plafond de points du clan selon l'étape (0 à 5) : 6, puis 7 après la 2e bataille, puis 8 au château. */
-export const capFor = (step: number) => (step < 2 ? 6 : step < STEPS - 1 ? 7 : 8);
+export const STEPS = 8;
+/** Nombre d'étapes d'une campagne : celui de sa carte (les campagnes commencées avec 6 étapes se finissent en 6). */
+export const stepsOf = (c: { nodes: MapNode[] }) => Math.max(...c.nodes.map(n => n.step)) + 1;
+/** Plafond de points du clan selon l'étape (à partir de 0) : 6, puis 7 après la 2e bataille, puis 8 au château. */
+export const capFor = (step: number, steps = STEPS) => (step < 2 ? 6 : step < steps - 1 ? 7 : 8);
 /** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %, puis 50 % en cas de défaite, règle « retraite » du 21/12/2026). */
 export const SURVIVE = { won: 0.75, lost: 0.5 };
 export const MAX_WOUNDS = 2;
@@ -35,14 +37,15 @@ export const PROVINCES: Province[] = [
   { name: 'Kii', relief: 'foret' }, { name: 'Echizen', relief: 'foret' }, { name: 'Kōzuke', relief: 'foret' },
   { name: 'Mikawa', relief: 'plaine' }, { name: 'Musashi', relief: 'plaine' }, { name: 'Ōmi', relief: 'plaine' },
   { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' },
+  { name: 'Shimotsuke', relief: 'montagne' }, { name: 'Tamba', relief: 'montagne' }, { name: 'Kazusa', relief: 'delta' }, { name: 'Izu', relief: 'foret' },
 ];
 /** Clans inventés (aucun clan historique). */
-export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo'];
+export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo', 'Aonami', 'Yukishiro', 'Karasuba', 'Homura'];
 /** Histoire fixe : départ et château (carte mixte). */
 export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
-/** Provinces possibles à chaque étape du milieu (1 à 4) : la marche fait une boucle crédible sur la carte, de Mikawa vers l'est et le nord,
+/** Provinces possibles à chaque étape du milieu (1 à 6) : la marche fait une boucle crédible sur la carte, de Mikawa vers l'est et le nord,
  *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines ; les provinces trop proches d'Ōmi ou l'une de l'autre (Owari, Mino, Iga) sont écartées pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026). */
-export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Kōzuke', 'Musashi', 'Sagami'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Harima', 'Settsu', 'Ise', 'Kii']];
+export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Sagami', 'Kazusa', 'Izu'], ['Shimotsuke', 'Kōzuke', 'Musashi'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Tamba', 'Ise'], ['Harima', 'Settsu', 'Kii']];
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[] }
@@ -70,7 +73,7 @@ const node = (c: Campaign, id: number) => c.nodes.find(n => n.id === id)!;
 const pick = <T>(arr: T[], rand: () => number) => arr[Math.floor(rand() * arr.length)];
 
 // ---------- carte ----------
-/** Carte mixte : étape 0 = bataille fixe, étapes 1 à 4 = 2 ou 3 provinces tirées au hasard, étape 5 = château. Chaque province a au moins une entrée et une sortie. */
+/** Carte mixte : étape 0 = bataille fixe, étapes 1 à 6 = 2 ou 3 provinces tirées au hasard, étape 7 = château. Chaque province a au moins une entrée et une sortie. */
 export function makeMap(seed: number): MapNode[] {
   const rand = rng(seed * 4241 + 7);
   const clans = CLANS.slice().sort(() => rand() - 0.5);
@@ -91,9 +94,9 @@ export function makeMap(seed: number): MapNode[] {
     kinds.forEach((kind, i) => {
       const p = step === 0 ? prov(START_PROVINCE) : step === STEPS - 1 ? prov(CASTLE_PROVINCE) : prov(names[i]);
       const fight = kind === 'bataille' || kind === 'elite' || kind === 'chateau';
-      row.push({ id: id++, step, kind, province: p.name, relief: p.relief, next: [], ...(fight ? { clan: clans[(id - 1) % clans.length] } : {}) });
+      row.push({ id: id++, step, kind, province: p.name, relief: p.relief, next: [], ...(fight ? { clan: clans[1 + (id - 1) % (clans.length - 1)] } : {}) });
     });
-    if (step === STEPS - 1) row[0].clan = clans[0]; // le clan rival du château est le même toute la campagne
+    if (step === STEPS - 1) row[0].clan = clans[0]; // le clan rival du château ne se rencontre qu'à la fin
     rows.push(row); nodes.push(...row);
   }
   // liens : chaque province mène à 1 ou 2 provinces voisines (rangées vues de haut en bas), chaque province suivante a une entrée
@@ -138,27 +141,28 @@ function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () => number
 // ---------- carte : où aller ----------
 /** Provinces où l'on peut aller maintenant. */
 export function choices(c: Campaign): MapNode[] {
-  if (c.status !== 'en_cours' || c.current || c.step >= STEPS) return [];
+  if (c.status !== 'en_cours' || c.current || c.step >= stepsOf(c)) return [];
   if (!c.path.length) return c.nodes.filter(n => n.step === 0);
   return node(c, c.path[c.path.length - 1]).next.map(id => node(c, id));
 }
 export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k === 'chateau';
 
 /** Points de l'armée ennemie : le plafond de l'étape, +1 en élite. */
-export const enemyPoints = (n: MapNode) => capFor(n.step) + (n.kind === 'elite' ? 1 : 0);
+export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' ? 1 : 0);
 /** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : points du plafond, au plus un daimyō, des vétérans au fil des étapes. */
 export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const rand = rng(c.seed * 9173 + n.id * 31 + 5);
-  let pts = enemyPoints(n);
+  const steps = stepsOf(c);
+  let pts = enemyPoints(n, steps);
   const out: ClanEntry[] = [];
   if (n.kind === 'chateau' || rand() < 0.6) { out.push({ type: 'roi', weapon: pick(WEAPON_KEYS, rand) }); pts -= 3; }
   while (pts > 0) {
     const type: UnitType = pts >= 2 && rand() < 0.5 ? 'cavalier' : 'soldat';
     out.push({ type, weapon: pick(WEAPON_KEYS, rand) }); pts -= cost(type);
   }
-  // expérience : aucune aux 2 premières étapes, puis environ 1 XP par étape, +2 en élite et au château
+  // expérience : aucune aux 2 premières étapes, puis de 2 à 5 XP environ jusqu'au château (même force finale quel que soit le nombre d'étapes), +2 en élite et au château
   const bonus = n.kind === 'elite' || n.kind === 'chateau' ? 2 : 0;
-  out.forEach(e => { e.xp = n.step < GREEN_STEPS ? 0 : Math.max(0, Math.round(n.step * 1.1 + bonus + (rand() - 0.5) * 2)); });
+  out.forEach(e => { e.xp = n.step < GREEN_STEPS ? 0 : Math.max(0, Math.round(n.step * 5.5 / (steps - 1) + bonus + (rand() - 0.5) * 2)); });
   return out;
 }
 
@@ -279,7 +283,7 @@ function pay(c: Campaign, price: number) {
 }
 const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid === cid); if (!m) throw new Error('Pion absent du clan'); return m; };
 /** Plafond qui s'appliquera à la prochaine bataille. */
-export const nextCap = (c: Campaign) => capFor(Math.min(c.step, STEPS - 1));
+export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c));
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
 export function recruit(c: Campaign, type: 'soldat' | 'cavalier', weapon: WeaponKey): Member {
   if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('Le clan a déjà toutes ses bannières');
