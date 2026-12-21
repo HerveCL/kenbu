@@ -64,6 +64,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .fight{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fight:first-child{border:0;padding-top:0;margin-top:0}.fight ol{padding-left:18px;font-size:14px;margin:6px 0}
 .res{font-weight:700}.win{color:var(--bengara)}.lose{color:var(--aigo)}
 label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog input{width:20px;height:20px;accent-color:var(--bengara)}
+label.tog .vol{display:inline-flex;align-items:center;gap:10px}label.tog .vol input{width:180px}label.tog .vol output{min-width:64px;font-variant-numeric:tabular-nums}
 .resume{border-left:4px solid var(--bengara)}
 .modal .card.tuto{height:min(700px,92vh);display:flex;flex-direction:column;overflow:hidden}.tuto .tbody{flex:1;overflow:auto;min-height:0}
 .tuto .step{font:700 13px "Zen Kaku Gothic New";color:var(--mute);letter-spacing:.04em}

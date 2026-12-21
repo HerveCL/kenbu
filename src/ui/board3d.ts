@@ -30,6 +30,7 @@ import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetK
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
+import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
@@ -587,6 +588,7 @@ export class Board3D {
           c => (v.pawns.some(o => o.owner !== p.owner && o.q === c.q && o.r === c.r) ? Infinity : moveCost(v.terrain[key(c.q, c.r)] || 'plaine', p.type)));
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = this.w(c.q, c.r); return new THREE.Vector3(w.x, TOP[v.terrain[key(c.q, c.r)] || 'plaine'], w.z); }), to.clone()];
         e.walk = { pts, t0: performance.now(), step: STEP_MS, dest, turn: true };
+        if (v.pawns.length === this.pawns.size) marcher(cells.slice(1).map(c => v.terrain[key(c.q, c.r)] || 'plaine'), p.type, STEP_MS);
         this.walkSeen.push({ id: p.id, cells: pts.length - 1, ms: walkMs(e.walk), pts: pts.map(q => ({ x: q.x, z: q.z })) });
       } else if (e.walk) e.walk.pts[e.walk.pts.length - 1] = to.clone(); // même destination : on ne recommence pas la marche (sélection, autre pion sur la case)
       else if (e.obj.position.distanceTo(to) > 0.05) e.walk = { pts: [e.obj.position.clone(), to.clone()], t0: performance.now(), step: 380, dest, turn: false }; // place dans la case qui change

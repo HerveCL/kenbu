@@ -1,0 +1,99 @@
+// Bruitages (PC). Sons choisis par Hervé le 21/12/2026, tous Freesound CC0 (tools/sons/ : recette, licences), coupés et mis au même
+// niveau d'avance. Aucun son n'entre dans les règles : l'affichage dit « ce geste commence ici, il porte là », ce module joue.
+import liste from './sons.json';
+import bande from '../assets/sons/bruitages.mp3?url&no-inline';
+import type { TerrainKey, UnitType, WeaponKey } from '../engine/board';
+
+export type Bruit = keyof typeof liste;
+/** Un extrait de la bande : place, durée et moment le plus fort (ms). */
+interface Extrait { f: string; t: number; d: number; pic: number }
+export const SONS = liste as Record<Bruit, Extrait[]>;
+
+/** Force de chaque bruitage (1 = comme le coup d'un sabre) : l'interface et les pas restent derrière les combats. */
+const FORCE: Partial<Record<Bruit, number>> = {
+  D1: .3, D2: .35, D3: .32, D4: .4, D5: .45, A19: .35, A21: .35, A5: .5, A15: .8, A17: .7, P1: .4, P3: .5, P5: .6, P6: .6, P7: .6,
+  B2: .4, B3: .4, B4: .35, B6: .4, B7: .35, B8: .12, C1: .6, C3: .4, C8: .5, C9: .6, C11: .5, C12: .6, C13: .5, C14: .5, C15: .5, C19: .6,
+};
+export const COUP: Record<WeaponKey, Bruit | null> = { wakizashi: null, katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A6' }; // sabre court : son à choisir
+/** Bruit des pas selon le terrain ; un cavalier fait sonner ses sabots, sauf dans l'eau. */
+export const pas = (t: TerrainKey, type: UnitType): Bruit => t === 'riziere' ? 'D4' : type === 'cavalier' ? 'D5' : t === 'colline' ? 'D2' : t === 'bambou' ? 'D3' : 'D1';
+
+const CLE = 'kenbu.son.v1';
+let volume = 70;
+try { const v = localStorage.getItem(CLE), n = Number(v); if (v !== null && n >= 0 && n <= 100) volume = n; } catch { /* navigation privée */ }
+export const volumeSons = () => volume;
+export function reglerVolume(v: number) {
+  volume = Math.max(0, Math.min(100, Math.round(v) || 0));
+  try { localStorage.setItem(CLE, String(volume)); } catch { /* navigation privée */ }
+  if (sortie) sortie.gain.value = gain();
+}
+/** L'oreille entend mal les petits écarts en haut de l'échelle : courbe au carré. */
+const gain = () => (volume / 100) ** 2 * 1.4;
+
+/** Sons joués ou prévus (tests) : bruitage, extrait, délai avant le début (ms). */
+export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
+let ctx: AudioContext | null = null, sortie: GainNode | null = null;
+let tampon: Promise<AudioBuffer | null> | null = null;
+/** PC seulement pour l'instant (Hervé, 21/12/2026 : le téléphone reste tel quel jusqu'à la sortie sur Steam). */
+const permis = () => typeof window !== 'undefined' && !(window as { kenbuFast?: boolean }).kenbuFast && matchMedia('(min-width:900px) and (pointer:fine)').matches;
+
+const charger = () => tampon ||= fetch(bande).then(r => { if (!r.ok) throw new Error('bruitages'); return r.arrayBuffer(); })
+  .then(b => ctx!.decodeAudioData(b)).catch(() => { tampon = null; return null; });
+/** Tests : la bande est chargée et le navigateur joue. */
+export const sonPret = async () => ({ etat: ctx?.state, duree: ctx ? (await charger())?.duration : undefined });
+/** Les navigateurs n'autorisent le son qu'après un premier geste du joueur. */
+function reveiller() {
+  if (!permis()) return;
+  if (!ctx) {
+    try { ctx = new AudioContext(); } catch { return; }
+    // limiteur : plusieurs sons forts au même instant ne grésillent pas
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15;
+    sortie = ctx.createGain(); sortie.gain.value = gain(); sortie.connect(lim); lim.connect(ctx.destination);
+    void charger();
+  }
+  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+}
+if (typeof window !== 'undefined') {
+  for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, reveiller, true);
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) void ctx.suspend(); else void ctx.resume(); });
+}
+
+const dernier = new Map<Bruit, string>();
+/** Joue un bruitage dans `dans` ms ; `surPic` : le délai vise le moment le plus fort du son (un coup doit claquer à l'impact). */
+export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: number } = {}) {
+  if (!permis()) return;
+  const v = SONS[k]; let c = v[Math.floor(Math.random() * v.length)];
+  if (v.length > 1 && c.f === dernier.get(k)) c = v[(v.indexOf(c) + 1) % v.length]; // jamais deux fois de suite le même
+  dernier.set(k, c.f);
+  const dans = Math.max(0, (o.dans || 0) - (o.surPic ? c.pic : 0));
+  vus.push({ k, f: c.f, dans, pic: c.pic }); if (vus.length > 300) vus.shift();
+  if (!ctx || !sortie || volume === 0) return;
+  const a = ctx, s = sortie, veut = performance.now() + dans;
+  void charger().then(b => {
+    if (!b) return;
+    const reste = veut - performance.now(); if (reste < -200) return; // chargé trop tard : mieux vaut rien qu'un bruit décalé
+    const n = a.createBufferSource(), g = a.createGain();
+    n.buffer = b; n.playbackRate.value = k[0] === 'A' || k[0] === 'D' ? .96 + Math.random() * .08 : 1;
+    g.gain.value = (FORCE[k] ?? 1) * (o.force ?? 1); n.connect(g); g.connect(s); n.start(a.currentTime + Math.max(0, reste) / 1000, c.t / 1000, c.d / 1000);
+  });
+}
+
+/** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes. */
+export function marcher(cases: TerrainKey[], type: UnitType, step: number) {
+  cases.forEach((t, i) => {
+    const k = pas(t, type);
+    if (type === 'cavalier') jouer(k, { dans: i * step }); else for (const p of [.2, .7]) jouer(k, { dans: (i + p) * step, surPic: true });
+  });
+}
+export interface Touche { type: UnitType; mort: boolean; recule: boolean }
+/** Un coup dans l'arène : geste de l'arme, puis réaction de ceux qui le reçoivent, calée sur l'impact (`impact` ms). */
+export function coup(arme: WeaponKey, contact: boolean, debut: number, impact: number, touches: Touche[]) {
+  if (arme === 'yumi' && !contact) { if (impact - debut > 500) jouer('A5', { dans: debut }); jouer('A6', { dans: impact - 90, surPic: true }); }
+  else { const k = arme === 'yumi' ? 'A7' : COUP[arme]; if (k) jouer(k, { dans: impact - (k === 'A7' ? 0 : 60), surPic: true }); }
+  touches.forEach((t, i) => {
+    const d = impact + i * 110;
+    if (t.mort) { jouer(t.type === 'cavalier' ? 'A17' : 'A15', { dans: d + 40 }); jouer('A16', { dans: d + 650, surPic: true }); return; }
+    if (arme === 'kanabo' && i === 0) { if (t.recule) jouer('A11', { dans: d + 60 }); else jouer('A12', { dans: d + 80, surPic: true }); }
+    jouer('A14', { dans: d + 30, force: i ? .7 : 1 });
+  });
+}

@@ -1,0 +1,56 @@
+/* Bruitages (PC, Hervé, 21/12/2026) : un tour de plateau et un combat à vitesse réelle. On vérifie que le navigateur joue vraiment la bande,
+   que chaque geste a son bruit, et que le volume se règle et se garde. (Un robot n'entend pas : la qualité reste à juger par Hervé.) */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome, LEGER } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const t0 = Date.now(), pas = q => process.env.CI || console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s', q);
+const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
+const { base, stop } = await serveur(), browser = await lancerChrome(chromium), T = process.env.CI ? 120000 : 45000;
+const page = await (await browser.newContext({ viewport: { width: 1120, height: 640 } })).newPage(); page.setDefaultTimeout(T);
+page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
+const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
+const sons = () => page.evaluate(() => window.kenbuDebug.sonsVus.map(v => v.k)), vider = () => page.evaluate(() => { window.kenbuDebug.sonsVus.length = 0; });
+const attend = (l, quoi) => { pas(quoi); return page.waitForFunction(l => l.every(k => window.kenbuDebug.sonsVus.some(v => k.split('|').includes(v.k))), l).catch(async () => note(quoi, `manque un de ${l.join(', ')} ; joués : ${[...new Set(await sons())].join(' ')}`)); };
+
+await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5');
+await click('#randClan'); await attend(['B2|B6|B8'], 'boutons');
+const p = await page.evaluate(() => window.kenbuDebug.sonPret());
+if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navigateur muet ' + JSON.stringify(p));
+
+// réglage du volume, gardé après rechargement (la partie simple est sauvegardée)
+await click('#menu'); await click('#settingsAsk'); await page.fill('#modal #volsons', '40');
+if (await page.textContent('#modal #volsonsTxt') !== '40 %') note('volume', 'affichage faux');
+await page.screenshot({ path: 'shots/desktop-son-reglages.png' });
+if (await page.evaluate(() => { const c = document.querySelector('#modal .card'); return c.scrollWidth > c.clientWidth + 1; })) note('volume', 'la fenêtre déborde');
+await click('#setDone'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
+
+// mise en place en mode rapide (sans gestes ni sons), puis vitesse réelle seulement pour ce qu'on écoute
+const rapide = v => page.evaluate(v => { window.kenbuFast = v; }, v);
+await rapide(true); await click('#toPlace'); await click('#autoPlace'); await page.waitForSelector('#start:not([disabled])');
+await vider(); await page.evaluate(() => { window.kenbuFast = false; document.getElementById('start').click(); window.kenbuFast = true; });
+await attend(['B2'], 'bouton principal'); await attend(['P5|P6'], 'début du tour');
+
+// arène : début, puis des tours joués par l'adversaire et par toi, jusqu'à un coup porté
+await page.waitForFunction(() => window.kenbuArena3d); await vider();
+await page.evaluate(() => { window.kenbuFast = false; window.kenbuDebug.arenaTest('colline'); window.kenbuFast = true; }); await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
+await attend(['A20'], 'début du combat');
+// un pion marche, puis frappe un ennemi amené à côté de lui (positions posées par le test : pas besoin d'attendre toute l'approche)
+await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A; return d.Arena.fighter(A, A.active).owner === 0 && window.kenbuArena3d.fxLeft() === 0; });
+await rapide(false); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.Arena.doMove(A, c.x, c.y); d.render(); });
+await attend(['D2|D5'], 'pas');
+await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0);
+await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.find(o => o.owner === 1 && o.hp > 0);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = f.x + dx, y = f.y + dy; if (x >= 0 && y >= 0 && x < d.Arena.W && y < d.Arena.H && !A.obs.has(x + ',' + y) && !A.fighters.some(o => o.x === x && o.y === y)) { e.x = x; e.y = y; break; } }
+  d.render(); });
+await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0); await vider();
+await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); window.arme = f.weapon; d.Arena.doAttack(A, d.Arena.targets(A, f).find(t => t.melee).id); d.render(); });
+await attend(['A14|A15|A17'], 'coup reçu');
+{ const arme = await page.evaluate(() => window.arme), k = { katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A7' }[arme]; if (k && !(await sons()).includes(k)) note('coup', 'pas de bruit pour ' + arme); }
+// le bruit de l'impact tombe avec le geste du coup reçu, à une image près
+const ecart = await page.evaluate(() => { const s = window.kenbuDebug.sonsVus, i = s.findIndex(v => v.k === 'A14' || v.k === 'A15' || v.k === 'A17'), g = window.kenbuArena3d.fxGapNeed; return Math.abs(s[i].dans - g[g.length - 1]); });
+if (!(ecart < 60)) note('impact', 'bruit décalé de ' + ecart + ' ms');
+await vider(); await click('#aAuto'); await attend(['A23|A24'], 'fin du combat');
+if (errors.length) { console.log(errors.length + ' erreur(s)'); } else console.log('✓ bruitages : boutons, tour, volume, pas, coups et fin de combat');
+await browser.close(); await stop?.(); process.exit(errors.length ? 1 : 0);

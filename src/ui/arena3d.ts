@@ -24,6 +24,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECOND
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
+import { coup, marcher, jouer } from './son';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
@@ -647,6 +648,13 @@ export class Arena3D {
       const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
       atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
     }
+    if (!fresh && atk && struck.length) { // bruitages calés sur le geste et sur l'impact
+      const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', far = (id: number) => { const c = this.figs.get(id)!.cell; return Math.max(Math.abs(c.x - atk.cell.x), Math.abs(c.y - atk.cell.y)); };
+      coup(this.prevActive!.weapon, far(struck[0]) <= 1, fast ? 0 : hitDelay - fxDur(atk.obj, kind) * HIT_AT[kind], hitDelay, struck.map(id => {
+        const e = this.figs.get(id)!, n = v.figs.find(f => f.id === id);
+        return { type: e.f?.type || 'soldat', mort: !n, recule: !!n && (n.x !== e.cell.x || n.y !== e.cell.y) };
+      }));
+    }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
@@ -669,6 +677,7 @@ export class Arena3D {
           c => (obs.has(c.x + ',' + c.y) || v.figs.some(o => o.owner !== f.owner && o.x === c.x && o.y === c.y) ? Infinity : 1));
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = sqWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, ARENA_TOP, w.z); }), to.clone()];
         e.walk = { pts, t0: now, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
+        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS);
       } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
       e.cell = { x: f.x, y: f.y };
       e.to = to;
@@ -686,7 +695,9 @@ export class Arena3D {
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
     // frise et fiche montrent les PV d'avant le coup en attendant l'arène : sans coup en attente, elles se remettent à jour tout de suite
     if (!fast && (hurt.length || gone.length) && !fresh && ![...this.figs.values()].some(e => e.hpAt) && !this.dying.some(d => d.fx.t0 > now)) this.opts.onImpact?.();
-    const act = v.figs.find(f => f.active); this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
+    const act = v.figs.find(f => f.active);
+    if (act && act.type === 'cavalier' && this.prevActive?.id !== act.id && !fresh && Math.random() < 0.3) jouer('A19', { dans: hitDelay + 900 }); // son cheval s'ébroue de temps en temps
+    this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
     // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
     v.figs.forEach(f => {
       const o = this.figs.get(f.id)?.obj.getObjectByName('figurine'); if (!o) return;
