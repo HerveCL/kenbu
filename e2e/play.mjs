@@ -565,9 +565,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
               while (performance.now() - t0 < 1500) { a.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
               const r = { seen: a.walkSeen.slice(), faced: a.walkFaced.slice(), mid, fig, id: me.id };
               window.kenbuFast = true; a.update(v); window.kenbuFast = was; a.visible = true; a.request(); return r; });
-            if (wk && (!wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id)))) note(vp.name, 'arène : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
+            if (wk && (!wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id)))) note(vp.name, 'arène : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk));
+            // les images demandées pendant la marche d'essai (appels directs) ne doivent pas s'accumuler : elles partaient toutes ensemble et figeaient le navigateur (21/12/2026)
+            const tq = Date.now(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+            if (Date.now() - tq > 20000) note(vp.name, 'arène : navigateur figé après la marche (' + Math.round((Date.now() - tq) / 1000) + ' s pour deux images)'); }
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
-          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
+          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxGapNeed = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
           const hp0 = anim ? await page.evaluate(id => window.kenbuDebug.arena.A.fighters.find(f => f.id === id).hp, a.id) : 0;
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
           if (anim) { // les PV ne baissent qu'à l'impact : barre sous le pion et frise (Hervé, 21/12/2026)
@@ -583,9 +586,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             if (!aim.seen.length || !aim.faced.includes(aim.seen[0].id)) note(vp.name, 'arène : l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(aim));
             // le défenseur ne réagit pas avant que le coup porte (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
             // … et au moment où le coup porte, vers la fin de ce geste (60 à 70 % : Hervé, 20/12/2026, l'impact venait trop tard à 100 %)
-            const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), need: window.kenbuArena3d.fxNeed.slice() }));
+            const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), at: window.kenbuArena3d.fxGapNeed.slice(), need: window.kenbuArena3d.fxNeed.slice() })); // chaque coup reçu comparé au moment où porte le coup qui le donne
             const n0 = gap.need[0], late = n0 && (n0.delay - n0.turn) / n0.dur;
-            if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some(d => d < n0.delay - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
+            if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some((d, i) => d < (gap.at[i] ?? n0.delay) - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
             await page.waitForTimeout(1100);
             const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
               const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);

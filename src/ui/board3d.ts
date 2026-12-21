@@ -609,6 +609,9 @@ export class Board3D {
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
   private frame() {
+    // une seule image en attente : un appel direct (tests) annule celle déjà demandée, sinon chaque appel en ajoutait une
+    // et elles partaient toutes ensemble à l'image suivante (navigateur figé, partie complète bloquée sur GitHub le 21/12/2026)
+    if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const now = performance.now();
     let moving = false;

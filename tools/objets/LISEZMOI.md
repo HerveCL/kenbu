@@ -77,10 +77,16 @@ garde ses jambes et ses hanches dans cette pose (`assis=1`) ; le cheval a son pr
 (0,01 : os en centimètres) sur l'os racine et pose le cheval, centré par Meshy, sur le sol. Hishi :
 
 ```
-python3 -I tools/objets/bake-anim.py <cavalier animé.glb> src/assets/figurines-anim/cavalier-hishi assis=1 \
-  idle=Idle_11 attack=Left_Slash shoot=Archery_Shot_1 hit=Slap_Reaction death=Knock_Down
-python3 -I tools/objets/bake-anim.py <cheval animé.glb> src/assets/figurines-anim/cheval-hishi \
-  idle=horse_Idle1 walk=horse_Walk turnL=horse_Turn_Left turnR=horse_Turn_Right
+python3 -I tools/objets/bake-anim.py "<cavalier animé (1).glb>" src/assets/figurines-anim/cavalier-hishi assis=1 \
+  idle=Idle_4 attack=Left_Slash shoot=Archery_Shot_1 hit=Stand_Dodge
+python3 -I tools/objets/bake-anim.py "<cheval animé (2).glb>" src/assets/figurines-anim/cheval-hishi \
+  idle=horse_Idle walk=horse_Walk turnL=horse_Turn_Left turnR=horse_Turn_Right death=wolf_dead
+```
+
+(Fichiers refaits par Hervé le 21/12/2026 : nouvelle attente et nouvel impact du cavalier, nouvelle attente et chute du cheval.
+Le cavalier n'a pas de chute à lui : le cheval tombe et l'emporte.)
+
+```
 ```
 
 Versions fines : mêmes commandes vers `…-hd` avec `hd=` et `haut=` (simplification `--ratio 0.025` pour le cavalier, 51 000 facettes,

@@ -191,7 +191,10 @@ function rig(af: AnimFig, parent: THREE.Object3D) {
 /** Cavalier sur son cheval (Hervé, 21/12/2026) : taille du cavalier par rapport au cheval (un homme debout ≈ 1,2 fois la hauteur
  *  du cheval au garrot, petits chevaux japonais), point d'assise sur la selle (repère du cheval, mesuré sur le cheval Hishi),
  *  point d'assise du cavalier (entre les cuisses, repère du cavalier, mesuré sur le cavalier Hishi). */
-export const SADDLE = { riderScale: 0.78, seat: new THREE.Vector3(0, 1.08, -0.05), riderSeat: new THREE.Vector3(0, 0.72, 0.02), bone: 'spine_04' };
+export const SADDLE = { riderScale: 0.84, seat: new THREE.Vector3(0, 1.08, -0.05), riderSeat: new THREE.Vector3(0, 0.72, 0.02), bone: 'spine_04' };
+/** Cavalier monté plus grand que les figurines à pied (Hervé, 21/12/2026 : le cavalier, à la bonne taille sur son cheval,
+ *  paraissait trop petit à côté des daimyō et des ashigaru) : hauteur totale, cheval et cavalier, par rapport à FIG_H. */
+export const MOUNTED_H = 1.2;
 /** Pas du cheval quand le cavalier se tourne sur place (début de son demi-tour Meshy, accéléré). */
 const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
@@ -211,9 +214,9 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     const want = new THREE.Matrix4().compose(SADDLE.seat.clone().sub(SADDLE.riderSeat.clone().multiplyScalar(k)), new THREE.Quaternion(), new THREE.Vector3(k, k, k));
     const local = back.matrixWorld.clone().invert().multiply(want);
     riderBox = new THREE.Group(); riderBox.name = 'cavalier'; local.decompose(riderBox.position, riderBox.quaternion, riderBox.scale); back.add(riderBox);
-    ring.scale.z = Math.max(1, hf.data.size[2] * FIG_H / total / 2 / opts.radius * 0.85); // anneau ovale sous le cheval
+    ring.scale.z = Math.max(1, hf.data.size[2] * FIG_H * MOUNTED_H / total / 2 / opts.radius * 0.85); // anneau ovale sous le cheval
   }
-  body.scale.setScalar(FIG_H / total);
+  body.scale.setScalar(FIG_H * (hf ? MOUNTED_H : 1) / total);
   const { bones, mixer, act } = rig(af, riderBox);
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
@@ -238,9 +241,9 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     bow.w.quaternion.copy(bow.grip).slerp(up, Math.min(1, k));
   };
   // le cheval marche ou attend ; il fait quelques pas quand le cavalier se tourne sur place
-  let hRole: 'idle' | 'walk' = 'idle', hTurn: THREE.AnimationAction | null = null;
+  let hRole: 'idle' | 'walk' = 'idle', hTurn: THREE.AnimationAction | null = null, dying: THREE.AnimationAction | null = null;
   const horseLoop = (r: 'idle' | 'walk') => {
-    if (!horse || hRole === r) return;
+    if (!horse || hRole === r || dying) return;
     const a = horse.act(r), p = horse.act(hRole); hRole = r; if (!a) return;
     a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play(); if (p) p.fadeOut(0.25);
     if (hTurn) { hTurn.fadeOut(0.25); hTurn = null; }
@@ -257,7 +260,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
     },
     turn(dir) {
-      if (!horse || hRole !== 'idle' || hTurn) return;
+      if (!horse || hRole !== 'idle' || hTurn || dying) return;
       const a = horse.act(dir === 'L' ? 'turnL' : 'turnR'), idle = horse.act('idle'); if (!a) return;
       a.reset().setLoop(THREE.LoopOnce, 1); a.timeScale = HORSE_TURN.speed; a.fadeIn(0.15).play(); if (idle) idle.fadeOut(0.15);
       hTurn = a; ctl.turnEnd = horse.mixer.time + a.getClip().duration * HORSE_TURN.part / HORSE_TURN.speed;
@@ -265,6 +268,15 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     turnEnd: 0,
     play(r, delayMs = 0) {
       if (!af.clips[r] && r === 'shoot') r = 'attack'; // pas de tir chez ce daimyō : un coup
+      if (r === 'death' && horse && horse.act('death')) { // le cheval tombe (Hervé, 21/12/2026) et emporte son cavalier, qui reprend sa pose assise
+        const hd = horse.act('death')!, d = hd.getClip().duration, want = ROLE_SECONDS.death || d;
+        hd.reset().setLoop(THREE.LoopOnce, 1); hd.clampWhenFinished = true; hd.timeScale = d / want;
+        hd.startAt(horse.mixer.time + delayMs / 1000).fadeIn(0.15).play();
+        for (const k of ['idle', 'walk', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd) x.fadeOut(0.15 + delayMs / 1000); }
+        hTurn = null; dying = hd;
+        const cur = ctl.once ? act(ctl.once) : act(ctl.role); if (cur) cur.fadeOut(0.3 + delayMs / 1000);
+        ctl.once = 'death'; ctl.started = performance.now(); return;
+      }
       const a = act(r); if (!a) return;
       const cur = ctl.once ? act(ctl.once) : act(ctl.role);
       ctl.once = r; ctl.started = performance.now();
@@ -288,7 +300,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         const a = act(ctl.once)!;
         if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }
       }
-      return turning || !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && act('death')!.isRunning());
+      return turning || !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && !!(dying || act('death'))?.isRunning());
     },
     now() { return ctl.once || ctl.role; },
     horse: () => (horse ? (hTurn ? 'turn' : hRole) : null),

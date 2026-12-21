@@ -3,7 +3,7 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
+import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
 import { FIG_H } from '../src/ui/figurines3d';
 
 const DIR = 'src/assets/figurines-anim/';
@@ -127,8 +127,8 @@ test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendu
     assert.ok(files.includes(h), f + ' : pas de cheval');
     for (const x of [f, h]) { assert.ok(statSync(DIR + x).size < 700_000, x + ' trop lourd'); assert.ok(statSync(DIR + x.replace('.json', '.webp')).size < 400_000, x + ' : texture trop lourde'); }
     const c = load(f), ch = load(h);
-    for (const r of ['idle', 'attack', 'shoot', 'hit', 'death'] as const) assert.ok(c.clips[r], f + ' : geste ' + r + ' manquant');
-    for (const r of ['idle', 'walk', 'turnL', 'turnR'] as const) assert.ok(ch.clips[r], h + ' : ' + r + ' manquant');
+    for (const r of ['idle', 'attack', 'shoot', 'hit'] as const) assert.ok(c.clips[r], f + ' : geste ' + r + ' manquant');
+    for (const r of ['idle', 'walk', 'turnL', 'turnR', 'death'] as const) assert.ok(ch.clips[r], h + ' : ' + r + ' manquant');
     // assis : ni les jambes ni les hanches ne bougent (sinon il se lève de sa selle)
     for (const clip of Object.values(c.clips)) assert.ok(!clip!.tracks.some(t => /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./.test(t.name)), f + ' : jambes animées dans ' + clip!.name);
     // demi-tour du cheval : seulement les pas, le jeu tourne la figurine lui-même
@@ -146,7 +146,7 @@ test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendu
   assert.ok(p['cavalier-hishi'].horse);
 });
 
-test('cavalier monté : même hauteur que les autres figurines, assis sur la selle, anneau ovale, arme dans sa main à sa taille', () => {
+test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/12/2026), assis sur la selle, anneau ovale, arme dans sa main à sa taille', () => {
   for (const f of cavaliers) {
     const g = buildAnimFigure(monte(f), cavOpts); g.updateMatrixWorld(true);
     const sk = [] as THREE.SkinnedMesh[]; g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.Mesh).castShadow) sk.push(o as THREE.SkinnedMesh); });
@@ -155,7 +155,7 @@ test('cavalier monté : même hauteur que les autres figurines, assis sur la sel
     sk.sort((a, b) => (a.parent === box ? 1 : 0) - (b.parent === box ? 1 : 0)); // [cheval, cavalier]
     assert.ok(sk[1].parent === box && sk[0].parent !== box);
     const all = new THREE.Box3(); sk.forEach(m => all.union(new THREE.Box3().setFromObject(m, true)));
-    assert.ok(Math.abs(all.max.y - FIG_H) < 0.25 && all.min.y > -0.1, f + ' : hauteur ' + all.min.y + '..' + all.max.y);
+    assert.ok(MOUNTED_H > 1 && Math.abs(all.max.y - FIG_H * MOUNTED_H) < 0.25 && all.min.y > -0.1, f + ' : hauteur ' + all.min.y + '..' + all.max.y);
     const horse = new THREE.Box3().setFromObject(sk[0], true), rider = new THREE.Box3().setFromObject(sk[1], true);
     assert.ok(rider.min.y > horse.min.y + 0.3 * (horse.max.y - horse.min.y), f + ' : cavalier pas en selle (pieds au sol)');
     assert.ok(rider.max.y > horse.max.y, f + ' : la tête du cavalier ne dépasse pas celle du cheval');
@@ -188,7 +188,14 @@ test('cavalier monté : le cheval marche, le cavalier reste assis et frappe ; qu
     ctl.turn('L'); assert.strictEqual(ctl.horse(), 'turn'); assert.ok(ctl.update(t += 50), 'le demi-tour ne fait pas avancer l\'image');
     for (let i = 0; i < 40; i++) { t += 50; ctl.update(t); }
     assert.strictEqual(ctl.horse(), 'idle', 'le cheval ne revient pas à l\'attente');
-    ctl.play('death'); for (let i = 0; i < 80; i++) { t += 50; ctl.update(t); } assert.strictEqual(ctl.now(), 'death');
+    // mort (Hervé, 21/12/2026 : le cavalier se renversait seul) : le cheval tombe et emporte son cavalier, qui reste à terre
+    const hips0 = seat().y, horseHips = () => { g.updateMatrixWorld(true); return g.getObjectByName('hips')!.getWorldPosition(new THREE.Vector3()).y; }, hh0 = horseHips();
+    ctl.play('death'); assert.strictEqual(ctl.now(), 'death'); assert.ok(ctl.update(t += 50), 'la chute ne fait pas avancer l\'image');
+    for (let i = 0; i < 80; i++) { t += 50; ctl.update(t); }
+    assert.strictEqual(ctl.now(), 'death'); ctl.loop('walk'); ctl.turn('R'); assert.strictEqual(ctl.now(), 'death', 'un mort se relève');
+    assert.ok(horseHips() < hh0 * 0.7, f + ' : le cheval ne tombe pas (' + hh0.toFixed(2) + ' -> ' + horseHips().toFixed(2) + ')');
+    assert.ok(seat().y < hips0 * 0.75, f + ' : le cavalier reste en l\'air');
+    assert.ok(!ctl.update(t += 50), 'la chute ne finit jamais');
   }
   // figurine à pied : pas de cheval, se tourner ne change rien
   const p = buildAnimFigure(load(pieds[0]), opts).userData.anim as AnimCtl; p.turn('R'); assert.strictEqual(p.horse(), null);
