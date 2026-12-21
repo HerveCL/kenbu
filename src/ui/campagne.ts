@@ -287,21 +287,23 @@ function enemyLine(n: MapNode) {
   const cc = c!; if (!C.isFight(n.kind)) return '';
   const army = C.enemyClan(cc, n);
   const detail = cc.scout ? ' : ' + army.map(e => S.TYPES[e.type].name).join(', ') : '';
-  return `<span class="cchip k">Clan ${esc(n.clan)} · ${C.enemyPoints(n)} points${esc(detail)}</span>`;
+  return `Clan ${esc(n.clan)}, ${C.enemyPoints(n)} points${esc(detail)}`;
 }
 function reward(n: MapNode) {
   if (n.kind === 'village') return 'Soins à moitié prix';
   if (n.kind === 'sanctuaire') return 'Une rencontre au sanctuaire';
   const m = n.kind === 'elite' ? 2 : 1;
-  return `Récompense ${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi`;
+  return `${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu`;
 }
 function mapBand(sel: MapNode | null, tel: boolean) {
   const cc = c!;
   const pts = cc.clan.map(m => `<div class="pt${m.cid === cc.lord ? ' lord' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, tel ? 44 : 54)}${m.wounds.length ? `<span class="w">${m.wounds.length > 1 ? m.wounds.length + ' bless.' : capF(WOUND_SHORT[m.wounds[0]])}</span>` : ''}<div class="nm">${esc(m.name)}${m.cid === cc.lord ? ' ★' : ''}</div><div class="rk">${S.TYPES[m.type].name}</div></div>`).join('');
   const kn = !!sel && known(sel);
-  const chips = !sel ? '' : kn ? `<span class="cchip">${KIND_KJ[sel.kind]} ${KIND[sel.kind]}</span>${C.isFight(sel.kind) ? `<span class="cchip">${RELIEF[sel.relief]}</span>` : ''}${enemyLine(sel)}<span class="cchip">${reward(sel)}</span>`
-    : `<span class="cchip">? Province inconnue</span><span class="cchip">${RELIEF[sel.relief].split(' :')[0]}</span><span class="cchip q">Ce qui t'y attend : tu le découvriras en arrivant</span>`;
-  const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><div class="cchips">${chips}</div>
+  // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
+  const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
+  const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', RELIEF[sel.relief]) : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel))
+    : fact('Terrain', RELIEF[sel.relief]) + fact('Lieu', '<i>inconnu : tu le découvriras en arrivant</i>');
+  const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
     ${tel ? '' : `<p>${C.choices(cc).length > 1 ? 'Touche une autre province entourée de tirets pour changer de route. ' : ''}Prochaine bataille : ${plural(C.nextCap(cc), 'point')} au plus pour ton clan (${C.clanPoints(cc)} aujourd'hui).</p>`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
   const res = `<div class="res">Koku <b>${cc.koku}</b><br>Kits de soin <b>${cc.kits}</b></div>`;
   const go = sel ? `<button class="go" data-act="go">${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}</button>` : '';
@@ -353,16 +355,20 @@ function drawCamp() {
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = cap - pts;
   const rows = cc.clan.map(m => {
     const wd = m.wounds.map(w => `<span class="wd">${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}</span>`).join('') || '<span class="none">Aucune blessure</span>';
-    const heals = [...new Set(m.wounds)].filter(w => w !== 'cicatrice').map(w => `<button class="btn" data-act="heal" data-cid="${m.cid}" data-w="${w}" ${cc.koku < hp ? 'disabled' : ''}>Soigner ${WOUND_SHORT[w]} <span class="p">${hp} k</span></button>`).join('');
-    const promo = m.type === 'cavalier' ? (lvOf(m) >= C.PROMO_LEVEL
-      ? `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''}>Promouvoir <span class="p">${C.PRICES.promotion} k</span></button>${pts + 1 > cap ? '<div class="why">Il faut 1 point libre</div>' : ''}`
-      : `<button class="btn" disabled title="Niveau ${C.PROMO_LEVEL} nécessaire">Promouvoir <span class="p">niv. ${C.PROMO_LEVEL}</span></button>`) : '';
+    const heals = [...new Set(m.wounds)].filter(w => w !== 'cicatrice').map(w => `<button class="btn" data-act="heal" data-cid="${m.cid}" data-w="${w}" ${cc.koku < hp ? 'disabled' : ''}>${capF(WOUND_SHORT[w])} <span class="p">${hp} k</span></button>`).join('');
+    // quatre colonnes fixes, toujours dans le même ordre : soins, arme, promotion, renvoi (Hervé, 21/12/2026 : les boutons changeaient de place d'une ligne à l'autre)
+    const dash = (t = '—') => `<span class="na">${t}</span>`;
+    const promo = m.type !== 'cavalier' ? dash() : lvOf(m) < C.PROMO_LEVEL ? `<button class="btn" disabled title="Niveau ${C.PROMO_LEVEL} nécessaire">Niv. ${C.PROMO_LEVEL} requis</button>`
+      : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 point libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} k</span></button>`;
     const arms = armOpen === m.cid ? `<div class="wpick">${S.WEAPON_KEYS.map(k => `<button class="wc ${m.weapon === k ? 'on' : ''}" data-act="rearm" data-cid="${m.cid}" data-wpn="${k}" title="${S.WEAPONS[k].name}" ${m.weapon !== k && cc.koku < C.PRICES.arme ? 'disabled' : ''}>${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
     return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 48 : 58)}</div>
-      <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}${m.cid === cc.lord ? '<span class="ty">seigneur</span>' : ''}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
+      <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
       <div class="arm">${weaponImg(m.weapon, S.WEAPONS[m.weapon].name, 'carm')}<span>${S.WEAPONS[m.weapon].name}</span></div>
       <div class="wds">${wd}</div>
-      <div class="acts">${heals}<button class="btn" data-act="arms" data-cid="${m.cid}">Changer d'arme <span class="p">${C.PRICES.arme} k</span></button>${arms}${promo}${m.cid === cc.lord ? '' : `<button class="btn" data-act="dismiss" data-cid="${m.cid}">Renvoyer</button>`}</div></div>`;
+      <div class="sl">${heals || dash()}</div>
+      <div class="sl"><button class="btn" data-act="arms" data-cid="${m.cid}">Changer <span class="p">${C.PRICES.arme} k</span></button></div>
+      <div class="sl">${promo}</div>
+      <div class="sl">${m.cid === cc.lord ? dash('Seigneur') : `<button class="btn" data-act="dismiss" data-cid="${m.cid}">Renvoyer</button>`}</div>${arms}</div>`;
   }).join('');
   const freeRow = free > 0 ? `<div class="row free">${plural(free, 'point')} libre${free > 1 ? 's' : ''} : tu peux recruter pour la prochaine bataille</div>` : '';
   // une recrue = son type et son arme, choisis ensemble ; les armes ne se choisissent que si la recrue est possible (Hervé, 21/12/2026)
@@ -373,7 +379,7 @@ function drawCamp() {
       <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} k</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
-    <div class="cols"><div class="clan"><h2>Ton clan <small>${pts} / ${cap} points${free > 0 ? ` · ${plural(free, 'point')} libre${free > 1 ? 's' : ''}` : ''}</small></h2>${rows}${freeRow}</div>
+    <div class="cols"><div class="clan"><h2>Ton clan <small>${pts} / ${cap} points${free > 0 ? ` · ${plural(free, 'point')} libre${free > 1 ? 's' : ''}` : ''}</small></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${shop('soldat')}${shop('cavalier')}

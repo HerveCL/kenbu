@@ -107,7 +107,7 @@
 .campagne .cols{display:flex;gap:28px}
 .campagne .sheet>*{flex-shrink:0}
 .campagne .cols>.clan{flex:1 1 0;min-width:0;display:flex;flex-direction:column}.campagne .shop{flex:0 0 350px;min-width:0}
-.campagne .sheet .row{display:grid;grid-template-columns:auto minmax(150px,1.2fr) 96px minmax(120px,1fr) 300px;align-items:center;gap:12px;padding:6px 4px;border-bottom:1px dashed #4a2c1840}
+.campagne .sheet .row{display:grid;grid-template-columns:58px minmax(110px,1fr) 76px minmax(90px,1fr) repeat(4,86px);align-items:center;gap:8px;padding:6px 4px;border-bottom:1px dashed #4a2c1840}
 .campagne .sheet .row.free{display:flex}
 .campagne .sheet .nm{font:italic 22px "IM Fell English",serif;line-height:1.05}
 .campagne .who{min-width:0;font:inherit;color:inherit}
@@ -231,3 +231,12 @@
 .campagne.tel .bil{flex-direction:column;gap:14px}.campagne.tel .ledger{flex:none;width:100%}
 .campagne .sheet:has(.arr){width:min(1040px,calc(100vw - 40px))}
 .campagne.tel .sheet:has(.arr){width:100%}
+.campagne .sheet .row.hd{border-bottom:1px solid #4a2c1855;padding:0 4px 2px;font:italic 15px "IM Fell English",serif;color:var(--sepia2)}
+.campagne .row.hd span:nth-child(n+5){text-align:center}
+.campagne .sl{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.campagne .sl .btn{min-height:30px;font-size:12.5px;padding:0 6px;white-space:nowrap;justify-content:center;gap:6px}
+.campagne .sl .na{text-align:center;opacity:.45;font-size:13px}
+.campagne .row .wpick{grid-column:5/-1}
+.campagne .who .ty{margin-top:0}
+.campagne .pfacts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:14px}
+.campagne .pfacts dt{color:var(--lmute);font-weight:400}.campagne .pfacts dd{margin:0;color:var(--light);font-weight:700}.campagne .pfacts i{font-weight:400;color:var(--lmute)}
