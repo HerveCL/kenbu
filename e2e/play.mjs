@@ -103,6 +103,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (!ph.dots || ph.img || ph.menuR < ph.w - 40) note(vp.name, when + ' : téléphone, le bouton menu ⋯ doit rester à droite (le kabuto-menu est pour le PC) ' + JSON.stringify(ph)); }
     { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
     { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
+    // caméra tournée et inclinée (essai d'Hervé du 21/12/2026) : les pions qui cachent une case dorée deviennent transparents là aussi
+    if (vp.width >= 1100) { const ho = await page.evaluate(() => { const a = window.kenbuArena3d, r = []; for (const [y, t] of [[0.6, 0], [-0.6, -0.3], [0, 0.4]]) { a.orbit(y, t); r.push(a.hiddenMarks()); a.overview(); } return r; });
+      if (ho.some(n => n > 0)) note(vp.name, when + ' : caméra tournée, case(s) dorée(s) cachée(s) par un pion opaque ' + JSON.stringify(ho)); }
     { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
