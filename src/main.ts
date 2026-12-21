@@ -808,17 +808,17 @@ function showReports(list: CombatReport[], who: Player) {
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
 
+const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 // Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
 const WEAPON_TXT: Record<S.WeaponKey, string> = {
-  wakizashi: 'Rapide et mobile. +1 dégât en bambouseraie.',
-  katana: 'Équilibré, sans point faible.',
+  wakizashi: `Parade (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}). Bambous : +1 dégât.`,
+  katana: 'Équilibré et mobile, sans point faible.',
   nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en bambouseraie.',
   kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
   yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
 };
 /** Picto de l'effet propre à l'arme (portée, recul, double coup), avec son nom au survol ; rien pour les autres armes. */
 function effetTag(k: S.WeaponKey, px: number) { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}" aria-label="${EFFET_NAME[e]}">${effetPicto(e, px)}</span>` : ''; }
-const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 // Pictogrammes des caractéristiques (planches d'Hervé) : lame = dégâts, éclair = initiative (qui frappe en premier), sandales = mouvement
 const statIcon = (k: 'dmg' | 'init' | 'move') => statPicto(k);
 const STAT_NAME = { dmg: 'Dégâts', init: 'Initiative', move: 'Mouvement' } as const;

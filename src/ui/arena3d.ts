@@ -318,6 +318,7 @@ export class Arena3D {
     const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.backdrop?.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
     this.opts.onView?.(this.zoom > 1.01 || this.turned());
+    this.refreshFade();
     this.request();
   }
   private ground(clientX: number, clientY: number) {
@@ -606,20 +607,44 @@ export class Arena3D {
       const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z); b.name = 'dot'; b.userData.cell = c.x + ',' + c.y;
       this.markGroup.add(a, b);
     });
-    // solution A d'Hervé (15/12/2026) : un pion devant une case marquée devient presque transparent, sauf le pion qui joue et les cibles ;
-    // une pastille dorée cachée par l'un de ceux-là (restés pleins) est dessinée par-dessus lui
+    this.refreshFade();
+    this.request();
+  }
+  /** Solution A d'Hervé (15/12/2026) : un pion devant une case marquée devient presque transparent, sauf le pion qui joue et les cibles ;
+   *  une pastille dorée cachée par l'un de ceux-là (restés pleins) est dessinée par-dessus lui.
+   *  « Devant » = la case juste devant, et aussi tout pion qui recouvre à l'écran une case marquée plus loin que lui (cavalier plus haut,
+   *  caméra tournée ou inclinée : partie PC sur GitHub du 21/12/2026, pastille cachée deux cases derrière un pion). Refait à chaque mouvement de caméra. */
+  private refreshFade() {
+    const v = this.last; if (!v) return;
     const key = (x: number, y: number) => { const w = sqWorld(x, y, this.g); return Math.round(w.x * 2) / 2 + ',' + Math.round(w.z * 2) / 2; };
     const front = (x: number, y: number) => { const [a, b] = key(x, y).split(',').map(Number); return a + ',' + (b + 1); };
-    const marked = this.markedCells(v), solid = new Set<string>();
+    const marked = this.markedCells(v), cam = this.camera;
+    cam.updateMatrixWorld();
+    const markPts = [...v.reach, ...v.figs.filter(f => f.target)].map(c => { const w = sqWorld(c.x, c.y, this.g); const p = new THREE.Vector3(w.x, ARENA_TOP + 0.01, w.z);
+      return { cell: c.x + ',' + c.y, d: p.distanceTo(cam.position), s: p.clone().project(cam) }; });
+    // rectangle à l'écran de chaque pion posé sur sa case (pas en pleine marche), avec une marge
+    const rect = (f: { x: number; y: number }, obj: THREE.Object3D) => {
+      const b = new THREE.Box3().setFromObject(obj); if (b.isEmpty()) return null;
+      const r = Math.max(Math.abs(b.min.x - obj.position.x), Math.abs(b.max.x - obj.position.x), Math.abs(b.min.z - obj.position.z), Math.abs(b.max.z - obj.position.z)) + 0.08;
+      const w = sqWorld(f.x, f.y, this.g), y1 = b.max.y - obj.position.y + 0.08; let x0 = 9, x1 = -9, y0 = 9, yy1 = -9;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const sy of [0, 1]) { const q = new THREE.Vector3(w.x + sx * r, ARENA_TOP + sy * y1, w.z + sz * r).project(cam); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); yy1 = Math.max(yy1, q.y); }
+      return { x0, x1, y0, y1: yy1, d: new THREE.Vector3(w.x, ARENA_TOP, w.z).distanceTo(cam.position) };
+    };
+    const covers = (R: ReturnType<typeof rect>, m: (typeof markPts)[number]) => !!R && R.d < m.d - 0.3 && m.s.x >= R.x0 && m.s.x <= R.x1 && m.s.y >= R.y0 && m.s.y <= R.y1;
+    const coveredBySolid = new Set<string>();
     v.figs.forEach(f => {
       const e = this.figs.get(f.id); if (!e) return;
-      const k = key(f.x, f.y), fade = !f.active && !f.target && [...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; });
+      const k = key(f.x, f.y), here = f.x + ',' + f.y, R = rect(f, e.obj);
+      const hides = markPts.filter(m => m.cell !== here && covers(R, m));
+      const fade = !f.active && !f.target && ([...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; }) || hides.length > 0);
       this.setFade(e.obj, fade);
-      if (!fade) solid.add(k);
+      if (!fade) { hides.forEach(m => coveredBySolid.add(m.cell)); coveredBySolid.add('front:' + k); }
     });
     const topDot = this.got('dotTop', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, depthTest: false, depthWrite: false }));
-    this.markGroup.children.forEach(m => { if (m.name !== 'dot') return; const [x, y] = (m.userData.cell as string).split(',').map(Number); if (solid.has(front(x, y))) { (m as THREE.Mesh).material = topDot; m.renderOrder = 8; } });
-    this.request();
+    const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
+    this.markGroup.children.forEach(m => { if (m.name !== 'dot') return; const c = m.userData.cell as string, [x, y] = c.split(',').map(Number);
+      const top = coveredBySolid.has('front:' + front(x, y)) || coveredBySolid.has(c);
+      (m as THREE.Mesh).material = top ? topDot : dot; m.renderOrder = top ? 8 : 0; });
   }
   /** Cases marquées (atteignables, ou occupées par une cible), en coordonnées du monde arrondies au demi. */
   private markedCells(v: ArenaView3D) {
