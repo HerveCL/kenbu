@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node e2e/play.mjs",
+    "e2e:complet": "KENBU_COMPLET=1 node e2e/play.mjs",
+    "capture": "node e2e/capture.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run e2e"
   },
   "devDependencies": {

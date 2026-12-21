@@ -5,6 +5,7 @@
    Rôles : idle (attente, en boucle), walk (marche, en boucle pendant un déplacement), attack (coup), shoot (tir à l'arc),
    hit (coup reçu), death (chute, reste à terre). ?anim=non : figurines fixes, pour comparer. */
 import * as THREE from 'three';
+import { legerOn } from './leger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { figMaterial, groundRing, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
@@ -69,7 +70,7 @@ export function shootYaw(af: AnimFig) {
  *  ?fines=non : anciennes figurines, pour comparer. */
 export function hdOn() {
   if (typeof location === 'undefined') return true;
-  return new URLSearchParams(location.search).get('fines') !== 'non';
+  return new URLSearchParams(location.search).get('fines') !== 'non' && !legerOn(); // version allégée (?leger) : figurines d'avant
 }
 /** Fichiers à charger : pour chaque figurine, sa version fine (« -hd ») si elle existe et qu'on la veut, sinon l'ancienne. */
 export function animFiles(files: string[], hd: boolean): Record<string, string> {

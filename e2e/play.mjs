@@ -2,17 +2,16 @@
    Clique réellement sur l'interface (en 3D : clics à l'écran sur le dessin WebGL), vérifie tutoriel, sauvegarde, arène,
    fin de partie, dessin du relief (non vide, pions aux bonnes cases), repli en 2D si la 3D tombe ; captures dans shots/. */
 import { chromium } from 'playwright';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome, LEGER } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
-const PORT = 4173, BASE = `http://localhost:${PORT}/`;
-const server = spawn('node_modules/.bin/vite', ['preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
-for (let i = 0; i < 60; i++) { try { await fetch(BASE); break; } catch { await new Promise(r => setTimeout(r, 250)); } }
-
-const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bin/google-chrome' } : {};
-// WebGL sans carte graphique : rendu logiciel (SwiftShader), plus lent qu'un téléphone mais complet
-const browser = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+const { base: BASE, stop: stopServer } = await serveur();
+// Version allégée du jeu en local (?leger : sans ombres ni contours d'objets, figurines d'avant ; mêmes règles et même interface),
+// version complète sur GitHub ou avec « npm run e2e:complet » (Hervé, 21/12/2026 : les vérifications devenaient trop longues).
+const Q = BASE + (LEGER ? '?leger&' : '?');
+console.log(LEGER ? 'Version allégée (?leger) ; « npm run e2e:complet » pour la version complète' : 'Version complète du jeu');
+const browser = await lancerChrome(chromium);
 // Sur GitHub, la 3D tourne en WebGL logiciel sur une machine lente : les captures et les clics y prennent parfois plus de 30 s.
 const _newContext = browser.newContext.bind(browser);
 browser.newContext = async (o) => { const c = await _newContext(o); c.setDefaultTimeout(process.env.CI ? 90000 : 30000); return c; };
@@ -44,7 +43,7 @@ for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1
   const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note(v.name, 'erreur JS ' + e.message));
-  await page.goto(BASE + '?seed=3');
+  await page.goto(Q + 'seed=3');
   await checkAccueil(page, v.name, false);
   await page.click('#aHelp');
   if (await page.isHidden('#modal')) note(v.name, 'accueil : « Comment jouer » n\'ouvre pas l\'aide');
@@ -151,7 +150,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin pour un téléphone (' + st.calls + ')');
     return st;
   };
-  await page.goto(BASE + '?seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
+  await page.goto(Q + 'seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
 
   // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Nouvelle partie » ; pas de « Reprendre » sans sauvegarde
   await checkAccueil(page, vp.name, false);
@@ -407,6 +406,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (w0.tufts < 3000) note(vp.name, 'PC : herbes hautes absentes ou trop rares (' + w0.tufts + ' touffes)');
     if (!(w1.t > w0.t)) note(vp.name, 'PC : les herbes hautes ne bougent pas avec le vent');
     if (w0.fond) note(vp.name, 'PC : fond peint du plateau affiché alors qu\'Hervé l\'a mis de côté');
+    // version allégée (?leger, tests en local) : sans ombres ni contours d'objets ; la version complète (jeu publié, GitHub) les garde
+    const lg = await page.evaluate(() => { const b = window.kenbu3d; let ink = 0; b.scene.traverse(o => { if (o.name === 'ink' && o.isInstancedMesh) ink++; }); return { ombres: b.renderer.shadowMap.enabled, ink }; });
+    if (lg.ombres === LEGER || (lg.ink > 0) === LEGER) note(vp.name, (LEGER ? 'version allégée : ombres ou contours encore dessinés ' : 'version complète : ombres ou contours des objets absents ') + JSON.stringify(lg));
   }
   // plus de carte « À toi de jouer » (choix d'Hervé) : le n° du tour est dans le coin du plateau
   const tag = await page.evaluate(() => ({ txt: document.getElementById('turntag').textContent, vis: !document.getElementById('turntag').hidden, card: /À toi de jouer|L'IA réfléchit/.test(document.getElementById('panel').textContent) }));
@@ -766,7 +768,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.setItem('shobu.tuto.v1', '1'); } });
   const page = await ctx.newPage();
-  await page.goto(BASE + '?seed=42');
+  await page.goto(Q + 'seed=42');
   await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note('migration', 'tutoriel réaffiché malgré l\'ancienne sauvegarde Shobu');
   const keys = await page.evaluate(() => [localStorage.getItem('kenbu.tuto.v1'), localStorage.getItem('shobu.tuto.v1')]);
@@ -781,7 +783,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note('ancienne sauvegarde', 'erreur JS ' + e.message));
-  await page.goto(BASE + '?seed=5&notuto');
+  await page.goto(Q + 'seed=5&notuto');
   await page.evaluate(() => {
     const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
     S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
@@ -804,7 +806,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 { // téléphone tactile : pincer à deux doigts zoome le plateau et l'arène, glisser un doigt déplace, « Vue d'ensemble » revient (Hervé, 19/12/2026)
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await ctx.newPage();
   page.on('pageerror', e => note('pincement', 'erreur JS ' + e.message));
-  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.frames > 1, null, { timeout: 30000 }).catch(() => {});
@@ -844,7 +846,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 { // « Nouvelle partie » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
-  await page.goto(BASE + '?seed=5');
+  await page.goto(Q + 'seed=5');
   await page.evaluate(() => { localStorage.setItem('kenbu.tuto.v1', '1'); const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
     S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
     localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() })); });
@@ -860,7 +862,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
   const asked = new Set(); // images des sols retenues jusqu'à la fin : on regarde le sol tant qu'elles ne sont pas arrivées
   await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
-  await page.goto(BASE + '?notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.goto(Q + 'notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
@@ -878,7 +880,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // (bug du 18/12/2026 : le décodeur meshopt et les textures blob: étaient bloqués)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
-  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
@@ -888,7 +890,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await ctx.close();
 }
 await browser.close();
-server.kill();
+stopServer();
 for (const [k, hs] of Object.entries(panelH)) { console.log(k, 'hauteur du panneau de l\'arène :', [...hs].join(', ')); if (hs.size > 1) note(k, 'le panneau de l\'arène change de hauteur : ' + [...hs].join(', ')); }
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR');
 process.exit(errors.length ? 1 : 0);

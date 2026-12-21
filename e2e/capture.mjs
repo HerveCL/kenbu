@@ -1,0 +1,67 @@
+/* Captures rapides du jeu construit, sans jouer de partie : pour regarder un changement d'affichage en quelques secondes.
+   Version allégée du jeu (?leger) par défaut ; --complet pour la version complète (décor, figurines fines, ombres, contours).
+
+   npm run capture                         plateau et arène de plaine, sur PC (1280×800)
+   npm run capture -- arene-bambou --tel   arène de bambouseraie sur téléphone (390×844)
+   npm run capture -- plateau --complet    plateau tel que le joueur le voit (pour un changement de décor)
+   npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
+
+   Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine), tout.
+   Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo).
+   Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+
+const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
+const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
+const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES)];
+let scenes = args.filter(a => !a.startsWith('--')).map(s => s === 'arene' ? 'arene-plaine' : s);
+if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
+if (scenes.includes('tout')) scenes = TOUT;
+const bad = scenes.filter(s => !TOUT.includes(s));
+if (bad.length) { console.error('scène inconnue : ' + bad.join(', ') + '\nscènes : ' + TOUT.join(', ') + ', tout'); process.exit(2); }
+const complet = args.includes('--complet'), tel = args.includes('--tel');
+const [w, h] = (opt('taille') || (tel ? '390x844' : '1280x800')).split('x').map(Number);
+const seed = opt('seed') || '5', extra = args.filter(a => a.startsWith('--q=')).map(a => '&' + a.slice(4)).join('');
+const suffixe = (tel ? '-tel' : opt('taille') ? '-' + w + 'x' + h : '') + (complet ? '-complet' : '');
+
+mkdirSync('shots', { recursive: true });
+const t0 = Date.now(), sec = t => ((Date.now() - t) / 1000).toFixed(1) + ' s';
+const { base } = await serveur();
+const browser = await lancerChrome(chromium);
+const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(tel ? { hasTouch: true, isMobile: true } : {}) });
+ctx.setDefaultTimeout(complet ? 120000 : 60000);
+const page = await ctx.newPage();
+const erreurs = [];
+page.on('pageerror', e => erreurs.push('erreur JS ' + e.message));
+page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) erreurs.push('console ' + m.text()); });
+
+const url = base + '?' + (complet ? '' : 'leger&') + 'seed=' + seed + extra;
+// sans tutoriel, sans attente de l'adversaire, sans respiration ni vent (le dessin ne tourne pas en boucle pendant la capture)
+const ouvrir = async tuto => { await page.goto(url + (tuto ? '' : '&notuto')); await page.evaluate(() => { window.kenbuFast = true; }); };
+const clic = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
+const image = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+const pret = api => page.waitForFunction(a => { const o = window[a]; if (!o) return false;
+  const solsOk = a !== 'kenbuArena3d' || !o.bigView?.() || o.solsLoaded >= 2; // sols peints de l'arène (PC)
+  return o.objets !== 'charge' && o.figurines !== 'charge' && solsOk; }, api).catch(() => erreurs.push(api + ' : dessin pas prêt à temps'));
+const shot = async nom => { await image(); const f = `shots/capture-${nom}${suffixe}.png`; await page.screenshot({ path: f }); return f; };
+
+for (const s of scenes) { // chaque scène part d'une page neuve
+  const t = Date.now();
+  if (s === 'accueil') { await ouvrir(true); await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)).catch(() => {}); }
+  else {
+    await ouvrir(false); if (await page.isVisible('#aNew')) await clic('#aNew');
+    await clic('#randClan');
+    if (s !== 'clan') await clic('#toPlace');
+    if (s !== 'clan' && s !== 'placement') {
+      await clic('#autoPlace'); await clic('#start'); await pret('kenbu3d');
+      if (ARENES[s]) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), ARENES[s]); await page.waitForTimeout(300); await pret('kenbuArena3d'); }
+    }
+  }
+  console.log(s.padEnd(14), sec(t).padStart(7), ' ', await shot(s));
+}
+await browser.close();
+console.log((complet ? 'version complète' : 'version allégée (?leger)') + ', ' + w + '×' + h + ', total ' + sec(t0));
+if (erreurs.length) { console.log('ERREURS :\n' + erreurs.join('\n')); process.exit(1); }
+process.exit(0);

@@ -5,6 +5,7 @@
    une par facette, préparées une fois pour toutes (tools/objets/bake.html) ; ombrage à 3 tons et contour à l'encre.
    ?objets=non : objets dessinés par le code, pour comparer. Chargés à part, après le paysage. Affichage PC seulement. */
 import * as THREE from 'three';
+import { rendu } from './leger';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
@@ -177,6 +178,7 @@ function prepare(d: Baked, key: ObjetKey): Objet {
   const g = fromBaked(d), size = new THREE.Vector3(...d.size);
   raviver(key, g);
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+  if (!rendu().contourObjets) return { geo: g, mat, outline: new THREE.BufferGeometry(), size }; // ?leger : contour ni préparé ni dessiné
   const base = g.clone(); ['color', 'normal'].forEach(a => base.deleteAttribute(a));
   const outline = mergeVertices(base, 1e-3); base.dispose(); outline.computeVertexNormals();
   const op = outline.attributes.position, on = outline.attributes.normal, w = LINE[key]; // contour : coque gonflée le long des normales
@@ -205,7 +207,7 @@ export const FLORE_PLATEAU: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fou
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number }
 
 /** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Les objets « devant » une case vont dans fronts. */
-export function poser(lib: Lib, poses: Pose[]) {
+export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) {
   const out = new THREE.Group(); out.name = 'objets';
   const fronts = new Map<string, THREE.Object3D[]>();
   const by = new Map<string, Pose[]>();
@@ -215,13 +217,15 @@ export function poser(lib: Lib, poses: Pose[]) {
     const [k, front] = key.split('|') as [ObjetKey, string], o = lib[k];
     const mat = front ? (o.mat.clone() as THREE.MeshToonMaterial) : o.mat; if (front) mat.transparent = true;
     const mesh = new THREE.InstancedMesh(o.geo, mat, list.length);
-    const line = new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length);
+    // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
+    const line = contour ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length) : null;
     list.forEach((p, i) => {
-      q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line.setMatrixAt(i, m);
+      q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m);
     });
-    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'objet-' + k; line.name = 'ink'; line.raycast = () => {}; mesh.raycast = () => {};
-    out.add(line, mesh);
-    if (front) fronts.set(front, [...(fronts.get(front) || []), mesh, line]);
+    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
+    if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
+    out.add(mesh);
+    if (front) fronts.set(front, [...(fronts.get(front) || []), mesh, ...(line ? [line] : [])]);
   });
   return { group: out, fronts };
 }

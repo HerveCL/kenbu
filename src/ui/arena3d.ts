@@ -3,6 +3,7 @@
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
    Rendu seulement quand quelque chose change (batterie du téléphone). */
 import * as THREE from 'three';
+import { rendu } from './leger';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
@@ -155,11 +156,12 @@ export class Arena3D {
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(R.pixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.45;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = R.ombres;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     const BG = currentTheme().bg3d;
     this.renderer.setClearColor(BG);
