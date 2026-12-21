@@ -397,6 +397,10 @@ html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
 .jsheet #jClose{min-height:40px;width:44px;padding:0;font-size:18px}
 .jsheet #log{flex:1;max-height:none;overflow:auto;margin-top:6px}
 .afrise[hidden]{display:none}
+/* étiquette du pion survolé dans l'arène (PC) */
+.figtip{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
+.figtip[hidden]{display:none}.figtip .rank{color:#dd5a45}.figtip .arme{display:flex;align-items:center;gap:2px}
+.figtip small{font-size:10px;color:#d5cab2}.figtip .st{color:#f2c53d;font-size:8px;letter-spacing:.5px}
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
 html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}
@@ -409,6 +413,11 @@ html[data-pc=N] .afrise .fstrip{height:auto;gap:12px;padding:10px 6px 0}
 html[data-pc=N] .afrise .ftile{color:var(--light);cursor:pointer}
 html[data-pc=N] .afrise .ftile .fnm{font-size:12px;font-weight:700;max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
 html[data-pc=N] .afrise .ftile .hpbar{height:5px}
+/* chevrons de rang à gauche du portrait, sur la couleur du clan (Hervé, 21/12/2026) */
+html[data-pc=N] .afrise .frk{display:flex;align-items:stretch}
+html[data-pc=N] .afrise .frk .rank{box-sizing:border-box;width:18px;height:auto;padding:0 3px;margin:0;color:#f1e8d4;background:var(--bengara);border-radius:3px 0 0 3px}
+html[data-pc=N] .afrise .p1 .frk .rank{background:var(--aigo)}
+html[data-pc=N] .afrise .ftile.dead .rank{opacity:.6}
 html[data-pc=N] .afrise .ftile.focus .portrait{outline-color:var(--light)}
 html[data-pc=N] .afrise .fsep{color:var(--lmute);border-right-color:#ffffff40}
 html[data-pc=N] #actionbar.arena{left:16px;right:16px;transform:none;width:auto;padding-right:10px;justify-content:flex-end;gap:10px}

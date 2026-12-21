@@ -64,7 +64,7 @@ test('figurine : socle avec les lignes de rang (?socle=oui), arme en main seulem
   for (const n of [1, 2, 3]) { let k = 0; buildFigure(fig, { ...base, lines: n }).traverse(o => { if (o.name === 'rang') k++; }); assert.strictEqual(k, n, 'lignes de rang'); }
 });
 
-test("figurine sans socle (choix d'Hervé le 18/12/2026) : pieds dans l'herbe sur l'anneau du clan, rang dans l'anneau, ovale sous le cavalier", () => {
+test("figurine sans socle (choix d'Hervé le 18/12/2026) : pieds dans l'herbe sur l'anneau du clan, le même pour tous les rangs, ovale sous le cavalier", () => {
   const fig = load('soldat-mitsuboshi'), wood = new THREE.MeshStandardMaterial();
   const base = { type: 'soldat' as const, owner: 1 as const, radius: 0.4, lacquer: 0x3d5f8f, top: 0x3E4D62, wood };
   const g = buildFigure(fig, { ...base, weapon: 'katana', lines: 1 }); // sans réglage : sans socle
@@ -73,7 +73,9 @@ test("figurine sans socle (choix d'Hervé le 18/12/2026) : pieds dans l'herbe su
   assert.ok(ring && ring.position.y < 0.012, 'anneau pas posé au sol');
   assert.ok(Math.abs(corps.position.y) < 1e-6, 'figurine pas posée au sol');
   assert.strictEqual(g.getObjectByName('arme')?.userData.weapon, 'katana');
-  for (const n of [1, 2, 3]) assert.strictEqual(buildFigure(fig, { ...base, lines: n }).getObjectByName('anneau')!.userData.lines, n, 'lignes de rang');
+  // plus de lignes de rang au pied du pion (Hervé, 21/12/2026) : même anneau pour tous les rangs d'un clan
+  const mat = (n: number) => (buildFigure(fig, { ...base, lines: n }).getObjectByName('anneau') as THREE.Mesh).material;
+  for (const n of [2, 3]) assert.strictEqual(mat(n), mat(1), 'anneau différent selon le rang');
   assert.strictEqual(ring.scale.z, 1);
   if (files.includes('cavalier-mitsuboshi.json')) assert.ok(buildFigure(load('cavalier-mitsuboshi'), { ...base, type: 'cavalier', lines: 2 }).getObjectByName('anneau')!.scale.z > 1.3, 'anneau du cavalier pas allongé');
 });
