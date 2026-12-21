@@ -184,6 +184,13 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     return [...document.querySelectorAll('.campagne .hit, .campagne img.seal')].filter(e => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2 > band.top; }).length; });
   if (hid) note(vp.name, `carte : ${hid} province(s) cachée(s) sous le bandeau du bas`);
   await page.screenshot({ path: `shots/${vp.name}-carte.png` });
+  // téléphone : chaque province proposée, même au bord de la feuille, garde sa zone à toucher dans l'écran (Kazusa sortait à droite)
+  if (vp.tel) for (const [de, vers] of [['Suruga', ['Sagami', 'Kazusa', 'Izu']], ['Kazusa', ['Shimotsuke', 'Kōzuke', 'Musashi']], ['Tamba', ['Harima', 'Settsu', 'Kii']], ['Musashi', ['Echigo', 'Etchū', 'Hida']]]) {
+    await page.evaluate(([de, vers]) => { const d = window.kenbuDebug.campDebug, c = d.c, n = (id, province, step, kind, next) => ({ id, province, step, kind, next, relief: 'plaine', clan: 'Hayate' });
+      c.nodes = [n(0, 'Mikawa', 0, 'bataille', [1]), n(1, de, 1, 'bataille', vers.map((_, i) => i + 2)), ...vers.map((v, i) => n(i + 2, v, 2, 'bataille', [9])), n(9, 'Ōmi', 3, 'chateau', [])];
+      c.path = [0, 1]; c.step = 2; c.results = { 0: 'victoire', 1: 'victoire' }; c.current = undefined; c.rest = undefined; c.scout = false; d.goto('carte'); }, [de, vers]);
+    await noOverflow(page, vp.name, 'carte depuis ' + de);
+  }
   // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende, la rose des vents ou la chronique
   if (!vp.tel) {
     await page.evaluate(() => {

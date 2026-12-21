@@ -160,7 +160,9 @@ function viewFor(w: number, h: number, states: Map<number, St>, tel: boolean): V
   const vw = w / k, vh = h / k;
   // la vue reste sur la feuille quand elle est plus petite qu'elle ; sinon, le papier vierge remplit les bords
   const fit = (c: number, v: number, M: number) => (v < M ? Math.min(M - v, Math.max(0, c - v / 2)) : c - v / 2);
-  return { k, x: fit(cx, vw, MW), y: fit(cy, vh, MH), w, h };
+  // une province près du bord de la feuille (Kazusa, Shimotsuke) garde aussi sa marge : la zone à toucher ne sort pas de l'écran
+  const keep = (o: number, v: number, lo: number, hi: number, m: number) => Math.min(lo - m, Math.max(hi + m - v, o));
+  return { k, x: keep(fit(cx, vw, MW), vw, Math.min(...xs), Math.max(...xs), mx / k), y: keep(fit(cy, vh, MH), vh, Math.min(...ys), Math.max(...ys), my / k), w, h };
 }
 const imgCache: Record<string, Promise<HTMLImageElement>> = {};
 const loadImg = (src: string) => (imgCache[src] ||= new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = src; }));
