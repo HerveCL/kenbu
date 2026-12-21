@@ -811,7 +811,7 @@ function showReports(list: CombatReport[], who: Player) {
 const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 // Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
 const WEAPON_TXT: Record<S.WeaponKey, string> = {
-  wakizashi: `Rapide et mobile. Pare les coups (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}) ; +1 dégât en bambouseraie.`,
+  wakizashi: `Parade (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}). Bambous : +1 dégât.`,
   katana: 'Équilibré et mobile, sans point faible.',
   nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en bambouseraie.',
   kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
