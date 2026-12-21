@@ -15,7 +15,7 @@ const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
 export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
-  hp: number; max: number; move: number; bow: boolean; cleave: boolean; pierce: boolean; push: boolean; kills: number;
+  hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
   /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
   mods?: Mods;
 }
@@ -71,11 +71,13 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
       if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) { st.def += 1; add('def', 1, 'zone de départ'); }
       if (terrain === 'colline') { st.def += 1; add('def', 1, T); }
     }
-    const mv = MOVE[u.type] + WMOVE[u.weapon] - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
-    add('move', Math.max(1, mv) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
+    const leg = (u.wounds || []).filter(w => w === 'jambe').length, eye = (u.wounds || []).filter(w => w === 'oeil').length;
+    const mv = MOVE[u.type] + WMOVE[u.weapon] - leg - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
+    add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
+    if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
     return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}) };
@@ -95,6 +97,8 @@ export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f =
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
 const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
 export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : A.terrain === 'colline' ? 5 : 4);
+/** Portée de l'arc de ce pion : celle du terrain, moins un œil blessé en campagne (au moins 2). */
+export const rangeOf = (A: ArenaState, f: Fighter) => Math.max(2, bowRange(A) + (f.rangeMod || 0));
 
 function checkEnd(A: ArenaState) {
   if (!alive(A, 'att').length) A.winner = 'def';
@@ -155,7 +159,7 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     const d = cheb(pos, t);
     let melee: boolean;
     if (d === 1) melee = true;
-    else if (f.bow && d >= 2 && d <= bowRange(A) && los(A, pos, t)) melee = false;
+    else if (f.bow && d >= 2 && d <= rangeOf(A, f) && los(A, pos, t)) melee = false;
     else return;
     const hit = dmgOf(f, t, melee);
     const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee };
@@ -243,7 +247,7 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
     foes.forEach(e => {
       if (pick && pick.kill && e.id === pick.id) return;
       const d = cheb(e, c);
-      if (d - 1 <= e.move || (e.bow && d <= bowRange(A) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
+      if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
     });
     const nearest = Math.min(...foes.map(e => cheb(e, c)));
     let pos = -0.4 * cheb(weakest, c);

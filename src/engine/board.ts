@@ -20,8 +20,12 @@ export interface Unit extends Hex {
   xp: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
   trail?: string[]; // cases occupées pendant le tour en cours (règle noBack)
   name?: string; portrait?: number; // nom (3 à 6 lettres) et numéro de portrait ; absents dans les sauvegardes d'avant déc. 2026
+  /** Campagne : blessures permanentes et numéro du pion dans le clan de campagne (absents hors campagne). */
+  wounds?: WoundKey[]; cid?: number;
 }
-export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number }
+export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number }
+/** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
+export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
 export interface Game {
   size: number; seed: number; terrainOn: boolean; terrain: Record<string, TerrainKey>;
@@ -66,6 +70,15 @@ export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?
 };
 /** Points de mouvement pour entrer sur une case de ce terrain (le cavalier peut payer plus, ex. marais). */
 export const moveCost = (t: TerrainKey, type: UnitType) => (type === 'cavalier' ? TERRAINS[t].costCav ?? TERRAINS[t].cost : TERRAINS[t].cost);
+export const WOUNDS: Record<WoundKey, { name: string; effect: string }> = {
+  bras: { name: 'Bras blessé', effect: '−1 ATT' },
+  jambe: { name: 'Jambe blessée', effect: '−1 déplacement dans l\'arène' },
+  cotes: { name: 'Côtes brisées', effect: '−2 PV maximum' },
+  oeil: { name: 'Œil blessé', effect: '−1 INI ; un archer perd 1 case de portée' },
+  cicatrice: { name: 'Cicatrice', effect: 'aucun effet' },
+};
+export const WOUND_KEYS = Object.keys(WOUNDS) as WoundKey[];
+const hurt = (u: { wounds?: WoundKey[] }, w: WoundKey) => (u.wounds || []).filter(x => x === w).length;
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];
 const LEVELS = [0, 2, 5, 9];
@@ -131,9 +144,11 @@ export function makeTerrain(seed: number, enabled: boolean): Record<string, Terr
 
 // ---------- pions ----------
 export function level(xp: number) { let l = 1; LEVELS.forEach((n, i) => { if (xp >= n) l = i + 1; }); return l; }
-export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number }, terrain?: TerrainKey): Stats {
+export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wounds?: WoundKey[] }, terrain?: TerrainKey): Stats {
   const T = TYPES[u.type], W = WEAPONS[u.weapon], lv = level(u.xp || 0);
   const s = { hp: T.hp + (lv >= 2 ? 2 : 0), att: T.att + (lv >= 3 ? 1 : 0), def: T.def + (lv >= 4 ? 1 : 0) + (W.defMod || 0), init: T.init + W.init, dmg: W.dmg };
+  // blessures de campagne : bras −1 ATT, côtes −2 PV, œil −1 INI (au moins 1 PV et 0 ATT)
+  s.att = Math.max(0, s.att - hurt(u, 'bras')); s.hp = Math.max(1, s.hp - 2 * hurt(u, 'cotes')); s.init -= hurt(u, 'oeil');
   if (terrain === 'bambou') { if (u.weapon === 'wakizashi') s.dmg += 1; if (u.weapon === 'nodachi') s.dmg -= 1; }
   if (terrain === 'riziere' && u.type === 'cavalier') s.init -= 2;
   return s;
@@ -150,12 +165,15 @@ export function newGame(opts: { seed?: number; size?: number; terrain?: boolean;
     winner: null, draw: false, phase: 'setup', log: [],
   };
 }
-export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number } = {}): Unit {
+export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number } = {}): Unit {
   if (!inBoard(q, r) || zoneOf(q, r) !== owner) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
   if (ident.name) u.name = ident.name;
   if (ident.portrait !== undefined) u.portrait = ident.portrait;
+  if (ident.xp) u.xp = ident.xp;
+  if (ident.wounds && ident.wounds.length) u.wounds = ident.wounds.slice();
+  if (ident.cid !== undefined) u.cid = ident.cid;
   g.units.push(u);
   fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0));
   return u;
@@ -179,7 +197,7 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
     free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
   } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
-  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait }));
+  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid }));
 }
 export function randomClan(rand: () => number): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
