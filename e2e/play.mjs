@@ -555,6 +555,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
               const o2 = a.figGroup.children.find(c => c.userData.id === foe.id), r = { seen: a.pushSeen.slice(), still: o2.position.distanceTo(p0) };
               window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(e => { e.aim = e.fx = e.tween = undefined; }); window.kenbuFast = was; return r; });
             if (pu && (!pu.seen.length || pu.seen[0].delay < 200 || pu.still > 0.01)) note(vp.name, 'arène : le pion repoussé recule avant le coup ' + JSON.stringify(pu)); }
+          // machine lente (GitHub, 21/12/2026) : la première image après le coup arrive plus de 2 s après lui ; l'attaquant doit quand même se tourner
+          if (vp.v3d && !shot.aimLent) { shot.aimLent = true;
+            const al = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
+              const was = window.kenbuFast; window.kenbuFast = false; a.aimSeen = []; a.aimFaced = []; a.visible = false;
+              a.update({ ...v, figs: v.figs.map(f => f.id === foe.id ? { ...f, hp: f.hp - 1 } : f) });
+              const e = a.figs.get(me.id), fo = e.obj.getObjectByName('figurine'); if (fo && e.aim) { fo.rotation.y = e.aim.yaw + Math.PI * 0.9; e.aim.until -= 4000; a.lastFrame = performance.now() - 4000; } // coup donné il y a 4 s, sans image depuis
+              a.frame(); a.frame(); // la première image le tourne, la suivante constate qu'il fait face
+              const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
+              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
+            if (al && al.fo && (!al.seen.length || !al.faced.includes(al.id))) note(vp.name, 'arène : sur une machine lente, l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(al)); }
           if (vp.v3d && !shot.walkA) { shot.walkA = true; // même chose dans l'arène
             const wk = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last, me = v && v.figs.find(f => f.active); if (!me) return null;
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
