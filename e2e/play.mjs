@@ -52,7 +52,7 @@ for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1
   await ctx.close();
 }
 
-for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }].filter(v => !process.env.E2E_VUES || process.env.E2E_VUES.split(',').includes(v.name))) { // E2E_VUES=desktop : une seule vue
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   // hébergeur capricieux : le premier envoi de chaque portrait échoue (portraits adverses vides chez Hervé le 19/12/2026) ; le jeu doit les redemander
@@ -582,7 +582,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
             if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
             // l'attaquant s'est tourné vers sa cible pour frapper (Hervé, 19/12/2026 : il frappait parfois de profil)
-            const aim = await page.evaluate(() => { const a = window.kenbuArena3d; return { seen: a.aimSeen.slice(), faced: a.aimFaced.slice() }; });
+            // sur une machine lente (GitHub, version complète), les images sont espacées : on laisse au demi-tour jusqu'à 4 s (21/12/2026)
+            await page.waitForFunction(() => { const a = window.kenbuArena3d; return a.aimSeen.length && a.aimFaced.includes(a.aimSeen[0].id); }, null, { timeout: 4000 }).catch(() => {});
+            const aim = await page.evaluate(() => { const a = window.kenbuArena3d; return { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), images: a.frames, depuis: Math.round(performance.now() - (a.lastFrame || 0)) }; });
             if (!aim.seen.length || !aim.faced.includes(aim.seen[0].id)) note(vp.name, 'arène : l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(aim));
             // le défenseur ne réagit pas avant que le coup porte (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
             // … et au moment où le coup porte, vers la fin de ce geste (60 à 70 % : Hervé, 20/12/2026, l'impact venait trop tard à 100 %)
