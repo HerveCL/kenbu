@@ -79,12 +79,13 @@ function fall(seed: number, sideWon: boolean, wounds: S.WoundKey[] = []) {
   g.units = sideWon ? foes.slice(0, 0) : foes; g.winner = sideWon ? 0 : 1;
   return { c, o: C.outcome(c, g, [rep]) };
 }
-test('pion tombé : survit blessé à 75 % si son camp gagne le combat, 25 % s\'il le perd', () => {
+test('pion tombé : survit blessé à 75 % si son camp gagne le combat, 50 % s\'il le perd (retraite, Hervé 21/12/2026)', () => {
   let w = 0, l = 0, n = 0;
   for (let seed = 1; seed <= 300; seed++) { w += 3 - fall(seed, true).o.dead.length; l += 3 - fall(seed, false).o.dead.length; n += 3; }
   out('survie : combat gagné ' + Math.round(100 * w / n) + ' %, perdu ' + Math.round(100 * l / n) + ' %');
   expect(w / n).toBeGreaterThan(0.69); expect(w / n).toBeLessThan(0.81);
-  expect(l / n).toBeGreaterThan(0.19); expect(l / n).toBeLessThan(0.31);
+  expect(l / n).toBeGreaterThan(0.44); expect(l / n).toBeLessThan(0.56);
+  expect(fall(1, false).o.koku).toBe(8); // retraite : 8 koku après une défaite
 });
 test('une 3e blessure est mortelle', () => {
   for (let seed = 1; seed <= 40; seed++) {

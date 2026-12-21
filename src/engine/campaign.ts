@@ -11,8 +11,8 @@ import { pickName, pickPortrait } from './names';
 export const STEPS = 6;
 /** Plafond de points du clan selon l'étape (0 à 5) : 6, puis 7 après la 2e bataille, puis 8 au château. */
 export const capFor = (step: number) => (step < 2 ? 6 : step < STEPS - 1 ? 7 : 8);
-/** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %). */
-export const SURVIVE = { won: 0.75, lost: 0.25 };
+/** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %, puis 50 % en cas de défaite, règle « retraite » du 21/12/2026). */
+export const SURVIVE = { won: 0.75, lost: 0.5 };
 export const MAX_WOUNDS = 2;
 export const MAX_KITS = 2;
 /** Kits de soin offerts au début de la campagne (demande d'Hervé le 21/12/2026 : un petit avantage). */
@@ -21,8 +21,8 @@ export const KITS_START = 2;
 export const GREEN_STEPS = 2;
 /** Prix au camp, en koku. */
 export const PRICES = { soldat: 5, cavalier: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
-/** Gains : victoire, ennemi achevé, défaite ; doublés en bataille d'élite. */
-export const GAINS = { victoire: 10, ennemi: 2, defaite: 3 };
+/** Gains : victoire, ennemi achevé, défaite (8 depuis la retraite, Hervé le 21/12/2026) ; doublés en bataille d'élite. */
+export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
 export const PROMO_LEVEL = 3;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
