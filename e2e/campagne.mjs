@@ -163,6 +163,8 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
         return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length,
           over: (() => { const sh2 = document.querySelector('.campagne .shop').getBoundingClientRect(); return [...document.querySelectorAll('.campagne .cols .row')].filter(r => r.getBoundingClientRect().right > sh2.left + 1).length; })() }; });
       if (!vp.tel && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
+      const ov = await page.evaluate(() => [...document.querySelectorAll('.campagne .cols .row:not(.hd)')].filter(r => { const i = r.querySelector('.arm img'), w = r.querySelector('.wds'); return i && w && i.getBoundingClientRect().right > w.getBoundingClientRect().left + 1; }).length);
+      if (ov) note(vp.name, `camp : l'image de l'arme passe sur les blessures (${ov} ligne(s))`);
       if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
       if (!vp.tel && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
     }

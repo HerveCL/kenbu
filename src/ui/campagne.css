@@ -116,7 +116,7 @@
 .campagne .lv{font-size:13px;margin-top:2px}.campagne .lv .st{color:#c99a2e;letter-spacing:1px}
 .campagne .lordst{color:#c99a2e}
 .campagne .arm{text-align:center;font-size:12px}
-.campagne .arm img{max-width:90px!important;width:auto!important;max-height:26px;display:block;margin:0 auto 4px;mix-blend-mode:multiply}
+.campagne .arm{min-width:0;overflow:hidden}.campagne .arm img{max-width:100%!important;width:auto!important;max-height:26px;display:block;margin:0 auto 4px;mix-blend-mode:multiply}
 .campagne .wds{min-width:0;display:flex;flex-direction:column;gap:4px}
 .campagne .wd{border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;width:fit-content;background:#b8332a14;border:1px solid #b8332a88;color:#8a2a20}
 .campagne .none{font-size:14px;opacity:.6}
