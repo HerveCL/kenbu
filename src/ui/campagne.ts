@@ -28,8 +28,8 @@ import imgKit from '../assets/campagne/kit.webp';
 
 // ---------- textes (rassemblés pour les traductions à venir) ----------
 const KANJI: Record<string, string> = { Harima: '播磨', Settsu: '摂津', Kii: '紀伊', Ise: '伊勢', 'Ōmi': '近江', Echizen: '越前', 'Etchū': '越中', 'Kōzuke': '上野', Mikawa: '三河', Hida: '飛騨', Shinano: '信濃', Kai: '甲斐', Suruga: '駿河', Sagami: '相模', Musashi: '武蔵', Echigo: '越後' };
-const KIND: Record<C.NodeKind, string> = { bataille: 'Bataille', elite: 'Élite', village: 'Village', sanctuaire: 'Sanctuaire', chateau: 'Château' };
-const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '精', village: '村', sanctuaire: '社', chateau: '城' };
+const KIND: Record<C.NodeKind, string> = { bataille: 'Bataille', elite: 'Camp retranché', village: 'Village', sanctuaire: 'Sanctuaire', chateau: 'Château' };
+const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '砦', village: '村', sanctuaire: '社', chateau: '城' };
 const RELIEF: Record<C.Relief, string> = { plaine: 'Plaine', montagne: 'Montagne : collines', foret: 'Forêt : bambouseraies', delta: 'Delta : marais' };
 const VIG: Record<C.NodeKind, string> = { bataille: imgBataille, elite: imgElite, village: imgVillage, sanctuaire: imgSanctuaire, chateau: imgChateau };
 const WOUND_SHORT: Record<S.WoundKey, string> = { bras: 'bras', jambe: 'jambe', cotes: 'côtes', oeil: 'œil', cicatrice: 'cicatrice' };
@@ -224,7 +224,7 @@ function drawMap() {
   let svg = '', imgs = '';
   // éclaircies de papier sous les vignettes, pour qu'elles se lisent sur la gravure
   states.forEach((st, id) => { if (st === 'victoire' || st === 'defaite') return; const [x, y] = POS[nodeOf(id).province]; svg += `<ellipse cx="${X(x)}" cy="${Y(y) - vw * 0.2}" rx="${vw * 0.62}" ry="${vw * 0.42}" fill="#efe8d6" opacity="${st === 'vu' ? 0.45 : 0.8}" filter="url(#cclear)"/>`; });
-  // routes : la marche du clan à l'encre rouge, les prochaines en tirets, les aperçues en pointillés ; le trait s'arrête avant un sceau
+  // routes : la marche du clan en pointillés rouges, les prochaines en tirets, les aperçues en pointillés ; le trait s'arrête avant un sceau
   ls.forEach(l => {
     const raw = route(l.a.province, l.b.province).map(([x, y]) => [X(x), Y(y)]);
     const gap = (n: MapNode) => (['victoire', 'defaite'].includes(states.get(n.id) || '') ? 34 * sc : 0);
@@ -234,12 +234,12 @@ function drawMap() {
     let d = 'M' + pts[0].map(n => n.toFixed(1)).join(',');
     for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
       d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`; }
-    if (l.kind === 'marche') svg += `<path class="r-marche" d="${d}" stroke-width="${6 * sc}" filter="url(#cbrush)"/>`;
+    // marche du clan en pointillés rouges sur la route (Hervé, 21/12/2026 : ni trait plein ni cercle) ; la route du choix sélectionné en pointillés rouges plus pâles
+    const dots = (cls: string) => `<path class="${cls}" d="${d}" stroke-width="${6.5 * sc}" stroke-dasharray="0.1 ${13 * sc}"/>`;
+    if (l.kind === 'marche') svg += dots('r-marche');
+    else if (l.kind === 'choix' && sel && l.b.id === sel.id) svg += dots('r-sel');
     else svg += `<path class="r-${l.kind}" d="${d}" stroke-width="${(l.kind === 'choix' ? 3 : 2) * sc}" stroke-dasharray="${l.kind === 'choix' ? `${12 * sc} ${9 * sc}` : `${3 * sc} ${9 * sc}`}"/>`;
   });
-  // cercle tracé au pinceau autour du choix sélectionné
-  if (sel) { const x = X(POS[sel.province][0]), y = Y(POS[sel.province][1]), r = 70 * sc;
-    svg += `<path class="r-sel" d="M${x + r},${y - 6 * sc} C${x + r},${y + r * 0.85} ${x - r},${y + r * 0.85} ${x - r},${y} C${x - r},${y - r * 0.9} ${x + r * 0.9},${y - r * 0.95} ${x + r * 1.08},${y - r * 0.25}" stroke-width="${4.5 * sc}" filter="url(#cbrush)"/>`; }
   const label = (n: MapNode, dy: number, op = 1) => { const x = X(POS[n.province][0]), y = Y(POS[n.province][1]) + dy;
     return `<g opacity="${op}" filter="url(#chalo)"><text class="lb" x="${x}" y="${y}" font-size="${fs * 1.15}">${esc(n.province)}</text><text class="lbk" x="${x}" y="${y + fs}" font-size="${fs * 0.8}">${KANJI[n.province] || ''}</text></g>`; };
   const pic = (src: string, x: number, y: number, w: number, op = 1, cls = '') => `<img class="ob ${cls}" src="${src}" alt="" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;opacity:${op}">`;
@@ -276,6 +276,8 @@ function drawMap() {
     ${tel ? `<button class="rose tel" data-act="legend" aria-label="Légende et morts au combat"><img src="${imgRose}" alt=""></button>${legendOpen ? `<div class="legsheet">${legend}${memoBox}</div>` : ''}` : `<img class="rose" src="${imgRose}" alt="">${legend}`}
     ${chron}</div>${top}${mapBand(sel, tel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
   msg = '';
+  // la légende et la rose restent au-dessus du bandeau, même quand sa fiche prend plus de lignes
+  if (!tel) { const b = el.querySelector<HTMLElement>('.cband'); if (b) el.style.setProperty('--band', `${b.offsetHeight + 14}px`); }
   paint(el.querySelector('canvas')!, v, states, ls);
 }
 /** Province inconnue : un cercle d'encre et un point d'interrogation, à la place de la vignette du lieu. */
@@ -286,7 +288,9 @@ function unknownMark(x: number, y: number, w: number, op = 1) {
 function enemyLine(n: MapNode) {
   const cc = c!; if (!C.isFight(n.kind)) return '';
   const army = C.enemyClan(cc, n);
-  const detail = cc.scout ? ' : ' + army.map(e => S.TYPES[e.type].name).join(', ') : '';
+  // troupes regroupées par type (« 2 Kiba-musha, 3 Ashigaru ») pour tenir sur une ligne
+  const types = (['roi', 'cavalier', 'soldat'] as const).map(t => [t, army.filter(e => e.type === t).length] as const).filter(([, k]) => k > 0);
+  const detail = cc.scout ? ' : ' + types.map(([t, k]) => `${k} ${S.TYPES[t].name}`).join(', ') : '';
   return `Clan ${esc(n.clan)}, ${bannieres(C.enemyPoints(n))}${esc(detail)}`;
 }
 function reward(n: MapNode) {
@@ -304,7 +308,7 @@ function mapBand(sel: MapNode | null, tel: boolean) {
   const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', RELIEF[sel.relief]) : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel))
     : fact('Terrain', RELIEF[sel.relief]) + fact('Lieu', '<i>inconnu : tu le découvriras en arrivant</i>');
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
-    ${tel ? '' : `<p>${C.choices(cc).length > 1 ? 'Touche une autre province entourée de tirets pour changer de route. ' : ''}Prochaine bataille : ${bannieres(C.nextCap(cc))} au plus pour ton clan (${C.clanPoints(cc)} aujourd'hui).</p>`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
+    ${tel ? '' : `<p>${C.choices(cc).length > 1 ? 'Clique une autre province au bout des tirets pour changer de route. ' : ''}Prochaine bataille : ${bannieres(C.nextCap(cc))} au plus pour ton clan (${C.clanPoints(cc)} aujourd'hui).</p>`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
   const res = `<div class="res">Koku <b>${cc.koku}</b><br>Kits de soin <b>${cc.kits}</b></div>`;
   const go = sel ? `<button class="go" data-act="go">${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}</button>` : '';
   return tel ? `<div class="cband">${prov}<div class="clan">${pts}</div><div class="row">${res}<button class="camp" data-act="camp">Camp</button>${go}</div></div>`
@@ -324,7 +328,7 @@ function drawBilan() {
   const kills = o.kills, mult = n.kind === 'elite' ? 2 : 1;
   // butin en liste, comme un livre de comptes, avec son total (Hervé, 21/12/2026 : les cases côte à côte n'étaient pas claires)
   const line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
-  const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur une élite' : 'Victoire', `+${C.GAINS.victoire * mult} koku`)
+  const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur un camp retranché' : 'Victoire', `+${C.GAINS.victoire * mult} koku`)
       + line(`${plural(kills, 'ennemi')} vaincu${kills > 1 ? 's' : ''} × ${C.GAINS.ennemi * mult} koku`, `+${C.GAINS.ennemi * mult * kills} koku`)
     : line('Défaite, retraite', `+${C.GAINS.defaite} koku`))
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
@@ -390,7 +394,7 @@ function drawCamp() {
 
 const ARRIVE: Record<C.NodeKind, (n: MapNode) => string> = {
   bataille: n => `Le clan ${esc(n.clan)} tient la province et range son armée face à la tienne.`,
-  elite: n => `Les meilleurs guerriers du clan ${esc(n.clan)} t'attendent : un combat plus dur, mais un butin doublé.`,
+  elite: n => `Le clan ${esc(n.clan)} s'est retranché ici avec ses meilleurs guerriers : un combat plus dur, mais un butin doublé.`,
   village: () => 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.',
   sanctuaire: () => 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
   chateau: n => `Le château d'Ōmi se dresse devant toi. Le clan ${esc(n.clan)} y livre sa dernière bataille.`,

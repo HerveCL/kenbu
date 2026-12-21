@@ -64,7 +64,7 @@ async function noOverflow(page, name, what) {
 
   // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
   const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
-  if (!/inconnu/.test(band) || /Élite|Sanctuaire :|Village :/.test(band.replace('Bataille, élite, village ou sanctuaire', ''))) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
+  if (!/inconnu/.test(band) || /Camp retranché|Sanctuaire :|Village :/.test(band)) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
   // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
   await page.click('.campagne .go');
   await page.waitForSelector('[data-act=arrive]');
@@ -171,6 +171,14 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }
   await noOverflow(page, vp.name, 'carte');
+  // la légende reste au-dessus du bandeau ; la marche du clan est en pointillés, sans cercle autour du choix (Hervé, 21/12/2026)
+  if (!vp.tel) {
+    const lg = await page.evaluate(() => { const l = document.querySelector('.campagne .leg').getBoundingClientRect(), b = document.querySelector('.cband').getBoundingClientRect();
+      const m = document.querySelector('.campagne .r-marche'); return { under: l.bottom > b.top + 1, dash: m ? m.getAttribute('stroke-dasharray') : 'aucune', ring: document.querySelectorAll('.campagne path.r-sel[filter]').length }; });
+    if (lg.under) note(vp.name, 'carte : la légende passe sous le bandeau');
+    if (!lg.dash) note(vp.name, 'carte : la marche du clan est un trait plein, pas des pointillés');
+    if (lg.ring) note(vp.name, 'carte : cercle rouge autour du choix');
+  }
   // les provinces dessinées restent au-dessus du bandeau du bas
   const hid = await page.evaluate(() => { const band = document.querySelector('.cband').getBoundingClientRect();
     return [...document.querySelectorAll('.campagne .hit, .campagne img.seal')].filter(e => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2 > band.top; }).length; });
