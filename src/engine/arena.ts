@@ -15,7 +15,7 @@ const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
 export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
-  hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
+  hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; /** kits de soin (campagne) */ kit?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
   /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
   mods?: Mods;
 }
@@ -30,7 +30,7 @@ export interface ArenaState {
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent. */
 export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean } }
-export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'pass' };
+export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'pass' };
 
 export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
@@ -77,7 +77,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
     return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}) };
@@ -226,6 +226,23 @@ function push(A: ArenaState, f: Fighter, t: Fighter) {
 }
 export function pass(A: ArenaState) { nextActive(A); }
 
+// ---------- kit de soin (campagne, arène seulement : choix d'Hervé le 21/12/2026) ----------
+export const KIT_HEAL = 3;
+/** Alliés que le pion actif peut soigner : lui-même ou un allié collé, blessé, s'il porte un kit. */
+export function healTargets(A: ArenaState, f: Fighter): Fighter[] {
+  if (!f.kit) return [];
+  return alive(A, f.side).filter(o => cheb(o, f) <= 1 && o.hp < o.max);
+}
+/** Utilise un kit à la place d'attaquer : +3 PV (sans dépasser le maximum), puis le tour du pion se termine. */
+export function doHeal(A: ArenaState, id: number) {
+  const f = fighter(A, A.active)!, t = healTargets(A, f).find(o => o.id === id);
+  if (!t) throw new Error('Personne à soigner ici');
+  const gain = Math.min(KIT_HEAL, t.max - t.hp);
+  t.hp += gain; f.kit = (f.kit || 1) - 1;
+  A.log.push(cap(name(f)) + (t === f ? ' utilise un kit de soin' : ' soigne ' + name(t)) + ' : +' + gain + ' PV (' + t.hp + ' PV).');
+  nextActive(A);
+}
+
 // ---------- IA de l'arène ----------
 /** Copie indépendante d'un état d'arène (pour que l'IA difficile essaie ses coups « dans sa tête »). */
 export function cloneArena(A: ArenaState): ArenaState {
@@ -277,6 +294,11 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   if (!f) return [];
   const lv = level || A.ai?.[f.owner] || 'normal';
   const list = choices(A, f, lv).sort((a, b) => b.score - a.score);
+  // kit de soin : si aucun coup ne tue, on soigne l'allié collé le plus précieux tombé sous la moitié de ses PV
+  if (f.kit && !(list[0].pick && list[0].pick.kill)) {
+    const hurt = healTargets(A, f).filter(o => o.hp * 2 <= o.max).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.hp - b.hp))[0];
+    if (hurt) return [{ type: 'soin', id: hurt.id }];
+  }
   if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
   // et on garde le coup qui mène à la meilleure fin ; à égalité, l'ordre de l'IA normale
@@ -295,12 +317,14 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
 export function apply(A: ArenaState, act: Action) {
   if (act.type === 'move') doMove(A, act.x, act.y);
   else if (act.type === 'attack') doAttack(A, act.id);
+  else if (act.type === 'soin') doHeal(A, act.id);
   else pass(A);
 }
 export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === null && guard++ < 2000) aiChoose(A).forEach(a => apply(A, a)); return A; }
 export function result(A: ArenaState): CombatResult {
   const kills: Record<number, number> = {}; A.fighters.forEach(f => { kills[f.id] = f.kills; });
-  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice() };
+  const kits: Record<number, number> = {}; A.fighters.forEach(f => { if (f.kit !== undefined) kits[f.id] = f.kit; });
+  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), ...(Object.keys(kits).length ? { kits } : {}) };
 }
 /** Résolveur pour le plateau : l'IA joue les deux camps. */
 export function resolver(kanabo?: KanaboMode, seed?: number, ai?: Partial<Record<Player, AiLevel>>): Resolver {

@@ -22,8 +22,10 @@ export interface Unit extends Hex {
   name?: string; portrait?: number; // nom (3 à 6 lettres) et numéro de portrait ; absents dans les sauvegardes d'avant déc. 2026
   /** Campagne : blessures permanentes et numéro du pion dans le clan de campagne (absents hors campagne). */
   wounds?: WoundKey[]; cid?: number;
+  /** Campagne : kits de soin portés (utilisables dans l'arène seulement). */
+  kit?: number;
 }
-export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number }
+export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
 export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
@@ -39,7 +41,7 @@ export interface Game {
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
-export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[] }
+export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[]; /** kits de soin restants par pion (arène) */ kits?: Record<number, number> }
 export interface CombatReport extends Hex {
   terrain: TerrainKey; attackers: Unit[]; defenders: Unit[]; attWin: boolean; log: string[]; dead: Unit[];
 }
@@ -165,7 +167,7 @@ export function newGame(opts: { seed?: number; size?: number; terrain?: boolean;
     winner: null, draw: false, phase: 'setup', log: [],
   };
 }
-export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number } = {}): Unit {
+export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number } = {}): Unit {
   if (!inBoard(q, r) || zoneOf(q, r) !== owner) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
@@ -174,6 +176,7 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (ident.xp) u.xp = ident.xp;
   if (ident.wounds && ident.wounds.length) u.wounds = ident.wounds.slice();
   if (ident.cid !== undefined) u.cid = ident.cid;
+  if (ident.kit) u.kit = ident.kit;
   g.units.push(u);
   fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0));
   return u;
@@ -197,7 +200,7 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
     free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
   } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
-  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid }));
+  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit }));
 }
 export function randomClan(rand: () => number): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
@@ -331,7 +334,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   const snap = (u: Unit): Unit => ({ ...u });
   const dead = new Set(res.deadIds);
   const report: CombatReport = { q: c.q, r: c.r, terrain: c.terrain, attackers: c.att.map(snap), defenders: c.def.map(snap), attWin: res.attWin, log: res.log || [], dead: [] };
-  all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); });
+  all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
   g.fallen = (g.fallen || []).concat(report.dead.map(u => ({ owner: u.owner, type: u.type, name: u.name })));

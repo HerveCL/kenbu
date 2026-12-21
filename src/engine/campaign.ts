@@ -15,6 +15,10 @@ export const capFor = (step: number) => (step < 2 ? 6 : step < STEPS - 1 ? 7 : 8
 export const SURVIVE = { won: 0.75, lost: 0.25 };
 export const MAX_WOUNDS = 2;
 export const MAX_KITS = 2;
+/** Kits de soin offerts au début de la campagne (demande d'Hervé le 21/12/2026 : un petit avantage). */
+export const KITS_START = 2;
+/** Étapes où l'ennemi n'a aucune expérience (Hervé, 21/12/2026 : campagne trop dure). */
+export const GREEN_STEPS = 2;
 /** Prix au camp, en koku. */
 export const PRICES = { soldat: 5, cavalier: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
 /** Gains : victoire, ennemi achevé, défaite ; doublés en bataille d'élite. */
@@ -50,8 +54,10 @@ export interface Campaign {
   current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean };
   /** Lieu sans combat où le clan se trouve (prix du village, événement du sanctuaire). */
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
-  /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille. */
+  /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
   scout?: boolean;
+  /** Traces de la campagne sur la carte : résultat de chaque province traversée. */
+  results: Record<number, 'victoire' | 'defaite' | 'halte'>;
   log: string[];
 }
 
@@ -108,7 +114,7 @@ export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; 
   if (!opts.clan.some(e => e.type === 'roi')) throw new Error('Il faut un daimyō pour mener la campagne');
   const c: Campaign = {
     version: 1, seed, mode: opts.mode || 'normal', ai: opts.ai || 'normal', nodes: makeMap(seed), path: [], step: 0,
-    clan: [], lord: 0, nextCid: 1, koku: 0, kits: 0, memorial: [], status: 'en_cours', log: [],
+    clan: [], lord: 0, nextCid: 1, koku: 0, kits: KITS_START, memorial: [], status: 'en_cours', log: [], results: {},
   };
   const rand = rng(seed * 613 + 1);
   opts.clan.forEach(e => join(c, e.type, e.weapon, rand, e.name, e.portrait));
@@ -145,9 +151,9 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
     const type: UnitType = pts >= 2 && rand() < 0.5 ? 'cavalier' : 'soldat';
     out.push({ type, weapon: pick(WEAPON_KEYS, rand) }); pts -= cost(type);
   }
-  // expérience : environ 1 XP par étape, +2 en élite et au château
+  // expérience : aucune aux 2 premières étapes, puis environ 1 XP par étape, +2 en élite et au château
   const bonus = n.kind === 'elite' || n.kind === 'chateau' ? 2 : 0;
-  out.forEach(e => { e.xp = Math.max(0, Math.round(n.step * 1.1 + bonus + (rand() - 0.5) * 2)); });
+  out.forEach(e => { e.xp = n.step < GREEN_STEPS ? 0 : Math.max(0, Math.round(n.step * 1.1 + bonus + (rand() - 0.5) * 2)); });
   return out;
 }
 
@@ -169,7 +175,7 @@ export function enter(c: Campaign, id: number): Game | null {
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
     if (n.kind === 'sanctuaire') rest.event = pick<SanctuaryEvent>(['offrande', 'ronin', 'rumeur'], rng(c.seed * 71 + id));
-    c.rest = rest; c.step++;
+    c.rest = rest; c.step++; c.results[id] = 'halte';
     c.log.push(n.province + ' : ' + (n.kind === 'village' ? 'village, soins à moitié prix' : 'sanctuaire'));
     return null;
   }
@@ -183,7 +189,12 @@ export function battle(c: Campaign): Game {
   g.rules = { renfort: true };
   battleTerrain(g, n.relief, seed);
   const rand = rng(seed * 3 + 1);
-  autoPlace(g, 0, c.clan.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid })), rand);
+  // kits de soin : un par pion, aux plus précieux d'abord (le seigneur en premier)
+  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+  const carriers = c.clan.slice().sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VAL[b.type] - VAL[a.type]) || (a.cid - b.cid));
+  const kitOf = new Map<number, number>();
+  for (let k = 0; k < c.kits; k++) { const m = carriers[k % carriers.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
+  autoPlace(g, 0, c.clan.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid) })), rand);
   autoPlace(g, 1, enemyClan(c, n), rand);
   g.phase = 'placement';
   return g;
@@ -191,7 +202,7 @@ export function battle(c: Campaign): Game {
 
 // ---------- après la bataille ----------
 export interface Outcome {
-  won: boolean; koku: number; kills: number;
+  won: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number;
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType }[];
   lordDead: boolean; canRetry: boolean;
 }
@@ -200,7 +211,8 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   const n = node(c, c.current!.node), won = g.winner === 0;
   const rand = rng(c.seed * 557 + n.id * 13 + (c.current!.retried ? 99 : 0));
   const members: Member[] = JSON.parse(JSON.stringify(c.clan));
-  const res: Outcome = { won, koku: 0, kills: 0, wounded: [], dead: [], lordDead: false, canRetry: false };
+  const kits = g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0);
+  const res: Outcome = { won, koku: 0, kills: 0, kits, wounded: [], dead: [], lordDead: false, canRetry: false };
   members.forEach(m => {
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
     if (alive) { m.xp = alive.xp; return; }
@@ -228,7 +240,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
   c.clan = o.members;
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province }));
-  c.koku += o.koku;
+  c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
@@ -242,6 +254,16 @@ export function retry(c: Campaign): Game {
   c.clan = JSON.parse(JSON.stringify(c.current.before)); c.koku = c.current.beforeKoku; c.kits = c.current.beforeKits;
   c.current.retried = true;
   return battle(c);
+}
+
+/** Brouillard de la carte : provinces déjà traversées, celles où l'on peut aller, le château (le but) et, après une rumeur, une étape de plus. */
+export function visible(c: Campaign): MapNode[] {
+  const ids = new Set<number>(c.path);
+  const ahead = choices(c).length ? choices(c) : (c.current ? [node(c, c.current.node)] : []);
+  ahead.forEach(n => ids.add(n.id));
+  if (c.scout) ahead.forEach(n => n.next.forEach(id => ids.add(id)));
+  c.nodes.filter(n => n.kind === 'chateau' || n.step === 0).forEach(n => ids.add(n.id));
+  return c.nodes.filter(n => ids.has(n.id));
 }
 
 // ---------- le camp ----------
@@ -294,7 +316,7 @@ export function sanctuary(c: Campaign, accept = true): string {
   r.used = true;
   if (!accept) return 'Tu poursuis ta route.';
   if (r.event === 'offrande') { c.koku += OFFERING; return 'Les moines t\'offrent ' + OFFERING + ' koku.'; }
-  if (r.event === 'rumeur') { c.scout = true; return 'Une rumeur te révèle l\'armée ennemie de la prochaine bataille.'; }
+  if (r.event === 'rumeur') { c.scout = true; return 'Une rumeur te révèle l\'armée ennemie de la prochaine bataille et la route au-delà.'; }
   if (clanPoints(c) + cost('cavalier') > nextCap(c) || c.koku < RONIN_PRICE) { r.used = false; throw new Error('Pas de place ou pas assez de koku pour le rōnin'); }
   c.koku -= RONIN_PRICE;
   const m = join(c, 'cavalier', pick(WEAPON_KEYS, rng(c.seed * 5 + r.node)), rng(c.seed * 11 + r.node), undefined, undefined, 2);

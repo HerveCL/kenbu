@@ -132,11 +132,65 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin);
   c.clan[0].wounds = ['jambe']; c.rest = { node: 0, kind: 'village' };
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin - C.PRICES.soinVillage);
-  c.koku = 20; C.buyKit(c); C.buyKit(c); expect(() => C.buyKit(c)).toThrow();
+  expect(() => C.buyKit(c)).toThrow(); // 2 kits offerts au départ = déjà le maximum
+  c.kits = 0; c.koku = 20; C.buyKit(c); C.buyKit(c); expect(() => C.buyKit(c)).toThrow();
   expect(() => C.dismiss(c, c.lord)).toThrow();
   C.dismiss(c, c.clan[3].cid); c.step = 5; c.koku = 30; c.clan[1].xp = 5;
   C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
   expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
+});
+
+test('ennemis sans expérience aux 2 premières batailles, vétérans ensuite ; 2 kits de soin au départ, portés par le seigneur d\'abord', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const c = C.newCampaign({ seed, clan: CLAN });
+    expect(c.kits).toBe(C.KITS_START);
+    c.nodes.forEach(n => {
+      if (!C.isFight(n.kind)) return;
+      const xp = C.enemyClan(c, n).reduce((a, e) => a + (e.xp || 0), 0);
+      if (n.step < 2) expect(xp).toBe(0);
+      if (n.kind === 'chateau') expect(xp).toBeGreaterThan(0);
+    });
+    const g = C.enter(c, C.choices(c)[0].id)!;
+    const lord = g.units.find(u => u.cid === c.lord)!;
+    expect(lord.kit).toBe(1);
+    expect(g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0)).toBe(2);
+    expect(g.units.filter(u => u.owner === 1).some(u => u.kit)).toBe(false);
+  }
+});
+
+test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la place d\'attaquer, une seule fois ; les kits non utilisés restent au clan', () => {
+  const mk = (id: number, owner: S.Player, extra: Partial<S.Unit> = {}) => ({ id, owner, type: 'cavalier', weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: true, attacking: false, moved: 0, ...extra } as S.Unit);
+  const A1 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, { kit: 1 }), mk(2, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
+  const f = A.fighter(A1, 1)!, ally = A.fighter(A1, 2)!;
+  A1.active = 1; ally.x = f.x + 1; ally.y = f.y; ally.hp = 2;
+  expect(A.healTargets(A1, f).map(o => o.id)).toEqual([2]);
+  expect(A.aiChoose(A1, 'normal')).toEqual([{ type: 'soin', id: 2 }]);
+  A.doHeal(A1, 2);
+  expect(ally.hp).toBe(5); expect(f.kit).toBe(0);
+  expect(A.healTargets(A1, f)).toEqual([]);
+  expect(A.result(A1).kits).toEqual({ 1: 0 });
+  // au plateau, le pion garde ce qu'il lui reste
+  const g = S.newGame({ seed: 1, shape: 'allonge' }); const u = S.addUnit(g, 0, 'roi', 'katana', -4, 0, { kit: 2 });
+  S.applyCombat(g, { q: 0, r: 0, terrain: 'plaine', att: [u], def: [] } as S.Combat, { attWin: true, deadIds: [], kills: {}, log: [], kits: { [u.id]: 1 } });
+  expect(u.kit).toBe(1);
+  // sans kit (partie normale), rien ne change
+  const A2 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
+  expect(A.healTargets(A2, A.fighter(A2, 1)!)).toEqual([]);
+  expect(A.result(A2).kits).toBeUndefined();
+});
+
+test('carte : brouillard (traversées, choix, château) et traces des batailles', () => {
+  const c = C.newCampaign({ seed: 7, clan: CLAN });
+  const v0 = C.visible(c).map(n => n.step).sort();
+  expect(v0).toEqual([0, 5]);
+  const g = C.enter(c, C.choices(c)[0].id)!; g.winner = 0;
+  C.accept(c, C.outcome(c, g, []));
+  expect(c.results[c.path[0]]).toBe('victoire');
+  const v1 = C.visible(c);
+  expect(v1.filter(n => n.step === 1).length).toBe(C.choices(c).length);
+  expect(v1.some(n => n.step === 2)).toBe(false);
+  c.scout = true;
+  expect(C.visible(c).some(n => n.step === 2)).toBe(true);
 });
 
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
