@@ -184,6 +184,23 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     return [...document.querySelectorAll('.campagne .hit, .campagne img.seal')].filter(e => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2 > band.top; }).length; });
   if (hid) note(vp.name, `carte : ${hid} province(s) cachée(s) sous le bandeau du bas`);
   await page.screenshot({ path: `shots/${vp.name}-carte.png` });
+  // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende, la rose des vents ou la chronique
+  if (!vp.tel) {
+    await page.evaluate(() => {
+      const d = window.kenbuDebug.campDebug, c = d.c, P = [...d.provinces.filter(p => p !== 'Ōmi'), 'Ōmi'], K = ['bataille', 'village', 'elite', 'sanctuaire'];
+      c.nodes = P.map((province, i) => ({ id: i, step: Math.min(7, i), kind: i === P.length - 1 ? 'chateau' : K[i % 4], province, relief: 'plaine', next: i < P.length - 1 ? [i + 1] : [], clan: 'Hayate' }));
+      c.path = P.slice(0, -1).map((_, i) => i); c.results = Object.fromEntries(c.path.map(i => [i, i % 4 ? 'halte' : 'victoire'])); c.step = 7; c.current = undefined;
+      c.log.push('Etchū : victoire, +18 koku', 'Tamba : victoire, +16 koku', 'Settsu : sanctuaire', 'Une rumeur te révèle l\'armée ennemie de la prochaine bataille et la route au-delà.');
+      d.goto('carte');
+    });
+    await page.waitForSelector('.cmapcv[data-painted]');
+    const cov = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), over = ['.cart', '.leg', '.rose', '.chron', '.cband'].map(s => [s, box(document.querySelector('.campagne ' + s))]);
+      const pts = [...document.querySelectorAll('.campagne .lb')].map(t => { const b = box(t); return [t.textContent, b.left, b.right, b.top, b.bottom]; });
+      return { n: pts.length, bad: pts.flatMap(([n, l, r, t, b]) => over.filter(([, o]) => r > o.left && l < o.right && b > o.top && t < o.bottom).map(([s]) => n + ' sous ' + s)) }; });
+    if (cov.n !== 20) note(vp.name, `carte : ${cov.n} provinces dessinées au lieu de 20`);
+    if (cov.bad.length) note(vp.name, 'carte : ' + cov.bad.join(', '));
+    await page.screenshot({ path: `shots/${vp.name}-carte-complete.png` });
+  }
   await ctx.close();
 }
 

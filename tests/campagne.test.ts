@@ -3,23 +3,23 @@ import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
-// Mode campagne (fiche « Kenbu – Mode campagne », choix d'Hervé le 21/12/2026). Mesures longues : SIM=1 N=100 npx vitest run tests/campagne.test.ts (résultats dans /tmp/sim.txt)
+// Mode campagne (fiche « Kenbu – Mode campagne », choix d'Hervé le 21/12/2026). Mesures longues : SIM=1 N=100 npx vitest run tests/campagne.test.ts (résultats dans /tmp/sim.txt) ; FROM=31 et AI=normal pour partager une mesure entre plusieurs lancements
 const out = (s: string) => { if (process.env.SIM) appendFileSync('/tmp/sim.txt', s + '\n'); };
 const CLAN: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'yumi' }, { type: 'soldat', weapon: 'nodachi' }];
 
-test('carte mixte : 6 étapes, départ et château fixes, chaque province a une entrée et une sortie, vraies provinces sans doublon', () => {
+test('carte mixte : 8 étapes, départ et château fixes, chaque province a une entrée et une sortie, vraies provinces sans doublon', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const m = C.makeMap(seed);
     const step = (s: number) => m.filter(n => n.step === s);
     expect(step(0).map(n => n.province)).toEqual([C.START_PROVINCE]);
-    expect(step(5).map(n => n.kind)).toEqual(['chateau']);
-    expect(step(5)[0].province).toBe(C.CASTLE_PROVINCE);
-    for (let s = 1; s < 5; s++) {
+    expect(step(7).map(n => n.kind)).toEqual(['chateau']);
+    expect(step(7)[0].province).toBe(C.CASTLE_PROVINCE);
+    for (let s = 1; s < 7; s++) {
       expect(step(s).length).toBeGreaterThanOrEqual(2); expect(step(s).length).toBeLessThanOrEqual(3);
       expect(step(s).some(n => C.isFight(n.kind))).toBe(true);
     }
     m.forEach(n => {
-      if (n.step < 5) { expect(n.next.length).toBeGreaterThan(0); n.next.forEach(id => expect(m.find(x => x.id === id)!.step).toBe(n.step + 1)); }
+      if (n.step < 7) { expect(n.next.length).toBeGreaterThan(0); n.next.forEach(id => expect(m.find(x => x.id === id)!.step).toBe(n.step + 1)); }
       if (n.step > 0) expect(m.some(p => p.next.includes(n.id))).toBe(true);
       expect(C.PROVINCES.some(p => p.name === n.province)).toBe(true);
       if (C.isFight(n.kind)) expect(C.CLANS).toContain(n.clan);
@@ -34,7 +34,7 @@ test('le clan de départ : 6 points au plus et un daimyō obligatoire (le seigne
   const c = C.newCampaign({ seed: 3, clan: CLAN });
   expect(c.clan.find(m => m.cid === c.lord)!.type).toBe('roi');
   expect(new Set(c.clan.map(m => m.name)).size).toBe(3);
-  expect([C.capFor(0), C.capFor(1), C.capFor(2), C.capFor(4), C.capFor(5)]).toEqual([6, 6, 7, 7, 8]);
+  expect([C.capFor(0), C.capFor(1), C.capFor(2), C.capFor(6), C.capFor(7)]).toEqual([6, 6, 7, 7, 8]);
 });
 
 test('blessures : bras −1 ATT, côtes −2 PV, œil −1 INI et −1 portée d\'arc, jambe −1 déplacement dans l\'arène', () => {
@@ -136,7 +136,7 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   expect(() => C.buyKit(c)).toThrow(); // 2 kits offerts au départ = déjà le maximum
   c.kits = 0; c.koku = 20; C.buyKit(c); C.buyKit(c); expect(() => C.buyKit(c)).toThrow();
   expect(() => C.dismiss(c, c.lord)).toThrow();
-  C.dismiss(c, c.clan[3].cid); c.step = 5; c.koku = 30; c.clan[1].xp = 5;
+  C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 5;
   C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
   expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
 });
@@ -183,7 +183,7 @@ test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la pl
 test('carte : brouillard (traversées, choix, château) et traces des batailles', () => {
   const c = C.newCampaign({ seed: 7, clan: CLAN });
   const v0 = C.visible(c).map(n => n.step).sort();
-  expect(v0).toEqual([0, 5]);
+  expect(v0).toEqual([0, 7]);
   const g = C.enter(c, C.choices(c)[0].id)!; g.winner = 0;
   C.accept(c, C.outcome(c, g, []));
   expect(c.results[c.path[0]]).toBe('victoire');
@@ -192,6 +192,24 @@ test('carte : brouillard (traversées, choix, château) et traces des batailles'
   expect(v1.some(n => n.step === 2)).toBe(false);
   c.scout = true;
   expect(C.visible(c).some(n => n.step === 2)).toBe(true);
+});
+
+test('une campagne commencée avec 6 étapes se finit en 6 : château au bout, 8 bannières pour l\'assaut', () => {
+  const c = C.newCampaign({ seed: 7, clan: CLAN });
+  // ancienne sauvegarde : le château juste après l'étape 5
+  const castle = c.nodes.find(n => n.kind === 'chateau')!;
+  c.nodes = c.nodes.filter(n => n.step < 5).concat([{ ...castle, step: 5 }]);
+  c.nodes.filter(n => n.step === 4).forEach(n => { n.next = [castle.id]; });
+  expect(C.stepsOf(c)).toBe(6);
+  c.path = [c.nodes.find(n => n.step === 4)!.id]; c.step = 5;
+  expect(C.nextCap(c)).toBe(8);
+  expect(C.choices(c).map(n => n.kind)).toEqual(['chateau']);
+  expect(C.enemyClan(c, C.choices(c)[0]).reduce((a, e) => a + S.TYPES[e.type].cost, 0)).toBe(8);
+  const g = C.enter(c, castle.id)!; g.winner = 0; C.accept(c, C.outcome(c, g, []));
+  expect(c.status).toBe('gagnee'); expect(C.choices(c)).toEqual([]);
+});
+test('le clan rival ne se rencontre qu\'au château', () => {
+  for (let seed = 1; seed <= 50; seed++) { const m = C.makeMap(seed), rival = m.find(n => n.kind === 'chateau')!.clan; expect(m.filter(n => n.clan === rival).length).toBe(1); }
 });
 
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
@@ -230,10 +248,10 @@ test('une campagne complète se joue jusqu\'au bout', () => {
   expect(battles).toBeGreaterThan(0);
 }, 300000);
 (process.env.SIM ? test : test.skip)('mesures : campagnes IA contre IA', () => {
-  const N = +(process.env.N || 40);
-  for (const ai of ['facile', 'normal'] as S.AiLevel[]) {
+  const N = +(process.env.N || 40), from = +(process.env.FROM || 1);
+  for (const ai of (process.env.AI ? [process.env.AI] : ['facile', 'normal']) as S.AiLevel[]) {
     let won = 0, b = 0, w = 0, dead = 0, koku = 0, lordLost = 0;
-    for (let i = 1; i <= N; i++) { const r = campaign(i, ai); if (r.c.status === 'gagnee') won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; if (/seigneur/.test(r.c.lostWhy || '')) lordLost++; }
-    out(`campagne contre ${ai} (N=${N}) : gagnées ${Math.round(100 * won / N)} %, batailles ${(b / N).toFixed(1)} dont gagnées ${Math.round(100 * w / Math.max(1, b))} %, morts ${(dead / N).toFixed(1)}, seigneur tué ${Math.round(100 * lordLost / N)} %, koku restant ${(koku / N).toFixed(0)}`);
+    for (let i = from; i < from + N; i++) { const r = campaign(i, ai); if (r.c.status === 'gagnee') won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; if (/seigneur/.test(r.c.lostWhy || '')) lordLost++; }
+    out(`campagne contre ${ai} (N=${N} dès ${from}) : gagnées ${Math.round(100 * won / N)} %, batailles ${(b / N).toFixed(1)} dont gagnées ${Math.round(100 * w / Math.max(1, b))} %, morts ${(dead / N).toFixed(1)}, seigneur tué ${Math.round(100 * lordLost / N)} %, koku restant ${(koku / N).toFixed(0)}`);
   }
 }, 3600000);

@@ -27,7 +27,7 @@ import imgDefaite from '../assets/campagne/sceau-defaite.webp';
 import imgKit from '../assets/campagne/kit.webp';
 
 // ---------- textes (rassemblés pour les traductions à venir) ----------
-const KANJI: Record<string, string> = { Harima: '播磨', Settsu: '摂津', Kii: '紀伊', Ise: '伊勢', 'Ōmi': '近江', Echizen: '越前', 'Etchū': '越中', 'Kōzuke': '上野', Mikawa: '三河', Hida: '飛騨', Shinano: '信濃', Kai: '甲斐', Suruga: '駿河', Sagami: '相模', Musashi: '武蔵', Echigo: '越後' };
+const KANJI: Record<string, string> = { Harima: '播磨', Settsu: '摂津', Kii: '紀伊', Ise: '伊勢', 'Ōmi': '近江', Echizen: '越前', 'Etchū': '越中', 'Kōzuke': '上野', Mikawa: '三河', Hida: '飛騨', Shinano: '信濃', Kai: '甲斐', Suruga: '駿河', Sagami: '相模', Musashi: '武蔵', Echigo: '越後', Shimotsuke: '下野', Tamba: '丹波', Kazusa: '上総', Izu: '伊豆' };
 const KIND: Record<C.NodeKind, string> = { bataille: 'Bataille', elite: 'Camp retranché', village: 'Village', sanctuaire: 'Sanctuaire', chateau: 'Château' };
 const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '砦', village: '村', sanctuaire: '社', chateau: '城' };
 const RELIEF: Record<C.Relief, string> = { plaine: 'Plaine', montagne: 'Montagne : collines', foret: 'Forêt : bambouseraies', delta: 'Delta : marais' };
@@ -47,7 +47,7 @@ function route(a: string, b: string): [number, number][] {
 /** Dimensions de la carte de référence (positions en pixels de l'image d'origine, 1344 × 756). */
 const MW = 1344, MH = 756;
 /** Hauteur du bandeau du bas sur PC, gardée libre sous la carte. */
-const BAND_PC = 150;
+const BAND_PC = 176;
 
 // ---------- sauvegarde ----------
 export const CAMP_KEY = 'kenbu.campagne.v1';
@@ -254,20 +254,23 @@ function drawMap() {
     else if (st === 'choix') { if (known(n)) imgs += pic(VIG[n.kind], x - vw / 2, y - vw * 0.6, vw); else svg += unknownMark(x, y - vw * 0.22, vw); svg += label(n, 40 * sc); hits.push(`<button class="hit" data-node="${id}" aria-label="${esc(n.province)}${known(n) ? ', ' + KIND[n.kind] : ''}" style="left:${x - vw * 0.6}px;top:${y - vw * 0.7}px;width:${vw * 1.2}px;height:${vw * 1.05}px"></button>`); }
     else { imgs += pic(VIG[n.kind], x - vw * 0.55, y - vw * 0.75, vw * 1.1); svg += label(n, 40 * sc); }
   });
-  const dots = Array.from({ length: C.STEPS }, (_, i) => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('');
+  const steps = C.stepsOf(cc), dots = Array.from({ length: steps }, (_, i) => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('');
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
-  const kmW = 80 / 0.55 * v.k; // 0,55 km par pixel de la carte d'origine (Ōmi–Suruga ≈ 240 km)
+  // écran PC peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
+  const ui = tel ? 1 : Math.min(1, Math.max(0.7, innerHeight / 1000));
+  el.style.setProperty('--ui', String(ui));
+  const kmW = 80 / 0.55 * v.k / ui; // 0,55 km par pixel de la carte d'origine (Ōmi–Suruga ≈ 240 km)
   const legend = `<div class="leg" id="cleg"><h5>Légende</h5><div class="lgrid"><div>
     <div class="li"><span class="ic">${ex(imgVictoire)}</span>Victoire</div><div class="li"><span class="ic">${ex(imgDefaite)}</span>Défaite</div>
     <div class="li"><span class="ic">${line('l-marche')}</span>Marche du clan</div><div class="li"><span class="ic">${line('l-choix')}</span>Prochaines routes</div><div class="li"><span class="ic">${line('l-vu')}</span>Route aperçue</div></div>
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
-  const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">${TITLE_KJ} · étape ${Math.min(cc.step + 1, C.STEPS)} sur ${C.STEPS}</div><div class="dots">${dots}</div></div></div>`;
-  const chron = tel ? '' : `<div class="chron"><h4>Chronique</h4>${cc.log.slice(-4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
-  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, C.STEPS)} sur ${C.STEPS}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
+  const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">${TITLE_KJ} · étape ${Math.min(cc.step + 1, steps)} sur ${steps}</div><div class="dots">${dots}</div></div></div>`;
+  const chron = tel ? '' : `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
+  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, steps)} sur ${steps}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
     <svg class="cov" width="${W}" height="${H}"><defs><filter id="cbrush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="${4 * sc + 1}"/></filter>
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
@@ -291,7 +294,7 @@ function enemyLine(n: MapNode) {
   // troupes regroupées par type (« 2 Kiba-musha, 3 Ashigaru ») pour tenir sur une ligne
   const types = (['roi', 'cavalier', 'soldat'] as const).map(t => [t, army.filter(e => e.type === t).length] as const).filter(([, k]) => k > 0);
   const detail = cc.scout ? ' : ' + types.map(([t, k]) => `${k} ${S.TYPES[t].name}`).join(', ') : '';
-  return `Clan ${esc(n.clan)}, ${bannieres(C.enemyPoints(n))}${esc(detail)}`;
+  return `Clan ${esc(n.clan)}, ${bannieres(C.enemyPoints(n, C.stepsOf(cc)))}${esc(detail)}`;
 }
 function reward(n: MapNode) {
   if (n.kind === 'village') return 'Soins à moitié prix';
@@ -349,7 +352,7 @@ function drawBilan() {
   const end = o.lordDead ? `<p class="grave">Ton seigneur est tombé : la campagne s'achève.</p>` : !o.members.length ? `<p class="grave">Ton clan est anéanti : la campagne s'achève.</p>` : '';
   const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">Accepter la défaite</button>`
     : `<button class="btn main" data-act="accept">${o.lordDead || !o.members.length || n.kind === 'chateau' ? 'Voir la fin de la campagne' : 'Aller au camp'}</button>`;
-  sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? `Le clan ${esc(n.clan)} est vaincu.` : `Le clan ${esc(n.clan)} tient la province.`} Étape ${n.step + 1} sur ${C.STEPS}.${o.canRetry ? ' Mode Normal : tu peux recommencer cette bataille une fois, ton clan comme avant.' : ''}</p></div></div>
+  sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? `Le clan ${esc(n.clan)} est vaincu.` : `Le clan ${esc(n.clan)} tient la province.`} Étape ${n.step + 1} sur ${C.stepsOf(cc)}.${o.canRetry ? ' Mode Normal : tu peux recommencer cette bataille une fois, ton clan comme avant.' : ''}</p></div></div>
     <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
@@ -409,7 +412,7 @@ function drawArrival() {
     <div class="kind"><span class="kj">${KIND_KJ[n.kind]}</span>${KIND[n.kind]}</div>
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
     <p>${ARRIVE[n.kind](n)}</p>
-    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n))} : ${foes}</div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu</div></div>` : ''}
+    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu</div></div>` : ''}
   </div></div>
   <div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${fight ? 'Au combat' : n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire'}</button></div>`);
 }
@@ -497,4 +500,4 @@ function confirmDismiss(b: HTMLButtonElement, name: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, goto(s: Screen) { screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, goto(s: Screen) { screen = s; show(); } };
