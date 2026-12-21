@@ -64,7 +64,7 @@ async function noOverflow(page, name, what) {
 
   // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
   const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
-  if (!/inconnue/.test(band) || /Élite|Sanctuaire :|Village :/.test(band.replace('Bataille, élite, village ou sanctuaire', ''))) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
+  if (!/inconnu/.test(band) || /Élite|Sanctuaire :|Village :/.test(band.replace('Bataille, élite, village ou sanctuaire', ''))) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
   // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
   await page.click('.campagne .go');
   await page.waitForSelector('[data-act=arrive]');
