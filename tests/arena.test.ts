@@ -48,7 +48,7 @@ test('ordre par initiative, défenseur d\'abord à égalité', () => {
 });
 
 test('déplacement orthogonal seulement, limité au Mouvement', () => {
-  const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(2, 1, 'soldat', 'katana')]), { seed: 1 });
+  const a = A.create(combat([U(1, 0, 'soldat', 'kanabo')], [U(2, 1, 'soldat', 'kanabo')]), { seed: 1 });
   a.obs.clear();
   const f = A.fighter(a, a.active);
   const r = A.reach(a, f);
@@ -58,11 +58,23 @@ test('déplacement orthogonal seulement, limité au Mouvement', () => {
   assert.ok([...r.values()].some(c => Math.abs(c.x - f.x) + Math.abs(c.y - f.y) === 2));
 });
 
-test('mouvement : roi et soldat 2, cavalier 3, sabre court +1, nodachi −1, rizière −1 (cavalier −2), minimum 1', () => {
-  const a = A.create(combat([U(1, 0, 'cavalier', 'katana'), U(2, 0, 'soldat', 'wakizashi'), U(3, 0, 'roi', 'nodachi')], [U(9, 1, 'soldat', 'katana')]), { seed: 1 });
+test('mouvement : roi et soldat 2, cavalier 3, sabre court +1, katana +1, nodachi −1, rizière −1 (cavalier −2), minimum 1', () => {
+  const a = A.create(combat([U(1, 0, 'cavalier', 'kanabo'), U(2, 0, 'soldat', 'wakizashi'), U(3, 0, 'roi', 'nodachi')], [U(9, 1, 'soldat', 'katana')]), { seed: 1 });
   assert.deepStrictEqual([1, 2, 3].map(id => A.fighter(a, id).move), [3, 3, 1]);
-  const b = A.create(combat([U(1, 0, 'cavalier', 'katana'), U(2, 0, 'soldat', 'katana')], [U(9, 1, 'soldat', 'katana')], 'riziere'), { seed: 1 });
+  const b = A.create(combat([U(1, 0, 'cavalier', 'kanabo'), U(2, 0, 'soldat', 'yumi')], [U(9, 1, 'soldat', 'katana')], 'riziere'), { seed: 1 });
   assert.deepStrictEqual([1, 2].map(id => A.fighter(b, id).move), [1, 1]);
+  // katana +1 déplacement (Hervé, 21/12/2026), y compris au marais
+  const c = A.create(combat([U(1, 0, 'cavalier', 'katana'), U(2, 0, 'soldat', 'katana')], [U(9, 1, 'roi', 'katana')]), { seed: 1 });
+  assert.deepStrictEqual([1, 2, 9].map(id => A.fighter(c, id).move), [4, 3, 3]);
+  const d = A.create(combat([U(1, 0, 'cavalier', 'katana'), U(2, 0, 'soldat', 'katana')], [U(9, 1, 'soldat', 'kanabo')], 'riziere'), { seed: 1 });
+  assert.deepStrictEqual([1, 2].map(id => A.fighter(d, id).move), [2, 2]);
+});
+
+test('sabre court : parade +1 Défense (Hervé, 21/12/2026), aussi dans l\'arène et contre les coups reçus', () => {
+  for (const t of ['roi', 'cavalier', 'soldat']) assert.strictEqual(S.stats({ type: t, weapon: 'wakizashi' }).def, S.TYPES[t].def + 1);
+  assert.strictEqual(S.stats({ type: 'soldat', weapon: 'katana' }).def, S.TYPES.soldat.def);
+  const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(9, 1, 'soldat', 'wakizashi')]), { seed: 1 });
+  assert.strictEqual(A.fighter(a, 9).s.def, 2);
 });
 
 test('attaque au contact dans les 8 directions (diagonale comprise)', () => {
