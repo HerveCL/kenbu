@@ -850,11 +850,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 { // arène : pas de sol noir pendant que l'image du sol arrive (Hervé, 21/12/2026) ; on retarde les images des sols peints
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
-  await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { await new Promise(t => setTimeout(t, 20000)); await r.continue().catch(() => {}); });
-  await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  const asked = new Set(); // images des sols retenues jusqu'à la fin : on regarde le sol tant qu'elles ne sont pas arrivées
+  await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
+  await page.goto(BASE + '?notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(2500); // sols chargés d'avance pendant la partie sur le plateau
+  if (asked.size < 8) note('sol de l\'arène', 'sols peints pas chargés d\'avance pendant la partie sur le plateau ' + JSON.stringify([...asked]));
   await page.evaluate(() => window.kenbuDebug.arenaTest('colline')); await page.waitForTimeout(300);
   const sol = await page.evaluate(() => { const a = window.kenbuArena3d, g = a.extra && a.extra.getObjectByName('natureGround'), im = g && g.material.map && g.material.map.image;
     if (!im || !im.getContext) return { ok: false, why: 'image du sol déjà là ou absente : retard du test inopérant ' + (im ? im.constructor.name : 'aucune') };
