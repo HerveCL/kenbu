@@ -83,11 +83,10 @@ python3 -I tools/objets/bake-anim.py "<cheval animé (2).glb>" src/assets/figuri
   idle=horse_Idle walk=horse_Walk turnL=horse_Turn_Left turnR=horse_Turn_Right death=wolf_dead
 ```
 
+Mitsuboshi (21/12/2026, fichiers `…Eboshi_Kabuto_Warrior…` et `…Dapple_Grey_Horse…`) : mêmes gestes vers `cavalier-mitsuboshi` et `cheval-mitsuboshi`
+(versions fines `--ratio 0.025` pour le cavalier, `0.036` pour le cheval : à 0.03 il restait moins de 4 fois plus fin que l'animé).
 (Fichiers refaits par Hervé le 21/12/2026 : nouvelle attente et nouvel impact du cavalier, nouvelle attente et chute du cheval.
 Le cavalier n'a pas de chute à lui : le cheval tombe et l'emporte.)
-
-```
-```
 
 Versions fines : mêmes commandes vers `…-hd` avec `hd=` et `haut=` (simplification `--ratio 0.025` pour le cavalier, 51 000 facettes,
 `0.03` pour le cheval, 45 000). Le jeu assoit le cavalier sur la selle (`SADDLE` dans `src/ui/anim3d.ts` : point d'assise mesuré
