@@ -55,7 +55,7 @@ export function bindZoomPan(c: HTMLElement, v: ZoomPanView) {
   c.addEventListener('pointermove', e => {
     if (turn && e.pointerId === turn.id) {
       if (!(e.buttons & 6)) { turn = null; return; }
-      v.orbit?.((e.clientX - turn.x) * 0.006, (e.clientY - turn.y) * 0.004); turn.x = e.clientX; turn.y = e.clientY; return;
+      v.orbit?.((turn.x - e.clientX) * 0.006, (e.clientY - turn.y) * 0.004); turn.x = e.clientX; turn.y = e.clientY; return;
     }
     const p = pts.get(e.pointerId); if (!p) return;
     if (e.pointerType === 'mouse' && !(e.buttons & 1)) { pts.delete(e.pointerId); return; }

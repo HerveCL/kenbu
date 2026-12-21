@@ -59,7 +59,7 @@ describe('tourner et incliner la caméra', () => {
   it('clic droit + glisser tourne la caméra, sans déplacer la vue ni compter comme un clic', () => {
     const { log, st, send } = setup();
     send('pointerdown', 1, 100, 100, 'mouse', 2, 2); send('pointermove', 1, 160, 100, 'mouse', 2); send('pointerup', 1, 160, 100, 'mouse', 0, 2);
-    expect(log.yaw).toBeGreaterThan(0.3); expect(log.pans).toBe(0); expect(st.dragged).toBe(false);
+    expect(log.yaw).toBeLessThan(-0.3); expect(log.pans).toBe(0); // sens inversé à la demande d'Hervé (21/12/2026) expect(st.dragged).toBe(false);
   });
   it('Ctrl + molette incline la caméra au lieu de zoomer', () => {
     const { log, wheel } = setup();
