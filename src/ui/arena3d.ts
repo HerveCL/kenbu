@@ -11,6 +11,7 @@ import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
+import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
@@ -119,6 +120,15 @@ export class Arena3D {
   private nen(): THREE.Texture {
     return this.got('nenuphars', () => { const t = new THREE.TextureLoader().load(solUrl('nenuphars'), () => this.request()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
   }
+  /** Carte des vagues de l'eau vivante (three.js, MIT ; essai du 21/12/2026). */
+  private vagues(): THREE.Texture {
+    return this.got('vagues', () => { const t = new THREE.TextureLoader().load(solUrl('vagues'), () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; });
+  }
+  /** Pour les tests : style de l'eau du marais affichée (avant, A, B), ou null sans eau. */
+  /** Pour les captures : temps de l'eau imposé (secondes), dessin immédiat ; null rend la main à l'horloge du jeu. */
+  eauTemps(t: number | null) { this.eauFixe = t; if (t !== null) { EAU_TEMPS.value = t; this.renderNow(); } }
+  private eauFixe: number | null = null;
+  eau3d() { const w = this.extra?.getObjectByName('eau'); return w ? (w.userData.eau as string | undefined) || 'avant' : null; }
   /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
   solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
   /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
@@ -213,7 +223,8 @@ export class Arena3D {
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
       const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined,
-        nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
+        nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
+        eau: v.terrain === 'riziere' && so && eauStyle() !== 'avant' ? { style: eauStyle() as 'A' | 'B', vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
       if (this.backdrop) this.camera.remove(this.backdrop.group);
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;
@@ -675,12 +686,12 @@ export class Arena3D {
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
-    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes au vent (arène de plaine)
+    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
-    else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes'))) this.raf = requestAnimationFrame(() => this.frame());
+    else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
 
