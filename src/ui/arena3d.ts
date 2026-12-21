@@ -10,8 +10,9 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan } from './zoomPan';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, type SolCouche } from './nature3d';
+import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
+import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
@@ -61,9 +62,9 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean } }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx; on?: boolean }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -105,15 +106,30 @@ export class Arena3D {
   /** Sols photographiés de l'arène (Poly Haven, CC0), chargés une fois chacun ; image suivante dès qu'ils arrivent. */
   private sol(nom: string, repeat = 13): SolCouche {
     return this.got('sol' + nom, () => {
-      const L = new THREE.TextureLoader(), rep = (tx: THREE.Texture, color: boolean) => { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(repeat, repeat); tx.anisotropy = 8; if (color) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
-      const done = () => { this.solsLoaded++; this.request(); };
-      return { map: rep(L.load(solUrl(nom), done), true), normal: rep(L.load(solUrl(nom + '-relief'), done), false) };
+      const rep = (tx: THREE.Texture, color: boolean) => { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(repeat, repeat); tx.anisotropy = 8; if (color) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
+      // en attendant l'image, une texture d'une seule couleur (la moyenne du sol, relief plat) : sinon le sol restait noir
+      // une ou deux secondes au chargement de l'arène (Hervé, 21/12/2026)
+      const tex = (url: string, fill: string) => {
+        const tx = canvasTex(1, 1, c => { c.fillStyle = fill; c.fillRect(0, 0, 1, 1); }); tx.colorSpace = THREE.NoColorSpace;
+        new THREE.ImageLoader().load(url, img => { (tx as THREE.Texture).image = img; tx.needsUpdate = true; this.solsLoaded++; this.request(); });
+        return tx;
+      };
+      return { map: rep(tex(solUrl(nom), SOL_MOYENNE[nom] || '#7a7060'), true), normal: rep(tex(solUrl(nom + '-relief'), '#8080ff'), false) };
     });
   }
   /** Nénuphars peints d'Hervé (20/12/2026), à plat sur l'eau du marais. */
   private nen(): THREE.Texture {
     return this.got('nenuphars', () => { const t = new THREE.TextureLoader().load(solUrl('nenuphars'), () => this.request()); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; });
   }
+  /** Carte des vagues de l'eau vivante (three.js, MIT ; essai du 21/12/2026). */
+  private vagues(): THREE.Texture {
+    return this.got('vagues', () => { const t = new THREE.TextureLoader().load(solUrl('vagues'), () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; });
+  }
+  /** Pour les tests : style de l'eau du marais affichée (avant, A, B), ou null sans eau. */
+  /** Pour les captures : temps de l'eau imposé (secondes), dessin immédiat ; null rend la main à l'horloge du jeu. */
+  eauTemps(t: number | null) { this.eauFixe = t; if (t !== null) { EAU_TEMPS.value = t; this.renderNow(); } }
+  private eauFixe: number | null = null;
+  eau3d() { const w = this.extra?.getObjectByName('eau'); return w ? (w.userData.eau as string | undefined) || 'avant' : null; }
   /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
   solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
   /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
@@ -138,7 +154,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
@@ -172,6 +188,8 @@ export class Arena3D {
     });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
+    // sols peints de l'arène chargés d'avance, pendant la partie sur le plateau : prêts au premier combat (Hervé, 21/12/2026 : sol noir au chargement)
+    setTimeout(() => pcLook() === 'N' && solJeu() === 'peint' && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
   }
 
   setVisible(v: boolean) { const was = this.visible; this.visible = v; if (v && !was) { this.resize(); this.request(); } }
@@ -207,7 +225,8 @@ export class Arena3D {
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
       const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined,
-        nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
+        nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
+        eau: v.terrain === 'riziere' && so && eauStyle() !== 'avant' ? { style: eauStyle() as 'A' | 'B', vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
       if (this.backdrop) this.camera.remove(this.backdrop.group);
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;
@@ -383,6 +402,35 @@ export class Arena3D {
       return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
     });
   }
+  /** Barre de PV (PV montrés : ceux d'avant le coup tant que le coup n'a pas porté, Hervé 21/12/2026). */
+  private hpMesh(f: ArenaFig, hp: number) {
+    // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
+    const loss = f.target && hp === f.hp ? f.target.dmg : 0;
+    // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
+    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
+      c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
+      const w = 196 / f.max;
+      for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? HP_COL[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
+    }, f.active || f.focus));
+    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus;
+    return hb;
+  }
+  /** Remplace la barre de PV d'un pion (PV montrés). */
+  private setBar(obj: THREE.Object3D, f: ArenaFig, hp: number) {
+    const old = obj.getObjectByName('hp'); if (old && (old.userData.hp === hp)) return;
+    const hb = this.hpMesh(f, hp); hb.userData.hp = hp; hb.userData.id = f.id; // le toucher et les tests reconnaissent le pion par son numéro
+    const par = old?.parent || obj, i = old ? par.children.indexOf(old) : -1; // même place parmi les enfants : à égalité de distance, la barre reste devant le cadre doré
+    if (old && i >= 0) { par.children[i] = hb; hb.parent = par; old.parent = null; } else obj.add(hb);
+  }
+  /** PV à montrer ailleurs (frise, fiche) : ceux d'avant le coup tant qu'il n'a pas porté (Hervé, 21/12/2026). */
+  shownHp(key: string, id: number, hp: number) {
+    if (key !== this.key || this.opts.fast()) return hp;
+    const now = performance.now(), e = this.figs.get(id);
+    if (e) return e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : hp < e.hp && this.prevActive ? e.hp : hp; // coup pas encore vu par l'arène : il sera montré à l'impact
+    const d = this.dying.find(x => x.id === id); return d && d.fx.t0 > now && d.hp !== undefined ? d.hp : hp;
+  }
+  /** Pour les tests : barres de PV montrées (id → PV). */
+  barsHp() { const m: Record<number, number> = {}; this.figs.forEach((e, id) => { const hb = e.obj.getObjectByName('hp'); m[id] = hb?.userData.hp ?? e.hp; }); return m; }
   private figObj(f: ArenaFig) {
     const fig = this.figFor(f);
     const H = fig ? FIG_H * ARENA_FIG : PAWN_H[f.type];
@@ -418,15 +466,7 @@ export class Arena3D {
     // pastille d'arme (même picto que partout ailleurs)
     const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
     ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
-    // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
-    const loss = f.target ? f.target.dmg : 0;
-    // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${f.hp}/${f.max}-${loss}`, 200, 28, c => {
-      c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
-      const w = 196 / f.max;
-      for (let i = 0; i < f.max; i++) { c.fillStyle = i < f.hp - loss ? HP_COL[f.owner] : i < f.hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
-    }, f.active || f.focus));
-    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus; g.add(hb);
+    { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
       const gold = this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e }));
@@ -494,7 +534,11 @@ export class Arena3D {
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), cell: { x: f.x, y: f.y }, hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) this.fxGap.push(e.fx.t0 - now); this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
-      e.hp = f.hp;
+      // les PV ne baissent qu'à l'impact, pas avant le geste de l'attaquant (Hervé, 21/12/2026)
+      if (!fast && f.hp < e.hp && !fresh && e.fx && e.fx.t0 > now) e.hpAt = { t0: e.fx.t0, old: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp };
+      if (fast || fresh) e.hpAt = undefined;
+      e.hp = f.hp; e.f = f;
+      if (e.hpAt) this.setBar(e.obj, f, e.hpAt.old);
       // un pion repoussé (kanabō) ne recule qu'au moment du coup, pas avant le geste de l'attaquant (Hervé, 20/12/2026)
       const moved = e.cell.x !== f.x || e.cell.y !== f.y;
       if (!fast && moved && struck.includes(f.id)) { e.tween = { from: e.obj.position.clone(), t0: now + hitDelay }; this.pushSeen.push({ id: f.id, delay: hitDelay }); }
@@ -512,11 +556,15 @@ export class Arena3D {
       if (seen.has(id)) return;
       const e = this.figs.get(id)!; this.figs.delete(id);
       if (!fast && !fresh) { // tombé au combat : il finit sa chute, puis disparaît
-        e.obj.traverse(o => { if (o.name === 'hp' || o.name === 'wpn' || o.name === 'dmg') o.visible = false; });
-        const t0 = now + (struck.includes(id) ? hitDelay : 0); this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 } }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(t0 - now); this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        const t0 = now + (struck.includes(id) ? hitDelay : 0);
+        e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
+        if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) this.fxGap.push(t0 - now); this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
+    // frise et fiche montrent les PV d'avant le coup en attendant l'arène : sans coup en attente, elles se remettent à jour tout de suite
+    if (!fast && (hurt.length || gone.length) && !fresh && ![...this.figs.values()].some(e => e.hpAt) && !this.dying.some(d => d.fx.t0 > now)) this.opts.onImpact?.();
     const act = v.figs.find(f => f.active); this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
     // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
     v.figs.forEach(f => {
@@ -601,6 +649,7 @@ export class Arena3D {
     const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
     this.figs.forEach((e, id) => {
+      if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
       let heading: number | null = null;
       if (e.walk) {
@@ -632,18 +681,19 @@ export class Arena3D {
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });
     this.dying = this.dying.filter(d => {
+      if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
       const ctl = ctlOf(d.obj);
       if (ctl) { // figurine animée : elle joue sa chute, reste un instant à terre, puis disparaît
         if (!d.on) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
-    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes au vent (arène de plaine)
+    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
-    else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes'))) this.raf = requestAnimationFrame(() => this.frame());
+    else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());
   }
   renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
 

@@ -88,6 +88,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 2, null, { timeout: 30000 }).catch(() => null)
         .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, d: window.kenbuArena3d.dalles3d(), f: window.kenbuArena3d.fond3d() })));
       if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, ni dalles ni fond peint) ' + JSON.stringify(ad));
+      // eau du marais A (Hervé, 21/12/2026) : vagues lentes, sans reflet miroir (plus léger, plus lisible)
+      const eau = await page.evaluate(() => ({ t: window.kenbuArena3d.solInfo?.terrain, e: window.kenbuArena3d.eau3d() }));
+      if (eau.t === 'riziere' && eau.e !== 'A') note(vp.name, when + ' : PC, eau du marais pas en version A (vagues lentes) ' + JSON.stringify(eau));
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
@@ -193,24 +196,31 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
-  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
+  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
   // chevrons de rang (choix d'Hervé) : 3 daimyō, 2 kiba-musha, 1 ashigaru, sur les boutons d'ajout
   const ranks = await page.evaluate(() => ['roi', 'cavalier', 'soldat'].map(t => document.querySelectorAll(`[data-add="${t}"] svg.rank path`).length).join());
   // coût en points sous le nom (demande d'Hervé) : « 3 points / 2 points / 1 point », chaque ligne sans retour à la ligne
   const cost = await page.evaluate(() => [...document.querySelectorAll('[data-add]')].map(b => { const n = b.querySelector('.an'), p = b.querySelector('.ap'); return (p ? p.textContent : '?') + (n && n.getBoundingClientRect().height > 26 ? ' (nom coupé)' : ''); }).join(','));
-  const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('h2'); return !!p && Math.abs(p.getBoundingClientRect().top - h.getBoundingClientRect().top) < 20; });
-  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » passé sous le titre « Compose ton clan »');
+  const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('.csec'), m = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return !!p && !!h && Math.abs(m(p) - m(h)) < 14; });
+  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » pas sur la ligne « 2. Ton clan »');
+  // fenêtre « Nouvelle partie », maquette B (Hervé, 21/12/2026) : titre, puis 1. ton adversaire (3 tuiles + phrase), puis 2. ton clan
+  const ng = await page.evaluate(() => { const c = document.querySelector('#panel .card.clan'), t = c?.querySelector('h2'), lv = c?.querySelector('.lvl'), cl = [...(c?.querySelectorAll('.csec') || [])], x = c?.querySelector('#lvx');
+    return { title: t?.textContent, order: !!lv && cl.length === 2 && cl[0].getBoundingClientRect().bottom <= lv.getBoundingClientRect().top + 1 && lv.getBoundingClientRect().bottom < cl[1].getBoundingClientRect().top, row: !!lv && new Set([...lv.children].map(b => Math.round(b.getBoundingClientRect().top))).size === 1, desc: x?.textContent || '' }; });
+  if (ng.title !== 'Nouvelle partie' || !ng.order || !ng.row || !/équilibrée/.test(ng.desc)) note(vp.name, 'fenêtre « Nouvelle partie » (maquette B) mal construite : ' + JSON.stringify(ng));
   if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
-  // niveau de l'adversaire (Hervé 15/12/2026) : réglage à 3 choix dans les Options, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
-  const lv = await page.evaluate(() => { const s = document.getElementById('ailevel'); return s ? [...s.options].map(o => o.value).join() + '/' + s.value : null; });
-  if (lv !== 'facile,normal,difficile/normal') note(vp.name, 'réglage « Adversaire » absent ou mauvais défaut : ' + lv);
+  // niveau de l'adversaire (Hervé 15/12/2026) : 3 choix, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
+  // bien en vue sur l'écran de démarrage, pas replié dans les Options (Hervé, 21/12/2026)
+  const lv = await page.evaluate(() => { const bs = [...document.querySelectorAll('#panel .lvl .lvb')], r = document.querySelector('#panel .lvl')?.getBoundingClientRect(), c = document.querySelector('#panel .card.clan').getBoundingClientRect();
+    return { v: bs.map(b => b.dataset.lvl).join() + '/' + (bs.find(b => b.classList.contains('on'))?.dataset.lvl), vis: !!r && r.height > 0 && r.right <= c.right + 1 && r.left >= c.left - 1, clip: bs.some(b => b.scrollWidth > b.clientWidth + 1), opts: !!document.querySelector('#opts #ailevel') }; });
+  if (lv.v !== 'facile,normal,difficile/normal' || !lv.vis || lv.clip) note(vp.name, 'choix « Adversaire » absent de l\'écran de démarrage, coupé ou mauvais défaut : ' + JSON.stringify(lv));
+  if (lv.opts) note(vp.name, 'choix « Adversaire » en double dans les Options');
   if (vp.name === 'phoneB') {
-    await page.click('#opts summary'); await page.selectOption('#ailevel', 'difficile');
-    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel);
-    if (kept !== 'difficile') note(vp.name, 'niveau « Difficile » non enregistré : ' + kept);
-    await page.click('#opts summary');
+    await page.click('#panel .lvb[data-lvl="difficile"]');
+    const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel, document.querySelector('#panel .lvb.on')?.dataset.lvl]);
+    if (kept.join() !== 'difficile,difficile') note(vp.name, 'niveau « Difficile » non enregistré ou pas affiché : ' + kept);
+    if (!/fin des combats/.test(await page.textContent('#lvx'))) note(vp.name, 'phrase du niveau pas mise à jour après le choix « Difficile »');
   }
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
@@ -555,7 +565,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             if (wk && (!wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id)))) note(vp.name, 'arène : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
           if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
+          const hp0 = anim ? await page.evaluate(id => window.kenbuDebug.arena.A.fighters.find(f => f.id === id).hp, a.id) : 0;
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
+          if (anim) { // les PV ne baissent qu'à l'impact : barre sous le pion et frise (Hervé, 21/12/2026)
+            const early = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
+              const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
+            if (early.hp < hp0 && ((early.bar !== undefined && early.bar !== hp0) || (early.on >= 0 && early.on !== hp0))) note(vp.name, 'arène : PV retirés avant l\'impact ' + JSON.stringify({ hp0, ...early }));
+            shot.hpEarly = early; }
           if (anim) { await page.waitForTimeout(260); await once('anim', `shots/${vp.name}-9b-arena-elan.png`, false);
             const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
             if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
@@ -567,7 +583,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), need: window.kenbuArena3d.fxNeed.slice() }));
             const n0 = gap.need[0], late = n0 && (n0.delay - n0.turn) / n0.dur;
             if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some(d => d < n0.delay - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
-            await page.waitForTimeout(1100); await page.evaluate(() => { window.kenbuFast = true; }); } }
+            await page.waitForTimeout(1100);
+            const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
+              const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
+            if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
+            await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
       }
       continue;
@@ -822,6 +842,38 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     await pinch(sel, 60, 200); await pinch(sel, 200, 40);
     if (await page.evaluate(a => window[a].zoomed(), api)) note('pincement', what + ' : resserrer deux doigts ne revient pas à la vue d\'ensemble');
   }
+  await ctx.close();
+}
+{ // « Nouvelle partie » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
+  await page.goto(Q + 'seed=5');
+  await page.evaluate(() => { localStorage.setItem('kenbu.tuto.v1', '1'); const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
+    S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
+    localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() })); });
+  await page.reload();
+  if (!(await page.isVisible('#aResume'))) note('accueil', 'pas de « Reprendre la partie » avec une sauvegarde');
+  await page.click('#aNew'); await page.waitForTimeout(200);
+  if (await page.isVisible('#resume') || await page.isVisible('#dropSave')) note('accueil', '« Nouvelle partie » redemande de reprendre ou d\'abandonner la partie');
+  if (!(await page.isVisible('#randClan'))) note('accueil', '« Nouvelle partie » ne mène pas à la composition du clan');
+  await page.screenshot({ path: 'shots/accueil-nouvelle-partie.png' });
+  await ctx.close();
+}
+{ // arène : pas de sol noir pendant que l'image du sol arrive (Hervé, 21/12/2026) ; on retarde les images des sols peints
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
+  const asked = new Set(); // images des sols retenues jusqu'à la fin : on regarde le sol tant qu'elles ne sont pas arrivées
+  await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
+  await page.goto(Q + 'notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(2500); // sols chargés d'avance pendant la partie sur le plateau
+  if (asked.size < 8) note('sol de l\'arène', 'sols peints pas chargés d\'avance pendant la partie sur le plateau ' + JSON.stringify([...asked]));
+  await page.evaluate(() => window.kenbuDebug.arenaTest('colline')); await page.waitForTimeout(300);
+  const sol = await page.evaluate(() => { const a = window.kenbuArena3d, g = a.extra && a.extra.getObjectByName('natureGround'), im = g && g.material.map && g.material.map.image;
+    if (!im || !im.getContext) return { ok: false, why: 'image du sol déjà là ou absente : retard du test inopérant ' + (im ? im.constructor.name : 'aucune') };
+    const d = im.getContext('2d').getImageData(0, 0, 1, 1).data; return { ok: d[0] + d[1] + d[2] > 150, rgb: [...d].slice(0, 3), loaded: a.solsLoaded }; });
+  if (!sol.ok) note('sol de l\'arène', 'sol noir ou absent avant l\'arrivée de son image ' + JSON.stringify(sol));
+  await page.screenshot({ path: 'shots/arene-sol-en-attente.png' });
   await ctx.close();
 }
 { // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
