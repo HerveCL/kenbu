@@ -6,7 +6,8 @@ import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver,
 export const W = 6, H = 8;
 const MAX_ROUNDS = 25;
 export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
-export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 0, nodachi: -1, kanabo: 0, yumi: 0 };
+/** Mouvement d'arène donné par l'arme ; katana +1 (Hervé, 21/12/2026 : katana trop faible, rattrape mieux les archers). */
+export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 1, nodachi: -1, kanabo: 0, yumi: 0 };
 export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
 const ORTHO = [[1, 0], [-1, 0], [0, 1], [0, -1]];

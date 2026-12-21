@@ -22,7 +22,7 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 const key = (q: number, r: number) => q + ',' + r;
 const HEX_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 import { currentTheme } from './theme';
-import { bindZoomPan } from './zoomPan';
+import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -30,7 +30,7 @@ import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetK
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
-import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, type Walk } from './marche';
+import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
@@ -361,12 +361,13 @@ export class Board3D {
   private view = { target: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), d: 30, look: false };
   private zoom = 1;
   private pan = new THREE.Vector3();
+  private orbYaw = 0; private tiltOff = 0; // caméra tournée et inclinée par le joueur (essai d'Hervé le 21/12/2026)
   private applyView() {
     const cam = this.camera, v = this.view, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
-    cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) + (v.d - d);
     this.backdrop.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
-    this.opts.onView?.(this.zoom > 1.01);
+    this.opts.onView?.(this.zoom > 1.01 || this.turned());
     this.request();
   }
   private ground(clientX: number, clientY: number) {
@@ -386,14 +387,25 @@ export class Board3D {
     this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
   }
   /** Retour à la vue d'ensemble de tout le plateau. */
-  overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
+  overview(full = true) {
+    if (this.zoom === 1 && !this.pan.lengthSq() && (!full || !this.turned())) return;
+    this.zoom = 1; this.pan.set(0, 0, 0); if (full) { this.orbYaw = 0; this.tiltOff = 0; } this.applyView();
+  }
+  /** Tourne la caméra autour du centre de la vue et change son inclinaison, dans les limites (`ORBIT_MAX`, `TILT_MIN`, `TILT_MAX`). */
+  orbit(dYaw: number, dTilt: number) {
+    const c = clampOrbit(this.view.dir, this.orbYaw + dYaw, this.tiltOff + dTilt);
+    if (c.yaw === this.orbYaw && c.tilt === this.tiltOff) return;
+    this.orbYaw = c.yaw; this.tiltOff = c.tilt; this.applyView();
+  }
+  turned() { return Math.abs(this.orbYaw) > 0.01 || Math.abs(this.tiltOff) > 0.01; }
+  camAngles() { return { yaw: this.orbYaw, tilt: this.tiltOff }; }
   zoomed() { return this.zoom > 1.01; }
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }
   /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
   private bindView() {
-    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), panBy: (x0, y0, x1, y1) => {
+    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), orbit: (a, b) => this.orbit(a, b), panBy: (x0, y0, x1, y1) => {
       const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
       this.pan.sub(b.sub(a)); this.clampPan(); this.applyView();
     } });
@@ -609,6 +621,9 @@ export class Board3D {
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
   private frame() {
+    // une seule image en attente : un appel direct (tests) annule celle déjà demandée, sinon chaque appel en ajoutait une
+    // et elles partaient toutes ensemble à l'image suivante (navigateur figé, partie complète bloquée sur GitHub le 21/12/2026)
+    if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const now = performance.now();
     let moving = false;
@@ -619,7 +634,7 @@ export class Board3D {
     this.pawns.forEach((e, id) => {
       const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
       let walk: number | null = null;
-      let heading: number | null = null;
+      let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
       if (e.walk) {
         const w = walkAt(e.walk, now);
         e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
@@ -629,13 +644,16 @@ export class Board3D {
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.rest !== undefined) { // tourné dans le sens de la marche, puis retour à sa pose face à l'ennemi
         const want = heading ?? e.rest, rate = Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now));
-        if (Math.abs(angleDiff(fo.rotation.y, want)) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
+        const dy = angleDiff(fo.rotation.y, want);
+        if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, rate); moving = true; }
+        if (heading === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
         if (heading !== null && Math.abs(angleDiff(fo.rotation.y, heading)) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
       }
       const ctl = e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
       if (ctl) { // figurine animée (Meshy) : marche pendant le déplacement, attente sinon (à cadence réduite au repos)
         ctl.loop(walk !== null ? 'walk' : 'idle');
-        if (walk !== null || idleTick || e.wasWalking) ctl.update(now);
+        if (turnDir) ctl.turn(turnDir);
+        if (walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { if (ctl.update(now)) moving = true; }
         e.wasWalking = walk !== null;
       } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
     });

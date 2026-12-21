@@ -3,6 +3,8 @@
 
 /** Durée d'un demi-tour sur place (ms). */
 export const TURN_MS = 260;
+/** Cavalier : au-delà de cet angle (radians), le cheval fait quelques pas quand la figurine se tourne sur place (Hervé, 21/12/2026). */
+export const TURN_STEPS = 0.5;
 
 /** Durée d'un pas d'une case à la suivante (ms). */
 export const STEP_MS = 560;

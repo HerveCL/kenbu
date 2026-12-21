@@ -5,6 +5,9 @@ le squelette (os, pose de repos, matrices inverses de liaison) et quelques anima
 coup, tir, coup reçu, mort), rééchantillonnées à 20 images/s, les pistes immobiles retirées, les rotations sur 16 bits.
 
 Usage : python3 -I tools/objets/bake-anim.py <fichier.glb> <sortie sans extension> role=Animation ...
+Cavalier (Hervé, 21/12/2026) : cavalier et cheval sont deux figurines : `assis=1` pour le cavalier (jambes et hanches figées
+dans sa pose assise, il ne garde que les gestes du haut du corps), rôles turnL/turnR pour le cheval (pas sur place, sans le
+quart de tour, que le jeu fait lui-même).
 ex.   : python3 -I tools/objets/bake-anim.py daimyo.glb src/assets/figurines-anim/roi-hishi idle=Idle_11 walk=Walking attack=Attack hit=Hit_Reaction death=Dead
 """
 import base64, io, json, struct, sys
@@ -18,6 +21,8 @@ ROOT_XZ = {'attack': 0.5, 'death': 0.4}  # part du déplacement au sol des hanch
 
 src, out, roles = sys.argv[1], sys.argv[2], dict(a.split('=', 1) for a in sys.argv[3:])
 HD, HAUT = roles.pop('hd', None), roles.pop('haut', None)  # forme fine (voir hd.py) : simplifiée et original détaillé
+ASSIS = roles.pop('assis', None) == '1'  # cavalier : jambes et hanches gardées dans la pose de repos (assis en selle)
+LEGS = ('UpLeg', 'Leg', 'Foot', 'ToeBase', 'Toe_End')
 if HD: TEX = 2048
 b = open(src, 'rb').read()
 jl = struct.unpack('<I', b[12:16])[0]
@@ -65,6 +70,56 @@ if HD:  # forme fine : poids recopiés depuis la figurine animée, peinture et r
     RELIEF, cov = hd.bake_normals(Ph, Uh, Ih, Po, Uo, Io, No, TEX); print('relief : %.0f %% de la texture couverte' % (cov * 100))
     P, U, I = Ph, Uh.astype(np.float32), Ih.reshape(-1)
     TEXIMG = Go.image(0)
+skin = j['skins'][mesh_node['skin']]
+joints = skin['joints']
+parent = {c: i for i, n in enumerate(j['nodes']) for c in n.get('children', [])}
+bones = []
+for ni in joints:
+    n = j['nodes'][ni]
+    p = parent.get(ni)
+    bones.append({'n': n['name'].replace('mixamorig:', ''), 'p': joints.index(p) if p in joints else -1,
+                  't': n.get('translation', [0, 0, 0]), 'r': n.get('rotation', [0, 0, 0, 1]), 's': n.get('scale', [1, 1, 1])})
+ibm = acc(skin['inverseBindMatrices']).astype(np.float64)
+
+
+def qmul(a, b):
+    x1, y1, z1, w1 = a; x2, y2, z2, w2 = b
+    return np.array([w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2,
+                     w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2, w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2])
+
+
+def qrot(q, v):
+    return qmul(qmul(q, np.r_[v, 0]), q * np.array([-1, -1, -1, 1]))[:3]
+
+
+# Nœuds parents qui ne sont pas des os (cavalier Meshy : « Armature » à l'échelle 0,01, os en centimètres) :
+# leur transformation est reportée sur les os racines (rotation, échelle uniforme, translation).
+ROOT_T = {}  # os racine -> (rotation, échelle, translation) du parent, pour ses pistes
+for bi, ni in enumerate(joints):
+    if bones[bi]['p'] >= 0: continue
+    qa, sa, ta = np.array([0, 0, 0, 1.0]), 1.0, np.zeros(3)
+    p = parent.get(ni)
+    while p is not None:
+        n = j['nodes'][p]; qp = np.array(n.get('rotation', [0, 0, 0, 1.0])); sp = float(n.get('scale', [1, 1, 1])[0]); tp = np.array(n.get('translation', [0, 0, 0.0]))
+        ta = tp + sp * qrot(qp, ta); qa = qmul(qp, qa); sa = sp * sa  # parent ∘ cumul
+        p = parent.get(p)
+    if sa != 1 or np.abs(qa[:3]).max() > 1e-9 or np.abs(ta).max() > 1e-9:
+        b0 = bones[bi]
+        b0['t'] = list(ta + sa * qrot(qa, np.array(b0['t'])))
+        b0['r'] = list(qmul(qa, np.array(b0['r'])))
+        b0['s'] = list(np.array(b0['s']) * sa)
+        ROOT_T[bi] = (qa, sa, ta)
+# Figurine posée sur le sol : le jeu suppose le bas du maillage à 0 (cheval Meshy : centré sur son milieu)
+DY = -float(P[:, 1].min()) if P[:, 1].min() < -1e-3 else 0.0
+if DY:
+    P = P.copy(); P[:, 1] += DY
+    for bi, b0 in enumerate(bones):
+        if b0['p'] < 0: b0['t'][1] += DY
+    T = np.eye(4); T[1, 3] = -DY
+    ibm = np.stack([(m.reshape(4, 4).T @ T).T.reshape(-1) for m in ibm])
+ibm = ibm.astype(np.float32)
+for b0 in bones: b0['t'], b0['r'], b0['s'] = [float(x) for x in b0['t']], [float(x) for x in b0['r']], [float(x) for x in b0['s']]
+
 H = float(P[:, 1].max())  # hauteur (mètres) : le jeu ramène la figurine à 1 de haut
 size = [float(np.abs(P[:, 0]).max() * 2), H, float(np.abs(P[:, 2]).max() * 2)]
 q = np.stack([P[:, 0] / (size[0] / 2), P[:, 1] / size[1] * 2 - 1, P[:, 2] / (size[2] / 2)], 1)
@@ -75,17 +130,6 @@ wq = np.round(W * 255).astype(np.int32)
 wq[:, 0] += 255 - wq.sum(1)  # somme exacte de 255
 big = len(P) > 65535
 idx = I.astype(np.uint32 if big else np.uint16)
-
-skin = j['skins'][mesh_node['skin']]
-joints = skin['joints']
-parent = {c: i for i, n in enumerate(j['nodes']) for c in n.get('children', [])}
-bones = []
-for ni in joints:
-    n = j['nodes'][ni]
-    p = parent.get(ni)
-    bones.append({'n': n['name'].replace('mixamorig:', ''), 'p': joints.index(p) if p in joints else -1,
-                  't': n.get('translation', [0, 0, 0]), 'r': n.get('rotation', [0, 0, 0, 1]), 's': n.get('scale', [1, 1, 1])})
-ibm = acc(skin['inverseBindMatrices']).astype(np.float32)
 
 anims = {a['name']: a for a in j['animations']}
 clips = {}
@@ -100,8 +144,19 @@ for role, name in roles.items():
         path = ch['target']['path']
         if path == 'scale': continue  # échelles fixes chez Meshy : inutiles
         rest = np.array(j['nodes'][node].get('rotation' if path == 'rotation' else 'translation', [0, 0, 0, 1] if path == 'rotation' else [0, 0, 0]))
-        if np.abs(v - v[0]).max() < 1e-4 and np.abs(v[0] - rest).max() < 1e-4: continue  # piste immobile, à la pose de repos
-        tracks.append((joints.index(node), path, t, v))
+        if np.abs(v - v[0]).max() < 1e-4 and np.abs(v[0] - rest).max() < 1e-4 * max(1, np.abs(rest).max()): continue  # piste immobile, à la pose de repos
+        bi = joints.index(node)
+        if ASSIS and (bones[bi]['n'] == 'Hips' or bones[bi]['n'].startswith(('Left', 'Right')) and bones[bi]['n'].endswith(LEGS)): continue
+        if path == 'translation' and bones[bi]['p'] >= 0 and bones[bi]['n'] not in ('Hips', 'hips'): continue  # les autres os gardent leur longueur
+        if bi in ROOT_T:  # parent reporté sur l'os racine
+            qa, sa, ta = ROOT_T[bi]
+            v = np.stack([qmul(qa, x) for x in v]) if path == 'rotation' else np.stack([ta + sa * qrot(qa, x) for x in v])
+        if path == 'translation' and bones[bi]['p'] < 0: v = v + np.array([0, DY, 0])
+        if role.startswith('turn') and path == 'rotation' and bones[bi]['p'] < 0:  # demi-tour du cheval : le jeu tourne la figurine lui-même,
+            for k in range(len(v)):  # on ne garde que les pas (rotation de la racine autour de la verticale retirée)
+                fw = qrot(v[k], np.array([0, 0, 1.0])); yaw = np.arctan2(fw[0], fw[2])
+                v[k] = qmul(np.array([0, -np.sin(yaw / 2), 0, np.cos(yaw / 2)]), v[k])
+        tracks.append((bi, path, t, v))
     n = max(2, int(round(dur * FPS)) + 1); tt = np.linspace(0, dur, n)
     out_tracks = []
     for bi, path, t, v in tracks:
@@ -112,7 +167,6 @@ for role, name in roles.items():
             r /= np.linalg.norm(r, axis=1, keepdims=True)
             out_tracks.append({'b': bi, 'k': 'r', 'v': b64(np.round(r * 32767).astype(np.int16))})
         else:
-            if bones[bi]['n'] != 'Hips': continue  # seules les hanches se déplacent (les autres os gardent leur longueur)
             # la figurine reste sur sa case : le déplacement au sol des hanches est retiré (coup reçu : 1 m en arrière chez Meshy),
             # sauf un peu d'élan pour le coup et la chute ; la hauteur (accroupi, à terre) est gardée
             k = ROOT_XZ.get(role, 0.0)

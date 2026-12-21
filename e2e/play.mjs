@@ -52,7 +52,7 @@ for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1
   await ctx.close();
 }
 
-for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }]) {
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }].filter(v => !process.env.E2E_VUES || process.env.E2E_VUES.split(',').includes(v.name))) { // E2E_VUES=desktop : une seule vue
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   // hébergeur capricieux : le premier envoi de chaque portrait échoue (portraits adverses vides chez Hervé le 19/12/2026) ; le jeu doit les redemander
@@ -103,6 +103,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (!ph.dots || ph.img || ph.menuR < ph.w - 40) note(vp.name, when + ' : téléphone, le bouton menu ⋯ doit rester à droite (le kabuto-menu est pour le PC) ' + JSON.stringify(ph)); }
     { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
     { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
+    // caméra tournée et inclinée (essai d'Hervé du 21/12/2026) : les pions qui cachent une case dorée deviennent transparents là aussi
+    if (vp.width >= 1100) { const ho = await page.evaluate(() => { const a = window.kenbuArena3d, r = []; for (const [y, t] of [[0.6, 0], [-0.6, -0.3], [0, 0.4]]) { a.orbit(y, t); r.push(a.hiddenMarks()); a.overview(); } return r; });
+      if (ho.some(n => n > 0)) note(vp.name, when + ' : caméra tournée, case(s) dorée(s) cachée(s) par un pion opaque ' + JSON.stringify(ho)); }
     { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
@@ -387,7 +390,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
         // daimyō et ashigaru animés (Meshy ; ashigaru du 18/12/2026, nouveaux daimyō du 19/12/2026) : chacun est une figurine animée, à l'attente
         const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
-        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an)); } }
+        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an));
+        // cavalier Hishi monté (Hervé, 21/12/2026) : cavalier et cheval animés ensemble ; celui de Mitsuboshi garde sa figurine fixe en attendant ses fichiers
+        const cav = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'cavalier' && u.owner === 0).map(u => F.find(x => x.id === u.id)?.anim || null); });
+        if (cav.length && cav.some(a => a !== 'idle')) note(vp.name, 'PC : cavalier Hishi pas animé ' + JSON.stringify(cav)); } }
     const mid = await page.evaluate(() => { const r = document.getElementById('board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.4, y: r.top + r.height * 0.45 }; });
     await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(200);
     if (!(await page.evaluate(() => window.kenbu3d.zoomed() && !document.getElementById('overview').hidden))) note(vp.name, 'PC : le zoom à la molette ne marche pas');
@@ -552,6 +558,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
               const o2 = a.figGroup.children.find(c => c.userData.id === foe.id), r = { seen: a.pushSeen.slice(), still: o2.position.distanceTo(p0) };
               window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(e => { e.aim = e.fx = e.tween = undefined; }); window.kenbuFast = was; return r; });
             if (pu && (!pu.seen.length || pu.seen[0].delay < 200 || pu.still > 0.01)) note(vp.name, 'arène : le pion repoussé recule avant le coup ' + JSON.stringify(pu)); }
+          // machine lente (GitHub, 21/12/2026) : la première image après le coup arrive plus de 2 s après lui ; l'attaquant doit quand même se tourner
+          if (vp.v3d && !shot.aimLent) { shot.aimLent = true;
+            const al = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
+              const was = window.kenbuFast; window.kenbuFast = false; a.aimSeen = []; a.aimFaced = []; a.visible = false;
+              a.update({ ...v, figs: v.figs.map(f => f.id === foe.id ? { ...f, hp: f.hp - 1 } : f) });
+              const e = a.figs.get(me.id), fo = e.obj.getObjectByName('figurine'); if (fo && e.aim) { fo.rotation.y = e.aim.yaw + Math.PI * 0.9; e.aim.until -= 4000; a.lastFrame = performance.now() - 4000; } // coup donné il y a 4 s, sans image depuis
+              a.frame(); a.frame(); // la première image le tourne, la suivante constate qu'il fait face
+              const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
+              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
+            if (al && al.fo && (!al.seen.length || !al.faced.includes(al.id))) note(vp.name, 'arène : sur une machine lente, l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(al)); }
           if (vp.v3d && !shot.walkA) { shot.walkA = true; // même chose dans l'arène
             const wk = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last, me = v && v.figs.find(f => f.active); if (!me) return null;
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
@@ -562,9 +578,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
               while (performance.now() - t0 < 1500) { a.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
               const r = { seen: a.walkSeen.slice(), faced: a.walkFaced.slice(), mid, fig, id: me.id };
               window.kenbuFast = true; a.update(v); window.kenbuFast = was; a.visible = true; a.request(); return r; });
-            if (wk && (!wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id)))) note(vp.name, 'arène : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
+            if (wk && (!wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || wk.mid > 0.1 || (wk.fig && !wk.faced.includes(wk.id)))) note(vp.name, 'arène : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk));
+            // les images demandées pendant la marche d'essai (appels directs) ne doivent pas s'accumuler : elles partaient toutes ensemble et figeaient le navigateur (21/12/2026)
+            const tq = Date.now(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+            if (Date.now() - tq > 20000) note(vp.name, 'arène : navigateur figé après la marche (' + Math.round((Date.now() - tq) / 1000) + ' s pour deux images)'); }
           const anim = vp.v3d && vp.width >= 1100 && !shot.anim;
-          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
+          if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxGapNeed = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
           const hp0 = anim ? await page.evaluate(id => window.kenbuDebug.arena.A.fighters.find(f => f.id === id).hp, a.id) : 0;
           if (!await clickFig(a.id)) note(vp.name, `arène : pion ${a.id} impossible à toucher`); attacks++;
           if (anim) { // les PV ne baissent qu'à l'impact : barre sous le pion et frise (Hervé, 21/12/2026)
@@ -576,13 +595,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             const fx = await page.evaluate(() => window.kenbuArena3d.fxSeen);
             if (!/frappe|tir/.test(fx[0] || '') || !fx.some(k => k === 'touche' || k === 'mort')) note(vp.name, 'arène : pas d\'élan de l\'attaquant ni de coup reçu ' + JSON.stringify(fx));
             // l'attaquant s'est tourné vers sa cible pour frapper (Hervé, 19/12/2026 : il frappait parfois de profil)
-            const aim = await page.evaluate(() => { const a = window.kenbuArena3d; return { seen: a.aimSeen.slice(), faced: a.aimFaced.slice() }; });
+            // sur une machine lente (GitHub, version complète), les images sont espacées : on laisse au demi-tour jusqu'à 4 s (21/12/2026)
+            await page.waitForFunction(() => { const a = window.kenbuArena3d; return a.aimSeen.length && a.aimFaced.includes(a.aimSeen[0].id); }, null, { timeout: 4000 }).catch(() => {});
+            const aim = await page.evaluate(() => { const a = window.kenbuArena3d; return { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), images: a.frames, depuis: Math.round(performance.now() - (a.lastFrame || 0)) }; });
             if (!aim.seen.length || !aim.faced.includes(aim.seen[0].id)) note(vp.name, 'arène : l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(aim));
             // le défenseur ne réagit pas avant que le coup porte (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
             // … et au moment où le coup porte, vers la fin de ce geste (60 à 70 % : Hervé, 20/12/2026, l'impact venait trop tard à 100 %)
-            const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), need: window.kenbuArena3d.fxNeed.slice() }));
+            const gap = await page.evaluate(() => ({ gap: window.kenbuArena3d.fxGap.slice(), at: window.kenbuArena3d.fxGapNeed.slice(), need: window.kenbuArena3d.fxNeed.slice() })); // chaque coup reçu comparé au moment où porte le coup qui le donne
             const n0 = gap.need[0], late = n0 && (n0.delay - n0.turn) / n0.dur;
-            if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some(d => d < n0.delay - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
+            if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some((d, i) => d < (gap.at[i] ?? n0.delay) - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
             await page.waitForTimeout(1100);
             const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
               const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
@@ -837,6 +858,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const ovr = await page.evaluate(s => { const o = document.getElementById('overview').getBoundingClientRect(), c = document.querySelector(s).getBoundingClientRect(); return { inside: o.top >= c.top && o.bottom <= c.bottom && o.left >= c.left && o.right <= c.right }; }, sel);
     if (!ovr.inside) note('pincement', what + ' : bouton « Vue d\'ensemble » hors du dessin (il cache le titre ou le panneau)');
     await page.screenshot({ path: `shots/phone-pincement-${what === 'arène' ? 'arene' : 'plateau'}.png` });
+    await page.waitForTimeout(800); // un toucher trop proche du glisser est avalé par Chrome (geste en cours), pas par le jeu
     await page.tap('#overview'); await page.waitForTimeout(200);
     if (await page.evaluate(a => window[a].zoomed() || !document.getElementById('overview').hidden, api)) note('pincement', what + ' : « Vue d\'ensemble » ne remet pas la vue');
     await pinch(sel, 60, 200); await pinch(sel, 200, 40);

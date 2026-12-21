@@ -8,7 +8,8 @@
 
    Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
    campagne-clan, campagne-carte, campagne-bilan, campagne-camp, campagne-carte4 (carte à l'étape 4 ; campagne = toutes), tout.
-   Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo).
+   Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
+             --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
    Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -26,7 +27,8 @@ if (bad.length) { console.error('scène inconnue : ' + bad.join(', ') + '\nscèn
 const complet = args.includes('--complet'), tel = args.includes('--tel');
 const [w, h] = (opt('taille') || (tel ? '390x844' : '1280x800')).split('x').map(Number);
 const seed = opt('seed') || '5', extra = args.filter(a => a.startsWith('--q=')).map(a => '&' + a.slice(4)).join('');
-const suffixe = (tel ? '-tel' : opt('taille') ? '-' + w + 'x' + h : '') + (complet ? '-complet' : '');
+const camera = opt('camera') ? opt('camera').split(',').map(v => Number(v || 0) * Math.PI / 180) : null;
+const suffixe = (tel ? '-tel' : opt('taille') ? '-' + w + 'x' + h : '') + (complet ? '-complet' : '') + (camera ? '-camera' + opt('camera').replace(',', '_') : '');
 
 mkdirSync('shots', { recursive: true });
 const t0 = Date.now(), sec = t => ((Date.now() - t) / 1000).toFixed(1) + ' s';
@@ -62,6 +64,8 @@ for (const s of scenes) { // chaque scène part d'une page neuve
       if (ARENES[s]) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), ARENES[s]); await page.waitForTimeout(300); await pret('kenbuArena3d'); }
     }
   }
+  if (camera && ['plateau', ...Object.keys(ARENES)].includes(s))
+    await page.evaluate(([y, t, a]) => window[a].orbit(y, t || 0), [camera[0], camera[1], ARENES[s] ? 'kenbuArena3d' : 'kenbu3d']);
   console.log(s.padEnd(14), sec(t).padStart(7), ' ', await shot(s));
 }
 await browser.close();
