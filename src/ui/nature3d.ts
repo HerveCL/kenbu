@@ -289,6 +289,11 @@ export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 /** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
 export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 15 };
+/** Couleur moyenne de chaque sol : posée tout de suite, en attendant l'image (Hervé, 21/12/2026 : sol noir une ou deux secondes au chargement de l'arène). */
+export const SOL_MOYENNE: Record<string, string> = {
+  'boue-feuilles': '#655536', cailloux: '#6d6353', ecorce: '#5f5743', feuilles: '#86714b', 'herbe-rase': '#626030', 'peint-feuilles': '#423829',
+  'peint-prairie': '#a79766', 'peint-roche': '#a09d91', 'peint-vase': '#564e3f', prairie: '#91875d', 'roc-gris': '#837b6e', 'roc-mousse': '#4f4a32', vase: '#504739',
+};
 export const solRepeat = (nom: string) => SOL_REPEAT[nom as SolNom] ?? 13;
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
   colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],

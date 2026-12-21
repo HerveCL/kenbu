@@ -130,7 +130,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }) });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -276,8 +276,10 @@ function unitCard(u: Unit | null | undefined) {
     <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
 }
 
+/** « Nouvelle partie » choisi sur l'écran d'accueil : on ne repropose pas de reprendre la partie (Hervé, 21/12/2026 : doublon). */
+let newChosen = false;
 function resumeCard() {
-  const s = readSave(); if (!s) return '';
+  const s = readSave(); if (!s || newChosen) return '';
   const d = new Date(s.date);
   return `<div class="card resume"><h3>Partie en cours</h3><p class="muted" style="margin:0">Sauvegardée le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · tour ${Math.floor(s.g.turnCount / 2) + 1}.</p>
     <div class="btns"><button class="primary" id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div></div>`;
@@ -310,21 +312,29 @@ function setupPanel() {
   const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}</span></span>
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
-  return resumeCard() + `<div class="card clan"><div class="status" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
+  // fenêtre « Nouvelle partie » (maquette B choisie par Hervé le 21/12/2026) : 1. ton adversaire, en trois tuiles avec une phrase sur le niveau choisi, puis 2. ton clan
+  const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
+  return resumeCard() + `<div class="card clan"><h2 class="ngt">Nouvelle partie</h2>
+    <div class="csec"><b>1</b>Ton adversaire</div>
+    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
+    <p class="lvx" id="lvx">${AI_DESC[aiLevel]}</p>
+    <div class="status csrow"><span class="csec"><b>2</b>Ton clan</span><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
     <div class="btns adds" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
     ${clan.length ? '<p class="muted" style="margin:6px 0 0">L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
     <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
-    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}</details></div>`;
+    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
 }
 
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
-function settings() {
+/** Une phrase par niveau, sous les tuiles de la fenêtre « Nouvelle partie » (aucun niveau ne triche). */
+const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voit mal les menaces : pour découvrir le jeu.', normal: 'Joue juste, sans tricher : une partie équilibrée.', difficile: 'Prévoit ta réponse et calcule la fin des combats, sans tricher.' };
+function settings(level = true) {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
-    + `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>`;
+    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '');
 }
 
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
@@ -544,6 +554,8 @@ const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  // difficulté choisie sur l'écran de démarrage, bien en vue (Hervé, 21/12/2026) ; aussi dans les Réglages du menu
+  if (d.lvl && S.AI_LEVELS.includes(d.lvl as S.AiLevel)) { aiLevel = d.lvl as S.AiLevel; saveSettings(); render(); return; }
   if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
@@ -663,7 +675,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
@@ -691,9 +703,12 @@ function drawArena() {
   });
   svg.innerHTML = h;
 }
+const arenaKey = (A: Arena.ArenaState) => `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`;
+/** PV montrés : en relief, ceux d'avant le coup tant que l'attaque n'a pas porté (Hervé, 21/12/2026 : les PV baissaient avant l'animation). */
+function shp(o: Arena.Fighter) { return arena && a3d && want3d() ? a3d.shownHp(arenaKey(arena.A), o.id, o.hp) : o.hp; }
 /** Barre de PV en crans (1 cran = 1 PV), couleur du clan ; les crans que l'attaque enlèverait sont hachurés en rouge. */
 function hpBar(o: Arena.Fighter, loss: number) {
-  const hp = Math.max(0, o.hp), cut = Math.max(0, hp - loss);
+  const hp = Math.max(0, shp(o)), cut = Math.max(0, hp - loss);
   let h = '';
   for (let i = 0; i < o.max; i++) h += `<i class="${i < cut ? 'on' : i < hp ? 'lose' : ''}"></i>`;
   return `<span class="hpbar p${o.owner}${o.max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${o.max}${loss ? ', perdrait ' + Math.min(loss, hp) : ''}">${h}</span>`;
@@ -726,7 +741,7 @@ function arenaParts() {
   const o = Arena.turnOrder(A), seen = new Set(o.now);
   const later = o.next.filter(id => !seen.has(id)), dead = A.fighters.filter(x => x.hp <= 0).map(x => x.id);
   const tile = (id: number) => {
-    const x = Arena.fighter(A, id)!, now = id === A.active && !over, gone = x.hp <= 0;
+    const x = Arena.fighter(A, id)!, now = id === A.active && !over, gone = shp(x) <= 0;
     return `<button class="ftile p${x.owner} ${now ? 'now' : ''} ${id === arenaFocus ? 'focus' : ''} ${gone ? 'dead' : ''}" data-fig="${id}" aria-label="${esc(figLine(x))}${gone ? ', tombé' : ''}" title="${esc(figLine(x))} · Initiative ${x.s.init}">
       ${portraitHtml(x, pc ? (now ? 58 : 46) : now ? 46 : 36, gone)}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}${pc ? `<span class="fnm">${esc(x.name || S.TYPES[x.type].name)}</span>` : ''}</button>`;
   };
@@ -735,12 +750,12 @@ function arenaParts() {
     + (dead.length ? `<span class="fsep dead" aria-hidden="true"></span>${dead.map(tile).join('')}` : '') + `</div>`;
   // fiche : le pion touché (frise ou arène), sinon celui qui joue, sinon (fin) le premier encore debout
   const s = Arena.fighter(A, arenaFocus ?? -1) || f || Arena.alive(A)[0] || A.fighters[0];
-  const W = S.WEAPONS[s.weapon], sdead = s.hp <= 0;
+  const W = S.WEAPONS[s.weapon], sdead = shp(s) <= 0;
   const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
     return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
   const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}">${pc ? portraitHtml(s, 56, sdead) : ''}<div class="sbody">
     <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}${effetTag(s.weapon, 14)}</span></span>
-    <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : s.hp + '/' + s.max}</span></div>
+    <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : shp(s) + '/' + s.max}</span></div>
     ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div></div>`;
   // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
   let steps: string, hint: string;
@@ -855,8 +870,9 @@ $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
   if (b.id === 'aHelp') { showTuto(0); return; }
   hideAccueil();
-  if (b.id === 'aResume') resumeGame();
-  else if (!store.get(TUTO_KEY)) showTuto(0);
+  if (b.id === 'aResume') { resumeGame(); return; }
+  newChosen = true; render();
+  if (!store.get(TUTO_KEY)) showTuto(0);
 });
 $('modal').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
