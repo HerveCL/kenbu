@@ -2,6 +2,7 @@
 
 Jeu tactique au tour par tour (1 contre 1, Japon Sengoku) pour navigateur, PC et téléphone.
 Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et livre. Réponses en français, simples, sans jargon.
+Règles de référence : la **Bible du jeu** (https://claude.ai/artifact/CxtvdFYCv8ZdvnJBtxyskk), tenue à jour à chaque changement de règle (étape 7 ci-dessous).
 
 ## Structure
 - `src/engine/board.ts` : règles du plateau hexagonal + IA du plateau (aucun affichage).
@@ -26,7 +27,7 @@ Hervé, le porteur du projet, n'est pas développeur : Claude code, teste et liv
 6. Livrer avec : ce qui a été testé, bugs corrigés, ce qu'un humain doit juger (ressenti, difficulté, ambiance).
 7. Garder tout à jour dans le même tour, à chaque décision d'Hervé :
    - la section « Décisions de jeu » ou « Direction artistique » ci-dessous ;
-   - le document « Kenbu – Règles du jeu » (https://claude.ai/artifact/CxtvdFYCv8ZdvnJBtxyskk) si une règle ou un chiffre change ;
+   - la **Bible du jeu** (« Kenbu – Bible du jeu », https://claude.ai/artifact/CxtvdFYCv8ZdvnJBtxyskk, référence unique des règles demandée par Hervé le 21/12/2026) dès qu'une règle ou un chiffre change : corriger la section concernée avec les chiffres du code et ajouter une ligne datée en haut de son « Journal des changements de règles » ;
    - la mémoire du projet ;
    - le jeu publié : toujours tout le dossier `dist`, en remplaçant l'ancien (une mise en ligne partielle a déjà cassé la 3D).
 
