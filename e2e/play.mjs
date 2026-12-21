@@ -79,7 +79,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
       const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return (o ? o.type + '/' + o.weapon : m.id) + (m.hpBy ? ' (caché par ' + m.hpBy + ')' : ''); }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
-      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, vis, hpHidden, hpWho, hpTopBad, actBad }; });
+      return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, zoomed: a.zoomed(), vu: !f || (() => { const p = a.cellScreen(f.x, f.y), r = document.getElementById('arena3d').getBoundingClientRect(); return p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom; })(), vis, hpHidden, hpWho, hpTopBad, actBad }; });
     if (!st) { note(vp.name, when + ' : arène en relief non chargée'); return; }
     if (vp.width >= 1100 && !(await page.evaluate(() => window.kenbuArena3d.bigView()))) note(vp.name, when + ' : PC, arène sans sol naturel');
     if (vp.width >= 1100) { const ob = await page.waitForFunction(() => window.kenbuArena3d.objets !== 'charge', null, { timeout: 30000 }).then(() => page.evaluate(() => window.kenbuArena3d.objets)).catch(() => 'charge');
@@ -128,7 +128,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D ` + JSON.stringify(st.hpWho));
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
     if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
-    if (!st.inside) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran');
+    if (!st.inside && !st.zoomed) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran'); // PC : la caméra accompagne le pion qui joue (Hervé, 21/12/2026), les coins sont vérifiés en vue d'ensemble
+    if (!st.vu) note(vp.name, when + ' : pion qui joue hors de l\'écran');
     if (st.calls > 120) note(vp.name, when + ' : arène 3D, trop d\'appels de dessin (' + st.calls + ')');
   };
   const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: 15000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
@@ -495,6 +496,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         await page.evaluate(() => document.activeElement && document.activeElement.blur());
         if (await page.evaluate(() => !document.getElementById('overview').hidden)) note(vp.name, 'arène : bouton « Vue d\'ensemble » visible sans zoom');
         const mid = await page.evaluate(() => { const r = document.getElementById('arena3d').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; });
+        await page.keyboard.press('Space'); await page.waitForTimeout(150); // la caméra accompagne le pion qui joue : on part de toute l'arène
+        if (!(await page.evaluate(() => window.kenbuArena3d.shown().inside))) note(vp.name, 'arène : vue d\'ensemble, coins hors de l\'écran');
         const c0 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
         await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(250);
         const z = await page.evaluate(() => { const ov = document.getElementById('overview'), r = ov.getBoundingClientRect(), af = document.getElementById('afrise').getBoundingClientRect();

@@ -232,7 +232,7 @@ export function weaponInHand(fig: Fig, w: WeaponKey) {
 export const FIG_H = 1.7, SOCLE_H = 0.12;
 
 /** Sans socle (choix d'Hervé le 18/12/2026, essai A) : la figurine pose les pieds dans l'herbe, sur un anneau peint au sol
- *  (couleur du clan, lignes de rang en dedans, ombre douce). ?socle=oui : l'ancien socle laqué, pour comparer. */
+ *  (couleur du clan, ombre douce). ?socle=oui : l'ancien socle laqué, pour comparer. */
 export type SocleStyle = 'socle' | 'anneau';
 export function socleStyle(): SocleStyle {
   if (typeof location === 'undefined') return 'anneau';
@@ -244,9 +244,9 @@ function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) 
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
-/** Anneau peint au sol : voile de la couleur du clan, bord franc, lignes de rang en dedans. */
-export function groundRing(r: number, top: number, lacquer: number, lines: number) {
-  const k = [top, lacquer, lines].join();
+/** Anneau peint au sol : voile de la couleur du clan, bord franc. Plus de lignes de rang en dedans (Hervé, 21/12/2026 : peu lisibles, pas nécessaires). */
+export function groundRing(r: number, top: number) {
+  const k = String(top);
   if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;
       const gr = c.createRadialGradient(C, C, R * 0.2, C, C, R);
@@ -254,20 +254,17 @@ export function groundRing(r: number, top: number, lacquer: number, lines: numbe
       c.fillStyle = gr; c.beginPath(); c.arc(C, C, R, 0, 7); c.fill();
       c.globalAlpha = 0.32; c.fillStyle = hex(top); c.beginPath(); c.arc(C, C, R * 0.9, 0, 7); c.fill();
       c.globalAlpha = 1; c.strokeStyle = hex(top); c.lineWidth = R * 0.14; c.beginPath(); c.arc(C, C, R * 0.88, 0, 7); c.stroke();
-      // lignes de rang crème, comme les chevrons sur la couleur du clan ailleurs dans le jeu (le rouge laqué se perdait sur le voile)
-      c.strokeStyle = '#e9dfc6'; c.lineWidth = R * 0.045;
-      for (let i = 0; i < lines; i++) { c.beginPath(); c.arc(C, C, R * (0.7 - i * 0.09), 0, 7); c.stroke(); }
     }) }));
   return new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get(k)!);
 }
 const ringMats = new Map<string, THREE.Material>();
-/** Figurine complète : anneau au sol (ou socle laqué avec ?socle=oui) avec les lignes de rang, figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
+/** Figurine complète : anneau au sol (ou, avec ?socle=oui, socle laqué avec les lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
 export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle }) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'figurine';
   const r = opts.radius, style = opts.style || 'anneau';
   if (style === 'anneau') { // sans socle : la figurine pose les pieds dans l'herbe, sur l'anneau de son clan
-    const ring = groundRing(r, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
+    const ring = groundRing(r, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
     ring.scale.z = Math.max(1, fig.size.z * FIG_H / 2 / r * 0.85); g.add(ring);
     const body = new THREE.Group(); body.name = 'corps';
     const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
