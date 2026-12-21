@@ -1,5 +1,5 @@
 /* Arène sur PC, demandes d'Hervé du 21/12/2026 : chevrons dans la frise, étoiles d'expérience sur les pions, plus de traits à leurs pieds,
-   et caméra qui accompagne le pion qui joue (essais A, B, C). Court : une arène par réglage, avec ses vrais mouvements pour la caméra. */
+   caméra qui accompagne le pion qui joue (cadrage de l'action), mini-repères et étiquette au survol. Court, avec les vrais mouvements de la caméra. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome, LEGER } from './serveur.mjs';
@@ -34,26 +34,42 @@ const mq = await page.evaluate(() => { const o = {}; window.kenbuArena3d.figs.fo
   return { faux: window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0 && o[f.id] !== f.weapon + R[f.type]).map(f => f.name + ' ' + o[f.id]), rond: [...window.kenbuArena3d.figs.values()].some(e => e.obj.getObjectByName('wpn')) }; });
 if (mq.faux.length || mq.rond) note('repères', 'chevrons ou arme absents, ou rond blanc encore là ' + JSON.stringify(mq));
 if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pions : ' + r.etoiles.join(', ') + ', total ' + r.total);
-let c = await cam();
-if (c.mode !== 'fixe' || c.zoomed || c.ov) note('caméra', 'pas fixe au départ ' + JSON.stringify(c));
 
-// 4. caméra : choisie dans les Réglages, elle montre le pion qui joue ; la molette la rend au joueur ; Espace revient à toute l'arène
-const coin = c.corner;
-for (const m of ['A', 'B', 'C']) {
-  await page.evaluate(() => { window.kenbuFast = false; });
-  await page.click('#menu'); await page.click('#settingsAsk'); await page.selectOption('#acam', m); await page.click('#setDone');
-  await page.waitForFunction(() => { const s = window.kenbuArena3d.camState(); return !s.gliding && s.now.zoom > 1; }).catch(() => note('caméra ' + m, 'ne s\'approche pas du pion qui joue'));
-  c = await cam(); if (c.mode !== m || !c.vis || c.ov) note('caméra ' + m, 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
-  await page.screenshot({ path: `shots/desktop-camera-${m}.png` });
-  await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
-  for (let k = 0; k < 3; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250); await posee();
-    c = await cam(); if (!c.vis) note('caméra ' + m, 'pion suivant hors de la vue ' + JSON.stringify(c)); }
-  if (await page.evaluate(() => window.kenbuDebug.arena.A.winner)) { await arene(); await posee(); }
-  await page.mouse.move(640, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();
-  if (!c.manual || !c.ov) note('caméra ' + m, 'la molette ne rend pas la caméra au joueur ' + JSON.stringify(c));
-  await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
-  if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2) note('caméra ' + m, 'Espace ne remet pas la vue d\'ensemble ' + JSON.stringify(c));
-  await arene();
+// 4. caméra : sans réglage, elle montre le pion qui joue ; la molette la rend au joueur ; Espace revient à toute l'arène
+await page.keyboard.press(' '); await page.waitForTimeout(150); let c = await cam(); const coin = c.corner;
+if (c.zoomed || c.ov) note('caméra', 'Espace ne montre pas toute l\'arène ' + JSON.stringify(c));
+await page.evaluate(() => { window.kenbuFast = false; }); await arene();
+await page.waitForFunction(() => { const s = window.kenbuArena3d.camState(); return !s.gliding && s.now.zoom > 1; }).catch(() => note('caméra', 'ne s\'approche pas du pion qui joue'));
+c = await cam(); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
+await page.screenshot({ path: 'shots/desktop-camera.png' });
+await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
+for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250); await posee();
+  c = await cam(); if (!c.vis) note('caméra', 'pion suivant hors de la vue ' + JSON.stringify(c)); }
+await arene(); await posee();
+
+// 5. repères : trois maquettes dans les Réglages, petits, même taille à l'écran quel que soit le zoom ; étiquette au survol ; Alt montre tout
+const vus = () => page.evaluate(() => window.kenbuArena3d.marksShown()), info = () => page.evaluate(() => { const A = window.kenbuDebug.arena.A; return { ids: A.fighters.filter(f => f.hp > 0).map(f => f.id), active: A.active }; });
+const horsPion = () => page.mouse.move(640, 790); await horsPion(); await page.waitForTimeout(100);
+for (const [m, veut] of [['survol', i => []], ['moment', i => [i.active]], ['mini', i => i.ids]]) {
+  await page.click('#menu'); await page.click('#settingsAsk'); await page.selectOption('#amarks', m); await page.click('#setDone'); await horsPion(); await page.waitForTimeout(150);
+  const v = await vus(), i = await info(), dmg = await page.evaluate(() => window.kenbuArena3d.shown().figs.filter(f => f.dmg).map(f => f.id));
+  const w = [...new Set([...veut(i), ...(m === 'moment' ? dmg : [])])].sort().join(); if (Object.keys(v).map(Number).sort().join() !== w) note('repères ' + m, 'montrés ' + Object.keys(v) + ' au lieu de ' + w);
+  await page.keyboard.down('Alt'); if (Object.keys(await vus()).length !== i.ids.length) note('repères ' + m, 'Alt ne montre pas tous les repères');
+  await page.keyboard.up('Alt'); if (Object.keys(await vus()).sort().join() !== w) note('repères ' + m, 'Alt relâchée : repères encore là');
 }
+const tailles = Object.values(await vus()); if (tailles.some(t => t < 7 || t > 22)) note('repères', 'taille à l\'écran hors limites ' + tailles);
+const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, name: f.name }; });
+await page.mouse.move(aimed.x, aimed.y); await page.waitForTimeout(150);
+const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('afrise').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, rank: !!t.querySelector('svg.rank'), n: t.querySelectorAll('svg').length, sous: r.top >= a.bottom, dans: r.left >= 0 && r.right <= innerWidth }; });
+if (!tip.on || !tip.txt.includes(aimed.name) || !/PV/.test(tip.txt) || !tip.rank || tip.n < 2 || !tip.sous || !tip.dans) note('survol', 'étiquette absente, incomplète ou mal placée ' + JSON.stringify(tip));
+if ((await vus())[aimed.id]) note('survol', 'mini-repères en double sous l\'étiquette');
+await page.screenshot({ path: 'shots/desktop-survol.png' });
+await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('#figtip')) note('survol', 'étiquette encore là hors du pion');
+
+await page.mouse.move(640, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();
+if (!c.manual || !c.ov) note('caméra', 'la molette ne rend pas la caméra au joueur ' + JSON.stringify(c));
+const t2 = Object.values(await vus()); if (t2.some(t => t > 22)) note('repères', 'grossissent avec le zoom ' + t2);
+await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
+if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2) note('caméra', 'Espace ne remet pas la vue d\'ensemble ' + JSON.stringify(c));
 await browser.close(); stop();
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);

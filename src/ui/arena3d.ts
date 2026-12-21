@@ -9,8 +9,8 @@ import { token, RANK } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
-import { markStyle, marksWidth, drawMarks, MARK_PX, type Mark } from './marques3d';
-import { camGoal, camAt, camMs, OVERVIEW, type ArenaCam, type CamView } from './arenaCam';
+import { markShown, marksWidth, drawMarks, MARK_H, MARK_PX, type Mark, type MarkStyle } from './marques3d';
+import { camGoal, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -54,6 +54,8 @@ const HP_COL = ['#c0644f', '#7b93bf'];
 
 /** L'arène est toujours posée en longueur (essai demandé par Hervé le 14/12/2026 : debout, elle coupait les pions du haut sur téléphone). */
 export const ARENA_LONG = true;
+/** Hauteur du cadre des dégâts annoncés sur PC, en cases à la vue d'ensemble (0,25 avant ; ne grossit plus avec le zoom). */
+const DMG_H = 0.145;
 /** Taille des figurines dans l'arène par rapport au plateau (une case de l'arène est plus petite). */
 const ARENA_FIG = 0.8;
 
@@ -160,7 +162,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** caméra qui accompagne le pion qui joue */ cam?: () => ArenaCam }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** repères des figurines montrés (PC) */ marks?: () => MarkStyle; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null, x: number, y: number) => void }) {
     const mobile = matchMedia('(pointer: coarse)').matches;
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
@@ -198,7 +200,7 @@ export class Arena3D {
     setTimeout(() => pcLook() === 'N' && solJeu() === 'peint' && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
   }
 
-  setVisible(v: boolean) { const was = this.visible; this.visible = v; if (v && !was) { this.resize(); this.request(); } }
+  setVisible(v: boolean) { const was = this.visible; this.visible = v; if (!v) { this.mouse = null; this.refreshHover(); } if (v && !was) { this.resize(); this.request(); } }
   private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
 
   // ---------- décor ----------
@@ -326,24 +328,24 @@ export class Arena3D {
   private applyView(marks = true) {
     const cam = this.camera; this.placeCam();
     this.backdrop?.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
-    this.opts.onView?.(this.offView());
+    this.opts.onView?.(this.offView()); this.refreshMarks();
     if (marks) this.refreshFade();
     this.request();
   }
 
-  // ---------- caméra qui accompagne le pion qui joue (essais A, B, C, Hervé le 21/12/2026 ; PC seulement, voir arenaCam.ts) ----------
+  // ---------- caméra qui accompagne le pion qui joue (Hervé, 21/12/2026 ; PC seulement, voir arenaCam.ts) ----------
   private manual = false; // le joueur a zoomé ou déplacé la vue : la caméra ne bouge plus toute seule jusqu'à « Vue d'ensemble »
   private parked: number | null = null; // « Vue d'ensemble » demandée pendant l'action de ce pion : la caméra repart au pion suivant
   private camNow: CamView = OVERVIEW; private camTo: CamView = OVERVIEW;
   private glide: { from: CamView; t0: number; dur: number } | null = null;
-  private get camMode(): ArenaCam { return this.big ? this.opts.cam?.() || 'fixe' : 'fixe'; }
-  private get auto() { return this.camMode !== 'fixe' || this.camTo !== OVERVIEW || !!this.glide; }
+  private get follows() { return this.big && new URLSearchParams(location.search).get('cam') !== 'non'; }
+  private get auto() { return this.follows || this.camTo !== OVERVIEW || !!this.glide; }
   /** Vue changée par le joueur (bouton « Vue d'ensemble » à montrer) : la caméra automatique ne compte pas. */
   offView() { return (this.zoom > 1.01 && (this.manual || !this.auto)) || this.turned(); }
   /** Temps qu'il reste au glissement de la caméra (ms) : l'adversaire attend qu'elle soit posée. */
   camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - performance.now()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
-  camState() { return { mode: this.camMode, now: this.camNow, to: this.camTo, manual: this.manual, gliding: !!this.glide }; }
+  camState() { return { follows: this.follows, now: this.camNow, to: this.camTo, manual: this.manual, gliding: !!this.glide }; }
   /** Point du sol au milieu de la partie libre de l'écran (entre la frise et le bandeau). */
   private midGround() {
     const s = safeNdc(this.canvas, 0.94); this.ray.setFromCamera(new THREE.Vector2((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2), this.camera);
@@ -364,7 +366,7 @@ export class Arena3D {
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => Math.max(Math.abs(f.x - act!.x), Math.abs(f.y - act!.y)), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
     const { ex, ez } = sqSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const to = camGoal(still ? 'fixe' : this.camMode, act ? at(act) : null, act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [], { x: ex / 2, z: ez / 2 }, this.camTo);
+    const to = camGoal(act && this.follows && !still ? at(act) : null, act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [], { x: ex / 2, z: ez / 2 }, this.camTo);
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
@@ -406,11 +408,46 @@ export class Arena3D {
   turned() { return Math.abs(this.orbYaw) > 0.01 || Math.abs(this.tiltOff) > 0.01; }
   camAngles() { return { yaw: this.orbYaw, tilt: this.tiltOff }; }
   zoomed() { return this.zoom > 1.01; }
+  // ---------- survol à la souris (PC) : étiquette du pion ----------
+  private mouse: { x: number; y: number } | null = null; private hover: number | null = null; private allMarks = false;
+  /** Haut de la tête d'un pion, en hauteur dans l'arène (cavalier plus haut). */
+  private topOf(f: { type: UnitType; owner: Player }) { return this.figFor(f) ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
+  /** Pion sous la souris, le plus proche de la caméra : son contour à l'écran suffit (chercher dans les facettes des figurines fines serait trop lent). */
+  private hovered(): number | null {
+    if (!this.mouse || !this.big) return null;
+    let best: number | null = null, d0 = Infinity; const { x, y } = this.mouse, right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.figs.forEach((e, id) => { if (!e.f) return;
+      const at = e.obj.position, r = this.animFor(e.f)?.horse ? 0.55 : 0.32, d = at.distanceTo(this.camera.position); if (d >= d0) return;
+      const foot = this.toScreen(at), side = this.toScreen(at.clone().addScaledVector(right, r)), head = this.toScreen(at.clone().add(new THREE.Vector3(0, this.topOf(e.f) + 0.05, 0))), w = side.x - foot.x;
+      if (Math.abs(x - (foot.x + head.x) / 2) <= w && y >= head.y && y <= foot.y + w * 0.5) { best = id; d0 = d; } });
+    return best;
+  }
+  private refreshHover() {
+    const id = this.hovered(), was = this.hover; if (id === null && was === null) return;
+    this.hover = id; if (id !== was) { this.refreshMarks(); this.request(); }
+    const e = id !== null ? this.figs.get(id) : null, s = e ? this.toScreen(e.obj.position.clone().add(new THREE.Vector3(0, this.topOf(e.f!) + (e.f!.target ? 0.1 + (MARK_H + DMG_H) / this.zoom : 0.06), 0))) : { x: 0, y: 0 };
+    this.opts.onHover?.(id, s.x, s.y);
+  }
+  /** Touche Alt tenue : repères de tous les pions. */
+  showAllMarks(on: boolean) { if (this.allMarks !== on) { this.allMarks = on; this.refreshMarks(); this.request(); } }
+  /** Repères montrés ou non, toujours à la même taille à l'écran quel que soit le zoom. */
+  private refreshMarks() {
+    const st = this.opts.marks?.() || 'mini', h = MARK_H / this.zoom, low = st === 'survol' && !this.allMarks ? 0 : h; // sans repères, le cadre des dégâts descend
+    this.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'), d = e.obj.getObjectByName('dmg'); if (!m || !e.f) return;
+      // dégâts annoncés : petit cadre (Hervé, 21/12/2026), posé juste au-dessus de la ligne de repères
+      if (d) { const dh = DMG_H / this.zoom; d.scale.set(dh * 2, dh, 1); d.position.y = (m.userData.top as number) + 0.1 + low + dh / 2; }
+      m.visible = markShown(st, e.f, this.allMarks, id === this.hover); m.scale.set(h * (m.userData.ratio as number), h, 1); m.position.y = (m.userData.top as number) + 0.07 + h / 2; });
+  }
+  /** Pour les tests : repères visibles (id → hauteur à l'écran, en points). */
+  marksShown() { const o: Record<number, number> = {}; this.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'); if (!m?.visible) return; const a = m.getWorldPosition(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(m.scale.y / 2);
+    o[id] = this.toScreen(a.clone().sub(up)).y - this.toScreen(a.clone().add(up)).y; }); return o; }
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }
   /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
   private bindView() {
+    this.canvas.addEventListener('pointermove', e => { this.mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; if (this.big && this.visible) this.refreshHover(); });
+    this.canvas.addEventListener('pointerleave', () => { this.mouse = null; this.refreshHover(); });
     this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), orbit: (a, b) => this.orbit(a, b), panBy: (x0, y0, x1, y1) => {
       const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
       this.takeOver(); this.pan.sub(b.sub(a)); this.clampPan(); this.applyView();
@@ -475,31 +512,19 @@ export class Arena3D {
     });
   }
   /** Repères de la figurine (Hervé, 21/12/2026) : chevrons de rang, arme, étoiles d'expérience, à la place du rond blanc (voir marques3d.ts). */
-  private addMarks(g: THREE.Group, f: ArenaFig, style: 'A' | 'B' | 'C', top: number) {
-    const ns = (f.level || 1) - 1, rang: Mark = { k: 'rang', type: f.type }, arme: Mark = { k: 'arme', weapon: f.weapon }, et: Mark[] = ns > 0 ? [{ k: 'etoiles', n: ns }] : [];
-    const tex = (k: string, ms: Mark[], fond?: string) => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {}); t.name = k;
-      drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars, fond).then(() => { t.needsUpdate = true; this.request(); }); return t; };
-    const sprite = (ms: Mark[], h: number, fond?: string) => {
-      const k = 'mq' + style + JSON.stringify(ms) + (fond || ''), s = new THREE.Sprite(this.got(k, () => new THREE.SpriteMaterial({ map: tex(k, ms, fond), transparent: true, depthWrite: false })));
-      s.scale.set(h * marksWidth(ms) / MARK_PX, h, 1); s.position.set(0, top + 0.08, 0); s.renderOrder = 5; g.add(s); return s;
-    };
-    const flat = (m: Mark, x: number) => { // au sol, de part et d'autre de la barre de PV
-      const k = 'mqs' + JSON.stringify(m), h = 0.2, w = h * marksWidth([m]) / MARK_PX;
-      const p = new THREE.Mesh(this.got('mqg' + w, () => new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2)), this.got(k, () => new THREE.MeshBasicMaterial({ map: tex(k, [m]), transparent: true, depthWrite: false })));
-      p.position.set(x, 0.017, 0.4); p.renderOrder = 2; g.add(p); return p;
-    };
-    let o: THREE.Object3D;
-    if (style === 'C') { flat(rang, -0.4); o = flat(arme, 0.4); if (ns) sprite(et, 0.18); }
-    else o = sprite([rang, arme, ...et], style === 'A' ? 0.21 : 0.19, style === 'B' ? TEAM[f.owner] : undefined);
-    o.name = 'marques'; Object.assign(o.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1 });
+  private addMarks(g: THREE.Group, f: ArenaFig, top: number) {
+    const ns = (f.level || 1) - 1, ms: Mark[] = [{ k: 'rang', type: f.type }, { k: 'arme', weapon: f.weapon }, ...(ns > 0 ? [{ k: 'etoiles' as const, n: ns }] : [])];
+    const s = new THREE.Sprite(this.got('mq' + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
+      drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars).then(() => { t.needsUpdate = true; this.request(); });
+      return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }));
+    s.name = 'marques'; s.renderOrder = 5; Object.assign(s.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1, ratio: marksWidth(ms) / MARK_PX, top }); g.add(s); // taille et visibilité : refreshMarks
   }
   /** Barre de PV (PV montrés : ceux d'avant le coup tant que le coup n'a pas porté, Hervé 21/12/2026). */
   private hpMesh(f: ArenaFig, hp: number) {
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
-    const court = !!this.figFor(f) && markStyle() === 'C'; // maquette C : chevrons et arme de chaque côté
     const loss = f.target && hp === f.hp ? f.target.dmg : 0;
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const hb = new THREE.Mesh(this.got('hpg' + court, () => new THREE.PlaneGeometry(court ? 0.56 : 0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
+    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? HP_COL[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
@@ -557,11 +582,11 @@ export class Arena3D {
       fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'anneau reste au sol, sous la barre de PV
     } else { body.add(m1, m2, m3); g.add(body); }
 
-    const ms = fig ? markStyle() : 'rond', top = H * (fig && this.animFor(f)?.horse ? MOUNTED_H : 1); // tête du cavalier, plus haute que celle des pions à pied
-    if (ms === 'rond') { // pions en bois (téléphone) : pastille d'arme (même picto que partout ailleurs)
+    const top = this.topOf(f);
+    if (!fig) { // pions en bois (téléphone) : pastille d'arme (même picto que partout ailleurs)
       const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
       ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
-    } else this.addMarks(g, f, ms, top);
+    } else this.addMarks(g, f, top);
     { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
@@ -581,7 +606,7 @@ export class Arena3D {
     if (f.target) {
       // pas d'anneau rouge sous la cible (Hervé, 15/12/2026) : l'étiquette « −N » et les crans rouges de la barre de PV suffisent
       const txt = '−' + f.target.dmg + (f.target.kill ? '†' : '');
-      const t = new THREE.Sprite(this.spriteTex('dmg' + txt, 96, 48, c => {
+      const t = new THREE.Sprite(this.spriteTex('dmg' + txt, 96, 48, c => { // pion en bois : taille d'avant ; figurines : refreshMarks
         c.fillStyle = '#D2392B'; c.fillRect(2, 2, 92, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(2, 2, 92, 44);
         c.fillStyle = '#fff'; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 48, 26);
       }));
@@ -689,7 +714,7 @@ export class Arena3D {
       this.markGroup.add(a, b);
     });
     this.follow(v, now, fast);
-    this.refreshFade();
+    this.refreshFade(); this.refreshMarks(); this.refreshHover();
     this.request();
   }
   /** Solution A d'Hervé (15/12/2026) : un pion devant une case marquée devient presque transparent, sauf le pion qui joue et les cibles ;
@@ -826,7 +851,7 @@ export class Arena3D {
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
-    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
     else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());

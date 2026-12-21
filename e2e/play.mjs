@@ -128,7 +128,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D ` + JSON.stringify(st.hpWho));
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);
     if (st.dmgBad) note(vp.name, when + ` : dégâts prévus (−N) faux sur ${st.dmgBad} pion(s) de l'arène 3D`);
-    if (!st.inside) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran');
+    const vue = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), r = document.getElementById('arena3d').getBoundingClientRect(), p = f && a.cellScreen(f.x, f.y); return { zoomed: a.zoomed(), vu: !p || (p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom) }; });
+    if (!st.inside && !vue.zoomed) note(vp.name, when + ' : coins de l\'arène 3D hors de l\'écran'); // PC : la caméra accompagne le pion qui joue (Hervé, 21/12/2026), les coins sont vérifiés en vue d'ensemble
+    if (!vue.vu) note(vp.name, when + ' : pion qui joue hors de l\'écran');
     if (st.calls > 120) note(vp.name, when + ' : arène 3D, trop d\'appels de dessin (' + st.calls + ')');
   };
   const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: 15000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
@@ -495,6 +497,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
         await page.evaluate(() => document.activeElement && document.activeElement.blur());
         if (await page.evaluate(() => !document.getElementById('overview').hidden)) note(vp.name, 'arène : bouton « Vue d\'ensemble » visible sans zoom');
         const mid = await page.evaluate(() => { const r = document.getElementById('arena3d').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 }; });
+        await page.keyboard.press('Space'); await page.waitForTimeout(150); // la caméra accompagne le pion qui joue : on part de toute l'arène
+        if (!(await page.evaluate(() => window.kenbuArena3d.shown().inside))) note(vp.name, 'arène : vue d\'ensemble, coins hors de l\'écran');
         const c0 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
         await page.mouse.move(mid.x, mid.y); for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -120); await page.waitForTimeout(250);
         const z = await page.evaluate(() => { const ov = document.getElementById('overview'), r = ov.getBoundingClientRect(), af = document.getElementById('afrise').getBoundingClientRect();
