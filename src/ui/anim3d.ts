@@ -203,7 +203,7 @@ const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
 export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number }) {
   const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
-  const ring = groundRing(opts.radius, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; g.add(ring);
+  const ring = groundRing(opts.radius, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; g.add(ring);
   const body = new THREE.Group(); body.name = 'corps'; g.add(body);
   const hf = af.horse;
   // cavalier : le cheval est la figurine de base, le cavalier est assis sur sa selle et suit le dos du cheval

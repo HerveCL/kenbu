@@ -10,6 +10,7 @@ import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
+import { ARENA_CAMS, CAM_NAMES, type ArenaCam } from './ui/arenaCam';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -47,6 +48,8 @@ const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
 /** Petit temps d'arrêt avant que l'adversaire joue, sur le plateau et à chaque pion de l'arène (Hervé, 19/12/2026 : l'IA enchaînait aussitôt). */
 const AI_PAUSE = 900;
 /** Temps qu'il reste aux gestes en cours dans l'arène en relief (ms). */
+/** Caméra de l'arène en route vers le pion qui joue : l'adversaire attend qu'elle soit posée. */
+const camWait = () => { const t = a3d && want3d() ? a3d.camLeft() : 0; return t ? t + 200 : 0; };
 const gestLeft = () => (a3d && want3d() ? Math.max(a3d.fxLeft(), a3d.walkLeft()) : 0);
 /** Temps qu'il reste à la marche des pions sur le plateau en relief (ms) : l'IA attend que son pion soit arrivé. */
 const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
@@ -71,6 +74,8 @@ let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 let arenaNo = 0;
 /** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
 let aiLevel: S.AiLevel = 'normal';
+/** Caméra de l'arène sur PC (essais d'Hervé, 21/12/2026) : réglage du menu, ou ?cam=A|B|C. */
+let arenaCam: ArenaCam = 'fixe';
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
@@ -83,12 +88,13 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel, arenaCam })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
-    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; }
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; if (ARENA_CAMS.includes(s.arenaCam)) arenaCam = s.arenaCam; }
   } catch { /* réglages par défaut */ }
+  const c = new URLSearchParams(location.search).get('cam') as ArenaCam; if (ARENA_CAMS.includes(c)) arenaCam = c;
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
@@ -137,7 +143,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }) });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), cam: () => arenaCam });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -367,7 +373,8 @@ function settings(level = true) {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
-    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '');
+    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '')
+    + (level && pcWide() ? `<label class="tog">Caméra de l'arène (essai) <select id="acam">${ARENA_CAMS.map(c => `<option value="${c}" ${arenaCam === c ? 'selected' : ''}>${CAM_NAMES[c]}</option>`).join('')}</select></label>` : '');
 }
 
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
@@ -575,7 +582,7 @@ function render() {
     const pc = pcWide(), af = $('afrise'); af.hidden = !pc; af.innerHTML = pc ? arenaParts().strip : ''; $('panel').innerHTML = pc ? '' : arenaPanel();
     fr.innerHTML = arenaTagHtml() + (phoneLog ? jPillHtml() : ''); fr.hidden = false;
     $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena();
-    const ov = $('overview'); ov.hidden = !a3d?.zoomed(); ov.style.top = pc ? Math.round(af.getBoundingClientRect().bottom + 8) + 'px' : ''; // PC : sous la frise de l'ordre de jeu
+    const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = pc ? Math.round(af.getBoundingClientRect().bottom + 8) + 'px' : ''; // PC : sous la frise de l'ordre de jeu
     return; }
   $('afrise').hidden = true; $('afrise').innerHTML = '';
   fr.hidden = !phoneLog; fr.innerHTML = phoneLog ? jPillHtml() : ''; arenaFocus = null; arenaTerrOpen = false;
@@ -617,6 +624,7 @@ document.addEventListener('change', e => {
   const t = e.target as HTMLInputElement | HTMLSelectElement;
   if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
   if (t.id === 'vmode') { viewMode = t.value as ViewMode; render(); }
+  if (t.id === 'acam') { arenaCam = t.value as ArenaCam; if (arena) render(); }
   if (t.id === 'cmode') combatMode = t.value as CombatMode;
   if (t.id === 'ailevel' && S.AI_LEVELS.includes(t.value as S.AiLevel)) aiLevel = t.value as S.AiLevel;
   if (t.id === 'terr') { terrainOn = (t as HTMLInputElement).checked; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }
@@ -699,7 +707,7 @@ function arenaTick() {
     // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
     setTimeout(run, wait(a.type === 'move' ? Math.max(450, gestLeft() + 150) : Math.max(650, gestLeft() + 250)));
   };
-  setTimeout(run, wait(Math.max(AI_PAUSE, gestLeft() + 250)));
+  setTimeout(run, wait(Math.max(AI_PAUSE, gestLeft() + 250, camWait())));
 }
 function endArena() {
   if (!arena) return;
@@ -724,7 +732,7 @@ function drawArena() {
     $('board').innerHTML = '';
     a3d.update({ key: arenaKey(A), w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
     return;
   }
   let h = PATTERNS;
@@ -790,7 +798,7 @@ function arenaParts() {
   const tile = (id: number) => {
     const x = Arena.fighter(A, id)!, now = id === A.active && !over, gone = shp(x) <= 0;
     return `<button class="ftile p${x.owner} ${now ? 'now' : ''} ${id === arenaFocus ? 'focus' : ''} ${gone ? 'dead' : ''}" data-fig="${id}" aria-label="${esc(figLine(x))}${gone ? ', tombé' : ''}" title="${esc(figLine(x))} · Initiative ${x.s.init}">
-      ${portraitHtml(x, pc ? (now ? 58 : 46) : now ? 46 : 36, gone)}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}${pc ? `<span class="fnm">${esc(x.name || S.TYPES[x.type].name)}</span>` : ''}</button>`;
+      ${pc ? `<span class="frk">${rankIcon(x.type, 12)}` : ''}${portraitHtml(x, pc ? (now ? 58 : 46) : now ? 46 : 36, gone)}${pc ? '</span>' : ''}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}${pc ? `<span class="fnm">${esc(x.name || S.TYPES[x.type].name)}</span>` : ''}</button>`;
   };
   const strip = `<div class="fstrip" id="fstrip">${o.now.map(tile).join('')}`
     + (later.length && !over ? `<span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>` : '') + (over ? o.next : later).map(tile).join('')

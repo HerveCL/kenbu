@@ -46,6 +46,14 @@ export const FACE_CAM = 0.6;
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
 /** Pions agrandis sur grand écran (PC). */
 export const PC_PAWN = 1.2;
+export const STAR_PX = 32;
+/** Étoiles d'expérience en ligne, à partir de la place `from` (dessin commun au plateau et à l'arène). */
+export function drawStars(c: CanvasRenderingContext2D, n: number, from = 0) {
+  for (let i = 0; i < n; i++) {
+    const x = STAR_PX * (i + from + 0.5); c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
+    c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+  }
+}
 /** Étoiles d'expérience : taille d'une étoile et hauteur au-dessus de la tête (figurine) ou du pion en bois. */
 export const XP_STAR = { fig: { s: 0.17, dy: 0.06 }, pawn: { s: 0.22, dy: 0.3 } };
 /** Cases étirées en largeur sur grand écran (PC). */
@@ -525,10 +533,7 @@ export class Board3D {
         if (withShield) { // petit bouclier plein, même trait que les étoiles
           c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore();
         }
-        for (let i = 0; i < ns; i++) {
-          const x = 16 + 32 * (i + (withShield ? 1 : 0)); c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
-          c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
-        }
+        drawStars(c, ns, withShield ? 1 : 0);
       }), transparent: true, depthWrite: false })));
       xs.name = ns > 0 ? 'xp' : 'garde'; xs.userData.level = p.level; xs.userData.guard = withShield;
       // plus petites et juste au-dessus de la tête (Hervé, 20/12/2026 : trop grosses et trop hautes)

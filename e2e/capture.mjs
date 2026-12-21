@@ -9,6 +9,7 @@
    Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
    campagne-clan, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 (carte à l'étape 4 ; campagne = toutes), tout.
    Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
+             --xp : pions déjà expérimentés (étoiles 1, 2, 3, 0…), sur le plateau et dans l'arène,
              --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
    Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
 import { chromium } from 'playwright';
@@ -61,6 +62,7 @@ for (const s of scenes) { // chaque scène part d'une page neuve
     if (s !== 'clan') await clic('#toPlace');
     if (s !== 'clan' && s !== 'placement') {
       await clic('#autoPlace'); await clic('#start'); await pret('kenbu3d');
+      if (args.includes('--xp')) { await page.evaluate(() => { [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [2, 5, 9, 0][(i + o) % 4]; })); window.kenbuDebug.render(); }); await image(); }
       if (ARENES[s]) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), ARENES[s]); await page.waitForTimeout(300); await pret('kenbuArena3d'); }
     }
   }

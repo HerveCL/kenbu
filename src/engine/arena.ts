@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 6×8 (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
-import { rng, stats, zoneOf, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
+import { rng, level, stats, zoneOf, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
@@ -19,6 +19,8 @@ export interface Fighter extends Pos {
   hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; /** kits de soin (campagne) */ kit?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
   /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
   mods?: Mods;
+  /** Niveau d'expérience (1 à 4), pour les étoiles au-dessus du pion ; déjà compté dans s. */
+  level?: number;
 }
 export type ModKey = 'att' | 'def' | 'dmg' | 'move' | 'init';
 export type Mods = Partial<Record<ModKey, { v: number; why: string }>>;
@@ -77,7 +79,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
-    return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
+    return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
       bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
