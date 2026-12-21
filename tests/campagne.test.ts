@@ -1,0 +1,239 @@
+import { test, expect } from 'vitest';
+import { appendFileSync } from 'node:fs';
+import * as S from '../src/engine/board';
+import * as A from '../src/engine/arena';
+import * as C from '../src/engine/campaign';
+// Mode campagne (fiche « Kenbu – Mode campagne », choix d'Hervé le 21/12/2026). Mesures longues : SIM=1 N=100 npx vitest run tests/campagne.test.ts (résultats dans /tmp/sim.txt)
+const out = (s: string) => { if (process.env.SIM) appendFileSync('/tmp/sim.txt', s + '\n'); };
+const CLAN: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'yumi' }, { type: 'soldat', weapon: 'nodachi' }];
+
+test('carte mixte : 6 étapes, départ et château fixes, chaque province a une entrée et une sortie, vraies provinces sans doublon', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const m = C.makeMap(seed);
+    const step = (s: number) => m.filter(n => n.step === s);
+    expect(step(0).map(n => n.province)).toEqual([C.START_PROVINCE]);
+    expect(step(5).map(n => n.kind)).toEqual(['chateau']);
+    expect(step(5)[0].province).toBe(C.CASTLE_PROVINCE);
+    for (let s = 1; s < 5; s++) {
+      expect(step(s).length).toBeGreaterThanOrEqual(2); expect(step(s).length).toBeLessThanOrEqual(3);
+      expect(step(s).some(n => C.isFight(n.kind))).toBe(true);
+    }
+    m.forEach(n => {
+      if (n.step < 5) { expect(n.next.length).toBeGreaterThan(0); n.next.forEach(id => expect(m.find(x => x.id === id)!.step).toBe(n.step + 1)); }
+      if (n.step > 0) expect(m.some(p => p.next.includes(n.id))).toBe(true);
+      expect(C.PROVINCES.some(p => p.name === n.province)).toBe(true);
+      if (C.isFight(n.kind)) expect(C.CLANS).toContain(n.clan);
+    });
+    expect(new Set(m.map(n => n.province)).size).toBe(m.length);
+  }
+});
+
+test('le clan de départ : 6 points au plus et un daimyō obligatoire (le seigneur)', () => {
+  expect(() => C.newCampaign({ clan: [{ type: 'cavalier', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }] })).toThrow();
+  expect(() => C.newCampaign({ clan: [{ type: 'roi', weapon: 'katana' }, { type: 'roi', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }] })).toThrow();
+  const c = C.newCampaign({ seed: 3, clan: CLAN });
+  expect(c.clan.find(m => m.cid === c.lord)!.type).toBe('roi');
+  expect(new Set(c.clan.map(m => m.name)).size).toBe(3);
+  expect([C.capFor(0), C.capFor(1), C.capFor(2), C.capFor(4), C.capFor(5)]).toEqual([6, 6, 7, 7, 8]);
+});
+
+test('blessures : bras −1 ATT, côtes −2 PV, œil −1 INI et −1 portée d\'arc, jambe −1 déplacement dans l\'arène', () => {
+  const base = { type: 'cavalier' as S.UnitType, weapon: 'yumi' as S.WeaponKey, xp: 0 };
+  const s0 = S.stats(base);
+  expect(S.stats({ ...base, wounds: ['bras'] }).att).toBe(s0.att - 1);
+  expect(S.stats({ ...base, wounds: ['cotes'] }).hp).toBe(s0.hp - 2);
+  expect(S.stats({ ...base, wounds: ['oeil'] }).init).toBe(s0.init - 1);
+  expect(S.stats({ ...base, wounds: ['cicatrice'] })).toEqual(s0);
+  const u = (w: S.WoundKey[]) => ({ id: 1, owner: 0, ...base, wounds: w, q: 0, r: 0, leftZone: true, revealed: true, attacking: false, moved: 0 } as S.Unit);
+  const foe = { ...u([]), id: 2, owner: 1, type: 'soldat', weapon: 'katana' } as S.Unit;
+  const mk = (w: S.WoundKey[]) => A.create({ q: 0, r: 0, terrain: 'plaine', att: [u(w)], def: [foe] } as S.Combat, { seed: 1 });
+  const f0 = A.fighter(mk([]), 1)!, A1 = mk(['jambe', 'oeil']), f1 = A.fighter(A1, 1)!;
+  expect(f1.move).toBe(f0.move - 1);
+  expect(A.rangeOf(A1, f1)).toBe(A.rangeOf(mk([]), f0) - 1);
+  // au bambou (portée 2), l'œil blessé ne descend pas sous 2
+  const Ab = A.create({ q: 0, r: 0, terrain: 'bambou', att: [u(['oeil'])], def: [foe] } as S.Combat, { seed: 1 });
+  expect(A.rangeOf(Ab, A.fighter(Ab, 1)!)).toBe(2);
+});
+
+test('la bataille reprend le clan de campagne : XP, blessures, noms et numéros de pion', () => {
+  const c = C.newCampaign({ seed: 5, clan: CLAN });
+  c.clan[1].xp = 4; c.clan[1].wounds = ['bras'];
+  const g = C.enter(c, C.choices(c)[0].id)!;
+  expect(g.rules?.renfort).toBe(true);
+  const mine = g.units.filter(u => u.owner === 0);
+  expect(mine.length).toBe(3);
+  const cav = mine.find(u => u.cid === c.clan[1].cid)!;
+  expect(cav.xp).toBe(4); expect(cav.wounds).toEqual(['bras']); expect(cav.name).toBe(c.clan[1].name);
+  const pts = g.units.filter(u => u.owner === 1).reduce((a, u) => a + S.TYPES[u.type].cost, 0);
+  expect(pts).toBe(6);
+  expect(C.choices(c)).toEqual([]); // pas d'autre province pendant la bataille
+});
+
+/** Fait tomber tout ton clan dans un combat gagné ou perdu par ton camp, et renvoie le résultat. */
+function fall(seed: number, sideWon: boolean, wounds: S.WoundKey[] = []) {
+  const c = C.newCampaign({ seed, clan: CLAN });
+  c.clan.forEach(m => { m.wounds = wounds.slice(); });
+  const g = C.enter(c, C.choices(c)[0].id)!;
+  const mine = g.units.filter(u => u.owner === 0), foes = g.units.filter(u => u.owner === 1);
+  const rep = { q: 0, r: 0, terrain: 'plaine', attackers: mine.map(u => ({ ...u })), defenders: foes.map(u => ({ ...u })), attWin: sideWon, log: [], dead: mine.map(u => ({ ...u })) } as S.CombatReport;
+  g.units = sideWon ? foes.slice(0, 0) : foes; g.winner = sideWon ? 0 : 1;
+  return { c, o: C.outcome(c, g, [rep]) };
+}
+test('pion tombé : survit blessé à 75 % si son camp gagne le combat, 50 % s\'il le perd (retraite, Hervé 21/12/2026)', () => {
+  let w = 0, l = 0, n = 0;
+  for (let seed = 1; seed <= 300; seed++) { w += 3 - fall(seed, true).o.dead.length; l += 3 - fall(seed, false).o.dead.length; n += 3; }
+  out('survie : combat gagné ' + Math.round(100 * w / n) + ' %, perdu ' + Math.round(100 * l / n) + ' %');
+  expect(w / n).toBeGreaterThan(0.69); expect(w / n).toBeLessThan(0.81);
+  expect(l / n).toBeGreaterThan(0.44); expect(l / n).toBeLessThan(0.56);
+  expect(fall(1, false).o.koku).toBe(8); // retraite : 8 koku après une défaite
+});
+test('une 3e blessure est mortelle', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { o } = fall(seed, true, ['bras', 'cicatrice']);
+    expect(o.wounded.length).toBe(0); expect(o.dead.length).toBe(3);
+  }
+});
+test('mort du seigneur = fin de la campagne ; mode normal : la bataille perdue se recommence une fois, pas en mode Honneur', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const { c, o } = fall(seed, false);
+    expect(o.canRetry).toBe(true);
+    const before = JSON.stringify(c.clan);
+    const g2 = C.retry(c);
+    expect(JSON.stringify(c.clan)).toBe(before);
+    expect(g2.units.filter(u => u.owner === 0).length).toBe(3);
+    expect(() => C.retry(c)).toThrow();
+    const lordGone = o.dead.some(d => d.type === 'roi');
+    C.accept(c, o);
+    expect(c.status).toBe(lordGone ? 'perdue' : 'en_cours');
+    if (lordGone) { expect(c.lostWhy).toMatch(/seigneur/); break; }
+  }
+  const h = C.newCampaign({ seed: 2, mode: 'honneur', clan: CLAN });
+  const g = C.enter(h, C.choices(h)[0].id)!; g.winner = 1;
+  expect(C.outcome(h, g, []).canRetry).toBe(false);
+  expect(() => C.retry(h)).toThrow();
+});
+
+test('koku : gains de victoire, doublés en élite ; camp : plafond de points, prix, soins moins chers au village, promotion au niveau 3', () => {
+  const c = C.newCampaign({ seed: 9, clan: CLAN });
+  const g = C.enter(c, C.choices(c)[0].id)!;
+  const kills = g.units.filter(u => u.owner === 1).length;
+  const rep = { q: 0, r: 0, terrain: 'plaine', attackers: [], defenders: [], attWin: true, log: [], dead: g.units.filter(u => u.owner === 1).map(u => ({ ...u })) } as unknown as S.CombatReport;
+  g.units = g.units.filter(u => u.owner === 0); g.winner = 0;
+  const o = C.outcome(c, g, [rep]);
+  expect(o.koku).toBe(C.GAINS.victoire + C.GAINS.ennemi * kills);
+  C.accept(c, o);
+  expect(c.koku).toBe(o.koku); expect(c.step).toBe(1);
+  expect(() => C.recruit(c, 'soldat', 'katana')).toThrow(); // 6 points sur 6
+  expect(() => C.promote(c, c.clan[1].cid)).toThrow(); // niveau trop bas
+  c.step = 2; // plafond 7
+  const k = c.koku; C.recruit(c, 'soldat', 'yumi'); expect(c.koku).toBe(k - C.PRICES.soldat);
+  expect(C.clanPoints(c)).toBe(7);
+  expect(() => C.recruit(c, 'soldat', 'katana')).toThrow();
+  c.clan[0].wounds = ['jambe']; c.koku = 20;
+  C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin);
+  c.clan[0].wounds = ['jambe']; c.rest = { node: 0, kind: 'village' };
+  C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin - C.PRICES.soinVillage);
+  expect(() => C.buyKit(c)).toThrow(); // 2 kits offerts au départ = déjà le maximum
+  c.kits = 0; c.koku = 20; C.buyKit(c); C.buyKit(c); expect(() => C.buyKit(c)).toThrow();
+  expect(() => C.dismiss(c, c.lord)).toThrow();
+  C.dismiss(c, c.clan[3].cid); c.step = 5; c.koku = 30; c.clan[1].xp = 5;
+  C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
+  expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
+});
+
+test('ennemis sans expérience aux 2 premières batailles, vétérans ensuite ; 2 kits de soin au départ, portés par le seigneur d\'abord', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const c = C.newCampaign({ seed, clan: CLAN });
+    expect(c.kits).toBe(C.KITS_START);
+    c.nodes.forEach(n => {
+      if (!C.isFight(n.kind)) return;
+      const xp = C.enemyClan(c, n).reduce((a, e) => a + (e.xp || 0), 0);
+      if (n.step < 2) expect(xp).toBe(0);
+      if (n.kind === 'chateau') expect(xp).toBeGreaterThan(0);
+    });
+    const g = C.enter(c, C.choices(c)[0].id)!;
+    const lord = g.units.find(u => u.cid === c.lord)!;
+    expect(lord.kit).toBe(1);
+    expect(g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0)).toBe(2);
+    expect(g.units.filter(u => u.owner === 1).some(u => u.kit)).toBe(false);
+  }
+});
+
+test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la place d\'attaquer, une seule fois ; les kits non utilisés restent au clan', () => {
+  const mk = (id: number, owner: S.Player, extra: Partial<S.Unit> = {}) => ({ id, owner, type: 'cavalier', weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: true, attacking: false, moved: 0, ...extra } as S.Unit);
+  const A1 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, { kit: 1 }), mk(2, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
+  const f = A.fighter(A1, 1)!, ally = A.fighter(A1, 2)!;
+  A1.active = 1; ally.x = f.x + 1; ally.y = f.y; ally.hp = 2;
+  expect(A.healTargets(A1, f).map(o => o.id)).toEqual([2]);
+  expect(A.aiChoose(A1, 'normal')).toEqual([{ type: 'soin', id: 2 }]);
+  A.doHeal(A1, 2);
+  expect(ally.hp).toBe(5); expect(f.kit).toBe(0);
+  expect(A.healTargets(A1, f)).toEqual([]);
+  expect(A.result(A1).kits).toEqual({ 1: 0 });
+  // au plateau, le pion garde ce qu'il lui reste
+  const g = S.newGame({ seed: 1, shape: 'allonge' }); const u = S.addUnit(g, 0, 'roi', 'katana', -4, 0, { kit: 2 });
+  S.applyCombat(g, { q: 0, r: 0, terrain: 'plaine', att: [u], def: [] } as S.Combat, { attWin: true, deadIds: [], kills: {}, log: [], kits: { [u.id]: 1 } });
+  expect(u.kit).toBe(1);
+  // sans kit (partie normale), rien ne change
+  const A2 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
+  expect(A.healTargets(A2, A.fighter(A2, 1)!)).toEqual([]);
+  expect(A.result(A2).kits).toBeUndefined();
+});
+
+test('carte : brouillard (traversées, choix, château) et traces des batailles', () => {
+  const c = C.newCampaign({ seed: 7, clan: CLAN });
+  const v0 = C.visible(c).map(n => n.step).sort();
+  expect(v0).toEqual([0, 5]);
+  const g = C.enter(c, C.choices(c)[0].id)!; g.winner = 0;
+  C.accept(c, C.outcome(c, g, []));
+  expect(c.results[c.path[0]]).toBe('victoire');
+  const v1 = C.visible(c);
+  expect(v1.filter(n => n.step === 1).length).toBe(C.choices(c).length);
+  expect(v1.some(n => n.step === 2)).toBe(false);
+  c.scout = true;
+  expect(C.visible(c).some(n => n.step === 2)).toBe(true);
+});
+
+/** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
+function campaign(seed: number, ai: S.AiLevel = 'normal') {
+  const c = C.newCampaign({ seed, ai, clan: CLAN });
+  let battles = 0, wins = 0, guard = 0;
+  while (c.status === 'en_cours' && guard++ < 20) {
+    const opts = C.choices(c);
+    const wounded = c.clan.some(m => m.wounds.length);
+    const nd = opts.find(n => wounded && n.kind === 'village') || opts.find(n => n.kind === 'bataille') || opts[0];
+    let g = C.enter(c, nd.id);
+    if (g) {
+      let reps: S.CombatReport[] = [];
+      for (;;) {
+        g.phase = 'play'; reps = []; let t = 0;
+        while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? 'normal' : ai).forEach(p => S.move(g!, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t, { 0: 'normal', 1: ai }))); }
+        const o = C.outcome(c, g, reps);
+        if (o.canRetry) { g = C.retry(c); continue; }
+        battles++; if (o.won) wins++;
+        C.accept(c, o); break;
+      }
+    } else if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* pas de place */ } }
+    // camp : soins, puis recrues
+    if (c.status !== 'en_cours') break;
+    c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
+    while (c.status === 'en_cours' && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
+    expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
+    c.clan.forEach(m => expect(m.wounds.length).toBeLessThanOrEqual(C.MAX_WOUNDS));
+    expect(c.koku).toBeGreaterThanOrEqual(0);
+  }
+  return { c, battles, wins };
+}
+test('une campagne complète se joue jusqu\'au bout', () => {
+  const { c, battles } = campaign(4);
+  expect(c.status).not.toBe('en_cours');
+  expect(battles).toBeGreaterThan(0);
+}, 300000);
+(process.env.SIM ? test : test.skip)('mesures : campagnes IA contre IA', () => {
+  const N = +(process.env.N || 40);
+  for (const ai of ['facile', 'normal'] as S.AiLevel[]) {
+    let won = 0, b = 0, w = 0, dead = 0, koku = 0, lordLost = 0;
+    for (let i = 1; i <= N; i++) { const r = campaign(i, ai); if (r.c.status === 'gagnee') won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; if (/seigneur/.test(r.c.lostWhy || '')) lordLost++; }
+    out(`campagne contre ${ai} (N=${N}) : gagnées ${Math.round(100 * won / N)} %, batailles ${(b / N).toFixed(1)} dont gagnées ${Math.round(100 * w / Math.max(1, b))} %, morts ${(dead / N).toFixed(1)}, seigneur tué ${Math.round(100 * lordLost / N)} %, koku restant ${(koku / N).toFixed(0)}`);
+  }
+}, 3600000);

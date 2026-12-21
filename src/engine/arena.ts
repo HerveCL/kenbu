@@ -15,7 +15,7 @@ const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
 export interface Pos { x: number; y: number }
 export interface Fighter extends Pos {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
-  hp: number; max: number; move: number; bow: boolean; cleave: boolean; pierce: boolean; push: boolean; kills: number;
+  hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; /** kits de soin (campagne) */ kit?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
   /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
   mods?: Mods;
 }
@@ -30,7 +30,7 @@ export interface ArenaState {
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent. */
 export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean } }
-export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'pass' };
+export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'pass' };
 
 export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
@@ -71,11 +71,13 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
       if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) { st.def += 1; add('def', 1, 'zone de départ'); }
       if (terrain === 'colline') { st.def += 1; add('def', 1, T); }
     }
-    const mv = MOVE[u.type] + WMOVE[u.weapon] - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
-    add('move', Math.max(1, mv) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
+    const leg = (u.wounds || []).filter(w => w === 'jambe').length, eye = (u.wounds || []).filter(w => w === 'oeil').length;
+    const mv = MOVE[u.type] + WMOVE[u.weapon] - leg - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
+    add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
+    if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
     return { mods, id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}) };
@@ -95,6 +97,8 @@ export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f =
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
 const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
 export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : A.terrain === 'colline' ? 5 : 4);
+/** Portée de l'arc de ce pion : celle du terrain, moins un œil blessé en campagne (au moins 2). */
+export const rangeOf = (A: ArenaState, f: Fighter) => Math.max(2, bowRange(A) + (f.rangeMod || 0));
 
 function checkEnd(A: ArenaState) {
   if (!alive(A, 'att').length) A.winner = 'def';
@@ -155,7 +159,7 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     const d = cheb(pos, t);
     let melee: boolean;
     if (d === 1) melee = true;
-    else if (f.bow && d >= 2 && d <= bowRange(A) && los(A, pos, t)) melee = false;
+    else if (f.bow && d >= 2 && d <= rangeOf(A, f) && los(A, pos, t)) melee = false;
     else return;
     const hit = dmgOf(f, t, melee);
     const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee };
@@ -222,6 +226,23 @@ function push(A: ArenaState, f: Fighter, t: Fighter) {
 }
 export function pass(A: ArenaState) { nextActive(A); }
 
+// ---------- kit de soin (campagne, arène seulement : choix d'Hervé le 21/12/2026) ----------
+export const KIT_HEAL = 3;
+/** Alliés que le pion actif peut soigner : lui-même ou un allié collé, blessé, s'il porte un kit. */
+export function healTargets(A: ArenaState, f: Fighter): Fighter[] {
+  if (!f.kit) return [];
+  return alive(A, f.side).filter(o => cheb(o, f) <= 1 && o.hp < o.max);
+}
+/** Utilise un kit à la place d'attaquer : +3 PV (sans dépasser le maximum), puis le tour du pion se termine. */
+export function doHeal(A: ArenaState, id: number) {
+  const f = fighter(A, A.active)!, t = healTargets(A, f).find(o => o.id === id);
+  if (!t) throw new Error('Personne à soigner ici');
+  const gain = Math.min(KIT_HEAL, t.max - t.hp);
+  t.hp += gain; f.kit = (f.kit || 1) - 1;
+  A.log.push(cap(name(f)) + (t === f ? ' utilise un kit de soin' : ' soigne ' + name(t)) + ' : +' + gain + ' PV (' + t.hp + ' PV).');
+  nextActive(A);
+}
+
 // ---------- IA de l'arène ----------
 /** Copie indépendante d'un état d'arène (pour que l'IA difficile essaie ses coups « dans sa tête »). */
 export function cloneArena(A: ArenaState): ArenaState {
@@ -243,7 +264,7 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
     foes.forEach(e => {
       if (pick && pick.kill && e.id === pick.id) return;
       const d = cheb(e, c);
-      if (d - 1 <= e.move || (e.bow && d <= bowRange(A) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
+      if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
     });
     const nearest = Math.min(...foes.map(e => cheb(e, c)));
     let pos = -0.4 * cheb(weakest, c);
@@ -273,6 +294,11 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   if (!f) return [];
   const lv = level || A.ai?.[f.owner] || 'normal';
   const list = choices(A, f, lv).sort((a, b) => b.score - a.score);
+  // kit de soin : si aucun coup ne tue, on soigne l'allié collé le plus précieux tombé sous la moitié de ses PV
+  if (f.kit && !(list[0].pick && list[0].pick.kill)) {
+    const hurt = healTargets(A, f).filter(o => o.hp * 2 <= o.max).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.hp - b.hp))[0];
+    if (hurt) return [{ type: 'soin', id: hurt.id }];
+  }
   if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
   // et on garde le coup qui mène à la meilleure fin ; à égalité, l'ordre de l'IA normale
@@ -291,12 +317,14 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
 export function apply(A: ArenaState, act: Action) {
   if (act.type === 'move') doMove(A, act.x, act.y);
   else if (act.type === 'attack') doAttack(A, act.id);
+  else if (act.type === 'soin') doHeal(A, act.id);
   else pass(A);
 }
 export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === null && guard++ < 2000) aiChoose(A).forEach(a => apply(A, a)); return A; }
 export function result(A: ArenaState): CombatResult {
   const kills: Record<number, number> = {}; A.fighters.forEach(f => { kills[f.id] = f.kills; });
-  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice() };
+  const kits: Record<number, number> = {}; A.fighters.forEach(f => { if (f.kit !== undefined) kits[f.id] = f.kit; });
+  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), ...(Object.keys(kits).length ? { kits } : {}) };
 }
 /** Résolveur pour le plateau : l'IA joue les deux camps. */
 export function resolver(kanabo?: KanaboMode, seed?: number, ai?: Partial<Record<Player, AiLevel>>): Resolver {
