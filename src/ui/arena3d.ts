@@ -8,7 +8,7 @@ import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
-import { bindZoomPan } from './zoomPan';
+import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -62,7 +62,7 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
   private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
@@ -312,11 +312,12 @@ export class Arena3D {
   private cam0 = { target: new THREE.Vector3(), dir: new THREE.Vector3(0, 1, 0), d: 30 };
   private zoom = 1;
   private pan = new THREE.Vector3();
+  private orbYaw = 0; private tiltOff = 0; // caméra tournée et inclinée par le joueur (essai d'Hervé le 21/12/2026)
   private applyView() {
     const cam = this.camera, v = this.cam0, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
-    cam.position.copy(t).addScaledVector(v.dir, d); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.backdrop?.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
-    this.opts.onView?.(this.zoom > 1.01);
+    this.opts.onView?.(this.zoom > 1.01 || this.turned());
     this.request();
   }
   private ground(clientX: number, clientY: number) {
@@ -336,14 +337,25 @@ export class Arena3D {
     this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
   }
   /** Retour à la vue d'ensemble de toute l'arène. */
-  overview() { if (this.zoom === 1 && !this.pan.lengthSq()) return; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); }
+  overview(full = true) {
+    if (this.zoom === 1 && !this.pan.lengthSq() && (!full || !this.turned())) return;
+    this.zoom = 1; this.pan.set(0, 0, 0); if (full) { this.orbYaw = 0; this.tiltOff = 0; } this.applyView();
+  }
+  /** Tourne la caméra autour du centre de la vue et change son inclinaison, dans les limites (`ORBIT_MAX`, `TILT_MIN`, `TILT_MAX`). */
+  orbit(dYaw: number, dTilt: number) {
+    const c = clampOrbit(this.cam0.dir, this.orbYaw + dYaw, this.tiltOff + dTilt);
+    if (c.yaw === this.orbYaw && c.tilt === this.tiltOff) return;
+    this.orbYaw = c.yaw; this.tiltOff = c.tilt; this.applyView();
+  }
+  turned() { return Math.abs(this.orbYaw) > 0.01 || Math.abs(this.tiltOff) > 0.01; }
+  camAngles() { return { yaw: this.orbYaw, tilt: this.tiltOff }; }
   zoomed() { return this.zoom > 1.01; }
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }
   /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
   private bindView() {
-    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), panBy: (x0, y0, x1, y1) => {
+    this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), orbit: (a, b) => this.orbit(a, b), panBy: (x0, y0, x1, y1) => {
       const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
       this.pan.sub(b.sub(a)); this.clampPan(); this.applyView();
     } });
@@ -670,7 +682,13 @@ export class Arena3D {
       }
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pendant le coup, puis revient à sa pose
-        if (e.aim && now > e.aim.until && (e.aim.faced || now > e.aim.until + 2000)) e.aim = undefined; // pas avant de s'être tourné (images très espacées sur une machine lente : CI du 20/12/2026)
+        // tourné vers sa cible ? vérifié avant d'abandonner la visée : sur une machine très lente (CI, 21/12/2026), une seule image
+        // tourne le pion d'un coup et la suivante arrive plus de 2 s après, la visée était abandonnée avant d'être notée
+        if (e.aim && !e.aim.faced && !heading && Math.abs(angleDiff(fo.rotation.y, e.aim.yaw)) < 0.05) { e.aim.faced = true; this.aimFaced.push(id); }
+        // l'abandon au bout de 2 s ne compte qu'après quelques images : la première image après le coup pouvait arriver plus de 2 s après lui,
+        // la visée sautait avant que le pion ait pu se tourner (CI, 21/12/2026)
+        if (e.aim) e.aim.frames = (e.aim.frames || 0) + 1;
+        if (e.aim && now > e.aim.until && (e.aim.faced || (now > e.aim.until + 2000 && e.aim.frames! > 3))) e.aim = undefined;
         const want = e.aim && !heading ? e.aim.yaw : heading ?? e.restYaw, dy = angleDiff(fo.rotation.y, want);
         if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
         if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }

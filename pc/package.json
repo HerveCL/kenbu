@@ -1,0 +1,16 @@
+{
+  "name": "kenbu-pc",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Kenbu 剣舞 – version PC (Electron), essai avant Steam",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "paquet:windows": "node paquet.mjs win32",
+    "paquet:linux": "node paquet.mjs linux"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}
