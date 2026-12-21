@@ -317,16 +317,17 @@ function setupPanel() {
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
     ${clan.length ? '<p class="muted" style="margin:6px 0 0">L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
+    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire"><span class="lvt">Adversaire</span>${S.AI_LEVELS.map(l => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}">${AI_NAMES[l]}</button>`).join('')}</div>
     <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
-    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings()}</details></div>`;
+    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
 }
 
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
-function settings() {
+function settings(level = true) {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
     + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
-    + `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>`;
+    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '');
 }
 
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
@@ -546,6 +547,8 @@ const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   const d = b.dataset;
+  // difficulté choisie sur l'écran de démarrage, bien en vue (Hervé, 21/12/2026) ; aussi dans les Réglages du menu
+  if (d.lvl && S.AI_LEVELS.includes(d.lvl as S.AiLevel)) { aiLevel = d.lvl as S.AiLevel; saveSettings(); render(); return; }
   if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }

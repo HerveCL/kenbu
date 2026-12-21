@@ -204,14 +204,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!ptsRow) note(vp.name, 'compteur « N / 6 points » passé sous le titre « Compose ton clan »');
   if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
-  // niveau de l'adversaire (Hervé 15/12/2026) : réglage à 3 choix dans les Options, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
-  const lv = await page.evaluate(() => { const s = document.getElementById('ailevel'); return s ? [...s.options].map(o => o.value).join() + '/' + s.value : null; });
-  if (lv !== 'facile,normal,difficile/normal') note(vp.name, 'réglage « Adversaire » absent ou mauvais défaut : ' + lv);
+  // niveau de l'adversaire (Hervé 15/12/2026) : 3 choix, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
+  // bien en vue sur l'écran de démarrage, pas replié dans les Options (Hervé, 21/12/2026)
+  const lv = await page.evaluate(() => { const bs = [...document.querySelectorAll('#panel .lvl .lvb')], r = document.querySelector('#panel .lvl')?.getBoundingClientRect(), c = document.querySelector('#panel .card.clan').getBoundingClientRect();
+    return { v: bs.map(b => b.dataset.lvl).join() + '/' + (bs.find(b => b.classList.contains('on'))?.dataset.lvl), vis: !!r && r.height > 0 && r.right <= c.right + 1 && r.left >= c.left - 1, clip: bs.some(b => b.scrollWidth > b.clientWidth + 1), opts: !!document.querySelector('#opts #ailevel') }; });
+  if (lv.v !== 'facile,normal,difficile/normal' || !lv.vis || lv.clip) note(vp.name, 'choix « Adversaire » absent de l\'écran de démarrage, coupé ou mauvais défaut : ' + JSON.stringify(lv));
+  if (lv.opts) note(vp.name, 'choix « Adversaire » en double dans les Options');
   if (vp.name === 'phoneB') {
-    await page.click('#opts summary'); await page.selectOption('#ailevel', 'difficile');
-    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel);
-    if (kept !== 'difficile') note(vp.name, 'niveau « Difficile » non enregistré : ' + kept);
-    await page.click('#opts summary');
+    await page.click('#panel .lvb[data-lvl="difficile"]');
+    const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel, document.querySelector('#panel .lvb.on')?.dataset.lvl]);
+    if (kept.join() !== 'difficile,difficile') note(vp.name, 'niveau « Difficile » non enregistré ou pas affiché : ' + kept);
   }
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
@@ -573,7 +575,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
             if (!gap.gap.length || !n0 || late < 0.55 || late > 0.8 || gap.gap.some(d => d < n0.delay - 1)) note(vp.name, 'arène : le défenseur ne réagit pas quand le coup porte ' + JSON.stringify(gap));
             await page.waitForTimeout(1100);
             const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
-              const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on').length : -1 }; }, a.id);
+              const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
             if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
             await page.evaluate(() => { window.kenbuFast = true; }); } }
         else await page.click('#aPass');
@@ -848,14 +850,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 { // arène : pas de sol noir pendant que l'image du sol arrive (Hervé, 21/12/2026) ; on retarde les images des sols peints
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
-  await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { await new Promise(t => setTimeout(t, 6000)); await r.continue().catch(() => {}); });
+  await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { await new Promise(t => setTimeout(t, 20000)); await r.continue().catch(() => {}); });
   await page.goto(BASE + '?notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
   await page.evaluate(() => window.kenbuDebug.arenaTest('colline')); await page.waitForTimeout(300);
   const sol = await page.evaluate(() => { const a = window.kenbuArena3d, g = a.extra && a.extra.getObjectByName('natureGround'), im = g && g.material.map && g.material.map.image;
-    if (!im || !im.getContext) return { ok: !!(im && im.naturalWidth), why: 'image ' + (im ? im.constructor.name : 'aucune') };
+    if (!im || !im.getContext) return { ok: false, why: 'image du sol déjà là ou absente : retard du test inopérant ' + (im ? im.constructor.name : 'aucune') };
     const d = im.getContext('2d').getImageData(0, 0, 1, 1).data; return { ok: d[0] + d[1] + d[2] > 150, rgb: [...d].slice(0, 3), loaded: a.solsLoaded }; });
   if (!sol.ok) note('sol de l\'arène', 'sol noir ou absent avant l\'arrivée de son image ' + JSON.stringify(sol));
   await page.screenshot({ path: 'shots/arene-sol-en-attente.png' });

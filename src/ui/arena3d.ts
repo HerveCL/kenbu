@@ -405,8 +405,9 @@ export class Arena3D {
   /** Remplace la barre de PV d'un pion (PV montrés). */
   private setBar(obj: THREE.Object3D, f: ArenaFig, hp: number) {
     const old = obj.getObjectByName('hp'); if (old && (old.userData.hp === hp)) return;
-    if (old) obj.remove(old);
-    const hb = this.hpMesh(f, hp); hb.userData.hp = hp; obj.add(hb);
+    const hb = this.hpMesh(f, hp); hb.userData.hp = hp; hb.userData.id = f.id; // le toucher et les tests reconnaissent le pion par son numéro
+    const par = old?.parent || obj, i = old ? par.children.indexOf(old) : -1; // même place parmi les enfants : à égalité de distance, la barre reste devant le cadre doré
+    if (old && i >= 0) { par.children[i] = hb; hb.parent = par; old.parent = null; } else obj.add(hb);
   }
   /** PV à montrer ailleurs (frise, fiche) : ceux d'avant le coup tant qu'il n'a pas porté (Hervé, 21/12/2026). */
   shownHp(key: string, id: number, hp: number) {
