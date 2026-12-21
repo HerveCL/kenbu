@@ -30,6 +30,9 @@ export const GRIP = {
   l: { axis: new THREE.Vector3(-0.045, 0.014, -0.047).normalize(), at: new THREE.Vector3(0, 0.085, 0.02) },
 };
 
+/** Sabre du cavalier au repos, dans le repère du corps : pointe devant (+z) et relevée. */
+export const RIDER_BLADE = new THREE.Vector3(0, 0.5, 1).normalize();
+
 /** Arc pendant le tir : debout, penché vers l'avant de la figurine (+z). */
 export const BOW_UP = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0.2).normalize());
 
@@ -224,6 +227,14 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     if (hand) {
       let unit = 1; for (let o: THREE.Object3D | null = hand; o && o !== riderBox; o = o.parent) unit *= o.scale.x; // os en centimètres (cavalier Meshy)
       w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at).divideScalar(unit);
+      if (hf && side === 'r') { // à cheval, la main n'est pas tournée comme chez les figurines à pied : la lame partait vers l'arrière (Hervé, 21/12/2026) ;
+        // on vise dans le repère du corps, main dans sa pose d'attente : pointe devant, relevée
+        const ia = act('idle'); if (ia) { ia.play(); mixer.update(0); }
+        body.updateMatrixWorld(true);
+        const qh = hand.getWorldQuaternion(new THREE.Quaternion()), qb = body.getWorldQuaternion(new THREE.Quaternion());
+        const inHand = RIDER_BLADE.clone().applyQuaternion(qh.invert().multiply(qb)); // direction voulue : repère du corps → repère de la main
+        w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inHand.normalize());
+      }
       w.scale.setScalar(af.H * (opts.type === 'cavalier' && !hf ? RIDER_SCALE : 1) / unit); hand.add(w);
       if (side === 'l') bow = { w, hand, grip: w.quaternion.clone() };
     }

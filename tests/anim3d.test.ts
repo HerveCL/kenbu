@@ -122,6 +122,7 @@ const cavOpts = { ...opts, type: 'cavalier' as const };
 
 test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendus ; un cavalier sans cheval garde sa figurine fixe', () => {
   assert.ok(cavaliers.includes('cavalier-hishi.json'), 'pas de cavalier Hishi');
+  assert.ok(cavaliers.includes('cavalier-mitsuboshi.json'), 'pas de cavalier Mitsuboshi');
   for (const f of cavaliers) {
     const h = f.replace('cavalier-', 'cheval-');
     assert.ok(files.includes(h), f + ' : pas de cheval');
@@ -168,6 +169,9 @@ test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/1
     const wb = new THREE.Box3().setFromObject(w), len = wb.getSize(new THREE.Vector3()).length();
     assert.ok(len > 0.4 && len < 1.4, f + ' : katana long de ' + len.toFixed(2));
     assert.ok(w.getWorldPosition(new THREE.Vector3()).distanceTo(g.getObjectByName('RightHand')!.getWorldPosition(new THREE.Vector3())) < 0.15, 'arme loin de la main');
+    // sabre pointe devant et relevé au repos (Hervé, 21/12/2026 : le cavalier Hishi tenait la lame vers l'arrière)
+    const p0 = w.getWorldPosition(new THREE.Vector3()), dir = w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize();
+    assert.ok(dir.z > 0.5 && dir.y > 0, f + ' : lame pas vers l\'avant ' + dir.toArray().map(v => v.toFixed(2)));
     assert.ok(SADDLE.riderScale > 0.5 && SADDLE.riderScale < 1);
   }
 });
