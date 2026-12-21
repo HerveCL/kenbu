@@ -716,6 +716,7 @@ function arenaTick() {
   let first = true;
   const run = () => {
     if (first) { first = false; waited(); }
+    if (arena?.A !== A) return; // combat remplacé entre-temps : ce tour de l'adversaire ne doit pas continuer dans le nouveau (« Déplacement impossible »)
     const a = acts.shift();
     if (!a) return arenaTick();
     Arena.apply(A, a);

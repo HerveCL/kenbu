@@ -45,6 +45,9 @@ await page.screenshot({ path: 'shots/desktop-camera.png' });
 await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
 for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250); await posee();
   c = await cam(); if (!c.vis) note('caméra', 'pion suivant hors de la vue ' + JSON.stringify(c)); }
+// un combat remplacé pendant le tour de l'adversaire : son ancien tour ne continue pas dans le nouveau
+for (let k = 0; k < 8; k++) { await page.evaluate(() => { window.kenbuDebug.arenaTest('plaine'); document.querySelector('#aPass:not([disabled])')?.click(); }); await page.waitForTimeout(15 * (k % 4)); }
+await page.waitForTimeout(600);
 await arene(); await posee();
 
 // 5. repères : trois maquettes dans les Réglages, petits, même taille à l'écran quel que soit le zoom ; étiquette au survol ; Alt montre tout
