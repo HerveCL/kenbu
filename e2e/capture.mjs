@@ -6,7 +6,8 @@
    npm run capture -- plateau --complet    plateau tel que le joueur le voit (pour un changement de décor)
    npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
 
-   Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine), tout.
+   Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
+   campagne-clan, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 (carte à l'étape 4 ; campagne = toutes), tout.
    Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
              --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
    Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
@@ -16,8 +17,9 @@ import { serveur, lancerChrome } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
-const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES)];
-let scenes = args.filter(a => !a.startsWith('--')).map(s => s === 'arene' ? 'arene-plaine' : s);
+const CAMPAGNE = ['campagne-clan', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4'];
+const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
+let scenes = args.filter(a => !a.startsWith('--')).flatMap(s => s === 'arene' ? ['arene-plaine'] : s === 'campagne' ? CAMPAGNE : [s]);
 if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
 if (scenes.includes('tout')) scenes = TOUT;
 const bad = scenes.filter(s => !TOUT.includes(s));
@@ -51,7 +53,8 @@ const shot = async nom => { await image(); const f = `shots/capture-${nom}${suff
 
 for (const s of scenes) { // chaque scène part d'une page neuve
   const t = Date.now();
-  if (s === 'accueil') { await ouvrir(true); await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)).catch(() => {}); }
+  if (s.startsWith('campagne')) await campagne(s);
+  else if (s === 'accueil') { await ouvrir(true); await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)).catch(() => {}); }
   else {
     await ouvrir(false); if (await page.isVisible('#aNew')) await clic('#aNew');
     await clic('#randClan');
@@ -66,6 +69,28 @@ for (const s of scenes) { // chaque scène part d'une page neuve
   console.log(s.padEnd(14), sec(t).padStart(7), ' ', await shot(s));
 }
 await browser.close();
+/** Campagne : composition du clan, carte, bilan d'une bataille (gagnée, un pion tombé), camp, carte à l'étape 4. Les batailles ne sont pas jouées. */
+async function campagne(s) {
+  await ouvrir(true); await page.evaluate(() => localStorage.setItem('kenbu.tuto.v1', '1'));
+  await clic('#aCamp');
+  for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
+  if (s === 'campagne-clan') return;
+  await clic('#toCamp');
+  const carte = () => page.waitForSelector('.cmapcv[data-painted]');
+  await carte(); if (s === 'campagne-carte') return;
+  const bataille = async fallen => { await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s === 'campagne-arrivee') return 'stop'; await clic('[data-act=arrive]');
+    if (await page.evaluate(() => window.kenbuDebug.campBattle)) { await page.evaluate(f => window.kenbuDebug.campFinish(true, f), fallen); return true; } return false; };
+  if (await bataille(1) === 'stop') return; await page.waitForSelector('[data-act=accept]'); if (s === 'campagne-bilan') return;
+  await clic('[data-act=accept]'); if (s === 'campagne-camp') return;
+  if (s === 'campagne-sanctuaire') { await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }); return; }
+  await clic('[data-act=map]'); await carte();
+  while (await page.evaluate(() => window.kenbuDebug.campDebug.c.step < 3)) {
+    if (await bataille(0)) await clic('[data-act=accept]');
+    else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await clic('[data-act=sanctYes]');
+    else if (await page.isVisible('[data-act=sanctNo]')) await clic('[data-act=sanctNo]');
+    await clic('[data-act=map]'); await carte();
+  }
+}
 console.log((complet ? 'version complète' : 'version allégée (?leger)') + ', ' + w + '×' + h + ', total ' + sec(t0));
 if (erreurs.length) { console.log('ERREURS :\n' + erreurs.join('\n')); process.exit(1); }
 process.exit(0);

@@ -30,16 +30,19 @@ export type Relief = 'plaine' | 'montagne' | 'foret' | 'delta';
 export interface Province { name: string; relief: Relief }
 /** Provinces réelles de l'époque Sengoku ; le relief donne plus de collines, de bambous ou de marais. */
 export const PROVINCES: Province[] = [
-  { name: 'Kai', relief: 'montagne' }, { name: 'Shinano', relief: 'montagne' }, { name: 'Hida', relief: 'montagne' },
-  { name: 'Echigo', relief: 'delta' }, { name: 'Owari', relief: 'delta' }, { name: 'Settsu', relief: 'delta' },
-  { name: 'Mino', relief: 'foret' }, { name: 'Iga', relief: 'foret' }, { name: 'Kii', relief: 'foret' },
+  { name: 'Kai', relief: 'montagne' }, { name: 'Shinano', relief: 'montagne' }, { name: 'Hida', relief: 'montagne' }, { name: 'Sagami', relief: 'montagne' },
+  { name: 'Echigo', relief: 'delta' }, { name: 'Settsu', relief: 'delta' }, { name: 'Etchū', relief: 'delta' }, { name: 'Ise', relief: 'delta' },
+  { name: 'Kii', relief: 'foret' }, { name: 'Echizen', relief: 'foret' }, { name: 'Kōzuke', relief: 'foret' },
   { name: 'Mikawa', relief: 'plaine' }, { name: 'Musashi', relief: 'plaine' }, { name: 'Ōmi', relief: 'plaine' },
-  { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' }, { name: 'Sagami', relief: 'montagne' },
+  { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' },
 ];
 /** Clans inventés (aucun clan historique). */
 export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo'];
 /** Histoire fixe : départ et château (carte mixte). */
 export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
+/** Provinces possibles à chaque étape du milieu (1 à 4) : la marche fait une boucle crédible sur la carte, de Mikawa vers l'est et le nord,
+ *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines ; les provinces trop proches d'Ōmi ou l'une de l'autre (Owari, Mino, Iga) sont écartées pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026). */
+export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Kōzuke', 'Musashi', 'Sagami'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Harima', 'Settsu', 'Ise', 'Kii']];
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[] }
@@ -48,7 +51,7 @@ export interface Campaign {
   version: 1; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
   nodes: MapNode[]; path: number[]; step: number;
   clan: Member[]; lord: number; nextCid: number; koku: number; kits: number;
-  memorial: { name: string; type: UnitType; province: string }[];
+  memorial: { name: string; type: UnitType; province: string; portrait?: number }[];
   status: 'en_cours' | 'gagnee' | 'perdue'; lostWhy?: string;
   /** Bataille en cours : nœud, clan avant la bataille (pour la recommencer en mode normal) et si elle a déjà été recommencée. */
   current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean };
@@ -70,7 +73,6 @@ const pick = <T>(arr: T[], rand: () => number) => arr[Math.floor(rand() * arr.le
 /** Carte mixte : étape 0 = bataille fixe, étapes 1 à 4 = 2 ou 3 provinces tirées au hasard, étape 5 = château. Chaque province a au moins une entrée et une sortie. */
 export function makeMap(seed: number): MapNode[] {
   const rand = rng(seed * 4241 + 7);
-  const pool = PROVINCES.filter(p => p.name !== START_PROVINCE && p.name !== CASTLE_PROVINCE).sort(() => rand() - 0.5);
   const clans = CLANS.slice().sort(() => rand() - 0.5);
   const nodes: MapNode[] = [];
   const prov = (name: string) => PROVINCES.find(p => p.name === name)!;
@@ -83,8 +85,11 @@ export function makeMap(seed: number): MapNode[] {
     const kinds: NodeKind[] = step === 0 ? ['bataille'] : step === STEPS - 1 ? ['chateau']
       : [rand() < 0.35 && step >= 2 ? 'elite' : 'bataille', ...Array.from({ length: n - 1 }, () => pick<NodeKind>(['bataille', 'elite', 'village', 'sanctuaire', 'village', 'sanctuaire'], rand))];
     kinds.sort(() => rand() - 0.5);
-    kinds.forEach(kind => {
-      const p = step === 0 ? prov(START_PROVINCE) : step === STEPS - 1 ? prov(CASTLE_PROVINCE) : pool.pop()!;
+    // provinces de l'étape tirées au hasard dans sa liste, puis remises dans l'ordre du nord au sud
+    const band = STEP_PROVINCES[step] || [];
+    const names = band.slice().sort(() => rand() - 0.5).slice(0, n).sort((x, y) => band.indexOf(x) - band.indexOf(y));
+    kinds.forEach((kind, i) => {
+      const p = step === 0 ? prov(START_PROVINCE) : step === STEPS - 1 ? prov(CASTLE_PROVINCE) : prov(names[i]);
       const fight = kind === 'bataille' || kind === 'elite' || kind === 'chateau';
       row.push({ id: id++, step, kind, province: p.name, relief: p.relief, next: [], ...(fight ? { clan: clans[(id - 1) % clans.length] } : {}) });
     });
@@ -203,7 +208,7 @@ export function battle(c: Campaign): Game {
 // ---------- après la bataille ----------
 export interface Outcome {
   won: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number;
-  wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType }[];
+  wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number }[];
   lordDead: boolean; canRetry: boolean;
 }
 /** Conséquences d'une bataille finie : XP, sort des pions tombés (75 % / 25 %), blessures, koku. Ne change rien tant qu'on n'appelle pas accept. */
@@ -225,7 +230,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
       m.wounds.push(w);
       if (m.wounds.length <= MAX_WOUNDS) { res.wounded.push({ name: m.name, wound: w }); return; }
     }
-    res.dead.push({ name: m.name, type: m.type });
+    res.dead.push({ name: m.name, type: m.type, portrait: m.portrait });
     (m as Member & { gone?: boolean }).gone = true;
   });
   res.kills = reports.reduce((a, r) => a + r.dead.filter(d => d.owner === 1).length, 0);
@@ -239,7 +244,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
   c.clan = o.members;
-  o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province }));
+  o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
   c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
@@ -277,14 +282,14 @@ const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid 
 export const nextCap = (c: Campaign) => capFor(Math.min(c.step, STEPS - 1));
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
 export function recruit(c: Campaign, type: 'soldat' | 'cavalier', weapon: WeaponKey): Member {
-  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('Le clan est au plafond de points');
+  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('Le clan a déjà toutes ses bannières');
   pay(c, PRICES[type]);
   return join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919));
 }
 export function promote(c: Campaign, cid: number) {
   const m = member(c, cid);
   if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir daimyō');
-  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('Le clan est au plafond de points');
+  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('Le clan a déjà toutes ses bannières');
   pay(c, PRICES.promotion);
   m.type = 'roi'; m.portrait = pickPortrait('roi', c.clan.filter(o => o.type === 'roi' && o !== m).map(o => o.portrait), rng(c.seed + cid));
 }

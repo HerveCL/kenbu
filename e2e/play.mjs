@@ -34,7 +34,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-(tel|pc)/.test(a.src) || /tel/.test(a.src) !== (page.viewportSize().height > page.viewportSize().width)) note(name, 'accueil : mauvaise image de fond pour ce format ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== (withSave ? 'aResume,aNew,aHelp' : 'aNew,aHelp')) note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== (withSave ? 'aResume,aNew,aCamp,aHelp' : 'aNew,aCamp,aHelp')) note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
@@ -203,15 +203,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
   // chevrons de rang (choix d'Hervé) : 3 daimyō, 2 kiba-musha, 1 ashigaru, sur les boutons d'ajout
   const ranks = await page.evaluate(() => ['roi', 'cavalier', 'soldat'].map(t => document.querySelectorAll(`[data-add="${t}"] svg.rank path`).length).join());
-  // coût en points sous le nom (demande d'Hervé) : « 3 points / 2 points / 1 point », chaque ligne sans retour à la ligne
-  const cost = await page.evaluate(() => [...document.querySelectorAll('[data-add]')].map(b => { const n = b.querySelector('.an'), p = b.querySelector('.ap'); return (p ? p.textContent : '?') + (n && n.getBoundingClientRect().height > 26 ? ' (nom coupé)' : ''); }).join(','));
+  // coût sous le nom, en bannières depuis le 21/12/2026 (Hervé) : « 3 bannières / 2 bannières / 1 bannière », chaque ligne sans retour à la ligne
+  const cost = await page.evaluate(() => [...document.querySelectorAll('[data-add]')].map(b => { const n = b.querySelector('.an'), p = b.querySelector('.ap'); return (p ? p.textContent.trim() : '?') + (n && n.getBoundingClientRect().height > 26 ? ' (nom coupé)' : ''); }).join(','));
   const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('.csec'), m = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return !!p && !!h && Math.abs(m(p) - m(h)) < 14; });
-  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » pas sur la ligne « 2. Ton clan »');
+  if (!ptsRow) note(vp.name, 'compteur « N / 6 bannières » pas sur la ligne « 2. Ton clan »');
   // fenêtre « Nouvelle partie », maquette B (Hervé, 21/12/2026) : titre, puis 1. ton adversaire (3 tuiles + phrase), puis 2. ton clan
   const ng = await page.evaluate(() => { const c = document.querySelector('#panel .card.clan'), t = c?.querySelector('h2'), lv = c?.querySelector('.lvl'), cl = [...(c?.querySelectorAll('.csec') || [])], x = c?.querySelector('#lvx');
     return { title: t?.textContent, order: !!lv && cl.length === 2 && cl[0].getBoundingClientRect().bottom <= lv.getBoundingClientRect().top + 1 && lv.getBoundingClientRect().bottom < cl[1].getBoundingClientRect().top, row: !!lv && new Set([...lv.children].map(b => Math.round(b.getBoundingClientRect().top))).size === 1, desc: x?.textContent || '' }; });
   if (ng.title !== 'Nouvelle partie' || !ng.order || !ng.row || !/équilibrée/.test(ng.desc)) note(vp.name, 'fenêtre « Nouvelle partie » (maquette B) mal construite : ' + JSON.stringify(ng));
-  if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
+  if (cost !== '3 bannières,2 bannières,1 bannière') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
   // niveau de l'adversaire (Hervé 15/12/2026) : 3 choix, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
   // bien en vue sur l'écran de démarrage, pas replié dans les Options (Hervé, 21/12/2026)

@@ -1,0 +1,193 @@
+/* Campagne jouée dans un vrai navigateur (Playwright), en plan 2D et combats automatiques pour aller vite :
+   accueil → composition du clan de campagne → carte → vraie bataille (placement de ton clan, armée ennemie en place, tours joués en cliquant)
+   → bilan → camp (achat) → carte avec son sceau → retour à l'accueil → « Reprendre la campagne ». Puis la carte et le camp sur PC et téléphone :
+   rien ne déborde de l'écran. Captures dans shots/campagne-*.png. */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome, LEGER } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const { base, stop } = await serveur();
+const Q = base + (LEGER ? '?leger&' : '?');
+const browser = await lancerChrome(chromium);
+const errors = [];
+const note = (vp, m) => { errors.push(vp + ' : ' + m); console.log('ERREUR', vp, m); };
+const t0 = Date.now();
+
+/** Rien ne dépasse de l'écran (boutons, bandeau, feuille du registre) et aucun texte n'est coupé dans les boutons. */
+async function noOverflow(page, name, what) {
+  const r = await page.evaluate(() => {
+    const vw = innerWidth, vh = innerHeight, root = document.getElementById('campagne'), out = [];
+    const scroller = root.querySelector('.sheet');
+    root.querySelectorAll('button, .cband, .cart, .leg, .chron').forEach(e => {
+      const b = e.getBoundingClientRect(); if (!b.width) return;
+      const inSheet = scroller && scroller.contains(e) && scroller.scrollHeight > scroller.clientHeight; // la feuille du téléphone défile
+      if (b.left < -1 || b.right > vw + 1 || (!inSheet && (b.top < -1 || b.bottom > vh + 1))) out.push((e.className || e.tagName) + ' hors écran');
+      if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2) out.push('texte coupé : ' + e.textContent.trim().slice(0, 30));
+    });
+    return out;
+  });
+  if (r.length) note(name, what + ' : ' + r.slice(0, 5).join(' ; '));
+}
+
+// ---------- une bataille de campagne jouée pour de vrai (plan 2D, téléphone) ----------
+{
+  const name = 'campagne-tel';
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  ctx.setDefaultTimeout(30000);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
+  await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1');
+    localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '2d', aiLevel: 'facile' })); } });
+  await page.goto(Q + 'seed=11');
+  await page.evaluate(() => { window.kenbuFast = true; });
+  const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
+  if (btns !== 'aNew,aCamp,aHelp') note(name, 'accueil : boutons ' + btns);
+  await page.click('#aCamp');
+  if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
+  if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
+  await page.click('[data-add="cavalier"]'); await page.click('[data-add="soldat"]');
+  if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans daimyō');
+  await page.click('[data-add="roi"]');
+  if (!(await page.isEnabled('#toCamp'))) note(name, '« Partir en campagne » inactif avec un daimyō et 6 points');
+  await page.click('[data-cmode="honneur"]'); await page.click('[data-cmode="normal"]');
+  await page.click('#toCamp');
+  await page.waitForSelector('.cmapcv[data-painted]');
+  await page.screenshot({ path: 'shots/campagne-tel-1-carte.png' });
+  await noOverflow(page, name, 'carte');
+  const c0 = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return { n: c.clan.length, lord: c.clan.find(m => m.cid === c.lord)?.type, step: c.step, kits: c.kits, names: c.clan.map(m => m.name) }; });
+  if (c0.n !== 3 || c0.lord !== 'roi' || c0.step !== 0 || c0.kits !== 2) note(name, 'campagne mal créée ' + JSON.stringify(c0));
+  // la légende s'ouvre d'un toucher sur la rose des vents
+  await page.click('.rose.tel');
+  if (!(await page.isVisible('.legsheet .leg'))) note(name, 'téléphone : la rose des vents n\'ouvre pas la légende');
+  await page.click('.rose.tel');
+
+  // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
+  const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
+  if (!/inconnu/.test(band) || /Camp retranché|Sanctuaire :|Village :/.test(band)) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
+  // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
+  await page.click('.campagne .go');
+  await page.waitForSelector('[data-act=arrive]');
+  if (!/Arrivée en/.test(await page.textContent('.campagne .arr h1'))) note(name, 'pas de fenêtre d\'arrivée');
+  await page.screenshot({ path: 'shots/campagne-tel-1b-arrivee.png' });
+  await noOverflow(page, name, 'arrivée');
+  await page.click('[data-act=arrive]');
+  await page.waitForSelector('#autoPlace');
+  const pl = await page.evaluate(() => { const g = window.kenbuDebug.game; return { phase: g.phase, mine: g.units.filter(u => u.owner === 0).length, foes: g.units.filter(u => u.owner === 1).length, hidden: document.getElementById('campagne').hidden, camp: window.kenbuDebug.campBattle }; });
+  if (pl.phase !== 'placement' || pl.mine !== 0 || pl.foes < 2 || !pl.hidden || !pl.camp) note(name, 'bataille de campagne mal lancée ' + JSON.stringify(pl));
+  await page.click('#autoPlace'); await page.click('#start');
+  const st = await page.evaluate(() => { const g = window.kenbuDebug.game; return { mine: g.units.filter(u => u.owner === 0).map(u => u.name + ':' + u.cid + ':' + (u.kit || 0)), phase: g.phase }; });
+  if (st.mine.length !== 3 || st.mine.some(s => /undefined/.test(s)) || st.phase !== 'play') note(name, 'pions de campagne sans leur identité ' + JSON.stringify(st));
+  if (!st.mine.some(s => !s.endsWith(':0'))) note(name, 'kits de soin pas portés par le clan ' + JSON.stringify(st));
+  // tours joués en cliquant (plan de l'IA pour ton camp), combats résolus automatiquement
+  let guard = 0;
+  while (guard++ < 400) {
+    const s = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; return { over: !document.getElementById('campagne').hidden, modal: !document.getElementById('modal').hidden, turn: g.turn, winner: g.winner, end: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
+    if (s.over) break;
+    if (s.modal) { const b = await page.$('#cont'); if (b) await b.click(); else { note(name, 'fenêtre inattendue pendant la bataille'); break; } continue; }
+    if (s.winner !== null) { await page.waitForTimeout(100); continue; }
+    if (s.turn !== 0) { await page.waitForTimeout(80); continue; }
+    if (s.end) { await page.click('#endTurn'); continue; }
+    const plan = await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game));
+    if (!plan.length) { await page.waitForTimeout(80); continue; }
+    const p = plan[0];
+    await page.click(`#board .unit[data-id="${p.id}"]`, { force: true });
+    const foe = await page.evaluate(([q, r]) => { const u = window.kenbuDebug.game.units.find(x => x.q === q && x.r === r && x.owner === 1); return u ? u.id : null; }, [p.q, p.r]);
+    await page.click(foe !== null ? `#board .unit[data-id="${foe}"]` : `#board .hex[data-q="${p.q}"][data-r="${p.r}"]`, { force: true });
+  }
+  if (!(await page.isVisible('[data-act=accept]'))) note(name, 'pas de bilan après la bataille de campagne');
+  const led = await page.evaluate(() => [...document.querySelectorAll('.campagne .ledger .ln')].map(l => l.textContent));
+  if (!led.some(t => /Butin de la bataille/.test(t)) || !led.some(t => /Trésor du clan/.test(t))) note(name, 'bilan : butin sans liste ni total ' + JSON.stringify(led));
+  if (await page.$('.campagne .card .dice')) note(name, 'bilan : la phrase sur les chances de survie est revenue');
+  await page.screenshot({ path: 'shots/campagne-tel-2-bilan.png', fullPage: true });
+  const saved = await page.evaluate(() => localStorage.getItem('kenbu.save.v1'));
+  if (saved) note(name, 'une bataille de campagne a écrasé la sauvegarde de partie simple');
+  const bil = await page.evaluate(() => ({ cards: document.querySelectorAll('.campagne .card').length, won: /Victoire/.test(document.querySelector('.campagne h1').textContent) }));
+  if (bil.cards !== 3) note(name, 'bilan : ' + bil.cards + ' fiches au lieu de 3');
+  console.log(name, 'bataille', bil.won ? 'gagnée' : 'perdue', 'en', guard, 'actions');
+  if (await page.isVisible('[data-act=retry]')) {
+    // mode Normal : on recommence une fois (clan d'avant la bataille), et cette fois on gagne sans la jouer
+    await page.click('[data-act=retry]'); await page.waitForSelector('#autoPlace');
+    const back = await page.evaluate(() => window.kenbuDebug.campDebug.c.clan.length);
+    if (back !== 3) note(name, 'bataille recommencée sans le clan d\'avant : ' + back + ' pions');
+    await page.evaluate(() => window.kenbuDebug.campFinish(true, 1));
+    await page.waitForSelector('[data-act=accept]');
+    if (await page.isVisible('[data-act=retry]')) note(name, 'bouton « Recommencer » après une victoire');
+  }
+  await page.click('[data-act=accept]');
+  const after = await page.evaluate(() => { const c = window.kenbuDebug.campDebug; return { screen: c.screen, step: c.c.step, status: c.c.status, koku: c.c.koku }; });
+  if (after.status === 'en_cours') {
+    if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
+    await page.screenshot({ path: 'shots/campagne-tel-3-camp.png', fullPage: true });
+    await noOverflow(page, name, 'camp');
+    await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+    if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
+    // retour à l'accueil, puis reprise de la campagne
+    await page.click('[data-act=home]');
+    const acc = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
+    if (!/aCampResume/.test(acc)) note(name, 'accueil : pas de « Reprendre la campagne » ' + acc);
+    await page.click('#aCampResume'); await page.waitForSelector('.cmapcv[data-painted]');
+    const re = await page.evaluate(() => window.kenbuDebug.campDebug.c.step);
+    if (re !== 1) note(name, 'campagne reprise à la mauvaise étape ' + re);
+  } else console.log(name, 'campagne finie dès la 1re bataille :', after.status);
+  await ctx.close();
+}
+
+// ---------- écrans de la campagne sur PC (1920, 1366) et petit téléphone : rien ne déborde ----------
+for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 'campagne-1366', width: 1366, height: 768 }, { name: 'campagne-se', width: 375, height: 667, tel: true }]) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, ...(vp.tel ? { hasTouch: true, isMobile: true } : {}) });
+  ctx.setDefaultTimeout(30000);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.goto(Q + 'seed=4');
+  await page.click('#aCamp');
+  for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
+  for (let i = 0; i < 2; i++) {
+    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
+    if (i === 0) { await noOverflow(page, vp.name, 'arrivée'); await page.screenshot({ path: `shots/${vp.name}-arrivee.png` }); }
+    await page.click('[data-act=arrive]');
+    if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
+      await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]');
+      if (i === 0) { await noOverflow(page, vp.name, 'bilan'); await page.screenshot({ path: `shots/${vp.name}-bilan.png` }); }
+      await page.click('[data-act=accept]');
+    }
+    else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await page.click('[data-act=sanctYes]');
+    else if (await page.isVisible('[data-act=sanctNo]')) await page.click('[data-act=sanctNo]');
+    if (i === 0) {
+      await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
+      // camp : tout tient sans faire défiler sur PC ; les armes d'une recrue ne se choisissent que si la recrue est possible
+      const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
+        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length,
+          over: (() => { const sh2 = document.querySelector('.campagne .shop').getBoundingClientRect(); return [...document.querySelectorAll('.campagne .cols .row')].filter(r => r.getBoundingClientRect().right > sh2.left + 1).length; })() }; });
+      if (!vp.tel && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
+      const ov = await page.evaluate(() => [...document.querySelectorAll('.campagne .cols .row:not(.hd)')].filter(r => { const i = r.querySelector('.arm img'), w = r.querySelector('.wds'); if (!i || !w) return false; const a = i.getBoundingClientRect(), b = w.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1; }).length);
+      if (ov) note(vp.name, `camp : l'image de l'arme passe sur les blessures (${ov} ligne(s))`);
+      if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
+      if (!vp.tel && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
+    }
+    await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+  }
+  await noOverflow(page, vp.name, 'carte');
+  // la légende reste au-dessus du bandeau ; la marche du clan est en pointillés, sans cercle autour du choix (Hervé, 21/12/2026)
+  if (!vp.tel) {
+    const lg = await page.evaluate(() => { const l = document.querySelector('.campagne .leg').getBoundingClientRect(), b = document.querySelector('.cband').getBoundingClientRect();
+      const m = document.querySelector('.campagne .r-marche'); return { under: l.bottom > b.top + 1, dash: m ? m.getAttribute('stroke-dasharray') : 'aucune', ring: document.querySelectorAll('.campagne path.r-sel[filter]').length }; });
+    if (lg.under) note(vp.name, 'carte : la légende passe sous le bandeau');
+    if (!lg.dash) note(vp.name, 'carte : la marche du clan est un trait plein, pas des pointillés');
+    if (lg.ring) note(vp.name, 'carte : cercle rouge autour du choix');
+  }
+  // les provinces dessinées restent au-dessus du bandeau du bas
+  const hid = await page.evaluate(() => { const band = document.querySelector('.cband').getBoundingClientRect();
+    return [...document.querySelectorAll('.campagne .hit, .campagne img.seal')].filter(e => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2 > band.top; }).length; });
+  if (hid) note(vp.name, `carte : ${hid} province(s) cachée(s) sous le bandeau du bas`);
+  await page.screenshot({ path: `shots/${vp.name}-carte.png` });
+  await ctx.close();
+}
+
+await browser.close(); stop();
+console.log(`campagne : ${((Date.now() - t0) / 1000).toFixed(0)} s, ${errors.length ? errors.length + ' erreur(s)' : 'aucune erreur'}`);
+if (errors.length) { console.log(errors.join('\n')); process.exit(1); }
+process.exit(0);
