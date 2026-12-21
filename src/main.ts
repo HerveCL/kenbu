@@ -29,6 +29,7 @@ import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
+import { GOAL, goalScroll } from './ui/objectif';
 import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
@@ -188,9 +189,10 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks });
+  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
 }
 
+const cellOf = (k: string): S.Hex => { const [q, r] = k.split(',').map(Number); return { q, r }; };
 function drawBoard2D() {
   const svg = $('board'); $('legend').hidden = false;
   S.useGame(g);
@@ -205,6 +207,11 @@ function drawBoard2D() {
     h += `<polygon class="hex ${z >= 0 ? 'zone' + z : ''}" data-q="${c.q}" data-r="${c.r}" points="${hexPts(p.x, p.y, SZ - 1.6)}" fill="var(--${t})"/>`;
     h += `<polygon points="${hexPts(p.x, p.y, SZ - 3)}" fill="url(#tp-${t})" pointer-events="none"/>`;
     if (g.phase === 'placement' && z === 0 && placing && placing.length && !S.unitsAt(g, c.q, c.r).length) h += `<circle class="reach" cx="${p.x}" cy="${p.y}" r="6"/>`;
+  });
+  g.objective?.cells.forEach((k, i) => { // cases de l'objectif (campagne) : bord rouge, kanji sur la case du milieu
+    const p = px(cellOf(k)), o = g.objective!;
+    h += `<polygon class="hex goal" data-q="${cellOf(k).q}" data-r="${cellOf(k).r}" points="${hexPts(p.x, p.y, SZ - 3)}" fill="#c3362b" fill-opacity=".16"/>`;
+    if (i === Math.floor((o.cells.length - 1) / 2)) h += `<text class="goalkj" x="${p.x}" y="${p.y - SZ * 0.45}">${GOAL[o.kind].kanji}</text>`;
   });
   reach.forEach(d => {
     const p = px(d);
@@ -447,6 +454,9 @@ function turnTag() {
   const el = $('turntag'), show = !arena && g.phase === 'play' && g.winner === null;
   el.hidden = !show; el.textContent = show ? turnTagText(turnNo(), g.calm) : '';
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
+  // rouleau de l'objectif (campagne), dès le placement ; pas dans l'arène
+  const ob = $('objectif'); ob.hidden = arena !== null || !g.objective || (g.phase !== 'play' && g.phase !== 'placement');
+  ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc);
 }
 /** Pion sélectionné en une ligne, pour le bandeau du bas sur PC (maquette paysage) ; masqué ailleurs par le style. */
 function selChip() {
@@ -653,11 +663,17 @@ function aiTurn() {
   }, wait(AI_PAUSE));
 }
 
+/** Fin du tour, et ligne du journal quand l'objectif avance (campagne). */
+function closeTurn(nCombats: number) {
+  const o = g.objective, before = o ? o.done : 0;
+  S.closeTurn(g, nCombats);
+  if (o && o.done > before) addLog(`Tu tiens le col : ${o.done} tour${o.done > 1 ? 's' : ''} sur ${o.need}.`);
+}
 function finishTurn() {
   turnWho = g.turn; sel = null;
   const pending = S.combatsPending(g);
   reports = [];
-  if (!pending.length) { S.closeTurn(g, 0); return afterCombats(); }
+  if (!pending.length) { closeTurn(0); return afterCombats(); }
   if (combatMode === 'auto') {
     pending.forEach(c => reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed, { 1: aiLevel })(c, g))));
     return afterCombats();
@@ -672,8 +688,8 @@ function nextArena() {
   busy = false; render(); arenaTick();
 }
 function afterCombats() {
-  if (reports.length) S.closeTurn(g, reports.length);
   reports.forEach(rp => addLog({ h: `Combat (${S.TERRAINS[rp.terrain].name}, ${rp.attackers.length} contre ${rp.defenders.length}) : ${rp.attWin === (turnWho === 0) ? 'victoire' : 'défaite'} pour toi.`, l: rp.log.slice() }));
+  if (reports.length) closeTurn(reports.length);
   if (campBattle) {
     campReports.push(...reports);
     if (g.winner !== null) { campBattle = false; loadSettings(); $('modal').hidden = true; battleOver(g, campReports); return; }

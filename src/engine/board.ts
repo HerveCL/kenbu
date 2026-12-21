@@ -28,6 +28,20 @@ export interface Unit extends Hex {
 export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
 export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
+/** Batailles à objectif de la campagne (Hervé, 21/12/2026). L'objectif est toujours celui du joueur (camp 0) ; battre toute l'armée ennemie gagne aussi.
+ *  col : tenir les deux cases de montagne du centre ; escorte : mener le seigneur au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.) */
+export type ObjectiveKind = 'col' | 'escorte';
+export interface Objective {
+  kind: ObjectiveKind;
+  /** Cases à tenir (col) ou à atteindre (escorte). */
+  cells: string[];
+  /** Tours à tenir et tours déjà tenus, comptés à la fin du tour de l'adversaire ; ils n'ont pas besoin de se suivre. */
+  need: number; done: number;
+  /** Escorte : numéro du seigneur dans le clan de campagne. */
+  lord?: number;
+  /** Vrai si la bataille a été gagnée en remplissant l'objectif. */
+  met?: boolean;
+}
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
 export interface Game {
   size: number; seed: number; terrainOn: boolean; terrain: Record<string, TerrainKey>;
@@ -38,6 +52,8 @@ export interface Game {
   rules?: Variants;
   /** Pions tombés au combat, pour le bilan de fin de partie (absent des anciennes sauvegardes). */
   fallen?: { owner: Player; type: UnitType; name?: string }[];
+  /** Campagne : objectif de la bataille (absent = battre toute l'armée ennemie). */
+  objective?: Objective;
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
@@ -167,8 +183,8 @@ export function newGame(opts: { seed?: number; size?: number; terrain?: boolean;
     winner: null, draw: false, phase: 'setup', log: [],
   };
 }
-export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number } = {}): Unit {
-  if (!inBoard(q, r) || zoneOf(q, r) !== owner) throw new Error('Case hors de la zone de départ');
+export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; /** escorte : pion posé hors de sa zone */ anywhere?: boolean } = {}): Unit {
+  if (!inBoard(q, r) || (!ident.anywhere && zoneOf(q, r) !== owner)) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
   if (ident.name) u.name = ident.name;
@@ -177,6 +193,7 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (ident.wounds && ident.wounds.length) u.wounds = ident.wounds.slice();
   if (ident.cid !== undefined) u.cid = ident.cid;
   if (ident.kit) u.kit = ident.kit;
+  if (zoneOf(q, r) !== owner) u.leftZone = true;
   g.units.push(u);
   fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0));
   return u;
@@ -201,6 +218,12 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
   } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
   order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit }));
+}
+/** Pose un clan sur des cases choisies, même hors de sa zone (batailles à objectif) : la première case pour le premier pion. */
+export function placeOn(g: Game, owner: Player, clan: ClanEntry[], cells: Hex[]) {
+  const free = cells.filter(c => !g.units.some(u => u.q === c.q && u.r === c.r));
+  if (free.length < clan.length) throw new Error('Pas assez de cases pour ce clan');
+  clan.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, anywhere: true }));
 }
 export function randomClan(rand: () => number): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
@@ -350,11 +373,27 @@ export function resolveCombats(g: Game, resolver: Resolver = simResult): CombatR
   g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   return reports;
 }
+/** Le camp 0 tient-il toutes les cases de l'objectif (seul dessus) ? */
+export const holds = (o: Objective, units: Unit[]) => o.cells.every(k => { const here = units.filter(u => key(u.q, u.r) === k); return here.length > 0 && here.every(u => u.owner === 0); });
+/** Cases qui restent au seigneur escorté jusqu'au bord opposé ; null s'il est tombé (il faut alors battre l'ennemi). */
+export function escortLeft(o: Objective, units: Unit[]): number | null {
+  const lord = units.find(u => u.owner === 0 && u.cid === o.lord); if (!lord) return null;
+  return Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return dist(lord, { q, r }); }));
+}
+/** Fin d'un tour : avance l'objectif. Tenir se compte après le tour de l'adversaire (il a pu répondre) ; l'escorte gagne dès que le seigneur arrive. */
+function checkObjective(g: Game): boolean {
+  const o = g.objective; if (!o || !g.units.some(u => u.owner === 0)) return false;
+  if (o.kind === 'escorte') { if (escortLeft(o, g.units) === 0) o.met = true; }
+  else if (g.turn === 1 && holds(o, g.units)) { o.done++; if (o.done >= o.need) o.met = true; }
+  return !!o.met;
+}
 export function closeTurn(g: Game, nCombats: number) {
   g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   g.calm = nCombats ? 0 : g.calm + 1;
   const alive = [0, 1].map(p => g.units.some(u => u.owner === p));
+  const won = checkObjective(g);
   if (!alive[0] || !alive[1]) { g.winner = alive[0] ? 0 : 1; g.phase = 'over'; }
+  else if (won) { g.winner = 0; g.phase = 'over'; }
   else if (g.calm >= DRAW_TURNS) { g.draw = true; g.winner = -1; g.phase = 'over'; }
   else { g.turn = (1 - g.turn) as Player; g.movesLeft = MOVES; g.turnCount++; }
 }
@@ -411,8 +450,31 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type] * W.threat; });
     });
     const target = foes.slice().sort((a, b) => VAL[a.type] - VAL[b.type])[0];
-    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * W.approach; });
-    return score;
+    const goal = s.objective ? aimObjective(s.objective, units, mine, foes) : null;
+    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * W.approach * (goal ? goal.hunt : 1); });
+    return score + (goal ? goal.score * (level === 'facile' ? 0.5 : 1) : 0);
+  }
+  /** Bataille à objectif : ce que vaut la position pour l'objectif, vu de « me », et l'envie qu'il reste d'aller chercher l'ennemi le plus faible. */
+  function aimObjective(o: Objective, units: Unit[], mine: Unit[], foes: Unit[]): { score: number; hunt: number } {
+    const hero = me === 0, sign = hero ? 1 : -1, left = o.need - o.done;
+    if (o.kind === 'escorte') {
+      const d = escortLeft(o, units); if (d === null) return { score: hero ? -15 : 25, hunt: 1 };
+      if (d === 0) return { score: sign * 900, hunt: 1 };
+      if (hero) return { score: -2.5 * d, hunt: 0.3 };
+      // l'ennemi se met entre le seigneur et le bord, au plus près de lui
+      const lord = foes.find(u => u.cid === o.lord)!;
+      return { score: 1.5 * d - (d <= MOVES ? 6 : 0) - mine.reduce((a, u) => a + 0.8 * dist(u, lord), 0), hunt: 0.2 };
+    }
+    // col : les cases à tenir
+    let v = 0;
+    o.cells.forEach(k => {
+      const [q, r] = k.split(',').map(Number), c = { q, r }, here = units.filter(u => u.q === q && u.r === r);
+      if (here.length) v += here[0].owner === 0 ? 5 : -5;
+      const near = (list: Unit[]) => (list.length ? Math.min(...list.map(u => dist(u, c))) : 8);
+      v += sign * -1.2 * near(mine);
+    });
+    if (holds(o, units)) v += left <= 1 ? 60 : 6;
+    return { score: sign * v, hunt: 0.5 };
   }
   function evaluate(s: Game) {
     const f = fights(s.units.map(u => ({ ...u })), me, s);

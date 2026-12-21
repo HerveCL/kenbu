@@ -8,6 +8,7 @@ import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, WeaponKey } from '../engine/board';
 import { rankIcon, banIcon, bannieres } from './pictos';
+import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
 import { weaponPicto } from './weaponArt';
 import { weaponImg } from './weaponImages';
@@ -310,7 +311,7 @@ function mapBand(sel: MapNode | null, tel: boolean) {
   const kn = !!sel && known(sel);
   // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
   const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
-  const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', RELIEF[sel.relief]) : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel))
+  const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', RELIEF[sel.relief]) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel))
     : fact('Terrain', RELIEF[sel.relief]) + fact('Lieu', '<i>inconnu : tu le découvriras en arrivant</i>');
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
     ${tel ? '' : `<p>${C.choices(cc).length > 1 ? 'Clique une autre province au bout des tirets pour changer de route. ' : ''}Prochaine bataille : ${bannieres(C.nextCap(cc))} au plus pour ton clan (${C.clanPoints(cc)} aujourd'hui).</p>`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
@@ -335,6 +336,7 @@ function drawBilan() {
   const line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
   const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur un camp retranché' : 'Victoire', `+${C.GAINS.victoire * mult} koku`)
       + line(`${plural(kills, 'ennemi')} vaincu${kills > 1 ? 's' : ''} × ${C.GAINS.ennemi * mult} koku`, `+${C.GAINS.ennemi * mult * kills} koku`)
+      + (o.goal && n.goal ? line(`Objectif rempli : ${GOAL[n.goal].name.toLowerCase()}`, `+${C.OBJECTIVE_KOKU} koku`) : '')
     : line('Défaite, retraite', `+${C.GAINS.defaite} koku`))
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
     + line('Trésor du clan', `${cc.koku} → <em>${cc.koku + o.koku}</em> koku`, 'tot')
@@ -354,7 +356,7 @@ function drawBilan() {
   const end = o.lordDead ? `<p class="grave">Ton seigneur est tombé : la campagne s'achève.</p>` : !o.members.length ? `<p class="grave">Ton clan est anéanti : la campagne s'achève.</p>` : '';
   const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">Accepter la défaite</button>`
     : `<button class="btn main" data-act="accept">${o.lordDead || !o.members.length || n.kind === 'chateau' ? 'Voir la fin de la campagne' : 'Aller au camp'}</button>`;
-  sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? `Le clan ${esc(n.clan)} est vaincu.` : `Le clan ${esc(n.clan)} tient la province.`} Étape ${n.step + 1} sur ${C.stepsOf(cc)}.${o.canRetry ? ' Mode Normal : tu peux recommencer cette bataille une fois, ton clan comme avant.' : ''}</p></div></div>
+  sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? (o.goal ? (n.goal === 'col' ? 'Le col est à toi, l\'ennemi se retire.' : 'Ton seigneur est passé.') : `Le clan ${esc(n.clan)} est vaincu.`) : `Le clan ${esc(n.clan)} tient la province.`} Étape ${n.step + 1} sur ${C.stepsOf(cc)}.${o.canRetry ? ' Mode Normal : tu peux recommencer cette bataille une fois, ton clan comme avant.' : ''}</p></div></div>
     <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
@@ -414,7 +416,8 @@ function drawArrival() {
     <div class="kind"><span class="kj">${KIND_KJ[n.kind]}</span>${KIND[n.kind]}</div>
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
     <p>${ARRIVE[n.kind](n)}</p>
-    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu</div></div>` : ''}
+    ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
+    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</div></div>` : ''}
   </div></div>
   <div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${fight ? 'Au combat' : n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire'}</button></div>`);
 }

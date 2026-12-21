@@ -3,8 +3,8 @@
  * clan qui dure (XP, blessures, mort définitive), koku, mort du seigneur = fin de la campagne, mode Honneur en option.
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
 import {
-  type AiLevel, type ClanEntry, type CombatReport, type Game, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
-  TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, key, level, mirror, newGame, rng, zoneOf,
+  type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
+  TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, mirror, newGame, placeOn, rng, zoneOf,
 } from './board';
 import { pickName, pickPortrait } from './names';
 
@@ -25,6 +25,12 @@ export const GREEN_STEPS = 2;
 export const PRICES = { soldat: 5, cavalier: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
 /** Gains : victoire, ennemi achevé, défaite (8 depuis la retraite, Hervé le 21/12/2026) ; doublés en bataille d'élite. */
 export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
+/** Koku en plus quand la bataille est gagnée en remplissant son objectif (Hervé, 21/12/2026). */
+export const OBJECTIVE_KOKU = 5;
+/** Tours à tenir pour chaque objectif (l'escorte se gagne en arrivant). */
+export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0 };
+/** Part des batailles ordinaires (hors 1re bataille et camps retranchés) qui ont un objectif : environ la moitié des combats d'une campagne. */
+export const OBJECTIVE_SHARE = 0.7;
 export const PROMO_LEVEL = 3;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
@@ -47,7 +53,7 @@ export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
  *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines ; les provinces trop proches d'Ōmi ou l'une de l'autre (Owari, Mino, Iga) sont écartées pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026). */
 export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Sagami', 'Kazusa', 'Izu'], ['Shimotsuke', 'Kōzuke', 'Musashi'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Tamba', 'Ise'], ['Harima', 'Settsu', 'Kii']];
 
-export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string }
+export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[] }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 export interface Campaign {
@@ -110,6 +116,11 @@ export function makeMap(seed: number): MapNode[] {
     });
     b.forEach(m => { if (!a.some(n => n.next.includes(m.id))) a[a.length - 1].next.push(m.id); });
   }
+  // objectifs : tirage à part, pour que la carte d'une campagne ne change pas ; les deux objectifs alternent d'une étape à l'autre
+  const rg = rng(seed * 6007 + 11), kinds: ObjectiveKind[] = rg() < 0.5 ? ['col', 'escorte'] : ['escorte', 'col'];
+  nodes.forEach(n => {
+    if (n.kind === 'bataille' && n.step > 0 && rg() < OBJECTIVE_SHARE) n.goal = kinds[n.step % kinds.length];
+  });
   return nodes;
 }
 
@@ -147,8 +158,8 @@ export function choices(c: Campaign): MapNode[] {
 }
 export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k === 'chateau';
 
-/** Points de l'armée ennemie : le plafond de l'étape, +1 en élite. */
-export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' ? 1 : 0);
+/** Points de l'armée ennemie : le plafond de l'étape, +1 en élite et pour tenir un col. */
+export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.goal === 'col' ? 1 : 0);
 /** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : points du plafond, au plus un daimyō, des vétérans au fil des étapes. */
 export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const rand = rng(c.seed * 9173 + n.id * 31 + 5);
@@ -204,14 +215,35 @@ export function battle(c: Campaign): Game {
   const kitOf = new Map<number, number>();
   for (let k = 0; k < c.kits; k++) { const m = carriers[k % carriers.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
   autoPlace(g, 0, c.clan.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid) })), rand);
-  autoPlace(g, 1, enemyClan(c, n), rand);
+  setupEnemy(g, c, n, rand);
   g.phase = 'placement';
   return g;
 }
 
+/** Les deux cases du col : le milieu du plateau, en montagne (Hervé, 21/12/2026) : qui tient le col s'y défend mieux. */
+export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
+/** Pose l'armée ennemie et l'objectif de la bataille. */
+function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
+  const foes = enemyClan(c, n), goal = n.goal;
+  if (!goal) { autoPlace(g, 1, foes, rand); return; }
+  const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
+  g.objective = o;
+  if (goal === 'col') {
+    o.cells = PASS_CELLS.map(h => key(h.q, h.r));
+    o.cells.forEach(k => { g.terrain[k] = 'colline'; });
+    autoPlace(g, 1, foes, rand);
+  } else {
+    // bord opposé : la dernière case de chaque rangée ; l'ennemi attend au milieu du plateau
+    o.lord = c.lord;
+    o.cells = CELLS.filter(h => !CELLS.some(x => x.r === h.r && x.q > h.q)).map(h => key(h.q, h.r));
+    const start = CELLS.filter(h => zoneOf(h.q, h.r) === 0), mid = { q: 0, r: 0 };
+    placeOn(g, 1, foes, CELLS.filter(h => zoneOf(h.q, h.r) === -1 && start.every(z => dist(z, h) >= 2)).map(h => ({ h, d: dist(h, mid) + rand() * 1.5 })).sort((a, b) => a.d - b.d).map(x => x.h));
+  }
+}
+
 // ---------- après la bataille ----------
 export interface Outcome {
-  won: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number;
+  won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number;
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number }[];
   lordDead: boolean; canRetry: boolean;
 }
@@ -221,7 +253,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   const rand = rng(c.seed * 557 + n.id * 13 + (c.current!.retried ? 99 : 0));
   const members: Member[] = JSON.parse(JSON.stringify(c.clan));
   const kits = g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0);
-  const res: Outcome = { won, koku: 0, kills: 0, kits, wounded: [], dead: [], lordDead: false, canRetry: false };
+  const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, kills: 0, kits, wounded: [], dead: [], lordDead: false, canRetry: false };
   members.forEach(m => {
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
     if (alive) { m.xp = alive.xp; return; }
@@ -239,7 +271,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   });
   res.kills = reports.reduce((a, r) => a + r.dead.filter(d => d.owner === 1).length, 0);
   const mult = n.kind === 'elite' ? 2 : 1;
-  res.koku = won ? (GAINS.victoire + GAINS.ennemi * res.kills) * mult : GAINS.defaite;
+  res.koku = won ? (GAINS.victoire + GAINS.ennemi * res.kills) * mult + (res.goal ? OBJECTIVE_KOKU : 0) : GAINS.defaite;
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };

@@ -16,6 +16,8 @@ export interface MarkView { q: number; r: number; cost?: number; attack?: boolea
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>;
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
+  /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
+  goal?: { cells: Hex[]; kanji: string };
 }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
@@ -128,6 +130,7 @@ export class Board3D {
   private terrainGroup = new THREE.Group();
   private pawnGroup = new THREE.Group();
   private markGroup = new THREE.Group();
+  private goalGroup = new THREE.Group(); private goalSig = '';
   private proxies: THREE.Mesh[] = [];
   private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean }>();
   /** Pour les tests : marches vues (pion, nombre de cases, durée) et pions vus tournés dans le sens de la marche. */
@@ -209,7 +212,7 @@ export class Board3D {
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
-    this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup, this.goalGroup);
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
     this.backdrop = new Backdrop('plateau', fondStyle(), 11); this.backdrop.group.visible = false; this.camera.add(this.backdrop.group); this.scene.add(this.camera);
 
@@ -555,11 +558,61 @@ export class Board3D {
     });
   }
 
+  /** Cases de l'objectif : voile et contour rouges, et un étendard au fond d'une case (maquette A choisie par Hervé le 21/12/2026). */
+  private drawGoal(v: BoardView) {
+    const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' ')].join('|') : '';
+    if (sig === this.goalSig) return;
+    this.goalSig = sig;
+    this.goalGroup.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
+    this.goalGroup.clear();
+    if (!v.goal) return;
+    const set = new Set(v.goal.cells.map(c => key(c.q, c.r))), fills: THREE.BufferGeometry[] = [], edges: THREE.BufferGeometry[] = [];
+    // coin i d'une case ; le bord entre les coins i et i + 1 touche la voisine NEAR[i]
+    const NEAR = [[0, -1], [-1, 0], [-1, 1], [0, 1], [1, 0], [1, -1]], corner = (c: Hex, i: number) => { const p = toWorld(c.q, c.r), a = Math.PI / 2 + i * Math.PI / 3; return new THREE.Vector2((p.x + Math.cos(a)) * this.sx, p.z - Math.sin(a)); };
+    v.goal.cells.forEach(c => {
+      const t = this.terrain[key(c.q, c.r)] || 'plaine', w = this.w(c.q, c.r), y = markY(t) + 0.01;
+      const f = new THREE.ShapeGeometry(hexShape(1)).rotateX(-Math.PI / 2); f.scale(this.sx, 1, 1); f.translate(w.x, y, w.z); fills.push(f);
+      NEAR.forEach(([dq, dr], i) => {
+        if (set.has(key(c.q + dq, c.r + dr))) return;
+        const a = corner(c, i), b = corner(c, (i + 1) % 6), len = a.distanceTo(b);
+        const g = new THREE.BoxGeometry(len + 0.05, 0.03, 0.07); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate((a.x + b.x) / 2, y + 0.03, (a.y + b.y) / 2); edges.push(g);
+      });
+    });
+    const fm = new THREE.Mesh(merge(fills), this.got('goalf', () => new THREE.MeshBasicMaterial({ color: 0xb3352a, transparent: true, opacity: 0.26, depthWrite: false })));
+    // le contour se devine à travers les hautes herbes : dessiné une 2e fois, pâle, sans tenir compte de ce qui est devant
+    const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ color: 0xc3362b })));
+    const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
+    this.goalGroup.add(fm, em, eb);
+    // étendard au fond de la case du milieu de la liste
+    const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1), k = this.big ? 1 : 0.8;
+    // toujours droit et face à l'écran (planté dans le décor, il penchait au bord du plateau)
+    const ban = new THREE.Sprite(this.got('banm' + v.goal.kanji, () => new THREE.SpriteMaterial({ map: this.bannerTex(v.goal!.kanji), transparent: true, alphaTest: 0.4, toneMapped: false, fog: false }))); ban.name = 'etendard';
+    ban.center.set(16 / 160, 0); ban.scale.set(0.8 * k, 2.6 * k, 1);
+    ban.position.set(w0.x + back.x * 0.72, TOP[t0], w0.z + back.z * 0.72);
+    this.goalGroup.add(ban);
+  }
+  /** Étendard : hampe sombre, toile bengara, kanji crème ; redessinée quand la police japonaise arrive. */
+  private bannerTex(kanji: string) {
+    return this.got('ban' + kanji, () => {
+      const draw = (c: CanvasRenderingContext2D) => {
+        c.fillStyle = '#2b1d14'; c.fillRect(12, 0, 8, 520); c.fillRect(8, 8, 146, 7);
+        c.fillStyle = '#9c3a2c'; c.fillRect(22, 18, 128, 230); c.strokeStyle = '#efe6d2'; c.lineWidth = 4; c.strokeRect(30, 26, 112, 214);
+        c.fillStyle = '#efe6d2'; c.font = '800 92px "Shippori Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kanji, 86, 134);
+      };
+      const tex = canvasTex(160, 520, draw);
+      document.fonts?.load('800 92px "Shippori Mincho"', kanji).then(() => { draw((tex.image as HTMLCanvasElement).getContext('2d')!); tex.needsUpdate = true; this.request(); }).catch(() => { /* police absente : kanji du système */ });
+      return tex;
+    });
+  }
+  /** Pour les tests : cases marquées comme objectif et étendard posé. */
+  goal3d() { return { cells: this.last?.goal?.cells.length || 0, etendard: !!this.goalGroup.getObjectByName('etendard') }; }
+
   // ---------- mise à jour ----------
   private last: BoardView | null = null;
   update(v: BoardView) {
     this.last = v;
     if (v.terrainKey !== this.terrainKey) { this.buildTerrain(v); this.terrainKey = v.terrainKey; }
+    this.drawGoal(v);
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>();
     v.pawns.forEach(p => {

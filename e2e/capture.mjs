@@ -7,7 +7,8 @@
    npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
 
    Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
-   campagne-clan, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château ; campagne = toutes), tout.
+   campagne-clan, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château),
+   campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
    Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
              --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
    Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
@@ -17,7 +18,7 @@ import { serveur, lancerChrome } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
-const CAMPAGNE = ['campagne-clan', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8'];
+const CAMPAGNE = ['campagne-clan', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan'];
 const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
 let scenes = args.filter(a => !a.startsWith('--')).flatMap(s => s === 'arene' ? ['arene-plaine'] : s === 'campagne' ? CAMPAGNE : [s]);
 if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
@@ -78,6 +79,14 @@ async function campagne(s) {
   await clic('#toCamp');
   const carte = () => page.waitForSelector('.cmapcv[data-painted]');
   await carte(); if (s === 'campagne-carte') return;
+  const but0 = s.match(/^campagne-(col|escorte)/)?.[1];
+  if (but0) { // bataille à objectif : posée sur la première province
+    await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but0);
+    await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s.endsWith('arrivee')) return;
+    await clic('[data-act=arrive]'); await clic('#autoPlace');
+    if (s.endsWith('bilan')) { await page.evaluate(() => { window.kenbuDebug.game.objective.met = true; window.kenbuDebug.campFinish(true, 0); }); await page.waitForSelector('[data-act=accept]'); return; }
+    await clic('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#endTurn')); await pret('kenbu3d'); return;
+  }
   const bataille = async fallen => { await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s === 'campagne-arrivee') return 'stop'; await clic('[data-act=arrive]');
     if (await page.evaluate(() => window.kenbuDebug.campBattle)) { await page.evaluate(f => window.kenbuDebug.campFinish(true, f), fallen); return true; } return false; };
   if (await bataille(1) === 'stop') return; await page.waitForSelector('[data-act=accept]'); if (s === 'campagne-bilan') return;

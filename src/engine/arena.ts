@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 6×8 (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
-import { rng, stats, zoneOf, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
+import { rng, stats, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
@@ -69,7 +69,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     const T = TERRAINS[terrain].name;
     add('dmg', st.dmg - base.dmg, T); add('init', st.init - base.init, T);
     if (side === 'def') {
-      if (!u.leftZone && zoneOf(u.q, u.r) === u.owner) { st.def += 1; add('def', 1, 'zone de départ'); }
+      if (guarded(u)) { st.def += 1; add('def', 1, 'zone de départ'); }
       if (terrain === 'colline') { st.def += 1; add('def', 1, T); }
     }
     const leg = (u.wounds || []).filter(w => w === 'jambe').length, eye = (u.wounds || []).filter(w => w === 'oeil').length;

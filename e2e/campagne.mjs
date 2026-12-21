@@ -211,6 +211,42 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   await ctx.close();
 }
 
+// ---------- batailles à objectif sur PC, en relief : rouleau, étendard, cases marquées, progression, bilan ----------
+await Promise.all(['col', 'escorte'].flatMap(k => [[1920, 1080], [1366, 768]].map(t => [k, t])).map(async ([kind, [width, height]]) => {
+  const name = `objectif-${kind}-${width}`, ctx = await browser.newContext({ viewport: { width, height } });
+  ctx.setDefaultTimeout(60000);
+  const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
+  await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
+  await page.goto(Q + 'seed=4'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.click('#aCamp'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, kind);
+  await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
+  const arr = await page.textContent('.campagne .arr');
+  if (!new RegExp(kind === 'col' ? 'Tenir le col' : 'Escorte').test(arr) || !/si l'objectif est rempli/.test(arr)) note(name, 'arrivée : objectif pas annoncé');
+  await noOverflow(page, name, 'arrivée');
+  await page.click('[data-act=arrive]'); await page.click('#autoPlace');
+  await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard);
+  const v = await page.evaluate(() => { const d = window.kenbuDebug, b = e => document.querySelector(e).getBoundingClientRect(), o = b('#objectif'), t = b('#objectif .otx');
+    return { cells: window.kenbu3d.goal3d().cells, w: o.width, cut: [...document.querySelectorAll('#objectif .otx > div')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map(e => e.textContent), pions: d.game.units.filter(u => { const s = window.kenbu3d.screenOfUnit(u.id), i = b('#objectif .opap'); return s && s.x > i.left - 14 && s.x < i.right + 24 && s.y > i.top - 10 && s.y < i.bottom + 20; }).map(u => u.name), under: ['#menu', '#help'].filter(s => { const r = b(s); return r.bottom > o.top + 30 && r.right > o.left && r.top < o.bottom; }) }; });
+  if (v.cells !== (kind === 'col' ? 2 : 7)) note(name, 'cases marquées : ' + v.cells);
+  if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
+  // on remplit l'objectif puis on finit le tour comme le ferait le joueur
+  await page.evaluate(k => { const d = window.kenbuDebug, o = d.game.objective, me = d.game.units.filter(u => u.owner === 0), at = (u, c) => { [u.q, u.r] = c.split(',').map(Number); };
+    d.game.units = d.game.units.filter(u => u.owner === 0 || !o.cells.includes(u.q + ',' + u.r));
+    if (k === 'col') { at(me[0], o.cells[0]); at(me[1], o.cells[1]); o.done = 3; } else at(me.find(u => u.cid === o.lord), o.cells[3]); d.render(); }, kind);
+  if (kind === 'col' && (await page.$$('#objectif .odots i.d')).length !== 3) note(name, 'rouleau : tours tenus mal comptés');
+  await page.evaluate(() => { const d = window.kenbuDebug; d.game.turn = 0; });
+  await page.screenshot({ path: `shots/${name}.png` });
+  if (kind === 'escorte') { // fin du tour : le seigneur est au bord, la bataille est gagnée
+    await page.evaluate(() => { const g = window.kenbuDebug.game; g.phase = 'play'; g.turn = 0; g.movesLeft = 0; window.kenbuDebug.render(); });
+    await page.click('#endTurn'); await page.waitForSelector('[data-act=accept]');
+    const led = await page.textContent('.campagne .ledger'); if (!/Objectif rempli : escorte/.test(led)) note(name, 'bilan : objectif rempli absent ' + led);
+    await noOverflow(page, name, 'bilan');
+  }
+  await ctx.close();
+}));
+
 await browser.close(); stop();
 console.log(`campagne : ${((Date.now() - t0) / 1000).toFixed(0)} s, ${errors.length ? errors.length + ' erreur(s)' : 'aucune erreur'}`);
 if (errors.length) { console.log(errors.join('\n')); process.exit(1); }

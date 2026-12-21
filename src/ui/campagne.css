@@ -243,3 +243,8 @@
 .campagne .bancount{display:flex;align-items:center;gap:8px;font:500 16px "Zen Kaku Gothic New";color:var(--bengara)}
 .campagne .bancount b{font:800 28px "Shippori Mincho",serif}
 .campagne .bancount em{font-style:normal;font-size:13px;color:var(--sepia2);border:1px solid #4a2c1855;border-radius:6px;padding:1px 7px;margin-left:4px}
+
+/* arrivée : objectif de la bataille, avec son étendard */
+.campagne .arr .goal{display:flex;gap:16px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #8f453688;background:#fff6}
+.campagne .arr .goal h2{margin:0 0 4px;color:#8f2f22}.campagne .arr .goal p{margin:0}
+.campagne .arr .goal .flag{flex:none;width:40px;height:74px;display:grid;place-items:center;background:#9c3a2c;color:#efe6d2;font:800 26px "Shippori Mincho",serif;box-shadow:inset 0 0 0 2px #9c3a2c,inset 0 0 0 3px #efe6d2,-3px 0 0 #2b1d14}
