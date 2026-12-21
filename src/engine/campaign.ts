@@ -282,14 +282,14 @@ const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid 
 export const nextCap = (c: Campaign) => capFor(Math.min(c.step, STEPS - 1));
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
 export function recruit(c: Campaign, type: 'soldat' | 'cavalier', weapon: WeaponKey): Member {
-  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('Le clan est au plafond de points');
+  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('Le clan a déjà toutes ses bannières');
   pay(c, PRICES[type]);
   return join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919));
 }
 export function promote(c: Campaign, cid: number) {
   const m = member(c, cid);
   if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir daimyō');
-  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('Le clan est au plafond de points');
+  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('Le clan a déjà toutes ses bannières');
   pay(c, PRICES.promotion);
   m.type = 'roi'; m.portrait = pickPortrait('roi', c.clan.filter(o => o.type === 'roi' && o !== m).map(o => o.portrait), rng(c.seed + cid));
 }

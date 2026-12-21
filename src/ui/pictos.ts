@@ -71,3 +71,10 @@ export function rankIcon(t: UnitType, px = 14): string {
   const paths = [...Array(n)].map((_, i) => `<path d="M1.5 ${y0 + i * 5} L7 ${y0 + i * 5 - 4.6} L12.5 ${y0 + i * 5}"/>`).join('');
   return `<svg class="rank" width="${px}" height="${Math.round(px * 18 / 14)}" viewBox="0 0 14 18" role="img" aria-label="Rang ${n} sur 3"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter">${paths}</g></svg>`;
 }
+
+/** Bannière nobori : la taille du clan se compte en bannières (Hervé, 21/12/2026, au lieu de « points ») ; daimyō 3, kiba-musha 2, ashigaru 1. */
+export function banIcon(px = 14): string {
+  return `<svg class="ban" width="${Math.round(px * 10 / 18)}" height="${px}" viewBox="0 0 10 18" role="img" aria-label="Bannière"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 1v16"/><path d="M2 2.5h7"/></g><path d="M3 2.5h6v10.5l-3-1.8-3 1.8z" fill="currentColor" opacity=".85"/></svg>`;
+}
+/** « 1 bannière », « 3 bannières ». */
+export const bannieres = (n: number) => `${n} bannière${n > 1 ? 's' : ''}`;

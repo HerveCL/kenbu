@@ -4,7 +4,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks } from './ui/pictos';
+import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, banIcon, bannieres } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -315,7 +315,7 @@ const TRASH = '<svg class="trash" viewBox="0 0 16 16" width="16" height="16" ari
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
   if (campSetup) return campSetupPanel(pts);
-  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></span></button>`).join('');
+  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${banIcon(11)} ${bannieres(S.TYPES[t].cost)}</span></span></button>`).join('');
   const big = pcWide();
   const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}</span></span>
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
@@ -326,21 +326,21 @@ function setupPanel() {
     <div class="csec"><b>1</b>Ton adversaire</div>
     <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
     <p class="lvx" id="lvx">${AI_DESC[aiLevel]}</p>
-    <div class="status csrow"><span class="csec"><b>2</b>Ton clan</span><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
+    <div class="status csrow"><span class="csec"><b>2</b>Ton clan</span><span class="pts ${pts === 6 ? 'ok' : ''}">${banIcon(16)} ${pts} / 6 <small>bannières</small></span></div>
     <div class="btns adds" style="margin-top:8px">${adds}</div>
-    ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
+    ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des troupes pour lever exactement 6 bannières.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
     ${clan.length ? '<p class="muted" style="margin:6px 0 0">L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
     <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
     <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
 }
 
-/** Composition d'un clan de campagne : adversaire, mode Normal ou Honneur, puis un clan de 6 points au plus avec un daimyō, le seigneur. */
+/** Composition d'un clan de campagne : adversaire, mode Normal ou Honneur, puis un clan de 6 bannières au plus avec un daimyō, le seigneur. */
 function campSetupPanel(pts: number) {
   const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
   const mode = (m: 'normal' | 'honneur', t: string) => `<button class="lvb ${campMode === m ? 'on' : ''}" data-cmode="${m}" role="radio" aria-checked="${campMode === m}"><b>${t}</b></button>`;
   const hasLord = clan.some(c => c.type === 'roi'), ok = hasLord && pts > 0 && pts <= Camp.capFor(0);
-  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > Camp.capFor(0) ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}</span></span></button>`).join('');
+  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > Camp.capFor(0) ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${banIcon(11)} ${bannieres(S.TYPES[t].cost)}</span></span></button>`).join('');
   const big = pcWide();
   const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}${i === clan.findIndex(x => x.type === 'roi') ? ' ★' : ''}</span></span>
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
@@ -352,7 +352,7 @@ function campSetupPanel(pts: number) {
     <div class="csec"><b>2</b>Mode</div>
     <div class="lvl" role="radiogroup" aria-label="Mode de campagne">${mode('normal', 'Normal')}${mode('honneur', 'Honneur')}</div>
     <p class="lvx">${campMode === 'normal' ? 'Une bataille perdue peut être recommencée une fois.' : 'Aucun retour en arrière : chaque défaite compte.'}</p>
-    <div class="status csrow"><span class="csec"><b>3</b>Ton clan</span><span class="pts ${ok ? 'ok' : ''}">${pts} / ${Camp.capFor(0)} <small>points</small></span></div>
+    <div class="status csrow"><span class="csec"><b>3</b>Ton clan</span><span class="pts ${ok ? 'ok' : ''}">${banIcon(16)} ${pts} / ${Camp.capFor(0)} <small>bannières</small></span></div>
     <div class="btns adds" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute un daimyō, ton seigneur, puis ses troupes.</p>'}
     ${clan.length && !hasLord ? '<p class="warn" style="margin:6px 0 0">Il faut un daimyō pour mener la campagne.</p>' : ''}
@@ -877,7 +877,7 @@ const TUTO = [
   { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
       <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
       <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `${rankIcon(t)}<b>${S.TYPES[t].long}</b> ${S.TYPES[t].cost} point${S.TYPES[t].cost > 1 ? 's' : ''}`).join(', ')}. Tu as <b>6 points</b>.</p>
+  { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `${rankIcon(t)}<b>${S.TYPES[t].long}</b> ${bannieres(S.TYPES[t].cost)}`).join(', ')}. Ton clan lève <b>6 bannières</b> (nobori ${banIcon(14)}) : chaque troupe en porte autant que son rang.</p>
       <p class="muted">Le daimyō est le seigneur et sa garde, le kiba-musha une poignée de samouraïs à cheval, l'ashigaru une bande de fantassins. Choisis ensuite une arme pour chaque troupe (page suivante).</p>
       <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Touche son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
