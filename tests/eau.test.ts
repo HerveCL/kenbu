@@ -1,4 +1,4 @@
-// Eau vivante du marais (Hervé, 21/12/2026 : « des effets plus réels ») : B (vagues + reflets) choisie, ?eau=A|avant pour comparer.
+// Eau vivante du marais (Hervé, 21/12/2026 : « des effets plus réels ») : A (vagues lentes, sans reflet miroir) choisie, ?eau=B|avant pour comparer.
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
@@ -8,8 +8,8 @@ import { eauStyle, EAU_TEMPS, EAU_VITESSE_MAX } from '../src/ui/eau3d';
 
 const ex = 6, ez = 8, couche = () => ({ map: new THREE.Texture() });
 
-test('eau : B par défaut (choix d\'Hervé), vaguelettes très lentes, carte des vagues livrée', () => {
-  assert.equal(eauStyle(), 'B');
+test('eau : A par défaut (choix d\'Hervé), vaguelettes très lentes, carte des vagues livrée', () => {
+  assert.equal(eauStyle(), 'A');
   assert.ok(EAU_VITESSE_MAX < 0.025, 'vaguelettes trop rapides pour un marécage ' + EAU_VITESSE_MAX);
   assert.ok(existsSync('src/assets/sols/vagues.webp'), 'carte des vagues absente');
   const w = natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [couche()] } }).getObjectByName('eau') as THREE.Mesh;

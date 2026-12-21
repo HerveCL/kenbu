@@ -7,10 +7,11 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export type EauStyle = 'avant' | 'A' | 'B';
-/** Eau B choisie par Hervé le 21/12/2026 (vagues + reflets) ; ?eau=A ou ?eau=avant pour comparer. */
+/** Eau A choisie par Hervé le 21/12/2026 (plus légère et plus lisible que B, dont les reflets brouillaient l'eau) ;
+ *  ?eau=B (reflet miroir) ou ?eau=avant pour comparer. */
 export function eauStyle(): EauStyle {
   const v = typeof location === 'undefined' ? null : (new URLSearchParams(location.search).get('eau') || '').toUpperCase();
-  return v === 'A' ? 'A' : v === 'AVANT' ? 'avant' : 'B';
+  return v === 'B' ? 'B' : v === 'AVANT' ? 'avant' : 'A';
 }
 /** Vitesse des vaguelettes au plus rapide (unités du monde par seconde), pour les tests : très lente au marais. */
 export const EAU_VITESSE_MAX = Math.max(Math.hypot(0.0045, 0.003) / 0.3, Math.hypot(0.0035, 0.005) / 0.47, Math.hypot(0.0012, 0.0015) / 0.09);
