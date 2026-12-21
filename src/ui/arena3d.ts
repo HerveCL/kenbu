@@ -682,6 +682,9 @@ export class Arena3D {
       }
       const fo = e.obj.getObjectByName('figurine');
       if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pendant le coup, puis revient à sa pose
+        // tourné vers sa cible ? vérifié avant d'abandonner la visée : sur une machine très lente (CI, 21/12/2026), une seule image
+        // tourne le pion d'un coup et la suivante arrive plus de 2 s après, la visée était abandonnée avant d'être notée
+        if (e.aim && !e.aim.faced && !heading && Math.abs(angleDiff(fo.rotation.y, e.aim.yaw)) < 0.05) { e.aim.faced = true; this.aimFaced.push(id); }
         if (e.aim && now > e.aim.until && (e.aim.faced || now > e.aim.until + 2000)) e.aim = undefined; // pas avant de s'être tourné (images très espacées sur une machine lente : CI du 20/12/2026)
         const want = e.aim && !heading ? e.aim.yaw : heading ?? e.restYaw, dy = angleDiff(fo.rotation.y, want);
         if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
