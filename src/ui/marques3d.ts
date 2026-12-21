@@ -6,7 +6,7 @@ import { RANK, SHIELD_FILL, SHIELD_LINE } from './pictos';
 import { weaponPicto } from './weaponArt';
 
 /** Hauteur de la ligne à l'écran, en cases à la vue d'ensemble (l'ancienne faisait 0,21 et grossissait avec le zoom). */
-export const MARK_H = 0.125;
+export const MARK_H = 0.115;
 /** Trois lettres à côté du picto des sabres, qui se ressemblent en petit (Hervé, 21/12/2026) ; le kanabō et l'arc se reconnaissent seuls. */
 export const SABRES: Partial<Record<WeaponKey, string>> = { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' };
 export type Mark = { k: 'rang'; type: UnitType } | { k: 'arme'; weapon: WeaponKey } | { k: 'etoiles'; n: number };

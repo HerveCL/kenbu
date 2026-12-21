@@ -11,9 +11,11 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 const cam = () => page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), cv = document.getElementById('arena3d').getBoundingClientRect();
-  const top = document.getElementById('afrise').getBoundingClientRect().bottom, bot = document.getElementById('actionbar').getBoundingClientRect().top, p = f && a.cellScreen(f.x, f.y), h = f && a.headScreen(f.id);
-  return { ...a.camState(), zoomed: a.zoomed(), ov: !document.getElementById('overview').hidden, vis: !f || (p.x > cv.left && p.x < cv.right && h.y > top - 6 && p.y < bot), corner: a.cellScreen(0, 0), p, h, top }; });
-const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding);
+  const top = 0, bot = document.getElementById('actionbar').getBoundingClientRect().top, p = f && a.cellScreen(f.x, f.y), h = f && a.headScreen(f.id);
+  const cases = (a.last?.reach || []).map(k => ({ ...a.cellScreen(k.x, k.y), k })).filter(q => q.y > bot || q.y < 0 || q.x < cv.left || q.x > cv.right).map(q => `${q.k.x},${q.k.y} à ${Math.round(q.x)},${Math.round(q.y)}`); // cases dorées cachées sous le bandeau ou hors de l'écran
+  return { ...a.camState(), cases, zoomed: a.zoomed(), ov: !document.getElementById('overview').hidden, vis: !f || (p.x > cv.left && p.x < cv.right && h.y > top - 6 && p.y < bot), corner: a.cellScreen(0, 0), p, h, top }; });
+// caméra posée depuis 300 ms : elle peut repartir juste après un premier arrêt (fin d'un geste, figurines qui arrivent)
+const posee = () => page.waitForFunction(() => { const s = window.kenbuArena3d.camState(), t = performance.now(); if (s.gliding || !window.camT) window.camT = t; if (t - window.camT < 300) return false; window.camT = 0; return true; });
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
@@ -39,12 +41,19 @@ if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pi
 await page.keyboard.press(' '); await page.waitForTimeout(150); let c = await cam(); const coin = c.corner;
 if (c.zoomed || c.ov) note('caméra', 'Espace ne montre pas toute l\'arène ' + JSON.stringify(c));
 await page.evaluate(() => { window.kenbuFast = false; }); await arene();
-await page.waitForFunction(() => { const s = window.kenbuArena3d.camState(); return !s.gliding && s.now.zoom > 1; }).catch(() => note('caméra', 'ne s\'approche pas du pion qui joue'));
-c = await cam(); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
+await posee();
+c = await cam(); let pres = c.now.zoom; if (c.cases.length) note('caméra', 'case(s) dorée(s) sous le bandeau ou hors de l\'écran ' + JSON.stringify(c)); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
 await page.screenshot({ path: 'shots/desktop-camera.png' });
 await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
 for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250); await posee();
-  c = await cam(); if (!c.vis) note('caméra', 'pion suivant hors de la vue ' + JSON.stringify(c)); }
+  c = await cam(); pres = Math.max(pres, c.now.zoom); if (!c.vis || c.cases.length) note('caméra', 'pion suivant ou ses cases dorées hors de la vue ' + JSON.stringify(c)); }
+if (!(pres > 1.05)) note('caméra', 'ne s\'approche jamais du pion qui joue');
+// pion posé partout dans l'arène : aucune case dorée hors de l'écran ou sous le bandeau (la perspective montre moins de cases devant)
+await arene(); const caches = await page.evaluate(() => { const d = window.kenbuDebug, a = window.kenbuArena3d, A = d.arena.A, f = d.Arena.fighter(A, A.active), x0 = f.x, y0 = f.y, bad = [], cv = document.getElementById('arena3d').getBoundingClientRect(), bot = document.getElementById('actionbar').getBoundingClientRect().top;
+  for (let x = 0; x < 6; x++) for (let y = 0; y < 8; y++) { if (A.fighters.some(g => g !== f && g.x === x && g.y === y)) continue; f.x = x; f.y = y; d.render(); a.showCam(a.camState().to); a.applyView();
+    if (a.last.reach.map(k => a.cellScreen(k.x, k.y)).some(q => q.y > bot || q.y < 0 || q.x < cv.left || q.x > cv.right)) bad.push(x + ',' + y); }
+  f.x = x0; f.y = y0; d.render(); return bad; });
+if (caches.length) note('caméra', 'cases dorées cachées quand le pion est en ' + caches.join(' '));
 // un combat remplacé pendant le tour de l'adversaire : son ancien tour ne continue pas dans le nouveau
 for (let k = 0; k < 8; k++) { await page.evaluate(() => { window.kenbuDebug.arenaTest('plaine'); document.querySelector('#aPass:not([disabled])')?.click(); }); await page.waitForTimeout(15 * (k % 4)); }
 await page.waitForTimeout(600);
@@ -60,7 +69,7 @@ const alt = async quand => { if (Object.keys(await vus()).length) note('repères
 await alt('caméra automatique');
 const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
 await page.mouse.move(aimed.x, aimed.y); await page.waitForTimeout(150);
-const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('afrise').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= a.bottom, dans: r.left >= 0 && r.right <= innerWidth }; });
+const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('actionbar').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= 0 && r.bottom <= a.top, dans: r.left >= 0 && r.right <= innerWidth }; });
 if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n !== 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
 await page.screenshot({ path: 'shots/desktop-survol.png' });
 await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('#figtip')) note('survol', 'étiquette encore là hors du pion');
@@ -70,5 +79,20 @@ if (!c.manual || !c.ov) note('caméra', 'la molette ne rend pas la caméra au jo
 await horsPion(); await page.waitForTimeout(100); await alt('vue zoomée');
 await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
 if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2) note('caméra', 'Espace ne remet pas la vue d\'ensemble ' + JSON.stringify(c));
+
+// 6. bandeau du bas (maquette A choisie par Hervé le 21/12/2026) : tout tient côte à côte, même avec le kit de soin ; clic sur un portrait = sa fiche ; « ? » = phrase d'aide
+for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 1080]]) {
+  await page.setViewportSize({ width, height }); await arene();
+  const b = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.hp = Math.max(1, f.hp - 1); d.render(); // kit de soin utilisable : le bandeau le plus rempli
+    const bar = document.getElementById('actionbar').getBoundingClientRect(), r = [...document.querySelectorAll('#afrise .ftile, #asheet, .abtns button, .amid .steps, .aq')].map(e => e.getBoundingClientRect()), p = document.getElementById('aPass');
+    return { kit: !!document.getElementById('aHeal'), n: r.length, cote: r.every((x, i) => !i || x.left >= r[i - 1].right - 1), dans: r.every(x => x.left >= bar.left && x.right <= bar.right && x.top >= bar.top && x.bottom <= bar.bottom), texte: [p, ...document.querySelectorAll('.amid .step')].every(e => e.scrollWidth <= e.clientWidth + 1), h: bar.height }; });
+  if (!b.kit || !b.cote || !b.dans || !b.texte || b.h > 125) note('bandeau ' + width, 'éléments superposés, coupés ou bandeau trop haut ' + JSON.stringify(b));
+  const id = await page.evaluate(() => +document.querySelector('#afrise .ftile.p1').dataset.fig), x0 = await page.evaluate(() => document.getElementById('asheet').getBoundingClientRect().left);
+  await page.click(`#afrise [data-fig="${id}"]`); const s = await page.evaluate(() => ({ id: +document.getElementById('asheet').dataset.fig, x: document.getElementById('asheet').getBoundingClientRect().left }));
+  if (s.id !== id || Math.abs(s.x - x0) > 1) note('bandeau ' + width, 'clic sur un portrait : mauvaise fiche, ou fiche déplacée ' + JSON.stringify({ s, id, x0 }));
+  if (await page.isVisible('#ahint')) note('bandeau ' + width, 'phrase d\'aide visible sans survol');
+  await page.hover('.aq'); if (!(await page.isVisible('#ahint')) || !(await page.evaluate(() => { const r = document.getElementById('ahint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= document.getElementById('actionbar').getBoundingClientRect().top; }))) note('bandeau ' + width, '« ? » ne montre pas la phrase d\'aide au-dessus du bandeau');
+  await page.screenshot({ path: `shots/bandeau-${width}.png` }); await page.mouse.move(width / 2, 90);
+}
 await browser.close(); stop();
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);
