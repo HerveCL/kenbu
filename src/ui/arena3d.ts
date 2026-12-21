@@ -22,7 +22,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, ROLE_SECONDS, type Ani
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
-import { TURN_MS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
+import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
 /** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
@@ -651,7 +651,7 @@ export class Arena3D {
     this.figs.forEach((e, id) => {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
-      let heading: number | null = null;
+      let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
       if (e.walk) {
         const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
@@ -670,13 +670,15 @@ export class Arena3D {
         if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
         if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }
         if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now))); moving = true; }
+        if (heading === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
       }
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
         if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now)); }
         ctl.loop(walk !== null ? 'walk' : 'idle');
-        if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
+        if (turnDir) ctl.turn(turnDir);
+        if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
         e.wasWalking = walk !== null;
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });

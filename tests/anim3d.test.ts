@@ -3,20 +3,22 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { prepareAnim, buildAnimFigure, animFiles, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
+import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
 import { FIG_H } from '../src/ui/figurines3d';
 
 const DIR = 'src/assets/figurines-anim/';
 const all = readdirSync(DIR).filter(f => f.endsWith('.json'));
 const files = all.filter(f => !f.endsWith('-hd.json'));
 const fines = all.filter(f => f.endsWith('-hd.json'));
+// figurines à pied (daimyō, ashigaru) ; les cavaliers (cavalier + cheval, Hervé le 21/12/2026) ont leurs propres tests plus bas
+const pieds = files.filter(f => /^(roi|soldat)-/.test(f)), finesPied = fines.filter(f => /^(roi|soldat)-/.test(f));
 const load = (f: string) => prepareAnim(f.replace('.json', ''), JSON.parse(readFileSync(DIR + f, 'utf8')) as BakedAnim, null);
 const opts = { type: 'roi' as const, owner: 0 as const, weapon: 'katana' as const, radius: 0.4, lines: 3, lacquer: 0xb3352a, top: 0x8F4536 };
 
 test('figurines animées : nouveaux daimyō et ashigaru des deux clans, fichiers légers (moins de 700 Ko + texture), pas de .glb, gestes attendus', () => {
-  assert.deepStrictEqual(files.sort(), ['roi-hishi.json', 'roi-mitsuboshi.json', 'soldat-hishi.json', 'soldat-mitsuboshi.json']);
+  assert.deepStrictEqual(pieds.sort(), ['roi-hishi.json', 'roi-mitsuboshi.json', 'soldat-hishi.json', 'soldat-mitsuboshi.json']);
   assert.ok(!readdirSync(DIR).some(f => f.endsWith('.glb')), 'aucun .glb : refusé à la mise en ligne');
-  for (const f of files) {
+  for (const f of pieds) {
     assert.ok(statSync(DIR + f).size < 700_000, f + ' trop lourd');
     assert.ok(statSync(DIR + f.replace('.json', '.webp')).size < 400_000, f + ' : texture trop lourde');
     const a = load(f);
@@ -26,7 +28,7 @@ test('figurines animées : nouveaux daimyō et ashigaru des deux clans, fichiers
 });
 
 test("figurine animée : sur l'anneau du clan, même taille que les figurines fixes, arme dans la main droite (arc à gauche)", () => {
-  for (const f of files) {
+  for (const f of pieds) {
     const a = load(f), o = { ...opts, type: f.split('-')[0] as 'roi' }, g = buildAnimFigure(a, o);
     assert.ok(g.getObjectByName('anneau') && !g.getObjectByName('socle'));
     g.updateMatrixWorld(true);
@@ -40,7 +42,7 @@ test("figurine animée : sur l'anneau du clan, même taille que les figurines fi
 });
 
 test('figurine animée : le coup se joue puis revient à l\'attente ; la mort reste à terre', () => {
-  const a = load(files[0]), ctl = buildAnimFigure(a, opts).userData.anim as AnimCtl;
+  const a = load(pieds[0]), ctl = buildAnimFigure(a, opts).userData.anim as AnimCtl;
   let t = 1000; ctl.update(t);
   ctl.play('attack'); assert.strictEqual(ctl.now(), 'attack');
   for (let i = 0; i < 40; i++) { t += 50; ctl.update(t); }
@@ -53,7 +55,7 @@ test('figurine animée : le coup se joue puis revient à l\'attente ; la mort re
 });
 
 test("tir à l'arc : l'arc se redresse pendant le geste (le poing tendu des ashigaru le tenait à plat), puis reprend sa prise", () => {
-  for (const f of files) {
+  for (const f of [...pieds, ...files.filter(f => f.startsWith('cavalier-'))]) {
     const a = load(f), g = buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }), ctl = g.userData.anim as AnimCtl, bow = g.getObjectByName('arme')!;
     assert.ok(a.clips.shoot, f + ' : pas de tir');
     const grip = bow.quaternion.clone(), axis = () => { g.updateMatrixWorld(true); return new THREE.Vector3(0, 1, 0).applyQuaternion(bow.getWorldQuaternion(new THREE.Quaternion())); };
@@ -67,7 +69,7 @@ test("tir à l'arc : l'arc se redresse pendant le geste (le poing tendu des ashi
 
 test("archer animé : le bras de l'arc tire sur le côté du corps, mesuré pour viser la cible (Hervé, 20/12/2026)", async () => {
   const { shootYaw } = await import('../src/ui/anim3d');
-  for (const f of files) {
+  for (const f of pieds) {
     const a = load(f), y = shootYaw(a);
     assert.ok(y > 0.8 && y < 1.6, f + ' : angle du bras de l\'arc ' + y);
     assert.strictEqual(buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }).userData.shootYaw, y);
@@ -91,7 +93,7 @@ test('figurines fines : plus de facettes, même squelette et mêmes gestes que l
 
 test('figurine fine : elle suit le squelette comme la version animée (mêmes contours à chaque geste, rien ne reste en arrière)', () => {
   const box = (g: THREE.Object3D) => { g.updateMatrixWorld(true); return new THREE.Box3().setFromObject(g.getObjectByProperty('isSkinnedMesh', true)!, true); };
-  for (const f of fines) {
+  for (const f of finesPied) {
     const fa = buildAnimFigure(load(f), { ...opts, weapon: undefined }), fb = buildAnimFigure(load(f.replace('-hd.json', '.json')), { ...opts, weapon: undefined });
     const ca = fa.userData.anim as AnimCtl, cb = fb.userData.anim as AnimCtl;
     for (const role of ['attack', 'shoot', 'hit', 'death'] as const) {
@@ -110,4 +112,102 @@ test('figurines fines : chargées à la place des anciennes, sauf avec ?fines=no
   const on = animFiles(urls, true), off = animFiles(urls, false);
   assert.deepStrictEqual(Object.keys(on).sort(), files.map(f => f.replace('.json', '')).sort());
   for (const f of fines) { const k = f.replace('-hd.json', ''); assert.ok(on[k].endsWith(f)); assert.ok(off[k].endsWith(k + '.json')); }
+});
+
+// Cavaliers (Hervé, 21/12/2026) : le cavalier (assis, gestes du haut du corps) et son cheval (attente, marche, pas en tournant)
+// sont deux figurines animées réunies : le cavalier est assis sur la selle et suit le dos du cheval.
+const cavaliers = files.filter(f => f.startsWith('cavalier-'));
+const monte = (f: string, hd = false) => { const s = hd ? '-hd' : '', c = load(f.replace('.json', s + '.json')); c.horse = load(f.replace('cavalier-', 'cheval-').replace('.json', s + '.json')); return c; };
+const cavOpts = { ...opts, type: 'cavalier' as const };
+
+test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendus ; un cavalier sans cheval garde sa figurine fixe', () => {
+  assert.ok(cavaliers.includes('cavalier-hishi.json'), 'pas de cavalier Hishi');
+  for (const f of cavaliers) {
+    const h = f.replace('cavalier-', 'cheval-');
+    assert.ok(files.includes(h), f + ' : pas de cheval');
+    for (const x of [f, h]) { assert.ok(statSync(DIR + x).size < 700_000, x + ' trop lourd'); assert.ok(statSync(DIR + x.replace('.json', '.webp')).size < 400_000, x + ' : texture trop lourde'); }
+    const c = load(f), ch = load(h);
+    for (const r of ['idle', 'attack', 'shoot', 'hit', 'death'] as const) assert.ok(c.clips[r], f + ' : geste ' + r + ' manquant');
+    for (const r of ['idle', 'walk', 'turnL', 'turnR'] as const) assert.ok(ch.clips[r], h + ' : ' + r + ' manquant');
+    // assis : ni les jambes ni les hanches ne bougent (sinon il se lève de sa selle)
+    for (const clip of Object.values(c.clips)) assert.ok(!clip!.tracks.some(t => /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./.test(t.name)), f + ' : jambes animées dans ' + clip!.name);
+    // demi-tour du cheval : seulement les pas, le jeu tourne la figurine lui-même
+    for (const r of ['turnL', 'turnR'] as const) {
+      const root = new THREE.Group(), af = ch, bones = af.data.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); return o; });
+      af.data.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : root).add(bones[i]));
+      const mx = new THREE.AnimationMixer(root); mx.clipAction(af.clips[r]!).play(); mx.setTime(af.clips[r]!.duration * 0.99);
+      const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(bones.find(b => b.n === undefined || af.data.bones[bones.indexOf(b)].p < 0)!.quaternion);
+      assert.ok(Math.abs(Math.atan2(fw.x, fw.z)) < 0.05, h + ' : ' + r + ' tourne encore le cheval');
+    }
+  }
+  const lib = { 'cavalier-hishi': load('cavalier-hishi.json'), 'cheval-hishi': load('cheval-hishi.json'), 'cavalier-mitsuboshi': load('cavalier-hishi.json'), 'roi-hishi': load('roi-hishi.json') };
+  const p = pairHorses(lib);
+  assert.deepStrictEqual(Object.keys(p).sort(), ['cavalier-hishi', 'roi-hishi'], 'cavalier sans cheval animé, ou cheval seul');
+  assert.ok(p['cavalier-hishi'].horse);
+});
+
+test('cavalier monté : même hauteur que les autres figurines, assis sur la selle, anneau ovale, arme dans sa main à sa taille', () => {
+  for (const f of cavaliers) {
+    const g = buildAnimFigure(monte(f), cavOpts); g.updateMatrixWorld(true);
+    const sk = [] as THREE.SkinnedMesh[]; g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.Mesh).castShadow) sk.push(o as THREE.SkinnedMesh); });
+    assert.strictEqual(sk.length, 2, 'cheval + cavalier');
+    const box = g.getObjectByName('cavalier')!; assert.ok(box, 'pas de cavalier en selle');
+    sk.sort((a, b) => (a.parent === box ? 1 : 0) - (b.parent === box ? 1 : 0)); // [cheval, cavalier]
+    assert.ok(sk[1].parent === box && sk[0].parent !== box);
+    const all = new THREE.Box3(); sk.forEach(m => all.union(new THREE.Box3().setFromObject(m, true)));
+    assert.ok(Math.abs(all.max.y - FIG_H) < 0.25 && all.min.y > -0.1, f + ' : hauteur ' + all.min.y + '..' + all.max.y);
+    const horse = new THREE.Box3().setFromObject(sk[0], true), rider = new THREE.Box3().setFromObject(sk[1], true);
+    assert.ok(rider.min.y > horse.min.y + 0.3 * (horse.max.y - horse.min.y), f + ' : cavalier pas en selle (pieds au sol)');
+    assert.ok(rider.max.y > horse.max.y, f + ' : la tête du cavalier ne dépasse pas celle du cheval');
+    const hips = g.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(hips.x) < 0.1 && hips.z > horse.min.z && hips.z < horse.max.z, f + ' : cavalier pas au-dessus du dos');
+    assert.ok((g.getObjectByName('anneau')!.scale.z) > 1.2, 'anneau pas ovale sous le cheval');
+    const w = g.getObjectByName('arme')!; assert.strictEqual(w.parent?.name, 'RightHand');
+    assert.strictEqual(buildAnimFigure(monte(f), { ...cavOpts, weapon: 'yumi' }).getObjectByName('arme')?.parent?.name, 'LeftHand');
+    // arme à l'échelle du cavalier (os en centimètres chez Meshy) : ni minuscule ni géante
+    const wb = new THREE.Box3().setFromObject(w), len = wb.getSize(new THREE.Vector3()).length();
+    assert.ok(len > 0.4 && len < 1.4, f + ' : katana long de ' + len.toFixed(2));
+    assert.ok(w.getWorldPosition(new THREE.Vector3()).distanceTo(g.getObjectByName('RightHand')!.getWorldPosition(new THREE.Vector3())) < 0.15, 'arme loin de la main');
+    assert.ok(SADDLE.riderScale > 0.5 && SADDLE.riderScale < 1);
+  }
+});
+
+test('cavalier monté : le cheval marche, le cavalier reste assis et frappe ; quelques pas quand il se tourne sur place', () => {
+  for (const f of cavaliers) {
+    const g = buildAnimFigure(monte(f), cavOpts), ctl = g.userData.anim as AnimCtl;
+    const seat = () => { g.updateMatrixWorld(true); return g.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()); };
+    const leg = g.getObjectByName('LeftUpLeg')!, legQ = leg.quaternion.clone(), s0 = seat();
+    let t = 1000; ctl.update(t);
+    ctl.loop('walk'); assert.strictEqual(ctl.horse(), 'walk'); assert.strictEqual(ctl.now(), 'idle', 'le cavalier marche à cheval');
+    let far = 0; for (let i = 0; i < 30; i++) { t += 50; ctl.update(t); far = Math.max(far, seat().distanceTo(s0)); }
+    assert.ok(far > 0.002 && far < 0.25, f + ' : le cavalier ne suit pas le dos du cheval (' + far.toFixed(3) + ')');
+    ctl.play('attack'); assert.strictEqual(ctl.now(), 'attack');
+    for (let i = 0; i < 40; i++) { t += 50; ctl.update(t); assert.ok(leg.quaternion.angleTo(legQ) < 1e-6, 'jambes du cavalier qui bougent'); }
+    assert.strictEqual(ctl.now(), 'idle'); assert.strictEqual(ctl.horse(), 'walk');
+    ctl.loop('idle'); assert.strictEqual(ctl.horse(), 'idle');
+    ctl.turn('L'); assert.strictEqual(ctl.horse(), 'turn'); assert.ok(ctl.update(t += 50), 'le demi-tour ne fait pas avancer l\'image');
+    for (let i = 0; i < 40; i++) { t += 50; ctl.update(t); }
+    assert.strictEqual(ctl.horse(), 'idle', 'le cheval ne revient pas à l\'attente');
+    ctl.play('death'); for (let i = 0; i < 80; i++) { t += 50; ctl.update(t); } assert.strictEqual(ctl.now(), 'death');
+  }
+  // figurine à pied : pas de cheval, se tourner ne change rien
+  const p = buildAnimFigure(load(pieds[0]), opts).userData.anim as AnimCtl; p.turn('R'); assert.strictEqual(p.horse(), null);
+});
+
+test('cavalier fin : il suit le squelette comme la version animée (mêmes contours à chaque geste)', () => {
+  const box = (g: THREE.Object3D) => { g.updateMatrixWorld(true); const b = new THREE.Box3(); g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.Mesh).castShadow) b.union(new THREE.Box3().setFromObject(o, true)); }); return b; };
+  for (const f of cavaliers.filter(f => fines.includes(f.replace('.json', '-hd.json')))) {
+    const rnd = Math.random; Math.random = () => 0.3; // même instant d'attente pour les deux (le cheval bouge la tête)
+    const fa = buildAnimFigure(monte(f, true), { ...cavOpts, weapon: undefined }), fb = buildAnimFigure(monte(f), { ...cavOpts, weapon: undefined });
+    Math.random = rnd;
+    const ca = fa.userData.anim as AnimCtl, cb = fb.userData.anim as AnimCtl;
+    for (const role of ['attack', 'shoot', 'hit', 'death'] as const) {
+      let t = 1000; ca.update(t); cb.update(t); ca.play(role); cb.play(role);
+      for (let i = 0; i < 6; i++) {
+        t += 120; ca.update(t); cb.update(t);
+        const A = box(fa), B = box(fb), d = Math.max(A.min.distanceTo(B.min), A.max.distanceTo(B.max));
+        assert.ok(d < 0.12, `${f} : ${role} ${i} : contour décalé de ${d.toFixed(3)}`);
+      }
+    }
+  }
 });

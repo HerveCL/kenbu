@@ -10,7 +10,7 @@ import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { figMaterial, groundRing, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
 
-export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death';
+export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR';
 interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
 export interface BakedAnim {
   v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
@@ -18,7 +18,7 @@ export interface BakedAnim {
   lisse?: boolean;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
-export interface AnimFig { shootYaw?: number; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export interface AnimFig { shootYaw?: number; horse?: AnimFig; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
@@ -138,8 +138,19 @@ export function loadAnimFigs(): Promise<AnimLib> {
     const d = await (await fetch(URLS[f])).json() as BakedAnim;
     const [map, relief] = await Promise.all([tex(TEX_URLS[f.replace('.json', '.webp')], true), tex(TEX_URLS[f.replace('.json', '-relief.webp')], false)]);
     return [k, prepareAnim(k, d, map, relief)] as const;
-  })).then(e => Object.fromEntries(e));
+  })).then(e => pairHorses(Object.fromEntries(e)));
   return cache;
+}
+/** Cavaliers (Hervé, 21/12/2026) : le cavalier et son cheval sont deux figurines animées (« cavalier-<clan> », « cheval-<clan> »),
+ *  réunies ici ; un cavalier sans son cheval (ou l'inverse) n'est pas animé : la figurine fixe reste. */
+export function pairHorses(lib: AnimLib): AnimLib {
+  const out: AnimLib = {};
+  for (const [k, af] of Object.entries(lib)) {
+    if (k.startsWith('cheval-')) continue;
+    if (k.startsWith('cavalier-')) { const h = lib['cheval-' + k.slice(9)]; if (!h) continue; af.horse = h; }
+    out[k] = af;
+  }
+  return out;
 }
 /** Figurine animée de ce rang et de ce clan, s'il y en a une (sinon la figurine fixe). */
 export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { return lib?.[figKey(type, owner)] || null; }
@@ -156,29 +167,64 @@ export interface AnimCtl {
   last: number;
   /** Pour les tests : geste joué en ce moment. */
   now(): AnimRole;
+  /** Cavalier : le cheval fait quelques pas quand la figurine se tourne sur place (L : vers sa gauche). */
+  turn(dir: 'L' | 'R'): void;
+  turnEnd?: number;
+  /** Pour les tests : ce que fait le cheval (null sans cheval). */
+  horse(): 'idle' | 'walk' | 'turn' | null;
 }
 
-export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number }) {
-  const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
-  const ring = groundRing(opts.radius, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; g.add(ring);
-  const body = new THREE.Group(); body.name = 'corps'; body.scale.setScalar(FIG_H / af.H); g.add(body);
+/** Squelette, corps peint et contour d'une figurine animée, posés dans `parent`. */
+function rig(af: AnimFig, parent: THREE.Object3D) {
   const d = af.data, bones = d.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
-  d.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : body).add(bones[i]));
+  d.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : parent).add(bones[i]));
   const skel = new THREE.Skeleton(bones, af.ibm.map(m => m.clone()));
   const mesh = new THREE.SkinnedMesh(af.geo, af.mat), ol = new THREE.SkinnedMesh(af.geo, af.outline);
   [mesh, ol].forEach(m => { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; });
   mesh.castShadow = true; ol.raycast = () => {};
-  body.add(ol, mesh);
+  parent.add(ol, mesh);
+  const mixer = new THREE.AnimationMixer(parent);
+  const act = (r: AnimRole) => { const c = af.clips[r]; return c ? mixer.clipAction(c) : null; };
+  return { bones, mixer, act };
+}
+
+/** Cavalier sur son cheval (Hervé, 21/12/2026) : taille du cavalier par rapport au cheval (un homme debout ≈ 1,2 fois la hauteur
+ *  du cheval au garrot, petits chevaux japonais), point d'assise sur la selle (repère du cheval, mesuré sur le cheval Hishi),
+ *  point d'assise du cavalier (entre les cuisses, repère du cavalier, mesuré sur le cavalier Hishi). */
+export const SADDLE = { riderScale: 0.78, seat: new THREE.Vector3(0, 1.08, -0.05), riderSeat: new THREE.Vector3(0, 0.72, 0.02), bone: 'spine_04' };
+/** Pas du cheval quand le cavalier se tourne sur place (début de son demi-tour Meshy, accéléré). */
+const HORSE_TURN = { part: 0.5, speed: 1.6 };
+
+export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number }) {
+  const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
+  const ring = groundRing(opts.radius, opts.top, opts.lacquer, opts.lines); ring.name = 'anneau'; ring.userData.lines = opts.lines; ring.position.y = 0.006; g.add(ring);
+  const body = new THREE.Group(); body.name = 'corps'; g.add(body);
+  const hf = af.horse;
+  // cavalier : le cheval est la figurine de base, le cavalier est assis sur sa selle et suit le dos du cheval
+  let riderBox = body as THREE.Object3D, horse: ReturnType<typeof rig> | null = null, total = af.H;
+  if (hf) {
+    horse = rig(hf, body);
+    const k = SADDLE.riderScale * hf.H / af.H; // cavalier ramené à la taille du cheval
+    total = Math.max(hf.H, SADDLE.seat.y + (af.H - SADDLE.riderSeat.y) * k);
+    body.updateMatrixWorld(true);
+    const back = horse.bones.find(b => b.name === SADDLE.bone) || horse.bones[0];
+    const want = new THREE.Matrix4().compose(SADDLE.seat.clone().sub(SADDLE.riderSeat.clone().multiplyScalar(k)), new THREE.Quaternion(), new THREE.Vector3(k, k, k));
+    const local = back.matrixWorld.clone().invert().multiply(want);
+    riderBox = new THREE.Group(); riderBox.name = 'cavalier'; local.decompose(riderBox.position, riderBox.quaternion, riderBox.scale); back.add(riderBox);
+    ring.scale.z = Math.max(1, hf.data.size[2] * FIG_H / total / 2 / opts.radius * 0.85); // anneau ovale sous le cheval
+  }
+  body.scale.setScalar(FIG_H / total);
+  const { bones, mixer, act } = rig(af, riderBox);
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion } | null = null;
-  if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu (figurine de 1 de haut)
+  if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
     const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
     if (hand) {
-      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at);
-      w.scale.setScalar(af.H * (opts.type === 'cavalier' ? RIDER_SCALE : 1)); hand.add(w);
+      let unit = 1; for (let o: THREE.Object3D | null = hand; o && o !== riderBox; o = o.parent) unit *= o.scale.x; // os en centimètres (cavalier Meshy)
+      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at).divideScalar(unit);
+      w.scale.setScalar(af.H * (opts.type === 'cavalier' && !hf ? RIDER_SCALE : 1) / unit); hand.add(w);
       if (side === 'l') bow = { w, hand, grip: w.quaternion.clone() };
     }
   }
-  const mixer = new THREE.AnimationMixer(body);
   /** Pendant le tir, l'arc se redresse (debout, un peu penché vers l'avant) quelle que soit l'orientation du poing :
    *  chez les ashigaru, le poing tendu tenait l'arc à plat. Suit le poids du geste de tir (fondu d'entrée et de sortie). */
   const bowUpright = () => {
@@ -191,16 +237,32 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     const up = rel.invert().multiply(BOW_UP); // arc debout, exprimé dans le repère de la main
     bow.w.quaternion.copy(bow.grip).slerp(up, Math.min(1, k));
   };
-  const act = (r: AnimRole) => { const c = af.clips[r]; return c ? mixer.clipAction(c) : null; };
+  // le cheval marche ou attend ; il fait quelques pas quand le cavalier se tourne sur place
+  let hRole: 'idle' | 'walk' = 'idle', hTurn: THREE.AnimationAction | null = null;
+  const horseLoop = (r: 'idle' | 'walk') => {
+    if (!horse || hRole === r) return;
+    const a = horse.act(r), p = horse.act(hRole); hRole = r; if (!a) return;
+    a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play(); if (p) p.fadeOut(0.25);
+    if (hTurn) { hTurn.fadeOut(0.25); hTurn = null; }
+  };
   const ctl: AnimCtl = {
     mixer, role: 'idle', once: null, started: 0, last: 0,
     loop(r) {
+      horseLoop(r === 'walk' ? 'walk' : 'idle');
+      if (hf && r === 'walk') r = 'idle'; // à cheval, le cavalier reste assis : c'est le cheval qui marche
       if (ctl.once === 'death' || (ctl.role === r && !ctl.once)) { ctl.role = r; return; }
       const prev = ctl.role; ctl.role = r; if (ctl.once) return; // le geste en cours finit d'abord
       const a = act(r), p = act(prev); if (!a) return;
       a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.2).play(); if (p && p !== a) p.fadeOut(0.2);
       if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
     },
+    turn(dir) {
+      if (!horse || hRole !== 'idle' || hTurn) return;
+      const a = horse.act(dir === 'L' ? 'turnL' : 'turnR'), idle = horse.act('idle'); if (!a) return;
+      a.reset().setLoop(THREE.LoopOnce, 1); a.timeScale = HORSE_TURN.speed; a.fadeIn(0.15).play(); if (idle) idle.fadeOut(0.15);
+      hTurn = a; ctl.turnEnd = horse.mixer.time + a.getClip().duration * HORSE_TURN.part / HORSE_TURN.speed;
+    },
+    turnEnd: 0,
     play(r, delayMs = 0) {
       if (!af.clips[r] && r === 'shoot') r = 'attack'; // pas de tir chez ce daimyō : un coup
       const a = act(r); if (!a) return;
@@ -212,16 +274,27 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     },
     update(now) {
       const dt = ctl.last ? Math.min(0.1, (now - ctl.last) / 1000) : 0; ctl.last = now;
-      mixer.update(dt); bowUpright();
+      mixer.update(dt);
+      let turning = false;
+      if (horse) {
+        horse.mixer.update(dt);
+        if (hTurn) { // les pas du demi-tour s'arrêtent à mi-chemin : retour à l'attente
+          if (horse.mixer.time >= (ctl.turnEnd || 0)) { const idle = horse.act('idle'); if (idle) { idle.reset().setLoop(THREE.LoopRepeat, Infinity).play(); idle.crossFadeFrom(hTurn, 0.3, false); } hTurn = null; }
+          else turning = true;
+        }
+      }
+      bowUpright();
       if (ctl.once && ctl.once !== 'death') {
         const a = act(ctl.once)!;
         if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }
       }
-      return !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && act('death')!.isRunning());
+      return turning || !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && act('death')!.isRunning());
     },
     now() { return ctl.once || ctl.role; },
+    horse: () => (horse ? (hTurn ? 'turn' : hRole) : null),
   };
   const idle = act('idle'); if (idle) { idle.play(); idle.time = Math.random() * idle.getClip().duration; }
+  if (horse) { const hi = horse.act('idle'); if (hi) { hi.play(); hi.time = Math.random() * hi.getClip().duration; } horse.mixer.update(0); }
   mixer.update(0);
   g.userData.anim = ctl; g.userData.shootYaw = shootYaw(af);
   return g;
