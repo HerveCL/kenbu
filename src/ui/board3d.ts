@@ -4,10 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
-import { token, drawShield, SHIELD, SHIELD_FILL, SHIELD_LINE } from './pictos';
-/** Essai 21/12/2026 : où montrer le bonus de défense (?bouclier=avant|etoiles|sol|anneau). */
-export type BouclierMode = 'avant' | 'etoiles' | 'sol' | 'anneau';
-export function bouclierMode(): BouclierMode { const v = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('bouclier'); return v === 'etoiles' || v === 'sol' || v === 'anneau' ? v : 'avant'; }
+import { token, drawShield } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène : 50° sur grand écran (PC), 64° sur téléphone, où un pion ne cache plus la case derrière lui (choix d'Hervé le 15/12/2026). */
@@ -507,36 +504,19 @@ export class Board3D {
       m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
       g.add(m1, m2, m3);
     }
-    const bm = bouclierMode();
-    if (p.guard && bm === 'avant') { // ancien : bouclier droit devant le pion, toujours face au joueur
-      const sh = new THREE.Sprite(this.got('shieldm', () => new THREE.SpriteMaterial({ map: canvasTex(64, 64, c => {
-        c.scale(64 / 24, 64 / 24); drawShield(c);
-      }), transparent: true })));
-      const so = this.turn(0.38 * PAWN_W, 0.3 * PAWN_W); sh.position.set(so.x, 0.3, so.z); sh.scale.setScalar(0.42);
-      g.add(sh);
-    }
-    if (p.guard && (bm === 'sol' || bm === 'anneau')) { // B : petit bouclier peint à plat au sol devant les pieds ; C : anneau doré autour des pieds
-      const m = new THREE.Mesh(this.got('bsolg' + bm, () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), this.got('bsolm' + bm, () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, map: canvasTex(128, 128, c => {
-        if (bm === 'sol') { c.translate(64, 64); c.scale(4.2, 4.2); c.translate(-12, -12); c.globalAlpha = 0.9; c.beginPath(); const o = new Path2D(SHIELD); c.fillStyle = SHIELD_FILL; c.fill(o); c.strokeStyle = SHIELD_LINE; c.lineWidth = 1.4; c.lineJoin = 'round'; c.stroke(o); }
-        else { c.strokeStyle = '#e8c15a'; c.lineWidth = 5; c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2); c.stroke(); c.strokeStyle = '#14110e88'; c.lineWidth = 1.5; c.beginPath(); c.arc(64, 64, 61, 0, Math.PI * 2); c.stroke(); }
-      }) })));
-      if (bm === 'sol') { const so = this.turn(0, 0.46 * PAWN_W); m.position.set(so.x, 0.012, so.z); m.scale.setScalar(0.24); m.rotation.y = this.yaw; }
-      else { m.position.y = 0.011; m.scale.setScalar(fig ? 0.98 * PAWN_W : 0.78 * PAWN_W); }
-      m.name = 'garde'; g.add(m);
-    }
-    const withShield = p.guard && bm === 'etoiles';
+    const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
     if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const ns = p.level - 1, n = ns + (withShield ? 1 : 0);
       const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
         if (withShield) { // petit bouclier plein, même trait que les étoiles
-          c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); const o = new Path2D('M5.5 3.5 H18.5 V11 Q18.5 17.5 12 21 Q5.5 17.5 5.5 11 Z'); c.fillStyle = '#e3d7bc'; c.fill(o); c.strokeStyle = '#14110e'; c.lineWidth = 2.2; c.lineJoin = 'round'; c.stroke(o); c.restore();
+          c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore();
         }
         for (let i = 0; i < ns; i++) {
           const x = 16 + 32 * (i + (withShield ? 1 : 0)); c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
           c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
         }
       }), transparent: true, depthWrite: false })));
-      xs.name = 'xp'; xs.userData.level = p.level;
+      xs.name = ns > 0 ? 'xp' : 'garde'; xs.userData.level = p.level; xs.userData.guard = withShield;
       // plus petites et juste au-dessus de la tête (Hervé, 20/12/2026 : trop grosses et trop hautes)
       const xsz = fig ? XP_STAR.fig : XP_STAR.pawn;
       xs.position.set(0, H + xsz.dy, 0); xs.scale.set(xsz.s * n, xsz.s, 1);

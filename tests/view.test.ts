@@ -94,21 +94,19 @@ test('pions : même hauteur pour tous, rang lisible aux lignes (roi 3, cavalier 
   }
 });
 
-test('bonus de défense : un petit bouclier sur le pion (2D) et dans la légende, plus d\'anneau vide', async () => {
-  const { token, shieldIcon, SHIELD } = await import('../src/ui/pictos');
-  assert.ok(token('roi', 0, 18, { guard: true }).includes(SHIELD));
-  assert.ok(!token('roi', 0, 18).includes(SHIELD));
-  assert.ok(!/stroke="#E3D7BC"/.test(token('roi', 0, 18, { guard: true })), 'ancien anneau encore là');
-  assert.ok(shieldIcon().includes(SHIELD));
-});
-
-test('bouclier tate d\'Hervé (21/12/2026) : planches et traverses, contour fin, plus petit sur le pion 2D', async () => {
-  const { token, shieldIcon, SHIELD_PLANKS, SHIELD_BANDS, SHIELD_W } = await import('../src/ui/pictos');
-  const ic = shieldIcon();
-  assert.ok(ic.includes(SHIELD_PLANKS) && ic.includes(SHIELD_BANDS), 'planches et traverses dessinées');
-  assert.ok(SHIELD_W <= 1.2, 'contour trop épais');
-  const m = /scale\(([\d.]+)\)/.exec(token('roi', 0, 18, { guard: true }).split('class="shield"')[1])!;
-  assert.ok(Number(m[1]) * 24 <= 12, 'bouclier trop grand sur le pion 2D');
+test('bonus de défense (choix A d\'Hervé, 21/12/2026) : petit écusson devant les étoiles, au-dessus du pion, plus rien sur le pion', async () => {
+  const { token, shieldIcon, topMarks, SHIELD, SHIELD_W } = await import('../src/ui/pictos');
+  assert.ok(!token('roi', 0, 18).includes(SHIELD), 'plus de bouclier dans le pion');
+  assert.ok(shieldIcon().includes(SHIELD), 'légende');
+  const both = topMarks(18, 2, true);
+  assert.ok(both.includes(SHIELD) && both.includes('★★'));
+  assert.ok(both.indexOf(SHIELD) < both.indexOf('★'), 'écusson avant les étoiles');
+  const sc = Number(/scale\(([\d.]+)\)/.exec(both)![1]) * 24, ty = Number(/translate\(([-\d.]+) ([-\d.]+)\)/.exec(both)![2]);
+  assert.ok(sc <= 12, 'écusson trop grand : ' + sc);
+  assert.ok(ty + sc <= -18, 'écusson pas au-dessus du pion');
+  assert.ok(SHIELD_W <= 2.4, 'trait plus épais que celui des étoiles');
+  assert.ok(topMarks(18, 0, true).includes(SHIELD) && !topMarks(18, 0, true).includes('★'));
+  assert.strictEqual(topMarks(18, 0, false), '');
 });
 
 test('plateau allongé en relief : le socle entoure toutes les cases sans déborder exagérément', async () => {

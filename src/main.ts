@@ -4,7 +4,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon } from './ui/pictos';
+import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -212,8 +212,8 @@ function drawBoard2D() {
     h += `<g class="unit" data-id="${u.id}" style="transform:translate(${p.x + off}px,${p.y + (n > 1 ? off * 0.4 : 0)}px)">`
       + `<circle class="hit" r="${r + 3}"/>`
       + (sel === u.id ? `<circle class="sel" r="${r + 6}"/>` : '')
-      + token(u.type, u.owner, r, { guard: S.guarded(u) })
-      + (lv > 1 ? `<text class="xp" y="${-r - 5}">${'★'.repeat(lv - 1)}</text>` : '')
+      + token(u.type, u.owner, r)
+      + topMarks(r, lv - 1, S.guarded(u))
       + `</g>`;
   }));
   svg.innerHTML = h;
