@@ -13,6 +13,8 @@ export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death';
 interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
 export interface BakedAnim {
   v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
+  /** Figurine fine : normales lissées par-dessus les coutures de la texture (sinon le contour à l'encre s'y ouvre et perce). */
+  lisse?: boolean;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
 export interface AnimFig { shootYaw?: number; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
@@ -62,7 +64,40 @@ export function shootYaw(af: AnimFig) {
   return (af.shootYaw = Math.hypot(d.x, d.z) > 1e-4 ? Math.atan2(d.x, d.z) : 0);
 }
 
-export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null): AnimFig {
+/** Figurines fines (Hervé, 21/12/2026 : personnages un peu faibles ; tools/objets/hd.py) : forme de l'original détaillé,
+ *  peinture 2048 px et carte de relief, à la place de la version animée de Meshy (≈ 10 000 facettes) quand il y en a une.
+ *  ?fines=non : anciennes figurines, pour comparer. */
+export function hdOn() {
+  if (typeof location === 'undefined') return true;
+  return new URLSearchParams(location.search).get('fines') !== 'non';
+}
+/** Fichiers à charger : pour chaque figurine, sa version fine (« -hd ») si elle existe et qu'on la veut, sinon l'ancienne. */
+export function animFiles(files: string[], hd: boolean): Record<string, string> {
+  const name = (f: string) => f.split('/').pop()!.replace('.json', '');
+  const out: Record<string, string> = {};
+  for (const f of files) { const n = name(f); if (!n.endsWith('-hd')) out[n] = f; }
+  if (hd) for (const f of files) { const n = name(f); if (n.endsWith('-hd') && out[n.slice(0, -3)]) out[n.slice(0, -3)] = f; }
+  return out;
+}
+
+/** Normales par position et non par sommet : les sommets doublés le long des coutures de la texture reçoivent la même
+ *  normale (somme des normales des facettes qui les touchent, pondérées par l'aire, comme tools/objets/hd.py). */
+export function smoothAcrossSeams(g: THREE.BufferGeometry, q: Int16Array) {
+  const n = q.length / 3, id = new Int32Array(n), seen = new Map<string, number>();
+  for (let v = 0; v < n; v++) { const k = q[v * 3] + ',' + q[v * 3 + 1] + ',' + q[v * 3 + 2]; let i = seen.get(k); if (i === undefined) seen.set(k, i = seen.size); id[v] = i; }
+  const p = g.getAttribute('position').array as Float32Array, ix = g.getIndex()!.array, acc = new Float64Array(seen.size * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < ix.length; t += 3) {
+    const i0 = ix[t], i1 = ix[t + 1], i2 = ix[t + 2];
+    a.fromArray(p, i0 * 3); b.fromArray(p, i1 * 3).sub(a); c.fromArray(p, i2 * 3).sub(a); b.cross(c);
+    for (const v of [i0, i1, i2]) { acc[id[v] * 3] += b.x; acc[id[v] * 3 + 1] += b.y; acc[id[v] * 3 + 2] += b.z; }
+  }
+  const nr = g.getAttribute('normal') as THREE.BufferAttribute;
+  for (let v = 0; v < n; v++) { a.set(acc[id[v] * 3], acc[id[v] * 3 + 1], acc[id[v] * 3 + 2]).normalize(); nr.setXYZ(v, a.x, a.y, a.z); }
+  nr.needsUpdate = true;
+}
+
+export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null, relief: THREE.Texture | null = null): AnimFig {
   const q = new Int16Array(unb64(d.pos).slice().buffer), uq = new Uint16Array(unb64(d.uv).slice().buffer), ib = unb64(d.idx).slice();
   const [sx, sy, sz] = d.size, n = q.length / 3, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   for (let v = 0; v < n; v++) {
@@ -74,6 +109,7 @@ export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(unb64(d.j)), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wf, 4));
   g.setIndex(new THREE.BufferAttribute(d.big ? new Uint32Array(ib.buffer) : new Uint16Array(ib.buffer), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+  if (d.lisse) smoothAcrossSeams(g, q);
   const m = f32(d.ibm), ibm = d.bones.map((_, i) => new THREE.Matrix4().fromArray(m, i * 16));
   const clips: AnimFig['clips'] = {};
   (Object.keys(d.clips) as AnimRole[]).forEach(role => {
@@ -85,18 +121,22 @@ export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null
     });
     clips[role] = new THREE.AnimationClip(role, c.d, tracks);
   });
-  return { key, geo: g, mat: figMaterial(map), outline: outlineMat(0.006 * d.size[1]), data: d, clips, ibm, H: d.size[1] };
+  return { key, geo: g, mat: figMaterial(map, relief), outline: outlineMat(0.006 * d.size[1]), data: d, clips, ibm, H: d.size[1] };
 }
 
 const URLS = import.meta.glob('../assets/figurines-anim/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const TEX_URLS = import.meta.glob('../assets/figurines-anim/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 let cache: Promise<AnimLib> | null = null;
 export function loadAnimFigs(): Promise<AnimLib> {
-  if (!cache) cache = Promise.all(Object.entries(URLS).map(async ([f, url]) => {
-    const k = f.split('/').pop()!.replace('.json', ''), d = await (await fetch(url)).json() as BakedAnim;
-    const tu = TEX_URLS[f.replace('.json', '.webp')], map = tu ? await new THREE.TextureLoader().loadAsync(tu) : null;
-    if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
-    return [k, prepareAnim(k, d, map)] as const;
+  const tex = async (u: string | undefined, color: boolean) => {
+    const t = u ? await new THREE.TextureLoader().loadAsync(u) : null;
+    if (t) { t.flipY = false; if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; }
+    return t;
+  };
+  if (!cache) cache = Promise.all(Object.entries(animFiles(Object.keys(URLS), hdOn())).map(async ([k, f]) => {
+    const d = await (await fetch(URLS[f])).json() as BakedAnim;
+    const [map, relief] = await Promise.all([tex(TEX_URLS[f.replace('.json', '.webp')], true), tex(TEX_URLS[f.replace('.json', '-relief.webp')], false)]);
+    return [k, prepareAnim(k, d, map, relief)] as const;
   })).then(e => Object.fromEntries(e));
   return cache;
 }
