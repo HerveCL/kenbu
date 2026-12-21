@@ -527,7 +527,7 @@ function arenaButton(id: string) {
     const A = arena.A, f = Arena.fighter(A, A.active)!, t = Arena.healTargets(A, f).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
     if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); arenaTick(); }
   }
-  else if (id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); arenaWon(arena.A); }
+  else if (id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); jouer('A25'); arenaWon(arena.A, 1100); }
   else if (id === 'aNext') endArena();
 }
 function undoStep(all = false) {
@@ -656,8 +656,11 @@ document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled || b.closest('#campagne')) return;
   const d = b.dataset;
   if (d.add || d.del) jouer('B6'); else if (d.wc) jouer('B7');
-  else if (/^(undo|undoAll|aUndo|resetPlace|keep|campBack|setDone)$/.test(b.id)) jouer('B3');
-  else if (b.classList.contains('primary') || /^a(New|Camp|Resume|CampResume)$/.test(b.id)) jouer('B2');
+  else if (/^(undo|undoAll|aUndo|resetPlace|keep|campBack)$/.test(b.id)) jouer('B3');
+  else if (b.classList.contains('primary') && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume)$/.test(b.id)) jouer('B2');
+  else if (b.id !== 'aAuto') { // une fenêtre s'ouvre ou se ferme : papier ; sinon, petit toucher
+    const avant = $('modal').hidden; setTimeout(() => jouer($('modal').hidden === avant ? 'B1' : 'B5'));
+  }
 }, true);
 document.addEventListener('pointerdown', e => { if ((e.target as Element).closest?.('button:disabled')) jouer('B4'); }, true);
 let survol: Element | null = null;
@@ -714,11 +717,11 @@ function nextArena() {
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
-  jouer('A20');
+  jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
 /** Fin du combat : le cri ou le tambour vient après le dernier geste. */
-function arenaWon(A: ArenaState) { jouer((A.winner === 'att') === (turnWho === 0) ? 'A23' : 'A24', { dans: gestLeft() + 200 }); }
+function arenaWon(A: ArenaState, apres = 200) { jouer((A.winner === 'att') === (turnWho === 0) ? 'A23' : 'A24', { dans: gestLeft() + apres }); }
 function afterCombats() {
   if (reports.length) S.closeTurn(g, reports.length);
   reports.forEach(rp => addLog({ h: `Combat (${S.TERRAINS[rp.terrain].name}, ${rp.attackers.length} contre ${rp.defenders.length}) : ${rp.attWin === (turnWho === 0) ? 'victoire' : 'défaite'} pour toi.`, l: rp.log.slice() }));
@@ -895,7 +898,7 @@ function showReports(list: CombatReport[], who: Player) {
       <ol>${rp.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol><p class="res ${youWin ? 'win' : 'lose'}">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</p></div>`;
   });
   if (g.winner !== null) {
-    if (g.draw) jouer('P10'); else if (g.winner === 1) jouer('P9'); // victoire : musique à choisir
+    if (g.draw) jouer('P10'); else jouer(g.winner === 1 ? 'P9' : 'P8'); // provisoire, en attendant les musiques
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
     const art = g.draw ? '' : `<img class="endart" src="${g.winner === 0 ? imgVictoire : imgDefaite}" alt="" width="560" height="560" decoding="async">`;
     h += `<div class="fight end">${art}<h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>

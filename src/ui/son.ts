@@ -12,9 +12,12 @@ export const SONS = liste as Record<Bruit, Extrait[]>;
 /** Force de chaque bruitage (1 = comme le coup d'un sabre) : l'interface et les pas restent derrière les combats. */
 const FORCE: Partial<Record<Bruit, number>> = {
   D1: .3, D2: .35, D3: .32, D4: .4, D5: .45, A19: .35, A21: .35, A5: .5, A15: .8, A17: .7, P1: .4, P3: .5, P5: .6, P6: .6, P7: .6,
+  B1: .3, B5: .4, D7: .22, A8: .8, A9: .8, A10: .8, A25: .8, P4: .45, P8: .7, C4: .45, C10: .6, C16: .5, C17: .55, C18: .4, C20: .7, C21: .7,
   B2: .4, B3: .4, B4: .35, B6: .4, B7: .35, B8: .12, C1: .6, C3: .4, C8: .5, C9: .6, C11: .5, C12: .6, C13: .5, C14: .5, C15: .5, C19: .6,
 };
-export const COUP: Record<WeaponKey, Bruit | null> = { wakizashi: null, katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A6' }; // sabre court : son à choisir
+export const COUP: Record<WeaponKey, Bruit> = { wakizashi: 'A1', katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A6' };
+/** Le coup qui porte sur l'armure ; à l'arc, seulement la flèche tirée de loin. */
+export const IMPACT: Record<WeaponKey, Bruit> = { wakizashi: 'A8', katana: 'A8', nodachi: 'A8', kanabo: 'A9', yumi: 'A10' };
 /** Bruit des pas selon le terrain ; un cavalier fait sonner ses sabots, sauf dans l'eau. */
 export const pas = (t: TerrainKey, type: UnitType): Bruit => t === 'riziere' ? 'D4' : type === 'cavalier' ? 'D5' : t === 'colline' ? 'D2' : t === 'bambou' ? 'D3' : 'D1';
 
@@ -78,20 +81,22 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
   });
 }
 
-/** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes. */
+/** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes ; l'armure du daimyō cliquette. */
 export function marcher(cases: TerrainKey[], type: UnitType, step: number) {
   cases.forEach((t, i) => {
     const k = pas(t, type);
     if (type === 'cavalier') jouer(k, { dans: i * step }); else for (const p of [.2, .7]) jouer(k, { dans: (i + p) * step, surPic: true });
+    if (type === 'roi') jouer('D7', { dans: (i + .2) * step });
   });
 }
 export interface Touche { type: UnitType; mort: boolean; recule: boolean }
 /** Un coup dans l'arène : geste de l'arme, puis réaction de ceux qui le reçoivent, calée sur l'impact (`impact` ms). */
 export function coup(arme: WeaponKey, contact: boolean, debut: number, impact: number, touches: Touche[]) {
   if (arme === 'yumi' && !contact) { if (impact - debut > 500) jouer('A5', { dans: debut }); jouer('A6', { dans: impact - 90, surPic: true }); }
-  else { const k = arme === 'yumi' ? 'A7' : COUP[arme]; if (k) jouer(k, { dans: impact - (k === 'A7' ? 0 : 60), surPic: true }); }
+  else { const k = arme === 'yumi' ? 'A7' : COUP[arme]; jouer(k, { dans: impact - (k === 'A7' ? 0 : 60), surPic: true }); }
   touches.forEach((t, i) => {
     const d = impact + i * 110;
+    if (arme !== 'yumi' || !contact) jouer(IMPACT[arme], { dans: d, surPic: true, force: i ? .6 : 1 });
     if (t.mort) { jouer(t.type === 'cavalier' ? 'A17' : 'A15', { dans: d + 40 }); jouer('A16', { dans: d + 650, surPic: true }); return; }
     if (arme === 'kanabo' && i === 0) { if (t.recule) jouer('A11', { dans: d + 60 }); else jouer('A12', { dans: d + 80, surPic: true }); }
     jouer('A14', { dans: d + 30, force: i ? .7 : 1 });

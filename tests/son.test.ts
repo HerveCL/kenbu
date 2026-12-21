@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { COUP, SONS, coup, marcher, pas, vus, type Bruit } from '../src/ui/son';
+import { COUP, IMPACT, SONS, coup, marcher, pas, vus, type Bruit } from '../src/ui/son';
 import { WEAPON_KEYS } from '../src/engine/board';
 
 const noms = () => vus.map(v => v.k), quand = (k: Bruit) => vus.filter(v => v.k === k);
@@ -28,7 +28,8 @@ describe('bruitages', () => {
   it('le coup claque à l\'impact, et la voix du blessé vient après', () => {
     for (const w of WEAPON_KEYS) {
       vus.length = 0; coup(w, w !== 'yumi', 200, 1200, [{ type: 'soldat', mort: false, recule: true }]);
-      const k = COUP[w]; if (k) { const s = quand(k)[0]; expect(s.dans + s.pic, w).toBeGreaterThan(1050); expect(s.dans + s.pic, w).toBeLessThanOrEqual(1200); }
+      const s = quand(w === 'yumi' ? 'A6' : COUP[w])[0]; expect(s.dans + s.pic, w).toBeGreaterThan(1050); expect(s.dans + s.pic, w).toBeLessThanOrEqual(1200);
+      const i = quand(IMPACT[w])[0]; expect(i.dans + i.pic, w).toBe(1200); // l'armure sonne à l'impact exactement
       expect(quand('A14')[0].dans).toBeGreaterThan(1200); expect(noms()).not.toContain('A15');
     }
   });
@@ -36,7 +37,7 @@ describe('bruitages', () => {
     coup('yumi', false, 200, 1200, [{ type: 'soldat', mort: false, recule: false }]);
     expect(quand('A5')[0].dans).toBe(200); expect(quand('A6')).toHaveLength(1); expect(noms()).not.toContain('A7');
     vus.length = 0; coup('yumi', true, 200, 1200, [{ type: 'soldat', mort: false, recule: false }]);
-    expect(noms()).toContain('A7'); expect(noms()).not.toContain('A5');
+    expect(noms()).toContain('A7'); expect(noms()).not.toContain('A5'); expect(noms()).not.toContain('A10');
   });
   it('kanabō : le pion glisse s\'il recule, cogne s\'il est bloqué ; un mort crie, un cavalier tué fait hennir son cheval', () => {
     coup('kanabo', true, 0, 800, [{ type: 'soldat', mort: false, recule: true }]); expect(noms()).toContain('A11'); expect(noms()).not.toContain('A12');
@@ -48,6 +49,7 @@ describe('bruitages', () => {
     expect(pas('riziere', 'cavalier')).toBe('D4'); expect(pas('plaine', 'cavalier')).toBe('D5'); expect(pas('bambou', 'soldat')).toBe('D3');
     marcher(['plaine', 'colline'], 'soldat', 560); expect(noms()).toEqual(['D1', 'D1', 'D2', 'D2']);
     vus.length = 0; marcher(['plaine', 'colline'], 'cavalier', 560); expect(vus.map(v => v.dans)).toEqual([0, 560]);
+    vus.length = 0; marcher(['plaine'], 'roi', 560); expect(noms()).toContain('D7'); // l'armure du daimyō
   });
   it('deux coups de suite ne prennent pas le même extrait', () => {
     for (let i = 0; i < 20; i++) marcher(['plaine'], 'soldat', 560);

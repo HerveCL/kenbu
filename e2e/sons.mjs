@@ -20,11 +20,11 @@ const p = await page.evaluate(() => window.kenbuDebug.sonPret());
 if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navigateur muet ' + JSON.stringify(p));
 
 // réglage du volume, gardé après rechargement (la partie simple est sauvegardée)
-await click('#menu'); await click('#settingsAsk'); await page.fill('#modal #volsons', '40');
+await vider(); await click('#menu'); await attend(['B1|B5'], 'bouton ordinaire'); await vider(); await click('#settingsAsk'); await attend(['B1|B5'], 'réglages'); await page.fill('#modal #volsons', '40');
 if (await page.textContent('#modal #volsonsTxt') !== '40 %') note('volume', 'affichage faux');
 await page.screenshot({ path: 'shots/desktop-son-reglages.png' });
 if (await page.evaluate(() => { const c = document.querySelector('#modal .card'); return c.scrollWidth > c.clientWidth + 1; })) note('volume', 'la fenêtre déborde');
-await click('#setDone'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
+await vider(); await click('#setDone'); await attend(['B5'], 'fermer une fenêtre'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
 
 // mise en place en mode rapide (sans gestes ni sons), puis vitesse réelle seulement pour ce qu'on écoute
 const rapide = v => page.evaluate(v => { window.kenbuFast = v; }, v);
@@ -46,11 +46,11 @@ await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Ar
   d.render(); });
 await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0); await vider();
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); window.arme = f.weapon; d.Arena.doAttack(A, d.Arena.targets(A, f).find(t => t.melee).id); d.render(); });
-await attend(['A14|A15|A17'], 'coup reçu');
-{ const arme = await page.evaluate(() => window.arme), k = { katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A7' }[arme]; if (k && !(await sons()).includes(k)) note('coup', 'pas de bruit pour ' + arme); }
+await attend(['A14|A15|A17'], 'coup reçu'); await attend(['A7|A8|A9'], 'impact');
+{ const arme = await page.evaluate(() => window.arme), k = { wakizashi: 'A1', katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A7' }[arme]; if (!(await sons()).includes(k)) note('coup', 'pas de bruit pour ' + arme); }
 // le bruit de l'impact tombe avec le geste du coup reçu, à une image près
 const ecart = await page.evaluate(() => { const s = window.kenbuDebug.sonsVus, i = s.findIndex(v => v.k === 'A14' || v.k === 'A15' || v.k === 'A17'), g = window.kenbuArena3d.fxGapNeed; return Math.abs(s[i].dans - g[g.length - 1]); });
 if (!(ecart < 60)) note('impact', 'bruit décalé de ' + ecart + ' ms');
-await vider(); await click('#aAuto'); await attend(['A23|A24'], 'fin du combat');
+await vider(); await click('#aAuto'); await attend(['A25'], 'résolution auto'); await attend(['A23|A24'], 'fin du combat');
 if (errors.length) { console.log(errors.length + ' erreur(s)'); } else console.log('✓ bruitages : boutons, tour, volume, pas, coups et fin de combat');
 await browser.close(); await stop?.(); process.exit(errors.length ? 1 : 0);
