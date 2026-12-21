@@ -82,7 +82,7 @@ if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2
 
 // 6. bandeau du bas (maquette A choisie par Hervé le 21/12/2026) : tout tient côte à côte, même avec le kit de soin ; clic sur un portrait = sa fiche ; « ? » = phrase d'aide
 for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 1080]]) {
-  await page.setViewportSize({ width, height }); await arene();
+  await page.setViewportSize({ width, height }); await arene(); await page.waitForSelector('#aPass:not([disabled])'); // à toi de jouer, sinon pas de kit de soin
   const b = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.hp = Math.max(1, f.hp - 1); d.render(); // kit de soin utilisable : le bandeau le plus rempli
     const bar = document.getElementById('actionbar').getBoundingClientRect(), r = [...document.querySelectorAll('#afrise .ftile, #asheet, .abtns button, .amid .steps, .aq')].map(e => e.getBoundingClientRect()), p = document.getElementById('aPass');
     return { kit: !!document.getElementById('aHeal'), n: r.length, cote: r.every((x, i) => !i || x.left >= r[i - 1].right - 1), dans: r.every(x => x.left >= bar.left && x.right <= bar.right && x.top >= bar.top && x.bottom <= bar.bottom), texte: [p, ...document.querySelectorAll('.amid .step')].every(e => e.scrollWidth <= e.clientWidth + 1), h: bar.height }; });
