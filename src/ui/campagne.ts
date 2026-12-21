@@ -379,7 +379,7 @@ function drawCamp() {
       <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} k</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
-    <div class="cols"><div class="clan"><h2>Ton clan <small>${banIcon(14)} ${pts} / ${cap} bannières${free > 0 ? ` · ${bannieres(free)} libre${free > 1 ? 's' : ''}` : ''}</small></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
+    <div class="cols"><div class="clan"><h2>Ton clan <span class="bancount${pts >= cap ? ' full' : ''}">${banIcon(22)}<b>${pts} / ${cap}</b> bannières${free > 0 ? `<em>${bannieres(free)} libre${free > 1 ? 's' : ''}</em>` : ''}</span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${shop('soldat')}${shop('cavalier')}

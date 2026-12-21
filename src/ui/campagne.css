@@ -240,3 +240,6 @@
 .campagne .who .ty{margin-top:0}
 .campagne .pfacts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:14px}
 .campagne .pfacts dt{color:var(--lmute);font-weight:400}.campagne .pfacts dd{margin:0;color:var(--light);font-weight:700}.campagne .pfacts i{font-weight:400;color:var(--lmute)}
+.campagne .bancount{display:flex;align-items:center;gap:8px;font:500 16px "Zen Kaku Gothic New";color:var(--bengara)}
+.campagne .bancount b{font:800 28px "Shippori Mincho",serif}
+.campagne .bancount em{font-style:normal;font-size:13px;color:var(--sepia2);border:1px solid #4a2c1855;border-radius:6px;padding:1px 7px;margin-left:4px}
