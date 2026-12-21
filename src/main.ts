@@ -312,17 +312,24 @@ function setupPanel() {
   const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}</span></span>
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
-  return resumeCard() + `<div class="card clan"><div class="status" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><h2 style="margin:0">Compose ton clan</h2><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
+  // fenêtre « Nouvelle partie » (maquette B choisie par Hervé le 21/12/2026) : 1. ton adversaire, en trois tuiles avec une phrase sur le niveau choisi, puis 2. ton clan
+  const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
+  return resumeCard() + `<div class="card clan"><h2 class="ngt">Nouvelle partie</h2>
+    <div class="csec"><b>1</b>Ton adversaire</div>
+    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
+    <p class="lvx" id="lvx">${AI_DESC[aiLevel]}</p>
+    <div class="status csrow"><span class="csec"><b>2</b>Ton clan</span><span class="pts ${pts === 6 ? 'ok' : ''}">${pts} / 6 <small>points</small></span></div>
     <div class="btns adds" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des pions pour dépenser exactement 6 points.</p>'}
     ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
     ${clan.length ? '<p class="muted" style="margin:6px 0 0">L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
-    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire"><span class="lvt">Adversaire</span>${S.AI_LEVELS.map(l => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}">${AI_NAMES[l]}</button>`).join('')}</div>
     <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
     <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
 }
 
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
+/** Une phrase par niveau, sous les tuiles de la fenêtre « Nouvelle partie » (aucun niveau ne triche). */
+const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voit mal les menaces : pour découvrir le jeu.', normal: 'Joue juste, sans tricher : une partie équilibrée.', difficile: 'Prévoit ta réponse et calcule la fin des combats, sans tricher.' };
 function settings(level = true) {
   return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
     + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')

@@ -194,14 +194,18 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
-  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Compose ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
+  const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
   // chevrons de rang (choix d'Hervé) : 3 daimyō, 2 kiba-musha, 1 ashigaru, sur les boutons d'ajout
   const ranks = await page.evaluate(() => ['roi', 'cavalier', 'soldat'].map(t => document.querySelectorAll(`[data-add="${t}"] svg.rank path`).length).join());
   // coût en points sous le nom (demande d'Hervé) : « 3 points / 2 points / 1 point », chaque ligne sans retour à la ligne
   const cost = await page.evaluate(() => [...document.querySelectorAll('[data-add]')].map(b => { const n = b.querySelector('.an'), p = b.querySelector('.ap'); return (p ? p.textContent : '?') + (n && n.getBoundingClientRect().height > 26 ? ' (nom coupé)' : ''); }).join(','));
-  const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('h2'); return !!p && Math.abs(p.getBoundingClientRect().top - h.getBoundingClientRect().top) < 20; });
-  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » passé sous le titre « Compose ton clan »');
+  const ptsRow = await page.evaluate(() => { const p = document.querySelector('.pts'), h = p && p.parentElement.querySelector('.csec'), m = e => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; }; return !!p && !!h && Math.abs(m(p) - m(h)) < 14; });
+  if (!ptsRow) note(vp.name, 'compteur « N / 6 points » pas sur la ligne « 2. Ton clan »');
+  // fenêtre « Nouvelle partie », maquette B (Hervé, 21/12/2026) : titre, puis 1. ton adversaire (3 tuiles + phrase), puis 2. ton clan
+  const ng = await page.evaluate(() => { const c = document.querySelector('#panel .card.clan'), t = c?.querySelector('h2'), lv = c?.querySelector('.lvl'), cl = [...(c?.querySelectorAll('.csec') || [])], x = c?.querySelector('#lvx');
+    return { title: t?.textContent, order: !!lv && cl.length === 2 && cl[0].getBoundingClientRect().bottom <= lv.getBoundingClientRect().top + 1 && lv.getBoundingClientRect().bottom < cl[1].getBoundingClientRect().top, row: !!lv && new Set([...lv.children].map(b => Math.round(b.getBoundingClientRect().top))).size === 1, desc: x?.textContent || '' }; });
+  if (ng.title !== 'Nouvelle partie' || !ng.order || !ng.row || !/équilibrée/.test(ng.desc)) note(vp.name, 'fenêtre « Nouvelle partie » (maquette B) mal construite : ' + JSON.stringify(ng));
   if (cost !== '3 points,2 points,1 point') note(vp.name, 'coût en points des boutons d\'ajout absent ou faux : ' + cost);
   if (ranks !== '3,2,1') note(vp.name, 'chevrons de rang absents ou faux sur les boutons d\'ajout : ' + ranks);
   // niveau de l'adversaire (Hervé 15/12/2026) : 3 choix, normal par défaut, gardé d'une visite à l'autre ; phoneB joue en difficile
@@ -214,6 +218,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     await page.click('#panel .lvb[data-lvl="difficile"]');
     const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel, document.querySelector('#panel .lvb.on')?.dataset.lvl]);
     if (kept.join() !== 'difficile,difficile') note(vp.name, 'niveau « Difficile » non enregistré ou pas affiché : ' + kept);
+    if (!/fin des combats/.test(await page.textContent('#lvx'))) note(vp.name, 'phrase du niveau pas mise à jour après le choix « Difficile »');
   }
   if (!addRow.one || addRow.clip) note(vp.name, 'boutons d\'ajout (Daimyō, Kiba-musha, Ashigaru) sur deux lignes ou coupés : ' + JSON.stringify(addRow));
   if (!setupUi.same) note(vp.name, 'boutons « Placer mes pions » / « Clan au hasard » hors de la fenêtre du clan');
