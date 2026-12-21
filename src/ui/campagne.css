@@ -95,31 +95,34 @@
 /* ---------- registre sur papier : bilan, camp, haltes, fin ---------- */
 .campagne .sheetbg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(3px) brightness(.45)}
 .campagne .sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1480px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;display:flex;flex-direction:column;
-  background-size:cover;background-position:center;color:var(--sepia);box-shadow:0 20px 60px #000a;padding:34px 46px 30px}
+  background-size:cover;background-position:center;color:var(--sepia);box-shadow:0 20px 60px #000a;padding:30px 40px 24px}
 .campagne .sheet::after{content:"";position:absolute;inset:14px;border:1.5px solid #4a2c18aa;box-shadow:inset 0 0 0 5px transparent,inset 0 0 0 6px #4a2c1855;pointer-events:none}
 .campagne .sheet h1{margin:0;font:italic 400 42px "IM Fell English",serif;display:flex;align-items:baseline;gap:16px}
 .campagne .sheet h1 .kj{font:800 34px "Shippori Mincho",serif;color:var(--red)}
 .campagne .sheet h2{font:italic 400 26px "IM Fell English",serif;margin:0 0 10px;border-bottom:1px solid #4a2c1855;padding-bottom:4px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .campagne .sheet h2 small{font:500 15px "Zen Kaku Gothic New";opacity:.8}
 .campagne .sheet .portrait{border:1.5px solid #4a2c18aa;border-radius:8px;background:transparent}
-.campagne .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:10px}
+.campagne .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
 .campagne .koku{display:flex;gap:26px;font-size:17px;align-items:center}.campagne .koku b{font:800 28px "Shippori Mincho",serif;margin-left:6px}
-.campagne .cols{display:flex;gap:36px}
-.campagne .cols>.clan{flex:1.55;display:flex;flex-direction:column}.campagne .shop{flex:1}
-.campagne .sheet .row{display:flex;align-items:center;gap:16px;padding:10px 8px;border-bottom:1px dashed #4a2c1840}
-.campagne .sheet .nm{font:italic 24px "IM Fell English",serif}
-.campagne .who{width:230px;font:inherit;color:inherit}
-.campagne .sheet .row>.pt,.campagne .who,.campagne .arm,.campagne .wds,.campagne .acts{flex:0 0 auto}
+.campagne .cols{display:flex;gap:28px}
+.campagne .sheet>*{flex-shrink:0}
+.campagne .cols>.clan{flex:1 1 0;min-width:0;display:flex;flex-direction:column}.campagne .shop{flex:0 0 350px;min-width:0}
+.campagne .sheet .row{display:grid;grid-template-columns:auto minmax(150px,1.2fr) 96px minmax(120px,1fr) 300px;align-items:center;gap:12px;padding:6px 4px;border-bottom:1px dashed #4a2c1840}
+.campagne .sheet .row.free{display:flex}
+.campagne .sheet .nm{font:italic 22px "IM Fell English",serif;line-height:1.05}
+.campagne .who{min-width:0;font:inherit;color:inherit}
 .campagne .sheet .row .nm{flex:none}
-.campagne .ty{font-size:14px;display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--sepia2)}
-.campagne .lv{font-size:14px;margin-top:4px}.campagne .lv .st{color:#c99a2e;letter-spacing:1px}
+.campagne .ty{font-size:13px;display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--sepia2)}
+.campagne .lv{font-size:13px;margin-top:2px}.campagne .lv .st{color:#c99a2e;letter-spacing:1px}
 .campagne .lordst{color:#c99a2e}
-.campagne .arm{width:120px;text-align:center;font-size:13px}
-.campagne .arm img{max-width:110px!important;width:auto!important;max-height:32px;display:block;margin:0 auto 4px;mix-blend-mode:multiply}
-.campagne .wds{width:190px;display:flex;flex-direction:column;gap:5px}
-.campagne .wd{border-radius:6px;padding:3px 8px;font-size:13px;font-weight:700;width:fit-content;background:#b8332a14;border:1px solid #b8332a88;color:#8a2a20}
+.campagne .arm{text-align:center;font-size:12px}
+.campagne .arm img{max-width:90px!important;width:auto!important;max-height:26px;display:block;margin:0 auto 4px;mix-blend-mode:multiply}
+.campagne .wds{min-width:0;display:flex;flex-direction:column;gap:4px}
+.campagne .wd{border-radius:6px;padding:2px 7px;font-size:12px;font-weight:700;width:fit-content;background:#b8332a14;border:1px solid #b8332a88;color:#8a2a20}
 .campagne .none{font-size:14px;opacity:.6}
-.campagne .acts{display:flex;flex-direction:column;gap:6px;width:220px}
+.campagne .acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.campagne .acts .wpick,.campagne .acts .why{grid-column:1/-1}
+.campagne .acts .btn{min-height:30px;font-size:13px;padding:0 8px;white-space:nowrap}
 .campagne .sheet .btn{min-height:36px;box-shadow:none;border-radius:8px;font:700 14px "Zen Kaku Gothic New";padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f4ecd9;border:1.5px solid #4a2c18aa;color:var(--sepia)}
 .campagne .sheet .btn:not(.main):hover:not(:disabled){background:#fbf5e6}
 .campagne .sheet .btn.main:hover{filter:brightness(1.1)}
@@ -129,32 +132,30 @@
 .campagne .sheet .btn.main{min-height:56px;min-width:260px;font:800 19px "Shippori Mincho",serif;justify-content:center;border-radius:12px;background:var(--bengara);color:#f3ead2;border-color:#6b2d22}
 .campagne .why{font-size:12px;margin-top:-3px;color:var(--sepia2)}
 .campagne .wpick,.campagne .rw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.campagne .rw{margin-bottom:12px;font-size:14px}
-.campagne .wc{width:36px;height:36px;border-radius:8px;border:1.5px solid #4a2c1866;background:#f4ecd9;color:var(--sepia);display:grid;place-items:center;padding:0}
+.campagne .rw{margin-top:6px;font-size:13px}.campagne .rw em{margin-left:4px}
+.campagne .shop .ptsinfo{font-size:13px;margin:-4px 0 10px;line-height:1.4}
+.campagne .wc{width:32px;height:32px;border-radius:8px;border:1.5px solid #4a2c1866;background:#f4ecd9;color:var(--sepia);display:grid;place-items:center;padding:0}
 .campagne .wc.on{border-color:var(--bengara);background:var(--bengara);color:#f3ead2}
 .campagne .wc:disabled{opacity:.4}
 .campagne .free{border:1.5px dashed currentColor!important;opacity:.65;justify-content:center;font-style:italic;margin-top:10px;border-radius:10px}
-.campagne .shop .it{display:flex;align-items:center;gap:14px;border-radius:10px;padding:12px 14px;margin-bottom:12px;border:1.5px solid #4a2c1866;background:#f6efdd99}
-.campagne .shop .it .kit{width:58px;height:58px;object-fit:contain;mix-blend-mode:multiply}
+.campagne .shop .it{display:flex;align-items:center;gap:12px;border-radius:10px;padding:8px 12px;margin-bottom:8px;border:1.5px solid #4a2c1866;background:#f6efdd99}
+.campagne .shop .it .kit{width:44px;height:44px;object-fit:contain;mix-blend-mode:multiply}
 .campagne .shop .it .t{flex:1}.campagne .shop .it .t b{font-size:16px;display:flex;align-items:center;gap:6px}.campagne .shop .it .t span{font-size:13px;opacity:.85}
-.campagne .shop .it .btn{width:110px;justify-content:center}
-.campagne .foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:12px}
+.campagne .shop .it .btn{width:112px;flex:none;white-space:nowrap}
+.campagne .shop .it.off .t span{color:#8a2a20}
+.campagne .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;gap:12px}
 .campagne .fb{display:flex;gap:12px}
 .campagne .ped{font-size:14px;color:var(--sepia2)}
 .campagne .sheet .res{display:flex;align-items:center;gap:26px;margin-bottom:16px}
 .campagne .sealbig{width:116px;height:116px;object-fit:contain;mix-blend-mode:multiply}
 .campagne .sheet .res h1{font-size:48px}
 .campagne .sheet .res p{margin:6px 0 0;font-size:17px;opacity:.9}
-.campagne .loot{display:flex;gap:12px;margin-bottom:18px;font-size:16px;align-items:center;flex-wrap:wrap}
-.campagne .loot .c{border-radius:10px;padding:8px 14px;border:1.5px solid #4a2c1866;background:#f6efdd99}
-.campagne .loot .c b{font:800 22px "Shippori Mincho",serif}
 .campagne .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
 .campagne .card{border-radius:12px;padding:14px;text-align:center;border:1.5px solid #4a2c1866;background:#f6efdd99;display:flex;flex-direction:column;align-items:center;gap:2px}
 .campagne .card .portrait{margin-bottom:8px}
 .campagne .card .ev{margin-top:8px;font-size:14px;line-height:1.4}
 .campagne .card .up{display:inline-block;margin-top:8px;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;background:#c99a2e22;border:1px solid #c99a2e;color:#7a5a12}
 .campagne .card .wd{margin-top:6px}
-.campagne .card .dice{font-size:12px;opacity:.8;margin-top:6px}
 .campagne .card.fall{background:#e9e0cb99}.campagne .card.fall .nm{text-decoration:line-through 1px}
 .campagne .card.fall .portrait img{filter:grayscale(1) contrast(1.1)}
 .campagne .card .cross{font:800 20px "Shippori Mincho",serif;color:var(--red)}
@@ -173,18 +174,60 @@
 .campagne.tel .head{flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .campagne.tel .koku{gap:14px;font-size:14px}.campagne.tel .koku b{font-size:20px}
 .campagne.tel .cols{flex-direction:column;gap:18px}
-.campagne.tel .sheet .row{flex-wrap:wrap;gap:10px}
+.campagne.tel .sheet .row{grid-template-columns:auto 1fr auto;gap:8px}
+.campagne.tel .shop{flex:none}
 .campagne.tel .who{width:auto;flex:1 1 0}
 .campagne.tel .arm img{max-width:76px!important;max-height:22px}
 .campagne.tel .arm{width:80px;font-size:12px}
-.campagne.tel .wds{width:auto;flex-basis:100%;flex-direction:row;flex-wrap:wrap}
-.campagne.tel .acts{width:100%}
+.campagne.tel .wds{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+.campagne.tel .acts{grid-column:1/-1}
 .campagne.tel .sheet h2{flex-direction:column;align-items:flex-start;gap:2px}
 .campagne.tel .foot{flex-direction:column;align-items:stretch}.campagne.tel .foot .ped:empty{display:none}
 .campagne.tel .fb{flex-direction:column}
 .campagne.tel .sheet .btn.main{min-width:0;width:100%}
 .campagne.tel .cards{grid-template-columns:1fr 1fr;gap:10px}.campagne.tel .card{padding:10px}
 .campagne.tel .sheet .res{gap:14px}.campagne.tel .sealbig{width:72px;height:72px}.campagne.tel .sheet .res p{font-size:14px}
-.campagne.tel .loot{gap:8px;font-size:13px}.campagne.tel .loot .c{padding:6px 10px}
+
 .campagne.tel .halte{flex-direction:column;gap:10px}.campagne.tel .halte .vig{width:180px}
 .campagne.tel .chronfin{columns:1}
+
+/* carte : province inconnue (le type se découvre à l'arrivée) */
+.campagne .unk circle{fill:#f1ead8aa;stroke:#4a2c18;stroke-width:1.6;stroke-dasharray:5 4}
+.campagne .unk text{font:italic 400 26px "IM Fell English",serif;fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
+.campagne .cchip.q{background:transparent;color:var(--lmute);box-shadow:inset 0 0 0 1px #ffffff40;font-weight:400;font-style:italic}
+/* fenêtre d'arrivée */
+.campagne .arr{display:flex;gap:36px;align-items:center;margin:10px 0}
+.campagne .arr .vig{width:300px;mix-blend-mode:multiply;flex:none}
+.campagne .arr .txt{min-width:0}
+.campagne .arr .kind{font:italic 22px "IM Fell English",serif;display:flex;align-items:center;gap:10px;color:var(--red)}
+.campagne .arr .kind .kj{font:800 26px "Shippori Mincho",serif;border:2px solid var(--red);border-radius:6px;padding:0 6px}
+.campagne .arr h1 .kj{font-size:28px;color:var(--sepia2)}
+.campagne .arr p{font-size:18px;line-height:1.5;max-width:680px;margin:10px 0 14px}
+.campagne .facts{display:flex;flex-direction:column;gap:8px;font-size:15px}
+.campagne .facts>div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.campagne .facts b{width:140px;flex:none;font:italic 400 18px "IM Fell English",serif}
+.campagne .foe{display:inline-flex;align-items:center;gap:4px;border:1px solid #4a2c1866;border-radius:6px;padding:1px 7px;margin:2px 4px 2px 0;font-size:14px}
+/* bilan : livre de comptes + cartes du clan */
+.campagne .bil{display:flex;gap:30px;align-items:flex-start}
+.campagne .ledger{flex:0 0 340px;font-size:15px}
+.campagne .ln{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;border-bottom:1px dotted #4a2c1855}
+.campagne .ln b{white-space:nowrap}
+.campagne .ln.sum{border-top:1.5px solid #4a2c18aa;border-bottom:3px double #4a2c18aa;margin-top:4px;font-size:17px}.campagne .ln.sum b{font:800 20px "Shippori Mincho",serif}
+.campagne .ln.tot{margin-top:10px}.campagne .ln.tot em{font:800 20px "Shippori Mincho",serif;font-style:normal}
+.campagne .bclan{flex:1;min-width:0}
+.campagne .tag{display:inline-block;margin-top:6px;border-radius:6px;padding:2px 9px;font-size:13px;font-weight:700}
+.campagne .tag.ok{border:1px solid #4a2c1866}
+.campagne .tag.saved{background:#c99a2e22;border:1px solid #c99a2e;color:#7a5a12}
+.campagne .tag.dead{background:#b8332a18;border:1px solid #b8332a88;color:#8a2a20}
+.campagne .wd2{margin-top:8px;display:flex;flex-direction:column;gap:2px;border-radius:6px;padding:4px 10px;font-size:13px;background:#b8332a14;border:1px solid #b8332a88;color:#8a2a20}
+/* sanctuaire : points du clan */
+.campagne .ptsbox{margin-top:10px;border:1.5px solid #4a2c1866;border-radius:10px;padding:10px 14px;background:#f6efdd99}
+.campagne .ptsbox p{font-size:15px!important;margin:8px 0 0}.campagne .ptsbox .no{color:#8a2a20;font-weight:700}
+.campagne .gauge{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.campagne .sp{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.campagne .sp .q{width:34px;height:34px;border:1.5px dashed var(--sepia);border-radius:8px;display:grid;place-items:center;font:italic 22px "IM Fell English",serif}
+.campagne .sp.ronin.no .q{border-color:var(--red);color:var(--red)}
+.campagne.tel .arr{flex-direction:column;gap:10px}.campagne.tel .arr .vig{width:180px}
+.campagne.tel .arr p{font-size:15px}.campagne.tel .facts b{width:auto}
+.campagne.tel .bil{flex-direction:column;gap:14px}.campagne.tel .ledger{flex:none;width:100%}
+.campagne .sheet:has(.arr){width:min(1040px,calc(100vw - 40px))}
+.campagne.tel .sheet:has(.arr){width:100%}

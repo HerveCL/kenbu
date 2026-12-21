@@ -24,7 +24,7 @@ sea=np.asarray(Image.fromarray((sea*255).astype(np.uint8)).filter(ImageFilter.Mi
 g=np.asarray(im.convert('L').filter(ImageFilter.GaussianBlur(3))).astype(float)
 dark=np.clip((225-g)/110,0,1)
 cost=1+9*dark**1.5; cost[sea]=400
-P={'Harima':(95,440),'Settsu':(245,478),'Kii':(330,640),'Iga':(420,488),'Ōmi':(445,392),'Mino':(528,330),'Owari':(545,418),'Mikawa':(655,452),'Hida':(650,232),'Shinano':(820,220),'Kai':(928,328),'Suruga':(880,442),'Sagami':(1110,392),'Musashi':(1170,290),'Echigo':(900,70)}
+P={'Harima':(95,440),'Settsu':(245,478),'Kii':(330,640),'Ise':(480,560),'Echizen':(430,230),'Ōmi':(445,392),'Mikawa':(655,452),'Hida':(660,290),'Etchū':(560,150),'Shinano':(790,180),'Kai':(960,290),'Suruga':(880,442),'Sagami':(1110,392),'Musashi':(1200,250),'Echigo':(930,60),'Kōzuke':(1080,160)}
 H,W=cost.shape
 nb=[(1,0,1),(-1,0,1),(0,1,1),(0,-1,1),(1,1,1.414),(1,-1,1.414),(-1,1,1.414),(-1,-1,1.414)]
 def tree(s):

@@ -30,19 +30,19 @@ export type Relief = 'plaine' | 'montagne' | 'foret' | 'delta';
 export interface Province { name: string; relief: Relief }
 /** Provinces réelles de l'époque Sengoku ; le relief donne plus de collines, de bambous ou de marais. */
 export const PROVINCES: Province[] = [
-  { name: 'Kai', relief: 'montagne' }, { name: 'Shinano', relief: 'montagne' }, { name: 'Hida', relief: 'montagne' },
-  { name: 'Echigo', relief: 'delta' }, { name: 'Owari', relief: 'delta' }, { name: 'Settsu', relief: 'delta' },
-  { name: 'Mino', relief: 'foret' }, { name: 'Iga', relief: 'foret' }, { name: 'Kii', relief: 'foret' },
+  { name: 'Kai', relief: 'montagne' }, { name: 'Shinano', relief: 'montagne' }, { name: 'Hida', relief: 'montagne' }, { name: 'Sagami', relief: 'montagne' },
+  { name: 'Echigo', relief: 'delta' }, { name: 'Settsu', relief: 'delta' }, { name: 'Etchū', relief: 'delta' }, { name: 'Ise', relief: 'delta' },
+  { name: 'Kii', relief: 'foret' }, { name: 'Echizen', relief: 'foret' }, { name: 'Kōzuke', relief: 'foret' },
   { name: 'Mikawa', relief: 'plaine' }, { name: 'Musashi', relief: 'plaine' }, { name: 'Ōmi', relief: 'plaine' },
-  { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' }, { name: 'Sagami', relief: 'montagne' },
+  { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' },
 ];
 /** Clans inventés (aucun clan historique). */
 export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo'];
 /** Histoire fixe : départ et château (carte mixte). */
 export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
 /** Provinces possibles à chaque étape du milieu (1 à 4) : la marche fait une boucle crédible sur la carte, de Mikawa vers l'est et le nord,
- *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines. */
-export const STEP_PROVINCES: string[][] = [[], ['Kai', 'Owari', 'Suruga'], ['Shinano', 'Musashi', 'Sagami'], ['Echigo', 'Hida', 'Mino'], ['Iga', 'Settsu', 'Harima', 'Kii']];
+ *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines ; les provinces trop proches d'Ōmi ou l'une de l'autre (Owari, Mino, Iga) sont écartées pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026). */
+export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Kōzuke', 'Musashi', 'Sagami'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Harima', 'Settsu', 'Ise', 'Kii']];
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[] }

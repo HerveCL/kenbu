@@ -14,6 +14,12 @@ describe('carte de la campagne', () => {
       expect(x > 0 && x < 1344 && y > 0 && y < 756, p.name).toBe(true);
     }
   });
+  it('les provinces sont assez loin les unes des autres pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026)', () => {
+    for (const a of PROVINCES) for (const b of PROVINCES) if (a.name < b.name) {
+      const [x1, y1] = pos[a.name], [x2, y2] = pos[b.name];
+      expect(Math.hypot(x1 - x2, y1 - y2), a.name + ' / ' + b.name).toBeGreaterThanOrEqual(140);
+    }
+  });
   it('chaque province du milieu appartient à une seule étape, départ et château à part', () => {
     const all = STEP_PROVINCES.flat();
     expect(new Set(all).size).toBe(all.length);

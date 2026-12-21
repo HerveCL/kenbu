@@ -62,8 +62,16 @@ async function noOverflow(page, name, what) {
   if (!(await page.isVisible('.legsheet .leg'))) note(name, 'téléphone : la rose des vents n\'ouvre pas la légende');
   await page.click('.rose.tel');
 
-  // marche sur la première province : placement de ton clan, armée ennemie déjà en place
+  // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
+  const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
+  if (!/inconnue/.test(band) || /Élite|Sanctuaire :|Village :/.test(band.replace('Bataille, élite, village ou sanctuaire', ''))) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
+  // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
   await page.click('.campagne .go');
+  await page.waitForSelector('[data-act=arrive]');
+  if (!/Arrivée en/.test(await page.textContent('.campagne .arr h1'))) note(name, 'pas de fenêtre d\'arrivée');
+  await page.screenshot({ path: 'shots/campagne-tel-1b-arrivee.png' });
+  await noOverflow(page, name, 'arrivée');
+  await page.click('[data-act=arrive]');
   await page.waitForSelector('#autoPlace');
   const pl = await page.evaluate(() => { const g = window.kenbuDebug.game; return { phase: g.phase, mine: g.units.filter(u => u.owner === 0).length, foes: g.units.filter(u => u.owner === 1).length, hidden: document.getElementById('campagne').hidden, camp: window.kenbuDebug.campBattle }; });
   if (pl.phase !== 'placement' || pl.mine !== 0 || pl.foes < 2 || !pl.hidden || !pl.camp) note(name, 'bataille de campagne mal lancée ' + JSON.stringify(pl));
@@ -88,6 +96,9 @@ async function noOverflow(page, name, what) {
     await page.click(foe !== null ? `#board .unit[data-id="${foe}"]` : `#board .hex[data-q="${p.q}"][data-r="${p.r}"]`, { force: true });
   }
   if (!(await page.isVisible('[data-act=accept]'))) note(name, 'pas de bilan après la bataille de campagne');
+  const led = await page.evaluate(() => [...document.querySelectorAll('.campagne .ledger .ln')].map(l => l.textContent));
+  if (!led.some(t => /Butin de la bataille/.test(t)) || !led.some(t => /Trésor du clan/.test(t))) note(name, 'bilan : butin sans liste ni total ' + JSON.stringify(led));
+  if (await page.$('.campagne .card .dice')) note(name, 'bilan : la phrase sur les chances de survie est revenue');
   await page.screenshot({ path: 'shots/campagne-tel-2-bilan.png', fullPage: true });
   const saved = await page.evaluate(() => localStorage.getItem('kenbu.save.v1'));
   if (saved) note(name, 'une bataille de campagne a écrasé la sauvegarde de partie simple');
@@ -135,10 +146,26 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
   for (let i = 0; i < 2; i++) {
-    await page.click('.campagne .go');
-    if (await page.evaluate(() => window.kenbuDebug.campBattle)) { await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.click('[data-act=accept]'); }
-    else if (await page.isVisible('[data-act=sanctYes]')) await page.click('[data-act=sanctYes]');
-    if (i === 0) { await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` }); }
+    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
+    if (i === 0) { await noOverflow(page, vp.name, 'arrivée'); await page.screenshot({ path: `shots/${vp.name}-arrivee.png` }); }
+    await page.click('[data-act=arrive]');
+    if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
+      await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]');
+      if (i === 0) { await noOverflow(page, vp.name, 'bilan'); await page.screenshot({ path: `shots/${vp.name}-bilan.png` }); }
+      await page.click('[data-act=accept]');
+    }
+    else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await page.click('[data-act=sanctYes]');
+    else if (await page.isVisible('[data-act=sanctNo]')) await page.click('[data-act=sanctNo]');
+    if (i === 0) {
+      await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
+      // camp : tout tient sans faire défiler sur PC ; les armes d'une recrue ne se choisissent que si la recrue est possible
+      const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
+        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length,
+          over: (() => { const sh2 = document.querySelector('.campagne .shop').getBoundingClientRect(); return [...document.querySelectorAll('.campagne .cols .row')].filter(r => r.getBoundingClientRect().right > sh2.left + 1).length; })() }; });
+      if (!vp.tel && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
+      if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
+      if (!vp.tel && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
+    }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }
   await noOverflow(page, vp.name, 'carte');
