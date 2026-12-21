@@ -837,6 +837,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     const ovr = await page.evaluate(s => { const o = document.getElementById('overview').getBoundingClientRect(), c = document.querySelector(s).getBoundingClientRect(); return { inside: o.top >= c.top && o.bottom <= c.bottom && o.left >= c.left && o.right <= c.right }; }, sel);
     if (!ovr.inside) note('pincement', what + ' : bouton « Vue d\'ensemble » hors du dessin (il cache le titre ou le panneau)');
     await page.screenshot({ path: `shots/phone-pincement-${what === 'arène' ? 'arene' : 'plateau'}.png` });
+    await page.waitForTimeout(800); // un toucher trop proche du glisser est avalé par Chrome (geste en cours), pas par le jeu
     await page.tap('#overview'); await page.waitForTimeout(200);
     if (await page.evaluate(a => window[a].zoomed() || !document.getElementById('overview').hidden, api)) note('pincement', what + ' : « Vue d\'ensemble » ne remet pas la vue');
     await pinch(sel, 60, 200); await pinch(sel, 200, 40);
