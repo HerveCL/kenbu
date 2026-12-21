@@ -67,3 +67,28 @@ Faites le 21/12/2026 : daimyō Hishi et Mitsuboshi (`--ratio 0.03`, 60 000 et 65
 (`--ratio 0.05`, 49 000 et 59 000 facettes), mêmes gestes que ci-dessus. Environ 3 à 4 Mo par figurine (forme, peinture, relief),
 contre 0,6 + 0,25 Mo avant. Captures avant/après : dossier du projet `kenbu/figurines-fines-2112/`.
 
+
+### Cavaliers (21/12/2026)
+
+Le cavalier et son cheval sont deux modèles Meshy séparés (recette : `kenbu/prompts/cavaliers-meshy.md`), déposés dans
+`kenbu/figurines-animees/kiba-musha-<clan>/` et `cheval-<clan>/` (original `_texture.glb` + fichier animé). Le cavalier, modelé assis,
+garde ses jambes et ses hanches dans cette pose (`assis=1`) ; le cheval a son propre squelette (pas Mixamo) et ses demi-tours
+`turnL`/`turnR` (le jeu retire le quart de tour et ne garde que les pas). `bake-anim.py` reporte l'échelle du nœud « Armature »
+(0,01 : os en centimètres) sur l'os racine et pose le cheval, centré par Meshy, sur le sol. Hishi :
+
+```
+python3 -I tools/objets/bake-anim.py "<cavalier animé (1).glb>" src/assets/figurines-anim/cavalier-hishi assis=1 \
+  idle=Idle_4 attack=Left_Slash shoot=Archery_Shot_1 hit=Stand_Dodge
+python3 -I tools/objets/bake-anim.py "<cheval animé (2).glb>" src/assets/figurines-anim/cheval-hishi \
+  idle=horse_Idle walk=horse_Walk turnL=horse_Turn_Left turnR=horse_Turn_Right death=wolf_dead
+```
+
+(Fichiers refaits par Hervé le 21/12/2026 : nouvelle attente et nouvel impact du cavalier, nouvelle attente et chute du cheval.
+Le cavalier n'a pas de chute à lui : le cheval tombe et l'emporte.)
+
+```
+```
+
+Versions fines : mêmes commandes vers `…-hd` avec `hd=` et `haut=` (simplification `--ratio 0.025` pour le cavalier, 51 000 facettes,
+`0.03` pour le cheval, 45 000). Le jeu assoit le cavalier sur la selle (`SADDLE` dans `src/ui/anim3d.ts` : point d'assise mesuré
+sur la selle du cheval Hishi et entre les cuisses du cavalier ; à revoir si le cheval Mitsuboshi a une autre selle).
