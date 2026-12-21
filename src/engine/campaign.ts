@@ -29,8 +29,8 @@ export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
 export const OBJECTIVE_KOKU = 5;
 /** Tours à tenir pour chaque objectif (l'escorte se gagne en arrivant). */
 export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0 };
-/** Part des batailles ordinaires (hors 1re bataille et camps retranchés) qui ont un objectif : environ la moitié des combats d'une campagne. */
-export const OBJECTIVE_SHARE = 0.7;
+/** Part des batailles ordinaires (hors 1re bataille et camps retranchés) qui ont un objectif, réglée pour qu'un combat livré sur trois, tous combats compris, en ait un (Hervé, 21/12/2026). */
+export const OBJECTIVE_SHARE = 0.8;
 export const PROMO_LEVEL = 3;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';

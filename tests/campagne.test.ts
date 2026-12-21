@@ -217,15 +217,24 @@ const withGoal = (goal: S.ObjectiveKind, seed = 5) => { const c = C.newCampaign(
 const put = (g: S.Game, u: S.Unit, k: string) => { [u.q, u.r] = k.split(',').map(Number); };
 const mineOf = (g: S.Game) => g.units.filter(u => u.owner === 0);
 
-test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ; environ la moitié des combats ; la carte des campagnes d\'avant ne change pas', () => {
-  let fights = 0, goals = 0; const seen = new Set<string>();
-  for (let seed = 1; seed <= 200; seed++) C.makeMap(seed).filter(n => C.isFight(n.kind)).forEach(n => {
-    fights++; if (!n.goal) return;
-    goals++; seen.add(n.goal); expect(n.kind).toBe('bataille'); expect(n.step).toBeGreaterThan(0);
+test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ; un combat livré sur trois ; la carte des campagnes d\'avant ne change pas', () => {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 200; seed++) C.makeMap(seed).forEach(n => {
+    if (!n.goal) return;
+    seen.add(n.goal); expect(n.kind).toBe('bataille'); expect(n.step).toBeGreaterThan(0);
   });
   expect([...seen].sort()).toEqual(['col', 'escorte']);
-  out('part des combats à objectif : ' + Math.round(100 * goals / fights) + ' %');
-  expect(goals / fights).toBeGreaterThan(0.3); expect(goals / fights).toBeLessThan(0.6);
+  // part comptée sur les combats livrés en route (routes tirées au hasard), pas sur toute la carte : on ne traverse qu'une province par étape
+  let fights = 0, goals = 0; const rand = S.rng(77);
+  for (let seed = 1; seed <= 2000; seed++) {
+    const map = C.makeMap(seed);
+    for (let n: C.MapNode | undefined = map[0]; n;) {
+      if (C.isFight(n.kind)) { fights++; if (n.goal) goals++; }
+      const to: number = n.next[Math.floor(rand() * n.next.length)]; n = map.find(m => m.id === to);
+    }
+  }
+  out('part des combats livrés à objectif : ' + Math.round(1000 * goals / fights) / 10 + ' %');
+  expect(goals / fights).toBeGreaterThan(0.31); expect(goals / fights).toBeLessThan(0.36);
   // campagne commencée avant les objectifs : bataille ordinaire
   const c = C.newCampaign({ seed: 5, clan: CLAN }); c.nodes.forEach(n => delete n.goal);
   expect(C.enter(c, C.choices(c)[0].id)!.objective).toBeUndefined();
