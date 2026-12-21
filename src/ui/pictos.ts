@@ -28,22 +28,33 @@ export const kamonIcon = (t: Player, px = 28, col = TEAM[t]) => `<svg class="kam
 export const CLAN_NAME = ['Clan Hishi', 'Clan Mitsuboshi'];
 export const TEAM = ['#8F4536', '#3E4D62'];
 
-/** Bouclier droit (bonus de défense), dessiné dans une boîte de 24×24. Même dessin dans la légende, en 2D et en 3D. */
-export const SHIELD = 'M4.5 3 H19.5 V13.5 L12 21 L4.5 13.5 Z';
-export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e';
+/** Bonus de défense : petit écusson crème au trait d'encre, du même poids que les étoiles d'expérience,
+ *  posé juste devant elles au-dessus du pion (choix A d'Hervé le 21/12/2026 : le bouclier devant le pion était trop gros et mal placé).
+ *  Boîte de 24×24 ; même dessin en 3D, en 2D et dans la légende. */
+export const SHIELD = 'M5.5 3.5 H18.5 V11 Q18.5 17.5 12 21 Q5.5 17.5 5.5 11 Z';
+export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e', SHIELD_W = 2.2;
 export function shield(x: number, y: number, size: number): string {
   const k = size / 24;
-  return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})"><path d="${SHIELD}" fill="${SHIELD_FILL}" stroke="${SHIELD_LINE}" stroke-width="2" stroke-linejoin="round"/><path d="M12 6.5 V16.5" stroke="${SHIELD_LINE}" stroke-width="1.6" opacity=".55"/></g>`;
+  return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})"><path d="${SHIELD}" fill="${SHIELD_FILL}" stroke="${SHIELD_LINE}" stroke-width="${SHIELD_W}" stroke-linejoin="round"/></g>`;
+}
+/** Même écusson sur un canevas (sprite 3D), boîte 24×24 déjà mise à l'échelle. */
+export function drawShield(c: CanvasRenderingContext2D) {
+  const o = new Path2D(SHIELD); c.fillStyle = SHIELD_FILL; c.fill(o); c.strokeStyle = SHIELD_LINE; c.lineWidth = SHIELD_W; c.lineJoin = 'round'; c.stroke(o);
+}
+/** Au-dessus d'un pion du plan 2D : écusson du bonus de défense puis étoiles d'expérience, sur une ligne centrée. */
+export function topMarks(r: number, stars: number, guard: boolean): string {
+  if (!stars && !guard) return '';
+  const sw = stars * 10, w = sw + (guard ? 11 : 0), x0 = -w / 2;
+  return (guard ? shield(x0 + 5, -r - 8.5, 11) : '') + (stars ? `<text class="xp" x="${x0 + (guard ? 11 : 0) + sw / 2}" y="${-r - 5}">${'★'.repeat(stars)}</text>` : '');
 }
 export const shieldIcon = (px = 16) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:5px">${shield(12, 12, 24)}</svg>`;
 
 /** Pion rond : couleur du clan et pictogramme de classe. */
-export function token(type: UnitType, owner: Player, r: number, opts: { guard?: boolean; dim?: boolean } = {}): string {
+export function token(type: UnitType, owner: Player, r: number, opts: { dim?: boolean } = {}): string {
   const s = (r * 0.95) / 12; // pictogramme entièrement dans le rond
   return `<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
     + `<circle r="${r - 2.2}" fill="none" stroke="#ffffff30" stroke-width="1"/>`
-    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`
-    + (opts.guard ? shield(r * 0.78, r * 0.72, Math.max(9, r * 0.8)) : '');
+    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`;
 }
 
 /** Petit pion en HTML (listes, fiches). */
