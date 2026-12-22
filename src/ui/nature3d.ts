@@ -9,7 +9,7 @@ import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
-import { isRoche, ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey } from './objets3d';
+import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
 import { herbesDeSaison, pousse, saisonOn, TERRES } from './saisons';
 
 type G = THREE.BufferGeometry;
@@ -147,6 +147,7 @@ export function natureBoard(v: NatureBoardIn) {
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
   const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [], voiles: [number, number, number][] = [];
+  const pins = pinsDe(cells.reduce((t, c, i) => c.t === 'colline' ? t + i : t, 0)); // propres à chaque plateau
   /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   /** Troncs, fougères, iris (Meshy, Hervé 20/12/2026) dans une case : petits (à l'échelle de la case), jamais au centre ni devant lui
@@ -183,7 +184,7 @@ export function natureBoard(v: NatureBoardIn) {
         inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
       if (M) { if (hasPine) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.3), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74, k = 0.8 + r(ci, 89) * 0.45;
         // trois pins mêlés (Hervé, 19/12/2026), face large vers la caméra (un pin plat vu par la tranche se remarque) : retourné ou non, à PIN_ROT près
-        const pk = PINS[Math.floor(r(ci, 86) * PINS.length) % PINS.length], rot = (r(ci, 92) < 0.5 ? 0 : Math.PI) + (r(ci, 84) - 0.5) * 2 * PIN_ROT;
+        const pk = pins[Math.floor(r(ci, 86) * pins.length) % pins.length], rot = PINS_RONDS.includes(pk) ? r(ci, 92) * 6.28 : (r(ci, 92) < 0.5 ? 0 : Math.PI) + (r(ci, 84) - 0.5) * 2 * PIN_ROT;
         poses.push({ k: pk, x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: (1.0 + r(ci, 93) * 0.6) * PIN_H[pk], rot, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
       else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
@@ -380,7 +381,7 @@ function solMelange(c: SolCouche[]) {
 export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, variante: number): Pose[] {
   let n = 0; const r = () => h2(variante * 13 + 7, n++, 57), s = saisonOn();
   // sorte, hauteur, largeur à laisser libre à côté des cases (par rapport à la hauteur)
-  const sortes: [ObjetKey, number, number][] = terrain === 'colline' ? [['pin', 1.8, 0.68], ['pin3', 2.4, 0.46], ['pin2', 2.3, 0.46]]
+  const sortes: [ObjetKey, number, number][] = terrain === 'colline' ? ([['pin', 1.8, 0.68], ['pin3', 2.4, 0.46], ['pin2', 2.3, 0.46], ['matsu', 1.85, 0.46], ['pinroche', 1.7, 0.4]] as [PinKey, number, number][]).filter(([k]) => pinsDe(variante).includes(k))
     : s === 'printemps' ? [['arbre', 2.4, 0.62], ['cerisier', 2.3, 0.55]] : s === 'hiver' ? [['arbre', 2.4, 0.62], ['saule', 2.3, 0.62]] : [['arbre', 2.4, 0.62]];
   const total = 2 + Math.floor(r() * 5), out: Pose[] = [], libre = (x: number, z: number, d: number) => Math.max(Math.abs(x) - hx, -z - hz) >= d && z < hz - 0.7;
   const poser = (x: number, z: number, k: ObjetKey, h: number, place: number, ecart: number) => {
@@ -388,8 +389,9 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
     out.push({ k, x, y: 0, z, h, rot: r() * 6.28, sx: 0.9 + r() * 0.2, sz: 0.9 + r() * 0.2 }); return true; };
   let cote = r() < 0.5 ? -1 : 1;
   for (let essai = 0; essai < 60 && out.length < total; essai++) {
-    const [k, h0, place] = sortes[Math.floor(r() * sortes.length)], h = h0 * (0.8 + r() * 0.3), fond = r() < 0.15 && out.length > 0; // le premier toujours sur un côté, bien visible
-    const x = fond ? (r() - 0.5) * 2 * hx : cote * (hx + place * h + r() * 0.5), z = fond ? -hz - place * h - r() * 0.4 : -hz + (out.length ? 0.3 : 1.2) + r() * (2 * hz - (out.length ? 1.1 : 2.2));
+    const [k, h0, place] = sortes[Math.floor(r() * sortes.length)], h = h0 * (0.8 + r() * 0.3), rond = PINS_RONDS.includes(k as PinKey), fond = r() < 0.15 && out.length > 0; // le premier toujours sur un côté, bien visible
+    const x = fond ? (r() - 0.5) * 2 * hx : cote * (hx + place * h + r() * (rond ? 0.15 : 0.5)), z = fond ? -hz - place * h - r() * 0.4 : rond ? -hz + 1.1 + r() * hz * 0.6 // troncs tordus : vers le fond, où l'arbre se voit en entier
+      : -hz + (out.length ? 0.3 : 1.2) + r() * (2 * hz - (out.length ? 1.1 : 2.2));
     if (!poser(x, z, k, h, place, 2)) continue;
     if (r() < 0.7) cote = -cote; // le plus souvent de l'autre côté, mais pas toujours
     for (let i = Math.floor(r() * 3), t = 0; i > 0 && t < 14 && out.length < total; t++) { // compagnons serrés, plus petits
