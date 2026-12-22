@@ -1,33 +1,38 @@
 name: Tests
-# Une seule passe par changement (pull request), pas de doublon au push,
-# et la passe précédente est arrêtée quand une nouvelle arrive :
-# le forfait gratuit d'un dépôt privé est de 2 000 minutes par mois.
+# Une seule passe par pull request, sur le résultat de la fusion ; pas de second passage après la fusion (Hervé, 22/12/2026).
+# La passe précédente est arrêtée quand une nouvelle arrive. « Run workflow » (workflow_dispatch) joue tout.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  # Trois parties en même temps : l'une après l'autre, elles dépassaient 20 minutes et GitHub arrêtait tout (21/12/2026).
+  # Quels essais jouer, selon les fichiers modifiés : voir tools/ci/portee.mjs
+  portee:
+    runs-on: ubuntu-latest
+    outputs:
+      morceaux: ${{ steps.choix.outputs.morceaux }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - id: choix
+        run: |
+          set -euo pipefail
+          fichiers=()
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD > /tmp/fichiers
+            mapfile -t fichiers < /tmp/fichiers
+          fi
+          m=$(node tools/ci/portee.mjs "${fichiers[@]}")
+          echo "$m"
+          echo "morceaux=$m" >> "$GITHUB_OUTPUT"
   partie:
+    needs: portee
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - nom: regles
-            commande: npm run typecheck && npm test
-          - nom: parties
-            commande: npm run build && node e2e/play.mjs
-          - nom: ecrans # tous les autres essais dans le navigateur, y compris ceux qu'on ajoutera
-            commande: |
-              npm run build
-              for f in e2e/*.mjs; do
-                case "$f" in e2e/play.mjs|e2e/capture.mjs|e2e/serveur.mjs) continue;; esac
-                echo "== $f"; node "$f"
-              done
+        include: ${{ fromJSON(needs.portee.outputs.morceaux) }}
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -36,13 +41,22 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - if: matrix.nom == 'regles'
+        run: npm run typecheck && npm test
       - if: matrix.nom != 'regles'
         run: npx playwright install --with-deps chromium
-      - run: ${{ matrix.commande }}
-  # Contrôle exigé avant toute fusion (règle « main » du dépôt, ne pas renommer) : vert seulement si les trois parties le sont.
+      - if: matrix.nom != 'regles'
+        env:
+          E2E_VUES: ${{ matrix.vues }}
+        run: |
+          npm run build
+          for f in ${{ matrix.essais }}; do
+            echo "== $f"; node "e2e/$f"
+          done
+  # Contrôle exigé avant toute fusion (règle « main » du dépôt, ne pas renommer) : vert seulement si tous les morceaux le sont.
   test:
-    needs: partie
+    needs: [portee, partie]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.partie.result }}" = success
+      - run: test "${{ needs.portee.result }}" = success && test "${{ needs.partie.result }}" = success
