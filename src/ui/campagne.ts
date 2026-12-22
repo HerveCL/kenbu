@@ -5,7 +5,6 @@
 import './campagne.css';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
-import * as H from '../engine/histoire';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
 import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
@@ -43,9 +42,9 @@ const RELIEF: Record<C.Relief, string> = { plaine: 'Plaine', montagne: 'Collines
 const SOL: Record<C.Relief, TerrainKey> = { plaine: 'plaine', montagne: 'colline', foret: 'bambou', delta: 'riziere' };
 const VIG: Record<C.NodeKind, string> = { bataille: imgBataille, elite: imgElite, village: imgVillage, sanctuaire: imgSanctuaire, chateau: imgChateau };
 const WOUND_SHORT: Record<S.WoundKey, string> = { bras: 'bras', jambe: 'jambe', cotes: 'côtes', oeil: 'œil', cicatrice: 'cicatrice' };
-const TITLE = 'Le père trahi'; // plus de « La marche sur Ōmi » : le château reste secret (Hervé, 22/12/2026)
+const TITLE = 'Campagne'; // titre neutre en attendant le nouveau récit ; jamais « La marche sur Ōmi » : le château reste secret (Hervé, 22/12/2026)
 
-/** Espaces insécables devant « ; : ? ! » : un signe seul en début de ligne se voyait dans les textes de l'histoire. */
+/** Espaces insécables devant « ; : ? ! » : un signe seul en début de ligne se voyait dans les textes. */
 const fr = (s: string) => s.replace(/ ([;:?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
@@ -79,7 +78,7 @@ export interface CampHost {
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
 }
-type Screen = 'prologue' | 'enquete' | 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
+type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null, legendOpen = false;
@@ -100,7 +99,7 @@ export const current = () => c;
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel) {
   c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan });
   c.log.push('Ton clan prend les armes en Mikawa.');
-  save(); selId = null; screen = 'prologue'; show(); jouer('C1', { dans: 200 });
+  save(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
 }
 /** Reprend la campagne sauvegardée ; une bataille interrompue reprend à son début. */
 export function resumeCampaign() {
@@ -135,8 +134,6 @@ const narrow = () => innerWidth < 900 || innerHeight > innerWidth;
 function draw() {
   if (!c) return;
   if (screen === 'carte') return drawMap();
-  if (screen === 'prologue') return drawPrologue();
-  if (screen === 'enquete') return drawEnquete();
   if (screen === 'arrivee') return drawArrival();
   if (screen === 'bilan') return drawBilan();
   if (screen === 'camp') return drawCamp();
@@ -307,7 +304,7 @@ function drawMap() {
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
   const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2"><b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
   const chron = tel ? '' : `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
-  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? '' : `<button class="cbtn" data-act="enquete" title="Relire l'histoire et les indices">Enquête</button>`}${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, steps)} sur ${steps}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
+  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, steps)} sur ${steps}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
     <svg class="cov" width="${W}" height="${H}"><defs><filter id="cbrush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="${4 * sc + 1}"/></filter>
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
@@ -488,30 +485,15 @@ const ARRIVE: Record<C.NodeKind, (n: MapNode) => string> = {
   chateau: n => `Le château d'Ōmi se dresse devant toi. Le clan ${esc(n.clan)} y livre sa dernière bataille.`,
 };
 /** Fenêtre d'arrivée dans une province : ce qui t'attend, l'armée ennemie et le butin espéré. */
-// ---------- histoire « Le père trahi » (choix d'Hervé le 22/12/2026) ----------
-function drawPrologue() {
-  sheet(`<div class="arr hist"><img class="vig" src="${VIG.chateau}" alt=""><div class="txt"><div class="kind">Prologue</div><h1>${H.TITRE}</h1>${H.prologue(c!).map(t => `<p>${esc(fr(t))}</p>`).join('')}</div></div>
-    <div class="foot"><span class="ped"></span><button class="btn main" data-act="map">Se mettre en marche</button></div>`);
-}
-/** Ce que le joueur sait déjà, à relire depuis la carte. */
-function drawEnquete() {
-  const e = H.enquete(c!);
-  const sus = e.suspects.map(({ key, innocente }) => { const s = H.SUSPECTS[key]; return `<li class="${innocente ? 'inn' : ''}"><b>${esc(s.name)}</b><span>${esc(capF(s.role))}. ${esc(capF(s.trait))}.</span>${innocente ? '<em>Innocent</em>' : ''}</li>`; }).join('');
-  sheet(`<div class="enq"><h1>${H.TITRE}</h1><div class="cols2"><div><h2>Ce qui s'est passé</h2>${H.prologue(c!).slice(0, 2).map(t => `<p>${esc(fr(t))}</p>`).join('')}
-    <h2>Suspects</h2>${sus ? `<ul class="sus">${sus}</ul>` : '<p>Tu ne connais encore aucun nom.</p>'}</div>
-    <div><h2>Indices</h2>${e.indices.length ? `<ol class="ind">${e.indices.map(i => `<li><b>${esc(i.province)}</b>${esc(fr(i.texte))}</li>`).join('')}</ol>` : '<p>Aucun indice pour l\'instant. Tu en trouveras en chemin, de province en province.</p>'}</div></div></div>
-    <div class="foot"><span class="ped"></span><button class="btn main" data-act="map">Retour à la carte</button></div>`);
-}
 function drawArrival() {
   const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]), fight = C.isFight(n.kind);
   const army = fight ? C.enemyClan(cc, n) : [];
   const foes = army.map(e => `<span class="foe">${rankIcon(e.type, 12)} ${S.TYPES[e.type].name}</span>`).join('');
-  const m = n.kind === 'elite' ? 2 : 1, story = n.kind === 'chateau' ? H.AU_CHATEAU : H.indiceEtape(cc, n.step);
+  const m = n.kind === 'elite' ? 2 : 1;
   sheet(`<div class="arr"><img class="vig" src="${VIG[n.kind]}" alt=""><div class="txt">
     <div class="kind"><span class="kj">${KIND_KJ[n.kind]}</span>${KIND[n.kind]}</div>
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
     <p>${ARRIVE[n.kind](n)}</p>
-    ${story ? `<div class="indice"><h2>${n.kind === 'chateau' ? 'Le traître' : 'Indice'}</h2><p>${esc(fr(story))}</p></div>` : ''}
     ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
     ${fight ? `<div class="facts"><div><b>Terrain</b><span>${RELIEF[n.relief]}</span></div><div><b>Armée ennemie</b><span>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</span></div><div class="hab"><b>Ses habitudes</b><span>${esc(fr(habitudes(n)))}</span></div><div><b>Butin si tu gagnes</b><span>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</span></div></div>` : ''}
   </div></div>
@@ -548,7 +530,6 @@ function drawEnd() {
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const wins = Object.values(cc.results).filter(r => r === 'victoire').length, defs = Object.values(cc.results).filter(r => r === 'defaite').length;
   sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${won ? 'Ōmi est à toi' : 'La campagne s\'achève'}</h1><p>${won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Ton seigneur règne sur Ōmi.` : esc(cc.lostWhy || '')}</p></div></div>
-    <p class="epi">${esc(fr(H.epilogue(cc)))}</p>
     <div class="loot"><span class="c">Victoires <b>${wins}</b></span><span class="c">Défaites <b>${defs}</b></span><span class="c">Koku <b>${cc.koku}</b></span><span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span></div>
     <h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
     ${memo ? `<h2>Morts au combat <small>戦死者</small></h2><div class="memfin">${memo}</div>` : ''}
@@ -568,7 +549,6 @@ function onClick(e: Event) {
   switch (d.act) {
     case 'home': save(); root().hidden = true; host.home(); return;
     case 'legend': jouer('B5'); legendOpen = !legendOpen; show(); return;
-    case 'enquete': jouer('B5'); screen = 'enquete'; show(); return;
     case 'camp': jouer('C11'); armOpen = null; screen = 'camp'; show(); return;
     case 'map': jouer('C1'); armOpen = null; screen = 'carte'; save(); show(); return;
     case 'go': {
