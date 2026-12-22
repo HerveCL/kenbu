@@ -4,7 +4,7 @@ import { SAISONS, SAISON_NOM, saisonOn, decorFin, setSaison, type Saison } from 
 import { avis, mesurer, type Vue } from './essaiHeures';
 import type { TerrainKey } from '../engine/board';
 
-interface Acces { vue(): (Vue & { objets?: string }) | null; dansArene(): boolean; arene(t: TerrainKey): boolean }
+interface Acces { vue(): (Vue & { objets?: string }) | null; /** Terrain de l'arène affichée, null hors de l'arène. */ terrain(): TerrainKey | null; arene(t: TerrainKey): boolean }
 const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Bambous'], ['colline', 'Colline'], ['riziere', 'Marais']];
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -23,9 +23,11 @@ export function panneauSaisons(acces: Acces) {
   const res = el.querySelector('[data-r]') as HTMLElement; let terrain: TerrainKey = 'plaine';
   const dire = (...t: string[]) => res.replaceChildren(...t.map(x => { const p = document.createElement('p'); p.textContent = x; return p; }));
   const marquer = () => {
+    // le bouton suit l'arène vraiment affichée : après un combat venu du plateau, il restait sur le dernier terrain cliqué (Hervé, 22/12/2026)
+    const vu = acces.terrain(); if (vu) terrain = vu;
     el.querySelectorAll<HTMLElement>('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(decorFin() && b.dataset.s === saisonOn())));
     el.querySelectorAll<HTMLElement>('[data-d]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.d === '1') === decorFin())));
-    el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.setAttribute('aria-pressed', String(acces.dansArene() && b.dataset.a === terrain)));
+    el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === vu)));
   };
   /** Depuis l'accueil : clan au hasard et placement automatique, pour arriver directement dans l'arène. */
   const lancer = async () => {
@@ -33,12 +35,12 @@ export function panneauSaisons(acces: Acces) {
       for (let i = 0; i < 20; i++) { const b = document.getElementById(id) as HTMLButtonElement | null; if (b && !b.disabled && b.offsetParent) { b.click(); break; } if (id === 'aNew' || id === 'tSkip') break; await attendre(100); }
     }
     for (let i = 0; i < 100 && !acces.arene(terrain); i++) await attendre(100);
-    dire(); marquer(); return acces.dansArene();
+    dire(); marquer(); return acces.terrain() !== null;
   };
   const ouvrir = async () => { const ok = acces.arene(terrain) || await lancer(); if (ok) dire(); else dire('Commence une partie et place tes pions : l’arène s’ouvrira ici.'); marquer(); return ok; };
   /** Attend que tous les décors soient posés avant de mesurer. */
   const pret = async () => { for (let i = 0; i < 100; i++) { await attendre(150); const v = acces.vue(); if (v && v.objets === 'ok') { await attendre(400); return v; } } return null; };
-  marquer(); setInterval(marquer, 1000);
+  marquer(); setInterval(marquer, 300);
   el.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur();
     if (b.dataset.r0 !== undefined) { const c = el.querySelector('[data-c]') as HTMLElement; c.hidden = !c.hidden; b.textContent = c.hidden ? 'Essai des saisons' : 'Réduire'; b.setAttribute('aria-expanded', String(!c.hidden)); return; }

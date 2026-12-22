@@ -1154,7 +1154,7 @@ if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') imp
   vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
   arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
 if (qs.get('essai') === 'saisons' || import.meta.env.VITE_ESSAI === 'saisons') import('./ui/essaiSaisons').then(M => M.panneauSaisons({
-  vue: () => (arena ? a3d : null), dansArene: () => !!arena,
+  vue: () => (arena ? a3d : null), terrain: () => arena?.c.terrain ?? null,
   arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
 newGame(+(qs.get('seed') || 0) || undefined);
 // campagne : la carte lance chaque bataille ici (placement de ton clan, armée ennemie déjà en place) et y revient à la fin
