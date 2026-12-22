@@ -37,7 +37,8 @@ const telephone = async () => {
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbu3d && !window.kenbu3d.bigView()); await page.waitForTimeout(1500);
   ok(!vus.some(u => /(cedre|pinhaut|falaise|bambou)[^/]*\.json/.test(u)), 'téléphone : décors du PC non téléchargés');
 };
-const faits = await Promise.allSettled([simple(), campagne(), telephone()]); faits.forEach(f => f.status === 'rejected' && ok(false, String(f.reason).slice(0, 300)));
+const essai = f => f().catch(e => ok(false, String(e).slice(0, 300))), essais = [simple, campagne, telephone]; // ensemble en local, l'un après l'autre sur GitHub (machine plus lente)
+if (process.env.CI) for (const f of essais) await essai(f); else await Promise.all(essais.map(essai));
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }
 console.log('saisons : tout est bon'); process.exit(0);

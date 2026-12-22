@@ -6,7 +6,7 @@ mkdirSync('shots', { recursive: true });
 const { base } = await serveur(), nav = await lancerChrome(chromium), bugs = [];
 const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
 const campagne = async (taille, opts = {}) => {
-  const page = await nav.newPage({ viewport: taille, ...opts }); page.on('pageerror', e => note('erreur', e.message));
+  const page = await nav.newPage({ viewport: taille, ...opts }); page.setDefaultTimeout(process.env.CI ? 120000 : 30000); page.on('pageerror', e => note('erreur', e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`);
@@ -48,6 +48,8 @@ const essai = async taille => {
 };
 const calme = async () => { const page = await campagne({ width: 1366, height: 768 }, { reducedMotion: 'reduce' }); await etape(page, 2); await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.campagne .go');
   if (await page.locator('.jours').count() || await page.evaluate(() => window.kenbuDebug.campDebug.screen) !== 'arrivee') note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
-await Promise.all([essai({ width: 1920, height: 1080 }), essai({ width: 1366, height: 768 }), calme()]);
+// ensemble en local ; l'un après l'autre sur GitHub, dont la machine ne suivait pas trois pages à la fois (22/12/2026)
+const essais = [() => essai({ width: 1920, height: 1080 }), () => essai({ width: 1366, height: 768 }), calme];
+if (process.env.CI) for (const f of essais) await f(); else await Promise.all(essais.map(f => f()));
 console.log(bugs.length ? `${bugs.length} problème(s)` : '✓ carte vivante : étendard, bataille d\'un clic, marche, jours et saisons');
 process.exit(bugs.length ? 1 : 0);
