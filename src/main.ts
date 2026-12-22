@@ -520,8 +520,10 @@ function arenaBar(bar: HTMLElement) {
 /** PC : tout dans le bandeau du bas (maquette A choisie par Hervé le 21/12/2026), de gauche à droite : frise de l'ordre de jeu, fiche du pion,
  *  boutons, puis étapes avec un « ? » qui montre la phrase d'aide au survol. Le haut de l'écran reste libre. */
 function arenaBand(btns: string) {
-  const p = arenaParts();
-  return `<div class="abar" id="aturn"><div class="afrise" id="afrise">${p.strip}</div>${p.sheet}<div class="abtns">${btns}</div>`
+  const p = arenaParts(), head = `<div class="abar" id="aturn"><div class="afrise" id="afrise">${p.strip}</div>${p.sheet}`;
+  // combat fini : le résultat en grand, à côté de « Continuer » (remarque d'Hervé le 22/12/2026 : trop discret à droite)
+  if (p.over) return `${head}<div class="abtns fini">${p.steps}${btns}</div></div>`;
+  return `${head}<div class="abtns">${btns}</div>`
     + `<div class="amid"><div class="steps">${p.steps}</div><button type="button" class="aq" aria-label="Aide" aria-describedby="ahint">?</button><p class="ahint" id="ahint" role="tooltip">${p.hint}</p></div></div>`;
 }
 function arenaButton(id: string) {
@@ -878,7 +880,7 @@ function arenaParts() {
       : tg.length ? 'Touche un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
   }
-  return { strip, sheet, steps, hint };
+  return { strip, sheet, steps, hint, over };
 }
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------

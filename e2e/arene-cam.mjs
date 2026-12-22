@@ -16,6 +16,8 @@ const cam = () => page.evaluate(() => { const a = window.kenbuArena3d, A = windo
   return { ...a.camState(), cases, zoomed: a.zoomed(), ov: !document.getElementById('overview').hidden, vis: !f || (p.x > cv.left && p.x < cv.right && h.y > top - 6 && p.y < bot), corner: a.cellScreen(0, 0), p, h, top }; });
 // caméra posée depuis 300 ms : elle peut repartir juste après un premier arrêt (fin d'un geste, figurines qui arrivent)
 const posee = () => page.waitForFunction(() => { const s = window.kenbuArena3d.camState(), t = performance.now(); if (s.gliding || !window.camT) window.camT = t; if (t - window.camT < 300) return false; window.camT = 0; return true; });
+// caméra posée, puis lue : si elle repart entre les deux, on attend encore
+const camPosee = async () => { let c; do { await posee(); c = await cam(); } while (c.gliding); if (!c.manual && Math.abs(c.now.zoom - c.to.zoom) + Math.abs(c.now.x - c.to.x) + Math.abs(c.now.z - c.to.z) > 0.001) note('caméra', 'posée ailleurs que sur la vue voulue ' + JSON.stringify(c)); return c; };
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
@@ -41,12 +43,11 @@ if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pi
 await page.keyboard.press(' '); await page.waitForTimeout(150); let c = await cam(); const coin = c.corner;
 if (c.zoomed || c.ov) note('caméra', 'Espace ne montre pas toute l\'arène ' + JSON.stringify(c));
 await page.evaluate(() => { window.kenbuFast = false; }); await arene();
-await posee();
-c = await cam(); let pres = c.now.zoom; if (c.cases.length) note('caméra', 'case(s) dorée(s) sous le bandeau ou hors de l\'écran ' + JSON.stringify(c)); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
+c = await camPosee(); let pres = c.now.zoom; if (c.cases.length) note('caméra', 'case(s) dorée(s) sous le bandeau ou hors de l\'écran ' + JSON.stringify(c)); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
 await page.screenshot({ path: 'shots/desktop-camera.png' });
 await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
-for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250); await posee();
-  c = await cam(); pres = Math.max(pres, c.now.zoom); if (!c.vis || c.cases.length) note('caméra', 'pion suivant ou ses cases dorées hors de la vue ' + JSON.stringify(c)); }
+for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250);
+  c = await camPosee(); pres = Math.max(pres, c.now.zoom); if (!c.vis || c.cases.length) note('caméra', 'pion suivant ou ses cases dorées hors de la vue ' + JSON.stringify(c)); }
 if (!(pres > 1.05)) note('caméra', 'ne s\'approche jamais du pion qui joue');
 // pion posé partout dans l'arène : aucune case dorée hors de l'écran ou sous le bandeau (la perspective montre moins de cases devant)
 await arene(); const caches = await page.evaluate(() => { const d = window.kenbuDebug, a = window.kenbuArena3d, A = d.arena.A, f = d.Arena.fighter(A, A.active), x0 = f.x, y0 = f.y, bad = [], cv = document.getElementById('arena3d').getBoundingClientRect(), bot = document.getElementById('actionbar').getBoundingClientRect().top;
@@ -93,6 +94,13 @@ for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 108
   if (await page.isVisible('#ahint')) note('bandeau ' + width, 'phrase d\'aide visible sans survol');
   await page.hover('.aq'); if (!(await page.isVisible('#ahint')) || !(await page.evaluate(() => { const r = document.getElementById('ahint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= document.getElementById('actionbar').getBoundingClientRect().top; }))) note('bandeau ' + width, '« ? » ne montre pas la phrase d\'aide au-dessus du bandeau');
   await page.screenshot({ path: `shots/bandeau-${width}.png` }); await page.mouse.move(width / 2, 90);
+  // combat fini : résultat écrit en grand à côté de « Continuer », sans rien couper (Hervé, 22/12/2026 : trop discret)
+  for (const who of ['att', 'def']) {
+    const r = await page.evaluate(who => { const d = window.kenbuDebug; d.arena.A.winner = who; d.render(); const e = document.querySelector('#aturn .res'), n = document.getElementById('aNext'), bar = document.getElementById('actionbar').getBoundingClientRect(), q = e.getBoundingClientRect(), b = n.getBoundingClientRect(), s = document.getElementById('asheet').getBoundingClientRect();
+      return { txt: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), ok: q.left >= s.right && q.right <= b.left && b.right <= bar.right && q.top >= bar.top && q.bottom <= bar.bottom && e.scrollWidth <= e.clientWidth + 1 && b.width > 110, h: bar.height }; }, who);
+    if (r.px < 28 || !r.ok || r.h > 125 || !/ce combat/.test(r.txt)) note('bandeau ' + width, 'résultat du combat trop petit ou coupé ' + JSON.stringify(r));
+    await page.screenshot({ path: `shots/resultat-${who}-${width}.png` });
+  }
 }
 await browser.close(); stop();
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);
