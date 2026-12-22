@@ -1,0 +1,53 @@
+/* Carte de campagne vivante (Hervé, 22/12/2026) : étendard planté, clic sur Mikawa = bataille, marche avec les jours et les saisons qui défilent. */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { lancerChrome, serveur } from './serveur.mjs';
+mkdirSync('shots', { recursive: true });
+const { base } = await serveur(), nav = await lancerChrome(chromium), bugs = [];
+const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
+const campagne = async (taille, opts = {}) => {
+  const page = await nav.newPage({ viewport: taille, ...opts }); page.on('pageerror', e => note('erreur', e.message));
+  await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
+  await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await page.click('#toCamp'); await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]'); return page;
+};
+/** Carte à la k-ième étape, clan posé sur la dernière province traversée. */
+const etape = async (page, k) => { await page.evaluate(k => { const d = window.kenbuDebug.campDebug, c = d.c; c.rest = undefined; c.current = undefined; c.step = k; c.path = Array.from({ length: k }, (_, i) => c.nodes.find(n => n.step === i).id);
+  c.path.forEach(id => { c.results[id] = 'victoire'; }); d.goto('carte'); }, k); await page.waitForSelector('.cmapcv[data-painted]'); };
+const lire = page => page.evaluate(() => { const f = document.querySelector('.etendard')?.getBoundingClientRect(), j = document.querySelector('.jours'), r = j?.getBoundingClientRect();
+  return { x: f?.x, y: f?.y, jour: j ? +j.querySelector('b').textContent.replace(/\D/g, '') : 0, sais: j?.querySelector('em').textContent, dehors: !!r && (r.left < 0 || r.right > innerWidth || r.top < 0) }; });
+const essai = async taille => {
+  const nom = taille.width + ' px', page = await campagne(taille), ecran = () => page.evaluate(() => window.kenbuDebug.campDebug.screen);
+  if (await page.locator('.etendard').count() !== 1) note(nom, 'pas d\'étendard au départ');
+  if (await page.locator('.hit').count() !== 1) note(nom, 'une autre province que Mikawa se voit au départ');
+  if (!/Jour 1 · Printemps/.test(await page.textContent('.cart'))) note(nom, 'date du départ absente du rouleau');
+  // clic sur Mikawa : la bataille, sans marche même hors du mode rapide
+  await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.hit');
+  if (await ecran() !== 'arrivee' || !/Mikawa/.test(await page.textContent('.arr h1'))) note(nom, 'un clic sur Mikawa ne lance pas la bataille');
+  for (const k of [2, 4, 7]) { // été, automne, dernière marche sur le château
+    await etape(page, k); const a = await lire(page), but = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return c.nodes.find(n => n.step === c.step).id; });
+    if (await page.locator('.cart .sais .dots i.d').count() !== k) note(nom, `étape ${k + 1} : les points du rouleau ne suivent pas`);
+    await page.click('.campagne .go'); const vus = [];
+    for (let i = 0; i < 40; i++) { const r = await lire(page); if (!r.jour) { if (await ecran() === 'arrivee') break; } else { vus.push(r); if (i === 9) await page.screenshot({ path: `shots/marche-${taille.width}-${k}.png` }); } await page.waitForTimeout(170); }
+    const jours = vus.map(v => v.jour), fin = vus.at(-1);
+    if (vus.length < 6 || new Set(jours).size < 5) note(nom, `étape ${k + 1} : les jours ne défilent pas ${jours}`);
+    if (jours.some((j, i) => i && j < jours[i - 1])) note(nom, `étape ${k + 1} : les jours reculent ${jours}`);
+    if (vus.some(v => v.dehors)) note(nom, `étape ${k + 1} : le compteur sort de l'écran`);
+    if (fin && Math.hypot(fin.x - a.x, fin.y - a.y) < 40) note(nom, `étape ${k + 1} : l'étendard n'avance pas`);
+    if (new Set(vus.map(v => v.sais)).size !== (k % 2 ? 1 : 2)) note(nom, `étape ${k + 1} : mauvais passage de saison ${[...new Set(vus.map(v => v.sais))]}`);
+    if (await ecran() !== 'arrivee') note(nom, `étape ${k + 1} : la marche ne finit pas à l'arrivée`);
+    if (await page.evaluate(() => window.kenbuDebug.campDebug.c.path.at(-1)) !== but && k === 7) note(nom, 'dernière marche : pas au château');
+    await page.evaluate(() => window.kenbuDebug.campDebug.goto('carte')); // date au repos = dernier jour de la marche
+    const repos = +(await page.textContent('.cart .t2 b')).replace(/\D/g, ''); if (fin && Math.abs(repos - fin.jour) > 6) note(nom, `étape ${k + 1} : jour ${fin.jour} à l'arrivée, ${repos} dans le rouleau`);
+  }
+  await etape(page, 3); await page.click('.campagne .go'); await page.waitForTimeout(250); await page.mouse.click(300, 420); // un clic passe la marche
+  if (await ecran() !== 'arrivee') note(nom, 'un clic ne passe pas la marche');
+  await etape(page, 3); await page.click('.campagne .go'); await page.waitForTimeout(250); await page.keyboard.press('Escape'); if (await ecran() !== 'arrivee') note(nom, 'Échap ne passe pas la marche');
+  await page.close();
+};
+const calme = async () => { const page = await campagne({ width: 1366, height: 768 }, { reducedMotion: 'reduce' }); await etape(page, 2); await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.campagne .go');
+  if (await page.locator('.jours').count() || await page.evaluate(() => window.kenbuDebug.campDebug.screen) !== 'arrivee') note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
+await Promise.all([essai({ width: 1920, height: 1080 }), essai({ width: 1366, height: 768 }), calme()]);
+console.log(bugs.length ? `${bugs.length} problème(s)` : '✓ carte vivante : étendard, bataille d\'un clic, marche, jours et saisons');
+process.exit(bugs.length ? 1 : 0);
