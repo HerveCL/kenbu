@@ -28,6 +28,7 @@ import { pickTheme, THEME_KEY } from './ui/theme';
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
+import { etendard } from './ui/etendard';
 import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './ui/effetPictos';
 import accueilPc from './assets/accueil/accueil-pc.webp';
 import accueilTel from './assets/accueil/accueil-tel.webp';
@@ -627,7 +628,7 @@ function arenaBand() {
   const strip = `<div class="afrise" id="afrise"><div class="fstrip" id="fstrip">${over ? part([...new Set([...p.now, ...p.next])], 'Encore debout') : part(now, 'Ensuite') + part(p.later, `Tour ${Math.min(A.round + 1, 26)}`)}${part(p.dead, 'Tombés')}</div></div>`;
   const auto = over ? '' : view.auto ? picto('aAuto', PAUSE, 'Pause', 'Tu reprends la main.', '', 'run') : picto('aAuto', AUTO, 'Combat automatique', 'Ton clan se bat seul, tu peux mettre en pause.');
   let act: string;
-  if (over) act = `<div class="bact fini">${p.steps}${sceau('aNext', 'Continuer')}</div>`;
+  if (over) act = `<div class="bact fini">${sceau('aNext', 'Continuer')}</div>`;
   else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b><span>pause pour reprendre la main</span></span>${auto}</div>`;
   else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour de ${esc(f!.name || S.TYPES[f!.type].name)}` : 'Un instant…'}</b>${f!.owner ? '<span>clan adverse</span>' : ''}</span>${auto}</div>`;
   else {
@@ -723,6 +724,7 @@ function render() {
   journalSheet(phoneLog);
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
+  etendard(arena && (arena.done || arena.A.winner) && pcWide() ? arena.A : null, !!arena && gagneCombat(arena.A), gestLeft());
   if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
     $('panel').innerHTML = pcWide() ? '' : arenaPanel(); // PC : tout est dans le bandeau du bas (arenaBand)
     fr.innerHTML = arenaTagHtml() + (phoneLog ? jPillHtml() : ''); fr.hidden = false;
@@ -966,6 +968,8 @@ function arenaPanel() {
   const p = arenaParts();
   return `<div class="card aturn" id="aturn">${p.strip}${p.sheet}<div class="steps">${p.steps}</div><p class="ahint" id="ahint">${p.hint}</p></div>`;
 }
+/** Le joueur a-t-il gagné ce combat ? */
+const gagneCombat = (A: Arena.ArenaState) => A.fighters.some(f => f.side === A.winner && f.owner === 0);
 function arenaParts() {
   const view = arena!, A = view.A, over = !!(view.done || A.winner);
   const f = over ? null : Arena.fighter(A, A.active)!, mine = !!f && f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
@@ -996,7 +1000,7 @@ function arenaParts() {
   let steps: string, hint: string;
   const step = (n: number, txt: string, on: boolean, done: boolean) => `<span class="step ${on ? 'on' : ''} ${done ? 'done' : ''}">${n}. ${txt}</span>`;
   if (over) {
-    const youWin = (A.winner === 'att') === (turnWho === 0);
+    const youWin = gagneCombat(A);
     steps = `<span class="res ${youWin ? 'win' : 'lose'}">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</span>`;
     hint = 'Touche « Continuer » pour revenir au plateau.';
   } else if (!mine) {
