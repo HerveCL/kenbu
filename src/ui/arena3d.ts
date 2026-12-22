@@ -10,7 +10,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
-import { camGoal, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
+import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -47,7 +47,8 @@ export interface ArenaFig {
   level?: number;
 }
 export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[] }
-export interface ArenaPick { id: number | null; cell: { x: number; y: number } | null }
+/** `id`, `cell` : pion et case exactement sous le doigt ; `near` : pion dont la silhouette est sous la souris quand `id` est vide. */
+export interface ArenaPick { id: number | null; cell: { x: number; y: number } | null; near?: number | null }
 
 // couleurs des dalles : celles de l'arène 2D (le marais de l'arène est une eau grise, sans creux)
 const TILE_COL: Record<TerrainKey, number> = { ...TERRAIN_COL, riziere: 0x6d7b7b };
@@ -193,7 +194,7 @@ export class Arena3D {
     this.bindView();
     canvas.addEventListener('click', e => {
       if (this.dragged) { this.dragged = false; return; } // fin d'un glisser : pas un toucher
-      const p = this.pick(e.clientX, e.clientY); if (p.id !== null || p.cell) this.onPick(p);
+      const p = this.pick(e.clientX, e.clientY), near = p.id === null && this.big ? this.outlineAt(e.clientX, e.clientY) : null; if (p.id !== null || p.cell || near !== null) this.onPick({ ...p, near });
     });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -339,10 +340,12 @@ export class Arena3D {
   private parked: number | null = null; // « Vue d'ensemble » demandée pendant l'action de ce pion : la caméra repart au pion suivant
   private camNow: CamView = OVERVIEW; private camTo: CamView = OVERVIEW;
   private glide: { from: CamView; t0: number; dur: number } | null = null;
-  private get follows() { return this.big && new URLSearchParams(location.search).get('cam') !== 'non'; }
+  private held: { id: number; turn: number | null } | null = null; // pion cliqué par le joueur : la vue reste sur lui jusqu'au pion suivant
+  private free = { x: 0, z: 0 }; // écart déjà pris par la vue quand le joueur saisit la caméra : pas de saut au premier glissement
+  get follows() { return this.big && new URLSearchParams(location.search).get('cam') !== 'non'; }
   private get auto() { return this.follows || this.camTo !== OVERVIEW || !!this.glide; }
   /** Vue changée par le joueur (bouton « Vue d'ensemble » à montrer) : la caméra automatique ne compte pas. */
-  offView() { return (this.zoom > 1.01 && (this.manual || !this.auto)) || this.turned(); }
+  offView() { return (this.zoom > 1.01 && (this.manual || !!this.held || !this.auto)) || this.turned(); }
   /** Temps qu'il reste au glissement de la caméra (ms) : l'adversaire attend qu'elle soit posée. */
   camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - performance.now()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
@@ -364,9 +367,28 @@ export class Arena3D {
     this.showCam(v); this.placeCam(); const s = safeNdc(this.canvas, 0.98);
     return pts.every(p => { const q = new THREE.Vector3(p.x, ARENA_TOP, p.z).project(this.camera); return q.x >= s.x0 && q.x <= s.x1 && q.y >= s.y0 && q.y <= s.y1; });
   }
+  /** Clic sur un portrait ou une figurine (Hervé, 22/12/2026) : la vue glisse vers ce pion, sans changer l'angle ni le zoom choisis (juste un peu plus près si toute l'arène est montrée). */
+  focusOn(id: number) {
+    const f = this.last?.figs.find(o => o.id === id); if (!f || !this.follows) return;
+    const w = sqWorld(f.x, f.y, this.g), from = this.realView(), m = this.midGround();
+    const to = camOn({ x: w.x - m.x + from.x, z: w.z - m.z + from.z }, from.zoom); // le milieu de la vue d'ensemble n'est pas tout à fait celui de l'arène : écart retiré, pour un vrai centrage
+    this.held = { id, turn: this.last!.figs.find(o => o.active)?.id ?? null }; this.parked = null; this.camTo = to;
+    if (this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.glide = null; this.showCam(to); this.applyView(); return; }
+    this.camNow = from; this.glide = { from, t0: performance.now(), dur: camMs(from, to) * 0.7 }; this.request();
+  }
+  /** La vue est-elle (ou va-t-elle) sur ce pion ? Non si le joueur l'a déplacée depuis. */
+  isOn(id: number) { return this.held?.id === id; }
+  /** Vue réelle en ce moment, même déplacée à la main : l'inverse de `showCam`. */
+  private realView(): CamView {
+    const pan = this.pan.clone(), zoom = this.zoom;
+    this.pan.set(0, 0, 0); this.zoom = 1; this.placeCam(); const a = this.midGround();
+    this.zoom = zoom; this.placeCam(); const b = this.midGround();
+    this.pan.copy(pan); this.placeCam(); return { x: pan.x - a.x + b.x, z: pan.z - a.z + b.z, zoom };
+  }
   /** Choisit la vue pour le pion qui joue ; elle part après les coups en cours, et suit le pion pendant sa marche. */
   private follow(v: ArenaView3D, now: number, fast: boolean) {
-    if (this.manual) return;
+    if (this.held && (!v.figs.some(f => f.focus && f.id === this.held!.id) || (v.figs.find(f => f.active)?.id ?? null) !== this.held.turn)) this.held = null; // autre pion au tour, ou fiche refermée
+    if (this.manual || this.held) return;
     const at = (c: { x: number; y: number }) => { const w = sqWorld(c.x, c.y, this.g); return { x: w.x, z: w.z }; };
     const act = v.figs.find(f => f.active); if (act && act.id === this.parked) return; this.parked = null;
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
@@ -375,9 +397,9 @@ export class Arena3D {
     const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [];
     let to = camGoal(on, around, half, this.camTo);
     if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
-      const was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
-      if (to === this.camTo && !this.fits(to, around)) to = camGoal(on, around, half, OVERVIEW);
-      while (to.zoom > 1 && !this.fits(to, around)) to = camWider(to, half);
+      const vus = [on, ...around], was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
+      if (to === this.camTo && !this.fits(to, vus)) to = camGoal(on, around, half, OVERVIEW);
+      while (to.zoom > 1 && !this.fits(to, vus)) to = camWider(to, half);
       this.showCam(was); this.placeCam();
     }
     if (to === this.camTo) return;
@@ -393,19 +415,20 @@ export class Arena3D {
   }
   /** Le centre de la vue reste au-dessus de l'arène : on ne peut pas la perdre de vue en glissant. */
   private clampPan() {
-    const { ex, ez } = sqSize(this.g), k = 1 - 1 / this.zoom, hx = (ex / 2) * k + 0.3 * k, hz = (ez / 2) * k + 0.3 * k;
+    const { ex, ez } = sqSize(this.g), k = 1 - 1 / this.zoom, hx = Math.max((ex / 2) * k + 0.3 * k, this.free.x), hz = Math.max((ez / 2) * k + 0.3 * k, this.free.z);
     this.pan.x = Math.max(-hx, Math.min(hx, this.pan.x)); this.pan.z = Math.max(-hz, Math.min(hz, this.pan.z)); this.pan.y = 0;
   }
   /** Zoom vers un point de l'écran (1 = vue d'ensemble, jusqu'à 2,4). */
   zoomAt(clientX: number, clientY: number, factor: number) {
     this.takeOver();
     const z1 = Math.max(1, Math.min(2.4, this.zoom * factor)), p = this.ground(clientX, clientY);
+    if (z1 < this.zoom) { const k = (1 - 1 / z1) / (1 - 1 / this.zoom); this.free.x *= k; this.free.z *= k; } // en reculant, la vue revient peu à peu au milieu
     if (p && z1 > this.zoom) this.pan.add(p.sub(this.cam0.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
     this.zoom = z1; if (z1 === 1) { this.pan.set(0, 0, 0); this.release(); } this.clampPan(); this.applyView();
   }
   /** Le joueur prend la caméra en main (molette, glisser), puis la rend (« Vue d'ensemble », ou dézoom complet) : elle repart au pion suivant. */
-  private takeOver() { this.manual = true; this.glide = null; }
-  private release() { this.manual = false; this.glide = null; this.camNow = this.camTo = OVERVIEW; this.parked = this.prevActive?.id ?? null; }
+  private takeOver() { this.manual = true; this.glide = null; this.held = null; this.free = { x: Math.abs(this.pan.x), z: Math.abs(this.pan.z) }; }
+  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.parked = this.prevActive?.id ?? null; }
   /** Retour à la vue d'ensemble de toute l'arène. */
   overview(full = true) {
     this.release();
@@ -426,9 +449,9 @@ export class Arena3D {
   /** Haut de la tête d'un pion, en hauteur dans l'arène (cavalier plus haut). */
   private topOf(f: { type: UnitType; owner: Player }) { return this.figFor(f) ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
   /** Pion sous la souris, le plus proche de la caméra : son contour à l'écran suffit (chercher dans les facettes des figurines fines serait trop lent). */
-  private hovered(): number | null {
-    if (!this.mouse || !this.big) return null;
-    let best: number | null = null, d0 = Infinity; const { x, y } = this.mouse, right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+  private hovered(): number | null { return this.mouse && this.big ? this.outlineAt(this.mouse.x, this.mouse.y) : null; }
+  private outlineAt(x: number, y: number): number | null {
+    let best: number | null = null, d0 = Infinity; const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this.figs.forEach((e, id) => { if (!e.f) return;
       const at = e.obj.position, r = this.animFor(e.f)?.horse ? 0.55 : 0.32, d = at.distanceTo(this.camera.position); if (d >= d0) return;
       const foot = this.toScreen(at), side = this.toScreen(at.clone().addScaledVector(right, r)), head = this.toScreen(at.clone().add(new THREE.Vector3(0, this.topOf(e.f) + 0.05, 0))), w = side.x - foot.x;

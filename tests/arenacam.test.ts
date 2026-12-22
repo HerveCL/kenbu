@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { camGoal, camWider, camAt, camMs, OVERVIEW, HEAD, type CamView, type Pt } from '../src/ui/arenaCam';
+import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, HEAD, type CamView, type Pt } from '../src/ui/arenaCam';
 
 // Caméra de l'arène qui accompagne le pion qui joue (Hervé, 21/12/2026) : cadrage de l'action, sans va-et-vient brutal.
 const half = { x: 4, z: 3 };
@@ -30,5 +30,11 @@ describe('caméra de l\'arène', () => {
     expect(camAt(a, b, 0)).toEqual(a); const e = camAt(a, b, 1); expect(e.x).toBeCloseTo(2); expect(e.zoom).toBeCloseTo(1.6);
     expect(Math.abs(camAt(a, b, 0.05).x - a.x)).toBeLessThan(0.02);
     expect(camMs(a, b)).toBeGreaterThanOrEqual(700); expect(camMs(a, b)).toBeLessThanOrEqual(1200);
+  });
+  it('pion cliqué : la vue se centre sur lui, même au bord, et garde le zoom du joueur', () => {
+    expect(camOn({ x: 3.5, z: 2.5 }, 2).zoom).toBe(2);
+    expect(camOn({ x: 3.5, z: 2.5 }, 1.2).zoom).toBe(1.2);
+    expect(camOn({ x: 3.5, z: 2.5 }, 1).zoom).toBeGreaterThan(1.2); // toute l'arène montrée : on s'approche un peu
+    expect(camOn({ x: 3.5, z: 2.5 }, 1).x).toBe(3.5);
   });
 });

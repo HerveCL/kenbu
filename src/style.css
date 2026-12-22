@@ -523,6 +523,7 @@ html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{vi
 .accbtns{position:relative;display:flex;flex-direction:column;gap:10px;width:min(280px,82vw);margin-top:clamp(14px,3.5vh,36px)}
 .accbtns button{min-height:50px;font-size:17px;box-shadow:0 6px 18px -8px #0008}
 .accbtns button:not(.primary){background:#2b2824e8;color:#e3d9c0}
+.accnote{position:relative;margin:12px 0 0;max-width:min(420px,86vw);padding:10px 14px;border-radius:8px;background:#2b2824f0;color:#efe6d2;font-size:15px;line-height:1.4;text-align:center}
 .accbtns button small{display:block;font-size:12px;font-weight:400;opacity:.85}
 @media (orientation:portrait){.acckanji{width:min(62vw,300px)}.accbtns{margin:auto 0 max(4vh,env(safe-area-inset-bottom))}}
 /* Fenêtre de fin : illustration victoire / défaite fondue dans le papier */

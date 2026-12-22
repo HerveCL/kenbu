@@ -1,5 +1,6 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import './style.css';
+import './ui/depart.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
@@ -32,6 +33,7 @@ import imgDefaite from './assets/fin/defaite.webp';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
+import imgOmi from './assets/campagne/chateau.webp';
 import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
@@ -142,7 +144,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -286,7 +288,7 @@ window.addEventListener('blur', () => a3d?.showAllMarks(false));
 
 let arenaFocus: number | null = null, focusFor: number | null = null; // pion dont la fiche est mise en avant (touché sur l'arène ou dans les fiches)
 /** Toucher l'arène (2D ou relief) : un pion (attaquer une cible, sinon voir sa fiche) ou une case (s'y déplacer). */
-function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
+function arenaPick(id: number | null, cell: { x: number; y: number } | null, near: number | null = null) {
   if (!arena || busy) return;
   const A = arena.A;
   const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
@@ -295,10 +297,17 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
   const targets = mine ? Arena.targets(A, f!) : [];
   const attack = (tid: number) => { Arena.doAttack(A, tid); arena!.prev = null; arenaFocus = null; render(); arenaTick(); };
   if (id !== null && targets.some(x => x.id === id)) { attack(id); return; }
-  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); render(); return; }
+  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); arenaFocus = null; render(); return; }
   const onCell = cell ? targets.find(t => { const o = Arena.fighter(A, t.id); return !!o && o.x === cell.x && o.y === cell.y; }) : undefined;
   if (onCell) { attack(onCell.id); return; }
-  if (id !== null) { arenaFocus = arenaFocus === id ? null : id; render(); }
+  // rien d'exact sous la souris, mais elle est dans la silhouette d'un pion (entre un bras et le corps, par exemple) : c'est lui, comme pour l'étiquette au survol
+  if (id === null && near !== null && targets.some(x => x.id === near)) { attack(near); return; }
+  const who = id ?? near; if (who !== null) examine(who);
+}
+/** Pion touché dans l'arène ou dans la frise : sa fiche, et la caméra glisse vers lui ; le toucher encore revient au pion qui joue (ou ramène la vue sur lui si elle a été déplacée depuis). */
+function examine(id: number) {
+  const cam = a3d && want3d() && Arena.fighter(arena!.A, id)!.hp > 0 ? a3d : null, close = arenaFocus === id && (!cam || !cam.follows || cam.isOn(id));
+  arenaFocus = close ? null : id; render(); if (!close) { cam?.focusOn(id); render(); }
 }
 
 // ---------- panneau ----------
@@ -364,8 +373,38 @@ function setupPanel() {
     <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
 }
 
+/** PC : la fenêtre « Nouvelle campagne » remplit l'écran, sans champ de bataille derrière (Hervé, 22/12/2026 : « aucun intérêt de voir ce décor »). */
+const campPage = () => matchMedia('(min-width:1100px) and (min-height:600px)').matches;
+/** « Nouvelle campagne » sur PC, en une seule grande page (maquette B) : réglages à gauche, clan en grands portraits à droite.
+ *  Les boutons de recrutement occupent la place libre et disparaissent quand le clan est complet. */
+function campSetupPage(pts: number) {
+  const cap = Camp.capFor(0), lord = clan.findIndex(c => c.type === 'roi'), ok = lord >= 0 && pts <= cap, libre = pts < cap;
+  const niveau = (l: S.AiLevel, n: number) => `<button class="${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span>${AI_NAMES[l]}</button>`;
+  const mode = (m: 'normal' | 'honneur', t: string) => `<button class="${campMode === m ? 'on' : ''}" data-cmode="${m}" role="radio" aria-checked="${campMode === m}">${t}</button>`;
+  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion">${portraitHtml({ ...c, owner: 0 }, 120)}
+    <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
+      <span class="drang">${rankIcon(c.type, 11)}${i === lord ? '<span class="seig">Ton seigneur ★</span>' : T.long}</span></div>
+    <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 26)}</button>`).join('')}</div>
+    <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}</div>
+    <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
+  const place = libre ? `<div class="dlibre"><p>${clan.length ? 'Il reste de la place :' : 'Choisis un daimyō, ton seigneur, puis ses troupes :'}</p>${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${pts + n > cap ? 'disabled title="Il ne reste pas assez de bannières"' : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${bannieres(n)}">${rankIcon(t, 14)}<span>${S.TYPES[t].name}</span><span class="cout">${banIcon(15).repeat(n)}</span></button>`; }).join('')}</div>` : '';
+  const manque = nameMsg || (clan.length && lord < 0 ? 'Il faut un daimyō pour mener la campagne.' : '');
+  return `<div class="depart" role="dialog" aria-modal="true" aria-label="Nouvelle campagne"><div class="dfond"></div><div class="dpage">
+    <div class="dreg"><h2>Nouvelle campagne</h2>
+      <p>${Camp.STEPS} étapes jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures. Si ton seigneur meurt, la campagne s'achève.</p>
+      <img class="dchat" src="${imgOmi}" alt="">
+      <h3>Ton adversaire</h3><div class="dopt" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => niveau(l, i + 1)).join('')}</div><p class="petit">${AI_DESC[aiLevel]}</p>
+      <h3>Mode</h3><div class="dopt" role="radiogroup" aria-label="Mode de campagne">${mode('normal', 'Normal')}${mode('honneur', 'Honneur')}</div><p class="petit">${CAMP_MODE[campMode]}</p></div>
+    <div class="dclan"><div class="dtete"><h3>Ton clan</h3><span class="dban">${banIcon(18)}${pts} / ${cap} <small>bannières</small></span></div>
+      <div class="dgrille ${!clan.length ? 'vide' : clan.length + (libre ? 1 : 0) > 3 ? 'deux' : 'grand'}">${pions}${place}</div></div>
+    <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button></div></div></div>`;
+}
+const CAMP_MODE = { normal: 'Une bataille perdue peut être recommencée une fois.', honneur: 'Aucun retour en arrière : chaque défaite compte.' };
+matchMedia('(min-width:1100px) and (min-height:600px)').addEventListener('change', () => { if (campSetup) render(); });
+
 /** Composition d'un clan de campagne : adversaire, mode Normal ou Honneur, puis un clan de 6 bannières au plus avec un daimyō, le seigneur. */
 function campSetupPanel(pts: number) {
+  if (campPage()) return campSetupPage(pts);
   const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
   const mode = (m: 'normal' | 'honneur', t: string) => `<button class="lvb ${campMode === m ? 'on' : ''}" data-cmode="${m}" role="radio" aria-checked="${campMode === m}"><b>${t}</b></button>`;
   const hasLord = clan.some(c => c.type === 'roi'), ok = hasLord && pts > 0 && pts <= Camp.capFor(0);
@@ -375,12 +414,12 @@ function campSetupPanel(pts: number) {
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
   return `<div class="card clan"><h2 class="ngt">Nouvelle campagne</h2>
-    <p class="muted" style="margin:0 0 6px">Six batailles à travers les provinces jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
+    <p class="muted" style="margin:0 0 6px">${Camp.STEPS} étapes à travers les provinces, jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
     <div class="csec"><b>1</b>Ton adversaire</div>
     <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
     <div class="csec"><b>2</b>Mode</div>
     <div class="lvl" role="radiogroup" aria-label="Mode de campagne">${mode('normal', 'Normal')}${mode('honneur', 'Honneur')}</div>
-    <p class="lvx">${campMode === 'normal' ? 'Une bataille perdue peut être recommencée une fois.' : 'Aucun retour en arrière : chaque défaite compte.'}</p>
+    <p class="lvx">${CAMP_MODE[campMode]}</p>
     <div class="status csrow"><span class="csec"><b>3</b>Ton clan</span><span class="pts ${ok ? 'ok' : ''}">${banIcon(16)} ${pts} / ${Camp.capFor(0)} <small>bannières</small></span></div>
     <div class="btns adds" style="margin-top:8px">${adds}</div>
     ${units || '<p class="muted" style="margin:8px 0 0">Ajoute un daimyō, ton seigneur, puis ses troupes.</p>'}
@@ -582,7 +621,7 @@ document.addEventListener('keydown', e => {
 });
 $('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 // PC : la frise de l'arène est dans le bandeau du bas ; toucher un portrait montre sa fiche juste à côté
-$('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig]'); if (b && arena) { arenaFocus = arenaFocus === +b.dataset.fig! ? null : +b.dataset.fig!; render(); } });
+$('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig]'); if (b && arena) examine(+b.dataset.fig!); });
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
 {
   const menu = $('menuList'), btn = $('menu');
@@ -651,7 +690,7 @@ $('panel').addEventListener('click', e => {
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
   else if (arena && /^a(Pass|Undo|Auto|Next|Heal)$/.test(b.id)) arenaButton(b.id);
-  else if (arena && b.dataset.fig) { arenaFocus = arenaFocus === +b.dataset.fig ? null : +b.dataset.fig; render(); }
+  else if (arena && b.dataset.fig) examine(+b.dataset.fig);
 });
 // réglages : dans la composition du clan et dans la fenêtre « Réglages » du menu ⋯
 document.addEventListener('change', e => {
@@ -734,7 +773,7 @@ function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false };
   jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
@@ -978,11 +1017,11 @@ function showTuto(step = 0) {
 $('help').addEventListener('click', () => showTuto(0));
 
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
-function showAccueil() {
+function showAccueil(note = '') {
   const s = readSave(), cs = readCampaign(), el = $('accueil');
   el.innerHTML = `<picture><source media="(orientation: portrait)" srcset="${accueilTel}"><img class="accbg" src="${accueilPc}" alt=""></picture>
     <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
-    <div class="accbtns">${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}${cs ? `<button id="aCampResume">Reprendre la campagne<small>étape ${Math.min(cs.step + 1, Camp.STEPS)} sur ${Camp.STEPS}</small></button>` : ''}<button id="aCamp">${cs ? 'Nouvelle campagne' : 'Campagne'}</button><button id="aHelp">Comment jouer</button></div>`;
+    <div class="accbtns">${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}${cs ? `<button id="aCampResume">Reprendre la campagne<small>étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}</small></button>` : ''}<button id="aCamp">${cs ? 'Nouvelle campagne' : 'Campagne'}</button><button id="aHelp">Comment jouer</button></div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
   el.hidden = false;
 }
 function hideAccueil() { $('accueil').hidden = true; }
@@ -1041,6 +1080,6 @@ initCampaign({
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },
-  home() { showAccueil(); },
+  home(note) { showAccueil(note); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();

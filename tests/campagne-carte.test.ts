@@ -1,7 +1,8 @@
 // Carte de la campagne : chaque province a sa place sur la gravure, chaque route possible est tracée d'avance (vallées et côtes),
 // et la marche suit une boucle crédible (provinces de chaque étape tirées dans leur liste).
 import { describe, expect, it } from 'vitest';
-import { makeMap, PROVINCES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
+import { type Campaign, repair, visible, makeMap, PROVINCES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
+import ancienne from './fixtures/campagne-ancienne-carte.json';
 import DATA from '../src/ui/carteRoutes.json';
 
 const pos = DATA.pos as Record<string, [number, number]>, routes = DATA.routes as Record<string, [number, number][]>;
@@ -42,5 +43,16 @@ describe('carte de la campagne', () => {
       }
       expect(new Set(nodes.map(n => n.province)).size).toBe(nodes.length);
     }
+  });
+  it('une campagne commencée avec l\'ancienne carte (Owari, Mino, Iga) se reprend : toutes ses provinces ont une place (Hervé, 22/12/2026)', () => {
+    const c = JSON.parse(JSON.stringify(ancienne)) as Campaign, avant = JSON.parse(JSON.stringify(ancienne)) as Campaign;
+    expect(c.nodes.some(n => !pos[n.province])).toBe(true); // la sauvegarde d'essai a bien des provinces disparues
+    repair(c);
+    c.nodes.forEach(n => expect(pos[n.province], n.province).toBeDefined());
+    expect(new Set(c.nodes.map(n => n.province)).size).toBe(c.nodes.length);
+    expect(c.log.join()).not.toMatch(/Owari|Mino|Iga/);
+    expect(visible(c).length).toBeGreaterThan(0);
+    // rien d'autre ne change : clan, koku, étape, chemin
+    expect([c.clan, c.koku, c.kits, c.step, c.path, c.results]).toEqual([avant.clan, avant.koku, avant.kits, avant.step, avant.path, avant.results]);
   });
 });

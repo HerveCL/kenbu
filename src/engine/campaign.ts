@@ -6,6 +6,7 @@ import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
   TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, mirror, newGame, placeOn, rng, zoneOf,
 } from './board';
+import { CARACTERES } from './clans';
 import { pickName, pickPortrait } from './names';
 
 export const STEPS = 8;
@@ -149,6 +150,19 @@ function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () => number
   return m;
 }
 
+/** Provinces retirées de la carte le 21/12/2026, et celle qui prend leur place dans une campagne commencée avant (jamais déjà présente dans ces campagnes-là). */
+const REPLACED: Record<string, string> = { Owari: 'Ise', Mino: 'Echizen', Iga: 'Tamba' };
+/** Remet à jour une campagne sauvegardée avec une ancienne carte : sans cela, elle ne pouvait plus être dessinée ni reprise (Hervé, 22/12/2026). */
+export function repair(c: Campaign): Campaign {
+  const old = Object.keys(REPLACED).filter(p => c.nodes.some(n => n.province === p));
+  if (!old.length) return c;
+  const now = (t: string) => old.reduce((a, p) => a.split(p).join(REPLACED[p]), t);
+  c.nodes.forEach(n => { n.province = now(n.province); });
+  c.memorial.forEach(m => { m.province = now(m.province); });
+  c.log = c.log.map(now);
+  return c;
+}
+
 // ---------- carte : où aller ----------
 /** Provinces où l'on peut aller maintenant. */
 export function choices(c: Campaign): MapNode[] {
@@ -160,16 +174,17 @@ export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k =
 
 /** Points de l'armée ennemie : le plafond de l'étape, +1 en élite et pour tenir un col. */
 export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.goal === 'col' ? 1 : 0);
-/** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : points du plafond, au plus un daimyō, des vétérans au fil des étapes. */
+/** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : troupes et armes selon le caractère du clan, points du plafond, au plus un daimyō, des vétérans au fil des étapes. */
 export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const rand = rng(c.seed * 9173 + n.id * 31 + 5);
   const steps = stepsOf(c);
   let pts = enemyPoints(n, steps);
-  const out: ClanEntry[] = [];
-  if (n.kind === 'chateau' || rand() < 0.6) { out.push({ type: 'roi', weapon: pick(WEAPON_KEYS, rand) }); pts -= 3; }
+  const out: ClanEntry[] = [], car = CARACTERES[n.clan!];
+  const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
+  if (n.kind === 'chateau' || rand() < car.roi) { out.push({ type: 'roi', weapon: arme() }); pts -= 3; }
   while (pts > 0) {
-    const type: UnitType = pts >= 2 && rand() < 0.5 ? 'cavalier' : 'soldat';
-    out.push({ type, weapon: pick(WEAPON_KEYS, rand) }); pts -= cost(type);
+    const type: UnitType = pts >= 2 && rand() < car.cavalier ? 'cavalier' : 'soldat';
+    out.push({ type, weapon: arme() }); pts -= cost(type);
   }
   // expérience : aucune aux 2 premières étapes, puis de 2 à 5 XP environ jusqu'au château (même force finale quel que soit le nombre d'étapes), +2 en élite et au château
   const bonus = n.kind === 'elite' || n.kind === 'chateau' ? 2 : 0;
@@ -225,6 +240,7 @@ export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
 /** Pose l'armée ennemie et l'objectif de la bataille. */
 function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
   const foes = enemyClan(c, n), goal = n.goal;
+  g.style = CARACTERES[n.clan!].style;
   if (!goal) { autoPlace(g, 1, foes, rand); return; }
   const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
   g.objective = o;
