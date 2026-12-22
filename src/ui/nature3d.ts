@@ -513,9 +513,9 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (themed && peinture()) { // massifs Meshy d'Hervé (20/12/2026) autour de la grille : susuki (plaine, colline), fougères (bambouseraie, colline)
     const v = o.sol?.variante || 0, put = (k: 'susuki' | 'fougere', n: number, seed: number, h0: number, dh: number, d0 = 0.3, d1 = 2.4) => {
       for (let i = 0; i < n; i++) { const p = around(i + seed + v, d0, d1); if (!p) continue; poses.push({ k, x: p.x, y: hf(p.x, p.z) - 0.03, z: p.z, h: (h0 + R(i, seed % 97) * dh) * (p.z > hz ? 0.7 : 1), rot: R(i + v, seed % 89) * 6.28 }); } };
-    if (decorFin()) { // grands arbres aux quatre coins, toujours hors des cases (Hervé, 22/12/2026)
+    if (decorFin()) { // grands arbres aux quatre coins, toujours hors des cases ; ceux de la plaine un tiers plus hauts (Hervé, 22/12/2026)
       const mort = saisonOn() === 'hiver' ? 'saule' : 'arbre';
-      const A: [ObjetKey, number, number, number, number][] = terrain === 'plaine' ? [['arbre', -hx - 1.35, -hz + 0.9, 1.9, 0], [mort, hx + 1.45, -hz + 0.7, 1.8, 0.3], ['arbre', -hx - 1.6, hz - 0.9, 1.5, 2], ['arbre', hx + 1.7, hz - 1.6, 1.6, 4], ['souche', hx + 0.75, -hz + 2.4, 0.5, 1], ['souche', -hx - 0.7, 0.4, 0.42, 3]]
+      const A: [ObjetKey, number, number, number, number][] = terrain === 'plaine' ? [['arbre', -hx - 1.7, -hz + 0.7, 2.53, 0], [mort, hx + 1.8, -hz + 0.5, 2.4, 0.3], ['arbre', -hx - 1.95, hz - 0.9, 2, 2], ['arbre', hx + 2.05, hz - 1.6, 2.13, 4], ['souche', hx + 0.75, -hz + 2.4, 0.5, 1], ['souche', -hx - 0.7, 0.4, 0.42, 3]]
         : terrain === 'colline' ? [['pin', -hx - 1.15, -hz + 1.1, 1.5, 0.3], ['pin3', hx + 1.3, -hz + 0.6, 1.9, 1], ['pin2', -hx - 1.4, hz - 1.6, 1.8, 0.2], ['pin', hx + 1.25, hz - 1.7, 1.3, 2.9]] : [];
       A.forEach(([k, x, z, h, rot]) => poses.push({ k, x, y: hf(x, z) - 0.04, z, h, rot }));
     }
