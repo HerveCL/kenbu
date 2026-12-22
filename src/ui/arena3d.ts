@@ -370,7 +370,8 @@ export class Arena3D {
   /** Clic sur un portrait ou une figurine (Hervé, 22/12/2026) : la vue glisse vers ce pion, sans changer l'angle ni le zoom choisis (juste un peu plus près si toute l'arène est montrée). */
   focusOn(id: number) {
     const f = this.last?.figs.find(o => o.id === id); if (!f || !this.follows) return;
-    const w = sqWorld(f.x, f.y, this.g), from = this.realView(), to = camOn({ x: w.x, z: w.z }, from.zoom);
+    const w = sqWorld(f.x, f.y, this.g), from = this.realView(), m = this.midGround();
+    const to = camOn({ x: w.x - m.x + from.x, z: w.z - m.z + from.z }, from.zoom); // le milieu de la vue d'ensemble n'est pas tout à fait celui de l'arène : écart retiré, pour un vrai centrage
     this.held = { id, turn: this.last!.figs.find(o => o.active)?.id ?? null }; this.parked = null; this.camTo = to;
     if (this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.glide = null; this.showCam(to); this.applyView(); return; }
     this.camNow = from; this.glide = { from, t0: performance.now(), dur: camMs(from, to) * 0.7 }; this.request();
@@ -396,9 +397,9 @@ export class Arena3D {
     const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [];
     let to = camGoal(on, around, half, this.camTo);
     if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
-      const was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
-      if (to === this.camTo && !this.fits(to, around)) to = camGoal(on, around, half, OVERVIEW);
-      while (to.zoom > 1 && !this.fits(to, around)) to = camWider(to, half);
+      const vus = [on, ...around], was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
+      if (to === this.camTo && !this.fits(to, vus)) to = camGoal(on, around, half, OVERVIEW);
+      while (to.zoom > 1 && !this.fits(to, vus)) to = camWider(to, half);
       this.showCam(was); this.placeCam();
     }
     if (to === this.camTo) return;
