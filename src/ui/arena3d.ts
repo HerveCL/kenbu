@@ -2,6 +2,7 @@
    rochers ou bambous pour les obstacles, mêmes pions en bois que le plateau. Au-dessus de chaque pion, toujours face à l'écran :
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
    Rendu seulement quand quelque chose change (batterie du téléphone). */
+import { decorFin, pousse, solDeSaison } from './saisons';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
@@ -18,7 +19,7 @@ import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
-import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
+import { loadObjets, loadArene, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
@@ -127,16 +128,17 @@ export class Arena3D {
   private backdrop: Backdrop | null = null;
   /** Sols photographiés de l'arène (Poly Haven, CC0), chargés une fois chacun ; image suivante dès qu'ils arrivent. */
   private sol(nom: string, repeat = 13): SolCouche {
-    return this.got('sol' + nom, () => {
+    return this.got('sol' + solDeSaison(nom), () => {
       const rep = (tx: THREE.Texture, color: boolean) => { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(repeat, repeat); tx.anisotropy = 8; if (color) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
       // en attendant l'image, une texture d'une seule couleur (la moyenne du sol, relief plat) : sinon le sol restait noir
       // une ou deux secondes au chargement de l'arène (Hervé, 21/12/2026)
       const tex = (url: string, fill: string) => {
         const tx = canvasTex(1, 1, c => { c.fillStyle = fill; c.fillRect(0, 0, 1, 1); }); tx.colorSpace = THREE.NoColorSpace;
-        new THREE.ImageLoader().load(url, img => { (tx as THREE.Texture).image = img; tx.needsUpdate = true; this.solsLoaded++; this.request(); });
+        // dispose : la carte graphique garde la taille du premier envoi (1 pixel) et refusait la vraie image si une vue était déjà dessinée
+        new THREE.ImageLoader().load(url, img => { tx.dispose(); (tx as THREE.Texture).image = img; tx.needsUpdate = true; this.solsLoaded++; this.request(); });
         return tx;
       };
-      return { map: rep(tex(solUrl(nom), SOL_MOYENNE[nom] || '#7a7060'), true), normal: rep(tex(solUrl(nom + '-relief'), '#8080ff'), false) };
+      return { map: rep(tex(solUrl(solDeSaison(nom)), SOL_MOYENNE[solDeSaison(nom)] || '#7a7060'), true), normal: rep(tex(solUrl(nom + '-relief'), '#8080ff'), false) };
     });
   }
   /** Nénuphars peints d'Hervé (20/12/2026), à plat sur l'eau du marais. */
@@ -282,7 +284,7 @@ export class Arena3D {
     if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (this.extra) { // estampe (choix d'Hervé le 16/12/2026) : rochers taillés cernés d'encre, touffes de bambous à feuilles
-      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = paint ? [...(this.extra.userData.poses as Pose[] || [])] : [];
+      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = paint ? (this.extra.userData.poses as Pose[] || []).filter(p => pousse(p.k)) : [];
       v.obs.forEach((k, oi) => {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
@@ -303,7 +305,7 @@ export class Arena3D {
       this.lanternes = poses.filter(p => p.k === 'lanterne'); if (this.lanternes.length) this.applyBig(); // allumées à la nuit tombée
       if (paint && poses.length) {
         const ex0 = this.extra; this.objets = 'charge';
-        loadObjets().then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
+        (decorFin() ? loadArene(poses) : loadObjets()).then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
       }
     }
