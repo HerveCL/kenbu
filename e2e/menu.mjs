@@ -20,7 +20,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640]]) { // mis
   const nom = 'menu-' + width, page = await ouvrir({ width, height }, { viewMode: '2d' });
   await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aNew,aCamp,aHelp,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   // une campagne commencée, puis une partie en cours
-  await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.keyboard.press('Escape'); if (!await page.isVisible('#accueil') || !/^aCampResume,/.test(await ids(page))) note(nom, 'Échap sur la carte ne ramène pas au menu ' + await ids(page));
   await commencer(page); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar'));
   const avant = await etat(page); await page.evaluate(() => { window.kenbuPC = { quitter() { window.quitte = 1; }, plein(v) { window.pl = v; }, estPlein: () => !!window.pl }; });

@@ -11,7 +11,6 @@ const DECOR_ET_TEXTES = [
   /^src\/assets\//,
   /^src\/ui\/(ambiance3d|decorfin|eau3d|estampe3d|fond3d|nature3d|objets3d|saisons|vie3d|essaiHeures|essaiSaisons)\.ts$/,
   /^src\/ui\/(son\.ts|sons\.json|terrainText\.ts)$/,
-  /^src\/engine\/histoire\.ts$/,
 ];
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 

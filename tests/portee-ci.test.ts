@@ -6,7 +6,7 @@ import { morceaux, parties } from '../tools/ci/portee.mjs';
 const M = (f: string[]) => morceaux(f) as { nom: string; essais: string; vues?: string }[];
 describe('essais joués sur GitHub selon le changement', () => {
   it('décor, images, sons et textes : pas de parties complètes', () => {
-    for (const f of ['CLAUDE.md', 'src/assets/objets/pin.json', 'src/ui/nature3d.ts', 'src/ui/son.ts', 'src/engine/histoire.ts', 'tools/objets/LISEZMOI.md']) expect(parties([f]), f).toBe(false);
+    for (const f of ['CLAUDE.md', 'src/assets/objets/pin.json', 'src/ui/nature3d.ts', 'src/ui/son.ts', 'tools/objets/LISEZMOI.md']) expect(parties([f]), f).toBe(false);
   });
   it('règles, interface, essais, réglages ou fichier inconnu : tout', () => {
     for (const f of ['src/engine/board.ts', 'src/main.ts', 'src/style.css', 'src/ui/arena3d.ts', 'src/ui/campagne.ts', 'e2e/play.mjs', 'tools/ci/portee.mjs', '.github/workflows/ci.yml', 'package-lock.json', 'src/ui/nouveau.ts']) expect(parties(['CLAUDE.md', f]), f).toBe(true);
