@@ -79,7 +79,8 @@ if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== ai
 await page.screenshot({ path: 'shots/desktop-survol.png' });
 await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('#figtip')) note('survol', 'étiquette encore là hors du pion');
 
-await page.mouse.move(640, 400); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();
+// zoom sur le pion qui joue : au milieu de l'écran, il n'y avait parfois aucun pion à l'image, donc aucun repère à mesurer (22/12/2026)
+await page.mouse.move(aimed.x, aimed.y); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();
 if (!c.manual || !c.ov) note('caméra', 'la molette ne rend pas la caméra au joueur ' + JSON.stringify(c));
 await horsPion(); await page.waitForTimeout(100); await alt('vue zoomée');
 await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
