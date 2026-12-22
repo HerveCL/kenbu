@@ -374,9 +374,10 @@ export class Arena3D {
     const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [];
     let to = camGoal(on, around, half, this.camTo);
     if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
+      const was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
       if (to === this.camTo && !this.fits(to, around)) to = camGoal(on, around, half, OVERVIEW);
       while (to.zoom > 1 && !this.fits(to, around)) to = camWider(to, half);
-      this.showCam(this.camNow); this.placeCam();
+      this.showCam(was); this.placeCam();
     }
     if (to === this.camTo) return;
     this.camTo = to;

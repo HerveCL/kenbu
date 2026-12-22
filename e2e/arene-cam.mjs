@@ -17,7 +17,7 @@ const cam = () => page.evaluate(() => { const a = window.kenbuArena3d, A = windo
 // caméra posée depuis 300 ms : elle peut repartir juste après un premier arrêt (fin d'un geste, figurines qui arrivent)
 const posee = () => page.waitForFunction(() => { const s = window.kenbuArena3d.camState(), t = performance.now(); if (s.gliding || !window.camT) window.camT = t; if (t - window.camT < 300) return false; window.camT = 0; return true; });
 // caméra posée, puis lue : si elle repart entre les deux, on attend encore
-const camPosee = async () => { let c; do { await posee(); c = await cam(); } while (c.gliding); return c; };
+const camPosee = async () => { let c; do { await posee(); c = await cam(); } while (c.gliding); if (!c.manual && Math.abs(c.now.zoom - c.to.zoom) + Math.abs(c.now.x - c.to.x) + Math.abs(c.now.z - c.to.z) > 0.001) note('caméra', 'posée ailleurs que sur la vue voulue ' + JSON.stringify(c)); return c; };
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
