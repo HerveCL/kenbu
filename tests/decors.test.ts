@@ -57,7 +57,7 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   }
   const col = natureArena(ex, ez, 'colline', { style: 'dalles' }).userData.poses as { k: any }[];
   assert.ok(col.filter(p => isRoche(p.k)).length >= 8 && col.some(p => isPin(p.k)), 'colline : rochers et pins autour (montagne)');
-  assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => p.k === 'bambou').length >= 12, 'bambouseraie : forêt de bambous autour');
+  assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => p.k === 'bambou-loin').length >= 12, 'bambouseraie : forêt de bambous autour');
   assert.ok(natureArena(ex, ez, 'riziere', { style: 'dalles' }).getObjectByName('roseaux'), 'marais : roseaux');
   const plaine = tufts(natureArena(ex, ez, 'plaine', { style: 'dalles' }));
   assert.ok(plaine.length > 1000 && plaine.every(p => !inGrid(p, ex - 0.2, ez - 0.2)), 'plaine : herbes hautes autour, pas sur les cases');
