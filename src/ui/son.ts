@@ -44,7 +44,7 @@ const gain = () => opt.muet ? 0 : (volume / 100) ** 2 * 1.4;
 
 /** Sons joués ou prévus (tests) : bruitage, extrait, délai avant le début (ms). */
 export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
-let ctx: AudioContext | null = null, sortie: GainNode | null = null, mesure: AnalyserNode | null = null;
+let ctx: AudioContext | null = null, sortie: GainNode | null = null, limiteur: AudioNode | null = null;
 let tampon: Promise<AudioBuffer | null> | null = null;
 /** PC seulement pour l'instant (Hervé, 21/12/2026 : le téléphone reste tel quel jusqu'à la sortie sur Steam). Grand écran = PC, même si
  *  l'ordinateur annonce un écran tactile comme pointeur principal : l'affichage PC y était, mais sans aucun son (22/12/2026). */
@@ -63,7 +63,7 @@ function reveiller(geste = false) {
     // limiteur : plusieurs sons forts au même instant ne grésillent pas
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15;
     sortie = ctx.createGain(); sortie.gain.value = gain(); sortie.connect(lim); lim.connect(ctx.destination);
-    mesure = ctx.createAnalyser(); mesure.fftSize = 2048; lim.connect(mesure);
+    limiteur = lim;
     void charger();
   }
   // « interrupted » aussi : l'état donné par le navigateur après une veille de l'ordinateur
@@ -100,10 +100,26 @@ export async function essayerSon(): Promise<Essai> {
   if (!await charger()) return 'fichier';
   const c = ctx, t = c.currentTime; await dormir(400);
   if (ctx === c && sonFige(c.state, t, c.currentTime)) { refaire(true); await dormir(400); if (!ctx || ctx.state !== 'running') return 'bloque'; }
-  jouer('A20');
-  const v = new Float32Array(2048); let fort = 0;
-  for (let i = 0; i < 30 && fort < .01; i++) { await dormir(40); mesure?.getFloatTimeDomainData(v); for (const x of v) fort = Math.max(fort, Math.abs(x)); }
-  return fort >= .01 ? 'ok' : 'muet';
+  // Sur un ordinateur chargé l'écran se fige une à trois secondes : le bruit passait entre deux écoutes et le jeu se disait muet à tort.
+  // Un écho qu'on n'entend pas (il ne va qu'à la mesure) garde donc sa trace, et on compte le temps à l'horloge du son.
+  // Si la sortie est refaite pendant l'essai (`surveiller`), le bruit est parti avec l'ancienne : on le rejoue.
+  const limite = performance.now() + 8000; let e: { ctx: AudioContext; ecoute: AnalyserNode; debut: number; fin(): void } | null = null;
+  const ecouter = (a: AudioContext, l: AudioNode) => {
+    const ecoute = a.createAnalyser(), retard = a.createDelay(1), garde = a.createGain(); ecoute.fftSize = 32768; retard.delayTime.value = .3; garde.gain.value = .95;
+    l.connect(ecoute); l.connect(retard); retard.connect(garde); garde.connect(retard); garde.connect(ecoute);
+    return { ctx: a, ecoute, debut: a.currentTime, fin: () => { l.disconnect(ecoute); l.disconnect(retard); garde.disconnect(); retard.disconnect(); } };
+  };
+  try {
+    const v = new Float32Array(32768);
+    while (performance.now() < limite) {
+      if (!ctx || !limiteur) return 'bloque';
+      if (e?.ctx !== ctx) { e = ecouter(ctx, limiteur); jouer('A20'); }
+      await dormir(40); e.ecoute.getFloatTimeDomainData(v);
+      if (v.some(x => Math.abs(x) >= .01)) return 'ok';
+      if (e.ctx === ctx && ctx.currentTime - e.debut > 1.5) return 'muet';
+    }
+    return 'bloque';
+  } finally { e?.fin(); }
 }
 
 const dernier = new Map<Bruit, string>();

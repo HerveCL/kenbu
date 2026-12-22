@@ -60,7 +60,8 @@ if (!(ecart < 60)) note('impact', 'bruit décalé de ' + ecart + ' ms');
 // combat automatique : il se déroule sous les yeux du joueur (22/12/2026) ; un seul ennemi, presque tombé, pour que le test reste court
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.filter(o => o.owner !== f.owner && o.hp > 0); e.slice(1).forEach(o => { o.hp = 0; }); e[0].hp = 1; });
 await vider(); await click('#aAuto'); await attend(['A25'], 'combat automatique'); await attend(['A23|A24'], 'fin du combat');
-// ordinateur qui annonce un écran tactile : même affichage PC, donc les mêmes sons (22/12/2026)
+// ordinateur qui annonce un écran tactile : même affichage PC, donc les mêmes sons (22/12/2026) ; la première page est fermée d'abord : son arène 3D occupait toute la machine de GitHub et la seconde ne s'ouvrait pas
+await page.close();
 { const p2 = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, isMobile: true, hasTouch: true })).newPage(); p2.setDefaultTimeout(T);
   await p2.goto(base + '?leger&notuto&seed=5'); if (await p2.evaluate(() => matchMedia('(pointer:fine)').matches)) note('écran tactile', 'mise en place du test inopérante');
   await p2.click('#randClan'); const q = await p2.evaluate(() => window.kenbuDebug.sonPret()); if (q.etat !== 'running' || !(q.duree > 20)) note('écran tactile', 'muet ' + JSON.stringify(q)); }
