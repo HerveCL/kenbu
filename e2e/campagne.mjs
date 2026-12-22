@@ -42,7 +42,7 @@ async function noOverflow(page, name, what) {
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aNew,aCamp,aHelp') note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aNew,aCamp,aHelp' + (page.viewportSize().width >= 1100 ? ',aOpt' : '')) note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
@@ -144,7 +144,7 @@ async function noOverflow(page, name, what) {
   const charger = async c => { await page.evaluate(t => localStorage.setItem('kenbu.campagne.v1', t), JSON.stringify(c)); await page.reload(); };
   const vieille = JSON.parse(readFileSync('tests/fixtures/campagne-ancienne-carte.json', 'utf8'));
   await charger(vieille);
-  if (!/sur 6/.test(await page.textContent('#aCampResume'))) note(name, 'accueil : mauvais nombre d\'étapes pour une campagne en 6');
+  if (!/sur 6/.test(await page.textContent('#accueil .accbtns'))) note(name, 'accueil : mauvais nombre d\'étapes pour une campagne en 6');
   await page.click('#aCampResume'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.screenshot({ path: 'shots/campagne-reprise-ancienne.png' }); await noOverflow(page, name, 'carte');
   // bataille interrompue en fermant la page : on la retrouve à son début

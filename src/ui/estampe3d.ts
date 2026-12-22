@@ -2,6 +2,7 @@
    contour à l'encre sur les rochers et les pins, palette washi claire et sourde, brume blanche au loin, sol à grain de papier.
    Objets dessinés par le code : rochers taillés à strates, pins japonais tordus, bambous à nœuds avec feuilles, roseaux et massettes,
    nénuphars, touffes d'herbe (un seul appel de dessin). Affichage PC seulement. */
+import { herbesDeSaison, matiereNeige } from './saisons';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -150,10 +151,10 @@ export function toonRamp() {
   const d = new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 235, 235, 235, 255, 255, 255, 255, 255]);
   ramp = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true; return ramp;
 }
-export const inkMat = (transparent = false) => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), transparent });
+export const inkMat = (transparent = false) => matiereNeige(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), transparent }));
 
 /** Touffes d'herbe instanciées (un seul appel de dessin). place() renvoie [x, y, z, échelle] ou null. */
-export function grass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1) {
+export function grass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = INK.grass) {
   const blades: G[] = [];
   for (let i = 0; i < 5; i++) blades.push(new THREE.ConeGeometry(0.014, 0.1, 2).translate(0, 0.05, 0).rotateZ((i % 2 ? 1 : -1) * 0.25).rotateY(i / 5 * Math.PI + 0.3));
   const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, new THREE.MeshToonMaterial({ gradientMap: toonRamp() }), count);
@@ -165,7 +166,7 @@ export function grass(count: number, place: (r: () => number) => [number, number
     e.set((r() - 0.5) * 0.2, r() * 6.28, (r() - 0.5) * 0.2); q.setFromEuler(e);
     const s = p[3] * (0.7 + r() * 0.7); m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(s, s * (0.8 + r() * 0.6), s)); mesh.setMatrixAt(n, m);
     const fl = r() < 0.015;
-    c.set(fl ? INK.flower[Math.floor(r() * INK.flower.length)] : INK.grass[Math.floor(r() * INK.grass.length)]).multiplyScalar(fl ? 1 : 0.85 + r() * 0.3); mesh.setColorAt(n, c);
+    c.set(fl ? INK.flower[Math.floor(r() * INK.flower.length)] : tones[Math.floor(r() * tones.length)]).multiplyScalar(fl ? 1 : 0.85 + r() * 0.3); mesh.setColorAt(n, c);
     n++;
   }
   mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'grass';
@@ -262,7 +263,7 @@ export const WIND = { uTime: { value: 0 } };
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
  *  place() renvoie [x, y, z, hauteur] ou null. */
-export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = SECHE,
+export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = herbesDeSaison(SECHE),
   /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => [number, number, number, number] | null; seed: number; tones: number[] }) {
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
   for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur

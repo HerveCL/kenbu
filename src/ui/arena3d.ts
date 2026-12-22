@@ -2,6 +2,7 @@
    rochers ou bambous pour les obstacles, mêmes pions en bois que le plateau. Au-dessus de chaque pion, toujours face à l'écran :
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
    Rendu seulement quand quelque chose change (batterie du téléphone). */
+import { pousse, solDeSaison } from './saisons';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
@@ -12,13 +13,13 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
 import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
+import { natureArena, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
 import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
-import { loadObjets, poser, peinture, ROCHES, rocheTaille } from './objets3d';
+import { charger, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
@@ -127,16 +128,17 @@ export class Arena3D {
   private backdrop: Backdrop | null = null;
   /** Sols photographiés de l'arène (Poly Haven, CC0), chargés une fois chacun ; image suivante dès qu'ils arrivent. */
   private sol(nom: string, repeat = 13): SolCouche {
-    return this.got('sol' + nom, () => {
+    return this.got('sol' + solDeSaison(nom), () => {
       const rep = (tx: THREE.Texture, color: boolean) => { tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(repeat, repeat); tx.anisotropy = 8; if (color) tx.colorSpace = THREE.SRGBColorSpace; return tx; };
       // en attendant l'image, une texture d'une seule couleur (la moyenne du sol, relief plat) : sinon le sol restait noir
       // une ou deux secondes au chargement de l'arène (Hervé, 21/12/2026)
       const tex = (url: string, fill: string) => {
         const tx = canvasTex(1, 1, c => { c.fillStyle = fill; c.fillRect(0, 0, 1, 1); }); tx.colorSpace = THREE.NoColorSpace;
-        new THREE.ImageLoader().load(url, img => { (tx as THREE.Texture).image = img; tx.needsUpdate = true; this.solsLoaded++; this.request(); });
+        // dispose : la carte graphique garde la taille du premier envoi (1 pixel) et refusait la vraie image si une vue était déjà dessinée
+        new THREE.ImageLoader().load(url, img => { tx.dispose(); (tx as THREE.Texture).image = img; tx.needsUpdate = true; this.solsLoaded++; this.request(); });
         return tx;
       };
-      return { map: rep(tex(solUrl(nom), SOL_MOYENNE[nom] || '#7a7060'), true), normal: rep(tex(solUrl(nom + '-relief'), '#8080ff'), false) };
+      return { map: rep(tex(solUrl(solDeSaison(nom)), SOL_MOYENNE[solDeSaison(nom)] || '#7a7060'), true), normal: rep(tex(solUrl(nom + '-relief'), '#8080ff'), false) };
     });
   }
   /** Nénuphars peints d'Hervé (20/12/2026), à plat sur l'eau du marais. */
@@ -214,8 +216,9 @@ export class Arena3D {
     });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
-    // sols peints de l'arène chargés d'avance, pendant la partie sur le plateau : prêts au premier combat (Hervé, 21/12/2026 : sol noir au chargement)
-    setTimeout(() => pcLook() === 'N' && solJeu() === 'peint' && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
+    // sols peints de l'arène chargés d'avance, pendant la partie sur le plateau : prêts au premier combat (Hervé, 21/12/2026 : sol noir au chargement) ;
+    // taille de la fenêtre et non du dessin : l'arène est encore cachée (0 × 0) à ce moment-là
+    setTimeout(() => pcLook() === 'N' && isBig(innerWidth, innerHeight) && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
   }
 
   setVisible(v: boolean) { const was = this.visible; this.visible = v; if (!v) { this.mouse = null; this.refreshHover(); } if (v && !was) { this.resize(); this.request(); } }
@@ -241,16 +244,16 @@ export class Arena3D {
     frame.receiveShadow = frame.castShadow = base.receiveShadow = floor.receiveShadow = true;
     this.decor.add(tm, frame, base, floor);
     const look = pcLook();
-    this.extra = null; this.floor = floor; this.lanternes = [];
+    this.extra = null; this.attente = null; this.floor = floor; this.lanternes = [];
     if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
       const st = areneStyle(), fondu = st !== 'avant' && fondStyle() !== 'non';
-      // sol du combat (Hervé, 20/12/2026) : 2 ou 3 sols mêlés en zones, une version tirée de la disposition du combat
+      // sol du combat (Hervé, 20/12/2026) : un sol peint par terrain, dans sa saison
       const sv = solVersion(v.terrain, v.terrain + ':' + v.obs.join('|')), fv = Number(new URLSearchParams(location.search).get('solv') || NaN); // ?solv=0|1|2 : version imposée (comparaisons)
-      const VS = (solJeu() === 'peint' ? SOL_PEINT : SOL_VERSIONS)[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
+      const VS = SOL_PEINT[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
-      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, ecorce: so && v.terrain === 'riziere' && !peinture() ? this.sol('ecorce', 1) : undefined,
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so,
         nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
         eau: v.terrain === 'riziere' && so && eauStyle() !== 'avant' ? { style: eauStyle() as 'A' | 'B', vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
@@ -282,7 +285,7 @@ export class Arena3D {
     if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (this.extra) { // estampe (choix d'Hervé le 16/12/2026) : rochers taillés cernés d'encre, touffes de bambous à feuilles
-      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = paint ? [...(this.extra.userData.poses as Pose[] || [])] : [];
+      const ink: THREE.BufferGeometry[] = [], cul: THREE.BufferGeometry[] = [], paint = peinture(), poses: Pose[] = paint ? (this.extra.userData.poses as Pose[] || []).filter(p => pousse(p.k)) : [];
       v.obs.forEach((k, oi) => {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
@@ -302,9 +305,10 @@ export class Arena3D {
       if (all.length) { const m = new THREE.Mesh(merge(all), E.inkMat()); m.castShadow = m.receiveShadow = true; this.extra.add(m); }
       this.lanternes = poses.filter(p => p.k === 'lanterne'); if (this.lanternes.length) this.applyBig(); // allumées à la nuit tombée
       if (paint && poses.length) {
-        const ex0 = this.extra; this.objets = 'charge';
-        loadObjets().then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
-          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
+        const ex0 = this.extra;
+        this.attente = () => { this.objets = 'charge'; charger(poses).then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
+          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
+        if (this.big) this.poserObjets();
       }
     }
     this.fit();
@@ -507,6 +511,9 @@ export class Arena3D {
     } });
   }
 
+  /** Objets du décor à charger dès que la vue est en grand écran (le téléphone ne les montre pas : rien à télécharger). */
+  private attente: (() => void) | null = null;
+  private poserObjets() { const f = this.attente; this.attente = null; f?.(); }
   private applyBig() {
     const big = !!this.extra && isBig(this.canvas.clientWidth, this.canvas.clientHeight);
     if (this.extra) this.extra.visible = big;
@@ -514,7 +521,7 @@ export class Arena3D {
     if (this.backdrop) this.backdrop.group.visible = big;
     const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
-    this.big = big; this.sun.position.set(-9, 11, -7);
+    this.big = big; if (big) this.poserObjets(); this.sun.position.set(-9, 11, -7);
     const { ex, ez } = sqSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, hauteurMin: 32, terrain: v?.terrain });
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';

@@ -34,7 +34,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-(tel|pc)/.test(a.src) || /tel/.test(a.src) !== (page.viewportSize().height > page.viewportSize().width)) note(name, 'accueil : mauvaise image de fond pour ce format ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== (withSave ? 'aResume,aNew,aCamp,aHelp' : 'aNew,aCamp,aHelp')) note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== (withSave ? 'aResume,' : '') + 'aNew,aCamp,aHelp' + (page.viewportSize().width >= 1100 ? ',aOpt' : '')) note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
@@ -692,14 +692,20 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       }
       // réglages : plus dans le panneau en partie, mais dans le menu ⋯
       if (await page.$('#panel #vmode')) note(vp.name, 'réglages encore affichés dans le panneau en pleine partie');
-      await page.click('#menu'); await page.click('#settingsAsk');
+      const pcMenu = vp.width >= 1100; // PC : le casque ouvre le menu principal, les réglages sont dans « Options » (Hervé, 22/12/2026)
+      await page.click('#menu'); if (pcMenu) { await page.click('#aOpt'); await page.click('[data-onglet=affichage]'); } else await page.click('#settingsAsk');
       const regl = r => vp.width >= 1100 ? `#modal [data-regle^="${r}:"]` : '#modal #' + r; // PC : lignes de choix ; téléphone : listes
-      if (!await page.locator(regl('vmode')).first().isVisible() || !await page.locator(regl('cmode')).first().isVisible()) note(vp.name, 'menu ⋯ : fenêtre Réglages absente');
+      if (!await page.locator(regl('vmode')).first().isVisible()) note(vp.name, 'réglages : vue du plateau absente');
+      if (pcMenu) await page.click('[data-onglet=partie]');
+      if (!await page.locator(regl('cmode')).first().isVisible()) note(vp.name, 'réglages : choix des combats absent');
       await once('settings', `shots/${vp.name}-3f-reglages.png`, false);
       await page.click('#setDone');
+      if (pcMenu) await page.click('#aBack');
+      else {
       await page.click('#menu'); await page.click('#newGameAsk');
       if (await page.isHidden('#modal')) note(vp.name, 'pas de confirmation avant « Nouvelle partie »');
       else { await once('confirm', `shots/${vp.name}-3e-confirm.png`, false); await page.click('#keep'); }
+      }
       if (await snap() !== s0) note(vp.name, 'la partie a changé après « Continuer la partie »');
       continue;
     }

@@ -22,11 +22,11 @@ if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navi
 
 await click('#toPlace'); // la grande page « Nouvelle partie » couvre le menu (Hervé, 22/12/2026) : réglages depuis le placement
 // réglage du volume, gardé après rechargement (la partie simple est sauvegardée)
-await vider(); await click('#menu'); await attend(['B1|B5'], 'bouton ordinaire'); await vider(); await click('#settingsAsk'); await attend(['B1|B5'], 'réglages'); await page.fill('#modal #volsons', '40');
+await vider(); await click('#menu'); await attend(['B1|B5'], 'bouton ordinaire'); await vider(); await click('#aOpt'); await attend(['B1|B5'], 'réglages'); await page.fill('#modal #volsons', '40');
 if (await page.textContent('#modal #volsonsTxt') !== '40 %') note('volume', 'affichage faux');
 await page.screenshot({ path: 'shots/desktop-son-reglages.png' });
 if (await page.evaluate(() => { const c = document.querySelector('#modal .card'); return c.scrollWidth > c.clientWidth + 1; })) note('volume', 'la fenêtre déborde');
-await vider(); await click('#setDone'); await attend(['B5'], 'fermer une fenêtre'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
+await vider(); await click('#setDone'); await attend(['B5'], 'fermer une fenêtre'); await click('#aBack'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
 
 // mise en place en mode rapide (sans gestes ni sons), puis vitesse réelle seulement pour ce qu'on écoute
 const rapide = v => page.evaluate(v => { window.kenbuFast = v; }, v);

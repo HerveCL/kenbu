@@ -45,10 +45,11 @@ async function tour(width, height) {
   const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: [s.aiLevel, s.combatMode].join(), on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
   if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Plaine seulement,Automatiques' || etat.t !== 1) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
   await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
-  await click('#menu'); await click('#settingsAsk'); await verifie('reglages', '#modalBody', 1); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
+  await click('#menu'); await click('#aOpt'); for (const o of ['son', 'affichage', 'raccourcis', 'langue', 'partie']) { await click(`[data-onglet=${o}]`); await verifie('options-' + o, '#modalBody', 1); }
+  await click('[data-onglet=affichage]'); if (await page.textContent('#modal [data-regle^="vmode:"].on') !== 'Plan simple') note('options' + suf, 'vue du plateau mal montrée'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
   const regl = await page.evaluate(() => ({ ouvert: !document.getElementById('modal').hidden, on: [...document.querySelectorAll('#modal .dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), s: JSON.parse(localStorage.getItem('kenbu.settings.v1')) }));
-  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène,Plan simple' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
-  await click('#setDone'); await click('#menu'); await click('#newGameAsk'); await verifie('abandon', '#modalBody', 1); await click('#keep');
+  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
+  await click('#setDone'); await click('#aBack'); if (await page.isVisible('#accueil')) note('menu' + suf, '« Reprendre » ne ramène pas à la partie');
 
   // campagne : départ, histoire, carte, arrivée, bilan, camp, sanctuaire, enquête, fin
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); }); await click('#aCamp');
