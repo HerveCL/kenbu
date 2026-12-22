@@ -21,8 +21,17 @@ export const IMPACT: Record<WeaponKey, Bruit> = { wakizashi: 'A8', katana: 'A8',
 /** Bruit des pas selon le terrain ; un cavalier fait sonner ses sabots, sauf dans l'eau. */
 export const pas = (t: TerrainKey, type: UnitType): Bruit => t === 'riziere' ? 'D4' : type === 'cavalier' ? 'D5' : t === 'colline' ? 'D2' : t === 'bambou' ? 'D3' : 'D1';
 
-const CLE = 'kenbu.son.v1';
+const CLE = 'kenbu.son.v1', CLE_OPT = 'kenbu.son.options.v1';
 let volume = 70;
+/** Menu Options : tout le son coupé d'un geste (sans perdre le volume choisi), et silence quand le jeu passe en arrière-plan. */
+const opt = { muet: false, fondMuet: true };
+try { const o = JSON.parse(localStorage.getItem(CLE_OPT) || 'null'); if (o) for (const k of ['muet', 'fondMuet'] as const) if (typeof o[k] === 'boolean') opt[k] = o[k]; } catch { /* réglages de départ */ }
+export const optionsSon = (): Readonly<typeof opt> => opt;
+export function reglerSon(o: Partial<typeof opt>) {
+  Object.assign(opt, o);
+  try { localStorage.setItem(CLE_OPT, JSON.stringify(opt)); } catch { /* navigation privée */ }
+  if (sortie) sortie.gain.value = gain();
+}
 try { const v = localStorage.getItem(CLE), n = Number(v); if (v !== null && n >= 0 && n <= 100) volume = n; } catch { /* navigation privée */ }
 export const volumeSons = () => volume;
 export function reglerVolume(v: number) {
@@ -31,7 +40,7 @@ export function reglerVolume(v: number) {
   if (sortie) sortie.gain.value = gain();
 }
 /** L'oreille entend mal les petits écarts en haut de l'échelle : courbe au carré. */
-const gain = () => (volume / 100) ** 2 * 1.4;
+const gain = () => opt.muet ? 0 : (volume / 100) ** 2 * 1.4;
 
 /** Sons joués ou prévus (tests) : bruitage, extrait, délai avant le début (ms). */
 export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
@@ -54,11 +63,28 @@ function reveiller() {
     sortie = ctx.createGain(); sortie.gain.value = gain(); sortie.connect(lim); lim.connect(ctx.destination);
     void charger();
   }
-  if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+  // « interrupted » aussi : l'état donné par le navigateur après une veille de l'ordinateur
+  if (ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
+  surveiller();
+}
+/** Plus de son après une veille ou un casque branché (Hervé, 22/12/2026) : le navigateur peut garder une sortie figée, qui se dit en marche
+ *  mais dont l'horloge n'avance plus. Vérifié à chaque geste ; dans ce cas, on repart d'une sortie neuve (la bande déjà lue est gardée). */
+export const sonFige = (etat: string, avant: number, apres: number) => etat !== 'running' || apres <= avant;
+let guet = 0, refait = -1e9;
+function surveiller() {
+  if (!ctx || guet) return;
+  const c = ctx, t = c.currentTime;
+  guet = window.setTimeout(() => { guet = 0; if (ctx === c && !document.hidden && sonFige(c.state, t, c.currentTime)) refaire(); }, 600);
+}
+function refaire() {
+  if (!ctx || performance.now() - refait < 4000) return;
+  refait = performance.now(); const vieux = ctx; ctx = null; sortie = null;
+  void vieux.close().catch(() => {}); reveiller();
 }
 if (typeof window !== 'undefined') {
   for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, reveiller, true);
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) void ctx.suspend(); else void ctx.resume(); });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (!document.hidden) reveiller(); else if (opt.fondMuet) void ctx.suspend(); });
+  navigator.mediaDevices?.addEventListener?.('devicechange', refaire); // casque branché ou débranché
 }
 
 const dernier = new Map<Bruit, string>();
@@ -70,7 +96,7 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
   dernier.set(k, c.f);
   const dans = Math.max(0, (o.dans || 0) - (o.surPic ? c.pic : 0));
   vus.push({ k, f: c.f, dans, pic: c.pic }); if (vus.length > 300) vus.shift();
-  if (!ctx || !sortie || volume === 0) return;
+  if (!ctx || !sortie || volume === 0 || opt.muet) return;
   const a = ctx, s = sortie, veut = performance.now() + dans;
   void charger().then(b => {
     if (!b) return;

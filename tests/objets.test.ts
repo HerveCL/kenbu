@@ -7,8 +7,12 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, PINS, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked } from '../src/ui/objets3d';
+import { OBJETS, PINS, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked, type ObjetKey } from '../src/ui/objets3d';
+import { forme, modele } from '../src/ui/decorfin';
 import { INK } from '../src/ui/estampe3d';
+
+/** Fichier du modèle détaillé d'un objet du jeu. */
+const detail = (k: ObjetKey) => JSON.parse(readFileSync('src/assets/decor/' + modele(k) + '.json', 'utf8')) as Parameters<typeof forme>[0];
 
 test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au format préparé que le jeu publié sait servir', () => {
   const files = readdirSync('src/assets/objets');
@@ -24,18 +28,12 @@ test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au 
     // une couleur par facette
     const c = g.attributes.color; for (let i = 0; i < c.count; i += 3) { assert.ok(c.getX(i) === c.getX(i + 2) && c.getY(i) === c.getY(i + 1)); if (i > 3000) break; }
   }
-  // rochers peu moussus (remarque d'Hervé) : moins d'un quart des facettes vertes
-  const r = fromBaked(JSON.parse(readFileSync('src/assets/objets/rochers.json', 'utf8'))), rc = r.attributes.color; let green = 0;
-  for (let i = 0; i < rc.count; i += 3) if (rc.getY(i) > rc.getX(i) + 0.04 && rc.getY(i) > rc.getZ(i) + 0.04) green++;
-  assert.ok(green / (rc.count / 3) < 0.25, 'rochers trop moussus : ' + Math.round(green / (rc.count / 3) * 100) + ' %');
 });
 
-test('trois pins noueux (Hervé, 19/12/2026) : tous chargés, plus larges que profonds (d\'où la face large vers la caméra), aiguilles vertes', () => {
+test('trois pins (Hervé, 19 et 22/12/2026) : trois formes en volume, toutes sur le plateau', () => {
   assert.deepStrictEqual(PINS, ['pin', 'pin2', 'pin3']);
-  for (const k of PINS) {
-    const d = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked; assert.ok(d.size[0] > d.size[2], k + ' : plus large que profond');
-    const c = fromBaked(d).attributes.color; let green = 0; for (let i = 0; i < c.count; i += 3) if (c.getY(i) > c.getX(i) + 0.02) green++;
-    assert.ok(green / (c.count / 3) > 0.2, k + ' : aiguilles vertes');
+  for (const k of PINS) { // décors détaillés (22/12/2026) : de vrais arbres en volume, à la place des trois pins plats
+    const [w, , d] = detail(k).size; assert.ok(Math.min(w, d) / Math.max(w, d) > 0.45, k + ' : plat');
   }
   // les trois sortes apparaissent sur le plateau (sur quelques graines)
   S.setSize(5, 'allonge'); const seen = new Set<string>();
@@ -43,15 +41,13 @@ test('trois pins noueux (Hervé, 19/12/2026) : tous chargés, plus larges que pr
   assert.strictEqual(seen.size, 3, 'les trois pins : ' + [...seen]);
 }, 20000); // lit et décode trois gros fichiers : plus de 5 s sur une machine d'intégration chargée par les autres tests en parallèle
 
-test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise, peints en pierre sans une facette verte', () => {
+test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise', () => {
   assert.deepStrictEqual(ROCHES_NUES, ['dresse', 'dalle', 'falaise']);
   for (const k of ROCHES_NUES) {
-    const d = JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked, g = fromBaked(d), c = g.attributes.color;
-    assert.ok(c.count / 3 > 2000 && c.count / 3 < 12000, k + ' : assez de facettes pour la forme, pas trop pour le PC');
-    for (let i = 0; i < c.count; i += 3) assert.ok(!(c.getY(i) > c.getX(i) + 0.04 && c.getY(i) > c.getZ(i) + 0.04), k + ' : facette verte');
+    const n = forme(detail(k)).index!.count / 3; assert.ok(n > 2000 && n < 12000, k + ' : assez de facettes pour la forme, pas trop pour le PC');
   }
   // formes : dalle plus large que haute, rocher dressé plus haut que large
-  const size = (k: string) => (JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked).size;
+  const size = (k: ObjetKey) => detail(k).size;
   assert.ok(size('dalle')[0] > 2.5, 'dalle plate'); assert.ok(size('dresse')[0] < 0.7, 'rocher dressé');
   // emprise au sol voisine pour les quatre sortes (aucune ne déborde de sa place sur la colline)
   for (const k of ROCHES) for (const a of [0, 1]) { const t = rocheTaille(k, a, 1, 1), w = t.h * size(k)[0] * t.sx; assert.ok(w > 0.3 && w < 2, k + ' emprise ' + w.toFixed(2)); }

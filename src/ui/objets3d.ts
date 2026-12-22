@@ -4,12 +4,16 @@
    Peinture « teintes de l'estampe » choisie par Hervé le 18/12/2026 : couleurs de la texture Meshy ramenées à la palette du jeu,
    une par facette, préparées une fois pour toutes (tools/objets/bake.html) ; ombrage à 3 tons et contour à l'encre.
    ?objets=non : objets dessinés par le code, pour comparer. Chargés à part, après le paysage. Affichage PC seulement. */
+import { chargerFin, feuillage, matiereFeuilles, modele, sansContour } from './decorfin';
+import { matiereNeige, saisonOn } from './saisons';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
-export type ObjetKey = PinKey | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue | Flore;
+/** Décors détaillés seulement (decorfin.ts) : arbre à feuilles, saule, pierres, petites pierres très légères. */
+export type DecorFin = 'arbre' | 'saule' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
+export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
 export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
 /** Branches posées au sol, déposées par Hervé le 20/12/2026 au soir (Meshy) : tige de bambou coupée (arène bambouseraie),
@@ -47,7 +51,10 @@ export function rocheTaille(k: ObjetKey, a: number, b: number, c: number, scale 
   return { h, sx: 0.85 + b * 0.35, sz: 0.85 + c * 0.35 };
 }
 export type Peinture = 'estampe';
-export const OBJETS: ObjetKey[] = [...PINS, 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES, ...FLORE];
+/** Petites pierres très légères (décors détaillés) : autour de l'arène de colline et sur les collines du plateau. */
+export const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
+/** Objets Meshy d'Hervé préparés dans src/assets/objets ; pins, rochers, souche et tronc viennent des décors détaillés (decorfin.ts, 22/12/2026). */
+export const OBJETS: ObjetKey[] = ['bambou', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -67,7 +74,7 @@ export function nearestInk(c: THREE.Color) {
 }
 
 /** Un objet prêt à poser : base à y = 0, centré en x/z, 1 de haut. */
-export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.BufferGeometry; size: THREE.Vector3 }
+export interface Objet { geo: THREE.BufferGeometry; mat: THREE.Material; outline: THREE.BufferGeometry; size: THREE.Vector3; sansTrait?: boolean; feuilles?: { geo: THREE.BufferGeometry; mat: THREE.Material } }
 type Lib = Record<ObjetKey, Objet>;
 // fichiers préparés par tools/objets (JSON : le jeu publié ne sert pas les .glb)
 const URLS = import.meta.glob('../assets/objets/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -85,7 +92,7 @@ export function toFloat(src: THREE.BufferGeometry) {
 }
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
-const LINE: Record<ObjetKey, number> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012,
+const LINE: Partial<Record<ObjetKey, number>> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012,
   tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, susuki: 0.002, tige: 0.06, branche: 0.06 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
@@ -177,11 +184,11 @@ export function raviver(key: ObjetKey, g: THREE.BufferGeometry) {
 function prepare(d: Baked, key: ObjetKey): Objet {
   const g = fromBaked(d), size = new THREE.Vector3(...d.size);
   raviver(key, g);
-  const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
+  const mat = matiereNeige(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide }));
   if (!rendu().contourObjets) return { geo: g, mat, outline: new THREE.BufferGeometry(), size }; // ?leger : contour ni préparé ni dessiné
   const base = g.clone(); ['color', 'normal'].forEach(a => base.deleteAttribute(a));
   const outline = mergeVertices(base, 1e-3); base.dispose(); outline.computeVertexNormals();
-  const op = outline.attributes.position, on = outline.attributes.normal, w = LINE[key]; // contour : coque gonflée le long des normales
+  const op = outline.attributes.position, on = outline.attributes.normal, w = LINE[key] ?? 0.012; // contour : coque gonflée le long des normales
   for (let i = 0; i < op.count; i++) op.setXYZ(i, op.getX(i) + on.getX(i) * w, op.getY(i) + on.getY(i) * w, op.getZ(i) + on.getZ(i) * w);
   return { geo: g, mat, outline, size };
 }
@@ -189,7 +196,7 @@ function prepare(d: Baked, key: ObjetKey): Objet {
 /** Charge les objets une seule fois chacun. Le plateau ne charge pas les troncs et les plantes de l'arène (FLORE) : leur préparation
  *  (contour de plusieurs dizaines de milliers de facettes) retardait la première image du plateau sur une machine lente. */
 const one = new Map<ObjetKey, Promise<Objet>>();
-export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
+function loadObjets(keys: ObjetKey[]): Promise<Lib> {
   return Promise.all(keys.map(k => {
     if (!one.has(k)) one.set(k, (async () => {
       const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
@@ -198,8 +205,15 @@ export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
     return one.get(k)!.then(o => [k, o] as const);
   })).then(e => Object.fromEntries(e) as Lib);
 }
+/** Charge les objets à poser, et seulement ceux-là : décors détaillés (Hervé, 22/12/2026) ou objets d'Hervé. */
+export async function charger(poses: Pose[]): Promise<Lib> {
+  const keys = [...new Set(poses.map(p => p.k))], lib = {} as Lib;
+  await Promise.all(keys.map(async k => { const m = modele(k); lib[k] = m ? { ...await chargerFin(m), sansTrait: sansContour(m) } : (await loadObjets([k]))[k]; }));
+  const f = lib.arbre && await matiereFeuilles(saisonOn()); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
+  return lib;
+}
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
-export const OBJETS_PLATEAU: ObjetKey[] = OBJETS.filter(k => !(FLORE as ObjetKey[]).includes(k));
+export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
 export const FLORE_PLATEAU: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere'];
 
@@ -220,13 +234,14 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
     const mat = front ? (o.mat.clone() as THREE.MeshToonMaterial) : o.mat; if (front) mat.transparent = true;
     const mesh = new THREE.InstancedMesh(o.geo, mat, list.length);
     // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
-    const line = contour && !sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length) : null;
+    const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length) : null;
     list.forEach((p, i) => {
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait) mesh.setColorAt(i, SANS_TRAIT);
     });
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
+    if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
     if (front) fronts.set(front, [...(fronts.get(front) || []), mesh, ...(line ? [line] : [])]);
   });
   return { group: out, fronts };

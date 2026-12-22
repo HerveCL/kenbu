@@ -28,8 +28,9 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { loadObjets, poser, peinture, OBJETS_PLATEAU, FLORE_PLATEAU, type ObjetKey } from './objets3d';
+import { charger, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
+import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { marcher } from './son';
@@ -39,6 +40,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type Ani
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
+import { pousse, solDeSaison } from './saisons';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -175,11 +177,12 @@ export class Board3D {
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
-  private rocheTex: THREE.Texture | null = null;
+  private rocheTexs = new Map<string, THREE.Texture>();
   /** Sol rocheux peint des montagnes (image de roche d'Hervé), chargé une fois ; image suivante dès qu'il arrive. */
   private roche() {
-    if (!this.rocheTex) { this.rocheTex = new THREE.TextureLoader().load(rocheUrl, () => this.request()); this.rocheTex.wrapS = this.rocheTex.wrapT = THREE.RepeatWrapping; this.rocheTex.colorSpace = THREE.SRGBColorSpace; this.rocheTex.anisotropy = 8; }
-    return this.rocheTex;
+    const u = solDeSaison('peint-roche') === 'peint-roche' ? rocheUrl : rocheHiverUrl; let t = this.rocheTexs.get(u);
+    if (!t) { t = new THREE.TextureLoader().load(u, () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(u, t); }
+    return t;
   }
   private nenTex: THREE.Texture | null = null;
   /** Nénuphars peints d'Hervé (20/12/2026), chargés une fois ; image suivante dès qu'ils arrivent. */
@@ -313,20 +316,19 @@ export class Board3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
-    this.floor = floor; this.decor = null; this.lanternes = [];
+    this.floor = floor; this.decor = null; this.attente = null; this.lanternes = [];
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
-        this.objets = 'charge';
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
-        const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), p1 = nat.poses.filter(p => !fl(p.k)), p2 = nat.poses.filter(p => fl(p.k));
-        loadObjets(OBJETS_PLATEAU).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, p1).group); this.request();
-          return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => loadObjets([...new Set(p2.map(p => p.k))])).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb as never, p2).group); }) : undefined; })
+        const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)), p2 = ps.filter(p => fl(p.k));
+        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, p1).group); this.request();
+          return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => charger(p2)).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb, p2).group); }) : undefined; })
           .then(() => { this.objets = 'ok'; this.request(); })
-          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; });
+          .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
       }
     }
     this.applyBig();
@@ -449,6 +451,8 @@ export class Board3D {
     return pcLook() && shape === 'allonge' && this.chooseYaw() === 0 && isBig(w, h) ? PC_STRETCH : 1;
   }
   /** Décor et pions agrandis seulement sur grand écran vu de côté ; renvoie vrai si ça a changé. */
+  /** Objets du décor à charger dès que la vue est en grand écran (le téléphone ne les montre pas : rien à télécharger). */
+  private attente: (() => void) | null = null;
   private applyBig() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     const big = !!this.decor && this.yaw === 0 && isBig(w, h);
@@ -457,7 +461,7 @@ export class Board3D {
     this.backdrop.group.visible = big;
     const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
-    const ch = big !== this.big; this.big = big; this.placeLights();
+    const ch = big !== this.big; this.big = big; if (big && this.attente) { const f = this.attente; this.attente = null; f(); } this.placeLights();
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })

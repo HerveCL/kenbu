@@ -41,7 +41,7 @@ const rival = (c: Campaign) => c.nodes.find(n => n.kind === 'chateau')?.clan || 
 export const prologue = (c: Campaign): string[] => [
   `Il y a un an, le clan ${rival(c)} invita ton père à un banquet de paix, au château d'Ōmi. Cette nuit-là, une porte s'ouvrit devant les assassins. Ton père ne revint pas.`,
   'La porte ne s\'ouvrait que de l\'intérieur : quelqu\'un de sa maison l\'a trahi.',
-  'Ton clan marche maintenant sur Ōmi. En chemin, cherche le nom du traître.',
+  'La route d\'Ōmi est trop bien gardée. Depuis Mikawa, ton clan fera le détour par l\'est et le nord : une année de marche, pour s\'aguerrir et trouver le nom du traître.',
 ];
 
 const INDICES = 6;

@@ -2,7 +2,14 @@
 // Le jeu ne redessine l'écran que quand quelque chose bouge : on ne mesure donc que les images
 // réellement dessinées (repérées par l'effacement de l'image par la 3D), et pour chacune le temps
 // jusqu'à l'image suivante. Touche F3 pour cacher ou montrer le compteur.
-const { webFrame } = require('electron');
+const { webFrame, contextBridge, ipcRenderer } = require('electron');
+
+// Ce que le menu principal du jeu peut demander à la fenêtre : rien d'autre.
+contextBridge.exposeInMainWorld('kenbuPC', {
+  quitter: () => ipcRenderer.send('kenbu:quitter'),
+  plein: (oui) => ipcRenderer.send('kenbu:plein', !!oui),
+  estPlein: () => ipcRenderer.sendSync('kenbu:est-plein') === true,
+});
 
 webFrame.executeJavaScript(`(() => {
   let drew = false;

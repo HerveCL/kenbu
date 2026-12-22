@@ -3,7 +3,7 @@
 import { HEURES, HEURE_NOM, heureOn, setHeure, type Heure } from './heures';
 import type { TerrainKey } from '../engine/board';
 
-interface Vue { renderNow(): void; readonly renderer: { getContext(): WebGLRenderingContext | WebGL2RenderingContext } }
+export interface Vue { renderNow(): void; readonly renderer: { getContext(): WebGLRenderingContext | WebGL2RenderingContext } }
 interface Acces { vue(): Vue | null; arene(t: TerrainKey): boolean }
 /** Mesure d'une heure : temps de dessin d'une image (ms, valeur du milieu) et images par seconde vues à l'écran. */
 export interface Mesure { heure: Heure; ms: number; ips: number }

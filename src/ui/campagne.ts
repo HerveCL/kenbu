@@ -4,6 +4,7 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import * as C from '../engine/campaign';
+import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import * as H from '../engine/histoire';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
 import * as S from '../engine/board';
@@ -31,6 +32,7 @@ import imgEchelle from '../assets/campagne/echelle.webp';
 import imgCartouche from '../assets/campagne/cartouche.webp';
 import imgVictoire from '../assets/campagne/sceau-victoire.webp';
 import imgDefaite from '../assets/campagne/sceau-defaite.webp';
+import imgEtendard from '../assets/campagne/etendard.webp';
 import imgKit from '../assets/campagne/kit.webp';
 
 // ---------- textes (rassemblés pour les traductions à venir) ----------
@@ -73,7 +75,7 @@ export function readCampaign(): Campaign | null {
 // ---------- état ----------
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
-  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure): void;
+  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison): void;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
 }
@@ -90,7 +92,7 @@ export function initCampaign(h: CampHost) {
   host = h;
   const el = root();
   el.addEventListener('click', onClick);
-  addEventListener('resize', () => { if (!el.hidden) show(); });
+  addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
 }
 export const active = () => !!c && !root().hidden;
 export const current = () => c;
@@ -124,10 +126,10 @@ function launch(g: Game) {
   const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit }));
   g.units = g.units.filter(u => u.owner !== 0);
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
-  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id));
+  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key);
 }
 function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen + (narrow() ? ' tel' : ''); draw(); }
-export function hideCampaign() { root().hidden = true; }
+export function hideCampaign() { if (marche) couper(); root().hidden = true; }
 const narrow = () => innerWidth < 900 || innerHeight > innerWidth;
 
 function draw() {
@@ -151,9 +153,18 @@ function mapStates() {
   C.visible(cc).forEach(n => { if (!out.has(n.id)) out.set(n.id, n.kind === 'chateau' ? 'but' : 'vu'); });
   return out;
 }
+/** Longueur d'une route : 0,55 km par pixel de la carte d'origine (Ōmi–Suruga ≈ 240 km). */
+const KM_PX = 0.55;
+const kmRoute = (a: string, b: string) => route(a, b).reduce((s, p, i, r) => (i ? s + Math.hypot(p[0] - r[i - 1][0], p[1] - r[i - 1][1]) * KM_PX : 0), 0);
+/** Jour où le clan est arrivé à la k-ième province de sa marche. */
+const jourDe = (k: number) => (k <= 0 ? 1 : jourEtape(k, C.stepsOf(c!), kmRoute(nodeOf(c!.path[k - 1]).province, nodeOf(c!.path[k]).province)));
+/** Province où se tient le clan : la dernière atteinte, ou celle du départ. */
+const ici = () => nodeOf(c!.path.length ? c!.path[c!.path.length - 1] : c!.nodes.find(n => n.step === 0)!.id);
+/** Avant la première bataille : le clan est déjà en Mikawa, un clic sur la province lance le combat (Hervé, 22/12/2026). */
+const depart = () => !c!.path.length;
 const nodeOf = (id: number) => c!.nodes.find(n => n.id === id)!;
 /** Ce qui attend dans une province reste caché jusqu'à l'arrivée (Hervé, 21/12/2026 : garder le suspense), sauf le château, les provinces traversées et la rumeur du sanctuaire. */
-const known = (n: MapNode) => n.kind === 'chateau' || c!.path.includes(n.id) || !!c!.scout;
+const known = (n: MapNode) => (n.step === 0 && !narrow()) || n.kind === 'chateau' || c!.path.includes(n.id) || !!c!.scout;
 function links(states: Map<number, St>) {
   const cc = c!, out: { a: MapNode; b: MapNode; kind: 'marche' | 'choix' | 'vu' }[] = [];
   for (let i = 1; i < cc.path.length; i++) out.push({ a: nodeOf(cc.path[i - 1]), b: nodeOf(cc.path[i]), kind: 'marche' });
@@ -274,34 +285,79 @@ function drawMap() {
     else if (st === 'choix') { if (known(n)) imgs += pic(VIG[n.kind], x - vw / 2, y - vw * 0.6, vw); else svg += unknownMark(x, y - vw * 0.22, vw); svg += label(n, 40 * sc); hits.push(`<button class="hit" data-node="${id}" aria-label="${esc(n.province)}${known(n) ? ', ' + KIND[n.kind] : ''}" style="left:${x - vw * 0.6}px;top:${y - vw * 0.7}px;width:${vw * 1.2}px;height:${vw * 1.05}px"></button>`); }
     else { imgs += pic(VIG[n.kind], x - vw * 0.55, y - vw * 0.75, vw * 1.1); svg += label(n, 40 * sc); }
   });
-  const steps = C.stepsOf(cc), dots = Array.from({ length: steps }, (_, i) => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('');
+  // étendard planté là où se tient le clan (Hervé, 22/12/2026) ; pendant la marche, `marcher` le fait avancer
+  const cl = ici(), pied: [number, number] = [X(POS[cl.province][0]), Y(POS[cl.province][1])], eh = 128 * sc;
+  const flag = tel ? '' : etendard(pied[0] + (depart() ? vw * 0.3 : 30 * sc), pied[1] + 4 * sc, eh);
+  vue = { X, Y, sc, W, eh };
+  const steps = C.stepsOf(cc), jour = jourDe(cc.path.length - 1), sais = saisonDu(jour);
+  // le rouleau : date, et les étapes rangées par saison
+  const saisons = SAISONS.map(s => `<div class="${s === sais ? 'n' : s.jour < sais.jour ? 'd' : ''}"><b title="${s.nom}">${s.kanji}</b><span class="dots">${Array.from({ length: steps }, (_, i) => i).filter(i => saisonDu(jourEtape(i, steps)) === s).map(i => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('')}</span></div>`).join('');
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
   // écran PC peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
   const ui = tel ? 1 : Math.min(1, Math.max(0.7, innerHeight / 1000));
   el.style.setProperty('--ui', String(ui));
-  const kmW = 80 / 0.55 * v.k / ui; // 0,55 km par pixel de la carte d'origine (Ōmi–Suruga ≈ 240 km)
+  const kmW = 80 / KM_PX * v.k / ui;
   const legend = `<div class="leg" id="cleg"><h5>Légende</h5><div class="lgrid"><div>
     <div class="li"><span class="ic">${ex(imgVictoire)}</span>Victoire</div><div class="li"><span class="ic">${ex(imgDefaite)}</span>Défaite</div>
     <div class="li"><span class="ic">${line('l-marche')}</span>Marche du clan</div><div class="li"><span class="ic">${line('l-choix')}</span>Prochaines routes</div><div class="li"><span class="ic">${line('l-vu')}</span>Route aperçue</div></div>
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
-  const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">étape ${Math.min(cc.step + 1, steps)} sur ${steps}</div><div class="dots">${dots}</div></div></div>`;
+  const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2"><b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
   const chron = tel ? '' : `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
   const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? '' : `<button class="cbtn" data-act="enquete" title="Relire l'histoire et les indices">Enquête</button>`}${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, steps)} sur ${steps}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
     <svg class="cov" width="${W}" height="${H}"><defs><filter id="cbrush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="${4 * sc + 1}"/></filter>
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
     <filter id="chalo"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2"/><feGaussianBlur stdDeviation="2.4"/><feColorMatrix values="0 0 0 0 .94 0 0 0 0 .91 0 0 0 0 .84 0 0 0 .9 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${svg}</svg>
-    ${imgs}${hits.join('')}${cart}${tel ? '' : memoBox}
+    ${imgs}${flag}${hits.join('')}${cart}${tel ? '' : memoBox}
     ${tel ? `<button class="rose tel" data-act="legend" aria-label="Légende et morts au combat"><img src="${imgRose}" alt=""></button>${legendOpen ? `<div class="legsheet">${legend}${memoBox}</div>` : ''}` : `<img class="rose ciel" src="${imgCiel}" alt="">${legend}`}
     ${chron}</div>${top}${mapBand(sel, tel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
   msg = '';
   // la légende et la rose restent au-dessus du bandeau, même quand sa fiche prend plus de lignes
   if (!tel) { const b = el.querySelector<HTMLElement>('.cband'); if (b) el.style.setProperty('--band', `${b.offsetHeight + 14}px`); }
   paint(el.querySelector('canvas')!, v, states, ls);
+}
+/** Étendard du clan : le pied de la hampe est posé en (x, y). */
+const HAMPE = 0.137, RATIO = 148 / 400;
+const etendard = (x: number, y: number, h: number) => `<img class="drapeau" src="${imgEtendard}" alt="Ton clan est ici" style="left:${(x - h * RATIO * HAMPE).toFixed(1)}px;top:${(y - h).toFixed(1)}px;height:${h.toFixed(1)}px">`;
+let vue: { X(x: number): number; Y(y: number): number; sc: number; W: number; eh: number } | null = null;
+/** Marche en cours : la fin saute à l'arrivée. */
+let marche: (() => void) | null = null;
+/** Arrête la marche sans ouvrir l'arrivée (retour à l'accueil). */
+let couper = () => { marche = null; };
+/** L'étendard suit la route, les jours défilent à côté de lui, les saisons passent (choix C d'Hervé, 22/12/2026). Un clic ou une touche passe à l'arrivée. */
+function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void) {
+  const el = root(), st = el.querySelector<HTMLElement>('.cstage'), fl = el.querySelector<HTMLElement>('.drapeau'), v = vue;
+  if (!st || !fl || !v || narrow() || (window as { kenbuFast?: boolean }).kenbuFast || matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
+  const pts = route(a.province, b.province).map(([x, y]) => [v.X(x), v.Y(y)]), cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1], ms = Math.min(4600, Math.max(3000, L * 9)), w = v.eh * RATIO;
+  el.classList.add('marche');
+  const trace = document.createElementNS('http://www.w3.org/2000/svg', 'path'); trace.setAttribute('class', 'r-marche'); trace.setAttribute('stroke-width', String(6.5 * v.sc)); trace.setAttribute('stroke-dasharray', `0.1 ${13 * v.sc}`);
+  el.querySelector('.cov')!.append(trace);
+  const cpt = document.createElement('div'); cpt.className = 'jours'; cpt.setAttribute('aria-hidden', 'true'); cpt.innerHTML = '<b></b><span><i></i><em></em></span>'; st.append(cpt);
+  const num = cpt.querySelector('b')!, kj = cpt.querySelector('i')!, nom = cpt.querySelector('em')!;
+  let raf = 0, t0 = 0, jour = -1, sai = '';
+  couper = () => { marche = null; cancelAnimationFrame(raf); removeEventListener('keydown', touche); el.classList.remove('marche'); };
+  const fini = () => { if (marche !== fini) return; couper(); fin(); };
+  const touche = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); fini(); } };
+  marche = fini; addEventListener('keydown', touche);
+  const pas = (t: number) => {
+    if (marche !== fini) return;
+    t0 ||= t; const k = Math.min(1, (t - t0) / ms), u = k < 0.12 ? k * k / 0.24 / 0.88 : k > 0.88 ? 1 - (1 - k) ** 2 / 0.24 / 0.88 : (k - 0.06) / 0.88, d = u * L; // part et s'arrête en douceur
+    let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
+    const f = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]), x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f;
+    trace.setAttribute('d', 'M' + [...pts.slice(0, i), [x, y]].map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L'));
+    fl.style.left = `${x - w * HAMPE}px`; fl.style.top = `${y - v.eh}px`;
+    const n = Math.round(j0 + (j1 - j0) * u); if (n !== jour) { jour = n; num.textContent = 'Jour ' + n; }
+    const s = saisonDu(n); if (s.key !== sai) { if (sai) { cpt.classList.remove('passe'); void cpt.offsetWidth; cpt.classList.add('passe'); } sai = s.key; kj.textContent = s.kanji; nom.textContent = s.nom; }
+    const gauche = x + w + 170 > v.W; cpt.style.left = `${gauche ? x - w * HAMPE - 12 : x + w + 6}px`; cpt.style.top = `${Math.max(8, y - v.eh)}px`; cpt.classList.toggle('g', gauche);
+    if (k < 1) raf = requestAnimationFrame(pas); else setTimeout(fini, 450);
+  };
+  raf = requestAnimationFrame(pas);
 }
 /** Province inconnue : un cercle d'encre et un point d'interrogation, à la place de la vignette du lieu. */
 function unknownMark(x: number, y: number, w: number, op = 1) {
@@ -335,9 +391,9 @@ function mapBand(sel: MapNode | null, tel: boolean) {
   const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', terrain(sel)) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel)) + ban
     : fact('Terrain', terrain(sel)) + (tel ? fact('Lieu', '<i>inconnu : tu le découvriras en arrivant</i>') : ban);
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
-    ${tel ? '' : `${C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
+    ${tel ? '' : `${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
   const res = `<div class="res">Koku <b>${cc.koku}</b><br>Kits de soin <b>${cc.kits}</b></div>`;
-  const go = sel ? `<button class="go" data-act="go">${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}</button>` : '';
+  const go = sel ? `<button class="go" data-act="go">${depart() && !tel ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
   return tel ? `<div class="cband">${prov}<div class="clan">${pts}</div><div class="row">${res}<button class="camp" data-act="camp">Camp</button>${go}</div></div>`
     : `<div class="cband"><div class="clan">${pts}</div><div class="sep"></div>${prov}<div class="sep"></div>${res}<button class="camp" data-act="camp">Camp</button>${go}</div>`;
 }
@@ -504,9 +560,11 @@ function act(fn: () => void, son?: Bruit) { try { fn(); if (son) jouer(son); } c
 /** Son de l'arrivée dans une province, après le bruit de la marche. */
 const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', chateau: 'C10' };
 function onClick(e: Event) {
+  if (marche) { marche(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
-  if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
+  if (d.node && depart() && !narrow()) { d.act = 'go'; selId = +d.node; }
+  else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
     case 'home': save(); root().hidden = true; host.home(); return;
     case 'legend': jouer('B5'); legendOpen = !legendOpen; show(); return;
@@ -518,8 +576,12 @@ function onClick(e: Event) {
       let g: Game | null = null;
       try { g = C.enter(cc, selId); } catch (err) { msg = (err as Error).message; show(); return; }
       // fenêtre d'arrivée : on découvre ici ce qui attend dans la province (Hervé, 21/12/2026)
-      arrival = g; sanctMsg = ''; screen = 'arrivee'; save(); show();
-      jouer('C4'); jouer(SON_ARRIVEE[nodeOf(cc.path[cc.path.length - 1]).kind], { dans: 1300 }); return;
+      arrival = g; sanctMsg = ''; save();
+      const n = cc.path.length, b2 = nodeOf(cc.path[n - 1]);
+      const arrive = (dans: number) => { screen = 'arrivee'; show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
+      if (n < 2) { arrive(300); return; } // déjà sur place : pas de marche
+      jouer('C4'); let tot = true; // la marche se joue sur la carte encore affichée, puis la fenêtre d'arrivée s'ouvre
+      marcher(nodeOf(cc.path[n - 2]), b2, jourDe(n - 2), jourDe(n - 1), () => arrive(tot ? 1300 : 200)); tot = false; return;
     }
     case 'arrive': {
       const g = arrival; arrival = null;
