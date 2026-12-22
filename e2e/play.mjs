@@ -199,6 +199,14 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
+  const grande = vp.width >= 1100; // PC : « Nouvelle partie » en une grande page de papier (Hervé, 22/12/2026), le téléphone garde son panneau
+  if (grande) {
+    const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
+      return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
+        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), bans: ad.map(b => b.querySelectorAll('.cout svg').length).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1), pts: d.querySelector('.dban').textContent.trim() }; });
+    if (!p || p.titre !== 'Nouvelle partie' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1' || p.couts !== '3 bannières,2 bannières,1 bannière' || p.bans !== '3,2,1' || !/^0 \/ 6/.test(p.pts)) note(vp.name, 'grande page « Nouvelle partie » mal construite : ' + JSON.stringify(p));
+    if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
+  } else {
   // écran du clan : boutons dans la même fenêtre que « Compose ton clan », réglages repliés sous « Options » (choix d'Hervé)
   const setupUi = await page.evaluate(() => { const c = document.getElementById('toPlace')?.closest('.card'); return { same: !!c && c.textContent.includes('Ton clan') && !!c.querySelector('#randClan'), folded: !document.getElementById('opts')?.open && !document.getElementById('vmode')?.checkVisibility() }; });
   const addRow = await page.evaluate(() => { const b = [...document.querySelectorAll('[data-add]')]; return { one: new Set(b.map(x => x.offsetTop)).size === 1, clip: b.some(x => x.scrollWidth > x.clientWidth + 1) }; });
@@ -235,6 +243,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     await ready3d();
     if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief');
   }
+  }
   if (await page.$('#bsize') || await page.$('#kmode')) note(vp.name, 'réglages plateau 4 / kanabō A encore proposés');
 
   // légende : repliée derrière « Terrains » sur téléphone (demande d'Hervé), ouverte sur PC
@@ -258,10 +267,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (vp.width < 1100) await legende();
   // fonds peints et icône : laque sous l'écran, washi sur les cartes, fichiers bien servis
   const deco = await page.evaluate(async () => {
-    const bg = getComputedStyle(document.body, '::before').backgroundImage, card = getComputedStyle(document.querySelector('.card')).backgroundImage;
+    const bg = getComputedStyle(document.body, '::before').backgroundImage, card = getComputedStyle(document.querySelector('.dpage, .card')).backgroundImage;
     const url = s => (s.match(/url\("?([^")]+)/) || [])[1];
     const ok = async u => !!u && (await fetch(u)).ok;
-    return { laque: /fond-laque/.test(bg) && await ok(url(bg)), washi: /fond-washi/.test(card) && await ok(url(card)), icone: await ok('icon-192.png') };
+    return { laque: /fond-laque/.test(bg) && await ok(url(bg)), washi: /fond-washi|papier/.test(card) && await ok(url(card)), icone: await ok('icon-192.png') };
   });
   if (!deco.laque || !deco.washi || !deco.icone) note(vp.name, 'fonds peints ou icône absents : ' + JSON.stringify(deco));
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
@@ -274,22 +283,25 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // 2) clan : roi + cavalier + soldat
   if (await page.$('#shape') || await page.$('#renfort')) note(vp.name, 'réglages plateau / renforts encore proposés (règles tranchées)');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
-  if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
+  if (grande ? await page.$('[data-add]') : await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
   await page.click('button[data-del="2"]');
-  if (await page.evaluate(() => document.querySelectorAll('.urow').length) !== 2) note(vp.name, 'retrait de pion raté');
+  if (await page.evaluate(() => document.querySelectorAll('.urow, .dpion').length) !== 2) note(vp.name, 'retrait de pion raté');
   await page.click('button[data-add="soldat"]');
   await page.click('button[data-wc="0:nodachi"]');
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
   // choix d'arme : picto dans chaque bouton, illustration de l'arme choisie sous le pion, sans débordement
   const art = await page.evaluate(() => ({
-    pictos: document.querySelectorAll('.urow .chip svg.wpic').length,
-    imgs: [...document.querySelectorAll('.urow .uart img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })),
-    over: Math.max(...[...document.querySelectorAll('.urow')].map(r => r.scrollWidth - r.clientWidth)),
+    pictos: document.querySelectorAll('.urow .chip svg.wpic, .darmes svg.wpic').length,
+    imgs: [...document.querySelectorAll('.urow .uart img, .darme img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })),
+    over: Math.max(...[...document.querySelectorAll('.urow, .dpion')].map(r => r.scrollWidth - r.clientWidth)),
   }));
   if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
   if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
   if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
   // Compose ton clan, maquette A (Hervé 15/12/2026) : corbeille ronde sans fond, différente des cases d'armes ; sur PC panneau 470 px, une ligne par pion
+  if (grande) { const c = await page.evaluate(() => { const d = document.querySelector('.dret'), a = document.querySelector('.darmes button:not(.on)'), q = getComputedStyle(d); return { rond: parseFloat(q.borderTopLeftRadius) >= 20 || q.borderTopLeftRadius === '50%', nu: q.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)/.test(q.backgroundColor), autre: q.borderRadius !== getComputedStyle(a).borderRadius, trash: !!d.querySelector('svg.trash'), rk: document.querySelectorAll('.dpion .drang svg.rank').length }; });
+    if (!c.rond || !c.nu || !c.autre || !c.trash || c.rk !== 3) note(vp.name, 'grande page : corbeille ou rangs des pions ' + JSON.stringify(c)); }
+  else {
   const clanA = await page.evaluate(() => { const d = document.querySelector('.urow .del'), c = document.querySelector('.urow .chip:not(.on)'), cs = getComputedStyle(d), ks = getComputedStyle(c);
     const rows = [...document.querySelectorAll('.urow')].map(r => { const n = r.querySelector('.uname').getBoundingClientRect(), w = r.querySelector('.uwpn').getBoundingClientRect(); return Math.abs(n.top + n.height / 2 - (w.top + w.height / 2)) < 12 && w.left > n.left; });
     return { round: parseFloat(cs.borderTopLeftRadius) >= d.offsetWidth / 2 - 1, clear: cs.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor), same: cs.backgroundImage === ks.backgroundImage && cs.borderRadius === ks.borderRadius,
@@ -297,15 +309,15 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       w: document.getElementById('panel').getBoundingClientRect().width, oneLine: rows.every(Boolean) }; });
   if (!clanA.round || !clanA.clear || clanA.same || !clanA.trash) note(vp.name, 'bouton « Retirer ce pion » qui ressemble aux cases d\'armes : ' + JSON.stringify(clanA));
   if (clanA.pen !== 3 || clanA.rk !== 3 || clanA.wpnInType) note(vp.name, 'ligne de pion (✎, chevrons du type, nom de l\'arme retiré) : ' + JSON.stringify(clanA));
-  if (vp.name === 'desktop' && (Math.abs(clanA.w - 470) > 2 || !clanA.oneLine)) note(vp.name, 'Compose ton clan sur PC : panneau de 470 px, une ligne par pion attendus : ' + JSON.stringify(clanA));
+  }
   // noms et portraits (demande d'Hervé) : un nom par pion, tous différents, renommable ; un cadre de portrait par pion
-  const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.urow input.nmin')].map(i => i.value), frames: document.querySelectorAll('.urow .portrait').length }));
+  const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.urow input.nmin, .dpion input.nmin')].map(i => i.value), frames: document.querySelectorAll('.urow .portrait, .dpion .portrait').length }));
   if (nm.names.length !== 3 || nm.names.some(n => !/^[A-Z][a-z]{2,5}$/.test(n)) || new Set(nm.names).size !== 3) note(vp.name, 'noms du clan absents ou en double : ' + JSON.stringify(nm.names));
   if (nm.frames !== 3) note(vp.name, 'cadres de portrait : ' + nm.frames + ' au lieu de 3');
   await page.fill('input[data-nm="0"]', 'Al'); await page.press('input[data-nm="0"]', 'Tab');
-  if (!(await page.isVisible('p.warn')) || (await page.inputValue('input[data-nm="0"]')) !== nm.names[0]) note(vp.name, 'nom trop court accepté ou sans message');
+  if (!(await page.isVisible('p.warn, .manque')) || (await page.inputValue('input[data-nm="0"]')) !== nm.names[0]) note(vp.name, 'nom trop court accepté ou sans message');
   await page.fill('input[data-nm="0"]', 'hervé'); await page.press('input[data-nm="0"]', 'Tab');
-  if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn')) note(vp.name, 'renommage « Hervé » raté');
+  if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn, .manque')) note(vp.name, 'renommage « Hervé » raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
   if (/Touche un nom/.test(await page.textContent('#panel'))) note(vp.name, 'phrase « Touche un nom… » encore là (supprimée par Hervé le 15/12/2026)');
   await page.click('#toPlace');
