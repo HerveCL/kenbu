@@ -67,7 +67,7 @@ export class Ambiance {
   private brumes() { let n = 0; this.s.scene.traverse(o => { if (o.visible && (o.name === 'brume' || o.parent?.name === 'fog')) n++; }); return n; }
 
   private vider() {
-    this.groupe.children.forEach(o => { const p = o as THREE.Points; if (p.isPoints) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } if ((o as THREE.Sprite).isSprite) (o as THREE.Sprite).material.dispose(); });
+    this.groupe.children.forEach(o => { const p = o as THREE.Points; if (p.isPoints) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } });
     this.groupe.clear();
     if (this.voile) { this.s.camera.remove(this.voile); this.voile.geometry.dispose(); this.voile.material.map?.dispose(); this.voile.material.dispose(); this.voile = null; }
   }
@@ -88,13 +88,16 @@ export class Ambiance {
 
   /** Lanternes de pierre : flamme chaude, halo, lumière au sol. */
   private allumer(lieu: AmbianceLieu, k: number) {
+    if (!lieu.lanternes.length) return;
     this.halo ??= toile(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,226,160,1)'); g.addColorStop(0.18, 'rgba(255,170,80,.55)'); g.addColorStop(0.5, 'rgba(255,130,50,.14)'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
     for (const l of lieu.lanternes) {
       const y = l.y + l.h * 0.62;
       const p = new THREE.PointLight(0xff9a45, 1.9 * k, 4.6, 1.3); p.position.set(l.x, y + 0.25, l.z + 0.6); this.groupe.add(p);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.halo, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true, fog: false, toneMapped: false, opacity: 0.8 * k }));
-      s.name = 'halo'; s.scale.setScalar(l.h * 1.7); s.position.set(l.x, y, l.z + 0.3); s.renderOrder = 4; s.raycast = () => {}; this.groupe.add(s);
     }
+    // halos : un seul dessin pour toutes les lanternes ; PointsMaterial ne connaît pas l'ouverture de la caméra, d'où la tangente
+    const g = new THREE.BufferGeometry().setFromPoints(lieu.lanternes.map(l => new THREE.Vector3(l.x, l.y + l.h * 0.62, l.z + 0.3)));
+    const s = new THREE.Points(g, new THREE.PointsMaterial({ map: this.halo, size: lieu.lanternes[0].h * 1.7 / Math.tan(this.s.camera.fov * Math.PI / 360), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false, opacity: 0.8 * k }));
+    s.name = 'halo'; s.renderOrder = 4; s.frustumCulled = false; s.raycast = () => {}; this.groupe.add(s);
   }
 
   /** Lucioles : un seul dessin, mouvement et clignotement calculés par la carte graphique. */

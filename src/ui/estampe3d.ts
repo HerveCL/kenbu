@@ -221,13 +221,16 @@ export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: num
   });
   return out;
 }
-/** Voile de brume posé sur une case de marais. */
-export function wisp(x: number, y: number, z: number, seed: number) {
-  const S = 128, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c) return null;
+/** Voiles de brume posés sur les cases de marais : un seul dessin pour tous, retournés d'une case à l'autre pour varier. */
+export function wisps(at: [number, number, number][], seed: number) {
+  const S = 128, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !at.length) return null;
   const id = c.createImageData(S, S);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const e = Math.hypot((i / S - 0.5) * 2, (j / S - 0.5) * 2.6), a = (1 - smooth(0.3, 1, e)) * smooth(0.25, 0.8, vn(i / 18, j / 14, seed)) * 0.3; const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255; }
   c.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6).rotateX(-Math.PI / 2).translate(x, y, z), new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false }));
+  const g = mergeGeometries(at.map(([x, y, z], i) => { const p = new THREE.PlaneGeometry(2.2, 1.6), uv = p.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, i & 1 ? 1 - uv.getX(k) : uv.getX(k), i & 2 ? 1 - uv.getY(k) : uv.getY(k));
+    return p.rotateX(-Math.PI / 2).translate(x, y, z); }), false)!;
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false }));
   m.renderOrder = 4; m.raycast = () => {}; m.name = 'brume'; return m;
 }
 
