@@ -81,6 +81,37 @@ await horsPion(); await page.waitForTimeout(100); await alt('vue zoomée');
 await page.keyboard.press(' '); await page.evaluate(() => window.kenbuDebug.render()); await page.waitForTimeout(150); c = await cam();
 if (c.zoomed || c.ov || Math.hypot(c.corner.x - coin.x, c.corner.y - coin.y) > 2) note('caméra', 'Espace ne remet pas la vue d\'ensemble ' + JSON.stringify(c));
 
+// 5 bis. clic sur un portrait ou une figurine (Hervé, 22/12/2026) : la caméra glisse vers ce pion et y reste ; angle et zoom du joueur gardés
+await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await camPosee();
+const milieu = id => page.evaluate(id => { const a = window.kenbuArena3d, f = window.kenbuDebug.arena.A.fighters.find(x => x.id === id), p = a.cellScreen(f.x, f.y), bot = document.getElementById('actionbar').getBoundingClientRect().top;
+  return { dx: Math.abs(p.x - innerWidth / 2), dy: Math.abs(p.y - bot / 2), focus: window.kenbuDebug.arenaFocus, zoom: a.zoom, sur: a.isOn(id), tourne: a.turned(), ov: !document.getElementById('overview').hidden }; }, id);
+const centre = async (id, quand) => { await camPosee(); const m = await milieu(id); if (m.focus !== id || !m.sur || !m.ov || m.dx > 60 || m.dy > 65 * m.zoom) note('pion cliqué', quand + ' : pas au centre ' + JSON.stringify(m)); return m; };
+const portrait = id => page.click(`#afrise [data-fig="${id}"]`);
+const pions = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, v = A.fighters.filter(f => f.hp > 0); return { foes: v.filter(f => f.owner === 1).map(f => f.id), moi: v.filter(f => f.owner === 0 && f.id !== A.active).map(f => f.id), actif: A.active }; });
+if (!(await page.evaluate(id => { document.querySelector(`#afrise [data-fig="${id}"]`).click(); return window.kenbuArena3d.camState().gliding; }, pions.foes[0]))) note('pion cliqué', 'la caméra saute au lieu de glisser');
+await centre(pions.foes[0], 'portrait ennemi'); await page.screenshot({ path: 'shots/desktop-pion-clique.png' });
+for (const id of [...pions.foes.slice(1), ...pions.moi, pions.actif]) { await portrait(id); await centre(id, 'portrait ' + id); }
+await portrait(pions.actif); c = await camPosee(); if ((await milieu(pions.actif)).focus !== null || !c.vis || c.cases.length) note('pion cliqué', 'second clic : la vue ne revient pas au pion qui joue ' + JSON.stringify(c));
+// toute l'arène, puis clic sur la figurine elle-même
+await page.keyboard.press(' '); await page.waitForTimeout(200);
+// (une figurine sans case dorée ni attaque sous la souris : là, le clic sert à jouer)
+const tete = await page.evaluate(() => { const a = window.kenbuArena3d, d = window.kenbuDebug, A = d.arena.A, act = A.fighters.find(x => x.id === A.active), cibles = d.Arena.targets(A, act).map(t => t.id), or = a.last.reach.map(k => k.x + ',' + k.y);
+  for (const f of A.fighters.filter(x => x.hp > 0 && !cibles.includes(x.id))) { const h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y), x = (h.x + p.x) / 2, y = (h.y + p.y) / 2, q = a.pick(x, y); if (!(q.cell && or.includes(q.cell.x + ',' + q.cell.y)) && a.outlineAt(x, y) === f.id && (q.id === null || q.id === f.id)) return { id: f.id, x, y }; } return null; });
+if (!tete) note('pion cliqué', 'aucune figurine à cliquer'); else { await page.mouse.click(tete.x, tete.y); await centre(tete.id, 'figurine'); }
+// Espace pendant que la fiche est ouverte, puis nouveau clic : la caméra repart vers le pion
+await page.keyboard.press(' '); await page.waitForTimeout(200); if ((await cam()).zoomed) note('pion cliqué', 'Espace ne montre pas toute l\'arène'); await portrait(pions.foes[0]); await centre(pions.foes[0], 'après Espace');
+// vue réglée à la main : zoom et angle gardés, et pas de saut quand on reprend la vue pour la glisser
+await page.mouse.move(640, 300); await page.mouse.wheel(0, -400); await page.keyboard.press('e'); await page.waitForTimeout(400); const avant = await milieu(pions.actif);
+await portrait(pions.actif); const apres = await centre(pions.actif, 'vue réglée à la main'); if (Math.abs(apres.zoom - avant.zoom) > 0.001 || !avant.tourne || !apres.tourne) note('pion cliqué', 'zoom ou angle changé ' + JSON.stringify({ avant, apres }));
+const saut = await page.evaluate(id => { const a = window.kenbuArena3d, f = window.kenbuDebug.arena.A.fighters.find(x => x.id === id), p = a.cellScreen(f.x, f.y); a.takeOver(); a.clampPan(); a.applyView(); const q = a.cellScreen(f.x, f.y); return Math.hypot(p.x - q.x, p.y - q.y); }, pions.actif);
+if (saut > 1) note('pion cliqué', 'la vue saute de ' + Math.round(saut) + ' px quand on la reprend à la main');
+await page.keyboard.press(' '); await page.waitForTimeout(200);
+// pion suivant : la caméra repart avec lui
+await arene(); await camPosee(); await portrait(pions.foes[0]); await camPosee(); await click('#aPass');
+await page.waitForFunction(id => { const d = window.kenbuDebug, A = d.arena.A; return A.active !== id || A.winner; }, pions.actif);
+if ((await milieu(pions.foes[0])).focus !== null) note('pion cliqué', 'reste choisi au pion suivant'); if (await page.evaluate(id => window.kenbuArena3d.isOn(id), pions.foes[0])) note('pion cliqué', 'la caméra reste bloquée au pion suivant');
+await page.evaluate(() => { window.kenbuFast = true; });
+
 // 6. bandeau du bas (maquette A choisie par Hervé le 21/12/2026) : tout tient côte à côte, même avec le kit de soin ; clic sur un portrait = sa fiche ; « ? » = phrase d'aide
 for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 1080]]) {
   await page.setViewportSize({ width, height }); await arene(); await page.waitForSelector('#aPass:not([disabled])'); // à toi de jouer, sinon pas de kit de soin

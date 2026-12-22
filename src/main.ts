@@ -142,7 +142,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -286,7 +286,7 @@ window.addEventListener('blur', () => a3d?.showAllMarks(false));
 
 let arenaFocus: number | null = null, focusFor: number | null = null; // pion dont la fiche est mise en avant (touché sur l'arène ou dans les fiches)
 /** Toucher l'arène (2D ou relief) : un pion (attaquer une cible, sinon voir sa fiche) ou une case (s'y déplacer). */
-function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
+function arenaPick(id: number | null, cell: { x: number; y: number } | null, near: number | null = null) {
   if (!arena || busy) return;
   const A = arena.A;
   const f = arena.done || A.winner ? null : Arena.fighter(A, A.active);
@@ -295,10 +295,17 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null) {
   const targets = mine ? Arena.targets(A, f!) : [];
   const attack = (tid: number) => { Arena.doAttack(A, tid); arena!.prev = null; arenaFocus = null; render(); arenaTick(); };
   if (id !== null && targets.some(x => x.id === id)) { attack(id); return; }
-  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); render(); return; }
+  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); arenaFocus = null; render(); return; }
   const onCell = cell ? targets.find(t => { const o = Arena.fighter(A, t.id); return !!o && o.x === cell.x && o.y === cell.y; }) : undefined;
   if (onCell) { attack(onCell.id); return; }
-  if (id !== null) { arenaFocus = arenaFocus === id ? null : id; render(); }
+  // rien d'exact sous la souris, mais elle est dans la silhouette d'un pion (entre un bras et le corps, par exemple) : c'est lui, comme pour l'étiquette au survol
+  if (id === null && near !== null && targets.some(x => x.id === near)) { attack(near); return; }
+  const who = id ?? near; if (who !== null) examine(who);
+}
+/** Pion touché dans l'arène ou dans la frise : sa fiche, et la caméra glisse vers lui ; le toucher encore revient au pion qui joue (ou ramène la vue sur lui si elle a été déplacée depuis). */
+function examine(id: number) {
+  const cam = a3d && want3d() && Arena.fighter(arena!.A, id)!.hp > 0 ? a3d : null, close = arenaFocus === id && (!cam || !cam.follows || cam.isOn(id));
+  arenaFocus = close ? null : id; render(); if (!close) { cam?.focusOn(id); render(); }
 }
 
 // ---------- panneau ----------
@@ -582,7 +589,7 @@ document.addEventListener('keydown', e => {
 });
 $('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 // PC : la frise de l'arène est dans le bandeau du bas ; toucher un portrait montre sa fiche juste à côté
-$('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig]'); if (b && arena) { arenaFocus = arenaFocus === +b.dataset.fig! ? null : +b.dataset.fig!; render(); } });
+$('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig]'); if (b && arena) examine(+b.dataset.fig!); });
 // menu ⋯ : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
 {
   const menu = $('menuList'), btn = $('menu');
@@ -651,7 +658,7 @@ $('panel').addEventListener('click', e => {
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
   else if (arena && /^a(Pass|Undo|Auto|Next|Heal)$/.test(b.id)) arenaButton(b.id);
-  else if (arena && b.dataset.fig) { arenaFocus = arenaFocus === +b.dataset.fig ? null : +b.dataset.fig; render(); }
+  else if (arena && b.dataset.fig) examine(+b.dataset.fig);
 });
 // réglages : dans la composition du clan et dans la fenêtre « Réglages » du menu ⋯
 document.addEventListener('change', e => {
