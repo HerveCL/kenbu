@@ -143,7 +143,7 @@ export function natureBoard(v: NatureBoardIn) {
   if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.9 })); w.receiveShadow = true; out.add(w); }
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
-  const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [];
+  const r = (i: number, k: number) => h2(i, k, 77), hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [], voiles: [number, number, number][] = [];
   /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   /** Troncs, fougères, iris (Meshy, Hervé 20/12/2026) dans une case : petits (à l'échelle de la case), jamais au centre ni devant lui
@@ -197,17 +197,18 @@ export function natureBoard(v: NatureBoardIn) {
         const a = (i + r(ci, i + 70) * 0.7) * 2.09, rr = 0.46 + r(ci, i + 80) * 0.16;
         nen.push({ x: c.x + Math.cos(a) * rr * SX, y: WATER_Y + 0.006, z: c.z + Math.sin(a) * rr, d: 0.44 + r(ci, i + 90) * 0.16, rot: r(ci, i + 95) * 6.28, i: Math.floor(r(ci, i + 99) * 6) }); }
       else for (let i = 0; i < 4; i++) { const a = r(ci, i + 70) * 6.28, rr = 0.3 + r(ci, i + 80) * 0.35; hero.push(E.lilyPad(c.x + Math.cos(a) * rr * SX, WATER_Y + 0.004, c.z + Math.sin(a) * rr, 0.07 + r(ci, i + 90) * 0.05, ci * 9 + i)); }
-      const w = E.wisp(c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z, ci); if (w) out.add(w);
+      voiles.push([c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z]);
     }
     if (fb.length) { const fm = new THREE.Mesh(mergeGeometries(fb, false)!, E.inkMat(true)); fm.castShadow = fm.receiveShadow = true; fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
+  const brume = E.wisps(voiles, 3); if (brume) out.add(brume);
   if (nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
   if (hero.length || inked.length) { const hm = new THREE.Mesh(mergeGeometries([...hero, ...inked], false)!, E.inkMat()); hm.castShadow = hm.receiveShadow = true; out.add(hm); }
   if (inked.length) out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.016)); // contour à l'encre des rochers et des pins
   { // herbe en touffes (pas au centre des cases), brume au loin
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
-      if ((v.fondu && f.dmin > FADE[0] + 0.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
+      if (f.dmin > (v.fondu ? FADE[0] + 0.4 : 3.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
       return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11));
     if (v.herbes !== false) out.add(E.tallGrass(14000, rr => { // herbes hautes au vent : partout sur les plaines, et la prairie autour
       const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
@@ -224,7 +225,11 @@ export function natureBoard(v: NatureBoardIn) {
       }
       if (f.dmin > FADE[1] || rr() < smooth(1.4, v.fondu ? FADE[0] + 0.3 : 3.2, f.dmin)) return null;
       return [x, f.h - 0.01, z, 0.3];
-    }, 13));
+    }, 13, undefined, v.fondu ? undefined : { count: 2600, seed: 29, tones: [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)],
+      // prairie autour du champ : touffes en massifs, de plus en plus rares (en plein jour, sans brume, le sol nu se voyait ; Hervé, 22/12/2026)
+      place: rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
+        if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
+        return [x, f.h - 0.02, z, 0.17 + rr() * 0.12]; } }));
     const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8]); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
@@ -241,7 +246,7 @@ export function natureBoard(v: NatureBoardIn) {
     for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zbag[p], e.a, e.b, 0.075, hf, 0.016, 0xffffff); }
   });
   const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false);
-  if (gm) { gm.renderOrder = 2; out.add(gm); }
+  if (gm) { gm.renderOrder = 2; gm.name = 'grille'; out.add(gm); }
   [0x9a3b2c, 0x3d5f8f].forEach((c, p) => { const m = zbag[p].mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false); if (m) { m.renderOrder = 3; out.add(m); } });
 
   if (M) { // lanternes et torii (Hervé, 18/12/2026) : une lanterne au fond de 2 cases de plaine de chaque zone de départ ;
@@ -482,13 +487,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
-      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28 }); }
+      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
       for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
       // la forêt continue jusque dans les coins de l'écran, devant compris (Hervé, 20/12/2026) : bosquets serrés aux quatre coins
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 0; k < 70; k++) {
         const id = k + (sx > 0 ? 100 : 0) + (sz > 0 ? 200 : 0), x = sx * (hx + 0.3 + R(id, 81) * 3.6), z = sz * (hz - 1.2 + R(id, 82) * 3.8);
         if (dEdge(x, z) < 0.3) continue; const front = sz > 0;
-        if (k < 7) poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28 });
+        if (k < 7) poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28, sansTrait: true });
         else cul.push(E.bambooCulm(x, hf(x, z), z, (0.9 + R(id, 85) * 1.0) * (front ? 0.8 : 1), 1900 + id));
       }
       const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);
@@ -574,7 +579,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       for (let k = 0; k < 7; k++) { const p = around(k + 1600 + v, 0.4, 2.6); if (!p) continue; const rk = ROCHES[(k + v) % ROCHES.length], t = rocheTaille(rk, R(k, 31), R(k, 32), R(k, 33), 0.7 + R(k, 34) * 0.6);
         poses.push({ k: rk, x: p.x, y: Y - 0.08 - R(k, 35) * 0.3 * t.h, z: p.z, h: t.h, rot: R(k + v, 36) * 6.28, sx: t.sx, sz: t.sz }); }
     }
-    if (themed) for (let i = 0; i < 3; i++) { const w = E.wisp((i - 1) * 4, Y + 0.3, -hz - 1.2, 40 + i); if (w) out.add(w); }
+    if (themed) { const w = E.wisps([-4, 0, 4].map(x => [x, Y + 0.3, -hz - 1.2]), 40); if (w) out.add(w); }
   }
   if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
     if (Math.abs(x) < hx && Math.abs(z) < hz && (Math.hypot(fx, fz) < (dal ? 0.62 : 0.34))) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
@@ -585,7 +590,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
     for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
     const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
-    gm.renderOrder = 2; out.add(gm);
+    gm.renderOrder = 2; gm.name = 'grille'; out.add(gm);
   }
   return out;
 }

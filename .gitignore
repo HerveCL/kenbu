@@ -4,3 +4,4 @@ shots/
 *.log
 scratch/
 __pycache__/
+dist-essai

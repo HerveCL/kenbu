@@ -37,7 +37,7 @@ void main() {
 
 const FS = /* glsl */`
 uniform sampler2D tDiffuse; uniform sampler2D uVagues; uniform float uMiroir; uniform float uTemps;
-uniform vec3 uSoleil; uniform vec3 uSoleilCol; uniform vec3 uCielBas; uniform vec3 uCielHaut; uniform vec3 uFond; uniform vec3 color;
+uniform vec3 uSoleil; uniform vec3 uSoleilCol; uniform vec3 uCielBas; uniform vec3 uCielHaut; uniform vec3 uFond; uniform vec3 uTeinte; uniform vec3 color;
 varying vec4 vEau; varying float vProf; varying vec3 vWorld; varying vec4 vMirror;
 #include <common>
 #include <packing>
@@ -67,7 +67,7 @@ void main() {
   vec3 h = normalize(uSoleil + oeil);
   float eclat = pow(max(dot(n, h), 0.0), 900.0) * mix(0.04, 0.3, vProf); // éclats du soleil sur les crêtes
   float ombre = mix(0.45, 1.0, getShadowMask()); // ombres des roseaux, rochers et pions sur l'eau
-  vec3 fond = vEau.rgb * (0.82 + 0.18 * n.y) * ombre;
+  vec3 fond = vEau.rgb * uTeinte * (0.82 + 0.18 * n.y) * ombre;
   vec3 col = mix(fond, refl * mix(1.0, ombre, 0.6), part) + uSoleilCol * eclat * ombre;
   float a = clamp(vEau.a * (1.0 + part * 0.6) + eclat * 0.6, 0.0, 0.97);
   gl_FragColor = vec4(col, a);
@@ -83,6 +83,7 @@ const SHADER = {
     uVagues: { value: null as THREE.Texture | null }, uMiroir: { value: 0 }, uTemps: EAU_TEMPS,
     uSoleil: { value: new THREE.Vector3(-0.55, 0.62, -0.56).normalize() }, uSoleilCol: { value: new THREE.Color(0xfff1dc) },
     uCielBas: { value: new THREE.Color(0x6f7b78) }, uCielHaut: { value: new THREE.Color(0x4a585d) }, uFond: { value: new THREE.Color(0xcfc6b0) },
+    uTeinte: { value: new THREE.Color(0xffffff) }, // heure de la journée (ambiance3d.ts)
   },
   vertexShader: VS, fragmentShader: FS,
 };
