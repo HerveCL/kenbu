@@ -663,11 +663,6 @@ document.addEventListener('click', e => {
   }
 }, true);
 document.addEventListener('pointerdown', e => { if ((e.target as Element).closest?.('button:disabled')) jouer('B4'); }, true);
-let survol: Element | null = null;
-document.addEventListener('pointerover', e => {
-  const b = (e.target as Element).closest?.('button:not(:disabled)') || null;
-  if (b !== survol) { survol = b; if (b && e.pointerType === 'mouse') jouer('B8'); }
-});
 
 function startGame() {
   const rand = S.rng(seed * 31 + 7);

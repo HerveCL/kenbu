@@ -15,7 +15,8 @@ const sons = () => page.evaluate(() => window.kenbuDebug.sonsVus.map(v => v.k)),
 const attend = (l, quoi) => { pas(quoi); return page.waitForFunction(l => l.every(k => window.kenbuDebug.sonsVus.some(v => k.split('|').includes(v.k))), l).catch(async () => note(quoi, `manque un de ${l.join(', ')} ; joués : ${[...new Set(await sons())].join(' ')}`)); };
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5');
-await click('#randClan'); await attend(['B2|B6|B8'], 'boutons');
+await page.hover('#randClan'); await page.waitForTimeout(300); if ((await sons()).length) note('survol', 'un bouton survolé ne doit faire aucun bruit');
+await click('#randClan'); await attend(['B1|B2|B6'], 'boutons');
 const p = await page.evaluate(() => window.kenbuDebug.sonPret());
 if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navigateur muet ' + JSON.stringify(p));
 

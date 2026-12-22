@@ -13,7 +13,7 @@ export const SONS = liste as Record<Bruit, Extrait[]>;
 const FORCE: Partial<Record<Bruit, number>> = {
   D1: .3, D2: .35, D3: .32, D4: .4, D5: .45, A19: .35, A21: .35, A5: .5, A15: .8, A17: .7, P1: .4, P3: .5, P5: .6, P6: .6, P7: .6,
   B1: .3, B5: .4, D7: .22, A8: .8, A9: .8, A10: .8, A25: .8, P4: .45, P8: .7, C4: .45, C10: .6, C16: .5, C17: .55, C18: .4, C20: .7, C21: .7,
-  B2: .4, B3: .4, B4: .35, B6: .4, B7: .35, B8: .12, C1: .6, C3: .4, C8: .5, C9: .6, C11: .5, C12: .6, C13: .5, C14: .5, C15: .5, C19: .6,
+  B2: .4, B3: .4, B4: .35, B6: .4, B7: .35, C1: .6, C3: .4, C8: .5, C9: .6, C11: .5, C12: .6, C13: .5, C14: .5, C15: .5, C19: .6,
 };
 export const COUP: Record<WeaponKey, Bruit> = { wakizashi: 'A1', katana: 'A2', nodachi: 'A3', kanabo: 'A4', yumi: 'A6' };
 /** Le coup qui porte sur l'armure ; à l'arc, seulement la flèche tirée de loin. */
