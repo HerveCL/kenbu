@@ -1,0 +1,73 @@
+/* Kenbu – fenêtre « Nouvelle campagne » sur PC : une seule grande page de papier (maquette B choisie par Hervé le 22/12/2026).
+   Règles de design du projet : ni cadre ni dorure, une seule police, cinq tailles (42/32/22/17/14) ; le rouge bengara est réservé au départ et à ce qui l'empêche, un choix fait se lit en sépia plein. */
+/* le panneau du jeu ne doit ni couper la page (défilement) ni lui servir de repère (ombre portée) */
+html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:none;max-height:none;overflow:visible;width:auto}
+.depart{--sepia:#4a2c18;--sepia2:#6b4a2e;--papier:#f3ead2;--filet:#4a2c1833;position:fixed;inset:0;z-index:7;display:grid;place-items:center;overflow:hidden;background:#1d1a16;color:var(--sepia);font:400 17px/1.45 "Zen Kaku Gothic New",sans-serif}
+.depart>.dfond{position:absolute;inset:-12px;background:url("../assets/campagne/carte.webp") center/cover;filter:grayscale(.5) blur(3px) brightness(.3)}
+.dpage{position:relative;box-sizing:border-box;width:min(1600px,100vw - 64px);height:min(900px,100vh - 48px);padding:clamp(22px,4vh,44px) clamp(32px,3vw,56px) clamp(18px,3vh,32px);display:grid;grid-template:minmax(0,1fr) auto/clamp(340px,27vw,460px) minmax(0,1fr);column-gap:clamp(36px,4vw,72px);background:url("../assets/campagne/papier.webp") center/cover;box-shadow:0 24px 70px #000b}
+.depart button{font:inherit;color:inherit;letter-spacing:0;text-transform:none;text-shadow:none;cursor:pointer}
+.depart button:focus-visible,.depart input:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+.depart button:disabled{cursor:default;opacity:1}
+.dreg{display:flex;flex-direction:column;min-height:0;overflow:auto}
+.depart h2{margin:0 0 6px;font:700 42px/1.12 "Zen Kaku Gothic New",sans-serif;color:var(--sepia)}
+.depart h3{margin:0;font:700 22px/1.2 "Zen Kaku Gothic New",sans-serif;color:var(--sepia)}
+.depart p{margin:0;color:var(--sepia2)}
+.depart .petit{font-size:14px;margin-top:8px;min-height:20px}
+.dchat{flex:0 1 210px;min-height:0;width:100%;object-fit:contain;mix-blend-mode:multiply;opacity:.85;margin:10px 0 2px}
+.dreg h3{margin:16px 0 8px}
+/* réglages : une ligne de choix sur un filet, sans boîtes */
+.dopt{display:flex;border-bottom:1px solid var(--filet)}
+.dopt button{flex:1;min-height:48px;padding:4px 8px;border:0;border-radius:6px 6px 0 0;background:none;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px}
+.dopt button:hover{background:#4a2c1812}
+.dopt button.on{background:var(--sepia);color:var(--papier);font-weight:700}
+.dopt .lvd{font-size:14px}.dopt .lvd em,.dopt .lvd em.f{color:inherit}
+/* clan */
+.dclan{display:flex;flex-direction:column;min-height:0}
+.dtete{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--filet)}
+.dban{display:flex;align-items:center;gap:8px;font-weight:700;font-size:22px;color:var(--sepia)}.dban small{font-size:14px;font-weight:400}
+.dgrille{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px clamp(16px,2vw,36px);align-items:center;overflow:auto}
+.dgrille.deux{grid-auto-rows:minmax(0,1fr)}
+.dpion{position:relative;display:grid;justify-items:center;gap:8px;min-width:0}
+.dpion .portrait{border:0;background:none;box-shadow:none;border-radius:6px}
+.dpion .portrait img{border-radius:6px}
+.grand .dpion .portrait{width:min(34vh,17vw,300px)!important;height:min(34vh,17vw,300px)!important}
+.did{display:grid;justify-items:center;gap:2px;min-width:0}
+.did .nmin{width:8ch;text-align:center;font:700 22px/1.2 "Zen Kaku Gothic New",sans-serif;color:var(--sepia);border-bottom-color:transparent}
+.dpion:hover .nmin,.did .nmin:focus{border-bottom-color:var(--sepia2)}
+.drang{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sepia2);white-space:nowrap}
+.drang svg{color:var(--sepia)}
+.drang .seig{font-weight:700;color:var(--sepia)}
+.darmes{display:flex;gap:2px;width:min(100%,208px)}
+.darmes button{flex:1 1 0;min-width:0;height:40px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.5;transition:opacity .15s}
+.dpion:hover .darmes button,.darmes button:focus-visible{opacity:.85}
+.darmes button:hover{background:#4a2c1812;opacity:1}
+.darmes button.on,.dpion:hover .darmes button.on{background:var(--sepia);color:var(--papier);opacity:1}
+.darme{display:grid;justify-items:center;gap:4px;font-size:14px;color:var(--sepia2);line-height:1.2;width:min(100%,210px)}
+.darme .vue{height:34px;width:100%;display:grid;place-items:center}.darme img{max-height:34px;object-fit:contain}
+/* corbeille : presque effacée tant qu'on n'est pas sur le pion */
+.depart .dret{position:absolute;top:0;right:0;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--sepia2);display:grid;place-items:center;opacity:.35;transition:opacity .15s}
+.dpion:hover .dret,.depart .dret:focus-visible{opacity:1}.depart .dret:hover{background:#4a2c181f}
+/* deux rangées : portrait à gauche, le reste à droite */
+.deux .dpion{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;column-gap:14px;row-gap:6px}
+.deux .dpion .portrait{width:min(13vh,7vw,120px)!important;height:min(13vh,7vw,120px)!important}
+.deux .did{justify-items:start}.deux .did .nmin{text-align:left}
+.deux .darmes,.deux .darme{grid-column:1/-1}
+.deux .darme{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}.deux .darme .vue,.deux .darme img{height:auto;max-height:24px}
+/* place libre : les troupes qu'on peut encore lever ; disparaît quand le clan est complet */
+.dlibre{display:grid;gap:2px;align-content:center;width:100%;max-width:300px;justify-self:center}
+.dlibre p{font-size:14px;padding:0 10px 6px}
+.dlibre button{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;min-height:48px;padding:0 10px;border:0;border-top:1px solid var(--filet);border-radius:0;background:none;box-shadow:none;text-align:left;font-weight:700}
+.dlibre button:hover:not(:disabled){background:#4a2c1812}
+.dlibre button:disabled{opacity:.4;font-weight:400}
+.dlibre .cout{display:flex;gap:3px}
+.vide .dlibre{grid-column:1/-1;max-width:420px}.vide .dlibre p{font-size:17px;padding-bottom:12px}
+/* pied */
+.dpied{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:14px}
+.dpied .manque{margin-right:8px;color:#8F4536;font-weight:700}
+.dpied button{height:48px;min-height:48px;border-radius:6px;padding:0 24px;border:0;background:none;box-shadow:none;font-weight:700}
+.dpied button:hover:not(:disabled){background:#4a2c1812}
+.dpied #toCamp{min-width:220px;background:#8F4536;color:var(--papier)}
+.dpied #toCamp:hover:not(:disabled){background:#7c3a2d}
+.dpied #toCamp:disabled{background:#4a2c1826;color:#4a2c18cc;text-shadow:none}
+@media(max-height:820px){.depart h2{font-size:32px}.dreg h3{margin:10px 0 6px}}
+@media(max-height:700px){.dchat{display:none}}

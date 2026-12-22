@@ -172,7 +172,21 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
   await page.goto(Q + 'seed=4');
   await page.click('#aCamp');
+  // « Nouvelle campagne » sur PC : une grande page (Hervé, 22/12/2026), sans champ de bataille visible, sans défilement, quel que soit le nombre de pions
+  const page0 = async quoi => { const r = await page.evaluate(() => { const d = document.querySelector('.depart'); if (!d) return 'pas de grande page'; const b = d.getBoundingClientRect();
+    if (b.width < innerWidth || b.height < innerHeight || b.left || b.top) return 'la page ne couvre pas l\'écran ' + JSON.stringify(b);
+    for (const s of ['.dgrille', '.dreg']) { const e = d.querySelector(s); if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) return s + ' déborde ' + e.scrollHeight + '/' + e.clientHeight + ' ' + e.scrollWidth + '/' + e.clientWidth; }
+    const f = d.querySelector('#toCamp').getBoundingClientRect(); return f.bottom > innerHeight || f.right > innerWidth ? 'bouton hors écran' : ''; }); if (r) note(vp.name, 'départ (' + quoi + ') : ' + r); };
+  if (!vp.tel) {
+    await page0('vide');
+    for (let i = 0; i < 6; i++) { await page.click('[data-add="soldat"]'); await page0(`${i + 1} pions`); }
+    if (await page.locator('[data-add]').count()) note(vp.name, 'départ : boutons de recrutement encore là, clan complet');
+    if (!/daimyō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');
+    await page.screenshot({ path: `shots/${vp.name}-depart.png` });
+    for (let i = 0; i < 6; i++) await page.click('.dret');
+  }
   for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
+  if (!vp.tel) await page0('clan prêt');
   await page.click('#toCamp'); await noOverflow(page, vp.name, 'prologue'); await page.screenshot({ path: `shots/${vp.name}-prologue.png` });
   await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
