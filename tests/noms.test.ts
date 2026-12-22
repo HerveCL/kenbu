@@ -113,5 +113,5 @@ test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et
   const S2 = S;
   assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru']);
   assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Seigneur daimyō', 'Cavalier kiba-musha', 'Fantassin ashigaru']);
-  S2.TYPE_KEYS.forEach(t => assert.ok(S2.TYPES[t].name.length <= 10, 'nom court pour les boutons du téléphone'));
+  S2.TYPE_KEYS.forEach(t => assert.ok(S2.TYPES[t].name.length <= 10, 'nom court pour les boutons et les bandeaux'));
 });

@@ -109,7 +109,7 @@ export function eauVivante(geo: THREE.BufferGeometry, Y: number, style: 'A' | 'B
   const m = w.material as THREE.ShaderMaterial;
   m.uniforms.uTemps = EAU_TEMPS; m.uniforms.uVagues.value = vagues;
   if (soleil) m.uniforms.uSoleil.value.copy(soleil).normalize();
-  if (fond) m.uniforms.uFond.value = fond; // le fond de la scène lui-même (il change de couleur entre téléphone et PC)
+  if (fond) m.uniforms.uFond.value = fond; // le fond de la scène lui-même (sa couleur change avec l'heure et la saison)
   m.transparent = true; m.depthWrite = false; m.lights = true; w.receiveShadow = true;
   vagues.wrapS = vagues.wrapT = THREE.RepeatWrapping;
   w.rotation.x = -Math.PI / 2; w.position.y = Y; w.name = 'eau'; w.userData.eau = style; w.renderOrder = 1;

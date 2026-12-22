@@ -225,6 +225,7 @@ html[data-pc=N] header{position:fixed;top:0;left:0;right:0;z-index:5;pointer-eve
 html[data-pc=N] header>*{pointer-events:auto}
 html[data-pc=N] header h1{text-shadow:0 2px 10px #000c}
 html[data-pc=N] main{display:block;padding:0}
+html[data-pc=N] #board{margin:58px 0 104px} /* plan simple : toutes les cases entre les boutons du haut et le bandeau, qui cachait celles du bas (22/12/2026) */
 html[data-pc=N] .boardwrap{position:fixed;inset:0;height:auto;border:0;border-radius:0;padding:0;background:none;box-shadow:none}
 html[data-pc=N] #board3d,html[data-pc=N] #arena3d{border-radius:0}
 html[data-pc=N] .panel{position:fixed;top:66px;right:18px;width:380px;max-height:calc(100vh - 84px);z-index:4;filter:drop-shadow(0 10px 24px #000a)}

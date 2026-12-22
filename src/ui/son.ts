@@ -46,7 +46,7 @@ const gain = () => opt.muet ? 0 : (volume / 100) ** 2 * 1.4;
 export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
 let ctx: AudioContext | null = null, sortie: GainNode | null = null, limiteur: AudioNode | null = null;
 let tampon: Promise<AudioBuffer | null> | null = null;
-/** PC seulement pour l'instant (Hervé, 21/12/2026 : le téléphone reste tel quel jusqu'à la sortie sur Steam). Grand écran = PC, même si
+/** PC seulement : le jeu ne se joue plus sur téléphone (Hervé, 22/12/2026). Grand écran = PC, même si
  *  l'ordinateur annonce un écran tactile comme pointeur principal : l'affichage PC y était, mais sans aucun son (22/12/2026). */
 export const ECRAN_PC = '(min-width:900px) and (any-pointer:fine), (min-width:1100px)';
 const permis = () => typeof window !== 'undefined' && !(window as { kenbuFast?: boolean }).kenbuFast && matchMedia(ECRAN_PC).matches;

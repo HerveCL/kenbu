@@ -1,5 +1,5 @@
 /** Zoom et déplacement de la vue, communs au plateau et à l'arène en relief :
- *  molette (PC), pincement à deux doigts (téléphone, demande d'Hervé le 19/12/2026), glisser d'un doigt ou de la souris quand la vue est zoomée.
+ *  molette (PC), pincement à deux doigts (écran tactile, demande d'Hervé le 19/12/2026), glisser d'un doigt ou de la souris quand la vue est zoomée.
  *  Un toucher court reste un clic ; un glisser ou un pincement n'en est pas un (`dragged`). */
 import { incliner, tourner, zoomer } from './commandes';
 
@@ -14,7 +14,7 @@ export interface ZoomPanView {
 }
 
 /** Caméra qu'on tourne et qu'on incline (essai demandé par Hervé le 21/12/2026) : clic droit + glisser, Q / E, Ctrl + molette,
- *  rotation à deux doigts sur téléphone. Rotation limitée : certains pins sont plats, posés face à la caméra. */
+ *  rotation à deux doigts sur un écran tactile. Rotation limitée : certains pins sont plats, posés face à la caméra. */
 export const ORBIT_MAX = 35 * Math.PI / 180;
 export const TILT_MIN = 30 * Math.PI / 180, TILT_MAX = 80 * Math.PI / 180;
 export const ORBIT_KEY = 15 * Math.PI / 180;

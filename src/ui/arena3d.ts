@@ -1,7 +1,7 @@
 /* Kenbu – arène en relief (Three.js), vue haute choisie par Hervé (maquette A, 14/12/2026) : cases hexagonales,
    rochers ou bambous pour les obstacles, mêmes pions en bois que le plateau. Au-dessus de chaque pion, toujours face à l'écran :
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
-   Rendu seulement quand quelque chose change (batterie du téléphone). */
+   Rendu seulement quand quelque chose change. */
 import { pousse, saisonOn, solDeSaison } from './saisons';
 import * as THREE from 'three';
 import { rendu } from './leger';
@@ -43,7 +43,7 @@ import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins
 import type { ArGrid } from './hexmath';
 import { dist, neighbors } from '../engine/arena';
 import { drape, Bag } from './nature3d';
-import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM, drawStars } from './board3d';
+import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM, drawStars } from './board3d';
 
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
@@ -178,7 +178,6 @@ export class Arena3D {
   }
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null, x: number, y: number) => void }) {
-    const mobile = matchMedia('(pointer: coarse)').matches;
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -191,7 +190,7 @@ export class Arena3D {
     this.scene.background = new THREE.Color(BG);
     // même lumière que le plateau : rasante, chaude, venue du fond à gauche
     this.sun.position.set(-9, 11, -7); this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 60 });
     this.sun.shadow.camera.updateProjectionMatrix();
@@ -225,7 +224,7 @@ export class Arena3D {
   private build(v: ArenaView3D) {
     this.decor.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });
     this.decor.clear();
-    // arène posée en longueur, sur PC comme sur téléphone : ton clan à gauche, l'adversaire à droite (choix d'Hervé, 14/12/2026)
+    // arène posée en longueur : ton clan à gauche, l'adversaire à droite (choix d'Hervé, 14/12/2026)
     const n = this.g = { w: v.w, h: v.h }, { ex, ez } = arSize(n), tiles: THREE.BufferGeometry[] = [];
     for (let y = 0; y < n.h; y++) for (let x = 0; x < n.w; x++) {
       const w = arWorld(x, y, n), c = new THREE.Color(TILE_COL[v.terrain]).multiplyScalar(((x + y) % 2 ? 0.9 : 1) * (0.96 + hash(x, y) * 0.08));
@@ -277,7 +276,7 @@ export class Arena3D {
         rocks.push(big, small);
       }
     });
-    // le téléphone garde ces obstacles simples ; le grand écran (paysage) a ceux de l'estampe
+    // obstacles simples en attendant le paysage, qui a ceux de l'estampe
     const simple = this.extra ? this.floor as THREE.Group : this.decor;
     if (rocks.length) { const m = new THREE.Mesh(merge(rocks), new THREE.MeshStandardMaterial({ color: 0x6e675d, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; simple.add(m); }
     if (cane.length) { const m = new THREE.Mesh(merge(cane), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })); m.castShadow = m.receiveShadow = true; simple.add(m); }
@@ -316,9 +315,9 @@ export class Arena3D {
   private fit() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300, cam = this.camera, { ex, ez } = arSize(this.g), hx = ex / 2, hz = ez / 2;
     cam.aspect = w / h;
-    const tilt = camTiltFor(this.big) * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
+    const tilt = CAM_TILT * Math.PI / 180, dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt));
     const pts: THREE.Vector3[] = [];
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases : pions plus grands sur téléphone
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pts.push(new THREE.Vector3(sx * (hx - 0.02), 0, sz * (hz - 0.02))); // cadrage serré sur les cases
     for (const sx of [-1, 1]) pts.push(new THREE.Vector3(sx * hx, PAWN_H.roi + 0.75, -hz + 0.5)); // dégâts prévus au-dessus des pions du fond
     const target = new THREE.Vector3(); let d = 30; const safe = safeNdc(this.canvas, isBig(w, h) ? 0.94 : 0.97); // en longueur (PC) : un peu d'air autour de l'arène
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
@@ -498,7 +497,7 @@ export class Arena3D {
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }
-  /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
+  /** Molette, pincement à deux doigts (écran tactile), glisser quand la vue est zoomée. */
   private bindView() {
     this.canvas.addEventListener('pointermove', e => { this.mouse = e.pointerType === 'mouse' && !e.buttons ? { x: e.clientX, y: e.clientY } : null; if (this.big && this.visible) this.refreshHover(); });
     this.canvas.addEventListener('pointerleave', () => { this.mouse = null; this.refreshHover(); });
@@ -508,7 +507,7 @@ export class Arena3D {
     } });
   }
 
-  /** Objets du décor à charger dès que la vue est en grand écran (le téléphone ne les montre pas : rien à télécharger). */
+  /** Objets du décor à charger dès que le dessin est posé à l'écran. */
   private attente: (() => void) | null = null;
   private poserObjets() { const f = this.attente; this.attente = null; f?.(); }
   private applyBig() {
@@ -582,7 +581,7 @@ export class Arena3D {
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
     const loss = f.target && hp === f.hp ? f.target.dmg : 0;
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const lam = !!this.figFor(f), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; le téléphone garde ses crans
+    const lam = !!this.figFor(f), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; un pion en bois garde ses crans
     const geo = lam ? this.got('hpl', () => new THREE.PlaneGeometry(0.88, 0.125).rotateX(-Math.PI / 2)) : this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2));
     const mat = lam ? this.flatTex(`hl${f.owner}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
@@ -644,7 +643,7 @@ export class Arena3D {
     } else { body.add(m1, m2, m3); g.add(body); }
 
     const top = this.topOf(f);
-    if (!fig) { // pions en bois (téléphone) : pastille d'arme (même picto que partout ailleurs)
+    if (!fig) { // pions en bois (rang sans figurine) : pastille d'arme (même picto que partout ailleurs)
       const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
       ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
     } else this.addMarks(g, f, top);

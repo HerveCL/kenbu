@@ -2,7 +2,7 @@
  * Il suffit de déposer un fichier dans src/assets/portraits/ pour qu'il apparaisse dans le jeu :
  *   <clan>-<rang>-<numéro>.webp   ex. hishi-soldat-1.webp … hishi-soldat-6.webp, mitsuboshi-roi-2.webp
  * Deux cadrages du même dessin (Hervé, 22/12/2026 : casque entier et buste, sur tous les écrans), découpés par tools/portraits/decouper.py :
- *   portraits/ = tout le buste (fenêtres de papier) ; portraits-petits/ = plus serré sur le visage (bandeaux, listes du téléphone).
+ *   portraits/ = tout le buste (fenêtres de papier) ; portraits-petits/ = plus serré sur le visage (bandeaux).
  * Tant qu'un portrait manque, on affiche le sceau du rang dans le même cadre (rien ne bouge quand l'image arrive). */
 import type { Player, UnitType } from '../engine/board';
 import { sealHtml } from './pictos';

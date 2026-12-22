@@ -126,6 +126,7 @@
 #campagne .cband .res{font-size:15px;color:#cdc2ab}#campagne .cband .res b{font-size:22px;color:#e9dfc8}
 #campagne .camp{height:44px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#cdc2ab;text-underline-offset:6px}
 #campagne .camp:hover{text-decoration-thickness:2px}
+@media(max-width:1279px){#campagne .cband{padding:8px 20px 12px;gap:14px}#campagne .cband .pt{width:68px}#campagne .cband .go{min-width:0;padding:0 18px}}
 #campagne .cmsg{border-radius:3px;background:#b8332a;font:700 17px/1.3 Faustina,serif}
 
 #campagne .rose{bottom:calc(var(--band,150px) + 4vh);width:calc(172px*var(--ui,1))}

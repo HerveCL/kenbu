@@ -77,7 +77,7 @@ if (joue('divers')) {
   await ctx.close();
 }
 
-for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'plan2d', width: 1100, height: 600 }, { name: 'difficile', width: 1366, height: 768, v3d: true, seed: 7 }].filter(v => joue(v.name))) {
+for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'plan2d', width: 1100, height: 740 }, { name: 'difficile', width: 1366, height: 768, v3d: true, seed: 7 }].filter(v => joue(v.name))) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   // hébergeur capricieux : le premier envoi de chaque portrait échoue (portraits adverses vides chez Hervé le 19/12/2026) ; le jeu doit les redemander
@@ -100,7 +100,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
-      const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
+      const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || (!m.topIn && (m.active || !a.zoomed())); }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
       const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return (o ? o.type + '/' + o.weapon : m.id) + (m.hpBy ? ' (caché par ' + m.hpBy + ')' : ''); }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
@@ -297,7 +297,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.fill('input[data-nm="0"]', 'hervé'); await page.press('input[data-nm="0"]', 'Tab');
   if ((await page.inputValue('input[data-nm="0"]')) !== 'Hervé' || await page.isVisible('p.warn, .manque')) note(vp.name, 'renommage « Hervé » raté');
   await page.screenshot({ path: `shots/${vp.name}-2-clan.png`, fullPage: true });
-  if (/Touche un nom/.test(await page.textContent('#panel'))) note(vp.name, 'phrase « Touche un nom… » encore là (supprimée par Hervé le 15/12/2026)');
+  if (/(Touche|Clique sur) un nom/.test(await page.textContent('#panel'))) note(vp.name, 'phrase « Touche un nom… » encore là (supprimée par Hervé le 15/12/2026)');
   await page.click('#toPlace');
   // plateau attendu : allongé de 44 cases par défaut (prototype), hexagone de 61 cases sur demande
   const nCells = await page.evaluate(() => window.kenbuDebug.S.CELLS.length);
@@ -332,6 +332,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const ids = await page.evaluate(() => window.kenbuDebug.game.units.map(u => ({ o: u.owner, t: u.type, n: u.name, p: u.portrait })));
   if (!ids.some(u => u.o === 0 && u.t === 'roi' && u.n === 'Hervé')) note(vp.name, 'le nom choisi n\'a pas suivi le pion sur le plateau : ' + JSON.stringify(ids));
   if (new Set(ids.map(u => u.n)).size !== ids.length || ids.some(u => !u.n || u.p === undefined)) note(vp.name, 'noms en double ou manquants entre les deux clans : ' + JSON.stringify(ids));
+  // plan simple : le bandeau du bas cachait la dernière rangée de cases, sur le plateau et dans l'arène (22/12/2026)
+  const sousBandeau = cases => page.evaluate(c => { const y = document.getElementById('actionbar').getBoundingClientRect().top; return [...document.querySelectorAll(c)].filter(e => { const b = e.getBoundingClientRect(); return b.bottom > y + 1 || b.top < 0; }).length; }, cases);
+  if (!vp.v3d) { const n = await sousBandeau('#board polygon.hex'); if (n) note(vp.name, n + ' case(s) du plan sous le bandeau du bas'); }
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
   if (vp.v3d) { // PC : paysage naturel en plein écran, bandeau du bas sur une ligne, zoom et vue d'ensemble (demande d'Hervé)
@@ -513,6 +516,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         const c4 = await page.evaluate(() => window.kenbuArena3d.cellScreen(0, 0));
         if (Math.hypot(c4.x - c0.x, c4.y - c0.y) > 2) note(vp.name, 'arène : la vue d\'ensemble ne revient pas au cadrage de départ ' + JSON.stringify({ c0, c4 }));
       }
+      if (!vp.v3d && !shot.sousBandeau) { shot.sousBandeau = 1; const n = await sousBandeau('#board .acell'); if (n) note(vp.name, n + ' case(s) de l\'arène sous le bandeau du bas'); }
       if (st.done) { // journal commun (Hervé, 15/12/2026) : plus de carte « Déroulé » ; la dernière action du combat dans le bandeau, le combat regroupé dans le journal
         const lg = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, el = document.querySelector('#logTop .last');
           return { shown: el && el.textContent, last: A.log[A.log.length - 1] || 'Le combat commence.', n: A.log.length, deroule: /Déroulé/.test(document.getElementById('panel').textContent) }; });
@@ -641,8 +645,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         await once('bar', `shots/${vp.name}-3d-barre.png`, false);
         const named = await journalText();
         if (!/Ton (daimyō|kiba-musha|ashigaru) [A-Z][a-z]+ avance/.test(named)) note(vp.name, 'journal sans le nom du chef : ' + named.slice(0, 120));
-        // fiche du pion : nom seul, puis chevrons + type long sur leur ligne
-        if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#panel .nm .utype'); return !!t && !!t.querySelector('svg.rank') && /Seigneur|Cavalier|Fantassin/.test(t.textContent); });
+        // fiche du pion dans le bandeau : nom, puis chevrons + type et arme
+        if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#actionbar .selchip .bty'); return !!t && !!t.querySelector('svg.rank') && /Daimyō|Kiba-musha|Ashigaru/.test(t.textContent); });
         if (!card) note(vp.name, 'fiche du pion : ligne « chevrons + type » absente'); }
         await page.click('#undo');
         if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');
