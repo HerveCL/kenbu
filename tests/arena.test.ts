@@ -47,15 +47,28 @@ test('ordre par initiative, défenseur d\'abord à égalité', () => {
   assert.strictEqual(b.active, 1, 'sabre court (Init 4) avant roi katana (Init 3)');
 });
 
-test('déplacement orthogonal seulement, limité au Mouvement', () => {
+test('cases hexagonales (choix d\'Hervé, 22/12/2026) : 6 voisines, distance et recul cohérents partout', () => {
+  const C = []; for (let x = 0; x < A.W; x++) for (let y = 0; y < A.H; y++) C.push({ x, y });
+  for (const c of C) {
+    const n = A.neighbors(c); assert.strictEqual(new Set(n.map(p => p.x + ',' + p.y)).size, 6);
+    for (const o of C) { assert.strictEqual(A.dist(c, o), A.dist(o, c)); assert.strictEqual(A.dist(c, o) === 1, n.some(p => p.x === o.x && p.y === o.y), `${c.x},${c.y} → ${o.x},${o.y}`); }
+    for (const p of n) { assert.ok(A.neighbors(p).some(q => q.x === c.x && q.y === c.y), 'voisines dans les deux sens'); const b = A.behind(c, p); assert.strictEqual(A.dist(p, b), 1); assert.strictEqual(A.dist(c, b), 2, 'recul tout droit'); }
+  }
+  // distance = nombre de pas du plus court chemin, sans obstacle
+  const a = A.create(combat([U(1, 0, 'cavalier', 'katana')], [U(2, 1, 'soldat', 'katana')]), { seed: 1 }); a.obs.clear();
+  const f = A.fighter(a, 1); A.fighter(a, 2).x = 5; A.fighter(a, 2).y = 0; f.x = 2; f.y = 5; f.move = 3;
+  const r = A.reach(a, f); for (const c of C) if (c !== f && A.dist(f, c) > 0) assert.strictEqual(r.has(c.x + ',' + c.y), A.dist(f, c) <= 3, c.x + ',' + c.y);
+  r.forEach(c => assert.strictEqual(c.d, A.dist(f, c)));
+});
+
+test('déplacement de case en case, limité au Mouvement', () => {
   const a = A.create(combat([U(1, 0, 'soldat', 'kanabo')], [U(2, 1, 'soldat', 'kanabo')]), { seed: 1 });
   a.obs.clear();
   const f = A.fighter(a, a.active);
   const r = A.reach(a, f);
-  r.forEach(c => assert.ok(Math.abs(c.x - f.x) + Math.abs(c.y - f.y) <= f.move));
-  assert.ok(!r.has((f.x + 1) + ',' + (f.y + (f.y === 0 ? 1 : -1))) || f.move >= 2);
   assert.strictEqual(f.move, 2);
-  assert.ok([...r.values()].some(c => Math.abs(c.x - f.x) + Math.abs(c.y - f.y) === 2));
+  r.forEach(c => assert.ok(A.dist(c, f) <= f.move));
+  assert.ok([...r.values()].some(c => A.dist(c, f) === 2));
 });
 
 test('mouvement : roi et soldat 2, cavalier 3, sabre court +1, katana +1, nodachi −1, rizière −1 (cavalier −2), minimum 1', () => {
@@ -77,12 +90,22 @@ test('sabre court : parade +1 Défense (Hervé, 21/12/2026), aussi dans l\'arèn
   assert.strictEqual(A.fighter(a, 9).s.def, 2);
 });
 
-test('attaque au contact dans les 8 directions (diagonale comprise)', () => {
+test('attaque au contact dans les 6 directions, et seulement là', () => {
   const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(2, 1, 'soldat', 'katana')]), { seed: 1 });
   a.obs.clear();
   const d = A.fighter(a, 2), t = A.fighter(a, 1);
-  d.x = 3; d.y = 3; t.x = 4; t.y = 4;
-  assert.strictEqual(A.targets(a, d).length, 1);
+  for (const x of [2, 3]) { // rangée paire et rangée décalée
+    d.x = x; d.y = 3; let n = 0;
+    for (t.x = 0; t.x < A.W; t.x++) for (t.y = 0; t.y < A.H; t.y++) if (A.dist(d, t) && A.targets(a, d).length) n++;
+    assert.strictEqual(n, 6);
+  }
+});
+
+test('ligne de tir : la même dans les deux sens, sur toute l\'arène', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const a = A.create(combat([U(1, 0, 'soldat', 'yumi')], [U(2, 1, 'soldat', 'yumi')], 'bambou'), { seed });
+    for (let i = 0; i < 48; i++) for (let j = 0; j < 48; j++) { const p = { x: i % 6, y: i / 6 | 0 }, q = { x: j % 6, y: j / 6 | 0 }; assert.strictEqual(A.los(a, p, q), A.los(a, q, p), `${p.x},${p.y} ↔ ${q.x},${q.y}`); }
+  }
 });
 
 test('arc : portée 2 à 4, bloqué par les obstacles, portée max 2 en bambouseraie, 1 dégât au contact', () => {
@@ -132,6 +155,13 @@ test('kanabō A : recul de 2 cases sans dégât de choc', () => {
   const r2 = kanaboSetup('A', true);
   assert.strictEqual(r2.t.y, 3, 'bloqué tout de suite');
   assert.strictEqual(r2.t.hp, hp, 'pas de dégât de choc');
+});
+test('kanabō : la cible recule tout droit, dans les 6 directions', () => {
+  for (let i = 0; i < 6; i++) {
+    const a = A.create(combat([U(1, 0, 'roi', 'kanabo')], [U(2, 1, 'roi', 'katana')]), { seed: 1, kanabo: 'B' }); a.obs.clear();
+    const k = A.fighter(a, 1), t = A.fighter(a, 2); k.x = 3; k.y = 4; const p = A.neighbors(k)[i]; t.x = p.x; t.y = p.y;
+    a.active = 1; a.moved = true; A.doAttack(a, 2); assert.strictEqual(A.dist(k, t), 2); assert.strictEqual(A.dist(p, t), 1);
+  }
 });
 test('kanabō B : recul d\'1 case, 1 PV si bloqué', () => {
   const { t } = kanaboSetup('B', false);

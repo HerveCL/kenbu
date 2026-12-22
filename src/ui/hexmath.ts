@@ -49,19 +49,25 @@ export function outline(cells: Hex[], m: number) {
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
 
-// ---------- arène (damier 6×8) ----------
-/** Grille de l'arène : w colonnes (x), h rangées (y, d'un clan à l'autre). rot = posée en longueur (PC) :
- *  les rangées deviennent des colonnes, le clan du joueur (y = h - 1) à gauche, l'adversaire à droite. */
-export interface SqGrid { w: number; h: number; rot?: boolean }
+// ---------- arène (6×8 cases hexagonales, choix d'Hervé du 22/12/2026) ----------
+/** Grille de l'arène : w rangées en profondeur (x), h cases en longueur (y, d'un clan à l'autre). Toujours posée en longueur :
+ *  le clan du joueur (y = h - 1) à gauche, l'adversaire à droite ; les rangées x impaires sont décalées d'une demi-case vers la gauche. */
+export interface ArGrid { w: number; h: number }
+/** Largeur d'une case et distance de son centre à ses coins (deux rangées voisines sont à 1 de distance). */
+export const AR_CASE = 2 / Math.sqrt(3), AR_COIN = 2 / 3;
 /** Taille de l'arène dans le plan 3D : ex de gauche à droite de l'écran, ez du fond vers le joueur. */
-export const sqSize = (g: SqGrid) => (g.rot ? { ex: g.h, ez: g.w } : { ex: g.w, ez: g.h });
-/** Centre d'une case de l'arène dans le plan 3D (case de côté 1, arène centrée ; z vers le bas de l'écran). */
-export const sqWorld = (x: number, y: number, g: SqGrid) =>
-  g.rot ? { x: (g.h - 1) / 2 - y, z: x - (g.w - 1) / 2 } : { x: x - (g.w - 1) / 2, z: y - (g.h - 1) / 2 };
+export const arSize = (g: ArGrid) => ({ ex: (g.h + 0.5) * AR_CASE, ez: g.w - 1 + 2 * AR_COIN });
+/** Centre d'une case de l'arène dans le plan 3D (arène centrée ; z vers le bas de l'écran). */
+export const arWorld = (x: number, y: number, g: ArGrid) => ({ x: ((g.h - 1) / 2 - y - (x & 1 ? 0.5 : 0) + 0.25) * AR_CASE, z: x - (g.w - 1) / 2 });
+/** Coins d'une case autour de son centre, dans l'ordre ; k = taille (1 = toute la case). */
+export const arCoins = (k = 1) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 6 + i * Math.PI / 3; return { x: Math.cos(a) * AR_COIN * k, z: Math.sin(a) * AR_COIN * k }; });
 /** Case de l'arène sous le point (x, z) du plan, ou null hors de l'arène. */
-export function sqCell(wx: number, wz: number, g: SqGrid): { x: number; y: number } | null {
-  const x = Math.round(g.rot ? wz + (g.w - 1) / 2 : wx + (g.w - 1) / 2), y = Math.round(g.rot ? (g.h - 1) / 2 - wx : wz + (g.h - 1) / 2);
-  return x >= 0 && y >= 0 && x < g.w && y < g.h ? { x: x + 0, y: y + 0 } : null;
+export function arCell(wx: number, wz: number, g: ArGrid): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null, bd = Infinity;
+  for (let x = 0; x < g.w; x++) for (let y = 0; y < g.h; y++) { const c = arWorld(x, y, g), d = Math.hypot(c.x - wx, c.z - wz); if (d < bd) { bd = d; best = { x, y }; } }
+  if (!best) return null;
+  const c = arWorld(best.x, best.y, g), dx = Math.abs(wx - c.x), dz = Math.abs(wz - c.z); // dans l'hexagone le plus proche ?
+  return dx <= AR_CASE / 2 + 1e-9 && dx / 2 + dz * Math.sqrt(3) / 2 <= AR_CASE / 2 + 1e-9 ? best : null;
 }
-/** Sol de l'arène (dessus des dalles) et taille des pions dans l'arène (cases plus petites que sur le plateau). */
+/** Sol de l'arène et taille des pions dans l'arène (cases plus petites que sur le plateau). */
 export const ARENA_TOP = 0.16, ARENA_PAWN = 0.74;

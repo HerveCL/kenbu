@@ -12,7 +12,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
 /** Décors détaillés seulement (decorfin.ts) : arbre à feuilles, saule, pierres, petites pierres très légères. */
-export type DecorFin = 'arbre' | 'saule' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
+export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
 export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'bambou-loin' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
 export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
@@ -215,7 +215,7 @@ export async function charger(poses: Pose[]): Promise<Lib> {
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
 export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
-export const FLORE_PLATEAU: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere'];
+export const FLORE_PLATEAU: (Flore | 'roseaux')[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'roseaux'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean }
