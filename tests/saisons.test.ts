@@ -45,7 +45,7 @@ test('feuillage : bouquets autour des branches, jamais au ras du sol', () => {
 test('arènes, en toute saison : arbres et pierres détaillés posés hors des cases, tous avec un modèle', () => {
   for (const s of SAISONS) for (const t of ['plaine', 'colline', 'bambou', 'riziere'] as const) {
     setSaison(s);
-    const out = natureArena(6, 8, t, { style: 'dalles' }), poses = out.userData.poses as Pose[];
+    const out = natureArena(6, 8, t, { style: 'sol' }), poses = out.userData.poses as Pose[];
     for (const p of poses.filter(p => ['arbre', 'saule', 'pin', 'pin2', 'pin3'].includes(p.k) || p.k.endsWith('-petit'))) {
       assert.ok(modele(p.k), p.k); assert.ok(Math.abs(p.x) > 3 || Math.abs(p.z) > 4, `${s} ${t} ${p.k} sur les cases`);
     }
@@ -68,7 +68,7 @@ test('arbres de l\'arène : nombre et places propres à chaque combat, en bosque
 });
 
 test('modèles déposés par Hervé tous dans le jeu : roseaux au marais, buissons partout, cerisiers au printemps seulement', () => {
-  const sortes = (t: S.TerrainKey) => { const l: string[] = []; for (let variante = 0; variante < 12; variante++) l.push(...(natureArena(8, 6, t, { style: 'dalles', sol: { couches: [0, 1, 2].map(() => ({ map: new THREE.Texture() })) as never, variante } }).userData.poses as Pose[]).map(p => p.k)); return new Set(l); };
+  const sortes = (t: S.TerrainKey) => { const l: string[] = []; for (let variante = 0; variante < 12; variante++) l.push(...(natureArena(8, 6, t, { style: 'sol', sol: { couches: [0, 1, 2].map(() => ({ map: new THREE.Texture() })) as never, variante } }).userData.poses as Pose[]).map(p => p.k)); return new Set(l); };
   setSaison('printemps'); assert.ok(sortes('riziere').has('roseaux')); const p = sortes('plaine'); for (const k of ['cerisier', 'arbre', 'buisson', 'herbes']) assert.ok(p.has(k), k);
   for (const t of ['colline', 'bambou', 'riziere'] as const) assert.ok(sortes(t).has('buisson'), t);
   setSaison('automne'); assert.ok(!sortes('plaine').has('cerisier')); setSaison('hiver'); assert.ok(sortes('plaine').has('saule'));
@@ -95,6 +95,6 @@ test('plateau : la prairie change de couleur à chaque saison, la neige est clai
 test('chaque objet du plateau et des arènes a son fichier, en toute saison', () => {
   S.setSize(5, 'allonge'); const terrain = S.makeTerrain(42, true);
   for (const s of SAISONS) { setSaison(s); const l = [...natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses];
-    for (const t of ['plaine', 'colline', 'bambou', 'riziere'] as const) l.push(...natureArena(6, 8, t, { style: 'dalles' }).userData.poses as Pose[]);
+    for (const t of ['plaine', 'colline', 'bambou', 'riziere'] as const) l.push(...natureArena(6, 8, t, { style: 'sol' }).userData.poses as Pose[]);
     for (const k of new Set(l.map(p => p.k))) { const m = modele(k); assert.ok(m ? existsSync(`src/assets/decor/${m}.json`) : OBJETS.includes(k) && existsSync(`src/assets/objets/${k}.json`), s + ' : ' + k); } }
 }, 30000);

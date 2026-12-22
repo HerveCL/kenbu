@@ -798,10 +798,12 @@ function endArena() {
 }
 
 // ---------- arène : affichage ----------
-const CS = 50;
+/** Plan simple : cases hexagonales de CS de haut ; les colonnes x impaires descendent d'une demi-case. */
+const CS = 50, CR = CS / Math.sqrt(3), acx = (x: number) => CR + x * CR * 1.5, acy = (x: number, y: number) => CS / 2 + y * CS + (x & 1 ? CS / 2 : 0);
+const caseAr = (x: number, y: number, k: number) => [0, 1, 2, 3, 4, 5].map(i => `${(acx(x) + Math.cos(i * Math.PI / 3) * CR * k).toFixed(1)},${(acy(x, y) + Math.sin(i * Math.PI / 3) * CR * k).toFixed(1)}`).join(' ');
 function drawArena() {
   const view = arena!, A = view.A, svg = $('board'), AW = Arena.W, AH = Arena.H;
-  svg.setAttribute('viewBox', `-4 -4 ${AW * CS + 8} ${AH * CS + 8}`);
+  svg.setAttribute('viewBox', `-4 -4 ${(acx(AW - 1) + CR + 8).toFixed(1)} ${AH * CS + CS / 2 + 8}`);
   $('legend').hidden = true;
   const f = A.winner ? null : Arena.fighter(A, A.active);
   const mine = !!f && f.owner === 0 && !busy;
@@ -820,15 +822,19 @@ function drawArena() {
   let h = PATTERNS;
   for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
     const k = x + ',' + y, ob = A.obs.has(k);
-    h += `<rect class="acell" data-x="${x}" data-y="${y}" x="${x * CS}" y="${y * CS}" width="${CS - 2}" height="${CS - 2}" rx="3" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
-    h += `<rect x="${x * CS + 2}" y="${y * CS + 2}" width="${CS - 6}" height="${CS - 6}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;
+    h += `<polygon class="acell" data-x="${x}" data-y="${y}" points="${caseAr(x, y, 0.97)}" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
+    h += `<polygon points="${caseAr(x, y, 0.93)}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;
+    const ox = (acx(x) - CS / 2 + 1).toFixed(1), oy = acy(x, y) - CS / 2 + 1; // dessin de l'obstacle, prévu pour un carré de CS
     if (ob) h += A.terrain === 'bambou'
-      ? `<g pointer-events="none"><rect x="${x * CS + 3}" y="${y * CS + 3}" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#26321c"/>${[10, 20, 31].map((dx, i) => `<line x1="${x * CS + dx}" y1="${y * CS + 42}" x2="${x * CS + dx + 2}" y2="${y * CS + 6 + i * 3}" stroke="#7d8f5f" stroke-width="2.4"/>`).join('')}</g>`
-      : `<g pointer-events="none"><ellipse cx="${x * CS + CS / 2 - 1}" cy="${y * CS + CS / 2 + 6}" rx="${CS * 0.38}" ry="${CS * 0.22}" fill="#00000040"/><path d="M${x * CS + 9} ${y * CS + 36} L${x * CS + 16} ${y * CS + 14} L${x * CS + 28} ${y * CS + 9} L${x * CS + 40} ${y * CS + 22} L${x * CS + 41} ${y * CS + 36} Z" fill="#6e675d" stroke="#1c1916"/><path d="M${x * CS + 16} ${y * CS + 14} L${x * CS + 24} ${y * CS + 22} L${x * CS + 28} ${y * CS + 9}" fill="none" stroke="#8e867a"/></g>`;
+      ? `<g pointer-events="none" transform="translate(${ox} ${oy})"><rect x="3" y="3" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#26321c"/>${[10, 20, 31].map((dx, i) => `<line x1="${dx}" y1="42" x2="${dx + 2}" y2="${6 + i * 3}" stroke="#7d8f5f" stroke-width="2.4"/>`).join('')}</g>`
+      : `<g pointer-events="none" transform="translate(${ox} ${oy})"><ellipse cx="${CS / 2 - 1}" cy="${CS / 2 + 6}" rx="${CS * 0.38}" ry="${CS * 0.22}" fill="#00000040"/><path d="M9 36 L16 14 L28 9 L40 22 L41 36 Z" fill="#6e675d" stroke="#1c1916"/><path d="M16 14 L24 22 L28 9" fill="none" stroke="#8e867a"/></g>`;
   }
-  reach.forEach((c: Arena.Pos) => { h += `<circle class="reach" cx="${c.x * CS + CS / 2 - 1}" cy="${c.y * CS + CS / 2 - 1}" r="8"/>`; });
+  // zone de déplacement : voile et contour d'or, comme en relief (Hervé, 22/12/2026) ; le contour passe sous les voiles, seul le pourtour dépasse
+  const zone = [...reach.values()] as Arena.Pos[], cernees = zone.length && f ? [...zone, f] : [];
+  h += cernees.map(c => `<polygon class="acontour" points="${caseAr(c.x, c.y, 1)}"/>`).join('') + cernees.map(c => `<polygon class="afond" points="${caseAr(c.x, c.y, 1)}" fill="var(--${A.terrain})"/>`).join('');
+  h += zone.map(c => `<polygon class="areach" points="${caseAr(c.x, c.y, 0.97)}"/>`).join('');
   A.fighters.filter(o => o.hp > 0).forEach(o => {
-    const cx = o.x * CS + CS / 2 - 1, cy = o.y * CS + CS / 2 - 3, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
+    const cx = +acx(o.x).toFixed(1), cy = acy(o.x, o.y) - 2, t = tg.find(z => z.id === o.id), lx = o.x === 0 ? cx + 30 : cx - 30;
     h += `<g class="afig ${f && o.id !== f.id ? 'wait' : ''}" data-id="${o.id}" style="cursor:pointer"><circle cx="${cx}" cy="${cy}" r="22" fill="transparent"/>`
       + (f && o.id === f.id ? `<circle class="act pulse" cx="${cx}" cy="${cy}" r="22"/>` : '')
       + (o.id === arenaFocus ? `<circle class="focusring" cx="${cx}" cy="${cy}" r="25"/>` : '')

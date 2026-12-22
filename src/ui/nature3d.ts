@@ -27,7 +27,7 @@ function colorize(g: G, c: number | THREE.Color, k = 1) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
-class Bag {
+export class Bag {
   parts: G[] = [];
   add(g: G, c: number | THREE.Color, k = 1) { this.parts.push(colorize(g.index ? g.toNonIndexed() : g, c, k)); }
   mesh(mat: THREE.Material, shadow = true) {
@@ -42,7 +42,7 @@ const COL = {
 };
 
 /** Ruban posé sur le sol le long d'une ligne (filigrane des cases, contour des zones de départ). */
-function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number }, w: number, hf: (x: number, z: number) => number, lift: number, c: number) {
+export function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number }, w: number, hf: (x: number, z: number) => number, lift: number, c: number) {
   const len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / 0.12)), nx = -(b.z - a.z) / len * w / 2, nz = (b.x - a.x) / len * w / 2;
   const pos: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -269,12 +269,10 @@ export function natureBoard(v: NatureBoardIn) {
 
 // ---------------------------------------------------------------- arène
 /** Arène du terrain (demande d'Hervé le 20/12/2026 : tuiles et décor extérieur propres à chaque terrain).
- *  style « dalles » : chaque case est une dalle du terrain (pierre grise et cailloux en colline, pierres mouillées à fleur d'eau au marais,
- *  terre sombre et feuilles mortes en bambouseraie, mottes d'herbe en plaine), joints creusés entre elles ;
- *  « sol » : sol continu du terrain, grille en filigrane ; « avant » : l'arène d'avant (sol neutre, rien autour).
+ *  « sol » : sol continu du terrain ; « avant » : l'arène d'avant (sol neutre, rien autour).
  *  Autour : pentes rocheuses et pins (colline), eau, roseaux et nénuphars (marais), forêt de bambous (bambouseraie), herbes hautes (plaine) ;
  *  puis le sol se perd dans la brume sur le fond peint (fondu). Les objets modélisés à poser sont rendus dans userData.poses. */
-export interface NatureArenaOpts { style?: 'dalles' | 'sol' | 'avant'; fondu?: boolean; herbes?: boolean;
+export interface NatureArenaOpts { style?: 'sol' | 'avant'; fondu?: boolean; herbes?: boolean;
   /** Sols photographiés du terrain (Poly Haven, CC0 ; textures choisies par Hervé le 20/12/2026), mêlés en 2 ou 3 zones ;
    *  variante : tirage de la version (zones, sol dominant) propre à chaque combat. */
   sol?: { couches: SolCouche[]; variante?: number };
@@ -402,7 +400,7 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
 
 export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: NatureArenaOpts = {}) {
   const hx = ex / 2, hz = ez / 2, out = new THREE.Group(); out.name = 'natureArena';
-  const style = o.style || 'avant', themed = style !== 'avant', dal = style === 'dalles';
+  const themed = (o.style || 'avant') !== 'avant';
   const wet = terrain === 'riziere', Y = ARENA_TOP, poses: Pose[] = []; out.userData.poses = poses;
   const R = (i: number, k: number) => h2(i, k, 31);
   /** distance au bord de la grille (négative dedans) */
@@ -411,7 +409,6 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     const d = dEdge(x, z);
     let h = Y + (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.03 * smooth(-0.3, 0.2, d);
     if (wet) h -= 0.05;
-    if (dal && d < 0.05) h -= wet ? 0.03 : 0.035; // joints creusés entre les dalles
     h += smooth(0.5, 6, d) * (vnoise(x * 0.2, z * 0.2, 4) * 1.2 - 0.3);
     if (terrain === 'colline') h += themed ? smooth(0.35, 2.6, d) * (0.5 + vnoise(x * 0.6, z * 0.6, 8) * 2.2) : smooth(0.8, 4, d) * vnoise(x * 0.5, z * 0.5, 8) * 1.4; // la montagne monte autour
     if (themed && wet) h -= smooth(0.2, 1.2, d) * 0.12; // l'eau s'étend autour
@@ -456,37 +453,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse) ; plus grande autour de l'arène du marais
     const sh = new THREE.Shape(), big = themed ? 1.55 : 0.82; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
     if (themed && o.sol) out.add(eauMarais(ex, ez, big, Y, dEdge, o.eau)); else {
-    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + (dal ? -0.012 : 0.005), 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: o.sol ? 0.42 : themed ? 0.72 : 0.6 })); w.receiveShadow = true; out.add(w); } }
-
-  // dalles : une par case, bords un peu irréguliers, teinte propre au terrain
-  if (dal) {
-    const tiles: G[] = [], bits: G[] = [], inked: G[] = [];
-    const tc = { colline: [0x9a978f, 0x86837b], riziere: [0x6f7466, 0x5d6356], bambou: [0x5c5440, 0x4e4836], plaine: [0x8e9461, 0x7f8756] }[terrain];
-    for (let i = 0; i < Math.round(ex); i++) for (let j = 0; j < Math.round(ez); j++) {
-      const cx = -hx + i + 0.5, cz = -hz + j + 0.5, s = new THREE.Shape(), id = i * 31 + j;
-      for (let k = 0; k < 8; k++) { const a = Math.PI / 4 + k * Math.PI / 4, cr = k % 2 === 0, rr = (cr ? 0.455 * Math.SQRT2 * 0.93 : 0.455) + (R(id, k) - 0.5) * 0.04;
-        const px = Math.cos(a) * rr, pz = Math.sin(a) * rr; k ? s.lineTo(px, pz) : s.moveTo(px, pz); }
-      const th = wet ? 0.05 : 0.06, t = new THREE.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.015, bevelSegments: 1, steps: 1 });
-      t.rotateX(-Math.PI / 2); t.translate(cx, Y - th - 0.015, cz); // dessus de la dalle à la hauteur des pions
-      const col = new THREE.Color(tc[(i + j) % 2]).multiplyScalar(0.92 + R(id, 9) * 0.16);
-      tiles.push(colorize(t.index ? t.toNonIndexed() : t, col));
-      if (terrain === 'colline') for (let k = 0; k < 2 + Math.floor(R(id, 11) * 2); k++) { // cailloux aux coins, jamais au centre
-        const a = Math.PI / 4 + Math.floor(R(id, 20 + k) * 4) * Math.PI / 2 + (R(id, 30 + k) - 0.5) * 0.5, rr = 0.34 + R(id, 40 + k) * 0.08;
-        inked.push(E.rock(cx + Math.cos(a) * rr, Y - 0.02, cz + Math.sin(a) * rr, 0.035 + R(id, 50 + k) * 0.03, id * 7 + k, 0.8)); }
-      if (terrain === 'bambou') for (let k = 0; k < 6; k++) { // feuilles de bambou tombées
-        const a = R(id, 60 + k) * 6.28, rr = 0.12 + R(id, 70 + k) * 0.3, L = 0.09 + R(id, 80 + k) * 0.05;
-        bits.push(colorize(new THREE.PlaneGeometry(L, L * 0.22).rotateX(-Math.PI / 2).rotateY(R(id, 90 + k) * 6.28).translate(cx + Math.cos(a) * rr, Y + 0.003, cz + Math.sin(a) * rr), new THREE.Color([0x9b8a55, 0x7d7a4a, 0xa8925c][k % 3]))); }
-      if (terrain === 'riziere' && R(id, 12) > 0.6) { const a = R(id, 13) * 6.28; bits.push(E.lilyPad(cx + Math.cos(a) * 0.5, Y - 0.008, cz + Math.sin(a) * 0.5, 0.06 + R(id, 14) * 0.03, id)); }
-    }
-    const tm = new THREE.Mesh(mergeGeometries(tiles, false)!, E.inkMat()); tm.receiveShadow = true; tm.castShadow = false; tm.name = 'dalles'; out.add(tm);
-    if (bits.length) { const m = new THREE.Mesh(mergeGeometries(bits, false)!, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: E.toonRamp(), side: THREE.DoubleSide })); m.receiveShadow = true; out.add(m); }
-    if (inked.length) { const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.008)); }
-  } else if (themed && terrain === 'colline' && !o.sol) { // sol continu : cailloux semés (le sol photographié a déjà les siens)
-    const inked: G[] = [];
-    for (let k = 0; k < 70; k++) { const x = (R(k, 1) - 0.5) * ex, z = (R(k, 2) - 0.5) * ez, fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
-      if (Math.hypot(fx, fz) < 0.32) continue; inked.push(E.rock(x, hf(x, z) - 0.015, z, 0.03 + R(k, 3) * 0.035, k, 0.8)); }
-    const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.008));
-  }
+    const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: o.sol ? 0.42 : themed ? 0.72 : 0.6 })); w.receiveShadow = true; out.add(w); } }
 
   // décor autour de l'arène, propre au terrain (Hervé, 20/12/2026 : « on doit se croire dans une montagne »)
   /** Point au hasard autour de la grille, entre d0 et d1 du bord, plutôt au fond et sur les côtés (le devant reste dégagé pour la vue). */
@@ -563,26 +530,19 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 75) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 76) * 6.28, sx: t.sx, sz: t.sz }); } }
   }
-  if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : aux coins des cases (jamais au centre, où se tient le pion) et autour
-    const corners: [number, number][] = [];
-    for (let i = 0; i <= Math.round(ex); i++) for (let j = 0; j <= Math.round(ez); j++) if (R(i * 17 + j, 1300) < (terrain === 'riziere' ? 0.25 : 0.45)) corners.push([-hx + i, -hz + j]);
+  if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : autour de la grille, jamais sur les cases (Hervé, 22/12/2026 : elles brouillaient le quadrillage)
     const tones = terrain === 'colline' ? [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)] : E.VERTE;
     out.add(E.tallGrass(terrain === 'bambou' ? 3200 : 2600, rr => {
-      if (rr() < 0.45 && corners.length) { const c = corners[Math.floor(rr() * corners.length)], a = rr() * 6.28, d0 = rr() * 0.17, x = c[0] + Math.cos(a) * d0, z = c[1] + Math.sin(a) * d0;
-        return [x, Math.max(hf(x, z), wet ? Y - 0.05 : -9) - 0.01, z, 0.11 + rr() * 0.06]; }
       const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), d = dEdge(x, z);
       if (d < 0.15 || d > 3 || vnoise(x * 1.1, z * 1.1, 77) < 0.5) return null; // en massifs, pas en tapis
       return [x, hf(x, z) - 0.01, z, (z > hz ? 0.14 : 0.2) + rr() * 0.08];
     }, 19, herbesDeSaison(tones)));
   }
-  if (wet) { // roseaux et massettes (Hervé, 18/12/2026 : plus de roseaux dans les marais) : touffes serrées autour de l'arène,
-    // et petites touffes aux coins des cases, jamais au centre où se tient le pion
+  if (wet) { // roseaux et massettes (Hervé, 18/12/2026 : plus de roseaux dans les marais) : touffes serrées autour de l'arène, jamais sur les cases (22/12/2026)
     const reeds: G[] = [], rr = (k: number) => h2(k, 7, 31), nOut = themed ? (peinture() ? 110 : 200) : 110, spread = themed ? 2.4 : 1.3;
     for (let i = 0; i < nOut; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * spread;
       const x = side < 2 ? t * (hx + 0.6) : (side === 2 ? -1 : 1) * (hx + out_), z = side < 2 ? (side ? -1 : 1) * (hz + out_) : t * (hz + 0.6);
       reeds.push(E.reed(x, Math.max(hf(x, z), Y - 0.06), z, (0.45 + rr(i + 400) * 0.4) * (side === 0 ? 0.6 : 1), 900 + i)); }
-    for (let i = 0; i < 18; i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
-      reeds.push(E.reed(cx + (rr(i + 800) - 0.5) * 0.12, hf(cx, cz), cz + (rr(i + 850) - 0.5) * 0.12, 0.22 + rr(i + 500) * 0.12, 1000 + i)); }
     if (themed && o.nen) { // nénuphars peints d'Hervé (20/12/2026) : massifs autour de la grille, jamais dans la zone quadrillée
       const nen: E.Nenuphar[] = [];
       for (let i = 0; i < 44; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) nen.push({ x: p.x, y: Y - 0.006, z: p.z, d: 0.75 + rr(i) * 0.4, rot: rr(i + 40) * 6.28, i: Math.floor(rr(i + 80) * 6) }); }
@@ -617,16 +577,9 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     }
     if (themed) { const w = E.wisps([-4, 0, 4].map(x => [x, Y + 0.3, -hz - 1.2]), 40); if (w) out.add(w); }
   }
-  if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
-    if (Math.abs(x) < hx && Math.abs(z) < hz && (Math.hypot(fx, fz) < (dal ? 0.62 : 0.34))) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
+  if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), dedans = dEdge(x, z) < 0;
+    if (dedans && vnoise(x * 1.3, z * 1.3, 5) < 0.62) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, dedans ? 0.5 : 1.2]; }, 5)); // herbe rase sur les cases, par plaques
   if (!o.fondu) out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
-  // grille en filigrane (les dalles se suffisent : traits plus légers)
-  const grid = new Bag(), lift = wet ? 0.07 : 0.01;
-  if (!dal) {
-    for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
-    for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
-    const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;
-    gm.renderOrder = 2; gm.name = 'grille'; out.add(gm);
-  }
+  out.userData.hf = hf; // hauteur du sol : la grille et la zone de déplacement (arena3d.ts) s'y posent
   return out;
 }

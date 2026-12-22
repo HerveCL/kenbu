@@ -48,7 +48,7 @@ await rapide(false); await page.evaluate(() => { const d = window.kenbuDebug, A 
 await attend(['D2|D5'], 'pas');
 await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0);
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.find(o => o.owner === 1 && o.hp > 0);
-  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = f.x + dx, y = f.y + dy; if (x >= 0 && y >= 0 && x < d.Arena.W && y < d.Arena.H && !A.obs.has(x + ',' + y) && !A.fighters.some(o => o.x === x && o.y === y)) { e.x = x; e.y = y; break; } }
+  for (const { x, y } of d.Arena.neighbors(f)) { if (x >= 0 && y >= 0 && x < d.Arena.W && y < d.Arena.H && !A.obs.has(x + ',' + y) && !A.fighters.some(o => o.x === x && o.y === y)) { e.x = x; e.y = y; break; } }
   d.render(); });
 await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0); await vider();
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); window.arme = f.weapon; d.Arena.doAttack(A, d.Arena.targets(A, f).find(t => t.melee).id); d.render(); });
