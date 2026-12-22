@@ -4,56 +4,58 @@
 @font-face{font-family:Faustina;font-weight:700 800;font-display:swap;src:url(../assets/polices/faustina-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB}
 
 /* Bandeaux « lavis d'encre » du plateau, du placement et de l'arène (PC, choix d'Hervé le 22/12/2026).
-   Tailles 42 / 32 / 22 / 17 / 15 ; sous 1 840 px de large, tout le bandeau rapetisse d'un bloc (--bz). */
+   Tailles du design system : 32 (résultat), 22, 17 et 15 ; sous 1 840 px de large, tout le bandeau rapetisse d'un bloc (--bz). */
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N]{--t:#e9dfc8;--d:#cdc2ab;--f:#e9dfc82e;--encre:#171513;--toi:#e08b74;--lui:#93abc9;--bz:1}
 /* l'encre : noir uni sous les textes, puis dégradé régulier ; mêmes fondus dans les coins du haut */
-html[data-pc=N] #actionbar{position:fixed;z-index:4;display:flex;align-items:center;left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;height:calc(124px*var(--bz));min-height:0;margin:0;padding:0;gap:0;box-sizing:border-box;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--t);font-size:17px;line-height:1.3;pointer-events:none}
+html[data-pc=N] #actionbar{position:fixed;z-index:4;display:flex;align-items:center;left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;height:calc(96px*var(--bz));min-height:0;margin:0;padding:0;gap:0;box-sizing:border-box;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--t);font-size:17px;line-height:1.3;pointer-events:none}
 html[data-pc=N] #actionbar[hidden]{display:none}
-html[data-pc=N] #actionbar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(124px*var(--bz) + 34vh);z-index:-1;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - 34.6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px 34.6vh repeat-x}
+html[data-pc=N] #actionbar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(96px*var(--bz) + 17vh);z-index:-1;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - 17.6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px 17.6vh repeat-x}
 html[data-pc=N] .boardwrap::after{content:"";position:fixed;left:0;right:0;top:0;height:230px;z-index:1;pointer-events:none;background:radial-gradient(560px 190px at 0 0,#141210e6,#141210b8 30%,#14121066 58%,#14121020 82%,#14121000),radial-gradient(820px 180px at 100% 0,#141210e6,#141210b8 30%,#14121066 58%,#14121020 82%,#14121000)}
-html[data-pc=N] #actionbar .bin{zoom:var(--bz);flex:1;width:100%;max-width:1920px;height:108px;margin:0 auto;padding:0 40px;box-sizing:border-box;display:flex;align-items:center;pointer-events:auto}
-html[data-pc=N] .bin .bv{flex:none;width:1px;height:72px;margin:0 26px;background:var(--f)}
+html[data-pc=N] #actionbar .bin{zoom:var(--bz);flex:1;width:100%;max-width:1920px;height:88px;margin:0 auto;padding:0 40px;box-sizing:border-box;display:flex;align-items:center;pointer-events:auto}
+html[data-pc=N] .bin .bv{flex:none;width:1px;height:58px;margin:0 22px;background:var(--f)}
 /* portraits sur une touche de papier */
 html[data-pc=N] .bin .portrait{position:relative;flex:none;border:0;border-radius:0;outline:0;box-shadow:none;overflow:visible;isolation:isolate;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}
 html[data-pc=N] .bin .portrait img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;border-radius:0;-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 html[data-pc=N] .bin .bvis{flex:none;min-height:0;padding:0;border-radius:50%;background:none;box-shadow:none}html[data-pc=N] .bin .bvis:hover .portrait{filter:brightness(1.12)}
+/* bandeau resserré (Hervé, 22/12/2026 : il prenait trop de place) : portraits, chiffres et pictos réduits, aucun texte sous 15 px */
+html[data-pc=N] .bin :is(.selchip>.portrait,.bvis>.portrait){width:76px!important;height:76px!important}
 /* pion : nom, rang, arme, vie en lames, chiffres nus */
-html[data-pc=N] .bin .selchip,html[data-pc=N] .bin .asheet{position:relative;display:flex;align-items:center;flex:none;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--t);font-size:17px;line-height:1.3;opacity:1}
+html[data-pc=N] .bin .selchip,html[data-pc=N] .bin .asheet{position:relative;display:flex;align-items:center;flex:none;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--t);font-size:15px;line-height:1.25;opacity:1}
 html[data-pc=N] .bin .selchip.empty{color:var(--d);white-space:normal;max-width:620px}
-html[data-pc=N] .bin .bid{flex:none;width:324px;margin-left:18px;display:block}
+html[data-pc=N] .bin .bid{flex:none;width:292px;margin-left:16px;display:block}
 html[data-pc=N] .bin .bnm{display:flex;align-items:baseline;gap:12px;white-space:nowrap}
-html[data-pc=N] .bin .bnm .who{font:700 32px/1.1 Faustina,serif;color:var(--t);flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+html[data-pc=N] .bin .bnm .who{font:700 22px/1.1 Faustina,serif;color:var(--t);flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis}
 html[data-pc=N] .bin .bty{display:flex;align-items:center;gap:8px;min-width:0;color:var(--d)}html[data-pc=N] .bin .bty>span{overflow:hidden;text-overflow:ellipsis}html[data-pc=N] .bin .bty .rank{flex:none;color:var(--t);margin:0}
 html[data-pc=N] .bin .bxp{font-size:17px;letter-spacing:1px;color:var(--t)}html[data-pc=N] .bin .bxp i{font-style:normal;opacity:.45}
-html[data-pc=N] .bin .bpv{display:flex;align-items:center;gap:12px;margin-top:5px}html[data-pc=N] .bin .bpv>b{font-size:22px;line-height:1}
+html[data-pc=N] .bin .bpv{display:flex;align-items:center;gap:12px;margin-top:4px}html[data-pc=N] .bin .bpv>b{font-size:17px;line-height:1}
 html[data-pc=N] .bin .bst{display:flex;margin-left:8px}
-html[data-pc=N] .bin .sst{position:relative;display:block;min-width:52px;padding:0 17px;border-left:1px solid var(--f);border-radius:0;background:none;box-shadow:none;color:var(--t);text-align:center}html[data-pc=N] .bin .sst:first-child{border:0}
-html[data-pc=N] .bin .sst b{display:block;font-size:32px;line-height:1.05}html[data-pc=N] .bin .sst small{font-size:15px;letter-spacing:0;color:var(--d)}
+html[data-pc=N] .bin .sst{position:relative;display:block;min-width:48px;padding:0 14px;border-left:1px solid var(--f);border-radius:0;background:none;box-shadow:none;color:var(--t);text-align:center}html[data-pc=N] .bin .sst:first-child{border:0}
+html[data-pc=N] .bin .sst b{display:block;font-size:22px;line-height:1.05}html[data-pc=N] .bin .sst small{font-size:15px;letter-spacing:0;color:var(--d)}
 html[data-pc=N] .bin .sst sup{position:absolute;font-size:17px;line-height:1;margin-left:2px;top:2px}
-html[data-pc=N] .bin .sst em{position:absolute;margin:9px 0 0 4px;font-style:normal;font-size:15px;line-height:1}html[data-pc=N] .bin .sst em.up{color:#a9c48b}html[data-pc=N] .bin .sst em.dn{color:#ef7562}
+html[data-pc=N] .bin .sst em{position:absolute;margin:6px 0 0 3px;font-style:normal;font-size:15px;line-height:1}html[data-pc=N] .bin .sst em.up{color:#a9c48b}html[data-pc=N] .bin .sst em.dn{color:#ef7562}
 /* vie : lames d'armure */
-html[data-pc=N] .bin .hpbar{--c:var(--toi);display:flex;gap:3px;width:250px;height:16px;margin:0}html[data-pc=N] .bin .hpbar.fine{gap:2px}html[data-pc=N] .bin .hpbar.p1{--c:var(--lui)}
+html[data-pc=N] .bin .hpbar{--c:var(--toi);display:flex;gap:3px;width:216px;height:13px;margin:0}html[data-pc=N] .bin .hpbar.fine{gap:2px}html[data-pc=N] .bin .hpbar.p1{--c:var(--lui)}
 html[data-pc=N] .bin .hpbar i,html[data-pc=N] .bin .hpbar.p0 i,html[data-pc=N] .bin .hpbar.p1 i{flex:1;background:var(--c);opacity:.22;box-shadow:none;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}
 html[data-pc=N] .bin .hpbar i.on{opacity:1}html[data-pc=N] .bin .hpbar i.lose{opacity:1;background:#e0473a}
 html[data-pc=N] .bin .sico{color:inherit}
 /* consulter : chip arrondie à contour fin */
-html[data-pc=N] .bchip,html[data-pc=N] #legend.open .lg,html[data-pc=N] .atag{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:0;height:36px;padding:0 16px 0 12px;border-radius:18px;background:none;box-shadow:inset 0 0 0 1px #cdc2abaa;color:var(--t);font:400 17px/1 Faustina,serif;white-space:nowrap;-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-pc=N] .bchip,html[data-pc=N] #legend.open .lg,html[data-pc=N] .atag{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:0;height:32px;padding:0 14px 0 11px;border-radius:16px;background:none;box-shadow:inset 0 0 0 1px #cdc2abaa;color:var(--t);font:400 17px/1 Faustina,serif;white-space:nowrap;-webkit-backdrop-filter:none;backdrop-filter:none}
 html[data-pc=N] .bchip:hover,html[data-pc=N] #legend.open .lg:hover,html[data-pc=N] .atag:hover,html[data-pc=N] .bchip[aria-expanded=true]{background:#e9dfc81f;box-shadow:inset 0 0 0 1.5px var(--t)}
 html[data-pc=N] .bchip:not(:has(svg)){padding:0 16px}
 /* choisir puis décider */
-html[data-pc=N] .bin .bact{flex:none;width:510px;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}
+html[data-pc=N] .bin .bact{flex:none;width:440px;margin-left:auto;display:flex;align-items:center;justify-content:flex-end}
 html[data-pc=N] .bin .bact>:first-child:not(.fini>*){margin-right:auto}
 html[data-pc=N] .bin .dots{display:flex;flex-direction:row;gap:6px;order:0;margin-right:14px!important}
-html[data-pc=N] .bin .dots i.step{width:34px;height:auto;border:0;border-radius:0;background:none;display:block;color:var(--t);opacity:.25}html[data-pc=N] .bin .dots i.step.on{color:var(--t);opacity:1}html[data-pc=N] .bin .dots i.step svg{display:block;width:34px;height:34px}
-html[data-pc=N] .bin .bpas{line-height:1.25}html[data-pc=N] .bin .bpas b{display:block;font-size:22px}html[data-pc=N] .bin .bpas span{display:block;color:var(--d)}
+html[data-pc=N] .bin .dots i.step{width:28px;height:auto;border:0;border-radius:0;background:none;display:block;color:var(--t);opacity:.25}html[data-pc=N] .bin .dots i.step.on{color:var(--t);opacity:1}html[data-pc=N] .bin .dots i.step svg{display:block;width:28px;height:28px}
+html[data-pc=N] .bin .bpas{line-height:1.25}html[data-pc=N] .bin .bpas b{display:block;font-size:17px}html[data-pc=N] .bin .bpas span{display:block;color:var(--d)}
 html[data-pc=N] .bin .dots~.bpas{margin:0 auto 0 14px}html[data-pc=N] .bin .bpas.droite{text-align:right;margin:0 14px 0 auto}
-html[data-pc=N] #actionbar .bin .bsc{position:relative;z-index:0;flex:none;display:block;line-height:1;order:0;min-width:168px;min-height:0;height:64px;margin-left:24px;padding:0 26px;border:0;border-radius:0;background:none;box-shadow:none;animation:none;color:#f3ead2;font:700 22px/1 Faustina,serif;white-space:nowrap}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:62px;box-sizing:border-box}
+html[data-pc=N] #actionbar .bin .bsc{position:relative;z-index:0;flex:none;display:block;line-height:1;order:0;min-width:142px;min-height:0;height:50px;margin-left:20px;padding:0 22px;border:0;border-radius:0;background:none;box-shadow:none;animation:none;color:#f3ead2;font:700 17px/1 Faustina,serif;white-space:nowrap}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:50px;box-sizing:border-box}
 html[data-pc=N] .bin .bsc::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
 html[data-pc=N] .bin .bsc:hover::before{background:#a5503f}html[data-pc=N] .bin .bsc:active{transform:translateY(1px)}
-html[data-pc=N] .bin .bpi{position:relative;flex:none;width:44px;height:44px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:none;box-shadow:none;color:var(--t)}
-html[data-pc=N] .bin .bpi>svg{width:28px;height:28px}html[data-pc=N] .bin .bpi:hover{background:#e9dfc824;box-shadow:0 0 0 1.5px #e9dfc880}html[data-pc=N] .bin .bpi.run{color:var(--toi)}
-html[data-pc=N] .bin #aAuto{margin-left:18px}
+html[data-pc=N] .bin .bpi{position:relative;flex:none;width:38px;height:38px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:none;box-shadow:none;color:var(--t)}
+html[data-pc=N] .bin .bpi>svg{width:23px;height:23px}html[data-pc=N] .bin .bpi:hover{background:#e9dfc824;box-shadow:0 0 0 1.5px #e9dfc880}html[data-pc=N] .bin .bpi.run{color:var(--toi)}
+html[data-pc=N] .bin #aAuto{margin-left:12px}
 html[data-pc=N] .bin .blien{min-height:44px;padding:0 4px;background:none;box-shadow:none;border-radius:0;color:var(--t);font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:var(--d);text-underline-offset:6px}html[data-pc=N] .bin .blien:hover{text-decoration-color:var(--t);text-decoration-thickness:2px}
 /* infobulles : petit papier, comme les fenêtres */
 html[data-pc=N] .btip{position:absolute;right:0;bottom:calc(100% + 14px);z-index:9;width:max-content;max-width:330px;height:auto;margin:0;padding:11px 16px 12px;box-sizing:border-box;border-radius:3px;background:#efe6d0;color:#6b4a2e;box-shadow:0 8px 22px #000a;font:400 17px/1.35 Faustina,serif;text-align:left;white-space:normal;visibility:hidden;pointer-events:none}
@@ -61,37 +63,37 @@ html[data-pc=N] .btip b{display:block;color:#4a2c18;font-size:17px}html[data-pc=
 html[data-pc=N] :is(.bpi,.soin):hover>.btip,html[data-pc=N] :is(.bpi,.soin):focus-visible>.btip,html[data-pc=N] .steps:hover>.ahint{visibility:visible}html[data-pc=N] .steps:has(.bpi:hover)>.ahint{visibility:hidden}
 /* arène : file « Ensuite » */
 html[data-pc=N] .bin .afrise{flex:none}
-html[data-pc=N] .bin .fstrip{display:flex;align-items:flex-end;gap:18px;height:auto;padding:0;overflow:visible}
-html[data-pc=N] .bin .fpart>small{display:block;margin-bottom:3px;font-size:15px;line-height:1.2;color:var(--d);white-space:nowrap}html[data-pc=N] .bin .fpart>div{display:flex;gap:12px}
-html[data-pc=N] .bin .fpart+.fpart{padding-left:18px;border-left:1px solid var(--f)}
-html[data-pc=N] .bin .ftile{display:block;width:72px;padding:0;color:var(--t);background:none;box-shadow:none;cursor:pointer}
-html[data-pc=N] .bin .frk{position:relative;display:block;width:66px;margin:0 auto}html[data-pc=N] .bin .mon{position:absolute;left:-3px;bottom:-1px;width:20px;height:20px}
-html[data-pc=N] .bin .ftile .hpbar{width:100%;height:10px;margin-top:5px;gap:1px}
+html[data-pc=N] .bin .fstrip{display:flex;align-items:flex-end;gap:15px;height:auto;padding:0;overflow:visible}
+html[data-pc=N] .bin .fpart>small{display:block;margin-bottom:2px;font-size:15px;line-height:1.1;color:var(--d);white-space:nowrap}html[data-pc=N] .bin .fpart>div{display:flex;gap:9px}
+html[data-pc=N] .bin .fpart+.fpart{padding-left:15px;border-left:1px solid var(--f)}
+html[data-pc=N] .bin .ftile{display:block;width:56px;padding:0;color:var(--t);background:none;box-shadow:none;cursor:pointer}
+html[data-pc=N] .bin .frk{position:relative;display:block;width:52px;margin:0 auto}html[data-pc=N] .bin .frk .portrait{width:52px!important;height:52px!important}html[data-pc=N] .bin .mon{position:absolute;left:-3px;bottom:-1px;width:18px;height:18px}
+html[data-pc=N] .bin .ftile .hpbar{width:100%;height:8px;margin-top:4px;gap:1px}
 html[data-pc=N] .bin .ftile:hover .portrait{filter:brightness(1.12)}html[data-pc=N] .bin .ftile.focus{box-shadow:0 4px 0 -1px var(--encre),0 6px 0 -1px var(--t);border-radius:0}html[data-pc=N] .bin .ftile.dead{opacity:.7}
-html[data-pc=N] .bin .breg{position:absolute;left:114px;top:-9px;font-size:15px;line-height:1;color:var(--d);white-space:nowrap}
+html[data-pc=N] .bin .breg{position:absolute;left:92px;top:-10px;font-size:15px;line-height:1;color:var(--d);white-space:nowrap}
 /* arène : les deux signes, dessinés à même l'encre */
 html[data-pc=N] .bin .steps{position:relative;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-start;gap:0;flex:none;height:auto;margin:0;overflow:visible;font-size:15px;color:var(--d)}
-html[data-pc=N] .bin .sg{position:relative;width:100px;text-align:center;color:var(--t)}html[data-pc=N] .bin .g{position:relative;display:grid;place-items:center;height:56px}html[data-pc=N] .bin .g>.sico{width:46px;height:46px}
-html[data-pc=N] .bin .sg small{display:block;margin-top:4px;font-size:15px;line-height:1.35;color:var(--d);white-space:nowrap}
-html[data-pc=N] .bin .sg.on small{font-size:17px;line-height:1.2;font-weight:700;color:var(--t)}html[data-pc=N] .bin .sg.on .g::after{content:"";position:absolute;left:50%;bottom:-30px;width:46px;margin-left:-23px;height:3px;border-radius:2px;background:var(--t)}
+html[data-pc=N] .bin .sg{position:relative;width:96px;text-align:center;color:var(--t)}html[data-pc=N] .bin .g{position:relative;display:grid;place-items:center;height:42px}html[data-pc=N] .bin .g>.sico{width:35px;height:35px}
+html[data-pc=N] .bin .sg small{display:block;margin-top:3px;font-size:15px;line-height:1.3;color:var(--d);white-space:nowrap}
+html[data-pc=N] .bin .sg.on small{font-size:15px;line-height:1.2;font-weight:700;color:var(--t)}html[data-pc=N] .bin .sg.on .g::after{content:"";position:absolute;left:50%;bottom:-28px;width:36px;margin-left:-18px;height:2px;border-radius:2px;background:var(--t)}
 html[data-pc=N] .bin .sg.wait .g>svg{opacity:.42}html[data-pc=N] .bin .sg.done .g>svg:first-child{opacity:.5}html[data-pc=N] .bin .sg.non .g>svg:first-child{opacity:.25}
-html[data-pc=N] .bin .ck{position:absolute;right:14px;bottom:0;width:24px;height:24px}html[data-pc=N] .bin .no{position:absolute;width:56px;height:56px;opacity:.75}
-html[data-pc=N] .bin .li{flex:none;width:44px;height:56px;display:grid;place-items:center}html[data-pc=N] .bin .li:empty::before{content:"";width:28px;height:1px;background:var(--d);opacity:.6}
-html[data-pc=N] .bin .soin{flex:none;width:76px;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;font:inherit}html[data-pc=N] .bin .soin .g>svg{width:38px;height:38px}html[data-pc=N] .bin .soin:hover{background:#e9dfc81f}
+html[data-pc=N] .bin .ck{position:absolute;right:15px;bottom:0;width:19px;height:19px}html[data-pc=N] .bin .no{position:absolute;width:43px;height:43px;opacity:.75}
+html[data-pc=N] .bin .li{flex:none;width:38px;height:42px;display:grid;place-items:center}html[data-pc=N] .bin .li:empty::before{content:"";width:24px;height:1px;background:var(--d);opacity:.6}
+html[data-pc=N] .bin .soin{flex:none;width:66px;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;font:inherit}html[data-pc=N] .bin .soin .g>svg{width:30px;height:30px}html[data-pc=N] .bin .soin:hover{background:#e9dfc81f}
 html[data-pc=N] #actionbar .bin :is(.sg,.steps)+.bsc{margin-left:auto}
 /* combat fini : le résultat en grand, à côté de « Continuer » (Hervé, 22/12/2026) */
 html[data-pc=N] .bin .fini .res{margin:0;font:700 32px/1.1 Faustina,serif;text-align:right;text-wrap:balance}html[data-pc=N] .bin .fini .res.win{color:var(--toi)}html[data-pc=N] .bin .fini .res.lose{color:var(--lui)}
 /* placement */
 html[data-pc=N] .bin .pqueue{align-items:flex-end;gap:14px;flex:none}html[data-pc=N] .bin .pq{color:var(--d);font-size:15px;gap:2px}html[data-pc=N] .bin .pq small{font-size:15px;line-height:1.2;max-width:88px}
 html[data-pc=N] .bin .pq.next{color:var(--t)}html[data-pc=N] .bin .pq.next .portrait{box-shadow:none}html[data-pc=N] .bin .pq.done{opacity:1}html[data-pc=N] .bin .pq.done .portrait{opacity:.5}
-html[data-pc=N] .bin .pq.done::after{top:44px;right:-4px;width:22px;height:22px;background:#8f4536;color:#f3ead2;font:700 15px/22px Faustina,serif}
-html[data-pc=N] .bin .pmid{flex:1;min-width:0;margin-left:26px}html[data-pc=N] .bin .pnext{flex-wrap:nowrap;gap:14px;color:var(--d);white-space:nowrap}html[data-pc=N] .bin .pnext>b{font:700 22px/1.2 Faustina,serif;color:var(--t)}
-html[data-pc=N] .bin .pnext :is(.utype,.pwpn){font-size:17px;color:var(--d)}html[data-pc=N] .bin .utype .rk{background:none;width:auto;height:auto}html[data-pc=N] .bin .pwpn svg{color:var(--t)}html[data-pc=N] .bin .utype .rk svg{width:14px;height:18px}
-html[data-pc=N] .bin .phint{font-size:17px;color:var(--d)}html[data-pc=N] .bin .phint b{color:var(--t)}
+html[data-pc=N] .bin .pq.done::after{top:34px;right:-4px;width:22px;height:22px;background:#8f4536;color:#f3ead2;font:700 15px/22px Faustina,serif}
+html[data-pc=N] .bin .pmid{flex:1;min-width:0;margin-left:22px}html[data-pc=N] .bin .pq .portrait{width:48px!important;height:48px!important}html[data-pc=N] .bin .pq.next .portrait{width:60px!important;height:60px!important}html[data-pc=N] .bin .pnext{flex-wrap:nowrap;gap:14px;color:var(--d);white-space:nowrap}html[data-pc=N] .bin .pnext>b{font:700 17px/1.2 Faustina,serif;color:var(--t)}
+html[data-pc=N] .bin .pnext :is(.utype,.pwpn){font-size:15px;color:var(--d)}html[data-pc=N] .bin .utype .rk{background:none;width:auto;height:auto}html[data-pc=N] .bin .pwpn svg{color:var(--t)}html[data-pc=N] .bin .utype .rk svg{width:14px;height:18px}
+html[data-pc=N] .bin .phint{font-size:15px;color:var(--d)}html[data-pc=N] .bin .phint b{color:var(--t)}
 html[data-pc=N] .bin .pmid~.bact{width:360px;margin-left:26px}
 /* terrains : la chip du bandeau ouvre leurs effets */
 html[data-pc=N] #legend{display:none}
-html[data-pc=N] #legend.open:not([hidden]){position:fixed;margin:0;display:flex;flex-wrap:wrap;gap:8px;left:50%;right:auto;bottom:calc(136px*var(--bz));transform:translateX(-50%);width:640px;max-width:none;padding:18px 20px;box-sizing:border-box;border-radius:3px;background:#171513f0;box-shadow:0 10px 30px #000a;z-index:6}
+html[data-pc=N] #legend.open:not([hidden]){position:fixed;margin:0;display:flex;flex-wrap:wrap;gap:8px;left:50%;right:auto;bottom:calc(108px*var(--bz));transform:translateX(-50%);width:640px;max-width:none;padding:18px 20px;box-sizing:border-box;border-radius:3px;background:#171513f0;box-shadow:0 10px 30px #000a;z-index:6}
 html[data-pc=N] #legend.open .lg.on{background:#e9dfc8;color:#4a2c18;box-shadow:none}html[data-pc=N] #legend.open .lg.on .tpic{color:#4a2c18!important}html[data-pc=N] #legend.open :is(.lgtog,.lgtog~span){display:none}
 html[data-pc=N] #legend.open .tinfo{position:static;width:auto;flex-basis:100%;margin:8px 0 0;padding:0;background:none;box-shadow:none;color:var(--t);font-size:17px;line-height:1.4}
 html[data-pc=N] :is(#legend,.atip) .tl{margin-right:6px;font:700 17px/1.4 Faustina,serif;letter-spacing:0;text-transform:none;color:var(--d)}
@@ -112,16 +114,16 @@ html[data-pc=N] .overview{height:36px;min-height:0;top:16px;padding:0 18px;backg
 @media(min-width:1650px) and (max-width:1839px) and (min-height:620px){html[data-pc=N]{--bz:.9}}
 @media(min-width:1100px) and (max-width:1649px) and (min-height:620px){
 html[data-pc=N] #actionbar .bin{padding:0 24px}html[data-pc=N] .bin .bv{margin:0 14px}
-html[data-pc=N] .bin :is(.selchip>.portrait,.bvis>.portrait){width:80px!important;height:80px!important}html[data-pc=N] .bin .bid{width:210px;margin-left:14px}
-html[data-pc=N] .bin .bnm{flex-wrap:wrap;gap:0 10px}html[data-pc=N] .bin .bnm .who{font-size:26px;max-width:140px}html[data-pc=N] .bin .bty{order:3;flex:0 0 100%;font-size:15px;line-height:1.25}
-html[data-pc=N] .bin .bpv .hpbar{width:160px}html[data-pc=N] .bin .breg{left:94px;top:-14px}
-html[data-pc=N] .bin .bst{margin-left:0}html[data-pc=N] .bin .sst{min-width:0;padding:0 9px}html[data-pc=N] .bin .sst b{font-size:26px}
+html[data-pc=N] .bin :is(.selchip>.portrait,.bvis>.portrait){width:66px!important;height:66px!important}html[data-pc=N] .bin .bid{width:200px;margin-left:12px}
+html[data-pc=N] .bin .bnm{flex-wrap:wrap;gap:0 10px}html[data-pc=N] .bin .bnm .who{font-size:22px;max-width:140px}html[data-pc=N] .bin .bty{order:3;flex:0 0 100%;font-size:15px;line-height:1.25}
+html[data-pc=N] .bin .bpv .hpbar{width:160px}html[data-pc=N] .bin .breg{left:78px;top:-13px}
+html[data-pc=N] .bin .bst{margin-left:0}html[data-pc=N] .bin .sst{min-width:0;padding:0 9px}html[data-pc=N] .bin .sst b{font-size:22px}
 html[data-pc=N] .bin .fstrip{gap:12px}html[data-pc=N] .bin .fpart+.fpart{padding-left:12px}html[data-pc=N] .bin .fpart>div{gap:8px}
-html[data-pc=N] .bin .ftile{width:56px}html[data-pc=N] .bin .frk{width:52px}html[data-pc=N] .bin .frk .portrait{width:52px!important;height:52px!important}
-html[data-pc=N] .bin .bact{width:470px}html[data-pc=N] .bin .sg{width:90px}html[data-pc=N] .bin .li{width:36px}html[data-pc=N] .bin .soin{width:60px}html[data-pc=N] .bin .ck{right:8px}
-html[data-pc=N] #actionbar .bin .bsc{min-width:136px;padding:0 16px;margin-left:12px}html[data-pc=N] .bin #aAuto{margin-left:6px}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:50px}
+html[data-pc=N] .bin .ftile{width:50px}html[data-pc=N] .bin .frk{width:46px}html[data-pc=N] .bin .frk .portrait{width:46px!important;height:46px!important}
+html[data-pc=N] .bin .bact{width:420px}html[data-pc=N] .bin .sg{width:92px}html[data-pc=N] .bin .li{width:30px}html[data-pc=N] .bin .soin{width:58px}html[data-pc=N] .bin .ck{right:8px}
+html[data-pc=N] #actionbar .bin .bsc{min-width:120px;padding:0 14px;margin-left:12px}html[data-pc=N] .bin #aAuto{margin-left:6px}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:44px}
 html[data-pc=N] .bin .fini .res{font-size:28px}
 }
-@media(min-width:1366px) and (max-width:1459px) and (min-height:620px){html[data-pc=N]{--bz:.93}}
-@media(min-width:1270px) and (max-width:1365px) and (min-height:620px){html[data-pc=N]{--bz:.86}}
-@media(min-width:1100px) and (max-width:1269px) and (min-height:620px){html[data-pc=N]{--bz:.75}}
+@media(min-width:1366px) and (max-width:1459px) and (min-height:620px){html[data-pc=N]{--bz:1}}
+@media(min-width:1270px) and (max-width:1365px) and (min-height:620px){html[data-pc=N]{--bz:.95}}
+@media(min-width:1100px) and (max-width:1269px) and (min-height:620px){html[data-pc=N]{--bz:.82}}
