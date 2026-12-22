@@ -109,7 +109,7 @@
 .campagne .sais b{display:block;font:600 19px/1 "Shippori Mincho",serif}.campagne .sais .n>b{color:var(--red)}
 .campagne .sais .dots{gap:4px;margin-top:5px}.campagne .sais .dots i{box-sizing:border-box;width:9px;height:9px;opacity:1}.campagne .sais .dots i.n{border-width:2px;box-shadow:none}
 /* étendard du clan et compteur de jours pendant la marche */
-.campagne .etendard{position:absolute;pointer-events:none;filter:drop-shadow(0 0 5px #efe8d6) drop-shadow(0 1px 1px #2a190a66)}
+.campagne .drapeau{position:absolute;pointer-events:none;filter:drop-shadow(0 0 5px #efe8d6) drop-shadow(0 1px 1px #2a190a66)}
 .campagne .jours{position:absolute;pointer-events:none;color:var(--sepia);white-space:nowrap;text-shadow:0 0 6px #efe8d6,0 0 6px #efe8d6,0 0 12px #efe8d6,0 0 3px #efe8d6}
 .campagne .jours::before{content:"";position:absolute;inset:-14px -22px;z-index:-1;border-radius:50%;background:#f1ead8;filter:blur(12px);opacity:.88}.campagne .jours{isolation:isolate}
 .campagne .jours.g{transform:translateX(-100%);text-align:right}

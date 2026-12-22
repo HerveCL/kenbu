@@ -322,7 +322,7 @@ function drawMap() {
 }
 /** Étendard du clan : le pied de la hampe est posé en (x, y). */
 const HAMPE = 0.137, RATIO = 148 / 400;
-const etendard = (x: number, y: number, h: number) => `<img class="etendard" src="${imgEtendard}" alt="Ton clan est ici" style="left:${(x - h * RATIO * HAMPE).toFixed(1)}px;top:${(y - h).toFixed(1)}px;height:${h.toFixed(1)}px">`;
+const etendard = (x: number, y: number, h: number) => `<img class="drapeau" src="${imgEtendard}" alt="Ton clan est ici" style="left:${(x - h * RATIO * HAMPE).toFixed(1)}px;top:${(y - h).toFixed(1)}px;height:${h.toFixed(1)}px">`;
 let vue: { X(x: number): number; Y(y: number): number; sc: number; W: number; eh: number } | null = null;
 /** Marche en cours : la fin saute à l'arrivée. */
 let marche: (() => void) | null = null;
@@ -330,7 +330,7 @@ let marche: (() => void) | null = null;
 let couper = () => { marche = null; };
 /** L'étendard suit la route, les jours défilent à côté de lui, les saisons passent (choix C d'Hervé, 22/12/2026). Un clic ou une touche passe à l'arrivée. */
 function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void) {
-  const el = root(), st = el.querySelector<HTMLElement>('.cstage'), fl = el.querySelector<HTMLElement>('.etendard'), v = vue;
+  const el = root(), st = el.querySelector<HTMLElement>('.cstage'), fl = el.querySelector<HTMLElement>('.drapeau'), v = vue;
   if (!st || !fl || !v || narrow() || (window as { kenbuFast?: boolean }).kenbuFast || matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
   const pts = route(a.province, b.province).map(([x, y]) => [v.X(x), v.Y(y)]), cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));

@@ -15,11 +15,11 @@ const campagne = async (taille, opts = {}) => {
 /** Carte à la k-ième étape, clan posé sur la dernière province traversée. */
 const etape = async (page, k) => { await page.evaluate(k => { const d = window.kenbuDebug.campDebug, c = d.c; c.rest = undefined; c.current = undefined; c.step = k; c.path = Array.from({ length: k }, (_, i) => c.nodes.find(n => n.step === i).id);
   c.path.forEach(id => { c.results[id] = 'victoire'; }); d.goto('carte'); }, k); await page.waitForSelector('.cmapcv[data-painted]'); };
-const lire = page => page.evaluate(() => { const f = document.querySelector('.etendard')?.getBoundingClientRect(), j = document.querySelector('.jours'), r = j?.getBoundingClientRect();
+const lire = page => page.evaluate(() => { const f = document.querySelector('.drapeau')?.getBoundingClientRect(), j = document.querySelector('.jours'), r = j?.getBoundingClientRect();
   return { x: f?.x, y: f?.y, jour: j ? +j.querySelector('b').textContent.replace(/\D/g, '') : 0, sais: j?.querySelector('em').textContent, dehors: !!r && (r.left < 0 || r.right > innerWidth || r.top < 0) }; });
 const essai = async taille => {
   const nom = taille.width + ' px', page = await campagne(taille), ecran = () => page.evaluate(() => window.kenbuDebug.campDebug.screen);
-  if (await page.locator('.etendard').count() !== 1) note(nom, 'pas d\'étendard au départ');
+  if (await page.locator('.drapeau').count() !== 1) note(nom, 'pas d\'étendard au départ');
   if (await page.locator('.hit').count() !== 1) note(nom, 'une autre province que Mikawa se voit au départ');
   if (!/Jour 1 · Printemps/.test(await page.textContent('.cart'))) note(nom, 'date du départ absente du rouleau');
   // clic sur Mikawa : la bataille, sans marche même hors du mode rapide
