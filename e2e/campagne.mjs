@@ -3,7 +3,7 @@
    → bilan → camp (achat) → carte avec son sceau → retour à l'accueil → « Reprendre la campagne ». Puis la carte et le camp sur PC et téléphone :
    rien ne déborde de l'écran. Captures dans shots/campagne-*.png. */
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { serveur, lancerChrome, LEGER } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
@@ -130,6 +130,35 @@ async function noOverflow(page, name, what) {
     const re = await page.evaluate(() => window.kenbuDebug.campDebug.c.step);
     if (re !== 1) note(name, 'campagne reprise à la mauvaise étape ' + re);
   } else console.log(name, 'campagne finie dès la 1re bataille :', after.status);
+  await ctx.close();
+}
+
+// ---------- « Reprendre la campagne » sur PC : ancienne carte, bataille interrompue, sauvegarde illisible (Hervé, 22/12/2026 : le bouton ne marchait pas) ----------
+{
+  const name = 'reprise', ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  ctx.setDefaultTimeout(30000);
+  const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.goto(Q + 'seed=4');
+  const charger = async c => { await page.evaluate(t => localStorage.setItem('kenbu.campagne.v1', t), JSON.stringify(c)); await page.reload(); };
+  const vieille = JSON.parse(readFileSync('tests/fixtures/campagne-ancienne-carte.json', 'utf8'));
+  await charger(vieille);
+  if (!/sur 6/.test(await page.textContent('#aCampResume'))) note(name, 'accueil : mauvais nombre d\'étapes pour une campagne en 6');
+  await page.click('#aCampResume'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.screenshot({ path: 'shots/campagne-reprise-ancienne.png' }); await noOverflow(page, name, 'carte');
+  // bataille interrompue en fermant la page : on la retrouve à son début
+  await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); await page.click('[data-act=arrive]');
+  if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
+    await page.waitForSelector('#autoPlace'); await page.reload();
+    await page.click('#aCampResume'); await page.waitForSelector('#autoPlace');
+    if (!(await page.evaluate(() => window.kenbuDebug.campBattle))) note(name, 'bataille interrompue pas reprise');
+  } else note(name, 'la suite de la campagne d\'essai n\'est pas une bataille');
+  // sauvegarde illisible : un message à l'accueil, pas un écran vide, et la sauvegarde reste
+  await charger({ ...vieille, nodes: vieille.nodes.map(n => ({ ...n, province: 'Nulle part' })), current: undefined });
+  await page.click('#aCampResume');
+  if (!(await page.isVisible('.accnote'))) note(name, 'sauvegarde illisible : pas de message à l\'accueil');
+  if (!(await page.evaluate(() => localStorage.getItem('kenbu.campagne.v1')))) note(name, 'sauvegarde illisible effacée');
+  await page.screenshot({ path: 'shots/campagne-reprise-illisible.png' });
   await ctx.close();
 }
 

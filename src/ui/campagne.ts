@@ -59,15 +59,15 @@ const store = {
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
 export function readCampaign(): Campaign | null {
-  try { const c = JSON.parse(store.get(CAMP_KEY) || 'null') as Campaign | null; return c && c.version === 1 && c.status === 'en_cours' ? c : null; } catch { return null; }
+  try { const c = JSON.parse(store.get(CAMP_KEY) || 'null') as Campaign | null; return c && c.version === 1 && c.status === 'en_cours' ? C.repair(c) : null; } catch { return null; }
 }
 
 // ---------- état ----------
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
   playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel): void;
-  /** Retour à l'écran d'accueil. */
-  home(): void;
+  /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
+  home(note?: string): void;
 }
 type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
@@ -95,8 +95,13 @@ export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai:
 /** Reprend la campagne sauvegardée ; une bataille interrompue reprend à son début. */
 export function resumeCampaign() {
   c = readCampaign(); if (!c) return;
-  if (c.current) { launch(C.battle(c)); return; }
-  screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : 'carte'; selId = null; show(); jouer('C1', { dans: 200 });
+  try {
+    if (c.current) { launch(C.battle(c)); return; }
+    screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : 'carte'; selId = null; show(); jouer('C1', { dans: 200 });
+  } catch (e) { // jamais d'écran vide sans explication : retour à l'accueil, la sauvegarde n'est pas touchée
+    console.error(e); c = null; root().hidden = true;
+    host.home('Cette campagne n\'a pas pu être reprise. Elle reste sauvegardée : signale-le pour qu\'on la répare.');
+  }
 }
 /** Fin d'une bataille de campagne : bilan (rien n'est appliqué tant qu'on ne continue pas). */
 export function battleOver(g: Game, reports: CombatReport[]) {

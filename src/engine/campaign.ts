@@ -149,6 +149,19 @@ function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () => number
   return m;
 }
 
+/** Provinces retirées de la carte le 21/12/2026, et celle qui prend leur place dans une campagne commencée avant (jamais déjà présente dans ces campagnes-là). */
+const REPLACED: Record<string, string> = { Owari: 'Ise', Mino: 'Echizen', Iga: 'Tamba' };
+/** Remet à jour une campagne sauvegardée avec une ancienne carte : sans cela, elle ne pouvait plus être dessinée ni reprise (Hervé, 22/12/2026). */
+export function repair(c: Campaign): Campaign {
+  const old = Object.keys(REPLACED).filter(p => c.nodes.some(n => n.province === p));
+  if (!old.length) return c;
+  const now = (t: string) => old.reduce((a, p) => a.split(p).join(REPLACED[p]), t);
+  c.nodes.forEach(n => { n.province = now(n.province); });
+  c.memorial.forEach(m => { m.province = now(m.province); });
+  c.log = c.log.map(now);
+  return c;
+}
+
 // ---------- carte : où aller ----------
 /** Provinces où l'on peut aller maintenant. */
 export function choices(c: Campaign): MapNode[] {
