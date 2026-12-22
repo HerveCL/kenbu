@@ -49,7 +49,7 @@ await page.screenshot({ path: 'shots/heures-panneau.png' });
 await page.goto(base + '?notuto&seed=42&heure=nuit'); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew');
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok' && window.kenbu3d.objets === 'ok');
 const calls = h => page.evaluate(h => { window.kenbuHeure(h); window.kenbu3d.renderNow(); return window.kenbu3d.renderer.info.render.calls; }, h);
-const plus = -await calls('jour') + await calls('nuit'); ok(plus <= 8, 'plateau, version complète : la nuit ajoute ' + plus + ' appels de dessin (8 au plus)');
+const plus = -await calls('jour') + await calls('nuit'); ok(plus <= 5, 'plateau, version complète : la nuit ajoute ' + plus + ' appels de dessin (5 au plus)');
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }
 console.log('heures : tout est bon'); process.exit(0);

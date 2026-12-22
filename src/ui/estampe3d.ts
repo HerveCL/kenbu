@@ -203,22 +203,27 @@ export function groundMat(repeatX: number, repeatZ: number) {
   return new THREE.MeshToonMaterial({ vertexColors: true, map: t, gradientMap: toonRamp() });
 }
 
-/** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz). */
+/** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz).
+ *  Un seul dessin pour toutes les nappes : leurs images côte à côte dans une même toile, de la plus basse à la plus haute. */
 export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3) {
   const out = new THREE.Group(); out.name = 'fog';
+  const S = 256, N = ys.length, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !N) return out;
+  cv.width = S * N; const plans: G[] = [];
   ys.forEach((y, li) => {
-    const S = 256, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c) return;
     const id = c.createImageData(S, S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const wx = cx + (i / S - 0.5) * W, wz = cz + (j / S - 0.5) * D, e = Math.hypot((wx - cx) / rx, (wz - cz) / rz);
       const f = vn(wx * 0.35 + li * 7, wz * 0.5, seed + li) * 0.6 + vn(wx * 1.1, wz * 1.3, seed + 9 + li) * 0.4;
       const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255;
     }
-    c.putImageData(id, 0, 0);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
-    m.renderOrder = 5 + li; m.raycast = () => {}; out.add(m);
+    c.putImageData(id, li * S, 0);
+    const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setX(k, (li + 0.01 + uv.getX(k) * 0.98) / N); // un peu en retrait : la nappe voisine ne déborde pas
+    plans.push(g);
   });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  const m = new THREE.Mesh(mergeGeometries(plans, false)!, new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
+  m.renderOrder = 5; m.raycast = () => {}; out.add(m);
   return out;
 }
 /** Voiles de brume posés sur les cases de marais : un seul dessin pour tous, retournés d'une case à l'autre pour varier. */
@@ -257,7 +262,8 @@ export const WIND = { uTime: { value: 0 } };
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
  *  place() renvoie [x, y, z, hauteur] ou null. */
-export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = SECHE) {
+export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = SECHE,
+  /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => [number, number, number, number] | null; seed: number; tones: number[] }) {
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
   for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
     const a = i / 9 * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = 0.03 + r0() * 0.015, ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
@@ -294,17 +300,18 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
       gl_Position = projectionMatrix * mvPosition;`);
   };
   mat.customProgramCacheKey = () => 'kenbu-tallgrass';
-  const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, mat, count);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), r = rng(seed);
+  const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, mat, count + (plus?.count || 0));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
   let n = 0;
-  for (let i = 0; i < count * 3 && n < count; i++) {
+  const semer = (count: number, place: (r: () => number) => [number, number, number, number] | null, r: () => number, tones: number[]) => { const max = n + count; for (let i = 0; i < count * 3 && n < max; i++) {
     const p = place(r); if (!p) continue;
     e.set((r() - 0.5) * 0.15, r() * 6.28, (r() - 0.5) * 0.15); q.setFromEuler(e);
     const s = p[3] * (0.75 + r() * 0.5), wd = s * (0.8 + r() * 0.5);
     m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(wd, s, wd)); mesh.setMatrixAt(n, m);
     c.set(tones[Math.floor(r() * tones.length)]).multiplyScalar(0.88 + r() * 0.24); mesh.setColorAt(n, c);
     n++;
-  }
+  } };
+  semer(count, place, rng(seed), tones); if (plus) semer(plus.count, plus.place, rng(plus.seed), plus.tones);
   mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'herbesHautes';
   mesh.frustumCulled = false; // le vent déplace les pointes au-delà de la boîte calculée
   mesh.raycast = () => {}; // le toucher passe à travers

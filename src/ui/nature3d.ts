@@ -225,11 +225,11 @@ export function natureBoard(v: NatureBoardIn) {
       }
       if (f.dmin > FADE[1] || rr() < smooth(1.4, v.fondu ? FADE[0] + 0.3 : 3.2, f.dmin)) return null;
       return [x, f.h - 0.01, z, 0.3];
-    }, 13));
-    // prairie autour du champ : touffes en massifs, de plus en plus rares (en plein jour, sans brume, le sol nu se voyait ; Hervé, 22/12/2026)
-    if (v.herbes !== false && !v.fondu) out.add(E.tallGrass(2600, rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
-      if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
-      return [x, f.h - 0.02, z, 0.17 + rr() * 0.12]; }, 29, [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)]));
+    }, 13, undefined, v.fondu ? undefined : { count: 2600, seed: 29, tones: [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)],
+      // prairie autour du champ : touffes en massifs, de plus en plus rares (en plein jour, sans brume, le sol nu se voyait ; Hervé, 22/12/2026)
+      place: rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
+        if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
+        return [x, f.h - 0.02, z, 0.17 + rr() * 0.12]; } }));
     const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8]); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
