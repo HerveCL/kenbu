@@ -932,6 +932,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
   const fg = await page.waitForFunction(() => window.kenbu3d?.figurines && window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (fg !== 'ok') note('page sécurisée', 'figurines 3D non chargées sous la politique de sécurité du jeu publié (' + fg + ')');
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // une image ou une police encore en route au moment de fermer ne doit pas faire échouer le test
   await ctx.close();
 }
 await browser.close();
