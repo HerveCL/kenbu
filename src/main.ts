@@ -620,7 +620,7 @@ function arenaBand() {
   const p = arenaParts(), view = arena!, A = view.A, { f, mine, s, loss, over } = p, W = S.WEAPONS[s.weapon], hp = Math.max(0, shp(s));
   const mod = (k: Arena.ModKey) => { const m = s.mods?.[k]; return m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''; };
   const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(f.name || S.TYPES[f.type].name)} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, loss.get(s.id) || 0)}`
-    + chiffres(([['att', 'Attaque'], ['def', 'Défense'], ['dmg', 'Dégâts'], ['move', 'Pas']] as [Arena.ModKey, string][]).map(([k, n]) => [statVal(s, k), n, mod(k)])) + '</div>';
+    + chiffres(([['att', 'Attaque'], ['def', 'Défense'], ['dmg', 'Dégâts'], ['move', 'Mouvement']] as [Arena.ModKey, string][]).map(([k, n]) => [statVal(s, k), n, mod(k)])) + '</div>';
   const tile = (id: number) => { const x = Arena.fighter(A, id)!, h = Math.max(0, shp(x)), nom = `${esc(figLine(x))}${h ? '' : ', tombé'}`;
     return `<button class="ftile p${x.owner} ${id === arenaFocus ? 'focus' : ''} ${h ? '' : 'dead'}" data-fig="${id}" aria-label="${nom}" title="${nom} · Initiative ${x.s.init}"><span class="frk">${portraitHtml(x, 66, !h)}${embleme(x.owner)}</span>${lames(x.owner, h, x.max, loss.get(id) || 0)}</button>`; };
   const now = p.now.filter(id => id !== f?.id), part = (ids: number[], lab: string) => ids.length ? `<div class="fpart"><small>${lab}</small><div>${ids.map(tile).join('')}</div></div>` : '';
@@ -1129,13 +1129,14 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 window.kenbuDebug = { campDebug, sonsVus, sonPret, get campBattle() { return campBattle; },
-  /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés). */
-  campFinish(won: boolean, fallen = 0) {
+  /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
+  campFinish(won: boolean, fallen = 0, xp = 0) {
     if (!campBattle) return false;
     if (placing && placing.length) { S.autoPlace(g, 0, placing); placing = []; }
     const mine = g.units.filter(u => u.owner === 0).sort((x, y) => S.TYPES[x.type].cost - S.TYPES[y.type].cost);
     const gone = new Set(won ? mine.slice(0, fallen).map(u => u.id) : mine.map(u => u.id));
     g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
+    if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; campBattle = false; loadSettings(); battleOver(g, []); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */

@@ -112,7 +112,7 @@
 .campagne:not(.tel) .cband .pt .rk{font-size:15px;color:#cdc2ab}.campagne:not(.tel) .cband .pt .w{position:static;display:block;margin-bottom:1px;padding:0;background:none;color:#ef7562;font:700 15px/1.1 Faustina,serif;white-space:nowrap}
 .campagne:not(.tel) .cband .pt:has(.w) .rk{display:none}
 .campagne:not(.tel) .prov h3{font:700 22px/1.15 Faustina,serif}.campagne:not(.tel) .prov h3 small{font:400 17px/1 "Shippori Mincho",serif;color:#cdc2ab}
-.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts{font-size:15px;line-height:1.3;margin-top:4px}.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts :is(dt,i){color:#cdc2ab;font-style:normal}.campagne:not(.tel) .pfacts dd{color:#e9dfc8;font-weight:400}
+.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts{font-size:15px;line-height:1.3;margin-top:4px}.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts :is(dt,i){color:#cdc2ab;font-style:normal}.campagne:not(.tel) .pfacts{align-items:baseline}.campagne:not(.tel) .pfacts dd{color:#e9dfc8;font-size:17px;font-weight:700}
 .campagne:not(.tel) .cband .res{font-size:15px;color:#cdc2ab}.campagne:not(.tel) .cband .res b{font-size:22px;color:#e9dfc8}
 .campagne:not(.tel) .camp{height:44px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#cdc2ab;text-underline-offset:6px}
 .campagne:not(.tel) .camp:hover{text-decoration-thickness:2px}
@@ -150,3 +150,15 @@
 .modal .bilan{padding:0;list-style:none}.modal .bilan li{margin:0;padding:7px 0;border-top:1px solid #4a2c1822}
 html[data-pc=N] .panel>.card:has(#restart) .who{font:700 32px/1.1 Faustina,serif}html[data-pc=N] .panel>.card:has(#restart) .muted{font-size:17px;color:#6b4a2e}
 }
+
+/* ce qui vient de changer (Hervé, 22/12/2026) : un trait de pinceau d'or pâle sous le texte, dessiné une fois à l'arrivée au camp */
+.campagne .neuf{font-style:normal;font-weight:700;padding:1px 6px;margin:0 -2px;border-radius:3px;background:linear-gradient(#e2b03f7d,#e2b03f7d) 0 0/100% 100% no-repeat}
+.campagne .lv em.neuf{margin-left:3px}.campagne .lv .monte{display:table;white-space:nowrap;margin-bottom:2px}
+.campagne:not(.tel) .row .lv .monte .st{display:inline;letter-spacing:0}.campagne .lv .etoile{display:inline-block}
+.campagne .neuf.joue{animation:pinceau .7s .25s ease-out backwards}.campagne .neuf.joue .etoile{animation:etoile .8s .7s cubic-bezier(.2,1.6,.4,1) backwards}
+@keyframes pinceau{from{background-size:0 100%}}@keyframes etoile{from{transform:scale(3.2) rotate(-40deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.campagne .neuf.joue,.campagne .neuf.joue .etoile{animation:none}}
+/* bandeau de la carte : informations d'un côté, consigne à part (Hervé, 22/12/2026) */
+.campagne:not(.tel) :is(.pfacts dt,.facts b)::after{content:"\00a0:"}
+.campagne:not(.tel) .pfacts dd svg{vertical-align:-.2em;margin-right:5px}
+.campagne:not(.tel) .prov .geste{display:flex;align-items:center;gap:9px;margin-top:7px;color:#cdc2ab}

@@ -9,7 +9,6 @@ export const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="
 /** Kit de soin : petite boîte à remèdes (inrō) marquée d'une croix. */
 export const SOIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 1.5v4.5M5.5 6h13v14.5q-6.5 2-13 0Z"/><path d="M12 10v7M8.5 13.5h7" stroke-width="2.4"/></svg>';
 const COCHE = '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#8f4536"/><path d="M6.4 12.6 10.4 16.6 17.8 8.2" fill="none" stroke="#f3ead2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const BARRE = '<svg class="no" viewBox="0 0 60 60" aria-hidden="true"><path d="M9 51 C22 37 36 24 52 9" fill="none" stroke="#cdc2ab" stroke-width="2.6" stroke-linecap="round"/></svg>';
 
 /** Infobulle d'un picto : titre, phrase, raccourci clavier. */
 export const bulle = (titre: string, texte: string, touche = '') => `<span class="btip" role="tooltip"><b>${titre}${touche ? `<kbd>${touche}</kbd>` : ''}</b>${texte}</span>`;
@@ -20,7 +19,7 @@ export const sceau = (id: string, texte: string) => `<button id="${id}" class="b
 
 /** État d'une étape de l'arène : possible, à venir, faite, hors de portée. */
 export type Signe = 'on' | 'wait' | 'done' | 'non';
-export const signe = (dessin: string, etat: Signe, mot: string) => `<span class="sg ${etat}"><span class="g">${dessin}${etat === 'done' ? COCHE : etat === 'non' ? BARRE : ''}</span><small>${mot}</small></span>`;
+export const signe = (dessin: string, etat: Signe, mot: string) => `<span class="sg ${etat}"><span class="g">${dessin}${etat === 'done' ? COCHE : ''}</span><small>${mot}</small></span>`;
 /** Les deux signes (choix A d'Hervé) : ce que disent les sandales et l'arme selon le déplacement fait, la marche possible et les ennemis à portée. */
 export function etapes(marche: { fait: boolean; possible: boolean }, cible: boolean): { pas: Signe; arme: Signe } {
   return { pas: marche.fait ? 'done' : marche.possible ? 'on' : 'non', arme: cible ? 'on' : marche.fait || !marche.possible ? 'non' : 'wait' };
@@ -36,5 +35,6 @@ export function lames(owner: Player, hp: number, max: number, loss = 0): string 
 export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${t ? '#3e4d62' : '#8f4536'}"/>${t ? '<g fill="#f3ead2"><circle cx="10" cy="6.3" r="2.7"/><circle cx="6.3" cy="12.6" r="2.7"/><circle cx="13.7" cy="12.6" r="2.7"/></g>' : '<path d="M10 3.6 15.6 10 10 16.4 4.4 10Z" fill="#f3ead2"/>'}</svg>`;
 /** Expérience : étoiles gagnées et à gagner (3 au plus). */
 export const etoiles = (niveau: number, xp: number) => `<span class="bxp" title="Niveau ${niveau}, ${xp} XP">${'★'.repeat(niveau - 1)}<i>${'☆'.repeat(Math.max(0, 4 - niveau))}</i></span>`;
-/** Chiffres du pion : texte nu, valeur puis mot entier. */
-export const chiffres = (l: [string | number, string, string?][]) => `<span class="bst">${l.map(([v, n, plus]) => `<span class="sst"><b>${v}${plus || ''}</b><small>${n}</small></span>`).join('')}</span>`;
+/** Chiffres du pion : texte nu, valeur puis abréviation (ATT, DÉF, DÉG… : choix d'Hervé, 22/12/2026) ; le mot entier au survol. */
+const ABREGE: Record<string, string> = { Attaque: 'ATT', 'Défense': 'DÉF', 'Dégâts': 'DÉG', Initiative: 'INI', Mouvement: 'MVT' };
+export const chiffres = (l: [string | number, string, string?][]) => `<span class="bst">${l.map(([v, n, plus]) => `<span class="sst" title="${n}"><b>${v}${plus || ''}</b><small>${ABREGE[n] || n}</small></span>`).join('')}</span>`;

@@ -180,18 +180,21 @@ test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la pl
   expect(A.result(A2).kits).toBeUndefined();
 });
 
-test('carte : brouillard (traversées, choix, château) et traces des batailles', () => {
+test('carte : brouillard (traversées, choix ; château caché jusqu’à la dernière marche) et traces des batailles', () => {
   const c = C.newCampaign({ seed: 7, clan: CLAN });
   const v0 = C.visible(c).map(n => n.step).sort();
-  expect(v0).toEqual([0, 7]);
+  expect(v0).toEqual([0]);
   const g = C.enter(c, C.choices(c)[0].id)!; g.winner = 0;
   C.accept(c, C.outcome(c, g, []));
   expect(c.results[c.path[0]]).toBe('victoire');
   const v1 = C.visible(c);
   expect(v1.filter(n => n.step === 1).length).toBe(C.choices(c).length);
-  expect(v1.some(n => n.step === 2)).toBe(false);
+  expect(v1.some(n => n.step === 2 || n.kind === 'chateau')).toBe(false);
   c.scout = true;
   expect(C.visible(c).some(n => n.step === 2)).toBe(true);
+  c.scout = false; const but = c.nodes.find(n => n.kind === 'chateau')!, avant = c.nodes.find(n => n.next.includes(but.id))!;
+  c.path = [c.path[0], avant.id]; c.step = but.step;
+  expect(C.visible(c)).toContain(but);
 });
 
 test('une campagne commencée avec 6 étapes se finit en 6 : château au bout, 8 bannières pour l\'assaut', () => {
