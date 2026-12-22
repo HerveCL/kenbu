@@ -180,7 +180,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     await page0('vide');
     // six places fixes (Hervé, 22/12/2026) : ni les portraits ni la ligne « Recruter » ne changent de taille ou de place selon le nombre de troupes
     const places = () => page.evaluate(() => [...document.querySelectorAll('.drec button, .dpor')].map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(' '); }).join(' | ')), repere = await places();
-    const fixe = async quoi => { if ((await places()) !== repere) note(vp.name, 'départ (' + quoi + ') : les troupes ou « Recruter » ont bougé'); };
+    const fixe = async quoi => { const p = await places(); if (p !== repere) note(vp.name, 'départ (' + quoi + ') : les troupes ou « Recruter » ont bougé : ' + p.split(' | ').map((x, i) => [repere.split(' | ')[i], x]).filter(([a, b]) => a !== b).map(l => l.join(' -> ')).join(', ')); };
     for (let i = 0; i < 6; i++) { await page.click('[data-add="soldat"]'); await page0(`${i + 1} pions`); await fixe(`${i + 1} pions`); }
     if (await page.locator('[data-add]:enabled').count()) note(vp.name, 'départ : on peut encore recruter, clan complet');
     if (!/daimyō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');

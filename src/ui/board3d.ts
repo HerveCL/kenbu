@@ -568,12 +568,15 @@ export class Board3D {
         if (kind === 'atk') {
           c.fillStyle = '#D2392B'; c.beginPath(); c.arc(32, 32, 27, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
           c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(20, 20); c.lineTo(44, 44); c.moveTo(44, 20); c.lineTo(20, 44); c.stroke();
+        } else if (kind[0] === 'n') { // PC : le nombre de pas seul, crème cerné d'un trait d'encre fin (choix d'Hervé, 22/12/2026)
+          c.font = '700 44px Faustina, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+          c.strokeStyle = '#1c1613'; c.lineWidth = 7; c.strokeText(kind.slice(1), 32, 35); c.fillStyle = '#f7ecca'; c.fillText(kind.slice(1), 32, 35);
         } else {
           c.fillStyle = '#E3C468'; c.beginPath(); c.arc(32, 32, kind === 'dot' ? 16 : 25, 0, 7); c.fill(); c.strokeStyle = '#1c1916'; c.lineWidth = 3; c.stroke();
           if (kind !== 'dot') { c.fillStyle = '#1c1916'; c.font = '700 34px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kind, 32, 34); }
         }
       });
-      return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, ...(kind[0] === 'n' ? { depthTest: false, toneMapped: false, fog: false } : {}) });
     });
   }
 
@@ -605,7 +608,7 @@ export class Board3D {
     // étendard au fond de la case du milieu de la liste
     const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1), k = this.big ? 1 : 0.8;
     // toujours droit et face à l'écran (planté dans le décor, il penchait au bord du plateau)
-    const ban = new THREE.Sprite(this.got('banm' + v.goal.kanji, () => new THREE.SpriteMaterial({ map: this.bannerTex(v.goal!.kanji), transparent: true, alphaTest: 0.4, toneMapped: false, fog: false }))); ban.name = 'etendard';
+    const ban = new THREE.Sprite(this.got('banm' + v.goal.kanji, () => new THREE.SpriteMaterial({ map: this.bannerTex(v.goal!.kanji), transparent: true, alphaTest: 0.4, depthTest: false, toneMapped: false, fog: false }))); ban.name = 'etendard';
     ban.center.set(16 / 160, 0); ban.scale.set(0.8 * k, 2.6 * k, 1);
     ban.position.set(w0.x + back.x * 0.72, TOP[t0], w0.z + back.z * 0.72);
     this.goalGroup.add(ban);
@@ -676,7 +679,7 @@ export class Board3D {
         const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       } else {
         if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
-        const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7 }; s.renderOrder = 10; this.markGroup.add(s);
+        const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : (this.big ? 'n' : '') + m.cost)); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7, pas: !m.spot && this.big }; s.renderOrder = 10; this.markGroup.add(s);
       }
     });
     if (this.big && this.fronts.size) v.pawns.forEach(p => { // paysage : vaguelettes autour d'un pion dans le marais
@@ -691,10 +694,15 @@ export class Board3D {
     this.taillerRonds();
     this.request();
   }
-  /** Ronds des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche). */
-  private taillerRonds() { this.markGroup.children.forEach(o => { if (o.userData.rond) o.scale.setScalar(o.userData.rond / (this.big ? this.zoom : 1)); }); }
-  /** Taille des ronds à l'écran, en pixels (pour les tests). */
-  tailleRonds() { return this.markGroup.children.filter(o => o.userData.rond).map(o => { const c = this.camera, h = this.canvas.clientHeight; return o.scale.y * h / (2 * Math.tan(c.fov * Math.PI / 360) * c.position.distanceTo(o.position)); }); }
+  /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
+   *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
+  private taillerRonds() {
+    this.markGroup.children.forEach(o => { const u = o.userData; if (u.rond) o.scale.setScalar(u.pas ? 32 / this.pixels(o, 1) : u.rond / (this.big ? this.zoom : 1)); });
+  }
+  /** Hauteur à l'écran, en pixels, d'un objet haut de `h` à cet endroit. */
+  private pixels(o: THREE.Object3D, h: number) { const c = this.camera; return h * this.canvas.clientHeight * c.zoom / (2 * Math.tan(c.fov * Math.PI / 360) * c.position.distanceTo(o.position)); }
+  /** Taille des repères de déplacement à l'écran, en pixels (pour les tests). */
+  tailleRonds() { return this.markGroup.children.filter(o => o.userData.rond).map(o => this.pixels(o, o.scale.y)); }
 
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }

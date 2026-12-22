@@ -39,17 +39,17 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 /* six places de taille fixe */
 .dgrille{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:4px 26px;align-items:center}
 .dpion{position:relative;display:flex;align-items:center;gap:14px;min-width:0}
-.dpor{position:relative;flex:none;width:clamp(116px,min(19.5vh,10vw),190px);aspect-ratio:1}
+.dpor{position:relative;flex:none;--c:clamp(116px,min(19.5vh,8.6vw),190px);width:var(--c);height:var(--c)}
 .dpor::before{content:"";position:absolute;inset:6% 3% 3%;background:linear-gradient(#8f453638,#8f45365c);-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 .dpor .portrait{position:relative;width:100%!important;height:100%!important;border:0;background:none;box-shadow:none;overflow:visible;mix-blend-mode:multiply}
 .libre .dpor::before{background:var(--sepia);opacity:.09}.libre .lt{font-size:15px;color:var(--sepia2)}
-.dinf{flex:1;min-width:0;display:grid;gap:6px}
+.dinf{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .did{display:grid;justify-items:start;gap:3px;min-width:0}
-.did .nmin{width:8ch;text-align:left;font:700 22px/1.15 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
+.did .nmin{box-sizing:border-box;width:8ch;max-width:calc(100% - 26px);padding-inline:0;text-align:left;font:700 22px/1.15 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
 .dpion:hover .nmin,.did .nmin:focus{border-bottom-color:var(--sepia2)}
 .drang{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--sepia2);white-space:nowrap}
 .drang .seig{font-weight:700;color:var(--sepia)}.drang .seig em{font-style:normal;color:#a87a1c}
-.darmes{display:flex;gap:2px}
+.darmes{display:flex;gap:1px}.darmes svg{max-width:100%}
 .darmes button{flex:1 1 0;min-width:0;max-width:42px;height:34px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.55;transition:opacity .15s}
 .dpion:hover .darmes button,.darmes button:focus-visible{opacity:.85}
 .darmes button:hover{background:#4a2c1812;opacity:1}
@@ -57,7 +57,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .darme{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;max-width:218px;font-size:15px;color:var(--sepia2);line-height:1.2}
 .darme .vue{height:24px;display:grid;place-items:center}.darme img{max-width:100%;max-height:24px;object-fit:contain}
 /* corbeille : presque effacée tant qu'on n'est pas sur le pion */
-.depart .dret{position:absolute;z-index:2;top:-6px;right:-8px;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--sepia2);display:grid;place-items:center;opacity:.35;transition:opacity .15s}
+.depart .dret{position:absolute;z-index:2;top:-6px;right:0;width:32px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--sepia2);display:grid;place-items:center;opacity:.35;transition:opacity .15s}
 .dpion:hover .dret,.depart .dret:focus-visible{opacity:1}.depart .dret:hover{background:#4a2c181f}
 /* pied */
 .dpied{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:14px}

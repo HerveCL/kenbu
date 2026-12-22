@@ -57,7 +57,7 @@ const joue = async () => { // un déplacement d'un point, aux clics ; un pion ou
   await page.mouse.move(p.x, p.y); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(80); } await page.waitForTimeout(400);
   const zoom = await page.evaluate(() => window.kenbu3d.zoom), apres = await taille(); await photo('plateau-ronds-zoom');
   console.log('ronds :', avant.toFixed(0), 'px, puis', apres.toFixed(0), 'px au zoom', zoom);
-  if (!(zoom > 1.5) || !(avant > 10) || apres > avant * 1.25 || apres < avant * .75) note('plateau', `ronds de déplacement : ${avant} px, puis ${apres} px au zoom ${zoom}`);
+  if (!(zoom > 1.5) || !(avant > 20 && avant < 40) || Math.abs(apres - avant) > 4) note('plateau', `ronds de déplacement : ${avant} px, puis ${apres} px au zoom ${zoom}`);
   await page.keyboard.press('Space'); await page.waitForTimeout(300); }
 await joue(); const n1 = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
 if (n1 !== 2) note('plateau', 'premier déplacement pas joué (' + n1 + ')');
