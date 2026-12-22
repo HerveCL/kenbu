@@ -1,0 +1,205 @@
+{
+ "version": 1,
+ "seed": 3,
+ "mode": "normal",
+ "ai": "normal",
+ "nodes": [
+  {
+   "id": 0,
+   "step": 0,
+   "kind": "bataille",
+   "province": "Mikawa",
+   "relief": "plaine",
+   "next": [
+    2,
+    1,
+    3
+   ],
+   "clan": "Akagiri"
+  },
+  {
+   "id": 1,
+   "step": 1,
+   "kind": "sanctuaire",
+   "province": "Kai",
+   "relief": "montagne",
+   "next": [
+    4,
+    5
+   ]
+  },
+  {
+   "id": 2,
+   "step": 1,
+   "kind": "sanctuaire",
+   "province": "Owari",
+   "relief": "delta",
+   "next": [
+    4,
+    5
+   ]
+  },
+  {
+   "id": 3,
+   "step": 1,
+   "kind": "bataille",
+   "province": "Suruga",
+   "relief": "plaine",
+   "next": [
+    5
+   ],
+   "clan": "Kagaribi"
+  },
+  {
+   "id": 4,
+   "step": 2,
+   "kind": "village",
+   "province": "Shinano",
+   "relief": "montagne",
+   "next": [
+    6,
+    7
+   ]
+  },
+  {
+   "id": 5,
+   "step": 2,
+   "kind": "elite",
+   "province": "Musashi",
+   "relief": "plaine",
+   "next": [
+    8
+   ],
+   "clan": "Kurogane"
+  },
+  {
+   "id": 6,
+   "step": 3,
+   "kind": "village",
+   "province": "Echigo",
+   "relief": "delta",
+   "next": [
+    9
+   ]
+  },
+  {
+   "id": 7,
+   "step": 3,
+   "kind": "sanctuaire",
+   "province": "Hida",
+   "relief": "montagne",
+   "next": [
+    10,
+    11
+   ]
+  },
+  {
+   "id": 8,
+   "step": 3,
+   "kind": "bataille",
+   "province": "Mino",
+   "relief": "foret",
+   "next": [
+    11
+   ],
+   "clan": "Akagiri"
+  },
+  {
+   "id": 9,
+   "step": 4,
+   "kind": "elite",
+   "province": "Iga",
+   "relief": "foret",
+   "next": [
+    12
+   ],
+   "clan": "Usugumo"
+  },
+  {
+   "id": 10,
+   "step": 4,
+   "kind": "elite",
+   "province": "Settsu",
+   "relief": "delta",
+   "next": [
+    12
+   ],
+   "clan": "Mizuchi"
+  },
+  {
+   "id": 11,
+   "step": 4,
+   "kind": "bataille",
+   "province": "Kii",
+   "relief": "foret",
+   "next": [
+    12
+   ],
+   "clan": "Kagaribi"
+  },
+  {
+   "id": 12,
+   "step": 5,
+   "kind": "chateau",
+   "province": "Ōmi",
+   "relief": "plaine",
+   "next": [],
+   "clan": "Akagiri"
+  }
+ ],
+ "path": [
+  0,
+  2,
+  5,
+  8
+ ],
+ "step": 4,
+ "clan": [
+  {
+   "cid": 1,
+   "type": "roi",
+   "weapon": "katana",
+   "name": "Gen",
+   "portrait": 1,
+   "xp": 0,
+   "wounds": []
+  },
+  {
+   "cid": 2,
+   "type": "cavalier",
+   "weapon": "yumi",
+   "name": "Kenta",
+   "portrait": 1,
+   "xp": 0,
+   "wounds": []
+  },
+  {
+   "cid": 3,
+   "type": "soldat",
+   "weapon": "katana",
+   "name": "Raiden",
+   "portrait": 2,
+   "xp": 0,
+   "wounds": []
+  }
+ ],
+ "lord": 1,
+ "nextCid": 4,
+ "koku": 40,
+ "kits": 2,
+ "memorial": [],
+ "status": "en_cours",
+ "log": [
+  "Mikawa : victoire, +10 koku",
+  "Owari : sanctuaire",
+  "Musashi : victoire, +20 koku",
+  "Mino : victoire, +10 koku"
+ ],
+ "results": {
+  "0": "victoire",
+  "2": "halte",
+  "5": "victoire",
+  "8": "victoire"
+ },
+ "scout": false
+}
