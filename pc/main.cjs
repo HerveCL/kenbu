@@ -2,7 +2,7 @@
 // Le jeu est le même que la version web : le dossier `jeu/` est une copie de `dist/`.
 // Il est servi par une adresse interne app://kenbu/ (et non file://) pour que les
 // chargements d'images, de sols et de figurines marchent comme sur le web.
-const { app, BrowserWindow, protocol, net, Menu } = require('electron');
+const { app, BrowserWindow, protocol, net, Menu, ipcMain } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -51,5 +51,10 @@ app.whenReady().then(() => {
   });
   fenetre();
 });
+
+// Menu principal du jeu : « Quitter » et « Plein écran » (préférés à ceux de la page : Échap reste libre pour le menu).
+ipcMain.on('kenbu:quitter', () => app.quit());
+ipcMain.on('kenbu:plein', (e, oui) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setFullScreen(!!oui); });
+ipcMain.on('kenbu:est-plein', (e) => { const w = BrowserWindow.fromWebContents(e.sender); e.returnValue = !!w && w.isFullScreen(); });
 
 app.on('window-all-closed', () => app.quit());

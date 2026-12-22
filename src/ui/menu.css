@@ -1,0 +1,39 @@
+/* Kenbu – menu principal et page « Options » sur PC (version A choisie par Hervé, 22/12/2026), selon le design system :
+   un seul sceau bengara (reprendre, ou commencer), les autres entrées en texte gras souligné ; onglets et choix en sépia plein. */
+@media(min-width:1100px) and (min-height:600px){
+/* ---------- menu principal : posé sur le paysage, éclairci derrière les textes ---------- */
+.accueil.menupc{padding:max(3vh,18px) 16px 16px;color:#4a2c18;font:400 17px/1.3 Faustina,serif}
+.menupc .accbtns :is(button:not(.primary),small,.accou),.menupc .accou{text-shadow:0 0 3px #f3ead2,0 0 5px #f3ead2,0 0 8px #f3ead2,0 0 12px #f3ead2,0 0 16px #f3ead2,0 0 22px #f3ead2}
+.menupc .acckanji{width:min(24vw,42vh,380px)}.menupc .accname{font:700 42px/1 Faustina,serif}.menupc .accsub{font:400 17px/1.2 Faustina,serif}
+.menupc .accbtns{width:auto;align-items:center;gap:clamp(2px,.7vh,8px);margin-top:clamp(12px,3vh,34px)}
+.menupc .accbtns button{position:relative;min-height:44px;padding:4px 14px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 22px/1.15 Faustina,serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
+.menupc .accbtns button:not(.primary):hover{background:#4a2c1814;text-decoration-color:#4a2c18;text-decoration-thickness:2px}
+.menupc .accbtns button:focus-visible{outline:2px solid #4a2c18;outline-offset:2px}
+.menupc .accbtns button small{display:inline-block;margin-left:10px;font:400 17px/1 Faustina,serif;opacity:1;color:#6b4a2e}
+.menupc .accbtns button.primary{z-index:0;min-width:300px;height:66px;padding:0 34px;color:#f3ead2;text-shadow:none;text-decoration:none}
+.menupc .accbtns button.primary::before{content:"";position:absolute;inset:0;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
+.menupc .accbtns button.primary:hover{background:none;filter:brightness(1.12)}
+.menupc .accou{position:relative;margin:2px 0 clamp(6px,1.6vh,16px);font-size:17px;color:#6b4a2e}
+.menupc .accnote{border-radius:3px;background:#b8332a;color:#fff;font:700 17px/1.35 Faustina,serif}
+
+/* écran peu haut : titre et entrées resserrés */
+@media(max-height:720px){.menupc .acckanji{width:200px}.menupc .accname{font-size:32px}.menupc .accbtns{margin-top:8px;gap:0}.menupc .accbtns button{min-height:38px}.menupc .accbtns button.primary{height:54px}.menupc .accou{position:relative;margin-bottom:4px}}
+
+/* ---------- page Options ---------- */
+.modal .card.opts{max-width:1060px;width:100%;height:min(690px,calc(100vh - 48px));display:flex;flex-direction:column}
+.modal .opts h2{font-size:42px;line-height:1.12}.opts .kj{font-family:"Shippori Mincho",serif;color:#b8332a}.modal .opts h2 .kj{font-size:32px}
+.ocorps{flex:1;min-height:0;display:grid;grid-template-columns:210px minmax(0,1fr);gap:52px;margin-top:10px}
+.oong{display:flex;flex-direction:column;gap:4px}
+.modal .oong button{display:flex;align-items:center;gap:14px;min-height:48px;padding:0 14px;border:0;border-radius:6px;background:none;box-shadow:none;color:#4a2c18;font:400 17px/1 Faustina,serif;letter-spacing:0;text-align:left;text-shadow:none;text-transform:none}
+.modal .oong button:hover{background:#4a2c1812}.modal .oong button.on{background:#4a2c18;color:#f3ead2;font-weight:700}
+.oong .kj{font-size:22px}.oong .on .kj{color:inherit}
+.opage{min-height:0;overflow:auto}
+.modal .opage h3{margin:20px 0 2px}.modal .opage h3:first-child{margin-top:4px}
+.oli{display:grid;grid-template-columns:minmax(0,1fr) 330px;align-items:center;gap:28px;min-height:64px;padding:6px 0;border-bottom:1px solid #4a2c1822}
+.olb b{display:block;font-size:17px;line-height:1.25}.olb span{display:block;margin-top:2px;font-size:15px;line-height:1.25;color:#6b4a2e}
+.modal .oli .dopt{border:0}.modal .oli .dopt button{min-height:44px;border-radius:6px}.modal .oli .vol{width:100%}
+.orc{display:grid;grid-template-columns:1fr 1fr;gap:44px}.modal .orc h3{margin-top:4px}
+.orac{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid #4a2c1822}
+.ok{display:flex;gap:6px;white-space:nowrap}.orac kbd{font:700 15px/1 Faustina,serif;color:#4a2c18}
+.orac kbd+kbd::before{content:"ou ";font-weight:400;color:#6b4a2e}
+}

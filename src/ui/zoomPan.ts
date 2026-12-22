@@ -1,6 +1,8 @@
 /** Zoom et déplacement de la vue, communs au plateau et à l'arène en relief :
  *  molette (PC), pincement à deux doigts (téléphone, demande d'Hervé le 19/12/2026), glisser d'un doigt ou de la souris quand la vue est zoomée.
  *  Un toucher court reste un clic ; un glisser ou un pincement n'en est pas un (`dragged`). */
+import { incliner, tourner, zoomer } from './commandes';
+
 export interface ZoomPanView {
   zoomed(): boolean;
   /** Zoom vers un point de l'écran (facteur > 1 = rapprocher). */
@@ -39,8 +41,8 @@ export function bindZoomPan(c: HTMLElement, v: ZoomPanView) {
   const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
   c.addEventListener('wheel', e => {
     e.preventDefault();
-    if ((e.ctrlKey || e.shiftKey) && v.orbit) v.orbit(0, -e.deltaY * 0.0012); // Ctrl + molette : inclinaison
-    else v.zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
+    if ((e.ctrlKey || e.shiftKey) && v.orbit) v.orbit(0, incliner(-e.deltaY * 0.0012)); // Ctrl + molette : inclinaison
+    else v.zoomAt(e.clientX, e.clientY, Math.exp(zoomer(-e.deltaY * 0.0015)));
   }, { passive: false });
   c.addEventListener('contextmenu', e => { if (v.orbit) e.preventDefault(); });
   c.addEventListener('pointerdown', e => {
@@ -55,7 +57,7 @@ export function bindZoomPan(c: HTMLElement, v: ZoomPanView) {
   c.addEventListener('pointermove', e => {
     if (turn && e.pointerId === turn.id) {
       if (!(e.buttons & 6)) { turn = null; return; }
-      v.orbit?.((turn.x - e.clientX) * 0.006, (e.clientY - turn.y) * 0.004); turn.x = e.clientX; turn.y = e.clientY; return;
+      v.orbit?.(tourner((turn.x - e.clientX) * 0.006), incliner((e.clientY - turn.y) * 0.004)); turn.x = e.clientX; turn.y = e.clientY; return;
     }
     const p = pts.get(e.pointerId); if (!p) return;
     if (e.pointerType === 'mouse' && !(e.buttons & 1)) { pts.delete(e.pointerId); return; }
