@@ -17,7 +17,7 @@ const JEU = path.join(__dirname, 'jeu');
 
 function fenetre() {
   const win = new BrowserWindow({
-    width: 1600, height: 900, minWidth: 1024, minHeight: 640,
+    width: 1600, height: 900, minWidth: 1100, minHeight: 640,
     backgroundColor: '#1d2023', title: 'Kenbu – La Guerre des clans',
     icon: path.join(JEU, 'icon-512.png'),
     autoHideMenuBar: true, show: false,
