@@ -15,9 +15,9 @@ const DECOR_ET_TEXTES = [
 ];
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 
-/** Essais d'écran, groupés pour durer à peu près autant (campagne et caméra d'arène : 6 min chacun). Tout nouvel essai va dans le dernier groupe. */
+/** Essais d'écran, groupés pour durer à peu près autant (9 à 10 min chacun, mesuré le 22/12/2026). Tout nouvel essai va dans le dernier groupe. */
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
-const GROUPES = [['campagne.mjs'], ['arene-cam.mjs', 'fenetres.mjs']];
+const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const ecrans = essais.filter(f => f.endsWith('.mjs') && !A_PART.includes(f)).sort();
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));
