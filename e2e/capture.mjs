@@ -98,7 +98,7 @@ async function campagne(s) {
     await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s.endsWith('arrivee')) return;
     await clic('[data-act=arrive]'); await clic('#autoPlace');
     if (s.endsWith('bilan')) { await page.evaluate(() => { window.kenbuDebug.game.objective.met = true; window.kenbuDebug.campFinish(true, 0); }); await page.waitForSelector('[data-act=accept]'); return; }
-    await clic('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#endTurn')); await pret('kenbu3d'); return;
+    await clic('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn')); await pret('kenbu3d'); return;
   }
   const bataille = async fallen => { await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s === 'campagne-arrivee') return 'stop'; await clic('[data-act=arrive]');
     if (await page.evaluate(() => window.kenbuDebug.campBattle)) { await page.evaluate(f => window.kenbuDebug.campFinish(true, f), fallen); return true; } return false; };

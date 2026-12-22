@@ -29,11 +29,11 @@ await arene();
 
 // 1. chevrons de rang à côté de chaque portrait de la frise ; 2. étoiles ; 3. anneau sans traits
 const r = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, want = { roi: 3, cavalier: 2, soldat: 1 }, lv = window.kenbuDebug.S.level, st = window.kenbuArena3d.starsShown(), af = document.getElementById('afrise');
-  return { rangs: A.fighters.filter(f => { const s = af.querySelector(`.ftile[data-fig="${f.id}"] .frk .rank`), b = s?.getBoundingClientRect(), p = s?.parentElement.querySelector('.portrait').getBoundingClientRect(); return !s || s.querySelectorAll('path').length !== want[f.type] || b.right > p.left + 1 || b.width < 10; }).map(f => f.name),
+  return { rangs: A.fighters.filter(f => { const s = af.querySelector(`.ftile[data-fig="${f.id}"] .mon`); if (f.id === A.active) { const k = document.querySelectorAll('#asheet .bty .rank path').length; return k !== want[f.type]; } return !s || s.querySelectorAll('g').length !== f.owner || s.getBoundingClientRect().width < 12; }).map(f => f.name),
     etoiles: A.fighters.filter(f => f.hp > 0 && st[f.id] !== lv(window.kenbuDebug.game.units.find(u => u.id === f.id).xp) - 1).map(f => f.name + ' ' + st[f.id]), total: Object.values(st).reduce((a, b) => a + b, 0),
     deborde: af.querySelector('.fstrip').scrollWidth > af.querySelector('.fstrip').clientWidth + 1 }; });
-if (r.rangs.length) note('frise', 'chevrons absents, faux ou pas à gauche du portrait : ' + r.rangs.join(', '));
-if (r.deborde) note('frise', 'la frise déborde avec les chevrons');
+if (r.rangs.length) note('frise', 'emblème du clan absent ou faux sur un portrait, ou chevrons faux sur le pion qui joue : ' + r.rangs.join(', '));
+if (r.deborde) note('frise', 'la file déborde');
 const mq = await page.evaluate(() => { const o = {}; window.kenbuArena3d.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'); o[id] = m ? m.userData.weapon + m.userData.rank : null; }); const R = { roi: 3, cavalier: 2, soldat: 1 };
   return { faux: window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0 && o[f.id] !== f.weapon + R[f.type]).map(f => f.name + ' ' + o[f.id]), rond: [...window.kenbuArena3d.figs.values()].some(e => e.obj.getObjectByName('wpn')) }; });
 if (mq.faux.length || mq.rond) note('repères', 'chevrons ou arme absents, ou rond blanc encore là ' + JSON.stringify(mq));
@@ -90,7 +90,8 @@ await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await c
 const milieu = id => page.evaluate(id => { const a = window.kenbuArena3d, f = window.kenbuDebug.arena.A.fighters.find(x => x.id === id), p = a.cellScreen(f.x, f.y), h = a.headScreen(id), bot = document.getElementById('actionbar').getBoundingClientRect().top, m = a.midGround(); m.z += 0.35; const c = a.toScreen(m); // milieu de la partie libre de l'écran, pieds un peu plus bas pour la tête
   return { ecart: Math.hypot(p.x - c.x, p.y - c.y), entier: h.y > 0 && p.y < bot && p.x > 0 && p.x < innerWidth, focus: window.kenbuDebug.arenaFocus, zoom: a.zoom, sur: a.isOn(id), tourne: a.turned(), ov: !document.getElementById('overview').hidden }; }, id);
 const centre = async (id, quand) => { await camPosee(); const m = await milieu(id); if (m.focus !== id || !m.sur || !m.ov || m.ecart > 6 || !m.entier) note('pion cliqué', quand + ' : pas au centre ' + JSON.stringify(m)); return m; };
-const portrait = id => page.click(`#afrise [data-fig="${id}"]`);
+// portrait d'un pion : dans la file, ou le grand portrait à gauche pour le pion qui joue (s'il montre un autre pion, un premier clic le ramène)
+const portrait = async id => { const file = `#afrise [data-fig="${id}"]`, grand = `#asheet button[data-fig="${id}"]`; if (await page.$(file)) return page.click(file); if (!(await page.$(grand))) await page.click('#asheet button'); await page.click(grand); };
 const pions = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, v = A.fighters.filter(f => f.hp > 0); return { foes: v.filter(f => f.owner === 1).map(f => f.id), moi: v.filter(f => f.owner === 0 && f.id !== A.active).map(f => f.id), actif: A.active }; });
 if (!(await page.evaluate(id => { document.querySelector(`#afrise [data-fig="${id}"]`).click(); return window.kenbuArena3d.camState().gliding; }, pions.foes[0]))) note('pion cliqué', 'la caméra saute au lieu de glisser');
 await centre(pions.foes[0], 'portrait ennemi'); await page.screenshot({ path: 'shots/desktop-pion-clique.png' });
@@ -121,19 +122,19 @@ await page.evaluate(() => { window.kenbuFast = true; });
 for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 1080]]) {
   await page.setViewportSize({ width, height }); await arene(); await page.waitForSelector('#aPass:not([disabled])'); // à toi de jouer, sinon pas de kit de soin
   const b = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.hp = Math.max(1, f.hp - 1); d.render(); // kit de soin utilisable : le bandeau le plus rempli
-    const bar = document.getElementById('actionbar').getBoundingClientRect(), r = [...document.querySelectorAll('#afrise .ftile, #asheet, .abtns button, .amid .steps, .aq')].map(e => e.getBoundingClientRect()), p = document.getElementById('aPass');
-    return { kit: !!document.getElementById('aHeal'), n: r.length, cote: r.every((x, i) => !i || x.left >= r[i - 1].right - 1), dans: r.every(x => x.left >= bar.left && x.right <= bar.right && x.top >= bar.top && x.bottom <= bar.bottom), texte: [p, ...document.querySelectorAll('.amid .step')].every(e => e.scrollWidth <= e.clientWidth + 1), h: bar.height }; });
+    const bar = document.getElementById('actionbar').getBoundingClientRect(), r = [...document.querySelectorAll('#asheet, #afrise .ftile, #actionbar .steps, .bact > button')].map(e => e.getBoundingClientRect()), p = document.getElementById('aPass');
+    return { kit: !!document.getElementById('aHeal'), n: r.length, cote: r.every((x, i) => !i || x.left >= r[i - 1].right - 1), dans: r.every(x => x.left >= bar.left && x.right <= bar.right && x.top >= bar.top && x.bottom <= bar.bottom), texte: [p, ...document.querySelectorAll('.steps .sg small')].every(e => e.scrollWidth <= e.clientWidth + 4), h: bar.height }; });
   if (!b.kit || !b.cote || !b.dans || !b.texte || b.h > 125) note('bandeau ' + width, 'éléments superposés, coupés ou bandeau trop haut ' + JSON.stringify(b));
   const id = await page.evaluate(() => +document.querySelector('#afrise .ftile.p1').dataset.fig), x0 = await page.evaluate(() => document.getElementById('asheet').getBoundingClientRect().left);
   await page.click(`#afrise [data-fig="${id}"]`); const s = await page.evaluate(() => ({ id: +document.getElementById('asheet').dataset.fig, x: document.getElementById('asheet').getBoundingClientRect().left }));
   if (s.id !== id || Math.abs(s.x - x0) > 1) note('bandeau ' + width, 'clic sur un portrait : mauvaise fiche, ou fiche déplacée ' + JSON.stringify({ s, id, x0 }));
   if (await page.isVisible('#ahint')) note('bandeau ' + width, 'phrase d\'aide visible sans survol');
-  await page.hover('.aq'); if (!(await page.isVisible('#ahint')) || !(await page.evaluate(() => { const r = document.getElementById('ahint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= document.getElementById('actionbar').getBoundingClientRect().top; }))) note('bandeau ' + width, '« ? » ne montre pas la phrase d\'aide au-dessus du bandeau');
+  await page.hover('.steps .sg'); if (!(await page.isVisible('#ahint')) || !(await page.evaluate(() => { const r = document.getElementById('ahint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= document.querySelector('.steps').getBoundingClientRect().top; }))) note('bandeau ' + width, 'les signes ne montrent pas la phrase d\'aide au survol');
   await page.screenshot({ path: `shots/bandeau-${width}.png` }); await page.mouse.move(width / 2, 90);
   // combat fini : résultat écrit en grand à côté de « Continuer », sans rien couper (Hervé, 22/12/2026 : trop discret)
   for (const who of ['att', 'def']) {
     const r = await page.evaluate(who => { const d = window.kenbuDebug; d.arena.A.winner = who; d.render(); const e = document.querySelector('#aturn .res'), n = document.getElementById('aNext'), bar = document.getElementById('actionbar').getBoundingClientRect(), q = e.getBoundingClientRect(), b = n.getBoundingClientRect(), s = document.getElementById('asheet').getBoundingClientRect();
-      return { txt: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), ok: q.left >= s.right && q.right <= b.left && b.right <= bar.right && q.top >= bar.top && q.bottom <= bar.bottom && e.scrollWidth <= e.clientWidth + 1 && b.width > 110, h: bar.height }; }, who);
+      return { txt: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), ok: q.left >= s.right && q.right <= b.left + 1 && b.right <= bar.right && q.top >= bar.top && q.bottom <= bar.bottom && e.scrollWidth <= e.clientWidth + 1 && b.width > 95, h: bar.height }; }, who);
     if (r.px < 28 || !r.ok || r.h > 125 || !/ce combat/.test(r.txt)) note('bandeau ' + width, 'résultat du combat trop petit ou coupé ' + JSON.stringify(r));
     await page.screenshot({ path: `shots/resultat-${who}-${width}.png` });
   }

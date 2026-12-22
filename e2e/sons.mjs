@@ -52,6 +52,8 @@ await attend(['A14|A15|A17'], 'coup reçu'); await attend(['A7|A8|A9'], 'impact'
 // le bruit de l'impact tombe avec le geste du coup reçu, à une image près
 const ecart = await page.evaluate(() => { const s = window.kenbuDebug.sonsVus, i = s.findIndex(v => v.k === 'A14' || v.k === 'A15' || v.k === 'A17'), g = window.kenbuArena3d.fxGapNeed; return Math.abs(s[i].dans - g[g.length - 1]); });
 if (!(ecart < 60)) note('impact', 'bruit décalé de ' + ecart + ' ms');
-await vider(); await click('#aAuto'); await attend(['A25'], 'résolution auto'); await attend(['A23|A24'], 'fin du combat');
+// combat automatique : il se déroule sous les yeux du joueur (22/12/2026) ; un seul ennemi, presque tombé, pour que le test reste court
+await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.filter(o => o.owner !== f.owner && o.hp > 0); e.slice(1).forEach(o => { o.hp = 0; }); e[0].hp = 1; });
+await vider(); await click('#aAuto'); await attend(['A25'], 'combat automatique'); await attend(['A23|A24'], 'fin du combat');
 if (errors.length) { console.log(errors.length + ' erreur(s)'); } else console.log('✓ bruitages : boutons, tour, volume, pas, coups et fin de combat');
 await browser.close(); await stop?.(); process.exit(errors.length ? 1 : 0);

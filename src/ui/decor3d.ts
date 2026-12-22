@@ -100,6 +100,7 @@ export class DecorKit {
   }
 }
 
+const ENCRE_MARGE = 0.03;
 /** Zone de l'écran où cadrer le plateau, en coordonnées normalisées (−1..1). En plein écran (maquette B), les panneaux
  *  flottent par-dessus le dessin : on cadre le plateau dans la partie libre (à gauche du panneau, entre le titre et la barre). */
 export function safeNdc(canvas: HTMLCanvasElement, m: number) {
@@ -108,14 +109,15 @@ export function safeNdc(canvas: HTMLCanvasElement, m: number) {
   const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return s;
   const nx = (px: number) => (px - r.left) / r.width * 2 - 1, ny = (py: number) => 1 - (py - r.top) / r.height * 2;
   const box = (id: string) => { const e = document.getElementById(id) || document.querySelector(id); if (!e || (e as HTMLElement).hidden) return null; const b = e.getBoundingClientRect(); return b.width && b.height ? b : null; };
-  const panel = box('panel'), head = box('header'), bar = box('actionbar'), leg = box('legend'), fr = box('frise');
+  const panel = box('panel'), head = box('header'), bar = box('actionbar'), fr = box('frise');
   // panneau court (journal replié) : il flotte sur le décor du coin, le plateau garde toute la largeur
   if (panel && panel.left > r.left + r.width / 2 && panel.height > r.height * 0.22) s.x1 = Math.min(s.x1, nx(panel.left - 18));
   if (head) s.y1 = Math.min(s.y1, ny(head.bottom + 4));
   // arène sur PC : l'étiquette du terrain n'occupe que le coin, la vue prend toute la hauteur jusqu'aux boutons du haut
   if (fr && !document.getElementById('afrise') && fr.top < r.top + r.height / 2) s.y1 = Math.min(s.y1, ny(fr.bottom + 4));
-  const low = [bar, leg].filter(b => b && b.top > r.top + r.height / 2).map(b => b!.top);
-  if (low.length) s.y0 = Math.max(s.y0, ny(Math.min(...low) - 8));
+  const low = [bar].filter(b => b && b.top > r.top + r.height / 2).map(b => b!.top);
+  // l'encre du bandeau monte plus haut que lui : on remonte la vue pour qu'elle ne couvre pas les cases du bas (Hervé, 22/12/2026)
+  if (low.length) s.y0 = Math.max(s.y0, ny(Math.min(...low) - 8 - r.height * ENCRE_MARGE));
   return s;
 }
 

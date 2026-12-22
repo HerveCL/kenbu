@@ -1,6 +1,6 @@
 /* Kenbu – écrans de la campagne (choix d'Hervé le 21/12/2026) : carte ancienne à l'encre, registre sur papier pour le bilan, le camp et les haltes. */
 .campagne{--sepia:#4a2c18;--sepia2:#6b4a2e;--red:#b8332a;--light:#e3d9c0;--lmute:#b2a78e;--bengara:#8F4536;--or:#E3C468;
-  position:fixed;inset:0;z-index:8;overflow:hidden;background:#1d2023;color:var(--light);font-family:"Zen Kaku Gothic New",sans-serif}
+  position:fixed;inset:0;z-index:8;overflow:hidden;background:#1d2023;color:var(--light);font-family:"Faustina","Shippori Mincho",serif}
 .campagne[hidden]{display:none}
 .campagne button{font-family:inherit;cursor:pointer}
 .campagne button:disabled{cursor:default}
@@ -15,28 +15,28 @@
 .campagne .r-choix{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.8}
 .campagne .r-vu{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.45}
 .campagne .r-sel{fill:none;stroke:#b8332a;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
-.campagne .lb{font-family:"IM Fell English",serif;font-style:italic;fill:#4a2c18;text-anchor:middle}
+.campagne .lb{font-family:"Faustina","Shippori Mincho",serif;fill:#4a2c18;text-anchor:middle}
 .campagne .lbk{font-family:"Shippori Mincho",serif;font-weight:600;fill:#5b3a22;text-anchor:middle}
 .campagne .hit{position:absolute;background:none;border:0;border-radius:50%;padding:0}
 .campagne .hit:hover,.campagne .hit:focus-visible{background:radial-gradient(#b8332a22,transparent 70%);outline:none}
 .campagne .cart{position:absolute;left:14px;top:66px;width:400px;transform:scale(var(--ui,1));transform-origin:0 0;pointer-events:none;color:var(--sepia)}
 .campagne .cart img{width:100%;display:block;mix-blend-mode:multiply}
 .campagne .cart .ct{position:absolute;left:0;right:0;top:34%;text-align:center}
-.campagne .cart .t1{font:italic 400 27px "IM Fell English",serif;line-height:1}
-.campagne .cart .t2{font:600 16px "Shippori Mincho",serif;margin-top:6px;letter-spacing:.04em}
+.campagne .cart .t1{font:400 27px "Faustina","Shippori Mincho",serif;line-height:1}
+.campagne .cart .t2{font:600 16px "Faustina","Shippori Mincho",serif;margin-top:6px;letter-spacing:.04em}
 .campagne .dots{display:flex;gap:9px;justify-content:center;margin-top:9px}
 .campagne .dots i{width:13px;height:13px;border:1.5px solid var(--sepia);border-radius:50%}
 .campagne .dots i.d{background:var(--bengara);border-color:var(--bengara)}
 .campagne .dots i.n{border:2.5px solid var(--red);box-shadow:0 0 0 3px #b8332a33}
 .campagne .mem{position:absolute;left:30px;top:calc(66px + 230px*var(--ui,1));color:var(--sepia);pointer-events:none;padding:6px 12px 8px;background:radial-gradient(closest-side,#f1ead8f0 70%,#f1ead800);display:flex;flex-direction:column;gap:6px}
-.campagne .mem h5{margin:0 0 2px;font:italic 400 20px "IM Fell English",serif}.campagne .mem h5 b{font:800 18px "Shippori Mincho",serif;margin-right:8px}
+.campagne .mem h5{margin:0 0 2px;font:400 20px "Faustina","Shippori Mincho",serif}.campagne .mem h5 b{font:800 18px "Faustina","Shippori Mincho",serif;margin-right:8px}
 .campagne .mf{display:flex;align-items:center;gap:10px}
 .campagne .mf .portrait{border:1px solid #4a2c18aa;background:transparent}
 .campagne .mf .portrait img{filter:grayscale(1) contrast(1.1) brightness(1.05)}
-.campagne .mf .n{font:italic 20px "IM Fell English",serif;line-height:1.05}.campagne .mf .n small{display:block;font-size:14px;opacity:.85}
+.campagne .mf .n{font:20px "Faustina","Shippori Mincho",serif;line-height:1.05}.campagne .mf .n small{display:block;font-size:14px;opacity:.85}
 .campagne .rose{position:absolute;right:calc(16px + 344px*var(--ui,1));bottom:max(180px,calc(var(--band,150px) + 30px));width:calc(120px*var(--ui,1));mix-blend-mode:multiply;pointer-events:none}
-.campagne .leg{position:absolute;right:16px;bottom:max(160px,calc(var(--band,150px) + 10px));width:336px;transform:scale(var(--ui,1));transform-origin:100% 100%;padding:6px 12px 8px;background:#f1ead8ee;box-shadow:inset 0 0 0 1.5px #4a2c18aa,inset 0 0 0 5px #f1ead8,inset 0 0 0 6px #4a2c1866,0 2px 10px #4a2c1822;color:var(--sepia);font:italic 16px "IM Fell English",serif;pointer-events:none}
-.campagne .leg h5{margin:0 0 3px;font:italic 400 18px "IM Fell English",serif;border-bottom:1px solid #4a2c1855;padding-bottom:2px;text-align:center}
+.campagne .leg{position:absolute;right:16px;bottom:max(160px,calc(var(--band,150px) + 10px));width:336px;transform:scale(var(--ui,1));transform-origin:100% 100%;padding:6px 12px 8px;background:#f1ead8ee;box-shadow:inset 0 0 0 1.5px #4a2c18aa,inset 0 0 0 5px #f1ead8,inset 0 0 0 6px #4a2c1866,0 2px 10px #4a2c1822;color:var(--sepia);font:16px "Faustina","Shippori Mincho",serif;pointer-events:none}
+.campagne .leg h5{margin:0 0 3px;font:400 18px "Faustina","Shippori Mincho",serif;border-bottom:1px solid #4a2c1855;padding-bottom:2px;text-align:center}
 .campagne .lgrid{display:grid;grid-template-columns:168px 1fr}
 .campagne .li{display:flex;align-items:center;gap:6px;height:20px;font-size:15px;white-space:nowrap}
 .campagne .ic{width:42px;display:flex;justify-content:center}.campagne .ic img{height:20px;mix-blend-mode:multiply}
@@ -48,12 +48,12 @@
 .campagne .km span{transform:translateX(-50%)}.campagne .km span:last-child{transform:translateX(-30%)}
 .campagne .bam{display:block;margin:0 auto;mix-blend-mode:multiply}
 .campagne .chron{position:absolute;top:14px;right:16px;width:300px;transform:scale(var(--ui,1));transform-origin:100% 0;border-radius:12px;background:#1d2023d9;box-shadow:inset 0 0 0 1px #ffffff38;padding:10px 14px;font-size:13px;line-height:1.45}
-.campagne .chron h4{margin:0 0 4px;font:800 14px "Shippori Mincho",serif;color:var(--lmute);letter-spacing:.04em}
+.campagne .chron h4{margin:0 0 4px;font:800 14px "Faustina","Shippori Mincho",serif;color:var(--lmute);letter-spacing:.04em}
 .campagne .chron .last{background:#E3C46822;border-radius:6px;padding:2px 6px;margin:0 -6px}
 .campagne .ctop{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:10px}
-.campagne .cbtn,.campagne .cpill,.campagne .cmode{height:44px;border-radius:12px;background:#1d2023d9;box-shadow:inset 0 0 0 1px #ffffff38;border:0;color:var(--light);font:700 15px "Zen Kaku Gothic New";padding:0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.campagne .cbtn,.campagne .cpill,.campagne .cmode{height:44px;border-radius:12px;background:#1d2023d9;box-shadow:inset 0 0 0 1px #ffffff38;border:0;color:var(--light);font:700 15px "Faustina","Shippori Mincho",serif;padding:0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .campagne .cmode{font-weight:400;color:var(--lmute);font-size:13px}
-.campagne .cpill b{font:800 16px "Shippori Mincho",serif}
+.campagne .cpill b{font:800 16px "Faustina","Shippori Mincho",serif}
 .campagne .steps{display:flex;gap:4px}.campagne .steps i{width:12px;height:7px;border-radius:4px;background:#ffffff26}.campagne .steps i.d{background:#c0644f}.campagne .steps i.n{background:var(--or)}
 .campagne .cband{position:absolute;left:16px;right:16px;bottom:14px;min-height:124px;border-radius:14px;background:#1d2023ee;box-shadow:inset 0 0 0 1px #ffffff2a,0 10px 30px #0008;display:flex;align-items:center;gap:18px;padding:12px 18px}
 .campagne .cband .clan{display:flex;gap:8px}
@@ -64,16 +64,16 @@
 .campagne .cband .pt .w{position:absolute;top:-5px;right:-4px;background:#D2392B;color:#fff;font:700 10px sans-serif;border-radius:8px;padding:1px 5px}
 .campagne .sep{width:1px;align-self:stretch;background:#ffffff22}
 .campagne .prov{flex:1;min-width:0}
-.campagne .prov h3{margin:0;font:800 24px "Shippori Mincho",serif;display:flex;align-items:baseline;gap:10px}
-.campagne .prov h3 small{font:600 18px "Shippori Mincho",serif;color:var(--lmute)}
+.campagne .prov h3{margin:0;font:800 24px "Faustina","Shippori Mincho",serif;display:flex;align-items:baseline;gap:10px}
+.campagne .prov h3 small{font:600 18px "Faustina","Shippori Mincho",serif;color:var(--lmute)}
 .campagne .chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .campagne .cchip{background:#efe6d2;color:#2A2623;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
 .campagne .cchip.k{background:#3E4D62;color:var(--light)}
 .campagne .prov p{margin:6px 0 0;font-size:13px;color:var(--lmute)}
 .campagne .cband .res{text-align:right;font-size:14px;color:var(--lmute);line-height:1.6;white-space:nowrap}.campagne .cband .res b{color:var(--light);font-size:18px}
-.campagne .go{height:56px;min-width:230px;border-radius:12px;border:0;background:var(--bengara);color:var(--light);font:800 18px "Shippori Mincho",serif;box-shadow:inset 0 0 0 1px #ffffff30,0 4px 12px #0006;padding:0 16px}
+.campagne .go{height:56px;min-width:230px;border-radius:12px;border:0;background:var(--bengara);color:var(--light);font:800 18px "Faustina","Shippori Mincho",serif;box-shadow:inset 0 0 0 1px #ffffff30,0 4px 12px #0006;padding:0 16px}
 .campagne .go:hover{filter:brightness(1.12)}
-.campagne .camp{height:56px;border-radius:12px;border:0;background:#ffffff12;color:var(--light);font:700 15px "Zen Kaku Gothic New";padding:0 16px;box-shadow:inset 0 0 0 1px #ffffff30}
+.campagne .camp{height:56px;border-radius:12px;border:0;background:#ffffff12;color:var(--light);font:700 15px "Faustina","Shippori Mincho",serif;padding:0 16px;box-shadow:inset 0 0 0 1px #ffffff30}
 .campagne .cmsg{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#D2392B;color:#fff;border-radius:10px;padding:8px 16px;font-weight:700;z-index:3;max-width:90vw}
 
 /* téléphone : carte recentrée sur la marche, bandeau sous la carte, légende et morts derrière la rose des vents */
@@ -97,19 +97,19 @@
 .campagne .sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1480px,calc(100vw - 40px));max-height:calc(100vh - 40px);overflow:auto;display:flex;flex-direction:column;
   background-size:cover;background-position:center;color:var(--sepia);box-shadow:0 20px 60px #000a;padding:30px 40px 24px}
 .campagne .sheet::after{content:"";position:absolute;inset:14px;border:1.5px solid #4a2c18aa;box-shadow:inset 0 0 0 5px transparent,inset 0 0 0 6px #4a2c1855;pointer-events:none}
-.campagne .sheet h1{margin:0;font:italic 400 42px "IM Fell English",serif;display:flex;align-items:baseline;gap:16px}
+.campagne .sheet h1{margin:0;font:400 42px "Faustina","Shippori Mincho",serif;display:flex;align-items:baseline;gap:16px}
 .campagne .sheet h1 .kj{font:800 34px "Shippori Mincho",serif;color:var(--red)}
-.campagne .sheet h2{font:italic 400 26px "IM Fell English",serif;margin:0 0 10px;border-bottom:1px solid #4a2c1855;padding-bottom:4px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.campagne .sheet h2 small{font:500 15px "Zen Kaku Gothic New";opacity:.8}
+.campagne .sheet h2{font:400 26px "Faustina","Shippori Mincho",serif;margin:0 0 10px;border-bottom:1px solid #4a2c1855;padding-bottom:4px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.campagne .sheet h2 small{font:500 15px "Faustina","Shippori Mincho",serif;opacity:.8}
 .campagne .sheet .portrait{border:1.5px solid #4a2c18aa;border-radius:8px;background:transparent}
 .campagne .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}
-.campagne .koku{display:flex;gap:26px;font-size:17px;align-items:center}.campagne .koku b{font:800 28px "Shippori Mincho",serif;margin-left:6px}
+.campagne .koku{display:flex;gap:26px;font-size:17px;align-items:center}.campagne .koku b{font:800 28px "Faustina","Shippori Mincho",serif;margin-left:6px}
 .campagne .cols{display:flex;gap:28px}
 .campagne .sheet>*{flex-shrink:0}
 .campagne .cols>.clan{flex:1 1 0;min-width:0;display:flex;flex-direction:column}.campagne .shop{flex:0 0 350px;min-width:0}
 .campagne .sheet .row{display:grid;grid-template-columns:58px minmax(110px,1fr) 76px minmax(90px,1fr) repeat(4,86px);align-items:center;gap:8px;padding:6px 4px;border-bottom:1px dashed #4a2c1840}
 .campagne .sheet .row.free{display:flex}
-.campagne .sheet .nm{font:italic 22px "IM Fell English",serif;line-height:1.05}
+.campagne .sheet .nm{font:22px "Faustina","Shippori Mincho",serif;line-height:1.05}
 .campagne .who{min-width:0;font:inherit;color:inherit}
 .campagne .sheet .row .nm{flex:none}
 .campagne .ty{font-size:13px;display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--sepia2)}
@@ -123,13 +123,13 @@
 .campagne .acts{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .campagne .acts .wpick,.campagne .acts .why{grid-column:1/-1}
 .campagne .acts .btn{min-height:30px;font-size:13px;padding:0 8px;white-space:nowrap}
-.campagne .sheet .btn{min-height:36px;box-shadow:none;border-radius:8px;font:700 14px "Zen Kaku Gothic New";padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f4ecd9;border:1.5px solid #4a2c18aa;color:var(--sepia)}
+.campagne .sheet .btn{min-height:36px;box-shadow:none;border-radius:8px;font:700 14px "Faustina","Shippori Mincho",serif;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f4ecd9;border:1.5px solid #4a2c18aa;color:var(--sepia)}
 .campagne .sheet .btn:not(.main):hover:not(:disabled){background:#fbf5e6}
 .campagne .sheet .btn.main:hover{filter:brightness(1.1)}
 .campagne .sheet .btn:disabled{opacity:.45}
 .campagne .sheet .btn.sure{background:#b8332a;color:#fff;border-color:#7a1f18}
 .campagne .btn .p{font-weight:500;opacity:.85}
-.campagne .sheet .btn.main{min-height:56px;min-width:260px;font:800 19px "Shippori Mincho",serif;justify-content:center;border-radius:12px;background:var(--bengara);color:#f3ead2;border-color:#6b2d22}
+.campagne .sheet .btn.main{min-height:56px;min-width:260px;font:800 19px "Faustina","Shippori Mincho",serif;justify-content:center;border-radius:12px;background:var(--bengara);color:#f3ead2;border-color:#6b2d22}
 .campagne .why{font-size:12px;margin-top:-3px;color:var(--sepia2)}
 .campagne .wpick,.campagne .rw{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .campagne .rw{margin-top:6px;font-size:13px}.campagne .rw em{margin-left:4px}
@@ -137,7 +137,7 @@
 .campagne .wc{width:32px;height:32px;border-radius:8px;border:1.5px solid #4a2c1866;background:#f4ecd9;color:var(--sepia);display:grid;place-items:center;padding:0}
 .campagne .wc.on{border-color:var(--bengara);background:var(--bengara);color:#f3ead2}
 .campagne .wc:disabled{opacity:.4}
-.campagne .free{border:1.5px dashed currentColor!important;opacity:.65;justify-content:center;font-style:italic;margin-top:10px;border-radius:10px}
+.campagne .free{border:1.5px dashed currentColor!important;opacity:.65;justify-content:center;margin-top:10px;border-radius:10px}
 .campagne .shop .it{display:flex;align-items:center;gap:12px;border-radius:10px;padding:8px 12px;margin-bottom:8px;border:1.5px solid #4a2c1866;background:#f6efdd99}
 .campagne .shop .it .kit{width:44px;height:44px;object-fit:contain;mix-blend-mode:multiply}
 .campagne .shop .it .t{flex:1}.campagne .shop .it .t b{font-size:16px;display:flex;align-items:center;gap:6px}.campagne .shop .it .t span{font-size:13px;opacity:.85}
@@ -159,11 +159,11 @@
 .campagne .card.fall{background:#e9e0cb99}.campagne .card.fall .nm{text-decoration:line-through 1px}
 .campagne .card.fall .portrait img{filter:grayscale(1) contrast(1.1)}
 .campagne .card .cross{font:800 20px "Shippori Mincho",serif;color:var(--red)}
-.campagne .grave{font:italic 22px "IM Fell English",serif;color:var(--red);text-align:center;margin:16px 0 0}
+.campagne .grave{font:22px "Faustina","Shippori Mincho",serif;color:var(--red);text-align:center;margin:16px 0 0}
 .campagne .halte{display:flex;gap:30px;align-items:center;margin:20px 0}
 .campagne .halte .vig{width:260px;mix-blend-mode:multiply}
 .campagne .halte p{font-size:18px;line-height:1.5;max-width:640px}
-.campagne .halte .said{font:italic 22px "IM Fell English",serif;color:var(--red)}
+.campagne .halte .said{font:22px "Faustina","Shippori Mincho",serif;color:var(--red)}
 .campagne .chronfin{font-size:15px;line-height:1.6;margin:0 0 16px;columns:2;column-gap:40px}
 .campagne .memfin{display:flex;flex-wrap:wrap;gap:14px 30px;color:var(--sepia)}
 .campagne .memfin .portrait img{filter:grayscale(1) contrast(1.1)}
@@ -193,26 +193,26 @@
 
 /* carte : province inconnue (le type se découvre à l'arrivée) */
 .campagne .unk circle{fill:#f1ead8aa;stroke:#4a2c18;stroke-width:1.6;stroke-dasharray:5 4}
-.campagne .unk text{font:italic 400 26px "IM Fell English",serif;fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
-.campagne .cchip.q{background:transparent;color:var(--lmute);box-shadow:inset 0 0 0 1px #ffffff40;font-weight:400;font-style:italic}
+.campagne .unk text{font:400 26px "Faustina","Shippori Mincho",serif;fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
+.campagne .cchip.q{background:transparent;color:var(--lmute);box-shadow:inset 0 0 0 1px #ffffff40;font-weight:400}
 /* fenêtre d'arrivée */
 .campagne .arr{display:flex;gap:36px;align-items:center;margin:10px 0}
 .campagne .arr .vig{width:300px;mix-blend-mode:multiply;flex:none}
 .campagne .arr .txt{min-width:0}
-.campagne .arr .kind{font:italic 22px "IM Fell English",serif;display:flex;align-items:center;gap:10px;color:var(--red)}
+.campagne .arr .kind{font:22px "Faustina","Shippori Mincho",serif;display:flex;align-items:center;gap:10px;color:var(--red)}
 .campagne .arr .kind .kj{font:800 26px "Shippori Mincho",serif;border:2px solid var(--red);border-radius:6px;padding:0 6px}
 .campagne .arr h1 .kj{font-size:28px;color:var(--sepia2)}
 .campagne .arr p{font-size:18px;line-height:1.5;max-width:680px;margin:10px 0 14px}
 .campagne .facts{display:flex;flex-direction:column;gap:8px;font-size:15px}
-.campagne .facts>div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.campagne .facts b{width:140px;flex:none;font:italic 400 18px "IM Fell English",serif}
+.campagne .facts>div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.campagne .facts b{width:140px;flex:none;font:400 18px "Faustina","Shippori Mincho",serif}
 .campagne .foe{display:inline-flex;align-items:center;gap:4px;border:1px solid #4a2c1866;border-radius:6px;padding:1px 7px;margin:2px 4px 2px 0;font-size:14px}
 /* bilan : livre de comptes + cartes du clan */
 .campagne .bil{display:flex;gap:30px;align-items:flex-start}
 .campagne .ledger{flex:0 0 340px;font-size:15px}
 .campagne .ln{display:flex;justify-content:space-between;gap:12px;padding:5px 2px;border-bottom:1px dotted #4a2c1855}
 .campagne .ln b{white-space:nowrap}
-.campagne .ln.sum{border-top:1.5px solid #4a2c18aa;border-bottom:3px double #4a2c18aa;margin-top:4px;font-size:17px}.campagne .ln.sum b{font:800 20px "Shippori Mincho",serif}
-.campagne .ln.tot{margin-top:10px}.campagne .ln.tot em{font:800 20px "Shippori Mincho",serif;font-style:normal}
+.campagne .ln.sum{border-top:1.5px solid #4a2c18aa;border-bottom:3px double #4a2c18aa;margin-top:4px;font-size:17px}.campagne .ln.sum b{font:800 20px "Faustina","Shippori Mincho",serif}
+.campagne .ln.tot{margin-top:10px}.campagne .ln.tot em{font:800 20px "Faustina","Shippori Mincho",serif;font-style:normal}
 .campagne .bclan{flex:1;min-width:0}
 .campagne .tag{display:inline-block;margin-top:6px;border-radius:6px;padding:2px 9px;font-size:13px;font-weight:700}
 .campagne .tag.ok{border:1px solid #4a2c1866}
@@ -224,14 +224,14 @@
 .campagne .ptsbox p{font-size:15px!important;margin:8px 0 0}.campagne .ptsbox .no{color:#8a2a20;font-weight:700}
 .campagne .gauge{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .campagne .sp{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
-.campagne .sp .q{width:34px;height:34px;border:1.5px dashed var(--sepia);border-radius:8px;display:grid;place-items:center;font:italic 22px "IM Fell English",serif}
+.campagne .sp .q{width:34px;height:34px;border:1.5px dashed var(--sepia);border-radius:8px;display:grid;place-items:center;font:22px "Faustina","Shippori Mincho",serif}
 .campagne .sp.ronin.no .q{border-color:var(--red);color:var(--red)}
 .campagne.tel .arr{flex-direction:column;gap:10px}.campagne.tel .arr .vig{width:180px}
 .campagne.tel .arr p{font-size:15px}.campagne.tel .facts b{width:auto}
 .campagne.tel .bil{flex-direction:column;gap:14px}.campagne.tel .ledger{flex:none;width:100%}
 .campagne .sheet:has(.arr){width:min(1040px,calc(100vw - 40px))}
 .campagne.tel .sheet:has(.arr){width:100%}
-.campagne .sheet .row.hd{border-bottom:1px solid #4a2c1855;padding:0 4px 2px;font:italic 15px "IM Fell English",serif;color:var(--sepia2)}
+.campagne .sheet .row.hd{border-bottom:1px solid #4a2c1855;padding:0 4px 2px;font:15px "Faustina","Shippori Mincho",serif;color:var(--sepia2)}
 .campagne .row.hd span:nth-child(n+5){text-align:center}
 .campagne .sl{display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .campagne .sl .btn{min-height:30px;font-size:12.5px;padding:0 6px;white-space:nowrap;justify-content:center;gap:6px}
@@ -240,8 +240,8 @@
 .campagne .who .ty{margin-top:0}
 .campagne .pfacts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:14px}
 .campagne .pfacts dt{color:var(--lmute);font-weight:400}.campagne .pfacts dd{margin:0;color:var(--light);font-weight:700}.campagne .pfacts i{font-weight:400;color:var(--lmute)}
-.campagne .bancount{display:flex;align-items:center;gap:8px;font:500 16px "Zen Kaku Gothic New";color:var(--bengara)}
-.campagne .bancount b{font:800 28px "Shippori Mincho",serif}
+.campagne .bancount{display:flex;align-items:center;gap:8px;font:500 16px "Faustina","Shippori Mincho",serif;color:var(--bengara)}
+.campagne .bancount b{font:800 28px "Faustina","Shippori Mincho",serif}
 .campagne .bancount em{font-style:normal;font-size:13px;color:var(--sepia2);border:1px solid #4a2c1855;border-radius:6px;padding:1px 7px;margin-left:4px}
 
 /* arrivée : objectif de la bataille, avec son étendard */
@@ -250,7 +250,7 @@
 .campagne .arr .goal .flag{flex:none;width:40px;height:74px;display:grid;place-items:center;background:#9c3a2c;color:#efe6d2;font:800 26px "Shippori Mincho",serif;box-shadow:inset 0 0 0 2px #9c3a2c,inset 0 0 0 3px #efe6d2,-3px 0 0 #2b1d14}
 /* histoire « Le père trahi » : prologue, indice à l'arrivée, page Enquête, dernière page */
 .campagne .arr .indice{margin:4px 0 14px;padding:2px 0 2px 16px;border-left:3px solid #8f4536}
-.campagne .arr .indice h2{margin:0 0 2px;color:#8f2f22}.campagne .arr .indice p{margin:0;font-style:italic}
+.campagne .arr .indice h2{margin:0 0 2px;color:#8f2f22}.campagne .arr .indice p{margin:0}
 .campagne .sheet:has(.enq){width:min(1100px,calc(100vw - 40px))}
 .campagne .enq .cols2{display:grid;grid-template-columns:1fr 1fr;gap:44px}
 .campagne .enq p,.campagne .enq li{font-size:17px;line-height:1.45}.campagne .enq p{margin:6px 0 10px}

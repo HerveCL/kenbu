@@ -1,0 +1,40 @@
+/* Kenbu – bandeaux « lavis d'encre » du plateau et de l'arène sur PC (choix d'Hervé le 22/12/2026).
+   La forme dit la fonction : s'informer = texte nu, consulter = chip arrondie, décider = le seul sceau de l'écran, gestes secondaires = pictos avec infobulle. */
+import type { Player } from '../engine/board';
+
+/** « Annuler » : flèche retour, collée à ce qu'elle annule. */
+export const ANNULER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 4.2 9.8 9 14.6"/><path d="M4.6 9.8H14a5.4 5.4 0 0 1 0 10.8H9.5"/></svg>';
+export const AUTO = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 12 12 3 18.8Z"/><path d="M12 5.2 21 12 12 18.8Z"/></svg>';
+export const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4.4v14H6zM13.6 5H18v14h-4.4z"/></svg>';
+/** Kit de soin : petite boîte à remèdes (inrō) marquée d'une croix. */
+export const SOIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 1.5v4.5M5.5 6h13v14.5q-6.5 2-13 0Z"/><path d="M12 10v7M8.5 13.5h7" stroke-width="2.4"/></svg>';
+const COCHE = '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#8f4536"/><path d="M6.4 12.6 10.4 16.6 17.8 8.2" fill="none" stroke="#f3ead2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BARRE = '<svg class="no" viewBox="0 0 60 60" aria-hidden="true"><path d="M9 51 C22 37 36 24 52 9" fill="none" stroke="#cdc2ab" stroke-width="2.6" stroke-linecap="round"/></svg>';
+
+/** Infobulle d'un picto : titre, phrase, raccourci clavier. */
+export const bulle = (titre: string, texte: string, touche = '') => `<span class="btip" role="tooltip"><b>${titre}${touche ? `<kbd>${touche}</kbd>` : ''}</b>${texte}</span>`;
+/** Geste secondaire : picto seul, son nom dans l'infobulle. */
+export const picto = (id: string, dessin: string, titre: string, texte: string, touche = '', cls = '') => `<button id="${id}" class="bpi ${cls}" aria-label="${titre}">${dessin}${bulle(titre, texte, touche)}</button>`;
+/** Décider : le sceau bengara, un seul par écran, montré seulement quand l'action est possible. */
+export const sceau = (id: string, texte: string) => `<button id="${id}" class="bsc ready">${texte}</button>`;
+
+/** État d'une étape de l'arène : possible, à venir, faite, hors de portée. */
+export type Signe = 'on' | 'wait' | 'done' | 'non';
+export const signe = (dessin: string, etat: Signe, mot: string) => `<span class="sg ${etat}"><span class="g">${dessin}${etat === 'done' ? COCHE : etat === 'non' ? BARRE : ''}</span><small>${mot}</small></span>`;
+/** Les deux signes (choix A d'Hervé) : ce que disent les sandales et l'arme selon le déplacement fait, la marche possible et les ennemis à portée. */
+export function etapes(marche: { fait: boolean; possible: boolean }, cible: boolean): { pas: Signe; arme: Signe } {
+  return { pas: marche.fait ? 'done' : marche.possible ? 'on' : 'non', arme: cible ? 'on' : marche.fait || !marche.possible ? 'non' : 'wait' };
+}
+
+/** Vie en lames d'armure : une lame par PV ; celles que l'attaque enlèverait sont rouges. */
+export function lames(owner: Player, hp: number, max: number, loss = 0): string {
+  const cut = Math.max(0, hp - loss); let h = '';
+  for (let i = 0; i < max; i++) h += `<i class="${i < cut ? 'on' : i < hp ? 'lose' : ''}"></i>`;
+  return `<span class="hpbar p${owner}${max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${max}${loss ? ', perdrait ' + Math.min(loss, hp) : ''}">${h}</span>`;
+}
+/** Emblème du clan sur les portraits de la file (losange Hishi, trois points Mitsuboshi) : on reconnaît les camps sans la couleur. */
+export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${t ? '#3e4d62' : '#8f4536'}"/>${t ? '<g fill="#f3ead2"><circle cx="10" cy="6.3" r="2.7"/><circle cx="6.3" cy="12.6" r="2.7"/><circle cx="13.7" cy="12.6" r="2.7"/></g>' : '<path d="M10 3.6 15.6 10 10 16.4 4.4 10Z" fill="#f3ead2"/>'}</svg>`;
+/** Expérience : étoiles gagnées et à gagner (3 au plus). */
+export const etoiles = (niveau: number, xp: number) => `<span class="bxp" title="Niveau ${niveau}, ${xp} XP">${'★'.repeat(niveau - 1)}<i>${'☆'.repeat(Math.max(0, 4 - niveau))}</i></span>`;
+/** Chiffres du pion : texte nu, valeur puis mot entier. */
+export const chiffres = (l: [string | number, string, string?][]) => `<span class="bst">${l.map(([v, n, plus]) => `<span class="sst"><b>${v}${plus || ''}</b><small>${n}</small></span>`).join('')}</span>`;

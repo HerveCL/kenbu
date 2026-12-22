@@ -55,6 +55,16 @@ export interface ArenaPick { id: number | null; cell: { x: number; y: number } |
 // couleurs des dalles : celles de l'arène 2D (le marais de l'arène est une eau grise, sans creux)
 const TILE_COL: Record<TerrainKey, number> = { ...TERRAIN_COL, riziere: 0x6d7b7b };
 const HP_COL = ['#c0644f', '#7b93bf'];
+/** Lames d'armure sur un canevas de 440×62 : pointe en bas, cernées d'encre ; PV perdus = lame sombre, PV que le coup enlèverait = rouge. */
+const LAME_COL = ['#e08b74', '#93abc9'];
+function drawLames(c: CanvasRenderingContext2D, owner: number, hp: number, max: number, loss: number) {
+  const w = 432 / max, g = max > 12 ? 1 : 2; c.lineJoin = 'round'; c.strokeStyle = '#171513'; c.lineWidth = 5;
+  for (let i = 0; i < max; i++) {
+    const x0 = 4 + i * w + g, x1 = 4 + (i + 1) * w - g;
+    c.beginPath(); c.moveTo(x0, 5); c.lineTo(x1, 5); c.lineTo(x1, 41); c.lineTo((x0 + x1) / 2, 56); c.lineTo(x0, 41); c.closePath();
+    c.stroke(); c.fillStyle = i < hp - loss ? LAME_COL[owner] : i < hp ? '#d2392b' : '#3a342d'; c.fill();
+  }
+}
 
 /** L'arène est toujours posée en longueur (essai demandé par Hervé le 14/12/2026 : debout, elle coupait les pions du haut sur téléphone). */
 export const ARENA_LONG = true;
@@ -568,13 +578,21 @@ export class Arena3D {
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
     const loss = f.target && hp === f.hp ? f.target.dmg : 0;
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const hb = new THREE.Mesh(this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2)), this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
+    const lam = !!this.figFor(f), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; le téléphone garde ses crans
+    const geo = lam ? this.got('hpl', () => new THREE.PlaneGeometry(0.88, 0.125).rotateX(-Math.PI / 2)) : this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2));
+    const mat = lam ? this.flatTex(`hl${f.owner}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? HP_COL[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
-    }, f.active || f.focus));
+    }, top);
+    const hb = new THREE.Mesh(geo, mat);
     hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus;
     return hb;
+  }
+  /** Pastille des cases où aller : cernée d'encre, lisible aussi sur l'herbe sèche (Hervé, 22/12/2026). */
+  private dotMat() {
+    return this.got('dot', () => new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, c => {
+      c.fillStyle = '#1b1916'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#e3c468'; c.beginPath(); c.arc(32, 32, 26, 0, 7); c.fill(); }) }));
   }
   /** Remplace la barre de PV d'un pion (PV montrés). */
   private setBar(obj: THREE.Object3D, f: ArenaFig, hp: number) {
@@ -759,8 +777,8 @@ export class Arena3D {
     // cases atteignables : voile doré sur toute la case (remarque d'Hervé le 15/12/2026) et point
     this.markGroup.clear();
     const veil = this.got('veil', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.3, depthWrite: false }));
-    const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
-    const vg = this.got('veilg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.11, 20).rotateX(-Math.PI / 2));
+    const dot = this.dotMat();
+    const vg = this.got('veilg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.135, 28).rotateX(-Math.PI / 2));
     v.reach.forEach(c => {
       const w = sqWorld(c.x, c.y, this.g);
       const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z); a.name = 'veil';
@@ -801,8 +819,8 @@ export class Arena3D {
       this.setFade(e.obj, fade);
       if (!fade) { hides.forEach(m => coveredBySolid.add(m.cell)); coveredBySolid.add('front:' + k); }
     });
-    const topDot = this.got('dotTop', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, depthTest: false, depthWrite: false }));
-    const dot = this.got('dot', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }));
+    const topDot = this.got('dotTop', () => Object.assign(this.dotMat().clone(), { depthTest: false, depthWrite: false }));
+    const dot = this.dotMat();
     this.markGroup.children.forEach(m => { if (m.name !== 'dot') return; const c = m.userData.cell as string, [x, y] = c.split(',').map(Number);
       const top = coveredBySolid.has('front:' + front(x, y)) || coveredBySolid.has(c);
       (m as THREE.Mesh).material = top ? topDot : dot; m.renderOrder = top ? 8 : 0; });

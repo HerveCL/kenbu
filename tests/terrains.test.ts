@@ -30,8 +30,9 @@ test('textes des terrains : une ligne Plateau, une ligne Combat, chiffres lus da
 
 test('étiquette du terrain de l\'arène ouverte : texte clair sur fond sombre (Hervé, 20/12/2026 : illisible sur le décor)', async () => {
   const { readFileSync } = await import('node:fs');
-  const css = readFileSync('src/style.css', 'utf8'), rule = css.match(/\.atip\{([^}]*)\}/)?.[1] || '';
-  const bar = css.match(/html\[data-pc=N\] \.actionbar\{[^}]*background:(#[0-9a-f]+)/)?.[1];
-  if (!bar || !rule.includes('background:' + bar)) throw new Error('.atip : fond différent de la barre du bas (' + bar + ') : ' + rule);
-  if (!/max-width/.test(rule)) throw new Error('.atip sans largeur maximale (passait sous la frise)');
+  // PC : même encre que le bandeau du bas (lavis d'encre, Hervé 22/12/2026), presque opaque, et une largeur qui fait passer à la ligne
+  const css = readFileSync('src/ui/bandeau.css', 'utf8'), rule = css.match(/html\[data-pc=N\] \.atip\{([^}]*)\}/)?.[1] || '';
+  const encre = css.match(/--encre:(#[0-9a-f]{6})/)?.[1];
+  if (!encre || !rule.includes('background:' + encre + 'f0')) throw new Error('.atip pas sur la même encre que le bandeau du bas');
+  if (!/width:\d+px/.test(rule)) throw new Error('.atip sans largeur');
 });
