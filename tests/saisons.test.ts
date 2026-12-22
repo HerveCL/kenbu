@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { aLucioles, herbesDeSaison, NEIGE, poserSaison, pousse, saisonOn, saisonPartie, SAISONS, setSaison, solDeSaison, TERRES } from '../src/ui/saisons';
 import { feuillage, forme, modele } from '../src/ui/decorfin';
-import { natureArena, natureBoard } from '../src/ui/nature3d';
+import { bosquets, natureArena, natureBoard } from '../src/ui/nature3d';
 import { OBJETS, type Pose } from '../src/ui/objets3d';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
@@ -52,6 +52,27 @@ test('arènes, en toute saison : arbres et pierres détaillés posés hors des c
     if (t === 'colline') assert.ok(poses.some(p => p.k.endsWith('-petit')));
   }
 });
+
+test('arbres de l\'arène : nombre et places propres à chaque combat, en bosquets, jamais sur les cases ni devant (Hervé, 22/12/2026)', () => {
+  for (const s of SAISONS) for (const t of ['plaine', 'colline'] as const) {
+    setSaison(s); const nombres = new Set<number>(), ecarts: number[] = [];
+    for (let v = 0; v < 300; v++) {
+      const l = bosquets(t, 4, 3, v); nombres.add(l.length); assert.ok(l.length >= 2 && l.length <= 6, `${t} ${v} : ${l.length} arbres`);
+      assert.deepStrictEqual(l, bosquets(t, 4, 3, v), 'même combat repris : mêmes arbres');
+      for (const p of l) { assert.ok(Math.abs(p.x) > 4.5 || p.z < -3.5, `${t} ${v} : arbre trop près des cases`); assert.ok(p.z < 2.4, 'arbre devant les cases'); assert.ok(existsSync(`src/assets/decor/${modele(p.k)}.json`)); }
+      assert.ok(Math.abs(l[0].x) < 6.6 && l[0].z > -2, 'au moins un arbre bien visible');
+      l.forEach((a, i) => { const d = Math.min(...l.filter((_, j) => j !== i).map(b => Math.hypot(a.x - b.x, a.z - b.z))); assert.ok(d >= 0.6); ecarts.push(d); });
+    }
+    assert.strictEqual(nombres.size, 5, 'de 2 à 6 arbres'); assert.ok(ecarts.some(d => d < 1.2) && ecarts.some(d => d > 4), 'arbres serrés et arbres isolés');
+  }
+});
+
+test('modèles déposés par Hervé tous dans le jeu : roseaux au marais, buissons partout, cerisiers au printemps seulement', () => {
+  const sortes = (t: S.TerrainKey) => { const l: string[] = []; for (let variante = 0; variante < 12; variante++) l.push(...(natureArena(8, 6, t, { style: 'dalles', sol: { couches: [0, 1, 2].map(() => ({ map: new THREE.Texture() })) as never, variante } }).userData.poses as Pose[]).map(p => p.k)); return new Set(l); };
+  setSaison('printemps'); assert.ok(sortes('riziere').has('roseaux')); const p = sortes('plaine'); for (const k of ['cerisier', 'arbre', 'buisson', 'herbes']) assert.ok(p.has(k), k);
+  for (const t of ['colline', 'bambou', 'riziere'] as const) assert.ok(sortes(t).has('buisson'), t);
+  setSaison('automne'); assert.ok(!sortes('plaine').has('cerisier')); setSaison('hiver'); assert.ok(sortes('plaine').has('saule'));
+}, 30000);
 
 test('saison d\'une partie simple : la même à chaque reprise, les quatre sortent à peu près autant', () => {
   const n: Record<string, number> = {}; for (let g = 1; g <= 2000; g++) { assert.strictEqual(saisonPartie(g), saisonPartie(g)); n[saisonPartie(g)] = (n[saisonPartie(g)] || 0) + 1; }

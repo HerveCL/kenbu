@@ -16,7 +16,13 @@ let saison: Saison = imposee || 'ete';
 export const saisonOn = () => saison;
 /** Neige sur le dessus des objets : la même valeur pour toutes les matières, changée sans rien recharger. */
 export const NEIGE = { value: 0 };
-export function setSaison(s: Saison) { saison = s; NEIGE.value = s === 'hiver' ? 1 : 0; }
+/** Teinte des herbes hautes et des buissons du catalogue (sinon gris-vert toute l'année), et part de leurs fleurs blanches : au printemps surtout. */
+export const PLANTES = { herbes: { value: new THREE.Color() }, buisson: { value: new THREE.Color() }, fleurs: { value: 0 } };
+const TONS: Record<Saison, [number, number, number]> = { printemps: [0x84904f, 0x768a4e, 1], ete: [0x788046, 0x667a48, 0.3], automne: [0x8f7647, 0x8f6a46, 0], hiver: [0x9a9078, 0x857a64, 0] };
+export function setSaison(s: Saison) {
+  saison = s; NEIGE.value = s === 'hiver' ? 1 : 0;
+  const [h, b, f] = TONS[s]; PLANTES.herbes.value.setHex(h, THREE.LinearSRGBColorSpace); PLANTES.buisson.value.setHex(b, THREE.LinearSRGBColorSpace); PLANTES.fleurs.value = f;
+}
 setSaison(saison);
 /** Saison d'une bataille qui commence ou se reprend (?saison= garde la main). */
 export function poserSaison(s: Saison) { setSaison(imposee || s); }

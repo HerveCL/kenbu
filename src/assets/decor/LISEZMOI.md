@@ -12,8 +12,13 @@ Modèles du catalogue public de Meshy, licence CC0 affichée sur chaque fiche (v
 | cedre | Cèdre | alcon21801 | https://www.meshy.ai/posts/pacific-northwest-01a1716d-d284-7667-8f9f-4ecb06c5c7c3 |
 | saule | Saule nu | vospn24 | https://www.meshy.ai/posts/01a1cc7b-f5a1-73f9-b82d-bfca0a453c70 |
 | herbes | Herbes hautes | aaron.cordova | https://www.meshy.ai/posts/01a234bb-0d41-7774-8182-8b8873cda317 |
+| roseaux | Roseaux | epwtaxi | https://www.meshy.ai/posts/01a24ffa-ee01-76f5-8e4c-090565f862d9 |
+| buisson | Buisson à fleurs blanches | cayceeb12 | https://www.meshy.ai/posts/0199770d-9f41-791b-aed7-c5f8c0c4a649 |
+| cerisier | Cerisier en fleurs (printemps seulement) | luanjinghan1203 | https://www.meshy.ai/posts/japanese-sakura-01a048bf-8974-76da-8abe-00c7407143bd |
 | pierres | Tas de pierres | jjjacek123 | https://www.meshy.ai/posts/simple-stone-pile-01a082cd-5796-756d-97fa-f46b5b66fc53 |
 | souche | Souche brisée | cayceeb12 | https://www.meshy.ai/posts/0199767b-39d6-70a9-a532-56970fce25cd |
 | tronc | Tronc mort à branches | RaBBIT_Studios | https://www.meshy.ai/posts/01a1218a-191e-71cc-b89f-29a8617ebc14 |
 
 Allègement du 22/12/2026 (Colline à 12 ms sur le PC d'Hervé) : `pin`, `cedre`, `pinhaut`, `saule` ramenés à ≈ 20 000 facettes (`reduire.mjs`, écart de forme de 1 % au plus), sans carte de relief pour les pins.
+
+Ajout du soir (Hervé, 22/12/2026) : `roseaux` (6 000 facettes), `buisson` (9 000), `cerisier` (20 000), tirés des originaux par `lire.py`, `allege.mjs <nom> <facettes> p 0.3` puis `emballe.py`. Teintes des herbes et des buissons selon la saison : `PLANTES` dans `src/ui/saisons.ts`.
