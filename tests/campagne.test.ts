@@ -212,6 +212,76 @@ test('le clan rival ne se rencontre qu\'au château', () => {
   for (let seed = 1; seed <= 50; seed++) { const m = C.makeMap(seed), rival = m.find(n => n.kind === 'chateau')!.clan; expect(m.filter(n => n.clan === rival).length).toBe(1); }
 });
 
+// ---------- batailles à objectif : tenir le col, escorte (validées par Hervé le 21/12/2026) ----------
+const withGoal = (goal: S.ObjectiveKind, seed = 5) => { const c = C.newCampaign({ seed, clan: CLAN }); c.nodes[0].goal = goal; const g = C.enter(c, c.nodes[0].id)!; g.phase = 'play'; g.turn = 0; return { c, g }; };
+const put = (g: S.Game, u: S.Unit, k: string) => { [u.q, u.r] = k.split(',').map(Number); };
+const mineOf = (g: S.Game) => g.units.filter(u => u.owner === 0);
+
+test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ; un combat livré sur trois ; la carte des campagnes d\'avant ne change pas', () => {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 200; seed++) C.makeMap(seed).forEach(n => {
+    if (!n.goal) return;
+    seen.add(n.goal); expect(n.kind).toBe('bataille'); expect(n.step).toBeGreaterThan(0);
+  });
+  expect([...seen].sort()).toEqual(['col', 'escorte']);
+  // part comptée sur les combats livrés en route (routes tirées au hasard), pas sur toute la carte : on ne traverse qu'une province par étape
+  let fights = 0, goals = 0; const rand = S.rng(77);
+  for (let seed = 1; seed <= 2000; seed++) {
+    const map = C.makeMap(seed);
+    for (let n: C.MapNode | undefined = map[0]; n;) {
+      if (C.isFight(n.kind)) { fights++; if (n.goal) goals++; }
+      const to: number = n.next[Math.floor(rand() * n.next.length)]; n = map.find(m => m.id === to);
+    }
+  }
+  out('part des combats livrés à objectif : ' + Math.round(1000 * goals / fights) / 10 + ' %');
+  expect(goals / fights).toBeGreaterThan(0.31); expect(goals / fights).toBeLessThan(0.36);
+  // campagne commencée avant les objectifs : bataille ordinaire
+  const c = C.newCampaign({ seed: 5, clan: CLAN }); c.nodes.forEach(n => delete n.goal);
+  expect(C.enter(c, C.choices(c)[0].id)!.objective).toBeUndefined();
+});
+test('tenir le col : deux cases de montagne au milieu, un tour compté après celui de l\'ennemi, gagné au 6e même sans se suivre, ennemi +1 bannière', () => {
+  const { c, g } = withGoal('col'), o = g.objective!, m = mineOf(g);
+  expect(o.cells.map(k => g.terrain[k])).toEqual(['colline', 'colline']);
+  expect(o.cells.map(k => { const [q, r] = k.split(',').map(Number), x = S.mirror(q, r); return S.key(x.q, x.r); }).sort()).toEqual(o.cells.slice().sort()); // à égale distance des deux camps
+  expect(g.units.filter(u => u.owner === 1).reduce((a, u) => a + S.TYPES[u.type].cost, 0)).toBe(C.capFor(0) + 1);
+  const home = S.key(m[0].q, m[0].r); put(g, m[0], o.cells[0]);
+  S.closeTurn(g, 0); S.closeTurn(g, 0); expect(o.done).toBe(0); // une seule case tenue
+  put(g, m[1], o.cells[1]);
+  S.closeTurn(g, 0); expect(o.done).toBe(0); // mon tour seul ne compte pas
+  S.closeTurn(g, 0); expect(o.done).toBe(1);
+  put(g, m[0], home); S.closeTurn(g, 0); S.closeTurn(g, 0); expect(o.done).toBe(1);
+  put(g, m[0], o.cells[0]);
+  for (let i = 0; i < 5; i++) { expect(g.winner).toBe(null); S.closeTurn(g, 0); S.closeTurn(g, 0); }
+  expect(g.winner).toBe(0); expect(o.met).toBe(true);
+  const r = C.outcome(c, g, []);
+  expect(r.goal).toBe(true); expect(r.koku).toBe(C.GAINS.victoire + C.OBJECTIVE_KOKU);
+});
+test('escorte : l\'ennemi part du milieu, sans bonus de zone ; gagné dès que le seigneur atteint le bord opposé, pas un autre pion', () => {
+  for (let seed = 1; seed <= 30; seed++) withGoal('escorte', seed).g.units.filter(u => u.owner === 1).forEach(u => { expect(S.zoneOf(u.q, u.r)).toBe(-1); expect(S.guarded(u)).toBe(false); });
+  const { c, g } = withGoal('escorte'), o = g.objective!, lord = mineOf(g).find(u => u.cid === c.lord)!, other = mineOf(g).find(u => u !== lord)!;
+  expect(o.cells.length).toBe(7);
+  put(g, other, o.cells[3]); S.closeTurn(g, 0); expect(g.winner).toBe(null); S.closeTurn(g, 0);
+  put(g, lord, o.cells[2]); expect(S.escortLeft(o, g.units)).toBe(0); S.closeTurn(g, 0);
+  expect(g.winner).toBe(0); expect(C.outcome(c, g, []).goal).toBe(true);
+});
+test('objectif : vaincre toute l\'armée gagne aussi, sans le bonus ; seigneur tombé pendant l\'escorte, la bataille continue', () => {
+  const { c, g } = withGoal('escorte');
+  g.units = g.units.filter(u => u.cid !== c.lord); S.closeTurn(g, 0);
+  expect(g.winner).toBe(null); expect(S.escortLeft(g.objective!, g.units)).toBe(null);
+  expect(S.aiPlan(g).length).toBeGreaterThan(0);
+  g.units = g.units.filter(u => u.owner === 0); S.closeTurn(g, 1);
+  expect(g.winner).toBe(0); const r = C.outcome(c, g, []); expect(r.goal).toBe(false); expect(r.koku).toBe(C.GAINS.victoire);
+});
+test('l\'adversaire joue l\'objectif : il s\'approche du col laissé libre', () => {
+  let near = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const { g } = withGoal('col', seed), o = g.objective!, d = () => Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return Math.min(...g.units.filter(u => u.owner === 1).map(u => S.dist(u, { q, r }))); }));
+    g.turn = 1; const before = d(); S.aiPlan(g).forEach(p => S.move(g, p.id, p.q, p.r)); if (d() < before) near++;
+  }
+  expect(near).toBeGreaterThanOrEqual(5);
+});
+
+const byGoal: Record<string, { n: number; won: number; met: number; turns: number }> = {};
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
 function campaign(seed: number, ai: S.AiLevel = 'normal') {
   const c = C.newCampaign({ seed, ai, clan: CLAN });
@@ -229,6 +299,8 @@ function campaign(seed: number, ai: S.AiLevel = 'normal') {
         const o = C.outcome(c, g, reps);
         if (o.canRetry) { g = C.retry(c); continue; }
         battles++; if (o.won) wins++;
+        const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
+        st.n++; if (o.won) st.won++; if (o.goal) st.met++; st.turns += g.turnCount / 2;
         C.accept(c, o); break;
       }
     } else if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* pas de place */ } }
@@ -253,5 +325,6 @@ test('une campagne complète se joue jusqu\'au bout', () => {
     let won = 0, b = 0, w = 0, dead = 0, koku = 0, lordLost = 0;
     for (let i = from; i < from + N; i++) { const r = campaign(i, ai); if (r.c.status === 'gagnee') won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; if (/seigneur/.test(r.c.lostWhy || '')) lordLost++; }
     out(`campagne contre ${ai} (N=${N} dès ${from}) : gagnées ${Math.round(100 * won / N)} %, batailles ${(b / N).toFixed(1)} dont gagnées ${Math.round(100 * w / Math.max(1, b))} %, morts ${(dead / N).toFixed(1)}, seigneur tué ${Math.round(100 * lordLost / N)} %, koku restant ${(koku / N).toFixed(0)}`);
+    Object.entries(byGoal).filter(([k]) => k.startsWith(ai + ' ')).forEach(([k, s]) => out(`  ${k} : ${s.n} batailles, gagnées ${Math.round(100 * s.won / s.n)} %, objectif rempli ${Math.round(100 * s.met / s.n)} %, ${(s.turns / s.n).toFixed(1)} tours`));
   }
 }, 3600000);
