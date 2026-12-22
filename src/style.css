@@ -64,6 +64,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .fight{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fight:first-child{border:0;padding-top:0;margin-top:0}.fight ol{padding-left:18px;font-size:14px;margin:6px 0}
 .res{font-weight:700}.win{color:var(--bengara)}.lose{color:var(--aigo)}
 label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog input{width:20px;height:20px;accent-color:var(--bengara)}
+label.tog .vol{display:inline-flex;align-items:center;gap:10px}label.tog .vol input{width:180px}label.tog .vol output{min-width:64px;font-variant-numeric:tabular-nums}
 .resume{border-left:4px solid var(--bengara)}
 .modal .card.tuto{height:min(700px,92vh);display:flex;flex-direction:column;overflow:hidden}.tuto .tbody{flex:1;overflow:auto;min-height:0}
 .tuto .step{font:700 13px "Zen Kaku Gothic New";color:var(--mute);letter-spacing:.04em}
@@ -396,7 +397,6 @@ html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
 .jsheet .jhead{display:flex;align-items:center;justify-content:space-between}.jsheet .jhead h3{margin:0}
 .jsheet #jClose{min-height:40px;width:44px;padding:0;font-size:18px}
 .jsheet #log{flex:1;max-height:none;overflow:auto;margin-top:6px}
-.afrise[hidden]{display:none}
 /* étiquette du pion survolé dans l'arène (PC) */
 .figtip{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
 .figtip[hidden]{display:none}.figtip .rank{color:#dd5a45}.figtip .arme{display:flex;align-items:center;gap:2px}
@@ -406,36 +406,45 @@ html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
 html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}
 html[data-pc=N] .logtop #log.jlog .jgrp>b{color:#e0705a}
 html[data-pc=N] .logtop #log.jlog li.last{background:#c9a43a33}
-/* Arène sur PC (maquette B choisie par Hervé le 15/12/2026) : frise de l'ordre de jeu en haut au centre, fiche + étapes + boutons dans un seul bandeau en bas */
-html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 330px))}
-html[data-pc=N] .afrise{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;padding:2px 14px 6px;border-radius:12px;background:#1d2023e0;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;max-width:min(640px,calc(100vw - 2 * (min(400px,50vw - 330px) + 40px)))}
-html[data-pc=N] .afrise .fstrip{height:auto;gap:12px;padding:10px 6px 0}
+/* Arène sur PC (maquette A choisie par Hervé le 21/12/2026) : tout dans un bandeau en bas ; frise de l'ordre de jeu, fiche du pion, boutons, étapes et « ? » */
+html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 110px))}
+html[data-pc=N] #actionbar.arena{left:16px;right:16px;transform:none;width:auto;padding:8px 14px}
+html[data-pc=N] .abar{flex:1;min-width:0;height:94px;display:flex;align-items:center}
+html[data-pc=N] .afrise{flex:none}
+html[data-pc=N] .afrise .fstrip{height:auto;gap:8px;padding:6px 14px 0 3px;overflow:visible}
 html[data-pc=N] .afrise .ftile{color:var(--light);cursor:pointer}
-html[data-pc=N] .afrise .ftile .fnm{font-size:12px;font-weight:700;max-width:66px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+html[data-pc=N] .afrise .ftile .fnm{font-size:11.5px;font-weight:700;max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
 html[data-pc=N] .afrise .ftile .hpbar{height:5px}
 /* chevrons de rang à gauche du portrait, sur la couleur du clan (Hervé, 21/12/2026) */
 html[data-pc=N] .afrise .frk{display:flex;align-items:stretch}
-html[data-pc=N] .afrise .frk .rank{box-sizing:border-box;width:18px;height:auto;padding:0 3px;margin:0;color:#f1e8d4;background:var(--bengara);border-radius:3px 0 0 3px}
+html[data-pc=N] .afrise .frk .rank{box-sizing:border-box;width:15px;height:auto;padding:0 2px;margin:0;color:#f1e8d4;background:var(--bengara);border-radius:3px 0 0 3px}
 html[data-pc=N] .afrise .p1 .frk .rank{background:var(--aigo)}
 html[data-pc=N] .afrise .ftile.dead .rank{opacity:.6}
-html[data-pc=N] .afrise .ftile.focus .portrait{outline-color:var(--light)}
-html[data-pc=N] .afrise .fsep{color:var(--lmute);border-right-color:#ffffff40}
-html[data-pc=N] #actionbar.arena{left:16px;right:16px;transform:none;width:auto;padding-right:10px;justify-content:flex-end;gap:10px}
-html[data-pc=N] .abar{flex:1;min-width:0;display:flex;align-items:center;gap:16px}
-html[data-pc=N] .abar .asheet{flex:0 0 380px;display:flex;align-items:center;gap:12px;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--light)}
-html[data-pc=N] .abar .asheet .portrait{box-shadow:0 0 0 2px #00000060}
-html[data-pc=N] .abar .asheet .sbody{flex:1;min-width:0}
-html[data-pc=N] .abar .asheet .who{font-size:17px;color:#e3d9c0}
+html[data-pc=N] .afrise .ftile.focus .portrait{outline-color:var(--light);outline-offset:0}
+html[data-pc=N] .afrise .fsep{color:var(--lmute);border-right-color:#ffffff40;font-size:10px}
+html[data-pc=N] .abar .asheet{flex:0 0 300px;box-sizing:border-box;margin:0;padding:0 0 0 14px;background:none;border:0;border-left:1px solid #ffffff26;box-shadow:none;color:var(--light)}
+html[data-pc=N] .abar .asheet .who{font-size:16px;color:#e3d9c0}
 html[data-pc=N] .abar .asheet .sw{color:var(--lmute);font-size:12px}html[data-pc=N] .abar .asheet .sw .swpic{color:#e3d9c0}
 html[data-pc=N] .abar .asheet .shp{color:#e3d9c0}
 html[data-pc=N] .abar .asheet .hpbar{margin:4px 0;height:6px}
 html[data-pc=N] .abar .schips span{background:#efe6d2;border-radius:4px;color:#6d655a}html[data-pc=N] .abar .schips b{font-size:14px;color:#2a2623}
-html[data-pc=N] .abar .amid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
-html[data-pc=N] .abar .steps{margin:0;flex-wrap:nowrap;white-space:nowrap;color:var(--lmute)}
-html[data-pc=N] .abar .steps .step{background:#ffffff14}html[data-pc=N] .abar .steps .step.on{background:var(--bengara);color:#fff}html[data-pc=N] .abar .steps .ia{background:var(--aigo);color:#fff}
-html[data-pc=N] .abar .steps .res{font:800 18px "Shippori Mincho",serif}html[data-pc=N] .abar .steps .res.win{color:#e0705a}html[data-pc=N] .abar .steps .res.lose{color:#9fb3cf}
-html[data-pc=N] .abar .ahint{color:#cfc8b8;font-size:13px;margin-top:4px}
-html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{flex:0 0 240px}
+html[data-pc=N] .abar .abtns{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px}
+html[data-pc=N] .abar .abtns button{flex:none}
+html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{flex:0 1 220px;min-width:0;padding-inline:8px}
+html[data-pc=N] .abar #aHeal{min-height:48px;padding:0 10px;line-height:1.15}html[data-pc=N] .abar #aHeal small{display:block}
+html[data-pc=N] .abar .amid{position:relative;flex:0 0 146px;display:flex;align-items:center;justify-content:flex-end;gap:10px}
+html[data-pc=N] .abar .steps{flex:1;height:auto;margin:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:5px;font-size:13px;color:var(--lmute);overflow:visible;white-space:normal}
+html[data-pc=N] .abar .steps>[aria-hidden]{display:none}
+html[data-pc=N] .abar .steps .step{background:#ffffff14;white-space:nowrap}html[data-pc=N] .abar .steps .step.on{background:var(--bengara);color:#fff}html[data-pc=N] .abar .steps .step.ia{background:var(--aigo);color:#fff;white-space:normal;text-align:center}
+html[data-pc=N] .abar .steps .res{font:800 16px/1.2 "Shippori Mincho",serif}html[data-pc=N] .abar .steps .res.win{color:#e0705a}html[data-pc=N] .abar .steps .res.lose{color:#9fb3cf}
+/* « ? » : la phrase d'aide s'ouvre au-dessus, au survol ou au clavier */
+html[data-pc=N] .abar .aq{flex:none;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:none;box-shadow:inset 0 0 0 1px #ffffff50;color:#e3d9c0;font-size:14px;font-weight:700;cursor:help}
+html[data-pc=N] .abar .ahint{position:absolute;right:0;bottom:calc(100% + 30px);width:300px;height:auto;margin:0;padding:10px 14px;box-sizing:border-box;border-radius:10px;background:#1d2023f2;box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffffff26;color:#f1e9d6;font-size:14px;line-height:1.4;visibility:hidden;pointer-events:none}
+html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{visibility:visible}
+}
+/* fenêtre PC étroite : fiche et bouton plus serrés, puis tout le bandeau un peu réduit */
+@media(min-width:1100px) and (max-width:1499px) and (min-height:620px){html[data-pc=N] .abar .asheet{flex-basis:262px}html[data-pc=N] .abar .abtns{padding:0 8px;gap:8px}}
+@media(min-width:1100px) and (max-width:1279px) and (min-height:620px){html[data-pc=N] .abar{zoom:.86}
 }
 
 /* étape « Attaque » impossible : grisée, jamais en rouge (Hervé, 15/12/2026) */

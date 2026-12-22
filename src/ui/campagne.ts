@@ -10,6 +10,7 @@ import type { ClanEntry, CombatReport, Game, WeaponKey } from '../engine/board';
 import { rankIcon, banIcon, bannieres } from './pictos';
 import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
+import { jouer, type Bruit } from './son';
 import { weaponPicto } from './weaponArt';
 import { weaponImg } from './weaponImages';
 import ROUTES_DATA from './carteRoutes.json';
@@ -89,19 +90,20 @@ export const current = () => c;
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel) {
   c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan });
   c.log.push('Ton clan se met en marche vers Ōmi.');
-  save(); selId = null; screen = 'carte'; show();
+  save(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
 }
 /** Reprend la campagne sauvegardée ; une bataille interrompue reprend à son début. */
 export function resumeCampaign() {
   c = readCampaign(); if (!c) return;
   if (c.current) { launch(C.battle(c)); return; }
-  screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : 'carte'; selId = null; show();
+  screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : 'carte'; selId = null; show(); jouer('C1', { dans: 200 });
 }
 /** Fin d'une bataille de campagne : bilan (rien n'est appliqué tant qu'on ne continue pas). */
 export function battleOver(g: Game, reports: CombatReport[]) {
   if (!c || !c.current) return;
   pending = { ...C.outcome(c, g, reports), before: JSON.parse(JSON.stringify(c.clan)) };
   screen = 'bilan'; show();
+  jouer('C5', { dans: 350 }); if (pending.members.length < pending.before.length) jouer('C19', { dans: 1100 });
 }
 function launch(g: Game) {
   if (!c) return;
@@ -459,40 +461,44 @@ function drawEnd() {
 }
 
 // ---------- actions ----------
-function act(fn: () => void) { try { fn(); } catch (e) { msg = (e as Error).message; } save(); show(); }
+function act(fn: () => void, son?: Bruit) { try { fn(); if (son) jouer(son); } catch (e) { msg = (e as Error).message; jouer('B4'); } save(); show(); }
+/** Son de l'arrivée dans une province, après le bruit de la marche. */
+const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', chateau: 'C10' };
 function onClick(e: Event) {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
-  if (d.node) { selId = +d.node; show(); return; }
+  if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
     case 'home': save(); root().hidden = true; host.home(); return;
-    case 'legend': legendOpen = !legendOpen; show(); return;
-    case 'camp': armOpen = null; screen = 'camp'; show(); return;
-    case 'map': armOpen = null; screen = 'carte'; save(); show(); return;
+    case 'legend': jouer('B5'); legendOpen = !legendOpen; show(); return;
+    case 'camp': jouer('C11'); armOpen = null; screen = 'camp'; show(); return;
+    case 'map': jouer('C1'); armOpen = null; screen = 'carte'; save(); show(); return;
     case 'go': {
       if (selId === null) return;
       let g: Game | null = null;
       try { g = C.enter(cc, selId); } catch (err) { msg = (err as Error).message; show(); return; }
       // fenêtre d'arrivée : on découvre ici ce qui attend dans la province (Hervé, 21/12/2026)
-      arrival = g; sanctMsg = ''; screen = 'arrivee'; save(); show(); return;
+      arrival = g; sanctMsg = ''; screen = 'arrivee'; save(); show();
+      jouer('C4'); jouer(SON_ARRIVEE[nodeOf(cc.path[cc.path.length - 1]).kind], { dans: 1300 }); return;
     }
     case 'arrive': {
       const g = arrival; arrival = null;
-      if (g) { launch(g); return; }
+      if (g) { jouer('B2'); launch(g); return; }
+      jouer('C11');
       screen = cc.rest?.kind === 'sanctuaire' ? 'sanctuaire' : 'camp'; save(); show(); return;
     }
     case 'retry': { const g = C.retry(cc); pending = null; launch(g); return; }
-    case 'accept': C.accept(cc, pending!); pending = null; screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
-    case 'heal': act(() => C.heal(cc, cid, d.w as S.WoundKey)); return;
-    case 'arms': armOpen = armOpen === cid ? null : cid; show(); return;
-    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; }); return;
-    case 'promote': act(() => C.promote(cc, cid)); return;
-    case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid)); return; }
-    case 'rwpn': recruitWpn[d.type as 'soldat' | 'cavalier'] = d.wpn as WeaponKey; show(); return;
+    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    case 'heal': act(() => C.heal(cc, cid, d.w as S.WoundKey), 'C14'); return;
+    case 'arms': jouer('B1'); armOpen = armOpen === cid ? null : cid; show(); return;
+    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; }, 'C15'); return;
+    case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
+    case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid), 'C18'); return; }
+    case 'rwpn': jouer('B7'); recruitWpn[d.type as 'soldat' | 'cavalier'] = d.wpn as WeaponKey; show(); return;
     case 'sanct': armOpen = null; screen = 'sanctuaire'; show(); return;
-    case 'recruit': act(() => { const t = d.type as 'soldat' | 'cavalier'; const m = C.recruit(cc, t, recruitWpn[t]); cc.log.push(m.name + ' rejoint ton clan.'); }); return;
-    case 'kit': act(() => C.buyKit(cc)); return;
-    case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }); return;
+    case 'recruit': act(() => { const t = d.type as 'soldat' | 'cavalier'; const m = C.recruit(cc, t, recruitWpn[t]); cc.log.push(m.name + ' rejoint ton clan.'); }, 'C16'); return;
+    case 'kit': act(() => C.buyKit(cc), 'C13'); return;
+    case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
     case 'sanctNo': act(() => { sanctMsg = C.sanctuary(cc, false); }); return;
     case 'end': store.del(CAMP_KEY); c = null; root().hidden = true; host.home(); return;
   }

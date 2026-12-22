@@ -10,7 +10,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
-import { camGoal, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
+import { camGoal, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -24,6 +24,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECOND
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
+import { coup, marcher, jouer } from './son';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
@@ -346,7 +347,7 @@ export class Arena3D {
   camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - performance.now()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
   camState() { return { follows: this.follows, now: this.camNow, to: this.camTo, manual: this.manual, gliding: !!this.glide }; }
-  /** Point du sol au milieu de la partie libre de l'écran (entre la frise et le bandeau). */
+  /** Point du sol au milieu de la partie libre de l'écran (entre les boutons du haut et le bandeau). */
   private midGround() {
     const s = safeNdc(this.canvas, 0.94); this.ray.setFromCamera(new THREE.Vector2((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2), this.camera);
     return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -ARENA_TOP), new THREE.Vector3()) || new THREE.Vector3();
@@ -358,6 +359,11 @@ export class Arena3D {
     this.zoom = v.zoom; this.placeCam(); const b = this.midGround();
     this.pan.set(v.x + a.x - b.x, 0, v.z + a.z - b.z);
   }
+  /** Tous ces points du sol sont-ils dans la partie libre de l'écran avec cette vue ? (déplace la caméra : à remettre ensuite) */
+  private fits(v: CamView, pts: { x: number; z: number }[]) {
+    this.showCam(v); this.placeCam(); const s = safeNdc(this.canvas, 0.98);
+    return pts.every(p => { const q = new THREE.Vector3(p.x, ARENA_TOP, p.z).project(this.camera); return q.x >= s.x0 && q.x <= s.x1 && q.y >= s.y0 && q.y <= s.y1; });
+  }
   /** Choisit la vue pour le pion qui joue ; elle part après les coups en cours, et suit le pion pendant sa marche. */
   private follow(v: ArenaView3D, now: number, fast: boolean) {
     if (this.manual) return;
@@ -366,7 +372,13 @@ export class Arena3D {
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => Math.max(Math.abs(f.x - act!.x), Math.abs(f.y - act!.y)), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
     const { ex, ez } = sqSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const to = camGoal(act && this.follows && !still ? at(act) : null, act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [], { x: ex / 2, z: ez / 2 }, this.camTo);
+    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [];
+    let to = camGoal(on, around, half, this.camTo);
+    if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
+      if (to === this.camTo && !this.fits(to, around)) to = camGoal(on, around, half, OVERVIEW);
+      while (to.zoom > 1 && !this.fits(to, around)) to = camWider(to, half);
+      this.showCam(this.camNow); this.placeCam();
+    }
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
@@ -647,6 +659,13 @@ export class Arena3D {
       const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
       atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
     }
+    if (!fresh && atk && struck.length) { // bruitages calés sur le geste et sur l'impact
+      const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', far = (id: number) => { const c = this.figs.get(id)!.cell; return Math.max(Math.abs(c.x - atk.cell.x), Math.abs(c.y - atk.cell.y)); };
+      coup(this.prevActive!.weapon, far(struck[0]) <= 1, fast ? 0 : hitDelay - fxDur(atk.obj, kind) * HIT_AT[kind], hitDelay, struck.map(id => {
+        const e = this.figs.get(id)!, n = v.figs.find(f => f.id === id);
+        return { type: e.f?.type || 'soldat', mort: !n, recule: !!n && (n.x !== e.cell.x || n.y !== e.cell.y) };
+      }));
+    }
     v.figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
@@ -669,6 +688,7 @@ export class Arena3D {
           c => (obs.has(c.x + ',' + c.y) || v.figs.some(o => o.owner !== f.owner && o.x === c.x && o.y === c.y) ? Infinity : 1));
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = sqWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, ARENA_TOP, w.z); }), to.clone()];
         e.walk = { pts, t0: now, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
+        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS);
       } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
       e.cell = { x: f.x, y: f.y };
       e.to = to;
@@ -686,7 +706,9 @@ export class Arena3D {
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
     // frise et fiche montrent les PV d'avant le coup en attendant l'arène : sans coup en attente, elles se remettent à jour tout de suite
     if (!fast && (hurt.length || gone.length) && !fresh && ![...this.figs.values()].some(e => e.hpAt) && !this.dying.some(d => d.fx.t0 > now)) this.opts.onImpact?.();
-    const act = v.figs.find(f => f.active); this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
+    const act = v.figs.find(f => f.active);
+    if (act && act.type === 'cavalier' && this.prevActive?.id !== act.id && !fresh && Math.random() < 0.3) jouer('A19', { dans: hitDelay + 900 }); // son cheval s'ébroue de temps en temps
+    this.prevActive = act ? { id: act.id, weapon: act.weapon } : null;
     // figurines tournées vers le milieu des ennemis encore debout, un peu vers la caméra
     v.figs.forEach(f => {
       const o = this.figs.get(f.id)?.obj.getObjectByName('figurine'); if (!o) return;
