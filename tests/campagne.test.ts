@@ -292,12 +292,12 @@ function campaign(seed: number, ai: S.AiLevel = 'normal') {
     const nd = opts.find(n => wounded && n.kind === 'village') || opts.find(n => n.kind === 'bataille') || opts[0];
     let g = C.enter(c, nd.id);
     if (g) {
-      let reps: S.CombatReport[] = [];
+      let reps: S.CombatReport[] = [], tries = 0;
       for (;;) {
         g.phase = 'play'; reps = []; let t = 0;
-        while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? 'normal' : ai).forEach(p => S.move(g!, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t, { 0: 'normal', 1: ai }))); }
+        while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? 'normal' : ai).forEach(p => S.move(g!, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t + tries * 5003, { 0: 'normal', 1: ai }))); }
         const o = C.outcome(c, g, reps);
-        if (o.canRetry) { g = C.retry(c); continue; }
+        if (o.canRetry) { g = C.retry(c); tries++; continue; } // autre hasard au 2e essai : sinon l'IA rejoue exactement la même défaite
         battles++; if (o.won) wins++;
         const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
         st.n++; if (o.won) st.won++; if (o.goal) st.met++; st.turns += g.turnCount / 2;
