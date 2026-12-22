@@ -3,7 +3,15 @@ import { rng, level, stats, guarded, WEAPONS, TERRAINS, unitLabel } from './boar
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
-export const W = 6, H = 8;
+export let W = 6, H = 8, HEX = false, OBK = 1;
+export function setGeo(w: number, h: number, hex: boolean, obk = 1) { W = w; H = h; HEX = hex; OBK = obk; }
+/** hexagones « pointe en haut » en rangées x ; rangées impaires décalées d'une demi-case vers la gauche du sens y */
+export const ax = (p: { x: number; y: number }) => ({ q: p.y - (p.x - (p.x & 1)) / 2, r: p.x });
+export const unax = (q: number, r: number) => ({ x: r, y: q + (r - (r & 1)) / 2 });
+const HD = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+export const near = (x: number, y: number): [number, number][] => HEX ? HD.map(([dq, dr]) => { const a = ax({ x, y }), u = unax(a.q + dq, a.r + dr); return [u.x, u.y] as [number, number]; }) : ORTHO.map(([dx, dy]) => [x + dx, y + dy] as [number, number]);
+/** case derrière t vu de f (recul du kanabō) */
+const behind = (f: { x: number; y: number }, t: { x: number; y: number }) => { if (!HEX) return { x: t.x + Math.sign(t.x - f.x), y: t.y + Math.sign(t.y - f.y) }; const a = ax(f), b = ax(t); return unax(2 * b.q - a.q, 2 * b.r - a.r); };
 const MAX_ROUNDS = 25;
 export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
 /** Mouvement d'arène donné par l'arme ; katana +1 (Hervé, 21/12/2026 : katana trop faible, rattrape mieux les archers). */
@@ -37,7 +45,7 @@ export interface ArenaState {
 export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean } }
 export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'pass' };
 
-export const cheb = (a: Pos, b: Pos) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+export const cheb = (a: Pos, b: Pos) => HEX ? (() => { const p = ax(a), q = ax(b), dq = p.q - q.q, dr = p.r - q.r; return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; })() : Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
 const ck = (x: number, y: number) => x + ',' + y;
 
@@ -47,7 +55,7 @@ function connected(obs: Set<string>) {
   while (q.length) {
     const [x, y] = q.shift()!;
     if (y === H - 1) return true;
-    ORTHO.forEach(([dx, dy]) => { const nx = x + dx, ny = y + dy, k = ck(nx, ny); if (inside(nx, ny) && !obs.has(k) && !seen.has(k)) { seen.add(k); q.push([nx, ny]); } });
+    near(x, y).forEach(([nx, ny]) => { const k = ck(nx, ny); if (inside(nx, ny) && !obs.has(k) && !seen.has(k)) { seen.add(k); q.push([nx, ny]); } });
   }
   return false;
 }
@@ -62,7 +70,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
   for (let tries = 0; tries < 50; tries++) {
     obs = new Set();
     const [lo, hi] = OBST[terrain];
-    const n = lo + Math.floor(rand() * (hi - lo + 1));
+    const n = Math.round((lo + Math.floor(rand() * (hi - lo + 1))) * OBK);
     while (obs.size < n) obs.add(ck(Math.floor(rand() * W), 1 + Math.floor(rand() * (H - 2))));
     if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * W), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
     if (connected(obs)) break;
@@ -82,7 +90,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
     return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i] + DX(), y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}), ...(opts.style ? { style: opts.style } : {}) };
@@ -100,6 +108,8 @@ export function turnOrder(A: ArenaState): { now: number[]; next: number[] } {
 export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => f.hp > 0 && (!side || f.side === side));
 export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
+export let AIFIX = false; export const setFix = (v: boolean) => { AIFIX = v; };
+const DX = () => Math.floor((W - 6) / 2);
 const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
 export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : A.terrain === 'colline' ? 5 : 4);
 /** Portée de l'arc de ce pion : celle du terrain, moins un œil blessé en campagne (au moins 2). */
@@ -135,8 +145,8 @@ export function reach(A: ArenaState, f: Fighter): Map<string, Pos & { d: number 
   while (q.length) {
     const [x, y, d] = q.shift()!;
     if (d === f.move) continue;
-    ORTHO.forEach(([dx, dy]) => {
-      const nx = x + dx, ny = y + dy, k = ck(nx, ny);
+    near(x, y).forEach(([nx, ny]) => {
+      const k = ck(nx, ny);
       if (!inside(nx, ny) || A.obs.has(k) || best.has(k)) return;
       const o = occupant(A, nx, ny);
       if (o && o.side !== f.side) return;
@@ -149,6 +159,10 @@ export function reach(A: ArenaState, f: Fighter): Map<string, Pos & { d: number 
 
 export function los(A: ArenaState, a: Pos, b: Pos) {
   const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 4;
+  if (HEX) { const p = ax(a), q = ax(b), N = cheb(a, b);
+    for (let i = 1; i < N; i++) { const cq = p.q + (q.q - p.q) * i / N + 1e-6, cr = p.r + (q.r - p.r) * i / N + 2e-6, cs = -cq - cr; let rq = Math.round(cq), rr = Math.round(cr); const rs = Math.round(cs);
+      if (Math.abs(rq - cq) > Math.abs(rr - cr) && Math.abs(rq - cq) > Math.abs(rs - cs)) rq = -rr - rs; else if (Math.abs(rr - cr) > Math.abs(rs - cs)) rr = -rq - rs;
+      const u = unax(rq, rr); if (A.obs.has(ck(u.x, u.y))) return false; } return true; }
   for (let i = 1; i < n; i++) {
     const x = Math.round(a.x + (b.x - a.x) * i / n), y = Math.round(a.y + (b.y - a.y) * i / n);
     if ((x !== a.x || y !== a.y) && (x !== b.x || y !== b.y) && A.obs.has(ck(x, y))) return false;
@@ -170,7 +184,7 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee };
     // kanabō (règle B) : si la cible survit et ne peut pas reculer, elle perd 1 PV de plus
     if (f.push && A.kanabo === 'B' && hit < t.hp) {
-      const bx = t.x + Math.sign(t.x - pos.x), by = t.y + Math.sign(t.y - pos.y);
+      const { x: bx, y: by } = behind(pos, t);
       const free = !blocked(A, bx, by) || (bx === f.x && by === f.y && (pos.x !== f.x || pos.y !== f.y));
       if (!free) { tgt.dmg = hit + 1; tgt.kill = tgt.dmg >= t.hp; tgt.bump = 1; }
     }
@@ -216,12 +230,11 @@ export function doAttack(A: ArenaState, id: number) {
   nextActive(A);
 }
 function push(A: ArenaState, f: Fighter, t: Fighter) {
-  const dx = Math.sign(t.x - f.x), dy = Math.sign(t.y - f.y);
   const dist = A.kanabo === 'A' ? 2 : 1;
   let moved = 0;
   for (let i = 0; i < dist; i++) {
-    if (blocked(A, t.x + dx, t.y + dy)) break;
-    t.x += dx; t.y += dy; moved++;
+    const b = behind(f, t); if (blocked(A, b.x, b.y)) break;
+    t.x = b.x; t.y = b.y; moved++;
   }
   if (moved) A.log.push(cap(name(t)) + ' est repoussé de ' + moved + ' case' + (moved > 1 ? 's' : '') + '.');
   if (moved < dist && A.kanabo === 'B') {
@@ -271,7 +284,7 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
     foes.forEach(e => {
       if (pick && pick.kill && e.id === pick.id) return;
       const d = cheb(e, c);
-      if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
+      if ((AIFIX ? (HEX ? d - 1 : Math.max(0, Math.abs(e.x - c.x) - 1) + Math.max(0, Math.abs(e.y - c.y) - 1)) : d - 1) <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
     });
     if (style === 'charge') danger *= 0.6;
     const nearest = Math.min(...foes.map(e => cheb(e, c)));

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
-import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
+import { toWorld, TOP, WATER_Y, ARENA_TOP , MAQ } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
 import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey } from './objets3d';
@@ -27,7 +27,7 @@ function colorize(g: G, c: number | THREE.Color, k = 1) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return g;
 }
-class Bag {
+export class Bag {
   parts: G[] = [];
   add(g: G, c: number | THREE.Color, k = 1) { this.parts.push(colorize(g.index ? g.toNonIndexed() : g, c, k)); }
   mesh(mat: THREE.Material, shadow = true) {
@@ -42,7 +42,7 @@ const COL = {
 };
 
 /** Ruban posé sur le sol le long d'une ligne (filigrane des cases, contour des zones de départ). */
-function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number }, w: number, hf: (x: number, z: number) => number, lift: number, c: number) {
+export function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: number }, w: number, hf: (x: number, z: number) => number, lift: number, c: number) {
   const len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(len / 0.12)), nx = -(b.z - a.z) / len * w / 2, nz = (b.x - a.x) / len * w / 2;
   const pos: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -540,7 +540,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   }
   if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : aux coins des cases (jamais au centre, où se tient le pion) et autour
     const corners: [number, number][] = [];
-    for (let i = 0; i <= Math.round(ex); i++) for (let j = 0; j <= Math.round(ez); j++) if (R(i * 17 + j, 1300) < (terrain === 'riziere' ? 0.25 : 0.45)) corners.push([-hx + i, -hz + j]);
+    for (let i = 0; i <= Math.round(ex); i++) for (let j = 0; j <= Math.round(ez); j++) if (!MAQ && R(i * 17 + j, 1300) < (terrain === 'riziere' ? 0.25 : 0.45)) corners.push([-hx + i, -hz + j]);
     const tones = terrain === 'colline' ? [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)] : E.VERTE;
     out.add(E.tallGrass(terrain === 'bambou' ? 3200 : 2600, rr => {
       if (rr() < 0.45 && corners.length) { const c = corners[Math.floor(rr() * corners.length)], a = rr() * 6.28, d0 = rr() * 0.17, x = c[0] + Math.cos(a) * d0, z = c[1] + Math.sin(a) * d0;
@@ -556,7 +556,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     for (let i = 0; i < nOut; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * spread;
       const x = side < 2 ? t * (hx + 0.6) : (side === 2 ? -1 : 1) * (hx + out_), z = side < 2 ? (side ? -1 : 1) * (hz + out_) : t * (hz + 0.6);
       reeds.push(E.reed(x, Math.max(hf(x, z), Y - 0.06), z, (0.45 + rr(i + 400) * 0.4) * (side === 0 ? 0.6 : 1), 900 + i)); }
-    for (let i = 0; i < 18; i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
+    for (let i = 0; i < (MAQ ? 0 : 18); i++) { const cx = Math.floor(rr(i + 600) * (Math.round(ex) - 1)) + 1 - hx, cz = Math.floor(rr(i + 700) * (Math.round(ez) - 1)) + 1 - hz;
       reeds.push(E.reed(cx + (rr(i + 800) - 0.5) * 0.12, hf(cx, cz), cz + (rr(i + 850) - 0.5) * 0.12, 0.22 + rr(i + 500) * 0.12, 1000 + i)); }
     if (themed && o.nen) { // nénuphars peints d'Hervé (20/12/2026) : massifs autour de la grille, jamais dans la zone quadrillée
       const nen: E.Nenuphar[] = [];
@@ -588,11 +588,12 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (themed) { const w = E.wisps([-4, 0, 4].map(x => [x, Y + 0.3, -hz - 1.2]), 40); if (w) out.add(w); }
   }
   if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), fx = x + hx - Math.floor(x + hx) - 0.5, fz = z + hz - Math.floor(z + hz) - 0.5;
-    if (Math.abs(x) < hx && Math.abs(z) < hz && (Math.hypot(fx, fz) < (dal ? 0.62 : 0.34))) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? 0.8 : 1.2]; }, 5));
+    if (Math.abs(x) < hx && Math.abs(z) < hz && (MAQ ? vnoise(x * 1.3, z * 1.3, 5) < 0.62 : Math.hypot(fx, fz) < (dal ? 0.62 : 0.34))) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, Math.abs(x) < hx && Math.abs(z) < hz ? (MAQ ? 0.5 : 0.8) : 1.2]; }, 5));
   if (!o.fondu) out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
   // grille en filigrane (les dalles se suffisent : traits plus légers)
   const grid = new Bag(), lift = wet ? 0.07 : 0.01;
-  if (!dal) {
+  if (MAQ) out.userData.hf = hf;
+  if (!dal && !MAQ) {
     for (let i = 0; i <= ex; i++) drape(grid, { x: -hx + i, z: -hz }, { x: -hx + i, z: hz }, 0.03, hf, lift, 0x1c1a14);
     for (let j = 0; j <= ez; j++) drape(grid, { x: -hx, z: -hz + j }, { x: hx, z: -hz + j }, 0.03, hf, lift, 0x1c1a14);
     const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false)!;

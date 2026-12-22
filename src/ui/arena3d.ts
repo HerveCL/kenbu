@@ -41,6 +41,8 @@ import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { SqGrid } from './hexmath';
+import { MAQ, CW, cellPoly } from './hexmath';
+import { drape, Bag } from './nature3d';
 import { camTiltFor, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM, drawStars } from './board3d';
 
 export interface ArenaFig {
@@ -261,7 +263,7 @@ export class Arena3D {
       this.backdrop = fondu ? new Backdrop(v.terrain, fondStyle(), 23) : null;
       if (this.backdrop) this.camera.add(this.backdrop.group);
     }
-    this.applyBig();
+    this.applyBig(); if (MAQ && this.extra) this.maqGrille(v);
 
     // obstacles : touffes de bambous dans la bambouseraie, rochers ailleurs (comme l'arène 2D)
     const rocks: THREE.BufferGeometry[] = [], cane: THREE.BufferGeometry[] = [];
@@ -290,11 +292,13 @@ export class Arena3D {
         const [x, y] = k.split(',').map(Number), w = sqWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
-          if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
+          if (MAQ && v.terrain === 'bambou') { [[-0.26, -0.12], [0.26, -0.14], [0, 0.16]].forEach(([dx, dz], q) => poses.push({ k: 'bambou', x: w.x + dx * CW, y: ARENA_TOP - 0.02, z: w.z + dz, h: 1.15 + hash(x, y, 3 + q) * 0.3, rot: hash(x, y, q) * 6.28 }));
+            for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + hash(x, y, i), r = 0.12 + hash(x, y, i + 9) * 0.24; cul.push(E.bambooCulm(w.x + Math.cos(a) * r * CW, ARENA_TOP, w.z + Math.sin(a) * r, 0.95 + hash(x, y, i + 3) * 0.5, x * 100 + y * 10 + i)); } }
+          else if (v.terrain === 'bambou') [-1, 1].forEach(sd => poses.push({ k: 'bambou', x: w.x + sd * 0.17, y: ARENA_TOP - 0.02, z: w.z + sd * (hash(x, y, 8) - 0.5) * 0.3, h: 1.15 + hash(x, y, 3 + sd) * 0.3, rot: hash(x, y, sd) * 6.28 }));
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
             : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
               const rk = ROCHES[Math.floor(hash(x, y, 11) * ROCHES.length) % ROCHES.length], t = rocheTaille(rk, hash(x, y, 2), hash(x, y, 7), hash(x, y, 9), 1.25);
-              return { k: rk, x: w.x, y: ARENA_TOP - 0.04 - hash(x, y, 5) * 0.2 * t.h, z: w.z, h: t.h, rot: hash(x, y) * 6.28, sx: t.sx, sz: t.sz }; })());
+              return { k: rk, x: w.x, y: ARENA_TOP - 0.04 - hash(x, y, 5) * 0.2 * t.h, z: w.z, h: t.h * (MAQ ? 1.12 : 1), rot: MAQ ? Math.round(hash(x, y) * 2) * Math.PI + (hash(x, y, 4) - 0.5) * 0.6 : hash(x, y) * 6.28, sx: t.sx, sz: t.sz }; })());
           return;
         }
         if (v.terrain === 'bambou') for (let i = 0; i < 9; i++) { const a = hash(x, y, i) * 6.28, r = 0.05 + hash(x, y, i + 9) * 0.3; cul.push(E.bambooCulm(w.x + Math.cos(a) * r, ARENA_TOP, w.z + Math.sin(a) * r, 0.9 + hash(x, y, i + 3) * 0.6, x * 100 + y * 10 + i)); }
@@ -658,7 +662,8 @@ export class Arena3D {
     } else this.addMarks(g, f, top);
     { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
-    if (f.active) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
+    if (f.active && MAQ) { g.add(this.maqCase(0.34)); }
+    if (f.active && !MAQ) { // pion qui joue : cadre doré vif sur sa case + anneau doré autour de la base (visible même sur la plaine beige, remarque d'Hervé)
       const gold = this.got('gold', () => new THREE.MeshBasicMaterial({ color: 0xf5b82e }));
       const frame = new THREE.Mesh(this.got('actframe', () => {
         const sh = new THREE.Shape([new THREE.Vector2(-0.5, -0.5), new THREE.Vector2(0.5, -0.5), new THREE.Vector2(0.5, 0.5), new THREE.Vector2(-0.5, 0.5)]);
@@ -786,7 +791,8 @@ export class Arena3D {
     const veil = this.got('veil', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.3, depthWrite: false }));
     const dot = this.dotMat();
     const vg = this.got('veilg', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), dg = this.got('dotg', () => new THREE.CircleGeometry(0.135, 28).rotateX(-Math.PI / 2));
-    v.reach.forEach(c => {
+    if (MAQ) this.maqPortee(v);
+    (MAQ ? [] : v.reach).forEach(c => {
       const w = sqWorld(c.x, c.y, this.g);
       const a = new THREE.Mesh(vg, veil); a.position.set(w.x, ARENA_TOP + 0.005, w.z); a.name = 'veil';
       const b = new THREE.Mesh(dg, dot); b.position.set(w.x, ARENA_TOP + 0.01, w.z); b.name = 'dot'; b.userData.cell = c.x + ',' + c.y;
@@ -822,7 +828,7 @@ export class Arena3D {
       const e = this.figs.get(f.id); if (!e) return;
       const k = key(f.x, f.y), here = f.x + ',' + f.y, R = rect(f, e.obj);
       const hides = markPts.filter(m => m.cell !== here && covers(R, m));
-      const fade = !f.active && !f.target && ([...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; }) || hides.length > 0);
+      const fade = !MAQ && !f.active && !f.target && ([...marked].some(m => { const [a, b] = m.split(',').map(Number); return a + ',' + (b + 1) === k; }) || hides.length > 0);
       this.setFade(e.obj, fade);
       if (!fade) { hides.forEach(m => coveredBySolid.add(m.cell)); coveredBySolid.add('front:' + k); }
     });
@@ -863,6 +869,34 @@ export class Arena3D {
     }
     return n;
   }
+
+  // ---------- maquettes du quadrillage ----------
+  private maqBords(cells: { x: number; y: number }[]) { // bords, avec leur nombre d'apparitions
+    const P = cellPoly(), e = new Map<string, { a: { x: number; z: number }; b: { x: number; z: number }; n: number }>(), r = (n: number) => Math.round(n * 50);
+    cells.forEach(c => { const w = sqWorld(c.x, c.y, this.g); P.forEach((p, i) => { const q = P[(i + 1) % P.length], a = { x: w.x + p[0], z: w.z + p[1] }, b = { x: w.x + q[0], z: w.z + q[1] };
+      const k = [r(a.x) + ',' + r(a.z), r(b.x) + ',' + r(b.z)].sort().join('|'), o = e.get(k); if (o) o.n++; else e.set(k, { a, b, n: 1 }); }); });
+    return [...e.values()]; }
+  private maqLigne(L: { a: { x: number; z: number }; b: { x: number; z: number } }[], w: number, col: number, op: number, lift: number, order: number) {
+    const hf = this.extra!.userData.hf as (x: number, z: number) => number, bag = new Bag(); L.forEach(l => drape(bag, l.a, l.b, w, hf, lift, col));
+    const m = bag.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: col, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false); if (m) { m.renderOrder = order; m.receiveShadow = false; } return m; }
+  private maqGrille(v: ArenaView3D) {
+    const cells: { x: number; y: number }[] = []; for (let x = 0; x < v.w; x++) for (let y = 0; y < v.h; y++) cells.push({ x, y });
+    const B = this.maqBords(cells), sombre = v.terrain === 'bambou' || v.terrain === 'riziere', col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = v.terrain === 'riziere' ? 0.07 : 0.012;
+    // au repos : trait à peine visible, et de courtes marques aux coins des cases
+    const T = 0.13, t = B.flatMap(({ a, b }) => { const l = Math.hypot(b.x - a.x, b.z - a.z), k = T / l, at = (s: number) => ({ x: a.x + (b.x - a.x) * s, z: a.z + (b.z - a.z) * s }); return [{ a, b: at(k) }, { a: at(1 - k), b }]; });
+    const l1 = this.maqLigne(B, 0.02, col, sombre ? 0.13 : 0.16, lift, 2), l2 = this.maqLigne(t, 0.034, col, sombre ? 0.5 : 0.62, lift, 2); if (l1) this.extra!.add(l1); if (l2) this.extra!.add(l2);
+    // obstacle : lavis d'encre sur toute sa case
+    const obs = v.obs.map(k => { const [x, y] = k.split(',').map(Number); return { x, y }; });
+    obs.forEach(o => { const w = sqWorld(o.x, o.y, this.g), m = this.maqPoly(0.97, 0x14110d, sombre ? 0.5 : 0.34); m.position.set(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z); m.renderOrder = 2; this.extra!.add(m); });
+  }
+  private maqPoly(k: number, col: number, op: number) { const s = new THREE.Shape(cellPoly().map(p => new THREE.Vector2(p[0] * k, -p[1] * k)));
+    return new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })); }
+  private maqCase(op: number) { const m = this.maqPoly(1, 0xf0b93a, op); m.position.y = 0.012; m.name = 'act'; m.renderOrder = 3; return m; }
+  private maqPortee(v: ArenaView3D) {
+    const act = v.figs.find(f => f.active); if (!v.reach.length || !this.extra) return; const lift = v.terrain === 'riziere' ? 0.075 : 0.02;
+    v.reach.forEach(c => { const w = sqWorld(c.x, c.y, this.g), m = this.maqPoly(1, 0xf1d58a, v.terrain === 'bambou' ? 0.2 : 0.3); m.position.set(w.x, ARENA_TOP + lift, w.z); m.renderOrder = 3; m.name = 'dot'; m.userData.cell = c.x + ',' + c.y; const g = new THREE.Group(); g.add(m); this.markGroup.add(g); });
+    const B = this.maqBords([...v.reach, ...(act ? [act] : [])]);
+    [this.maqLigne(B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.maqLigne(B.filter(b => b.n === 1), 0.085, 0x1a150c, 0.75, lift + 0.004, 4), this.maqLigne(B.filter(b => b.n === 1), 0.045, 0xf3c64c, 1, lift + 0.01, 5)].forEach(m => m && this.markGroup.add(m)); }
 
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }

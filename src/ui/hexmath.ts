@@ -53,15 +53,21 @@ export function outline(cells: Hex[], m: number) {
 /** Grille de l'arène : w colonnes (x), h rangées (y, d'un clan à l'autre). rot = posée en longueur (PC) :
  *  les rangées deviennent des colonnes, le clan du joueur (y = h - 1) à gauche, l'adversaire à droite. */
 export interface SqGrid { w: number; h: number; rot?: boolean }
+export const MAQ = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('maq') || '';
+export const CW = MAQ === 'A' ? 1.2 : MAQ === 'B' ? 2 / Math.sqrt(3) : 1; // largeur d'une case (profondeur 1)
 /** Taille de l'arène dans le plan 3D : ex de gauche à droite de l'écran, ez du fond vers le joueur. */
-export const sqSize = (g: SqGrid) => (g.rot ? { ex: g.h, ez: g.w } : { ex: g.w, ez: g.h });
+export const sqSize = (g: SqGrid) => (MAQ === 'B' ? { ex: (g.h + 0.5) * CW, ez: g.w + 1 / 3 } : g.rot ? { ex: g.h * CW, ez: g.w } : { ex: g.w, ez: g.h });
 /** Centre d'une case de l'arène dans le plan 3D (case de côté 1, arène centrée ; z vers le bas de l'écran). */
 export const sqWorld = (x: number, y: number, g: SqGrid) =>
-  g.rot ? { x: (g.h - 1) / 2 - y, z: x - (g.w - 1) / 2 } : { x: x - (g.w - 1) / 2, z: y - (g.h - 1) / 2 };
+  MAQ === 'B' ? { x: ((g.h - 1) / 2 - y - (x & 1 ? 0.5 : 0) + 0.25) * CW, z: x - (g.w - 1) / 2 } : g.rot ? { x: ((g.h - 1) / 2 - y) * CW, z: x - (g.w - 1) / 2 } : { x: x - (g.w - 1) / 2, z: y - (g.h - 1) / 2 };
 /** Case de l'arène sous le point (x, z) du plan, ou null hors de l'arène. */
 export function sqCell(wx: number, wz: number, g: SqGrid): { x: number; y: number } | null {
+  if (MAQ === 'B') { let b = null as { x: number; y: number } | null, bd = 0.6; for (let i = 0; i < g.w; i++) for (let j = 0; j < g.h; j++) { const c = sqWorld(i, j, g), d = Math.hypot(c.x - wx, c.z - wz); if (d < bd) { bd = d; b = { x: i, y: j }; } } return b; }
+  wx /= g.rot ? CW : 1;
   const x = Math.round(g.rot ? wz + (g.w - 1) / 2 : wx + (g.w - 1) / 2), y = Math.round(g.rot ? (g.h - 1) / 2 - wx : wz + (g.h - 1) / 2);
   return x >= 0 && y >= 0 && x < g.w && y < g.h ? { x: x + 0, y: y + 0 } : null;
 }
 /** Sol de l'arène (dessus des dalles) et taille des pions dans l'arène (cases plus petites que sur le plateau). */
+/** Coins d'une case autour de son centre (maquettes). */
+export const cellPoly = (): [number, number][] => MAQ === 'B' ? [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 6 + i * Math.PI / 3, r = CW / Math.sqrt(3); return [Math.cos(a) * r, Math.sin(a) * r]; }) : [[CW / 2, 0.5], [-CW / 2, 0.5], [-CW / 2, -0.5], [CW / 2, -0.5]];
 export const ARENA_TOP = 0.16, ARENA_PAWN = 0.74;
