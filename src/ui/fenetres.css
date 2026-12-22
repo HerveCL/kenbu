@@ -19,7 +19,6 @@
 .depart .petit,.depart .drang,.depart .darme,.dopt .lvd,.dban small{font-size:15px}
 .dopt .lvd{flex:none;gap:1px}.dopt button{white-space:nowrap}
 .dreprise{margin:14px 0 4px;padding:12px 0;border-block:1px solid var(--filet)}.dreprise button{margin:4px 14px 0 -6px}
-@media(max-width:1500px){.deux .dpion{column-gap:10px}.deux .drang{gap:4px}}
 .dpied{gap:22px}.dpied .manque{margin-right:auto}
 
 /* ---------- campagne : bilan, camp, haltes, fin ---------- */

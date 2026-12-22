@@ -91,3 +91,6 @@ Le cavalier n'a pas de chute à lui : le cheval tombe et l'emporte.)
 Versions fines : mêmes commandes vers `…-hd` avec `hd=` et `haut=` (simplification `--ratio 0.025` pour le cavalier, 51 000 facettes,
 `0.03` pour le cheval, 45 000). Le jeu assoit le cavalier sur la selle (`SADDLE` dans `src/ui/anim3d.ts` : point d'assise mesuré
 sur la selle du cheval Hishi et entre les cuisses du cavalier ; à revoir si le cheval Mitsuboshi a une autre selle).
+
+## Alléger un objet déjà préparé
+`node tools/objets/reduire.mjs <nom> <facettes> <nom du résultat>` (d'abord `npm i --no-save meshoptimizer`) : simplifie la forme et garde les couleurs. Utilisé le 22/12/2026 pour `bambou` (25 403 → 12 833), `bambou-loin` (7 844, forêt autour de l'arène) et `fougere` (36 000 → 11 786).
