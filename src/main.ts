@@ -16,7 +16,7 @@ import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
 import { SABRES } from './ui/marques3d';
-import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon } from './ui/son';
+import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, type Essai } from './ui/son';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -472,12 +472,17 @@ const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voi
 const volTxt = () => (volumeSons() ? volumeSons() + ' %' : 'Coupés');
 const choixCombat = () => choix('Combats', [{ attr: 'data-regle="cmode:arene"', on: combatMode === 'arene', t: 'Dans l\'arène' }, { attr: 'data-regle="cmode:auto"', on: combatMode === 'auto', t: 'Automatiques' }]);
 /** Réglages sur PC : les pages du menu « Options » (version A choisie par Hervé, 22/12/2026). */
+const DIT_ESSAI: Record<Essai, string> = {
+  ok: 'Le jeu vient de jouer un son. Si tu n\'as rien entendu, il est coupé dans Windows : clic droit sur le haut-parleur près de l\'heure, puis « Ouvrir le mélangeur de volume ».',
+  coupe: 'Le son est coupé dans les réglages ci-dessus.', fichier: 'Les bruitages n\'ont pas pu être chargés : ferme le jeu et ouvre-le à nouveau.',
+  bloque: 'L\'application qui affiche le jeu bloque le son : ouvre le jeu dans ton navigateur.', muet: 'Aucun son ne sort du jeu : ferme-le et ouvre-le à nouveau.' };
 let onglet: Onglet = 'son', lettres = { g: /^fr\b/i.test(navigator.language) && !/-(CH|CA)$/i.test(navigator.language) ? 'A' : 'Q', d: 'E' };
 function optionsContenu(o: Onglet) {
   const s = optionsSon(), c = commandes;
   if (o === 'son') return ouiNon('Couper tout le son', 'muet', s.muet)
     + `<div class="oli"><div class="olb"><b><label for="volsons">Bruitages</label></b><span>Armes, pas, boutons</span></div><div class="vol"><input type="range" id="volsons" min="0" max="100" step="5" value="${volumeSons()}"><output id="volsonsTxt">${volTxt()}</output></div></div>`
-    + ouiNon('Couper le son en arrière-plan', 'fond', s.fondMuet, 'Quand une autre page cache le jeu');
+    + ouiNon('Couper le son en arrière-plan', 'fond', s.fondMuet, 'Quand une autre page cache le jeu')
+    + '<p class="oessai"><button class="lien" id="sonEssai">Essayer le son</button><span id="sonDit" role="status"></span></p>';
   if (o === 'affichage') return '<h3>Caméra</h3>' + ouiNon('Inverser gauche et droite', 'invx', c.invX, 'Clic droit + glisser, et les touches pour tourner')
     + ouiNon('Inverser haut et bas', 'invy', c.invY, 'Clic droit + glisser, et Ctrl + molette')
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
@@ -1166,8 +1171,16 @@ function menuPc(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
   if (cs && !(menuEnJeu && campBattle)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
   l.push(b('aNew', 'Nouvelle partie'), b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
-  if (pc()) l.push(b('aQuit', 'Quitter'));
+  l.push(b('aQuit', 'Quitter'));
   return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
+}
+/** Quitter : la version PC ferme sa fenêtre ; sur le web, une page n'a pas le droit de se fermer seule, on dit donc comment finir (Hervé, 22/12/2026). */
+function quitter() {
+  if (pc()) { pc()!.quitter(); return; }
+  window.close(); // marche seulement si le jeu a été ouvert dans sa propre fenêtre
+  $('modalBody').className = 'card';
+  $('modalBody').innerHTML = `<h2>Quitter le jeu</h2><p>${readSave() || readCampaign() ? 'Ta progression est enregistrée. Une partie en cours reprend au début du tour.' : 'Rien à enregistrer pour l\'instant.'}</p><p>Tu peux fermer cette page.</p><div class="btns"><button class="primary" id="setDone">Retour au menu</button></div>`;
+  $('modal').hidden = false;
 }
 /** Le casque rouge ou Échap, en pleine partie. */
 function ouvrirMenu() { menuEnJeu = g.phase !== 'setup' && g.winner === null; showAccueil(); }
@@ -1183,7 +1196,7 @@ $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
   if (b.id === 'aHelp') { showTuto(0); return; }
   if (b.id === 'aOpt') { showOptions(); return; }
-  if (b.id === 'aQuit') { pc()?.quitter(); return; }
+  if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
   if (g.phase !== 'setup' && b.id !== 'aResume') newGame(); // une autre partie : ce qui restait à jouer dans l'ancienne est annulé (elle reste sauvegardée au début de son tour)
   hideAccueil();
@@ -1199,6 +1212,7 @@ $('modal').addEventListener('click', e => {
   if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
   if (b.id === 'tDone' || b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; if (b.id === 'tDone') hideAccueil(); return; }
+  if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.closest('.dopt')) return; // un choix dans les Réglages ne ferme pas la fenêtre
   $('modal').hidden = true;

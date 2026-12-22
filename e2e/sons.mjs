@@ -24,7 +24,11 @@ await click('#toPlace'); // la grande page « Nouvelle partie » couvre le menu 
 // réglage du volume, gardé après rechargement (la partie simple est sauvegardée)
 await vider(); await click('#menu'); await attend(['B1|B5'], 'bouton ordinaire'); await vider(); await click('#aOpt'); await attend(['B1|B5'], 'réglages'); await page.fill('#modal #volsons', '40');
 if (await page.textContent('#modal #volsonsTxt') !== '40 %') note('volume', 'affichage faux');
+// « Essayer le son » : mesure ce qui sort vraiment du jeu, et dit quand c'est coupé dans les réglages (Hervé, 22/12/2026 : plus de son)
+const essai = async () => { await page.click('#sonEssai'); await page.waitForFunction(() => !/^(Écoute…)?$/.test(document.getElementById('sonDit').textContent)); return page.textContent('#sonDit'); };
+{ const r = await essai(); if (!/vient de jouer/.test(r)) note('essai du son', r); }
 await page.screenshot({ path: 'shots/desktop-son-reglages.png' });
+await page.click('[data-regle="muet:oui"]'); { const r = await essai(); if (!/coupé dans les réglages/.test(r)) note('essai du son coupé', r); } await page.click('[data-regle="muet:non"]');
 if (await page.evaluate(() => { const c = document.querySelector('#modal .card'); return c.scrollWidth > c.clientWidth + 1; })) note('volume', 'la fenêtre déborde');
 await vider(); await click('#setDone'); await attend(['B5'], 'fermer une fenêtre'); await click('#aBack'); if (await page.evaluate(() => localStorage.getItem('kenbu.son.v1')) !== '40') note('volume', 'non gardé');
 
@@ -56,5 +60,9 @@ if (!(ecart < 60)) note('impact', 'bruit décalé de ' + ecart + ' ms');
 // combat automatique : il se déroule sous les yeux du joueur (22/12/2026) ; un seul ennemi, presque tombé, pour que le test reste court
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.filter(o => o.owner !== f.owner && o.hp > 0); e.slice(1).forEach(o => { o.hp = 0; }); e[0].hp = 1; });
 await vider(); await click('#aAuto'); await attend(['A25'], 'combat automatique'); await attend(['A23|A24'], 'fin du combat');
+// ordinateur qui annonce un écran tactile : même affichage PC, donc les mêmes sons (22/12/2026)
+{ const p2 = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, isMobile: true, hasTouch: true })).newPage(); p2.setDefaultTimeout(T);
+  await p2.goto(base + '?leger&notuto&seed=5'); if (await p2.evaluate(() => matchMedia('(pointer:fine)').matches)) note('écran tactile', 'mise en place du test inopérante');
+  await p2.click('#randClan'); const q = await p2.evaluate(() => window.kenbuDebug.sonPret()); if (q.etat !== 'running' || !(q.duree > 20)) note('écran tactile', 'muet ' + JSON.stringify(q)); }
 if (errors.length) { console.log(errors.length + ' erreur(s)'); } else console.log('✓ bruitages : boutons, tour, volume, pas, coups et fin de combat');
 await browser.close(); await stop?.(); process.exit(errors.length ? 1 : 0);

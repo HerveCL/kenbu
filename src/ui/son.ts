@@ -44,27 +44,31 @@ const gain = () => opt.muet ? 0 : (volume / 100) ** 2 * 1.4;
 
 /** Sons joués ou prévus (tests) : bruitage, extrait, délai avant le début (ms). */
 export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
-let ctx: AudioContext | null = null, sortie: GainNode | null = null;
+let ctx: AudioContext | null = null, sortie: GainNode | null = null, mesure: AnalyserNode | null = null;
 let tampon: Promise<AudioBuffer | null> | null = null;
-/** PC seulement pour l'instant (Hervé, 21/12/2026 : le téléphone reste tel quel jusqu'à la sortie sur Steam). */
-const permis = () => typeof window !== 'undefined' && !(window as { kenbuFast?: boolean }).kenbuFast && matchMedia('(min-width:900px) and (pointer:fine)').matches;
+/** PC seulement pour l'instant (Hervé, 21/12/2026 : le téléphone reste tel quel jusqu'à la sortie sur Steam). Grand écran = PC, même si
+ *  l'ordinateur annonce un écran tactile comme pointeur principal : l'affichage PC y était, mais sans aucun son (22/12/2026). */
+export const ECRAN_PC = '(min-width:900px) and (any-pointer:fine), (min-width:1100px)';
+const permis = () => typeof window !== 'undefined' && !(window as { kenbuFast?: boolean }).kenbuFast && matchMedia(ECRAN_PC).matches;
 
 const charger = () => tampon ||= fetch(bande).then(r => { if (!r.ok) throw new Error('bruitages'); return r.arrayBuffer(); })
   .then(b => ctx!.decodeAudioData(b)).catch(() => { tampon = null; return null; });
 /** Tests : la bande est chargée et le navigateur joue. */
 export const sonPret = async () => ({ etat: ctx?.state, duree: ctx ? (await charger())?.duration : undefined });
 /** Les navigateurs n'autorisent le son qu'après un premier geste du joueur. */
-function reveiller() {
+function reveiller(geste = false) {
   if (!permis()) return;
   if (!ctx) {
     try { ctx = new AudioContext(); } catch { return; }
     // limiteur : plusieurs sons forts au même instant ne grésillent pas
     const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .15;
     sortie = ctx.createGain(); sortie.gain.value = gain(); sortie.connect(lim); lim.connect(ctx.destination);
+    mesure = ctx.createAnalyser(); mesure.fftSize = 2048; lim.connect(mesure);
     void charger();
   }
   // « interrupted » aussi : l'état donné par le navigateur après une veille de l'ordinateur
-  if (ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => {});
+  // un geste du joueur prouve que le jeu est à l'écran, même si l'application qui le contient le dit caché
+  if (ctx.state !== 'running' && (geste || !document.hidden)) void ctx.resume().catch(() => {});
   surveiller();
 }
 /** Plus de son après une veille ou un casque branché (Hervé, 22/12/2026) : le navigateur peut garder une sortie figée, qui se dit en marche
@@ -76,15 +80,30 @@ function surveiller() {
   const c = ctx, t = c.currentTime;
   guet = window.setTimeout(() => { guet = 0; if (ctx === c && !document.hidden && sonFige(c.state, t, c.currentTime)) refaire(); }, 600);
 }
-function refaire() {
-  if (!ctx || performance.now() - refait < 4000) return;
+function refaire(force = false) {
+  if (!ctx || !force && performance.now() - refait < 4000) return;
   refait = performance.now(); const vieux = ctx; ctx = null; sortie = null;
-  void vieux.close().catch(() => {}); reveiller();
+  void vieux.close().catch(() => {}); reveiller(force);
 }
 if (typeof window !== 'undefined') {
-  for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, reveiller, true);
+  for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => reveiller(true), true);
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (!document.hidden) reveiller(); else if (opt.fondMuet) void ctx.suspend(); });
-  navigator.mediaDevices?.addEventListener?.('devicechange', refaire); // casque branché ou débranché
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => refaire()); // casque branché ou débranché
+}
+
+/** « Essayer le son » (Options) : joue un bruitage et mesure ce qui sort vraiment du jeu, pour dire où chercher quand on n'entend rien. */
+export type Essai = 'ok' | 'coupe' | 'fichier' | 'bloque' | 'muet';
+export async function essayerSon(): Promise<Essai> {
+  if (opt.muet || volume === 0) return 'coupe';
+  const dormir = (ms: number) => new Promise(r => setTimeout(r, ms));
+  reveiller(true); if (!ctx) return 'bloque';
+  if (!await charger()) return 'fichier';
+  const c = ctx, t = c.currentTime; await dormir(400);
+  if (ctx === c && sonFige(c.state, t, c.currentTime)) { refaire(true); await dormir(400); if (!ctx || ctx.state !== 'running') return 'bloque'; }
+  jouer('A20');
+  const v = new Float32Array(2048); let fort = 0;
+  for (let i = 0; i < 30 && fort < .01; i++) { await dormir(40); mesure?.getFloatTimeDomainData(v); for (const x of v) fort = Math.max(fort, Math.abs(x)); }
+  return fort >= .01 ? 'ok' : 'muet';
 }
 
 const dernier = new Map<Bruit, string>();
