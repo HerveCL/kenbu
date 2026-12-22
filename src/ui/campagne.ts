@@ -5,6 +5,7 @@
 import './campagne.css';
 import * as C from '../engine/campaign';
 import * as H from '../engine/histoire';
+import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
 import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, WeaponKey } from '../engine/board';
@@ -411,6 +412,8 @@ function drawCamp() {
     <div class="foot"><span class="ped"></span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div>`);
 }
 
+/** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
+const habitudes = (n: MapNode) => `Ce clan ${CARACTERES[n.clan!].texte}. ${STYLE_TEXTE[CARACTERES[n.clan!].style]}`;
 const ARRIVE: Record<C.NodeKind, (n: MapNode) => string> = {
   bataille: n => `Le clan ${esc(n.clan)} tient la province et range son armée face à la tienne.`,
   elite: n => `Le clan ${esc(n.clan)} s'est retranché ici avec ses meilleurs guerriers : un combat plus dur, mais un butin doublé.`,
@@ -444,7 +447,7 @@ function drawArrival() {
     <p>${ARRIVE[n.kind](n)}</p>
     ${story ? `<div class="indice"><h2>${n.kind === 'chateau' ? 'Le traître' : 'Indice'}</h2><p>${esc(fr(story))}</p></div>` : ''}
     ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
-    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</div></div>` : ''}
+    ${fight ? `<div class="facts"><div><b>Terrain</b>${RELIEF[n.relief]}</div><div><b>Armée ennemie</b>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</div><div class="hab"><b>Ses habitudes</b><span>${esc(fr(habitudes(n)))}</span></div><div><b>Butin si tu gagnes</b>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</div></div>` : ''}
   </div></div>
   <div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${fight ? 'Au combat' : n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire'}</button></div>`);
 }

@@ -1,6 +1,6 @@
 /* Kenbu – arène de combat tactique 6×8 (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
 import { rng, level, stats, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
-import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, TerrainKey, Unit, UnitType, WeaponKey } from './board';
+import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
 export const W = 6, H = 8;
@@ -29,6 +29,8 @@ export interface ArenaState {
   active: number | null; moved: boolean; log: string[]; winner: 'att' | 'def' | null; kanabo: KanaboMode;
   /** Niveau de l'IA par camp (absent = normal). */
   ai?: Partial<Record<Player, AiLevel>>;
+  /** Campagne : manière de se battre du clan ennemi (camp 1). */
+  style?: Style;
 }
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent. */
@@ -50,7 +52,7 @@ function connected(obs: Set<string>) {
   return false;
 }
 
-export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai?: Partial<Record<Player, AiLevel>> } = {}): ArenaState {
+export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai?: Partial<Record<Player, AiLevel>>; style?: Style } = {}): ArenaState {
   const rand = rng(((opts.seed || 1) * 977 + (c.q + 10) * 31 + (c.r + 10) * 7) >>> 0);
   const terrain = c.terrain || 'plaine';
   const defGuarded = c.def.some(u => guarded(u));
@@ -83,7 +85,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
       bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
-  const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}) };
+  const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}), ...(opts.style ? { style: opts.style } : {}) };
   nextActive(A);
   return A;
 }
@@ -256,19 +258,22 @@ type Choice = { score: number; c: Pos & { d: number }; pick: Target | null };
 function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
   const foes = alive(A).filter(o => o.side !== f.side);
   const cells: (Pos & { d: number })[] = [{ x: f.x, y: f.y, d: 0 }].concat(A.moved ? [] : [...reach(A, f).values()]);
-  const weakest = foes.slice().sort((a, b) => a.hp - b.hp)[0];
+  const style = f.owner === 1 ? A.style : undefined; // caractère du clan ennemi (campagne)
+  const lord = style === 'chasse' ? foes.find(o => o.type === 'roi') : undefined;
+  const weakest = lord || foes.slice().sort((a, b) => a.hp - b.hp)[0];
   const easy = level === 'facile';
   const rand = rng(((A.round + 1) * 7919 + (A.idx + 1) * 131 + f.id * 17) >>> 0);
   // facile : l'archer s'avance au contact au lieu de tirer de loin
   return cells.map(c => {
     let atk = 0, pick: Target | null = null;
-    targets(A, f, c).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0); if (sc > atk) { atk = sc; pick = t; } });
+    targets(A, f, c).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0); if (sc > atk) { atk = sc; pick = t; } });
     let danger = 0;
     foes.forEach(e => {
       if (pick && pick.kill && e.id === pick.id) return;
       const d = cheb(e, c);
       if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
     });
+    if (style === 'charge') danger *= 0.6;
     const nearest = Math.min(...foes.map(e => cheb(e, c)));
     let pos = -0.4 * cheb(weakest, c);
     if (f.bow && !easy) pos = nearest === 1 ? -4 : -0.5 * Math.abs(nearest - 3);
@@ -331,5 +336,5 @@ export function result(A: ArenaState): CombatResult {
 }
 /** Résolveur pour le plateau : l'IA joue les deux camps. */
 export function resolver(kanabo?: KanaboMode, seed?: number, ai?: Partial<Record<Player, AiLevel>>): Resolver {
-  return (c: Combat, g: Game) => result(autoResolve(create(c, { seed: seed || (g && g.seed) || 1, kanabo: kanabo || (g && g.kanabo), ai })));
+  return (c: Combat, g: Game) => result(autoResolve(create(c, { seed: seed || (g && g.seed) || 1, kanabo: kanabo || (g && g.kanabo), ai, style: g?.style })));
 }
