@@ -382,7 +382,7 @@ function campSetupPanel(pts: number) {
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
   return `<div class="card clan"><h2 class="ngt">Nouvelle campagne</h2>
-    <p class="muted" style="margin:0 0 6px">Six batailles à travers les provinces jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
+    <p class="muted" style="margin:0 0 6px">${Camp.STEPS} étapes à travers les provinces, jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
     <div class="csec"><b>1</b>Ton adversaire</div>
     <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
     <div class="csec"><b>2</b>Mode</div>
@@ -741,7 +741,7 @@ function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false };
   jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
