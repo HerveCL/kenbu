@@ -9,7 +9,8 @@ import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
-import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, peinture, type Pose, type Flore, type Branche } from './objets3d';
+import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, peinture, type Pose, type Flore, type Branche, type ObjetKey } from './objets3d';
+import { decorFin, pousse, saisonOn } from './saisons';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -202,7 +203,7 @@ export function natureBoard(v: NatureBoardIn) {
     if (fb.length) { const fm = new THREE.Mesh(mergeGeometries(fb, false)!, E.inkMat(true)); fm.castShadow = fm.receiveShadow = true; fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
   const brume = E.wisps(voiles, 3); if (brume) out.add(brume);
-  if (nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
+  if (pousse('iris') && nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
   if (hero.length || inked.length) { const hm = new THREE.Mesh(mergeGeometries([...hero, ...inked], false)!, E.inkMat()); hm.castShadow = hm.receiveShadow = true; out.add(hm); }
   if (inked.length) out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.016)); // contour à l'encre des rochers et des pins
   { // herbe en touffes (pas au centre des cases), brume au loin
@@ -293,9 +294,12 @@ export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
 /** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 /** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
+/** Petites pierres autour de l'arène de colline (décors détaillés). */
+const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
 export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 15 };
 /** Couleur moyenne de chaque sol : posée tout de suite, en attendant l'image (Hervé, 21/12/2026 : sol noir une ou deux secondes au chargement de l'arène). */
 export const SOL_MOYENNE: Record<string, string> = {
+  'peint-feuilles-hiver': '#5b5143', 'peint-prairie-automne': '#867258', 'peint-prairie-hiver': '#b6b7b2', 'peint-prairie-printemps': '#9f9e72', 'peint-roche-hiver': '#a8a79e', 'peint-vase-hiver': '#60594d', // saisons
   'boue-feuilles': '#655536', cailloux: '#6d6353', ecorce: '#5f5743', feuilles: '#86714b', 'herbe-rase': '#626030', 'peint-feuilles': '#423829',
   'peint-prairie': '#a79766', 'peint-roche': '#a09d91', 'peint-vase': '#564e3f', prairie: '#91875d', 'roc-gris': '#837b6e', 'roc-mousse': '#4f4a32', vase: '#504739',
 };
@@ -479,11 +483,15 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (themed) {
     if (terrain === 'colline') {
       const inked: G[] = [];
-      for (let k = 0; k < 40; k++) { const p = around(k, 0.45, 2.6); if (!p) continue; inked.push(E.rock(p.x, hf(p.x, p.z) - 0.06, p.z, 0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4), 300 + k, 1.2 + R(k, 4) * 0.8)); }
-      const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.014));
+      for (let k = 0; k < 40; k++) { const p = around(k, 0.45, 2.6); if (!p) continue;
+        if (decorFin()) { // vraies petites pierres à moitié enterrées, à la place des rochers à facettes (Hervé, 22/12/2026)
+          const rk = PETITES[k % PETITES.length], h = (0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4)) * (rk === 'dresse-petit' ? 1.7 : rk === 'falaise-petit' ? 1.25 : 1.05);
+          poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - h * (0.15 + R(k, 21) * 0.2), z: p.z, h, rot: R(k, 22) * 6.28, sx: 0.85 + R(k, 23) * 0.4, sz: 0.85 + R(k, 24) * 0.4 }); continue; }
+        inked.push(E.rock(p.x, hf(p.x, p.z) - 0.06, p.z, 0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4), 300 + k, 1.2 + R(k, 4) * 0.8)); }
+      if (inked.length) { const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.014)); }
       for (let k = 0; k < 16; k++) { const p = around(k + 50, 0.7, 2.8); if (!p) continue; const rk = ROCHES[k % ROCHES.length], t = rocheTaille(rk, R(k, 5), R(k, 6), R(k, 7), 1.5 + p.d * 0.3);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.08 - R(k, 8) * 0.2 * t.h, z: p.z, h: t.h, rot: R(k, 9) * 6.28, sx: t.sx, sz: t.sz }); }
-      for (let k = 0; k < 7; k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
+      for (let k = 0; k < (decorFin() ? 2 : 7); k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
@@ -505,6 +513,12 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (themed && peinture()) { // massifs Meshy d'Hervé (20/12/2026) autour de la grille : susuki (plaine, colline), fougères (bambouseraie, colline)
     const v = o.sol?.variante || 0, put = (k: 'susuki' | 'fougere', n: number, seed: number, h0: number, dh: number, d0 = 0.3, d1 = 2.4) => {
       for (let i = 0; i < n; i++) { const p = around(i + seed + v, d0, d1); if (!p) continue; poses.push({ k, x: p.x, y: hf(p.x, p.z) - 0.03, z: p.z, h: (h0 + R(i, seed % 97) * dh) * (p.z > hz ? 0.7 : 1), rot: R(i + v, seed % 89) * 6.28 }); } };
+    if (decorFin()) { // grands arbres aux quatre coins, toujours hors des cases (Hervé, 22/12/2026)
+      const mort = saisonOn() === 'hiver' ? 'saule' : 'arbre';
+      const A: [ObjetKey, number, number, number, number][] = terrain === 'plaine' ? [['arbre', -hx - 1.35, -hz + 0.9, 1.9, 0], [mort, hx + 1.45, -hz + 0.7, 1.8, 0.3], ['arbre', -hx - 1.6, hz - 0.9, 1.5, 2], ['arbre', hx + 1.7, hz - 1.6, 1.6, 4], ['souche', hx + 0.75, -hz + 2.4, 0.5, 1], ['souche', -hx - 0.7, 0.4, 0.42, 3]]
+        : terrain === 'colline' ? [['pin', -hx - 1.15, -hz + 1.1, 1.5, 0.3], ['pin3', hx + 1.3, -hz + 0.6, 1.9, 1], ['pin2', -hx - 1.4, hz - 1.6, 1.8, 0.2], ['pin', hx + 1.25, hz - 1.7, 1.3, 2.9]] : [];
+      A.forEach(([k, x, z, h, rot]) => poses.push({ k, x, y: hf(x, z) - 0.04, z, h, rot }));
+    }
     if (terrain === 'plaine') put('susuki', 14, 1900, 0.5, 0.3);
     if (terrain === 'colline') { put('susuki', 7, 1950, 0.4, 0.25, 0.4, 2.0); put('fougere', 6, 2000, 0.25, 0.15, 0.3, 1.6); }
     if (terrain === 'bambou') put('fougere', 16, 2050, 0.28, 0.17, 0.25, 2.0);
@@ -556,7 +570,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       const nen: E.Nenuphar[] = [];
       for (let i = 0; i < 44; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) nen.push({ x: p.x, y: Y - 0.006, z: p.z, d: 0.75 + rr(i) * 0.4, rot: rr(i + 40) * 6.28, i: Math.floor(rr(i + 80) * 6) }); }
       // aucun nénuphar sur la grille (Hervé, 20/12/2026) : seulement dans l'eau autour
-      out.add(E.nenuphars(nen, o.nen));
+      if (pousse('iris')) out.add(E.nenuphars(nen, o.nen));
     } else if (themed) for (let i = 0; i < 40; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) reeds.push(E.lilyPad(p.x, Y - 0.01, p.z, 0.07 + rr(i) * 0.06, i)); }
     const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
     if (themed) { // eau du marais avec troncs, rochers et végétation (Hervé, 20/12/2026) : troncs tombés à moitié noyés, souches, rochers dans l'eau
