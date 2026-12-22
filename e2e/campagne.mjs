@@ -212,7 +212,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
 }
 
 // ---------- batailles à objectif sur PC, en relief : rouleau, étendard, cases marquées, progression, bilan ----------
-await Promise.all(['col', 'escorte'].flatMap(k => [[1920, 1080], [1366, 768]].map(t => [k, t])).map(async ([kind, [width, height]]) => {
+const objectif = async ([kind, [width, height]]) => {
   const name = `objectif-${kind}-${width}`, ctx = await browser.newContext({ viewport: { width, height } });
   ctx.setDefaultTimeout(60000);
   const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
@@ -245,7 +245,10 @@ await Promise.all(['col', 'escorte'].flatMap(k => [[1920, 1080], [1366, 768]].ma
     await noOverflow(page, name, 'bilan');
   }
   await ctx.close();
-}));
+};
+// ensemble en version allégée ; l'un après l'autre en version complète : quatre plateaux en relief à la fois étouffaient la machine de GitHub (22/12/2026)
+const essais = ['col', 'escorte'].flatMap(k => [[1920, 1080], [1366, 768]].map(t => [k, t]));
+if (LEGER) await Promise.all(essais.map(objectif)); else for (const e of essais) await objectif(e);
 
 await browser.close(); stop();
 console.log(`campagne : ${((Date.now() - t0) / 1000).toFixed(0)} s, ${errors.length ? errors.length + ' erreur(s)' : 'aucune erreur'}`);
