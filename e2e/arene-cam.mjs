@@ -131,11 +131,15 @@ for (const [width, height] of [[1100, 700], [1280, 720], [1620, 751], [1920, 108
   if (await page.isVisible('#ahint')) note('bandeau ' + width, 'phrase d\'aide visible sans survol');
   await page.hover('.steps .sg'); if (!(await page.isVisible('#ahint')) || !(await page.evaluate(() => { const r = document.getElementById('ahint').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= document.querySelector('.steps').getBoundingClientRect().top; }))) note('bandeau ' + width, 'les signes ne montrent pas la phrase d\'aide au survol');
   await page.screenshot({ path: `shots/bandeau-${width}.png` }); await page.mouse.move(width / 2, 90);
-  // combat fini : résultat écrit en grand à côté de « Continuer », sans rien couper (Hervé, 22/12/2026 : trop discret)
+  // combat fini : l'étendard (choix B d'Hervé, 22/12/2026) porte le bon résultat, entier, sans toucher bandeau, journal ni « Vue d'ensemble » ; plus de phrase dans le bandeau
   for (const who of ['att', 'def']) {
-    const r = await page.evaluate(who => { const d = window.kenbuDebug; d.arena.A.winner = who; d.render(); const e = document.querySelector('#aturn .res'), n = document.getElementById('aNext'), bar = document.getElementById('actionbar').getBoundingClientRect(), q = e.getBoundingClientRect(), b = n.getBoundingClientRect(), s = document.getElementById('asheet').getBoundingClientRect();
-      return { txt: e.textContent, px: parseFloat(getComputedStyle(e).fontSize), ok: q.left >= s.right && q.right <= b.left + 1 && b.right <= bar.right && q.top >= bar.top && q.bottom <= bar.bottom && e.scrollWidth <= e.clientWidth + 1 && b.width > 95, h: bar.height }; }, who);
-    if (r.px < 28 || !r.ok || r.h > 125 || !/ce combat/.test(r.txt)) note('bandeau ' + width, 'résultat du combat trop petit ou coupé ' + JSON.stringify(r));
+    await page.evaluate(who => { const d = window.kenbuDebug; d.arena.A = { ...d.arena.A, winner: who }; d.render(); }, who);
+    await page.waitForFunction(() => document.getElementById('etendard').getAnimations({ subtree: true }).every(a => a.playState === 'finished'));
+    const r = await page.evaluate(who => { const d = window.kenbuDebug, el = document.getElementById('etendard'), q = e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
+      const e = q(el), et = q(el.querySelector('.etoffe')), n = q(document.getElementById('aNext')), dans = [...el.querySelectorAll('.kj, b, p')].map(q);
+      const croise = [...document.querySelectorAll('#actionbar .bin, #logTop summary, #overview')].filter(o => o.offsetWidth).map(q).some(o => o.l < e.r && o.r > e.l && o.t < e.b && o.b > e.t);
+      return { txt: el.querySelector('b').textContent, moi: d.arena.A.fighters.some(f => f.side === who && f.owner === 0), dedans: dans.every(k => k.t >= et.t && k.b <= et.b - 20 && k.l >= et.l && k.r <= et.r), croise, ecran: e.r <= innerWidth, n: n.w, phrase: !!document.querySelector('#actionbar .res'), clic: getComputedStyle(el).pointerEvents }; }, who);
+    if (r.txt !== (r.moi ? 'Victoire' : 'Défaite') || !r.dedans || r.croise || !r.ecran || r.n < 95 || r.phrase || r.clic !== 'none') note('étendard ' + width, JSON.stringify(r));
     await page.screenshot({ path: `shots/resultat-${who}-${width}.png` });
   }
 }

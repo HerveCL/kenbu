@@ -26,6 +26,7 @@ import imgVillage from '../assets/campagne/village.webp';
 import imgSanctuaire from '../assets/campagne/sanctuaire.webp';
 import imgChateau from '../assets/campagne/chateau.webp';
 import imgRose from '../assets/campagne/rose.webp';
+import imgCiel from '../assets/campagne/rose-ciel.webp';
 import imgEchelle from '../assets/campagne/echelle.webp';
 import imgCartouche from '../assets/campagne/cartouche.webp';
 import imgVictoire from '../assets/campagne/sceau-victoire.webp';
@@ -295,7 +296,7 @@ function drawMap() {
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
     <filter id="chalo"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2"/><feGaussianBlur stdDeviation="2.4"/><feColorMatrix values="0 0 0 0 .94 0 0 0 0 .91 0 0 0 0 .84 0 0 0 .9 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${svg}</svg>
     ${imgs}${hits.join('')}${cart}${tel ? '' : memoBox}
-    ${tel ? `<button class="rose tel" data-act="legend" aria-label="Légende et morts au combat"><img src="${imgRose}" alt=""></button>${legendOpen ? `<div class="legsheet">${legend}${memoBox}</div>` : ''}` : `<img class="rose" src="${imgRose}" alt="">${legend}`}
+    ${tel ? `<button class="rose tel" data-act="legend" aria-label="Légende et morts au combat"><img src="${imgRose}" alt=""></button>${legendOpen ? `<div class="legsheet">${legend}${memoBox}</div>` : ''}` : `<img class="rose ciel" src="${imgCiel}" alt="">${legend}`}
     ${chron}</div>${top}${mapBand(sel, tel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
   msg = '';
   // la légende et la rose restent au-dessus du bandeau, même quand sa fiche prend plus de lignes
@@ -383,24 +384,11 @@ function drawBilan() {
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
 
-/** Ce qui vient de changer après la bataille, surligné au camp jusqu'au retour à la carte (Hervé, 22/12/2026 : on entendait l'étoile gagnée sans la voir). */
-let neuf: { xp: Map<number, { gain: number; monte: boolean }>; blesse: Map<number, S.WoundKey>; koku: number; vu: boolean } | null = null;
-const NEUF = () => 'neuf' + (neuf && !neuf.vu ? ' joue' : ''); // le surlignage ne se dessine qu'une fois, puis reste
-function noteNeuf(o: NonNullable<typeof pending>) {
-  neuf = { xp: new Map(), blesse: new Map(), koku: o.koku, vu: false };
-  for (const m of o.members) { const b = o.before.find(x => x.cid === m.cid); if (b && m.xp > b.xp) neuf.xp.set(m.cid, { gain: m.xp - b.xp, monte: lvOf(m) > lvOf(b) }); }
-  for (const w of o.wounded) { const m = o.members.find(x => x.name === w.name); if (m) neuf.blesse.set(m.cid, w.wound); }
-}
-function niveau(m: C.Member) {
-  const lv = lvOf(m), n = neuf?.xp.get(m.cid);
-  const st = n?.monte ? `${'★'.repeat(lv - 1)}<b class="etoile">★</b>` : stars(lv);
-  return `<div class="lv"><span${n?.monte ? ` class="${NEUF()} monte"` : ''}>Niveau ${lv} <span class="st">${st}</span></span>${n?.monte ? '' : ' · '}<span class="lxp">${m.xp} XP${n ? ` <em class="${NEUF()}">${n.monte ? LEVEL_GAIN[lv] : '+' + n.gain}</em>` : ''}</span></div>`;
-}
 function drawCamp() {
   const cc = c!, village = cc.rest?.kind === 'village' && !cc.current, where = cc.path.length ? nodeOf(cc.path[cc.path.length - 1]).province : 'Mikawa';
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = cap - pts;
   const rows = cc.clan.map(m => {
-    const wd = m.wounds.map(w => `<span class="wd"><span${neuf?.blesse.get(m.cid) === w ? ` class="${NEUF()}"` : ''}>${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}</span></span>`).join('') || '<span class="none">Aucune blessure</span>';
+    const wd = m.wounds.map(w => `<span class="wd"><span>${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}</span></span>`).join('') || '<span class="none">Aucune blessure</span>';
     const heals = [...new Set(m.wounds)].filter(w => w !== 'cicatrice').map(w => `<button class="btn" data-act="heal" data-cid="${m.cid}" data-w="${w}" ${cc.koku < hp ? 'disabled' : ''}>${capF(WOUND_SHORT[w])} <span class="p">${hp} ${kk()}</span></button>`).join('');
     // quatre colonnes fixes, toujours dans le même ordre : soins, arme, promotion, renvoi (Hervé, 21/12/2026 : les boutons changeaient de place d'une ligne à l'autre)
     const dash = (t = '—') => `<span class="na">${t}</span>`;
@@ -408,7 +396,7 @@ function drawCamp() {
       : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 bannière libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} ${kk()}</span></button>`;
     const arms = armOpen === m.cid ? `<div class="wpick">${S.WEAPON_KEYS.map(k => `<button class="wc ${m.weapon === k ? 'on' : ''}" data-act="rearm" data-cid="${m.cid}" data-wpn="${k}" title="${S.WEAPONS[k].name}" ${m.weapon !== k && cc.koku < C.PRICES.arme ? 'disabled' : ''}>${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
     return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 48 : 58)}</div>
-      <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}${niveau(m)}</div>
+      <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
       <div class="arm">${weaponImg(m.weapon, S.WEAPONS[m.weapon].name, 'carm')}<span>${S.WEAPONS[m.weapon].name}</span></div>
       <div class="wds">${wd}</div>
       <div class="sl">${heals || dash()}</div>
@@ -424,7 +412,7 @@ function drawCamp() {
       ${ok ? `<div class="rw">${S.WEAPON_KEYS.map(k => `<button class="wc ${recruitWpn[t] === k ? 'on' : ''}" data-act="rwpn" data-type="${t}" data-wpn="${k}" title="${S.WEAPONS[k].name}">${weaponPicto(k, 18)}</button>`).join('')}<em>${S.WEAPONS[recruitWpn[t]].name}</em></div>` : ''}</div>
       <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} ${kk()}</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b>${neuf?.koku ? ` <em class="${NEUF()}">+${neuf.koku}</em>` : ''}</span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
+  sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
     <div class="cols"><div class="clan"><h2>Ton clan <span class="bancount${pts >= cap ? ' full' : ''}">${banIcon(22)}<b>${pts} / ${cap}</b> bannières${free > 0 ? `<em>${bannieres(free)} libre${free > 1 ? 's' : ''}</em>` : ''}</span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
@@ -432,7 +420,6 @@ function drawCamp() {
       <div class="it"><img class="kit" src="${imgKit}" alt=""><div class="t"><b>Kit de soin</b><span>+3 PV dans l'arène, à la place d'attaquer. ${C.MAX_KITS} au plus.</span></div><button class="btn" data-act="kit" ${cc.kits >= C.MAX_KITS || cc.koku < C.PRICES.kit ? 'disabled' : ''}>Acheter <span class="p">${C.PRICES.kit} ${kk()}</span></button></div>
       <p class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}. ` : ''}Les blessures restent jusqu'aux soins. ${narrow() ? 'k = koku.' : ''}</p></div></div>
     <div class="foot"><span class="ped"></span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div>`);
-  if (neuf) neuf.vu = true;
 }
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
@@ -525,7 +512,7 @@ function onClick(e: Event) {
     case 'legend': jouer('B5'); legendOpen = !legendOpen; show(); return;
     case 'enquete': jouer('B5'); screen = 'enquete'; show(); return;
     case 'camp': jouer('C11'); armOpen = null; screen = 'camp'; show(); return;
-    case 'map': jouer('C1'); armOpen = null; neuf = null; screen = 'carte'; save(); show(); return;
+    case 'map': jouer('C1'); armOpen = null; screen = 'carte'; save(); show(); return;
     case 'go': {
       if (selId === null) return;
       let g: Game | null = null;
@@ -541,7 +528,7 @@ function onClick(e: Event) {
       screen = cc.rest?.kind === 'sanctuaire' ? 'sanctuaire' : 'camp'; save(); show(); return;
     }
     case 'retry': { const g = C.retry(cc); pending = null; launch(g); return; }
-    case 'accept': noteNeuf(pending!); C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
     case 'heal': act(() => C.heal(cc, cid, d.w as S.WoundKey), 'C14'); return;
     case 'arms': jouer('B1'); armOpen = armOpen === cid ? null : cid; show(); return;
     case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; }, 'C15'); return;

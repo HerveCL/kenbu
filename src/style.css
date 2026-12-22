@@ -358,7 +358,6 @@ html[data-pc=N] .logtop #log.jlog li.last{background:#c9a43a33}
 /* Arène sur PC (maquette A choisie par Hervé le 21/12/2026) : tout dans un bandeau en bas ; frise de l'ordre de jeu, fiche du pion, boutons, étapes et « ? » */
 html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 110px))}
 /* chevrons de rang à gauche du portrait, sur la couleur du clan (Hervé, 21/12/2026) */
-/* combat fini : résultat en grand à côté de « Continuer » (Hervé, 22/12/2026) */
 /* « ? » : la phrase d'aide s'ouvre au-dessus, au survol ou au clavier */
 }
 /* fenêtre PC étroite : fiche et bouton plus serrés, puis tout le bandeau un peu réduit */
