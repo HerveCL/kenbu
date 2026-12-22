@@ -74,7 +74,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
   const clickFig = id => vp.v3d ? page.evaluate(id => window.kenbuArena3d.tapFighter(id), id).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
-  const clickACell = (x, y) => vp.v3d ? page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y]).then(at) : page.click(`rect.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
+  const clickACell = (x, y) => vp.v3d ? page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y]).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
   const checkArena3d = async when => {
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
@@ -90,8 +90,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (ob === 'charge' || ob === 'erreur') note(vp.name, when + ' : PC, objets 3D de l\'arène non posés (' + ob + ')');
       // arène du terrain (Hervé, 20/12/2026) : sol continu fait d'un seul sol peint (couleur + relief), sans mélange ; fond peint mis de côté
       const ad = await page.waitForFunction(() => window.kenbuArena3d.solsLoaded >= 2, null, { timeout: 30000 }).catch(() => null)
-        .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, d: window.kenbuArena3d.dalles3d(), f: window.kenbuArena3d.fond3d() })));
-      if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.d || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, ni dalles ni fond peint) ' + JSON.stringify(ad));
+        .then(() => page.evaluate(() => ({ p: window.kenbuArena3d.solPhoto(), i: window.kenbuArena3d.solInfo, n: window.kenbuArena3d.solsLoaded, f: window.kenbuArena3d.fond3d() })));
+      if (!ad.p || !ad.i || new Set(ad.i.noms).size !== 1 || !ad.i.noms[0].startsWith('peint-') || ad.n < 2 || ad.f) note(vp.name, when + ' : PC, sol de l\'arène faux (un seul sol peint attendu, sans fond peint) ' + JSON.stringify(ad));
       // eau du marais A (Hervé, 21/12/2026) : vagues lentes, sans reflet miroir (plus léger, plus lisible)
       const eau = await page.evaluate(() => ({ t: window.kenbuArena3d.solInfo?.terrain, e: window.kenbuArena3d.eau3d() }));
       if (eau.t === 'riziere' && eau.e !== 'A') note(vp.name, when + ' : PC, eau du marais pas en version A (vagues lentes) ' + JSON.stringify(eau));
@@ -106,11 +106,13 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (vp.width < 1100) { const ph = await page.evaluate(() => ({ dots: document.querySelector('#menu .m3').getBoundingClientRect().width, img: document.querySelector('#menu .mlogo').getBoundingClientRect().width, menuR: document.getElementById('menu').getBoundingClientRect().right, w: innerWidth }));
       if (!ph.dots || ph.img || ph.menuR < ph.w - 40) note(vp.name, when + ' : téléphone, le bouton menu ⋯ doit rester à droite (le kabuto-menu est pour le PC) ' + JSON.stringify(ph)); }
     { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
-    { const hm = await page.evaluate(() => window.kenbuArena3d.hiddenMarks()); if (hm > 0) note(vp.name, when + ' : ' + hm + ' case(s) dorée(s) ou cible(s) rouge(s) cachée(s) par un pion opaque'); }
-    // caméra tournée et inclinée (essai d'Hervé du 21/12/2026) : les pions qui cachent une case dorée deviennent transparents là aussi
-    if (vp.width >= 1100) { const ho = await page.evaluate(() => { const a = window.kenbuArena3d, r = []; for (const [y, t] of [[0.6, 0], [-0.6, -0.3], [0, 0.4]]) { a.orbit(y, t); r.push(a.hiddenMarks()); a.overview(); } return r; });
-      if (ho.some(n => n > 0)) note(vp.name, when + ' : caméra tournée, case(s) dorée(s) cachée(s) par un pion opaque ' + JSON.stringify(ho)); }
-    { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
+    // zone de déplacement (Hervé, 22/12/2026) : exactement les cases atteignables, un contour d'or, plus de pastille ; aucun pion transparent, même caméra tournée
+    { const z = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, D = window.kenbuDebug.Arena, A = ar.A, f = A.winner || ar.done ? null : D.fighter(A, A.active), v = a.last, z = a.zone();
+        const mine = f && f.owner === 0 && !A.moved && !!document.querySelector('#aPass:not([disabled])'), voulu = mine ? [...D.reach(A, f).keys()].sort() : null;
+        let pales = 0; for (const [yaw, t] of [[0, 0], [0.6, 0], [-0.6, -0.3]]) { a.orbit(yaw, t); a.figs.forEach(e => e.obj.children[0].traverse(o => { if (o.isMesh && o.visible && o.material.transparent && o.material.opacity < 0.5 && !['hp', 'act', 'anneau', 'ombre'].includes(o.name)) pales++; })); a.overview(); }
+        return { vu: z.cases.slice().sort(), voulu, contour: z.contour, autres: z.autres, montre: v.reach.length, pales }; });
+      if (z.autres || z.vu.length !== z.montre || (z.voulu && z.voulu.join() !== z.vu.join()) || (z.montre > 0) !== (z.contour > 0)) note(vp.name, when + ' : zone de déplacement fausse ' + JSON.stringify(z));
+      if (z.pales) note(vp.name, when + ' : ' + z.pales + ' morceau(x) de pion transparent(s) (Hervé, 22/12/2026 : plus de pions transparents)'); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
     if (vp.width >= 1100) { // arène sur PC, maquette A (Hervé, 21/12/2026) : un seul bandeau en bas (frise, fiche, boutons, étapes et « ? »), rien en haut au centre, journal en haut à droite
@@ -596,10 +598,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (vp.v3d && !shot.walkA) { shot.walkA = true; // même chose dans l'arène
             const wk = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last, me = v && v.figs.find(f => f.active); if (!me) return null;
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
-              const dir = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => free(me.x + dx, me.y + dy) && free(me.x + 2 * dx, me.y + 2 * dy)); if (!dir) return null;
+              const D = window.kenbuDebug.Arena, pas = D.neighbors(me).map(n => ({ n, loin: D.behind(me, n) })).find(({ n, loin }) => free(n.x, n.y) && free(loin.x, loin.y)); if (!pas) return null; // deux pas tout droit
               const was = window.kenbuFast; window.kenbuFast = false; a.visible = false; a.walkSeen = []; a.walkFaced = [];
-              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, x: me.x + 2 * dir[0], y: me.y + 2 * dir[1] } : f) });
-              const e = a.figs.get(me.id), wa = window.kenbuArena3d.cellWorld(me.x + dir[0], me.y + dir[1]), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
+              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, ...pas.loin } : f) });
+              const e = a.figs.get(me.id), wa = window.kenbuArena3d.cellWorld(pas.n.x, pas.n.y), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
               while (performance.now() - t0 < 1500) { a.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
               const r = { seen: a.walkSeen.slice(), faced: a.walkFaced.slice(), mid, fig, id: me.id };
               window.kenbuFast = true; a.update(v); window.kenbuFast = was; a.visible = true; a.request(); return r; });
