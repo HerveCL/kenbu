@@ -7,7 +7,7 @@
    npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
 
    Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
-   campagne-clan, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château),
+   campagne-clan, campagne-prologue, campagne-indice, campagne-enquete, campagne-fin (histoire), campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château),
    campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
    Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
              --xp : pions déjà expérimentés (étoiles 1, 2, 3, 0…), sur le plateau et dans l'arène,
@@ -20,7 +20,7 @@ import { serveur, lancerChrome } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
-const CAMPAGNE = ['campagne-clan', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan'];
+const CAMPAGNE = ['campagne-clan', 'campagne-prologue', 'campagne-indice', 'campagne-enquete', 'campagne-fin', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan'];
 const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
 let scenes = args.filter(a => !a.startsWith('--')).flatMap(s => s === 'arene' ? ['arene-plaine'] : s === 'campagne' ? CAMPAGNE : [s]);
 if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
@@ -83,9 +83,14 @@ async function campagne(s) {
   await clic('#aCamp');
   for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
   if (s === 'campagne-clan') return;
-  await clic('#toCamp');
+  await clic('#toCamp'); if (s === 'campagne-prologue') return;
+  await clic('[data-act=map]');
   const carte = () => page.waitForSelector('.cmapcv[data-painted]');
   await carte(); if (s === 'campagne-carte') return;
+  if (['campagne-indice', 'campagne-enquete', 'campagne-fin'].includes(s)) { // histoire : arrivée la plus chargée (objectif et trois noms), enquête complète, château pris
+    await page.evaluate(s => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k), pas = s === 'campagne-indice' ? 2 : s === 'campagne-enquete' ? 6 : 7;
+      c.path = Array.from({ length: pas + 1 }, (_, k) => at(k).id); c.path.forEach(id => { c.results[id] = 'victoire'; }); c.step = pas + 1;
+      if (s === 'campagne-indice') { const n = at(2); n.kind = 'bataille'; n.goal = 'col'; n.clan = 'Hayate'; d.goto('arrivee'); } else if (s === 'campagne-enquete') d.goto('enquete'); else { c.status = 'gagnee'; d.goto('fin'); } }, s); return; }
   const but0 = s.match(/^campagne-(col|escorte)/)?.[1];
   if (but0) { // bataille à objectif : posée sur la première province
     await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but0);

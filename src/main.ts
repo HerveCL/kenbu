@@ -382,7 +382,7 @@ function campSetupPanel(pts: number) {
     <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
     <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
   return `<div class="card clan"><h2 class="ngt">Nouvelle campagne</h2>
-    <p class="muted" style="margin:0 0 6px">Six batailles à travers les provinces jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
+    <p class="muted" style="margin:0 0 6px">${Camp.STEPS} étapes à travers les provinces, jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
     <div class="csec"><b>1</b>Ton adversaire</div>
     <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
     <div class="csec"><b>2</b>Mode</div>
@@ -741,7 +741,7 @@ function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel } }), prev: null, done: false };
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false };
   jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
@@ -985,11 +985,11 @@ function showTuto(step = 0) {
 $('help').addEventListener('click', () => showTuto(0));
 
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
-function showAccueil() {
+function showAccueil(note = '') {
   const s = readSave(), cs = readCampaign(), el = $('accueil');
   el.innerHTML = `<picture><source media="(orientation: portrait)" srcset="${accueilTel}"><img class="accbg" src="${accueilPc}" alt=""></picture>
     <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
-    <div class="accbtns">${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}${cs ? `<button id="aCampResume">Reprendre la campagne<small>étape ${Math.min(cs.step + 1, Camp.STEPS)} sur ${Camp.STEPS}</small></button>` : ''}<button id="aCamp">${cs ? 'Nouvelle campagne' : 'Campagne'}</button><button id="aHelp">Comment jouer</button></div>`;
+    <div class="accbtns">${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}${cs ? `<button id="aCampResume">Reprendre la campagne<small>étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}</small></button>` : ''}<button id="aCamp">${cs ? 'Nouvelle campagne' : 'Campagne'}</button><button id="aHelp">Comment jouer</button></div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
   el.hidden = false;
 }
 function hideAccueil() { $('accueil').hidden = true; }
@@ -1052,6 +1052,6 @@ initCampaign({
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },
-  home() { showAccueil(); },
+  home(note) { showAccueil(note); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();

@@ -43,6 +43,8 @@ export interface Objective {
   met?: boolean;
 }
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
+/** Manière de se battre d'un clan ennemi de la campagne : il charge, attend dans sa zone, ou vise le seigneur (choix d'Hervé, 22/12/2026). */
+export type Style = 'charge' | 'garde' | 'chasse';
 export interface Game {
   size: number; seed: number; terrainOn: boolean; terrain: Record<string, TerrainKey>;
   units: Unit[]; nextId: number; turn: Player; movesLeft: number; turnCount: number; calm: number;
@@ -54,6 +56,8 @@ export interface Game {
   fallen?: { owner: Player; type: UnitType; name?: string }[];
   /** Campagne : objectif de la bataille (absent = battre toute l'armée ennemie). */
   objective?: Objective;
+  /** Campagne : manière de se battre du camp 1 (absent = l'IA habituelle). */
+  style?: Style;
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
@@ -416,17 +420,21 @@ const AIW: Record<AiLevel, { threat: number; noise: number; approach: number }> 
   normal: { threat: 1, noise: 0.3, approach: 1 },
   difficile: { threat: 1, noise: 0.3, approach: 1 },
 };
+/** Clan qui attend : nombre de tours (des deux camps) avant qu'il finisse par sortir, pour ne pas bloquer la partie. */
+export const GARDE_TOURS = 16;
 /** Nombre de meilleurs plans examinés en regardant la réponse de l'adversaire (niveau difficile). */
 const HARD_TOP = 6;
 export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
   const me = g.turn, rand = rng((g.seed + g.turnCount * 101) >>> 0), W = AIW[level] || AIW.normal;
+  const style = me === 1 ? g.style : undefined; // seul l'ennemi de la campagne a un caractère
+  const threat = W.threat * (style === 'charge' ? 0.6 : 1), approach = W.approach * (style === 'charge' ? 1.6 : 1);
   const guess = (u: Unit): WeaponKey => (u.owner === me || u.revealed ? u.weapon : 'katana'); // l'IA ne triche pas sur les armes cachées
   /** Combats de fin de tour simulés pour le camp « who » : points gagnés ou perdus et pions restants. */
   function fights(units: Unit[], who: Player, s: Game) {
     let score = 0;
     gather(units, who, s.terrain, s.rules).forEach(c => {
       const res = simulate(c.att, c.def, c.terrain, { weaponOf: guess, nombre: c.nombre });
-      res.dead.forEach(d => { score += (d.owner === me ? -12 : 10) * VAL[d.type]; });
+      res.dead.forEach(d => { score += (d.owner === me ? -12 : style === 'chasse' && d.type === 'roi' ? 14 : 10) * VAL[d.type]; });
       const ids = new Set(res.dead.map(d => d.id));
       units = units.filter(u => !ids.has(u.id));
     });
@@ -446,12 +454,17 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       const defs = units.filter(o => o.q === u.q && o.r === u.r && o.owner === me);
       if (s.rules?.renfort) units.forEach(o => { if (o.owner === me && dist(o, u) === 1 && defs.length < MAX_ATT && !defs.includes(o)) defs.push(o); });
       const res = simulate(grp, defs, s.terrain[key(u.q, u.r)], { weaponOf: guess, nombre: s.rules?.nombre });
-      if (res.attWin) score -= 5 * VAL[u.type] * W.threat;
-      else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type] * W.threat; });
+      if (res.attWin) score -= 5 * VAL[u.type] * threat;
+      else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type] * threat; });
     });
-    const target = foes.slice().sort((a, b) => VAL[a.type] - VAL[b.type])[0];
+    // proie : le pion le plus faible, ou le plus haut placé pour un clan qui vise le seigneur
+    const target = foes.slice().sort((a, b) => (VAL[a.type] - VAL[b.type]) * (style === 'chasse' ? -1 : 1))[0];
+    if (style === 'garde' && !s.objective && g.turnCount < GARDE_TOURS) { // il garde sa zone et son bonus de défense
+      mine.forEach(u => { if (zoneOf(u.q, u.r) !== me) score -= 5; }); // il ne sort que pour un combat qui rapporte davantage
+      return score;
+    }
     const goal = s.objective ? aimObjective(s.objective, units, mine, foes) : null;
-    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * W.approach * (goal ? goal.hunt : 1); });
+    mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * approach * (goal ? goal.hunt : 1); });
     return score + (goal ? goal.score * (level === 'facile' ? 0.5 : 1) : 0);
   }
   /** Bataille à objectif : ce que vaut la position pour l'objectif, vu de « me », et l'envie qu'il reste d'aller chercher l'ennemi le plus faible. */
