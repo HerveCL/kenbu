@@ -11,13 +11,38 @@ concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
+  # Trois parties en même temps : l'une après l'autre, elles dépassaient 20 minutes et GitHub arrêtait tout (21/12/2026).
+  partie:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: regles
+            commande: npm run typecheck && npm test
+          - nom: parties
+            commande: npm run build && node e2e/play.mjs
+          - nom: ecrans # tous les autres essais dans le navigateur, y compris ceux qu'on ajoutera
+            commande: |
+              npm run build
+              for f in e2e/*.mjs; do
+                case "$f" in e2e/play.mjs|e2e/capture.mjs|e2e/serveur.mjs) continue;; esac
+                echo "== $f"; node "$f"
+              done
+    name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run check
+      - if: matrix.nom != 'regles'
+        run: npx playwright install --with-deps chromium
+      - run: ${{ matrix.commande }}
+  # Contrôle exigé avant toute fusion (règle « main » du dépôt, ne pas renommer) : vert seulement si les trois parties le sont.
+  test:
+    needs: partie
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.partie.result }}" = success

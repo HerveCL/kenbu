@@ -34,7 +34,7 @@ Règles de référence : la **Bible du jeu** (https://claude.ai/artifact/CxtvdFY
    - la mémoire du projet ;
    - le jeu publié : toujours tout le dossier `dist`, en remplaçant l'ancien (une mise en ligne partielle a déjà cassé la 3D).
 
-Commandes : `npm run check` enchaîne tout (parties en version allégée en local, complète sur GitHub). `npm run capture` pour des captures rapides. `npm run dev` lance le jeu en local.
+Commandes : `npm run check` enchaîne tout (parties en version allégée en local, complète sur GitHub). Sur GitHub, les tests tournent en trois parties en même temps (`.github/workflows/ci.yml` ; tout nouveau fichier `e2e/*.mjs` y est joué) et « test » les résume. `npm run capture` pour des captures rapides. `npm run dev` lance le jeu en local.
 
 ## Décisions de jeu (ne pas changer sans l'accord d'Hervé)
 - Écran d'accueil : « Nouvelle partie » choisi alors qu'une partie est sauvegardée mène droit à la composition du clan, sans redemander « Reprendre / Abandonner » (Hervé, 21/12/2026 : doublon) ; la sauvegarde reste jusqu'au début de la nouvelle partie.
