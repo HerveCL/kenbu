@@ -4,8 +4,8 @@
 --plaine:#b9a87f;--bambou:#5e6b4c;--colline:#8e8879;--riziere:#6d7b7b;--line:#00000026}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
-body{margin:0;background:none;color:var(--light);font:16px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
-h1,h2,h3{font-family:"Shippori Mincho",serif;line-height:1.1;margin:0;text-wrap:balance}
+body{margin:0;background:none;color:var(--light);font:16px/1.5 "Faustina","Shippori Mincho",serif;overflow-x:clip;min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3{font-family:"Faustina","Shippori Mincho",serif;line-height:1.1;margin:0;text-wrap:balance}
 header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:calc(8px + env(safe-area-inset-top)) max(4vw,14px) 0;max-width:1240px;margin:0 auto}
 header h1{font-size:34px;font-weight:800;color:var(--light)}header h1 span{color:var(--title)}
 .hbtns{display:flex;gap:8px}
@@ -22,7 +22,7 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 #board{display:block;width:100%;height:auto;max-height:78vh;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .hex{stroke:#16130f;stroke-width:1.3;cursor:pointer}
 .zone0{stroke:var(--bengara);stroke-width:2.6}.zone1{stroke:var(--aigo);stroke-width:2.6}
-.reach{fill:var(--or);stroke:#1c1916;stroke-width:1;pointer-events:none}.cost{font:700 11px "Zen Kaku Gothic New",sans-serif;fill:#1c1916;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.reach{fill:var(--or);stroke:#1c1916;stroke-width:1;pointer-events:none}.cost{font:700 11px "Faustina","Shippori Mincho",serif;fill:#1c1916;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .atk{fill:none;stroke:var(--alerte);stroke-width:3.5;stroke-dasharray:5 4;pointer-events:none}
 .unit{cursor:pointer;transition:transform .35s ease}.unit *{pointer-events:none}.unit .hit{pointer-events:all;fill:transparent}
 .sel{fill:none;stroke:var(--or);stroke-width:3.5}
@@ -33,14 +33,14 @@ main{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(300px,1fr);gap:1
 .card{background:var(--washi);color:var(--ink);border-radius:4px 7px 5px 8px;padding:14px 16px;box-shadow:0 10px 24px -16px #000, inset 0 0 0 1px #00000018}
 .card h2{font-size:22px;margin-bottom:6px}.card h3{font-size:18px;margin-bottom:4px}
 .status{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.who{font:800 20px "Shippori Mincho",serif}.who.p0{color:var(--bengara)}.who.p1{color:var(--aigo)}
+.who{font:800 20px "Faustina","Shippori Mincho",serif}.who.p0{color:var(--bengara)}.who.p1{color:var(--aigo)}
 .dots{display:flex;gap:6px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);display:block}.dots i.on{background:var(--bengara);border-color:var(--bengara)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 button,select{font:inherit;min-height:44px;border-radius:3px;border:0;color:var(--ink);padding:0 14px;cursor:pointer;background:linear-gradient(#cdbf9f,#b8a984);box-shadow:inset 0 1px #ffffff40,0 2px 0 #8e8061}
 select{font-size:16px;padding:0 8px;background:var(--washi2);box-shadow:inset 0 0 0 1px #00000030}
 button.primary{background:linear-gradient(#a0483a,#86392c);color:#f6eee0;font-weight:700;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
 button.wood{background:linear-gradient(#866f56,#6c5843);color:#f1e8d4;box-shadow:inset 0 1px #ffffff30,0 2px 0 #3d3125}
-button.ghost{background:#ffffff10;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff30;width:44px;padding:0;font:800 20px "Shippori Mincho",serif}
+button.ghost{background:#ffffff10;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff30;width:44px;padding:0;font:800 20px "Faustina","Shippori Mincho",serif}
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
 .muted{color:var(--mute);font-size:14px}
@@ -52,10 +52,10 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .seal{flex:none;display:block}
 .urow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid var(--line)}
 .uname{flex:1 1 56px;line-height:1.15;font-size:15px}.uname .muted{font-size:12px}
-.chips{display:flex;gap:3px}.chip{width:34px;min-height:40px;padding:0;font:700 17px "Shippori Mincho",serif}.chip.on{background:linear-gradient(#a0483a,#86392c);color:#fff;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
+.chips{display:flex;gap:3px}.chip{width:34px;min-height:40px;padding:0;font:700 17px "Faustina","Shippori Mincho",serif}.chip.on{background:linear-gradient(#a0483a,#86392c);color:#fff;box-shadow:inset 0 1px #ffffff30,0 2px 0 #5a241b}
 .del{width:34px;padding:0}
 @media(max-width:380px){.chip,.del{width:30px}.uname{flex-basis:46px;font-size:14px}.uname .muted{font-size:11px}.card .btns button[data-add]{padding:0 2px}}
-.pts{font:800 26px "Shippori Mincho",serif}.pts.ok{color:var(--bengara)}
+.pts{font:800 26px "Faustina","Shippori Mincho",serif}.pts.ok{color:var(--bengara)}
 #log{max-height:220px;overflow:auto;font-size:14px;margin:0;padding-left:30px}#log li{margin:2px 0}
 .legend[hidden]{display:none}.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--lmute);margin:8px 4px 2px}.legend i{display:inline-block;width:14px;height:14px;border-radius:2px;vertical-align:-2px;margin-right:5px;border:1px solid #0006}
 .modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:8}
@@ -67,7 +67,7 @@ label.tog{display:flex;align-items:center;gap:8px;min-height:44px}label.tog inpu
 label.tog .vol{display:inline-flex;align-items:center;gap:10px}label.tog .vol input{width:180px}label.tog .vol output{min-width:64px;font-variant-numeric:tabular-nums}
 .resume{border-left:4px solid var(--bengara)}
 .modal .card.tuto{height:min(700px,92vh);display:flex;flex-direction:column;overflow:hidden}.tuto .tbody{flex:1;overflow:auto;min-height:0}
-.tuto .step{font:700 13px "Zen Kaku Gothic New";color:var(--mute);letter-spacing:.04em}
+.tuto .step{font:700 13px "Faustina","Shippori Mincho",serif;color:var(--mute);letter-spacing:.04em}
 .tuto p{margin:8px 0}.tuto ul{margin:6px 0;padding-left:20px}.tuto li{margin:3px 0}
 .tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
 .dotsnav{display:flex;gap:6px;justify-content:center;margin-top:10px}.dotsnav i{width:8px;height:8px;border-radius:50%;background:#0003}.dotsnav i.on{background:var(--bengara)}
@@ -77,7 +77,7 @@ label.tog .vol{display:inline-flex;align-items:center;gap:10px}label.tog .vol in
 .wformula{font-size:13px;line-height:1.35;color:var(--mute);margin:0 0 6px!important}
 .sico{width:15px;height:15px;flex:none;color:var(--bengara)}
 .wlist{display:grid;margin:0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.3;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
-.wglyph{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 17px "Shippori Mincho",serif}
+.wglyph{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 17px "Faustina","Shippori Mincho",serif}
 .wtxt{flex:1}.whead{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.whead b{font-size:15px}
 .wchips{display:flex;gap:8px}.wchip{display:inline-flex;align-items:center;gap:2px;font-weight:700;font-size:14px}
 
@@ -128,7 +128,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .portrait.p1{border-color:var(--aigo)}.portrait.dim{opacity:.45;filter:grayscale(1)}
 .portrait img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;mix-blend-mode:multiply}
 .portrait.empty{background:#00000014}
-.nmin{font:600 16px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed #00000055;padding:1px 0;width:7.2ch;max-width:100%;border-radius:0}
+.nmin{font:600 16px "Faustina","Shippori Mincho",serif;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed #00000055;padding:1px 0;width:7.2ch;max-width:100%;border-radius:0}
 .nmin:focus{outline:none;border-bottom:2px solid var(--bengara);background:var(--washi2)}
 .uname{display:flex;flex-direction:column;gap:1px}
 .warn{color:var(--alerte);font-weight:600;font-size:14px}
@@ -146,7 +146,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .fstrip{display:flex;align-items:flex-end;gap:6px;height:62px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:6px 6px 0 2px}
 .ftile{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;min-height:0;background:none;box-shadow:none;border-radius:3px;color:var(--ink)}
 .ftile .hpbar{width:100%;height:4px;margin:0;gap:1px}.ftile .hpbar i{box-shadow:none}
-.ftile>b,.ftile>em{position:absolute;right:-5px;top:-4px;min-width:17px;height:17px;border-radius:9px;font:700 11px/17px "Zen Kaku Gothic New",sans-serif;font-style:normal;text-align:center;background:#1c1916;color:var(--light);box-shadow:0 0 0 1px #ffffff40}
+.ftile>b,.ftile>em{position:absolute;right:-5px;top:-4px;min-width:17px;height:17px;border-radius:9px;font:700 11px/17px "Faustina","Shippori Mincho",serif;font-style:normal;text-align:center;background:#1c1916;color:var(--light);box-shadow:0 0 0 1px #ffffff40}
 .ftile.now .portrait{box-shadow:0 0 0 3px var(--or),0 0 12px #c9a43a88}
 .ftile.focus .portrait{outline:2px solid var(--ink);outline-offset:3px}
 .ftile.dead{opacity:.6}
@@ -154,7 +154,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .fsep.dead{border-right-style:dotted;padding:0}
 .asheet{margin-top:8px;background:var(--washi2);border-left:4px solid var(--aigo);padding:6px 10px;box-shadow:inset 0 0 0 1px #00000022}.asheet.p0{border-left-color:var(--bengara)}.asheet.dead{opacity:.6}
 .asheet .shd{display:flex;align-items:center;gap:8px}.asheet .snm{flex:1;display:flex;flex-direction:column;line-height:1.2;min-width:0}
-.asheet .who{font:800 18px/1.15 "Shippori Mincho",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who.p1{color:var(--aigo)}
+.asheet .who{font:800 18px/1.15 "Faustina","Shippori Mincho",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.who.p1{color:var(--aigo)}
 .asheet .sw{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.asheet .sw .swpic{vertical-align:-2px;margin-right:4px;color:var(--ink)}
 .asheet .shp{font-weight:700;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center}
 /* « Joue » : étiquette droite or + encre, même or que le halo du pion actif ; texte centré (flex) */
@@ -164,7 +164,7 @@ body.hasbar{padding-bottom:calc(80px + env(safe-area-inset-bottom))}}
 .schips em{position:absolute;top:1px;right:3px;font-style:normal;font-weight:700;font-size:11px;line-height:1}.schips em.up{color:#2f7a3a}.schips em.dn{color:var(--alerte)}
 .aturn .steps{flex-wrap:nowrap;height:26px;margin-top:6px;overflow:hidden;white-space:nowrap}
 .aturn .steps .ia{background:var(--aigo)}
-.aturn .steps .res{font:800 18px "Shippori Mincho",serif}
+.aturn .steps .res{font:800 18px "Faustina","Shippori Mincho",serif}
 .ahint{margin:4px 0 0;font-size:14px;line-height:1.35;color:var(--mute);height:2.7em;overflow:hidden}
 
 /* pictos des caractéristiques (fiche du pion, arène) et des terrains (légende) */
@@ -217,7 +217,7 @@ button .rank{color:inherit;margin-right:3px;vertical-align:-2px}
 .btns > button[data-add]{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-height:52px;padding-block:5px}
 .btns > button[data-add] .an{display:flex;align-items:center;gap:1px}
 .btns > button[data-add] .ap{font-size:12px;opacity:.75;font-weight:400}
-.pts small{font:600 14px "Zen Kaku Gothic New",sans-serif;opacity:.8}
+.pts small{font:600 14px "Faustina","Shippori Mincho",serif;opacity:.8}
 .pts{white-space:nowrap}
 
 /* fiche du pion : nom, puis rang et type sur leur ligne, puis arme et niveau */
@@ -248,8 +248,6 @@ html[data-pc=N] main{display:block;padding:0}
 html[data-pc=N] .boardwrap{position:fixed;inset:0;height:auto;border:0;border-radius:0;padding:0;background:none;box-shadow:none}
 html[data-pc=N] #board3d,html[data-pc=N] #arena3d{border-radius:0}
 html[data-pc=N] .panel{position:fixed;top:66px;right:18px;width:380px;max-height:calc(100vh - 84px);z-index:4;filter:drop-shadow(0 10px 24px #000a)}
-html[data-pc=N] .actionbar{position:fixed;left:22px;right:416px;bottom:16px;z-index:4;margin:0;max-width:820px;margin-inline:auto;padding:8px 10px;border-radius:10px;background:#1d2023d9;box-shadow:0 8px 24px #0009;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-html[data-pc=N] .legend{position:fixed;left:22px;bottom:92px;z-index:4;margin:0;max-width:calc(100vw - 440px);padding:6px 8px;border-radius:10px;background:#1d2023cc}
 html[data-pc=N] .frise{position:fixed;left:22px;top:64px;z-index:4;margin:0}
 html[data-pc=N] .turntag{position:fixed;top:66px;left:22px}
 }
@@ -266,29 +264,6 @@ html[data-pc=N] header h1{color:#f1e9d6}
 .selchip{display:none}
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N] .panel .ucard{display:none}
-html[data-pc=N] .actionbar{left:16px;right:16px;bottom:12px;max-width:none;margin:0;padding:8px 10px 8px 10px;padding-right:560px;gap:12px}
-html[data-pc=N] .actionbar #endTurn{flex:0 0 210px;min-height:48px;font-size:16px}
-html[data-pc=N] .selchip{display:grid;grid-template-columns:52px minmax(0,1fr);justify-content:start;column-gap:12px;row-gap:3px;align-items:center;flex:1 1 auto;min-width:0;color:var(--light);font-size:14px;line-height:1.25}
-html[data-pc=N] .selchip .portrait{grid-row:1/3}
-html[data-pc=N] .selchip>span{min-width:0}
-html[data-pc=N] .selchip .sc1{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-pc=N] .selchip .sc1 b{font:700 17px "Shippori Mincho",serif}
-html[data-pc=N] .selchip .muted{color:var(--lmute);overflow:hidden;text-overflow:ellipsis}
-html[data-pc=N] .selchip .sc2{display:flex;gap:6px;flex-wrap:nowrap}
-html[data-pc=N] .selchip .sst{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:12px;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1f}
-html[data-pc=N] .selchip .sst b{font-size:15px}html[data-pc=N] .selchip .sst small{font-size:11px;letter-spacing:.02em;color:var(--lmute)}
-html[data-pc=N] .selchip.empty{display:block;color:var(--lmute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-pc=N] .legend{left:auto;right:28px;bottom:22px;max-width:540px;background:none;padding:0;gap:6px;flex-wrap:nowrap;z-index:5}
-html[data-pc=N] .legend .lg{min-height:30px;padding:0 9px;font-size:12px}
-html[data-pc=N] .legend>span{display:none}
-}
-@media(min-width:1100px) and (min-height:620px) and (max-width:1560px){
-html[data-pc=N] .actionbar{padding-right:210px}
-html[data-pc=N] .legend{max-width:190px}
-html[data-pc=N] .legend .lg{font-size:0;gap:0;padding:0 8px}html[data-pc=N] .legend .lg .tpic{font-size:13px}
-}
-@media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .legend .tinfo{position:absolute;right:0;bottom:46px;width:380px;margin:0;padding:10px 12px;border-radius:10px;background:#1d2023f2;color:var(--light);font-size:13px;box-shadow:0 8px 24px #0009}
 }
 /* PC : journal replié par défaut (demande d'Hervé), il s'ouvre d'un clic */
 .logcard summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}.logcard summary::-webkit-details-marker{display:none}
@@ -297,9 +272,6 @@ html[data-pc=N] .legend .tinfo{position:absolute;right:0;bottom:46px;width:380px
 @media(min-width:1100px) and (min-height:620px){html[data-pc=N] .panel{width:330px}html[data-pc=N] .logcard{padding:10px 14px}html[data-pc=N] .logcard[open] #log{max-height:50vh;overflow:auto;margin-top:8px}}
 /* PC : points de mouvement en colonne juste à gauche du bouton principal ; titre réduit au symbole 剣舞 ; boutons aide/menu bien visibles (demande d'Hervé, 14/12/2026) */
 @media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .actionbar .selchip{order:0}html[data-pc=N] .actionbar #undo,html[data-pc=N] .actionbar #undoAll{order:1}
-html[data-pc=N] .actionbar .dots{order:2;flex-direction:column;gap:5px}html[data-pc=N] .actionbar .dots i{width:13px;height:13px}
-html[data-pc=N] .actionbar #endTurn{order:3}
 html[data-pc=N] header h1{font-size:0;line-height:1}
 html[data-pc=N] header h1 span{display:inline-block;font-size:30px;line-height:1;padding:6px 9px 8px;border-radius:8px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
 html[data-pc=N] .hbtns{gap:10px}
@@ -307,26 +279,17 @@ html[data-pc=N] .hbtns>button.ghost{width:48px;min-height:48px;font-size:22px;ba
 html[data-pc=N] .hbtns>button.ghost:hover{background:#2c3135;box-shadow:0 6px 18px #0008,inset 0 0 0 1.5px #fff}
 }
 /* PC : dans l'arène, bandeau compact et centré, bouton principal de taille modeste comme sur le plateau (demande d'Hervé, 14/12/2026) */
-@media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .actionbar:has(#aPass),html[data-pc=N] .actionbar:has(#aNext){left:50%;right:auto;transform:translateX(-50%);width:max-content;padding-right:10px;justify-content:center}
-html[data-pc=N] .actionbar #aPass,html[data-pc=N] .actionbar #aNext{flex:0 0 240px;min-height:48px;font-size:16px}
-}
 /* points de déplacement = sandales (choix d'Hervé, 14/12/2026) : couleur du clan quand il reste le point, pâles une fois utilisés */
 .actionbar .dots i.step{width:auto;height:auto;border:0;border-radius:0;background:none;display:flex;color:#e3d9c0;opacity:.32}
 .actionbar .dots i.step.on{color:#e0705a;opacity:1}
 @media(max-width:380px){.actionbar .dots i.step svg{width:19px;height:19px}}
 .actionbar .dots:has(i.step){gap:1px}
-@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .actionbar .dots i.step{width:auto;height:auto}html[data-pc=N] .actionbar .dots{gap:0}html[data-pc=N] .actionbar .dots i.step svg{width:22px;height:22px}}
 /* PC : bandeau du bas de hauteur fixe, chips des terrains centrés en hauteur dedans (remarque d'Hervé, 14/12/2026) */
-@media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .actionbar:not(:has(#aPass)):not(:has(#aNext)){height:72px;min-height:72px;box-sizing:border-box;align-items:center}
-html[data-pc=N] .legend{bottom:calc(12px + 36px);transform:translateY(50%);align-items:center}
-}
 /* symbole de l'application (kabuto) + « Kenbu » en haut à gauche sur PC (maquette L3 choisie par Hervé, 14/12/2026) */
 header h1 .logo{display:none}
 #logTop:empty{display:none}
 @media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] header h1{display:inline-flex;align-items:center;gap:10px;font:800 26px "Shippori Mincho",serif;line-height:1;color:#f1e9d6;padding:4px 14px 4px 4px;border-radius:10px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
+html[data-pc=N] header h1{display:inline-flex;align-items:center;gap:10px;font:800 26px "Faustina","Shippori Mincho",serif;line-height:1;color:#f1e9d6;padding:4px 14px 4px 4px;border-radius:10px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;text-shadow:none}
 html[data-pc=N] header h1 span{display:none}
 html[data-pc=N] header h1 .logo{display:block;width:38px;height:38px;border-radius:8px}
 html[data-pc=N] .turntag{top:70px}
@@ -336,14 +299,10 @@ html[data-pc=N] .logtop{color:#f1e9d6;font-size:14px}
 html[data-pc=N] .logtop summary{display:flex;align-items:center;gap:10px;min-height:48px;box-sizing:border-box;padding:6px 14px;border-radius:10px;background:#1d2023e6;box-shadow:0 6px 18px #0008,inset 0 0 0 1px #ffffff26;cursor:pointer;list-style:none}
 html[data-pc=N] .logtop summary::-webkit-details-marker{display:none}
 html[data-pc=N] .logtop summary::after{content:"▾";margin-left:auto;opacity:.6}html[data-pc=N] .logtop[open] summary::after{content:"▴"}
-html[data-pc=N] .logtop summary b{font:700 16px "Shippori Mincho",serif;white-space:nowrap}
+html[data-pc=N] .logtop summary b{font:700 16px "Faustina","Shippori Mincho",serif;white-space:nowrap}
 html[data-pc=N] .logtop .last{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--lmute)}
 html[data-pc=N] .logtop #log{margin:6px 0 0;padding:10px 14px 10px 34px;max-height:50vh;overflow:auto;border-radius:10px;background:#1d2023f2;box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffffff26;line-height:1.4}
 /* sandales dans le bouton principal, au-dessus du texte (maquette S1) */
-html[data-pc=N] .actionbar #endTurn.withsteps{gap:2px;padding:4px 10px}
-html[data-pc=N] .actionbar #endTurn .dots{order:0;flex-direction:row;gap:2px}
-html[data-pc=N] .actionbar #endTurn .dots i.step svg{width:19px;height:19px}
-html[data-pc=N] .actionbar #endTurn .lbl{display:flex;flex-direction:column;align-items:center}
 }
 /* L2 (Hervé s'est ravisé le 14/12/2026) : le kabuto seul, sans « Kenbu » */
 @media(min-width:1100px) and (min-height:620px){
@@ -369,21 +328,11 @@ html[data-pc=N] .menu{left:0;right:auto}
 html[data-pc=N] #logTop{right:22px;width:min(560px,calc(50vw - 150px))}
 }
 /* chips des caractéristiques du pion sur fond washi clair (les terrains, cliquables, restent sombres), boutons en crème comme le prénom (maquette A, choix d'Hervé le 14/12/2026) */
-@media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .selchip .sst{background:#efe6d2;color:#2a2622;box-shadow:inset 0 0 0 1px #00000026}
-html[data-pc=N] .selchip .sst small{color:#5d554a}
-html[data-pc=N] .actionbar #undo,html[data-pc=N] .actionbar #undoAll{color:#e3d9c0}
-}
 /* bouton principal en bengara tant qu'il reste des points (accord d'Hervé le 14/12/2026) ; il passe toujours au doré quand le tour peut finir */
-@media(min-width:1100px) and (min-height:620px){
-html[data-pc=N] .actionbar #endTurn:disabled{background:linear-gradient(#8f4536,#74362a);color:#f1e4cf;box-shadow:inset 0 1px #ffffff26,0 2px 0 #4a2119;cursor:default}
-html[data-pc=N] .actionbar #endTurn:disabled .step,html[data-pc=N] .actionbar #endTurn:disabled .step svg.sico{color:#f1e4cf}
-html[data-pc=N] .actionbar #endTurn:disabled .step:not(.on){opacity:.35}
-}
 /* Journal commun plateau + arène (choix d'Hervé le 15/12/2026) : chaque combat regroupé sous sa ligne « Combat (…) », dernière action surlignée */
 #log.jlog{list-style:none;padding:0}
 #log.jlog>li{padding:5px 0;border-bottom:1px solid #00000012;margin:0}
-#log.jlog .jgrp>b{display:block;font:800 15px "Shippori Mincho",serif;color:var(--bengara);margin:4px 0 2px}
+#log.jlog .jgrp>b{display:block;font:800 15px "Faustina","Shippori Mincho",serif;color:var(--bengara);margin:4px 0 2px}
 #log.jlog .jgrp>ol{list-style:none;margin:0;padding:0 0 0 10px;border-left:3px solid #8f453655}
 #log.jlog .jgrp>ol>li{padding:3px 0}
 #log.jlog li.last{background:#c9a43a2e;border-radius:3px}
@@ -408,50 +357,14 @@ html[data-pc=N] .logtop #log.jlog .jgrp>b{color:#e0705a}
 html[data-pc=N] .logtop #log.jlog li.last{background:#c9a43a33}
 /* Arène sur PC (maquette A choisie par Hervé le 21/12/2026) : tout dans un bandeau en bas ; frise de l'ordre de jeu, fiche du pion, boutons, étapes et « ? » */
 html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 110px))}
-html[data-pc=N] #actionbar.arena{left:16px;right:16px;transform:none;width:auto;padding:8px 14px}
-html[data-pc=N] .abar{flex:1;min-width:0;height:94px;display:flex;align-items:center}
-html[data-pc=N] .afrise{flex:none}
-html[data-pc=N] .afrise .fstrip{height:auto;gap:8px;padding:6px 14px 0 3px;overflow:visible}
-html[data-pc=N] .afrise .ftile{color:var(--light);cursor:pointer}
-html[data-pc=N] .afrise .ftile .fnm{font-size:11.5px;font-weight:700;max-width:62px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
-html[data-pc=N] .afrise .ftile .hpbar{height:5px}
 /* chevrons de rang à gauche du portrait, sur la couleur du clan (Hervé, 21/12/2026) */
-html[data-pc=N] .afrise .frk{display:flex;align-items:stretch}
-html[data-pc=N] .afrise .frk .rank{box-sizing:border-box;width:15px;height:auto;padding:0 2px;margin:0;color:#f1e8d4;background:var(--bengara);border-radius:3px 0 0 3px}
-html[data-pc=N] .afrise .p1 .frk .rank{background:var(--aigo)}
-html[data-pc=N] .afrise .ftile.dead .rank{opacity:.6}
-html[data-pc=N] .afrise .ftile.focus .portrait{outline-color:var(--light);outline-offset:0}
-html[data-pc=N] .afrise .fsep{color:var(--lmute);border-right-color:#ffffff40;font-size:10px}
-html[data-pc=N] .abar .asheet{flex:0 0 300px;box-sizing:border-box;margin:0;padding:0 0 0 14px;background:none;border:0;border-left:1px solid #ffffff26;box-shadow:none;color:var(--light)}
-html[data-pc=N] .abar .asheet .who{font-size:16px;color:#e3d9c0}
-html[data-pc=N] .abar .asheet .sw{color:var(--lmute);font-size:12px}html[data-pc=N] .abar .asheet .sw .swpic{color:#e3d9c0}
-html[data-pc=N] .abar .asheet .shp{color:#e3d9c0}
-html[data-pc=N] .abar .asheet .hpbar{margin:4px 0;height:6px}
-html[data-pc=N] .abar .schips span{background:#efe6d2;border-radius:4px;color:#6d655a}html[data-pc=N] .abar .schips b{font-size:14px;color:#2a2623}
-html[data-pc=N] .abar .abtns{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px}
-html[data-pc=N] .abar .abtns button{flex:none}
-html[data-pc=N] #actionbar.arena #aPass,html[data-pc=N] #actionbar.arena #aNext{flex:0 1 220px;min-width:0;padding-inline:8px}
-html[data-pc=N] .abar #aHeal{min-height:48px;padding:0 10px;line-height:1.15}html[data-pc=N] .abar #aHeal small{display:block}
-html[data-pc=N] .abar .amid{position:relative;flex:0 0 146px;display:flex;align-items:center;justify-content:flex-end;gap:10px}
-html[data-pc=N] .abar .steps{flex:1;height:auto;margin:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:5px;font-size:13px;color:var(--lmute);overflow:visible;white-space:normal}
-html[data-pc=N] .abar .steps>[aria-hidden]{display:none}
-html[data-pc=N] .abar .steps .step{background:#ffffff14;white-space:nowrap}html[data-pc=N] .abar .steps .step.on{background:var(--bengara);color:#fff}html[data-pc=N] .abar .steps .step.ia{background:var(--aigo);color:#fff;white-space:normal;text-align:center}
 /* combat fini : résultat en grand à côté de « Continuer » (Hervé, 22/12/2026) */
-html[data-pc=N] .abar .fini{gap:24px}
-html[data-pc=N] .abar .fini .res{min-width:0;font:800 30px/1.1 "Shippori Mincho",serif;text-align:center;text-wrap:balance}html[data-pc=N] .abar .fini .res.win{color:#f0806a}html[data-pc=N] .abar .fini .res.lose{color:#b4c6e0}
 /* « ? » : la phrase d'aide s'ouvre au-dessus, au survol ou au clavier */
-html[data-pc=N] .abar .aq{flex:none;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:none;box-shadow:inset 0 0 0 1px #ffffff50;color:#e3d9c0;font-size:14px;font-weight:700;cursor:help}
-html[data-pc=N] .abar .ahint{position:absolute;right:0;bottom:calc(100% + 30px);width:300px;height:auto;margin:0;padding:10px 14px;box-sizing:border-box;border-radius:10px;background:#1d2023f2;box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffffff26;color:#f1e9d6;font-size:14px;line-height:1.4;visibility:hidden;pointer-events:none}
-html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{visibility:visible}
 }
 /* fenêtre PC étroite : fiche et bouton plus serrés, puis tout le bandeau un peu réduit */
-@media(min-width:1100px) and (max-width:1499px) and (min-height:620px){html[data-pc=N] .abar .asheet{flex-basis:262px}html[data-pc=N] .abar .abtns{padding:0 8px;gap:8px}}
-@media(min-width:1100px) and (max-width:1279px) and (min-height:620px){html[data-pc=N] .abar{zoom:.86}
-}
 
 /* étape « Attaque » impossible : grisée, jamais en rouge (Hervé, 15/12/2026) */
-.steps .step.none{background:none;box-shadow:inset 0 0 0 1px #00000030;color:var(--mute);font-style:italic}
-@media(min-width:1100px) and (min-height:620px){html[data-pc=N] .abar .steps .step.none{background:none;box-shadow:inset 0 0 0 1px #ffffff30;color:var(--lmute)}}
+.steps .step.none{background:none;box-shadow:inset 0 0 0 1px #00000030;color:var(--mute)}
 
 /* Compose ton clan (maquette A choisie par Hervé le 15/12/2026) : ✎ près du nom, type = chevrons dans un carré bengara + nom long,
    armes et illustration ensemble, corbeille ronde sans fond (ne pas ressembler aux cases d'armes) */
@@ -492,34 +405,18 @@ html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{vi
 .pq small{font-size:12px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pq.done{opacity:.5}.pq.done::after{content:"✓";position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:#4d6b3a;color:#fff;font-size:12px;display:grid;place-items:center}
 .pq.next .portrait{box-shadow:0 0 0 3px #f5b82e}.pq.next small{font-weight:700}
-.pnext{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.pnext b{font:700 18px "Shippori Mincho",serif}
+.pnext{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.pnext b{font:700 18px "Faustina","Shippori Mincho",serif}
 .pwpn{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;white-space:nowrap;color:var(--mute)}.pwpn svg{width:18px;height:18px}
 .phint{margin:4px 0 0;font-size:13.5px;color:var(--mute)}.phint b{color:var(--bengara)}
 .card.place .pqueue{margin:10px 0 8px}.card.place .phint{margin-bottom:2px}
-@media(min-width:1100px) and (min-height:620px){
-  html[data-pc=N] #actionbar.place{height:auto;min-height:0;gap:22px;padding:12px 18px;padding-right:18px;max-width:none;right:16px;left:16px}
-  html[data-pc=N] #actionbar.place .pqueue{flex:none;gap:10px}
-  html[data-pc=N] #actionbar.place .pq{color:var(--light)}
-  html[data-pc=N] #actionbar.place .pmid{flex:1;min-width:0}
-  html[data-pc=N] #actionbar.place .pnext{flex-wrap:nowrap;color:var(--light)}
-  html[data-pc=N] #actionbar.place .utype,html[data-pc=N] #actionbar.place .pwpn,html[data-pc=N] #actionbar.place .phint{color:var(--lmute)}
-  html[data-pc=N] #actionbar.place .pwpn svg{color:var(--light)}
-  html[data-pc=N] #actionbar.place .phint b{color:#f0a493}
-  html[data-pc=N] #actionbar.place > button{flex:none;min-height:48px;white-space:nowrap}
-  html[data-pc=N] #actionbar.place > button:not(.primary){background:#2e2a26;color:#e3d9c0;box-shadow:inset 0 0 0 1px #ffffff22}
-  html[data-pc=N] #actionbar.place > button:not(.primary):disabled{opacity:.45}
-  html[data-pc=N] #actionbar.place #start:disabled{background:linear-gradient(#8f4536,#74362a);color:#f1e4cf;opacity:.55}
-  html[data-pc=N] #actionbar.place #start.ready{background:linear-gradient(#ecd37c,#cfa94a);color:#1c1916;box-shadow:inset 0 1px #ffffff60,0 2px 0 #8a6f2a,0 0 16px #e3c46866}
-}
-@media(min-width:1100px) and (min-height:620px){html[data-pc=N] body:has(#actionbar.place:not([hidden])) .legend{bottom:118px}}
 /* Écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond (PC en largeur, téléphone en hauteur), titre calligraphié, boutons au centre */
 .accueil{position:fixed;inset:0;z-index:7;overflow:hidden;background:#e9e0cc;display:flex;flex-direction:column;align-items:center;padding:max(3vh,env(safe-area-inset-top)) 16px 16px}
 .accueil[hidden]{display:none}
 .accueil picture{position:absolute;inset:0}.accbg{width:100%;height:100%;object-fit:cover;object-position:center 70%;display:block}
 .acctop{position:relative;text-align:center}
 .acckanji{display:block;width:min(30vw,380px);height:auto;margin:0 auto;filter:drop-shadow(0 0 10px #f3ecdccc)}
-.accname{font:800 clamp(26px,3vw,42px)/1 "Shippori Mincho",serif;color:#2a2623;letter-spacing:.22em;margin:.15em 0 .2em .22em;text-shadow:0 0 12px #f3ecdc}
-.accsub{font:600 clamp(15px,1.4vw,19px) "Shippori Mincho",serif;color:#4a4238;letter-spacing:.06em;text-shadow:0 0 10px #f3ecdc}
+.accname{font:800 clamp(26px,3vw,42px)/1 "Faustina","Shippori Mincho",serif;color:#2a2623;letter-spacing:.22em;margin:.15em 0 .2em .22em;text-shadow:0 0 12px #f3ecdc}
+.accsub{font:600 clamp(15px,1.4vw,19px) "Faustina","Shippori Mincho",serif;color:#4a4238;letter-spacing:.06em;text-shadow:0 0 10px #f3ecdc}
 .accbtns{position:relative;display:flex;flex-direction:column;gap:10px;width:min(280px,82vw);margin-top:clamp(14px,3.5vh,36px)}
 .accbtns button{min-height:50px;font-size:17px;box-shadow:0 6px 18px -8px #0008}
 .accbtns button:not(.primary){background:#2b2824e8;color:#e3d9c0}
@@ -534,7 +431,7 @@ html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{vi
 .asheet .eff{margin:0 0 0 5px;vertical-align:-2px;color:inherit}
 /* fenêtre « Nouvelle partie » (maquette B choisie par Hervé le 21/12/2026) : 1. ton adversaire (trois tuiles), 2. ton clan */
 .card.clan .ngt{margin:0 0 2px}
-.csec{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font:700 12px "Zen Kaku Gothic New",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.csec{display:flex;align-items:center;gap:8px;margin:12px 0 6px;font:700 12px "Faustina","Shippori Mincho",serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .csec b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--bengara);color:#f6eee0;font-size:12px;letter-spacing:0}
 .csrow{justify-content:space-between;flex-wrap:nowrap;gap:8px;align-items:center;margin-top:14px}.csrow .csec{margin:0}
 .lvl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -547,7 +444,7 @@ html[data-pc=N] .abar .aq:hover+.ahint,html[data-pc=N] .abar .aq:focus+.ahint{vi
 .objectif{position:absolute;top:44px;left:8px;z-index:2;width:172px;pointer-events:none;color:#4a2c18;text-align:center}
 .objectif img{position:relative;width:100%;display:block;filter:drop-shadow(0 2px 4px #0006)}
 .objectif .opap{position:absolute;left:14%;right:13%;top:27%;bottom:27%;background:#efe4c8;box-shadow:inset 0 0 14px #b0935a}
-.objectif .otx{position:absolute;left:19%;right:18%;top:26%;bottom:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"IM Fell English",serif;font-style:italic;line-height:1.08}
+.objectif .otx{position:absolute;left:19%;right:18%;top:26%;bottom:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Faustina","Shippori Mincho",serif;line-height:1.08}
 .objectif .ot{font-size:13px}.objectif .ot span{font:800 .72em "Shippori Mincho",serif}
 .objectif .os{display:none}.objectif .oe{font-size:10px}
 .objectif .odots{display:flex;gap:4px;margin:2px 0}
@@ -561,4 +458,4 @@ html[data-pc=N] .objectif .odots{gap:7px;margin:5px 0 4px}
 html[data-pc=N] .objectif .odots i{width:clamp(9px,.65vw,12px);height:clamp(9px,.65vw,12px)}
 }
 .hex.goal{stroke:#c3362b;stroke-width:3}
-.goalkj{font:800 15px "Shippori Mincho",serif;fill:#c3362b;stroke:#efe6d2;stroke-width:3px;paint-order:stroke;text-anchor:middle;pointer-events:none}
+.goalkj{font:800 15px "Faustina","Shippori Mincho",serif;fill:#c3362b;stroke:#efe6d2;stroke-width:3px;paint-order:stroke;text-anchor:middle;pointer-events:none}

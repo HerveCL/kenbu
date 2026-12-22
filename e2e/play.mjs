@@ -111,12 +111,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
     if (vp.width >= 1100) { // arène sur PC, maquette A (Hervé, 21/12/2026) : un seul bandeau en bas (frise, fiche, boutons, étapes et « ? »), rien en haut au centre, journal en haut à droite
       const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'), b = r(bar), lt = r(document.querySelector('#logTop summary'));
-        const parts = (p?.id === 'aNext' ? ['.afrise', '.asheet', '.res', '#aNext'] : ['.afrise', '.asheet', '.abtns', '.steps', '.aq']).map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .abtns button, .steps > :not([aria-hidden]), .aq, .schips span')].map(r);
-        return p ? { w: p.getBoundingClientRect().width, bar: b.width, iw: innerWidth, lt: lt && { left: lt.left, top: lt.top }, panel: document.getElementById('panel').innerHTML.trim() === '', strip: bar.querySelectorAll('.afrise .ftile .fnm').length,
+        const parts = (p?.id === 'aNext' ? ['.asheet', '.afrise', '.res', '#aNext'] : ['.asheet', '.afrise', '.steps', '#aPass', '#aAuto']).map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .bact button, .steps > .sg, .bst .sst, .who, .bpv')].map(r);
+        return p ? { w: p.getBoundingClientRect().width, bar: b.width, iw: innerWidth, lt: lt && { left: lt.left, top: lt.top }, panel: document.getElementById('panel').innerHTML.trim() === '', strip: bar.querySelectorAll('.afrise .ftile .portrait').length,
           ordre: parts.every((x, i) => x && x.width && (!i || x.left >= parts[i - 1].right - 1)), dedans: kids.every(k => k.left >= b.left && k.right <= b.right && k.top >= b.top && k.bottom <= b.bottom) } : null; });
       if (ab && ab.w > 260) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab));
       if (ab && ab.bar < ab.iw * 0.9) note(vp.name, when + ' : PC, le bandeau du bas de l\'arène ne prend pas toute la largeur ' + JSON.stringify(ab));
-      if (ab && (!ab.ordre || !ab.dedans || !ab.strip)) note(vp.name, when + ' : PC, bandeau de l\'arène : frise, fiche, boutons, étapes pas dans l\'ordre, superposés ou coupés ' + JSON.stringify(ab));
+      if (ab && (!ab.ordre || !ab.dedans || !ab.strip)) note(vp.name, when + ' : PC, bandeau de l\'arène : fiche, file, signes, boutons pas dans l\'ordre, superposés ou coupés ' + JSON.stringify(ab));
       if (ab && (!ab.lt || ab.lt.top > 30)) note(vp.name, when + ' : PC, journal absent en haut à droite de l\'arène ' + JSON.stringify(ab));
       if (ab && !ab.panel) note(vp.name, when + ' : PC, panneau de droite encore là ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
@@ -240,8 +240,11 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // légende : repliée derrière « Terrains » sur téléphone (demande d'Hervé), ouverte sur PC
   const phoneW = vp.width <= 600;
   if (phoneW !== await page.isVisible('#lgTog')) note(vp.name, 'bouton « Terrains » de la légende ' + (phoneW ? 'absent sur téléphone' : 'affiché sur PC'));
+  if (vp.width >= 1100 && await page.isVisible('#legend')) note(vp.name, 'PC : terrains affichés sans avoir été demandés');
   if (phoneW && await page.isVisible('#legend button[data-terr="colline"]')) note(vp.name, 'légende pas repliée sur téléphone');
   if (phoneW) await page.click('#lgTog');
+  // PC : effets des terrains ouverts par la chip du bandeau, dès le placement (Hervé, 22/12/2026) ; téléphone : ici
+  const legende = async () => {
   // légende : toucher un terrain affiche ses effets, retoucher les masque
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
@@ -249,6 +252,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
   const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
   if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
+  await page.click('#legend button[data-terr="colline"]');
+  if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
+  };
+  if (vp.width < 1100) await legende();
   // fonds peints et icône : laque sous l'écran, washi sur les cartes, fichiers bien servis
   const deco = await page.evaluate(async () => {
     const bg = getComputedStyle(document.body, '::before').backgroundImage, card = getComputedStyle(document.querySelector('.card')).backgroundImage;
@@ -258,8 +265,6 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   });
   if (!deco.laque || !deco.washi || !deco.icone) note(vp.name, 'fonds peints ou icône absents : ' + JSON.stringify(deco));
   if (vp.name === 'phone') await page.screenshot({ path: `shots/${vp.name}-1b-legende.png` });
-  await page.click('#legend button[data-terr="colline"]');
-  if (/Colline/.test(await page.textContent('#legend .tinfo'))) note(vp.name, 'effets de la colline toujours affichés après un 2e toucher');
   await page.screenshot({ path: `shots/${vp.name}-1-setup.png`, fullPage: true });
   const clipped = vp.v3d
     ? await page.evaluate(() => { const b = document.getElementById('board3d').getBoundingClientRect(), d = window.kenbuDebug; return d.S.CELLS.filter(c => { const p = window.kenbu3d.screenOf(c.q, c.r); return p.x < b.left + 20 || p.x > b.right - 20 || p.y < b.top + 20 || p.y > b.bottom - 20; }).length; })
@@ -317,22 +322,24 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const rules = await page.evaluate(() => window.kenbuDebug.game.rules);
   if (!rules || !rules.renfort) note(vp.name, 'règle des renforts pas active par défaut : ' + JSON.stringify(rules));
   if (!(await page.$('#renfort'))) { /* réglage affiché sur l'écran du clan seulement */ }
-  if (!(await page.isDisabled('#resetPlace'))) note(vp.name, '« Retirer mes pions » actif alors qu\'aucun pion n\'est posé');
+  const pcBande = vp.width >= 1100; // PC : un bouton qui ne sert à rien n'est pas affiché (Hervé, 22/12/2026)
+  if (pcBande ? await page.$('#resetPlace') : !(await page.isDisabled('#resetPlace'))) note(vp.name, '« Retirer mes pions » actif alors qu\'aucun pion n\'est posé');
   const first = await page.evaluate(() => { const S = window.kenbuDebug.S; return S.CELLS.find(c => S.zoneOf(c.q, c.r) === 0); });
   await clickCell(first.q, first.r);
-  if (await page.isDisabled('#resetPlace')) note(vp.name, '« Retirer mes pions » inactif après un pion posé');
+  if (!(await page.$('#resetPlace')) || await page.isDisabled('#resetPlace')) note(vp.name, '« Retirer mes pions » inactif après un pion posé');
   if (await page.evaluate(() => window.kenbuDebug.game.units.length) !== 1) note(vp.name, 'placement manuel raté');
   // placement (maquette B, Hervé 15/12/2026) : file du clan (1 placé, le prochain encadré), type avec chevrons, consigne courte ;
   // sur PC dans le bandeau du bas, plus de panneau, rien ne chevauche (terrains, bandeau, plateau)
   const pl = await page.evaluate(() => { const box = document.querySelector('#actionbar.place') || document.querySelector('#panel .card.place'); if (!box) return null;
     const r = e => e && e.getBoundingClientRect(), bar = r(document.getElementById('actionbar')), lg = r(document.querySelector('.legend'));
     return { inBar: box.id === 'actionbar', panel: document.getElementById('panel').textContent.trim().length, q: box.querySelectorAll('.pq').length, done: box.querySelectorAll('.pq.done').length, next: box.querySelectorAll('.pq.next').length,
-      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /\+1 DÉF/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start'),
+      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /\+1 DÉF/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start') === (box.id !== 'actionbar'), // PC : le sceau « Commencer » n'apparaît que quand tous les pions sont placés
       over: box.scrollWidth - box.clientWidth, legendHit: !!lg && lg.width > 0 && bar.width > 0 && box.id === 'actionbar' && lg.bottom > bar.top && lg.top < bar.bottom && lg.right > bar.left && lg.left < bar.right }; });
   if (!pl || pl.q !== 3 || pl.done !== 1 || pl.next !== 1 || !pl.rk || !pl.hint || !pl.btns || pl.over > 1) note(vp.name, 'fenêtre de placement incomplète : ' + JSON.stringify(pl));
   else if (vp.name === 'desktop' && (!pl.inBar || pl.panel || pl.legendHit)) note(vp.name, 'PC : placement pas dans le bandeau du bas, panneau encore là, ou terrains qui chevauchent : ' + JSON.stringify(pl));
   else if (vp.name !== 'desktop' && pl.inBar) note(vp.name, 'téléphone : placement dans le bandeau au lieu du panneau');
   await page.screenshot({ path: `shots/${vp.name}-2p-placement.png` });
+  if (vp.width >= 1100) { await page.click('#terrChip'); await page.click('#legend button[data-terr="plaine"]'); await legende(); await page.click('#terrChip'); }
   await page.click('#autoPlace'); await page.click('#start');
   await page.waitForTimeout(200);
   const ids = await page.evaluate(() => window.kenbuDebug.game.units.map(u => ({ o: u.owner, t: u.type, n: u.name, p: u.portrait })));
@@ -341,32 +348,30 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const perf = await check3d('début de partie');
   if (perf) console.log(vp.name, 'relief 3D :', perf.calls, 'appels de dessin,', perf.triangles, 'triangles,', perf.colors, 'couleurs');
   if (vp.v3d && vp.width >= 1100) { // PC : paysage naturel en plein écran, bandeau du bas sur une ligne, zoom et vue d'ensemble (demande d'Hervé)
-    const pc = await page.evaluate(() => { const b = window.kenbu3d, bar = document.getElementById('actionbar').getBoundingClientRect(), leg = document.getElementById('legend').getBoundingClientRect(), cv = document.getElementById('board3d').getBoundingClientRect();
+    const pc = await page.evaluate(() => { const b = window.kenbu3d, bar = document.getElementById('actionbar').getBoundingClientRect(), leg = document.getElementById('terrChip').getBoundingClientRect(), cv = document.getElementById('board3d').getBoundingClientRect();
       return { big: b.bigView(), bar: { top: bar.top, bottom: bar.bottom, h: bar.height }, leg: { top: leg.top, bottom: leg.bottom, left: leg.left }, barRight: bar.right, cv: { w: cv.width, h: cv.height }, win: { w: innerWidth, h: innerHeight },
         chip: !!document.querySelector('#actionbar .selchip') && getComputedStyle(document.querySelector('#actionbar .selchip')).display !== 'none', ov: document.getElementById('overview').hidden }; });
     if (!pc.big) note(vp.name, 'PC : paysage naturel pas affiché');
-    const jr = await page.evaluate(() => ({ sx: window.kenbu3d.stretch(), box: !!document.getElementById('logBox'), open: document.getElementById('logBox')?.open, end: document.getElementById('endTurn').getBoundingClientRect().width, chip: document.querySelector('#actionbar .selchip').getBoundingClientRect().width }));
+    const jr = await page.evaluate(() => ({ sx: window.kenbu3d.stretch(), box: !!document.getElementById('logBox'), open: document.getElementById('logBox')?.open, end: document.querySelector('#actionbar .bact').getBoundingClientRect().width, sceau: !!document.querySelector('#actionbar .bsc'), chip: document.querySelector('#actionbar .selchip').getBoundingClientRect().width }));
     if (!(jr.sx > 1)) note(vp.name, 'PC : cases pas étirées en largeur');
     if (!jr.box || jr.open) note(vp.name, 'PC : journal pas replié par défaut');
-    const hd = await page.evaluate(() => { const r = e => document.getElementById(e).getBoundingClientRect(), d = document.querySelector('#actionbar .dots').getBoundingClientRect(), h1 = document.querySelector('header h1').getBoundingClientRect(), bg = getComputedStyle(document.getElementById('menu')).backgroundColor;
-      const eb = document.getElementById('endTurn').getBoundingClientRect(), dd = document.querySelector('#endTurn .dots')?.getBoundingClientRect(), lb = document.querySelector('#endTurn .lbl')?.getBoundingClientRect(), lg = document.querySelector('header h1 .logo').getBoundingClientRect(), kj = document.querySelector('header h1 span').getBoundingClientRect(), lt = document.querySelector('#logTop summary')?.getBoundingClientRect(), hb = document.getElementById('help').getBoundingClientRect(), ov = document.getElementById('overview'), wasHidden = ov.hidden; ov.hidden = false; const ovr = ov.getBoundingClientRect(); ov.hidden = wasHidden;
-      return { inBtn: !!dd && dd.left >= eb.left && dd.right <= eb.right && dd.top >= eb.top && dd.bottom <= eb.bottom && dd.width > dd.height && !!lb && dd.bottom <= lb.top + 1, logo: (() => { const m = document.getElementById('menu').getBoundingClientRect(), im = document.querySelector('#menu .mlogo').getBoundingClientRect(), t3 = document.querySelector('#menu .m3').getBoundingClientRect(); return h1.width === 0 && im.width > 30 && t3.width === 0 && Math.abs(m.width - hb.width) <= 1 && Math.abs(m.height - hb.height) <= 1 && Math.abs(m.top - hb.top) <= 1 && m.right <= hb.left && hb.right < innerWidth / 4; })(), menuL: document.getElementById('menu').getBoundingClientRect().left,
+    const hd = await page.evaluate(() => { const r = e => document.getElementById(e).getBoundingClientRect(), d = document.querySelector('#actionbar .dots').getBoundingClientRect(), h1 = document.querySelector('header h1').getBoundingClientRect();
+      const lt = document.querySelector('#logTop summary')?.getBoundingClientRect(), hb = document.getElementById('help').getBoundingClientRect(), ov = document.getElementById('overview'), wasHidden = ov.hidden; ov.hidden = false; const ovr = ov.getBoundingClientRect(); ov.hidden = wasHidden;
+      return { logo: (() => { const m = document.getElementById('menu').getBoundingClientRect(), im = document.querySelector('#menu .mlogo').getBoundingClientRect(), t3 = document.querySelector('#menu .m3').getBoundingClientRect(); return h1.width === 0 && im.width > 28 && t3.width === 0 && Math.abs(m.width - hb.width) <= 1 && Math.abs(m.height - hb.height) <= 1 && Math.abs(m.top - hb.top) <= 1 && m.right <= hb.left && hb.right < innerWidth / 4; })(), menuL: document.getElementById('menu').getBoundingClientRect().left,
         logTop: !!lt && lt.left >= ovr.right && lt.right >= innerWidth - 40 && lt.right <= innerWidth && lt.top < 70, last: document.querySelector('#logTop .last')?.textContent === window.kenbuDebug.game && true, lastTxt: document.querySelector('#logTop .last')?.textContent || '', ov: { l: ovr.left, r: ovr.right }, lt: lt && { l: lt.left, r: lt.right, t: lt.top }, aligned: !!lt && Math.abs(lt.top - hb.top) <= 1 && Math.abs(lt.bottom - hb.bottom) <= 1, hb: { t: hb.top, b: hb.bottom },
-        steps: document.querySelectorAll('#actionbar .dots i.step svg path').length, stepsOn: document.querySelectorAll('#actionbar .dots i.step.on').length, left: window.kenbuDebug.game.movesLeft, dotsV: d.height > d.width, dotsR: d.right, dotsL: d.left, undoR: r('undoAll').right, endL: r('endTurn').left, h1w: h1.width, alpha: +(bg.match(/[\d.]+(?=\))/)?.[0] ?? 1), opaque: !/rgba\(.*,\s*0(\.[0-3]\d*)?\)$/.test(bg) }; });
-    { const cc = await page.evaluate(() => { const b = document.getElementById('actionbar').getBoundingClientRect(), l = [...document.querySelectorAll('#legend .lg')].map(e => e.getBoundingClientRect()).filter(r => r.height); return l.length ? { bar: (b.top + b.bottom) / 2, chips: l.map(r => (r.top + r.bottom) / 2) } : null; });
-      if (!cc || cc.chips.some(c => Math.abs(c - cc.bar) > 2)) note(vp.name, 'PC : chips des terrains pas centrés en hauteur dans le bandeau ' + JSON.stringify(cc)); }
+        steps: document.querySelectorAll('#actionbar .dots i.step svg path').length, stepsOn: document.querySelectorAll('#actionbar .dots i.step.on').length, left: window.kenbuDebug.game.movesLeft, dotsH: d.width > d.height, h1w: h1.width, encre: /radial-gradient/.test(getComputedStyle(document.getElementById('boardwrap'), '::after').backgroundImage) }; });
     if (hd.steps !== 3 || hd.stepsOn !== hd.left) note(vp.name, 'PC : points de déplacement pas en sandales ' + JSON.stringify(hd));
-    if (!hd.inBtn) note(vp.name, 'PC : sandales pas dans le bouton principal, en ligne au-dessus du texte ' + JSON.stringify(hd));
+    if (!hd.dotsH || jr.sceau) note(vp.name, 'PC : sandales pas en ligne, ou sceau « Finir le tour » montré alors qu\'il reste des points ' + JSON.stringify(hd));
     if (!hd.logo) note(vp.name, 'PC : en haut à gauche, il faut le kabuto (bouton menu) et « ? » côte à côte, même taille ' + JSON.stringify(hd));
     { const hv = async id => { const b = await page.evaluate(i => getComputedStyle(document.getElementById(i)).boxShadow, id); await page.hover('#' + id); await page.waitForTimeout(250); const a = await page.evaluate(i => getComputedStyle(document.getElementById(i)).boxShadow, id); await page.mouse.move(640, 400); return a !== b; };
       if (!(await hv('menu')) || !(await hv('help'))) note(vp.name, 'PC : boutons kabuto/aide sans effet au survol'); }
     if (/Journal/.test(await page.evaluate(() => document.querySelector('#logTop summary')?.textContent || ''))) note(vp.name, 'PC : le mot « Journal » est encore écrit devant la dernière action');
     if (!hd.aligned) note(vp.name, 'PC : dernière action du journal pas alignée sur les boutons aide/menu ' + JSON.stringify({ lt: hd.lt, hb: hd.hb }));
     if (!hd.logTop || !hd.lastTxt) note(vp.name, 'PC : dernière action du journal pas à droite, après « Vue d\'ensemble » ' + JSON.stringify(hd));
-    if (!hd.opaque) note(vp.name, 'PC : boutons menu/aide trop transparents ' + JSON.stringify(hd));
-    if (jr.end > 260 || jr.chip < jr.end) note(vp.name, 'PC : bouton de fin du tour trop gros ou fiche du pion trop petite ' + JSON.stringify(jr));
+    if (!hd.encre) note(vp.name, 'PC : boutons menu/aide sans encre derrière eux ' + JSON.stringify(hd));
+    if (jr.end > 520) note(vp.name, 'PC : zone des actions trop large ' + JSON.stringify(jr));
     if (pc.cv.w < pc.win.w - 2 || pc.cv.h < pc.win.h - 2) note(vp.name, 'PC : le paysage ne remplit pas la fenêtre ' + JSON.stringify(pc.cv));
-    if (pc.bar.h > 84 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
+    if (pc.bar.h > 126 || pc.leg.top < pc.bar.top - 1 || pc.leg.bottom > pc.bar.bottom + 1 || pc.leg.left > pc.barRight) note(vp.name, 'PC : bandeau du bas pas sur une seule ligne ' + JSON.stringify(pc));
     if (!pc.chip) note(vp.name, 'PC : pion sélectionné absent du bandeau');
     if (!pc.ov) note(vp.name, 'PC : bouton « Vue d\'ensemble » visible sans zoom');
     { // objets modélisés (Meshy, 18/12/2026) : chargés et posés sur le paysage PC
@@ -439,7 +444,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const once = async (k, path, full = true) => { if (!shot[k]) { shot[k] = 1; await page.screenshot({ path, fullPage: full }); } };
   while (guard++ < 3000) {
     const st = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, ar = d.arena; return { w: g.winner, t: g.turn, modal: !document.getElementById('modal').hidden,
-      arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
+      arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !!document.getElementById('aPass') && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
       if (!shot.pics) { shot.pics = true; // tous les portraits de l'arène affichés, ceux de l'adversaire compris, sans avoir à cliquer
         const pics = await page.waitForFunction(() => { const im = [...document.querySelectorAll('#fstrip .portrait img, #afrise .portrait img')]; return im.length > 0 && im.every(i => i.complete && i.naturalWidth > 0) && window.kenbuDebug.portraitsLoaded?.() === window.kenbuDebug.portraitCount?.(); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
@@ -452,19 +457,20 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (await page.evaluate(() => !document.getElementById('turntag').hidden)) note(vp.name, 'coin « Tour N » encore visible dans l\'arène');
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
-        const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A);
+        const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A), pc = !!document.getElementById('afrise'); // PC : le pion qui joue est le grand portrait à gauche, la file montre les suivants
           const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
           const tiles = [...document.querySelectorAll('#fstrip .ftile')], sh = document.getElementById('asheet'), hint = document.getElementById('ahint');
-          return { active: A.active, n: A.fighters.length, order: tiles.map(e => +e.dataset.fig).join(), want: want.join(), now: document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig,
-            sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint.textContent,
-            named: A.fighters.every(f => tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length,
-            pics: document.querySelectorAll('#asheet .schips svg.sico').length,
+          return { active: A.active, n: A.fighters.length, order: (pc ? [A.active] : []).concat(tiles.map(e => +e.dataset.fig)).join(), want: want.join(), now: pc ? A.active : document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig, pc,
+            sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: !!hint && hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint?.textContent,
+            named: A.fighters.every(f => (pc && f.id === A.active) || tiles.some(t => t.getAttribute('aria-label').startsWith(f.name))) && document.querySelectorAll('#fstrip .portrait').length === A.fighters.length - (pc ? 1 : 0),
+            pics: pc ? 5 : document.querySelectorAll('#asheet .schips svg.sico').length, nus: !pc || (document.querySelectorAll('#asheet .sst').length === 4 && [...document.querySelectorAll('#asheet .sst')].every(e => +e.querySelector('b').textContent.replace(/\D/g, '') >= 0 && e.querySelector('small').textContent)),
             wpn: (window.kenbuArena3d && document.getElementById('boardwrap').classList.contains('a3d') ? true : [...document.querySelectorAll('.afig')].length > 0 && [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path'))) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
             joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
-            redAtk: [...document.querySelectorAll('#aturn .steps .step.on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.targets(A, window.kenbuDebug.Arena.fighter(A, A.active)).length > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
+            redAtk: [...document.querySelectorAll('#aturn .steps :is(.step, .sg).on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.targets(A, window.kenbuDebug.Arena.fighter(A, A.active)).length > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
           if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
           if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
+          if (!ui.nus) note(vp.name, 'PC : fiche d\'arène, il faut quatre chiffres avec leur mot');
           if (ui.pics !== 5) note(vp.name, 'fiche d\'arène : ' + ui.pics + ' pictos de caractéristiques au lieu de 5');
           if (ui.order !== ui.want) note(vp.name, 'frise de portraits pas dans l\'ordre de jeu : ' + ui.order + ' au lieu de ' + ui.want);
           if (ui.now !== ui.active || +ui.order.split(',')[0] !== ui.active) note(vp.name, 'frise : le pion qui joue n\'est pas en tête : ' + JSON.stringify(ui));
@@ -482,7 +488,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           if (await page.$('.atip')) note(vp.name, 'effets du terrain : ne se referment pas');
           // flèche de bonus sur la fiche (bonus prêté le temps d'une capture, puis rendu)
           const arrow = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), old = f.mods;
-            f.mods = { dmg: { v: 1, why: 'Bambouseraie' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet .schips em')].map(e => e.className + ':' + e.title);
+            f.mods = { dmg: { v: 1, why: 'Bambouseraie' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet :is(.schips, .sst) em')].map(e => e.className + ':' + e.title);
             const h = document.getElementById('aturn').offsetHeight; f.mods = old; d.render(); return { em, h }; });
           if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Bambouseraie')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
           (panelH[vp.name] ||= new Set()).add(arrow.h);
@@ -638,10 +644,10 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
       uiChecked = true;
       const bar = await page.evaluate(() => { const r = document.getElementById('actionbar').getBoundingClientRect(), b = document.getElementById('endTurn');
-        return { top: r.top, bottom: r.bottom, h: innerHeight, label: b.textContent, dis: b.disabled, ready: b.classList.contains('ready') }; });
+        return { top: r.top, bottom: r.bottom, h: innerHeight, label: b ? b.textContent : document.querySelector('#actionbar .bact').textContent, dis: !b || b.disabled }; });
       if (bar.bottom > bar.h + 1 || bar.top < 0) note(vp.name, 'barre d\'action hors de l\'écran : ' + JSON.stringify(bar));
       if (vp.width <= 600 && bar.bottom < bar.h - 2) note(vp.name, 'barre d\'action pas collée en bas de l\'écran sur téléphone');
-      if (!bar.dis || !/Encore 3 points/.test(bar.label)) note(vp.name, 'bouton de fin du tour avant de jouer : ' + JSON.stringify(bar));
+      if (!bar.dis || !/(Encore 3 points|3 points à dépenser)/.test(bar.label)) note(vp.name, 'bouton de fin du tour avant de jouer : ' + JSON.stringify(bar));
       if (await page.$('#panel #restart')) note(vp.name, '« Nouvelle partie » encore à côté de la fin du tour');
       const p1 = (await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game)))[0];
       const snap = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.movesLeft, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r])]));
@@ -667,8 +673,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           const s1 = await snap();
           if (s1 === s2 || s1 === s0) note(vp.name, '« Annuler » après deux déplacements : mauvais état');
           await clickUnit(plan2[1].id); await clickCell(plan2[1].q, plan2[1].r);
-          if (await page.isDisabled('#undoAll')) note(vp.name, 'bouton « Début » inactif après deux déplacements');
-          await page.click('#undoAll');
+          if (await page.$('#undoAll')) { if (await page.isDisabled('#undoAll')) note(vp.name, 'bouton « Début » inactif après deux déplacements'); await page.click('#undoAll'); }
+          else { await page.click('#undo'); await page.click('#undo'); if (await page.$('#undo')) note(vp.name, 'PC : « Annuler » encore là quand tout est annulé'); }
           if (await snap() !== s0) note(vp.name, '« Début » ne remet pas les pions comme au début du tour');
         } else note(vp.name, 'test de « Début » non fait (plan trop court)');
       }
@@ -711,11 +717,12 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
           const r = { legs: [...b.legs], lift: e.obj.position.y - y0, fig: !!e.obj.getObjectByName('figurine') }; window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
         if (lg && (lg.legs.length || (lg.fig ? Math.abs(lg.lift) > 0.01 : lg.lift < 0.05))) note(vp.name, 'plateau : sélection d\'un pion : jambes qui marchent, figurine soulevée (sursaut au clic) ou pion en bois pas soulevé ' + JSON.stringify(lg)); }
       if (vp.width >= 1100 && !shot.chips) { shot.chips = 1; const ch = await page.evaluate(() => { const lum = c => { const m = c.match(/[\d.]+/g).map(Number); return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255 * (m.length > 3 ? m[3] : 1); }, cs = s => { const e = document.querySelector(s); return e ? getComputedStyle(e) : { backgroundColor: 'rgb(0,0,0)', color: 'absent:' + s }; };
-          return { sst: lum(cs('#actionbar .selchip .sst').backgroundColor), lg: lum(cs('#legend .lg').backgroundColor), name: cs('#actionbar .selchip .sc1 b').color, undo: cs('#undo').color, undoAll: cs('#undoAll').color, endDis: document.getElementById('endTurn').disabled, endBg: cs('#endTurn').backgroundImage, sand: lum(cs('#endTurn i.step.on svg path').fill) }; });
-        if (ch.sst < 0.7 || ch.lg > 0.3) note(vp.name, 'PC : chips du pion sur fond clair, terrains (cliquables) sombres : pas respecté ' + JSON.stringify(ch));
-        if (ch.endDis && !/rgb\(1[2-5]\d, 6\d, 5\d\)/.test(ch.endBg)) note(vp.name, 'PC : bouton principal pas en rouge bengara tant qu\'il reste des points ' + JSON.stringify(ch));
-        if (ch.endDis && ch.sand < 0.7) note(vp.name, 'PC : sandales peu visibles sur le bouton rouge ' + JSON.stringify(ch));
-        if (ch.undo !== ch.name || ch.undoAll !== ch.name) note(vp.name, 'PC : texte des boutons Annuler/Début pas de la même couleur que le prénom ' + JSON.stringify(ch)); }
+          return { sst: lum(cs('#actionbar .selchip .sst b').color), fond: lum(cs('#actionbar .selchip .sst').backgroundColor), chip: cs('#terrChip').boxShadow, name: cs('#actionbar .selchip .who').color, undo: document.getElementById('undo') && cs('#undo').color, sceau: !!document.getElementById('endTurn'), left: window.kenbuDebug.game.movesLeft, sand: document.querySelector('#actionbar i.step.on') && lum(cs('#actionbar i.step.on svg').color) }; });
+        // la forme dit la fonction (Hervé, 22/12/2026) : chiffres clairs à même l'encre, terrain (à consulter) en chip à contour, sceau seulement quand le tour peut finir
+        if (ch.sst < 0.7 || ch.fond > 0.05 || !/inset/.test(ch.chip)) note(vp.name, 'PC : chiffres pas clairs et nus sur l\'encre, ou terrain sans contour de chip ' + JSON.stringify(ch));
+        if (ch.left && ch.sceau) note(vp.name, 'PC : sceau « Finir le tour » montré alors qu\'il reste des points ' + JSON.stringify(ch));
+        if (ch.left && !(ch.sand > 0.7)) note(vp.name, 'PC : sandales peu visibles sur l\'encre ' + JSON.stringify(ch));
+        if (ch.undo && ch.undo !== ch.name) note(vp.name, 'PC : flèche « Annuler » pas de la même couleur que le prénom ' + JSON.stringify(ch)); }
       // marche de case en case, tournée dans le sens de la marche (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
       if (vp.v3d && !shot.walkB) { shot.walkB = true;
         const wk = await page.evaluate(() => { const b = window.kenbu3d, v = b.last, cells = new Set(v.cells.map(c => c.q + ',' + c.r)), occ = new Set(v.pawns.map(p => p.q + ',' + p.r));

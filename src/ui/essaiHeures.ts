@@ -28,9 +28,9 @@ const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Bambou
 
 export function panneauHeures(acces: Acces) {
   const css = document.createElement('style');
-  css.textContent = `#essaiH{position:fixed;left:14px;top:112px;z-index:7;width:172px;padding:10px;border-radius:12px;background:#1d2023e6;color:#e3d9c0;box-shadow:inset 0 0 0 1px #ffffff2a;font:14px/1.35 "Zen Kaku Gothic New",sans-serif}
-#essaiH h2{font:700 13px "Zen Kaku Gothic New",sans-serif;margin:0 0 6px;color:#e3d9c0}#essaiH h2:not(:first-child){margin-top:8px}
-#essaiH .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}#essaiH button{min-height:36px;margin:0;padding:0 6px;border:0;border-radius:8px;background:#ffffff14;color:#e3d9c0;font:700 13px "Zen Kaku Gothic New",sans-serif;box-shadow:inset 0 0 0 1px #ffffff26;cursor:pointer}
+  css.textContent = `#essaiH{position:fixed;left:14px;top:112px;z-index:7;width:172px;padding:10px;border-radius:12px;background:#1d2023e6;color:#e3d9c0;box-shadow:inset 0 0 0 1px #ffffff2a;font:14px/1.35 "Faustina","Shippori Mincho",serif}
+#essaiH h2{font:700 13px "Faustina","Shippori Mincho",serif;margin:0 0 6px;color:#e3d9c0}#essaiH h2:not(:first-child){margin-top:8px}
+#essaiH .g{display:grid;grid-template-columns:1fr 1fr;gap:6px}#essaiH button{min-height:36px;margin:0;padding:0 6px;border:0;border-radius:8px;background:#ffffff14;color:#e3d9c0;font:700 13px "Faustina","Shippori Mincho",serif;box-shadow:inset 0 0 0 1px #ffffff26;cursor:pointer}
 #essaiH button:hover{background:#ffffff26}#essaiH button[aria-pressed=true]{background:#8F4536}#essaiH button:disabled{opacity:.5;cursor:default}#essaiH .m{width:100%;margin-top:8px}
 #essaiH p{margin:6px 0 0;font-size:13px}#essaiH dl{margin:4px 0 0;font-size:13px}#essaiH dt{font-weight:700;margin-top:3px}#essaiH dd{margin:0}`;
   const el = document.createElement('div'); el.id = 'essaiH';
