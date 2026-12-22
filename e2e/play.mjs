@@ -880,7 +880,8 @@ if (joue('divers')) { // arène : pas de sol noir pendant que l'image du sol arr
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
   const asked = new Set(); // images des sols retenues jusqu'à la fin : on regarde le sol tant qu'elles ne sont pas arrivées
   await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
-  await page.goto(Q + 'notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
+  // version allégée partout : on ne regarde que le sol, et la version complète dépassait parfois l'attente sur GitHub (22/12/2026)
+  await page.goto(BASE + '?leger&notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
