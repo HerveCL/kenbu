@@ -387,7 +387,7 @@ export class Board3D {
     const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) * this.amb.brumeLoin() + (v.d - d);
     this.backdrop.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
-    this.opts.onView?.(this.zoom > 1.01 || this.turned());
+    this.opts.onView?.(this.zoom > 1.01 || this.turned()); this.taillerRonds();
     this.request();
   }
   private ground(clientX: number, clientY: number) {
@@ -676,7 +676,7 @@ export class Board3D {
         const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       } else {
         if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
-        const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.scale.setScalar(m.spot ? 0.5 : 0.7); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
+        const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : String(m.cost))); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7 }; s.renderOrder = 10; this.markGroup.add(s);
       }
     });
     if (this.big && this.fronts.size) v.pawns.forEach(p => { // paysage : vaguelettes autour d'un pion dans le marais
@@ -688,8 +688,13 @@ export class Board3D {
       const p = v.pawns.find(x => x.id === v.sel);
       if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; this.markGroup.add(r); }
     }
+    this.taillerRonds();
     this.request();
   }
+  /** Ronds des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche). */
+  private taillerRonds() { this.markGroup.children.forEach(o => { if (o.userData.rond) o.scale.setScalar(o.userData.rond / (this.big ? this.zoom : 1)); }); }
+  /** Taille des ronds à l'écran, en pixels (pour les tests). */
+  tailleRonds() { return this.markGroup.children.filter(o => o.userData.rond).map(o => { const c = this.camera, h = this.canvas.clientHeight; return o.scale.y * h / (2 * Math.tan(c.fov * Math.PI / 360) * c.position.distanceTo(o.position)); }); }
 
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }

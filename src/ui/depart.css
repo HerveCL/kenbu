@@ -1,4 +1,4 @@
-/* Kenbu – fenêtre « Nouvelle campagne » sur PC : une seule grande page de papier (maquette B choisie par Hervé le 22/12/2026).
+/* Kenbu – fenêtre « Nouvelle campagne » sur PC : une seule grande page de papier, le clan sur six places fixes (choix d'Hervé, 22/12/2026).
    Règles de design du projet : ni cadre ni dorure, une seule police, cinq tailles (42/32/22/17/14) ; le rouge bengara est réservé au départ et à ce qui l'empêche, un choix fait se lit en sépia plein. */
 /* le panneau du jeu ne doit ni couper la page (défilement) ni lui servir de repère (ombre portée) */
 html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:none;max-height:none;overflow:visible;width:auto}
@@ -23,44 +23,42 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .dopt .lvd{font-size:14px}.dopt .lvd em,.dopt .lvd em.f{color:inherit}
 /* clan */
 .dclan{display:flex;flex-direction:column;min-height:0}
-.dtete{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--filet)}
-.dban{display:flex;align-items:center;gap:8px;font-weight:700;font-size:22px;color:var(--sepia)}.dban small{font-size:14px;font-weight:400}
-.dgrille{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px clamp(16px,2vw,36px);align-items:center;overflow:auto}
-.dgrille.deux{grid-auto-rows:minmax(0,1fr)}
-.dpion{position:relative;display:grid;justify-items:center;gap:8px;min-width:0}
-.dpion .portrait{border:0;background:none;box-shadow:none;border-radius:6px}
-.dpion .portrait img{border-radius:6px}
-.grand .dpion .portrait{width:min(34vh,17vw,300px)!important;height:min(34vh,17vw,300px)!important}
-.did{display:grid;justify-items:center;gap:2px;min-width:0}
-.did .nmin{width:8ch;text-align:center;font:700 22px/1.2 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
+.depart h3:has(.kamon){display:flex;align-items:center;gap:9px}
+.dtete{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--filet)}
+.dban{display:flex;align-items:center;gap:14px;font-weight:700;font-size:22px;color:var(--sepia)}.dban small{font-size:15px;font-weight:400}
+.bans{display:inline-flex;gap:3px;color:var(--bengara)}.bans i{display:block;line-height:0}
+.bans .v{color:var(--sepia);opacity:.28}.bans .v path:last-child{fill:none;stroke:currentColor;stroke-width:1.2}
+.depart .rank{color:var(--bengara);margin:0}
+/* recruter : une seule ligne, toujours à la même place, même quand le clan est complet */
+.drec{display:flex;align-items:center;flex:none;height:50px;border-bottom:1px solid var(--filet)}
+.drec .rt{width:104px;font-size:15px;color:var(--sepia2)}
+.drec button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:42px;min-height:0;padding:0 6px;border:0;border-radius:0;background:none;box-shadow:none;font-weight:700}
+.drec button+button{border-left:1px solid var(--filet)}
+.drec button:hover:not(:disabled){background:#4a2c1812}
+.depart .drec button:disabled{opacity:.4;font-weight:700}.drec button:disabled :is(.rank,.bans){color:var(--sepia)}
+/* six places de taille fixe */
+.dgrille{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:4px 26px;align-items:center}
+.dpion{position:relative;display:flex;align-items:center;gap:14px;min-width:0}
+.dpor{position:relative;flex:none;width:clamp(116px,min(19.5vh,10vw),190px);aspect-ratio:1}
+.dpor::before{content:"";position:absolute;inset:6% 3% 3%;background:linear-gradient(#8f453638,#8f45365c);-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
+.dpor .portrait{position:relative;width:100%!important;height:100%!important;border:0;background:none;box-shadow:none;overflow:visible;mix-blend-mode:multiply}
+.libre .dpor::before{background:var(--sepia);opacity:.09}.libre .lt{font-size:15px;color:var(--sepia2)}
+.dinf{flex:1;min-width:0;display:grid;gap:6px}
+.did{display:grid;justify-items:start;gap:3px;min-width:0}
+.did .nmin{width:8ch;text-align:left;font:700 22px/1.15 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
 .dpion:hover .nmin,.did .nmin:focus{border-bottom-color:var(--sepia2)}
-.drang{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sepia2);white-space:nowrap}
-.depart .rank{color:var(--bengara)}.dlibre button:disabled .rank{color:inherit}
-.drang .seig{font-weight:700;color:var(--sepia)}
-.darmes{display:flex;gap:2px;width:min(100%,208px)}
-.darmes button{flex:1 1 0;min-width:0;height:40px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.5;transition:opacity .15s}
+.drang{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--sepia2);white-space:nowrap}
+.drang .seig{font-weight:700;color:var(--sepia)}.drang .seig em{font-style:normal;color:#a87a1c}
+.darmes{display:flex;gap:2px}
+.darmes button{flex:1 1 0;min-width:0;max-width:42px;height:34px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.55;transition:opacity .15s}
 .dpion:hover .darmes button,.darmes button:focus-visible{opacity:.85}
 .darmes button:hover{background:#4a2c1812;opacity:1}
 .darmes button.on,.dpion:hover .darmes button.on{background:var(--sepia);color:var(--papier);opacity:1}
-.darme{display:grid;justify-items:center;gap:4px;font-size:14px;color:var(--sepia2);line-height:1.2;width:min(100%,210px)}
-.darme .vue{height:34px;width:100%;display:grid;place-items:center}.darme img{max-height:34px;object-fit:contain}
+.darme{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;max-width:218px;font-size:15px;color:var(--sepia2);line-height:1.2}
+.darme .vue{height:24px;display:grid;place-items:center}.darme img{max-width:100%;max-height:24px;object-fit:contain}
 /* corbeille : presque effacée tant qu'on n'est pas sur le pion */
-.depart .dret{position:absolute;top:0;right:0;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--sepia2);display:grid;place-items:center;opacity:.35;transition:opacity .15s}
+.depart .dret{position:absolute;z-index:2;top:-6px;right:-8px;width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;color:var(--sepia2);display:grid;place-items:center;opacity:.35;transition:opacity .15s}
 .dpion:hover .dret,.depart .dret:focus-visible{opacity:1}.depart .dret:hover{background:#4a2c181f}
-/* deux rangées : portrait à gauche, le reste à droite */
-.deux .dpion{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;column-gap:14px;row-gap:6px}
-.deux .dpion .portrait{width:min(13vh,7vw,120px)!important;height:min(13vh,7vw,120px)!important}
-.deux .did{justify-items:start}.deux .did .nmin{text-align:left}
-.deux .darmes,.deux .darme{grid-column:1/-1}
-.deux .darme{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}.deux .darme .vue,.deux .darme img{height:auto;max-height:24px}
-/* place libre : les troupes qu'on peut encore lever ; disparaît quand le clan est complet */
-.dlibre{display:grid;gap:2px;align-content:center;width:100%;max-width:300px;justify-self:center}
-.dlibre p{font-size:14px;padding:0 10px 6px}
-.dlibre button{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;min-height:48px;padding:0 10px;border:0;border-top:1px solid var(--filet);border-radius:0;background:none;box-shadow:none;text-align:left;font-weight:700}
-.dlibre button:hover:not(:disabled){background:#4a2c1812}
-.dlibre button:disabled{opacity:.4;font-weight:400}
-.dlibre .cout{display:flex;gap:3px}
-.vide .dlibre{grid-column:1/-1;max-width:420px}.vide .dlibre p{font-size:17px;padding-bottom:12px}
 /* pied */
 .dpied{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding-top:14px}
 .dpied .manque{margin-right:8px;color:#8F4536;font-weight:700}

@@ -16,11 +16,9 @@
 .campagne:not(.tel) .sheet .btn:focus-visible,.campagne:not(.tel) .wc:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 
 /* ---------- fenêtres de départ ---------- */
-.depart .petit,.depart .drang,.depart .darme,.dopt .lvd,.dban small,.dlibre p{font-size:15px}
+.depart .petit,.depart .drang,.depart .darme,.dopt .lvd,.dban small{font-size:15px}
 .dopt .lvd{flex:none;gap:1px}.dopt button{white-space:nowrap}
 .dreprise{margin:14px 0 4px;padding:12px 0;border-block:1px solid var(--filet)}.dreprise button{margin:4px 14px 0 -6px}
-/* quatre pions : deux rangées de deux, en plus grand */
-.dgrille.quatre{grid-template-columns:repeat(2,minmax(0,1fr))}.quatre .dpion{max-width:360px;justify-self:center}.quatre .dpion .portrait{width:min(18vh,10vw,170px)!important;height:min(18vh,10vw,170px)!important}
 @media(max-width:1500px){.deux .dpion{column-gap:10px}.deux .drang{gap:4px}}
 .dpied{gap:22px}.dpied .manque{margin-right:auto}
 
@@ -36,6 +34,7 @@
 .campagne:not(.tel) .sheet :is(.ty,.lv,.none,.arm,.why,.ped,.ptsinfo,.na,.na,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
 .campagne:not(.tel) .sheet .ty{color:var(--sepia2)}.campagne:not(.tel) .sheet :is(.st,.lordst){color:#a87a1c}
 .campagne:not(.tel) .koku b,.campagne:not(.tel) .bancount b{font:700 22px/1 Faustina,serif}.campagne:not(.tel) .bancount{color:var(--sepia);font:400 15px/1 Faustina,serif}
+.campagne:not(.tel) .sheet .ban{color:var(--bengara)}
 .campagne:not(.tel) .bancount em{padding:0;border:0;font-size:15px}
 .campagne:not(.tel) .foot{margin-top:20px}.campagne:not(.tel) .fb{align-items:center;gap:22px}
 .campagne:not(.tel) .sheet .res{margin-bottom:22px}.campagne:not(.tel) .sheet .res p{font-weight:400;opacity:1;color:var(--sepia2)}

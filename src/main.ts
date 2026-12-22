@@ -398,31 +398,34 @@ const campPage = () => matchMedia('(min-width:1100px) and (min-height:600px)').m
 /** Ligne de choix sur un filet, sans boîtes : le choix fait se lit en sépia plein (design system). */
 const choix = (label: string, items: { attr: string; on: boolean; t: string }[]) => `<div class="dopt" role="radiogroup" aria-label="${label}">${items.map(i => `<button class="${i.on ? 'on' : ''}" ${i.attr} role="radio" aria-checked="${i.on}">${i.t}</button>`).join('')}</div>`;
 const choixNiveau = () => choix('Difficulté de l\'adversaire', S.AI_LEVELS.map((l, n) => ({ attr: `data-lvl="${l}"`, on: aiLevel === l, t: `<span class="lvd" aria-hidden="true">${[0, 1, 2].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span>${AI_NAMES[l]}` })));
-/** Fenêtres de départ sur PC, en une seule grande page (maquette B) : réglages à gauche, clan en grands portraits à droite.
- *  Les boutons de recrutement occupent la place libre et disparaissent quand le clan est complet. */
+/** Rangée de bannières : les pleines à la couleur du clan, les `vides` dernières en contour pâle. */
+const rangBans = (n: number, h: number, vides = 0) => `<span class="bans" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i >= n - vides ? 'v' : ''}">${banIcon(h)}</i>`).join('')}</span>`;
+/** Fenêtres de départ sur PC, en une seule grande page : réglages à gauche, clan à droite.
+ *  « Six places fixes » (maquette A choisie par Hervé le 22/12/2026) : chaque troupe a la même taille quel que soit leur nombre, et la ligne « Recruter » ne bouge jamais. */
 function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
-  const pts = S.clanCost(clan.map(c => c.type)), libre = pts < o.cap, lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
-  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}
+  const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
+  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}</span><div class="dinf">
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
-      <span class="drang">${rankIcon(c.type, 11)}${i === lord ? '<span class="seig">Ton seigneur ★</span>' : T.long}</span></div>
-    <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 26)}</button>`).join('')}</div>
-    <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}</div>
+      <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur <em>★</em></span>' : T.name}</span></div>
+    <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</div>
+    <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}</div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
-  const place = libre ? `<div class="dlibre"><p>${clan.length ? 'Il reste de la place :' : o.vide}</p>${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${pts + n > o.cap ? 'disabled title="Il ne reste pas assez de bannières"' : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${bannieres(n)}">${rankIcon(t, 14)}<span>${S.TYPES[t].name}</span><span class="cout">${banIcon(15).repeat(n)}</span></button>`; }).join('')}</div>` : '';
-  const manque = nameMsg || o.manque, places = clan.length + (libre ? 1 : 0);
+  const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : clan.length ? 'Place libre' : o.vide}</span></div>`).join('');
+  const recruter = `<div class="drec"><span class="rt">${reste ? 'Recruter' : 'Clan complet'}</span>${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${n > reste ? `disabled title="${reste ? 'Il ne reste pas assez de bannières' : 'Clan complet'}"` : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${bannieres(n)}">${rankIcon(t, 15)}<span>${S.TYPES[t].name}</span>${rangBans(n, 18)}</button>`; }).join('')}</div>`;
+  const manque = nameMsg || o.manque;
   return `<div class="depart" role="dialog" aria-modal="true" aria-label="${o.titre}"><div class="dfond"></div><div class="dpage">
     <div class="dreg"><h2>${o.titre}</h2>${o.gauche}</div>
-    <div class="dclan"><div class="dtete"><h3>Ton clan</h3><span class="dban">${banIcon(18)}${pts} / ${o.cap} <small>bannières</small></span></div>
-      <div class="dgrille ${!clan.length ? 'vide' : places > 3 ? (places === 4 ? 'deux quatre' : 'deux') : 'grand'}">${pions}${place}</div></div>
+    <div class="dclan"><div class="dtete"><h3>${kamonIcon(0, 26)}Ton clan</h3><span class="dban">${rangBans(o.cap, 24, reste)}<span>${pts} / ${o.cap} <small>bannières</small></span></span></div>
+      ${recruter}<div class="dgrille">${pions}${libres}</div></div>
     <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}${o.pied}</div></div></div>`;
 }
 function campSetupPage(pts: number) {
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
-  return departPage({ titre: 'Nouvelle campagne', cap, seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes :', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la campagne.' : '',
+  return departPage({ titre: 'Nouvelle campagne', cap, seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la campagne.' : '',
     gauche: `<p>${Camp.STEPS} étapes jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures. Si ton seigneur meurt, la campagne s'achève.</p>
       <img class="dchat" src="${imgOmi}" alt="">
-      <h3>Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
+      <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });
 }
@@ -430,9 +433,9 @@ function campSetupPage(pts: number) {
 function partiePage(pts: number) {
   const s = newChosen ? null : readSave(), reste = 6 - pts;
   const reprise = s ? `<div class="dreprise"><h3>Partie en cours</h3><p>Tour ${Math.floor(s.g.turnCount / 2) + 1}, sauvegardée le ${new Date(s.date).toLocaleDateString('fr-FR')}.</p><button id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div>` : '';
-  return departPage({ titre: 'Nouvelle partie', cap: 6, seigneur: false, vide: 'Choisis tes troupes, pour 6 bannières :', manque: clan.length && reste > 0 ? `Il te reste ${bannieres(reste)} à lever.` : '',
+  return departPage({ titre: 'Nouvelle partie', cap: 6, seigneur: false, vide: 'Choisis tes troupes, pour 6 bannières.', manque: clan.length && reste > 0 ? `Il te reste ${bannieres(reste)} à lever.` : '',
     gauche: `<p>Une bataille contre un clan rival. Il ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
-      <h3>Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
+      <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
       <h3>Terrains</h3>${choix('Terrains', [{ attr: 'data-regle="terr:oui"', on: terrainOn, t: 'Variés' }, { attr: 'data-regle="terr:non"', on: !terrainOn, t: 'Plaine seulement' }])}
       <h3>Combats</h3>${choixCombat()}`,
     pied: `<button id="campBack">Retour</button><button id="randClan">Clan au hasard</button><button id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button>` });

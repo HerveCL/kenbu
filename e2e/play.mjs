@@ -207,7 +207,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (grande) {
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
       return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
-        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), bans: ad.map(b => b.querySelectorAll('.cout svg').length).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1), pts: d.querySelector('.dban').textContent.trim() }; });
+        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), bans: ad.map(b => b.querySelectorAll('.bans svg').length).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1), pts: d.querySelector('.dban').textContent.trim() }; });
     if (!p || p.titre !== 'Nouvelle partie' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1' || p.couts !== '3 bannières,2 bannières,1 bannière' || p.bans !== '3,2,1' || !/^0 \/ 6/.test(p.pts)) note(vp.name, 'grande page « Nouvelle partie » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
   } else {
@@ -287,9 +287,9 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   // 2) clan : roi + cavalier + soldat
   if (await page.$('#shape') || await page.$('#renfort')) note(vp.name, 'réglages plateau / renforts encore proposés (règles tranchées)');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
-  if (grande ? await page.$('[data-add]') : await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
+  if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
   await page.click('button[data-del="2"]');
-  if (await page.evaluate(() => document.querySelectorAll('.urow, .dpion').length) !== 2) note(vp.name, 'retrait de pion raté');
+  if (await page.evaluate(() => document.querySelectorAll('.urow, .dpion:not(.libre)').length) !== 2) note(vp.name, 'retrait de pion raté');
   await page.click('button[data-add="soldat"]');
   await page.click('button[data-wc="0:nodachi"]');
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
@@ -297,7 +297,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const art = await page.evaluate(() => ({
     pictos: document.querySelectorAll('.urow .chip svg.wpic, .darmes svg.wpic').length,
     imgs: [...document.querySelectorAll('.urow .uart img, .darme img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })),
-    over: Math.max(...[...document.querySelectorAll('.urow, .dpion')].map(r => r.scrollWidth - r.clientWidth)),
+    over: Math.max(...[...document.querySelectorAll('.urow, .dpion:not(.libre)')].map(r => r.scrollWidth - r.clientWidth)),
   }));
   if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
   if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');

@@ -51,6 +51,14 @@ const joue = async () => { // un déplacement d'un point, aux clics ; un pion ou
   await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.nom0 = u.name; u.arme0 = u.weapon; u.name = 'Shigemoto'; u.weapon = 'wakizashi'; }); window.kenbuDebug.render(); }); await verifie('plateau, fiche la plus longue', 0); await photo('plateau-fiche-longue');
   await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.name = u.nom0; u.weapon = u.arme0; }); window.kenbuDebug.render(); }); await page.mouse.click(p.x, p.y); }
 { const chip = await place('#terrChip'); if (!chip) note('plateau', 'chip du terrain absente'); await click('#terrChip'); if (!(await page.isVisible('#legend .tinfo'))) note('plateau', 'la chip du terrain n\'ouvre pas les effets'); await photo('terrains'); await click('#terrChip'); if (await page.isVisible('#legend')) note('plateau', 'effets des terrains : ne se referment pas'); }
+// les ronds des cases où aller gardent leur taille à l'écran quand on s'approche (Hervé, 22/12/2026 : énormes)
+{ const m = await bouge(), p = await versPixel(m.q + ',' + m.r); await page.keyboard.press('Space'); await page.mouse.click(p.x, p.y); if (!(await page.evaluate(() => window.kenbu3d.tailleRonds().length))) await page.mouse.click(p.x, p.y);
+  const taille = () => page.evaluate(() => Math.max(...window.kenbu3d.tailleRonds())), avant = await taille();
+  await page.mouse.move(p.x, p.y); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -200); await page.waitForTimeout(80); } await page.waitForTimeout(400);
+  const zoom = await page.evaluate(() => window.kenbu3d.zoom), apres = await taille(); await photo('plateau-ronds-zoom');
+  console.log('ronds :', avant.toFixed(0), 'px, puis', apres.toFixed(0), 'px au zoom', zoom);
+  if (!(zoom > 1.5) || !(avant > 10) || apres > avant * 1.25 || apres < avant * .75) note('plateau', `ronds de déplacement : ${avant} px, puis ${apres} px au zoom ${zoom}`);
+  await page.keyboard.press('Space'); await page.waitForTimeout(300); }
 await joue(); const n1 = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
 if (n1 !== 2) note('plateau', 'premier déplacement pas joué (' + n1 + ')');
 if ((await page.locator('#actionbar .step.on').count()) !== n1 || !(await page.$('#undo'))) note('plateau', 'sandales ou « Annuler » faux après un déplacement');
