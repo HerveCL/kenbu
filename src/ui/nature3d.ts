@@ -487,13 +487,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
-      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
+      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou-loin', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
       for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
       // la forêt continue jusque dans les coins de l'écran, devant compris (Hervé, 20/12/2026) : bosquets serrés aux quatre coins
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 0; k < 70; k++) {
         const id = k + (sx > 0 ? 100 : 0) + (sz > 0 ? 200 : 0), x = sx * (hx + 0.3 + R(id, 81) * 3.6), z = sz * (hz - 1.2 + R(id, 82) * 3.8);
         if (dEdge(x, z) < 0.3) continue; const front = sz > 0;
-        if (k < 7) poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28, sansTrait: true });
+        if (k < 7) poses.push({ k: 'bambou-loin', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28, sansTrait: true });
         else cul.push(E.bambooCulm(x, hf(x, z), z, (0.9 + R(id, 85) * 1.0) * (front ? 0.8 : 1), 1900 + id));
       }
       const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);

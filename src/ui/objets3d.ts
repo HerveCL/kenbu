@@ -13,7 +13,7 @@ import { INK, toonRamp } from './estampe3d';
 
 /** Décors détaillés seulement (decorfin.ts) : arbre à feuilles, saule, pierres, petites pierres très légères. */
 export type DecorFin = 'arbre' | 'saule' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
-export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'lanterne' | 'torii' | RocheNue | Flore;
+export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'bambou-loin' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
 export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
 /** Branches posées au sol, déposées par Hervé le 20/12/2026 au soir (Meshy) : tige de bambou coupée (arène bambouseraie),
@@ -54,7 +54,7 @@ export type Peinture = 'estampe';
 /** Petites pierres très légères (décors détaillés) : autour de l'arène de colline et sur les collines du plateau. */
 export const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
 /** Objets Meshy d'Hervé préparés dans src/assets/objets ; pins, rochers, souche et tronc viennent des décors détaillés (decorfin.ts, 22/12/2026). */
-export const OBJETS: ObjetKey[] = ['bambou', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
+export const OBJETS: ObjetKey[] = ['bambou', 'bambou-loin', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
