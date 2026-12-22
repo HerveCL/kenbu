@@ -1,5 +1,5 @@
 // Décors du 20/12/2026 (demande d'Hervé) : herbes hautes au vent sur les plaines du plateau, arène habillée selon son terrain
-// (dalles, pentes rocheuses et pins, forêt de bambous, eau et roseaux), sol qui se perd dans la brume sur le fond peint.
+// (pentes rocheuses et pins, forêt de bambous, eau et roseaux), sol qui se perd dans la brume sur le fond peint.
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
@@ -48,18 +48,18 @@ test('fond peint : le sol du plateau se perd dans la brume loin des cases, pas s
 });
 
 const inGrid = (p: { x: number; z: number }, ex: number, ez: number) => Math.abs(p.x) < ex / 2 && Math.abs(p.z) < ez / 2;
-test('arène en dalles : une dalle par case, décor du terrain autour et jamais sur les cases', () => {
+test('arène : décor du terrain autour et jamais sur les cases', () => {
   const ex = 8, ez = 6;
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) {
-    const a = natureArena(ex, ez, t, { style: 'dalles', fondu: true });
-    assert.ok(a.getObjectByName('dalles'), t + ' : pas de dalles');
+    const a = natureArena(ex, ez, t, { style: 'sol', fondu: true });
+    if (a.getObjectByName('herbesHautes')) assert.ok(tufts(a).every(p => !inGrid(p, ex - 0.2, ez - 0.2)), t + ' : touffes sur les cases (Hervé, 22/12/2026 : non)');
     for (const p of a.userData.poses) assert.ok(!inGrid(p, ex, ez), `${t} : objet ${p.k} posé sur une case (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
   }
-  const col = natureArena(ex, ez, 'colline', { style: 'dalles' }).userData.poses as { k: any }[];
+  const col = natureArena(ex, ez, 'colline', { style: 'sol' }).userData.poses as { k: any }[];
   assert.ok(col.filter(p => isRoche(p.k)).length >= 8 && col.some(p => isPin(p.k)), 'colline : rochers et pins autour (montagne)');
   assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => p.k === 'bambou-loin').length >= 12, 'bambouseraie : forêt de bambous autour');
-  assert.ok(natureArena(ex, ez, 'riziere', { style: 'dalles' }).getObjectByName('roseaux'), 'marais : roseaux');
-  const plaine = tufts(natureArena(ex, ez, 'plaine', { style: 'dalles' }));
+  assert.ok(natureArena(ex, ez, 'riziere', { style: 'sol' }).getObjectByName('roseaux'), 'marais : roseaux');
+  const plaine = tufts(natureArena(ex, ez, 'plaine', { style: 'sol' }));
   assert.ok(plaine.length > 1000 && plaine.every(p => !inGrid(p, ex - 0.2, ez - 0.2)), 'plaine : herbes hautes autour, pas sur les cases');
   assert.strictEqual(natureArena(ex, ez, 'colline', { style: 'avant' }).userData.poses.length, 0, 'arène d\'avant : rien autour');
   // massifs Meshy d'Hervé (20/12/2026) : susuki en plaine et sur la colline, fougères en bambouseraie et sur la colline
@@ -73,7 +73,6 @@ test('arène en dalles : une dalle par case, décor du terrain autour et jamais 
   // Hervé, 20/12/2026 : arène de plaine sans pins, avec troncs couchés et rochers
   assert.ok(!kinds('plaine').some(k => isPin(k as any)), 'plaine : encore des pins');
   assert.ok(kinds('plaine').filter(k => k === 'tronc').length >= 3 && kinds('plaine').filter(k => isRoche(k as any)).length >= 3, 'plaine : troncs et rochers');
-  assert.ok(!natureArena(ex, ez, 'colline', { style: 'sol' }).getObjectByName('dalles'), 'sol continu : pas de dalles');
 }, 20000); // 4 arènes complètes à construire : le serveur de GitHub est lent
 
 // Hervé, 20/12/2026 : fond peint mis de côté, arène en sol continu (solution 2)
