@@ -693,7 +693,8 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       // réglages : plus dans le panneau en partie, mais dans le menu ⋯
       if (await page.$('#panel #vmode')) note(vp.name, 'réglages encore affichés dans le panneau en pleine partie');
       await page.click('#menu'); await page.click('#settingsAsk');
-      if (!await page.isVisible('#modal #vmode') || !await page.isVisible('#modal #cmode')) note(vp.name, 'menu ⋯ : fenêtre Réglages absente');
+      const regl = r => vp.width >= 1100 ? `#modal [data-regle^="${r}:"]` : '#modal #' + r; // PC : lignes de choix ; téléphone : listes
+      if (!await page.locator(regl('vmode')).first().isVisible() || !await page.locator(regl('cmode')).first().isVisible()) note(vp.name, 'menu ⋯ : fenêtre Réglages absente');
       await once('settings', `shots/${vp.name}-3f-reglages.png`, false);
       await page.click('#setDone');
       await page.click('#menu'); await page.click('#newGameAsk');

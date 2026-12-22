@@ -4,7 +4,7 @@
 
 /* ---------- le sceau : décider ---------- */
 .depart :is(#toCamp,#toPlace),.campagne:not(.tel) :is(.sheet .btn.main,.go){position:relative;z-index:0;flex:none;display:block;min-width:200px;height:54px;min-height:0;padding:0 30px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead2;font:700 17px/1 Faustina,serif;text-align:center;white-space:nowrap}
-:is(.depart :is(#toCamp,#toPlace),.campagne:not(.tel) :is(.sheet .btn.main,.go))::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
+:is(.depart :is(#toCamp,#toPlace),.campagne:not(.tel) :is(.sheet .btn.main,.go))::before{content:"";position:absolute;inset:0;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
 .depart :is(#toCamp,#toPlace):hover:not(:disabled),.campagne:not(.tel) :is(.sheet .btn.main,.go):hover:not(:disabled){background:none;filter:brightness(1.12)}
 .depart :is(#toCamp,#toPlace):disabled,.campagne:not(.tel) .sheet .btn.main:disabled{background:none;color:#4a2c18bb;opacity:1}
 :is(.depart :is(#toCamp,#toPlace),.campagne:not(.tel) .sheet .btn.main):disabled::before{background:#4a2c1830}
@@ -132,7 +132,7 @@
 .modal .btns button:hover:not(:disabled){background:#4a2c1812;text-decoration-thickness:2px}.modal .btns button:disabled{visibility:hidden}
 .modal .btns button.primary,html[data-pc=N] .panel #restart{position:relative;z-index:0;min-width:170px;height:54px;padding:0 28px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead2;font-size:17px;font-weight:700;text-decoration:none}
 .modal .btns button.primary:hover{background:none;filter:brightness(1.12)}
-:is(.modal .btns button.primary,html[data-pc=N] .panel #restart)::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
+:is(.modal .btns button.primary,html[data-pc=N] .panel #restart)::before{content:"";position:absolute;inset:0;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
 .modal button:focus-visible{outline:2px solid #4a2c18;outline-offset:2px}
 /* réglages : les mêmes lignes de choix que les fenêtres de départ */
 .modal .settings{display:block;margin:0}.modal .settings h3{margin:18px 0 4px}.modal .settings h3:first-child{margin-top:0}.modal .petit{margin:8px 0 0;font-size:15px;color:#6b4a2e}
