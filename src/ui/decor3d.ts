@@ -100,7 +100,7 @@ export class DecorKit {
   }
 }
 
-const ENCRE_MARGE = 0.03;
+const ENCRE_MARGE = 0.02;
 /** Zone de l'écran où cadrer le plateau, en coordonnées normalisées (−1..1). En plein écran (maquette B), les panneaux
  *  flottent par-dessus le dessin : on cadre le plateau dans la partie libre (à gauche du panneau, entre le titre et la barre). */
 export function safeNdc(canvas: HTMLCanvasElement, m: number) {

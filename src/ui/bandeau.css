@@ -8,9 +8,9 @@
 @media(min-width:1100px) and (min-height:620px){
 html[data-pc=N]{--t:#e9dfc8;--d:#cdc2ab;--f:#e9dfc82e;--encre:#171513;--toi:#e08b74;--lui:#93abc9;--bz:1}
 /* l'encre : noir uni sous les textes, puis dégradé régulier ; mêmes fondus dans les coins du haut */
-html[data-pc=N] #actionbar{position:fixed;z-index:4;display:flex;align-items:center;left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;height:calc(96px*var(--bz));min-height:0;margin:0;padding:0;gap:0;box-sizing:border-box;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--t);font-size:17px;line-height:1.3;pointer-events:none}
+html[data-pc=N] #actionbar{position:fixed;z-index:4;display:flex;align-items:center;left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;height:calc(88px*var(--bz));min-height:0;margin:0;padding:0;gap:0;box-sizing:border-box;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--t);font-size:17px;line-height:1.3;pointer-events:none}
 html[data-pc=N] #actionbar[hidden]{display:none}
-html[data-pc=N] #actionbar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(96px*var(--bz) + 17vh);z-index:-1;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - 17.6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px 17.6vh repeat-x}
+html[data-pc=N] #actionbar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(88px*var(--bz) + 7vh);z-index:-1;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - 7.6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px 7.6vh repeat-x}
 html[data-pc=N] .boardwrap::after{content:"";position:fixed;left:0;right:0;top:0;height:230px;z-index:1;pointer-events:none;background:radial-gradient(560px 190px at 0 0,#141210e6,#141210b8 30%,#14121066 58%,#14121020 82%,#14121000),radial-gradient(820px 180px at 100% 0,#141210e6,#141210b8 30%,#14121066 58%,#14121020 82%,#14121000)}
 html[data-pc=N] #actionbar .bin{zoom:var(--bz);flex:1;width:100%;max-width:1920px;height:88px;margin:0 auto;padding:0 40px;box-sizing:border-box;display:flex;align-items:center;pointer-events:auto}
 html[data-pc=N] .bin .bv{flex:none;width:1px;height:58px;margin:0 22px;background:var(--f)}
@@ -93,7 +93,7 @@ html[data-pc=N] .bin .phint{font-size:15px;color:var(--d)}html[data-pc=N] .bin .
 html[data-pc=N] .bin .pmid~.bact{width:360px;margin-left:26px}
 /* terrains : la chip du bandeau ouvre leurs effets */
 html[data-pc=N] #legend{display:none}
-html[data-pc=N] #legend.open:not([hidden]){position:fixed;margin:0;display:flex;flex-wrap:wrap;gap:8px;left:50%;right:auto;bottom:calc(108px*var(--bz));transform:translateX(-50%);width:640px;max-width:none;padding:18px 20px;box-sizing:border-box;border-radius:3px;background:#171513f0;box-shadow:0 10px 30px #000a;z-index:6}
+html[data-pc=N] #legend.open:not([hidden]){position:fixed;margin:0;display:flex;flex-wrap:wrap;gap:8px;left:50%;right:auto;bottom:calc(100px*var(--bz));transform:translateX(-50%);width:640px;max-width:none;padding:18px 20px;box-sizing:border-box;border-radius:3px;background:#171513f0;box-shadow:0 10px 30px #000a;z-index:6}
 html[data-pc=N] #legend.open .lg.on{background:#e9dfc8;color:#4a2c18;box-shadow:none}html[data-pc=N] #legend.open .lg.on .tpic{color:#4a2c18!important}html[data-pc=N] #legend.open :is(.lgtog,.lgtog~span){display:none}
 html[data-pc=N] #legend.open .tinfo{position:static;width:auto;flex-basis:100%;margin:8px 0 0;padding:0;background:none;box-shadow:none;color:var(--t);font-size:17px;line-height:1.4}
 html[data-pc=N] :is(#legend,.atip) .tl{margin-right:6px;font:700 17px/1.4 Faustina,serif;letter-spacing:0;text-transform:none;color:var(--d)}
