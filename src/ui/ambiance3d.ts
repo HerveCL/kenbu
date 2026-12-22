@@ -3,6 +3,7 @@
    sans ombre ; les lucioles tiennent en un seul dessin ; la teinte de l'image est un simple voile posé sous les repères. */
 import * as THREE from 'three';
 import { REGLAGES, heureOn, type Heure, type ReglageHeure } from './heures';
+import { aLucioles } from './saisons';
 import { WIND, rng } from './estampe3d';
 import { figLueur } from './figurines3d';
 
@@ -48,7 +49,7 @@ export class Ambiance {
     }
     this.teinter(R);
     this.vider();
-    if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles) this.poserLucioles(R.lucioles, lieu); }
+    if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles && aLucioles()) this.poserLucioles(R.lucioles, lieu); }
   }
 
   /** Brumes et eau : matières sans lumière, à teinter à la main. */

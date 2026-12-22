@@ -1,5 +1,6 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import { heurePartie, poserHeure } from './ui/heures';
+import { poserSaison, saisonOn, saisonPartie } from './ui/saisons';
 import './style.css';
 import './ui/depart.css';
 import './ui/bandeau.css';
@@ -128,14 +129,14 @@ function resumeGame() {
   nouvellePartie();
   seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
   S.ensureIdentities(g); // parties sauvegardées avant les noms
-  S.useGame(g); arena = null; queue = []; placing = null; poserHeure(heurePartie(seed));
+  S.useGame(g); arena = null; queue = []; placing = null; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed));
   addLog('Partie reprise.');
   beginTurn();
 }
 
 function newGame(sd?: number) {
   nouvellePartie();
-  seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
+  seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
   g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape });
   g.kanabo = kanabo; g.rules = { renfort };
   clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
@@ -213,7 +214,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${saisonOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
 }
 
 const cellOf = (k: string): S.Hex => { const [q, r] = k.split(',').map(Number); return { q, r }; };
@@ -1209,7 +1210,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
 }
 
-window.kenbuDebug = { campDebug, sonsVus, sonPret, get campBattle() { return campBattle; },
+window.kenbuDebug = { campDebug, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
   /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
   campFinish(won: boolean, fallen = 0, xp = 0) {
     if (!campBattle) return false;
@@ -1235,11 +1236,14 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') import('./ui/essaiHeures').then(M => M.panneauHeures({
   vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
   arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
+if (qs.get('essai') === 'saisons' || import.meta.env.VITE_ESSAI === 'saisons') import('./ui/essaiSaisons').then(M => M.panneauSaisons({
+  vue: () => (arena ? a3d : null), terrain: () => arena?.c.terrain ?? null,
+  arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
 newGame(+(qs.get('seed') || 0) || undefined);
 // campagne : la carte lance chaque bataille ici (placement de ton clan, armée ennemie déjà en place) et y revient à la fin
 initCampaign({
-  playBattle(gg, entries, ai, heure) {
-    nouvellePartie(); campBattle = true; poserHeure(heure); campReports = []; aiLevel = ai;
+  playBattle(gg, entries, ai, heure, saison) {
+    nouvellePartie(); campBattle = true; poserHeure(heure); poserSaison(saison); campReports = []; aiLevel = ai;
     seed = gg.seed; g = gg; g.kanabo = kanabo; terrainOn = true; S.useGame(g);
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();

@@ -4,7 +4,7 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
-import { natureBoard, natureArena, solVersion, solPoids, SOL_VERSIONS, SOL_PEINT } from '../src/ui/nature3d';
+import { natureBoard, natureArena, solVersion, solPoids, SOL_PEINT } from '../src/ui/nature3d';
 import { existsSync } from 'node:fs';
 import { toWorld } from '../src/ui/hexmath';
 import { fondStyle, areneStyle, herbesOn } from '../src/ui/decor3d';
@@ -83,14 +83,13 @@ test('réglages des décors : valeurs par défaut sans navigateur', () => {
 
 // Hervé, 20/12/2026 : sols de l'arène tirés de ses textures Poly Haven, 2 ou 3 mêlés en zones, plusieurs versions par terrain
 test('sols de l\'arène : chaque version existe, la même pendant un combat, et varie d\'un combat à l\'autre', () => {
-  for (const [jeu, V] of [['photo', SOL_VERSIONS], ['peint', SOL_PEINT]] as const) for (const [t, vs] of Object.entries(V) as [S.TerrainKey, string[][]][]) {
-    // photos : 3 versions mêlées ; sols peints : un seul sol, sans mélange (Hervé, 20/12/2026)
-    if (jeu === 'photo') assert.ok(vs.length >= 3, t + ' : au moins 3 versions');
-    else assert.ok(vs.length === 1 && new Set(vs[0]).size === 1, t + ' : un seul sol peint, sans mélange');
+  for (const [t, vs] of Object.entries(SOL_PEINT) as [S.TerrainKey, string[][]][]) {
+    // un seul sol peint par terrain, sans mélange (Hervé, 20/12/2026)
+    assert.ok(vs.length === 1 && new Set(vs[0]).size === 1, t + ' : un seul sol peint, sans mélange');
     for (const v of vs) { assert.strictEqual(v.length, 3); for (const n of v) for (const f of [n, n + '-relief'])
       assert.ok(existsSync(`src/assets/sols/${f}.webp`), `${t} : fichier ${f}.webp manquant`); }
     const seen = new Set<number>();
-    for (let k = 0; k < 40; k++) { const cle = `${t}:${k},2|${k % 5},4`, a = solVersion(t, cle, jeu), b = solVersion(t, cle, jeu);
+    for (let k = 0; k < 40; k++) { const cle = `${t}:${k},2|${k % 5},4`, a = solVersion(t, cle), b = solVersion(t, cle);
       assert.deepStrictEqual(a, b, 'même combat, même sol'); assert.deepStrictEqual(a.noms, vs[a.index]); seen.add(a.index); }
     assert.strictEqual(seen.size, vs.length, t + ' : toutes les versions doivent sortir');
   }
@@ -122,7 +121,7 @@ test('sols de l\'arène : trois zones visibles sur la grille (un sol dominant, d
 test('arène du marais : troncs et rochers dans l\'eau, jamais sur les cases', () => {
   const ex = 8, ez = 6, tx = () => ({ map: new THREE.Texture(), normal: new THREE.Texture() });
   for (const variante of [0, 7, 300]) {
-    const a = natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [tx(), tx(), tx()], variante }, ecorce: tx() });
+    const a = natureArena(ex, ez, 'riziere', { style: 'sol', sol: { couches: [tx(), tx(), tx()], variante } });
     const poses = a.userData.poses as { k: any; x: number; z: number }[];
     // troncs Meshy d'Hervé (tronc couché, bois flotté, souche) et iris, autour de la grille
     assert.ok(poses.filter(q => BOIS.includes(q.k)).length >= 5, 'troncs, souches et bois flotté dans l\'eau');
