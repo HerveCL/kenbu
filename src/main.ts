@@ -294,7 +294,7 @@ function arenaTip(id: number | null, x: number, y: number) {
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
   el.hidden = !f; if (!f) { tipSig = ''; return; }
   const st = (f.level || 1) - 1, abr = SABRES[f.weapon], sig = [f.id, f.weapon, st].join();
-  if (sig !== tipSig) { tipSig = sig;
+  if (sig !== tipSig) { tipSig = sig; el.classList.toggle('p1', f.owner === 1);
     el.innerHTML = `${rankIcon(f.type, 9)}<span class="arme" title="${S.WEAPONS[f.weapon].name}">${weaponPicto(f.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${st ? `<span class="st" aria-label="${st} étoile${st > 1 ? 's' : ''}">${'★'.repeat(st)}</span>` : ''}`; }
   const w = el.offsetWidth, h = el.offsetHeight;
   el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x - w / 2))) + 'px';
@@ -402,7 +402,7 @@ const choixNiveau = () => choix('Difficulté de l\'adversaire', S.AI_LEVELS.map(
  *  Les boutons de recrutement occupent la place libre et disparaissent quand le clan est complet. */
 function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
   const pts = S.clanCost(clan.map(c => c.type)), libre = pts < o.cap, lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
-  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion">${portraitHtml({ ...c, owner: 0 }, 120)}
+  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
       <span class="drang">${rankIcon(c.type, 11)}${i === lord ? '<span class="seig">Ton seigneur ★</span>' : T.long}</span></div>
     <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 26)}</button>`).join('')}</div>

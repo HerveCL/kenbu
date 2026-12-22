@@ -574,7 +574,7 @@ export class Arena3D {
   }
   /** Repères de la figurine (Hervé, 21/12/2026) : chevrons de rang, arme, étoiles d'expérience, à la place du rond blanc (voir marques3d.ts). */
   private addMarks(g: THREE.Group, f: ArenaFig, top: number) {
-    const ns = (f.level || 1) - 1, ms: Mark[] = [{ k: 'rang', type: f.type }, { k: 'arme', weapon: f.weapon }, ...(ns > 0 ? [{ k: 'etoiles' as const, n: ns }] : [])];
+    const ns = (f.level || 1) - 1, ms: Mark[] = [{ k: 'rang', type: f.type, owner: f.owner }, { k: 'arme', weapon: f.weapon }, ...(ns > 0 ? [{ k: 'etoiles' as const, n: ns }] : [])];
     const s = new THREE.Sprite(this.got('mq' + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
       drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars).then(() => { t.needsUpdate = true; this.request(); });
       return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }));

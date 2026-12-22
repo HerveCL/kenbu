@@ -35,7 +35,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .did .nmin{width:8ch;text-align:center;font:700 22px/1.2 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
 .dpion:hover .nmin,.did .nmin:focus{border-bottom-color:var(--sepia2)}
 .drang{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sepia2);white-space:nowrap}
-.drang svg{color:var(--sepia)}
+.depart .rank{color:var(--bengara)}.dlibre button:disabled .rank{color:inherit}
 .drang .seig{font-weight:700;color:var(--sepia)}
 .darmes{display:flex;gap:2px;width:min(100%,208px)}
 .darmes button{flex:1 1 0;min-width:0;height:40px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.5;transition:opacity .15s}

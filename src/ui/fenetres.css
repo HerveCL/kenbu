@@ -34,7 +34,7 @@
 .campagne:not(.tel) .sheet .portrait{border:0;background:none;border-radius:6px}
 .campagne:not(.tel) .sheet .nm{font:700 17px/1.15 Faustina,serif}
 .campagne:not(.tel) .sheet :is(.ty,.lv,.none,.arm,.why,.ped,.ptsinfo,.na,.na,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
-.campagne:not(.tel) .sheet :is(.ty,.ty .rank){color:var(--sepia2)}.campagne:not(.tel) .sheet :is(.st,.lordst){color:#a87a1c}
+.campagne:not(.tel) .sheet .ty{color:var(--sepia2)}.campagne:not(.tel) .sheet :is(.st,.lordst){color:#a87a1c}
 .campagne:not(.tel) .koku b,.campagne:not(.tel) .bancount b{font:700 22px/1 Faustina,serif}.campagne:not(.tel) .bancount{color:var(--sepia);font:400 15px/1 Faustina,serif}
 .campagne:not(.tel) .bancount em{padding:0;border:0;font-size:15px}
 .campagne:not(.tel) .foot{margin-top:20px}.campagne:not(.tel) .fb{align-items:center;gap:22px}
