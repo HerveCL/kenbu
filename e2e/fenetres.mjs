@@ -51,10 +51,10 @@ async function tour(width, height) {
   if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
   await click('#setDone'); await click('#aBack'); if (await page.isVisible('#accueil')) note('menu' + suf, '« Reprendre » ne ramène pas à la partie');
 
-  // campagne : départ, histoire, carte, arrivée, bilan, camp, sanctuaire, enquête, fin
+  // campagne : départ, carte, arrivée, bilan, camp, sanctuaire, fin
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); }); await click('#aCamp');
   for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('campagne', '.dpage', 1); await click('#toCamp');
-  const S = '.campagne .sheet'; await verifie('prologue', S, 1); await click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+  const S = '.campagne .sheet'; await page.waitForSelector('.cmapcv[data-painted]');
   const enc = await page.evaluate(() => { const b = document.querySelector('.campagne .cband'), r = b.getBoundingClientRect(); return { bas: Math.abs(r.bottom - innerHeight) < 1 && r.left === 0, encre: /encre/.test(getComputedStyle(b, '::before').backgroundImage), petits: [...b.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).map(e => e.textContent) }; });
   if (!enc.bas || !enc.encre || enc.petits.length) note('carte' + suf, 'bandeau pas en lavis d\'encre ' + JSON.stringify(enc)); await page.screenshot({ path: `shots/fenetres-carte${suf}.png` });
   await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });
@@ -66,8 +66,7 @@ async function tour(width, height) {
   const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
   await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: 5, wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
-  await va('indice', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
-  await va('enquete', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.path = [0, 1, 2, 3, 4, 5, 6].map(k => at(k).id); d.goto('enquete'); }, 1);
+  await va('arrivee-objectif', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
   await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);
   await ctx.close();
 }

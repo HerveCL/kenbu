@@ -248,23 +248,11 @@
 .campagne .arr .goal{display:flex;gap:16px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #8f453688;background:#fff6}
 .campagne .arr .goal h2{margin:0 0 4px;color:#8f2f22}.campagne .arr .goal p{margin:0}
 .campagne .arr .goal .flag{flex:none;width:40px;height:74px;display:grid;place-items:center;background:#9c3a2c;color:#efe6d2;font:800 26px "Shippori Mincho",serif;box-shadow:inset 0 0 0 2px #9c3a2c,inset 0 0 0 3px #efe6d2,-3px 0 0 #2b1d14}
-/* histoire « Le père trahi » : prologue, indice à l'arrivée, page Enquête, dernière page */
-.campagne .arr .indice{margin:4px 0 14px;padding:2px 0 2px 16px;border-left:3px solid #8f4536}
-.campagne .arr .indice h2{margin:0 0 2px;color:#8f2f22}.campagne .arr .indice p{margin:0}
-.campagne .sheet:has(.enq){width:min(1100px,calc(100vw - 40px))}
-.campagne .enq .cols2{display:grid;grid-template-columns:1fr 1fr;gap:44px}
-.campagne .enq p,.campagne .enq li{font-size:17px;line-height:1.45}.campagne .enq p{margin:6px 0 10px}
-.campagne .enq ul,.campagne .enq ol{list-style:none;margin:6px 0 0;padding:0}.campagne .enq li{padding:7px 0;border-bottom:1px solid #4a2c1833}
-.campagne .enq li b{display:block;color:#8f2f22}.campagne .enq .sus em{margin-left:8px;color:#4d6b3c}
-.campagne .enq .sus .inn b,.campagne .enq .sus .inn span{text-decoration:line-through;opacity:.6}
-.campagne .epi{font-size:20px;line-height:1.5;max-width:860px;margin:10px 0 16px}
 .campagne .loot{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px}
-/* écran peu haut (PC) : l'arrivée la plus chargée (indice, objectif, grande armée) et l'enquête complète tiennent sans défiler */
+/* écran peu haut (PC) : l'arrivée la plus chargée (objectif, grande armée) tient sans défiler */
 @media (max-height:860px){
   .campagne:not(.tel) .sheet:has(.arr){width:min(1180px,calc(100vw - 40px))}
   .campagne:not(.tel) .arr{margin:0}.campagne:not(.tel) .arr p{font-size:16px;line-height:1.4;max-width:none;margin:6px 0 10px}
-  .campagne:not(.tel) .arr .goal{padding:8px 12px;margin:2px 0 10px}.campagne:not(.tel) .arr .goal p,.campagne:not(.tel) .arr .indice p{margin:0}
-  .campagne:not(.tel) .arr .indice{margin:2px 0 10px}.campagne:not(.tel) .arr .goal .flag{height:62px}.campagne:not(.tel) .facts{gap:4px}
-  .campagne:not(.tel) .enq h1{font-size:34px}.campagne:not(.tel) .enq h2{margin-top:8px}
-  .campagne:not(.tel) .enq p,.campagne:not(.tel) .enq li{font-size:15px;line-height:1.35}.campagne:not(.tel) .enq li{padding:4px 0}
+  .campagne:not(.tel) .arr .goal{padding:8px 12px;margin:2px 0 10px}.campagne:not(.tel) .arr .goal p{margin:0}
+  .campagne:not(.tel) .arr .goal .flag{height:62px}.campagne:not(.tel) .facts{gap:4px}
 }
