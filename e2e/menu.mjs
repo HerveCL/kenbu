@@ -18,7 +18,7 @@ const commencer = async page => { await page.click('#aNew'); await page.click('#
 
 for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640]]) { // mise en page du menu, avec toutes ses entrées
   const nom = 'menu-' + width, page = await ouvrir({ width, height }, { viewMode: '2d' });
-  await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aNew,aCamp,aHelp,aOpt') note(nom, 'entrées au premier lancement : ' + await ids(page));
+  await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aNew,aCamp,aHelp,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   // une campagne commencée, puis une partie en cours
   await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.keyboard.press('Escape'); if (!await page.isVisible('#accueil') || !/^aCampResume,/.test(await ids(page))) note(nom, 'Échap sur la carte ne ramène pas au menu ' + await ids(page));
@@ -31,6 +31,9 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640]]) { // mis
       petits: t.filter(e => parseFloat(getComputedStyle(e).fontSize) < 15 || !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(e => e.textContent), sceaux: b.filter(e => /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length }; });
   for (const k of ['dehors', 'coupes', 'chevauche', 'petits']) if (r[k].length) note(nom, k + ' : ' + r[k].join(', ')); if (r.sceaux !== 1) note(nom, r.sceaux + ' sceaux au lieu d\'un');
   await page.click('#aQuit'); if (!await page.evaluate(() => window.quitte)) note(nom, '« Quitter » ne ferme pas le jeu');
+  // sur le web, une page ne peut pas se fermer : une fenêtre le dit et ramène au menu, sans toucher à la partie
+  await page.evaluate(() => { window.pont = window.kenbuPC; delete window.kenbuPC; window.close = () => {}; }); await page.click('#aQuit'); if (!/enregistrée[^]*fermer cette page/.test(await page.textContent('#modal'))) note(nom, '« Quitter » sur le web ne dit rien'); await page.screenshot({ path: `shots/${nom}-quitter.png` });
+  await page.click('#setDone'); if (!await page.isVisible('#accueil')) note(nom, 'retour au menu après « Quitter »'); await page.evaluate(() => { window.kenbuPC = window.pont; });
   // le menu couvre tout : ses touches ne jouent pas la partie cachée dessous
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Enter'); await page.keyboard.press('Backspace');
   await page.click('#aOpt'); await page.click('[data-onglet=affichage]'); await page.click('[data-regle="plein:oui"]'); if (!await page.evaluate(() => window.pl)) note(nom, 'plein écran sans effet');

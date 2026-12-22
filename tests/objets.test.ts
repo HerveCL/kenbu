@@ -30,6 +30,11 @@ test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au 
   }
 });
 
+test('bambouseraie fluide : bambous et fougères restent légers (15,8 ms mesurées par Hervé, 22/12/2026 : trop juste)', () => {
+  const facettes = (k: ObjetKey) => fromBaked(JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked).attributes.position.count / 3;
+  for (const [k, max] of [['bambou-loin', 8_000], ['bambou', 13_000], ['fougere', 12_000]] as const) assert.ok(facettes(k) <= max, `${k} : ${facettes(k)} facettes, ${max} au plus`);
+});
+
 test('trois pins (Hervé, 19 et 22/12/2026) : trois formes en volume, toutes sur le plateau', () => {
   assert.deepStrictEqual(PINS, ['pin', 'pin2', 'pin3']);
   for (const k of PINS) { // décors détaillés (22/12/2026) : de vrais arbres en volume, à la place des trois pins plats
