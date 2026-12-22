@@ -313,13 +313,14 @@ export function retry(c: Campaign): Game {
   return battle(c);
 }
 
-/** Brouillard de la carte : provinces déjà traversées, celles où l'on peut aller, le château (le but) et, après une rumeur, une étape de plus. */
+/** Brouillard de la carte : provinces déjà traversées, celles où l'on peut aller et, après une rumeur, une étape de plus.
+ *  Le château reste caché jusqu'à la dernière marche (Hervé, 22/12/2026 : garder le suspense). */
 export function visible(c: Campaign): MapNode[] {
   const ids = new Set<number>(c.path);
   const ahead = choices(c).length ? choices(c) : (c.current ? [node(c, c.current.node)] : []);
   ahead.forEach(n => ids.add(n.id));
   if (c.scout) ahead.forEach(n => n.next.forEach(id => ids.add(id)));
-  c.nodes.filter(n => n.kind === 'chateau' || n.step === 0).forEach(n => ids.add(n.id));
+  c.nodes.filter(n => n.step === 0).forEach(n => ids.add(n.id));
   return c.nodes.filter(n => ids.has(n.id));
 }
 

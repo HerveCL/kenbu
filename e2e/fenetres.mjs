@@ -58,7 +58,12 @@ async function tour(width, height) {
   if (!enc.bas || !enc.encre || enc.petits.length) note('carte' + suf, 'bandeau pas en lavis d\'encre ' + JSON.stringify(enc)); await page.screenshot({ path: `shots/fenetres-carte${suf}.png` });
   await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });
   await click('.campagne .go'); await verifie('arrivee', S, 1); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
-  await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1); await click('[data-act=accept]'); await verifie('camp', S, 1);
+  if (await page.evaluate(() => /Ōmi/.test(document.querySelector('.campagne svg')?.textContent || ''))) note('carte', 'le château d\'Ōmi est montré au départ (Hervé, 22/12/2026 : caché jusqu\'à la dernière marche)');
+  await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1); await click('[data-act=accept]'); await page.waitForTimeout(1700); await verifie('camp', S, 1);
+  // l'étoile gagnée, l'XP, le koku et la blessure sont surlignés au camp (Hervé, 22/12/2026 : on l'entendait sans le voir), puis plus rien une fois reparti
+  const nf = await page.evaluate(() => ({ etoiles: document.querySelectorAll('.lv .neuf .etoile').length, xp: document.querySelectorAll('.lv em.neuf').length, koku: document.querySelector('.koku .neuf')?.textContent, bless: document.querySelectorAll('.wds .neuf').length }));
+  if (nf.etoiles < 2 || nf.xp < 2 || nf.koku !== '+10') note('camp', 'ce qui vient de changer n\'est pas surligné ' + JSON.stringify(nf));
+  await click('[data-act=map]'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-carte-choix${suf}.png` }); await click('.campagne [data-act=camp]'); if (await page.$('.neuf')) note('camp', 'encore surligné après le retour à la carte');
   const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
   await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: 5, wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);

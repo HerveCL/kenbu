@@ -286,7 +286,7 @@ export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 |
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
 /** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le daimyō ennemi Ren » (sans nom : « ton kiba-musha »). */
 export const unitLabel = (u: { owner: Player; type: UnitType; name?: string }) =>
-  (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : 'le ' + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
+  (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : (TYPES[u.type].name[0] === 'A' ? 'l\'' : 'le ') + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
 export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey; nombre?: boolean } = {}) {
   const wOf = opts.weaponOf || ((u: Unit) => u.weapon);
