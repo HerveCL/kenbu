@@ -32,8 +32,10 @@ export { TURN_MS, angleDiff };
 export const HIT_AT: Record<'frappe' | 'tir', number> = { frappe: 0.6, tir: 0.7 };
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
 const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
-import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
+import { loadFigurines, pickFig, buildFigure, figEfface, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
+import { Ambiance, type AmbianceLieu } from './ambiance3d';
+import { surHeure } from './heures';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, sqWorld, sqCell, sqSize, ARENA_TOP, ARENA_PAWN } from './hexmath';
@@ -154,6 +156,8 @@ export class Arena3D {
   private floor: THREE.Object3D | null = null;
   private big = false;
   private ink: E.LightSet;
+  /** Heure de la journée (heures.ts). */
+  readonly amb: Ambiance; private lanternes: AmbianceLieu['lanternes'] = [];
   frames = 0;
   /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue) et du cadre doré, en cases. */
   goldSizes() {
@@ -186,6 +190,8 @@ export class Arena3D {
     this.scene.add(this.sun, this.sun.target, hemi);
     this.ink = E.lightSet(this.renderer, this.sun, hemi);
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
+    this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
+    surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
     this.scene.add(this.decor, this.figGroup, this.markGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
@@ -225,7 +231,7 @@ export class Arena3D {
     frame.receiveShadow = frame.castShadow = base.receiveShadow = floor.receiveShadow = true;
     this.decor.add(tm, frame, base, floor);
     const look = pcLook();
-    this.extra = null; this.floor = floor;
+    this.extra = null; this.floor = floor; this.lanternes = [];
     if (look === 'N') { // grand écran (PC) : sol naturel, grille en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(tm, frame, base, floor); this.decor.add(classic);
       const st = areneStyle(), fondu = st !== 'avant' && fondStyle() !== 'non';
@@ -284,6 +290,7 @@ export class Arena3D {
       if (ink.length) this.extra.add(E.inkOutline(mergeGeometries(ink, false)!, 0.014));
       const all = [...ink, ...cul];
       if (all.length) { const m = new THREE.Mesh(merge(all), E.inkMat()); m.castShadow = m.receiveShadow = true; this.extra.add(m); }
+      this.lanternes = poses.filter(p => p.k === 'lanterne'); if (this.lanternes.length) this.applyBig(); // allumées à la nuit tombée
       if (paint && poses.length) {
         const ex0 = this.extra; this.objets = 'charge';
         loadObjets().then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
@@ -497,7 +504,8 @@ export class Arena3D {
     if (this.backdrop) this.backdrop.group.visible = big;
     const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
-    this.big = big;
+    this.big = big; this.sun.position.set(-9, 11, -7);
+    const { ex, ez } = sqSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, hauteurMin: 32, terrain: v?.terrain });
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
@@ -809,7 +817,7 @@ export class Arena3D {
     (obj.children[0] as THREE.Group).traverse(o => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const orig = (m.userData.orig ??= m.material) as THREE.Material;
-      m.material = on ? this.got('fade' + orig.uuid, () => { const c = orig.clone(); c.transparent = true; c.opacity = 0.3; c.depthWrite = false; return c; }) : orig;
+      m.material = on ? this.got('fade' + orig.uuid, () => { const c = orig.clone(); c.transparent = true; c.opacity = 0.3; c.depthWrite = false; figEfface(c, orig); return c; }) : orig;
     });
   }
   /** Pour les tests : pions rendus transparents. */

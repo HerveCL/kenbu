@@ -56,9 +56,16 @@ function figRamp() {
   figRampTex = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); figRampTex.minFilter = figRampTex.magFilter = THREE.NearestFilter; figRampTex.needsUpdate = true; return figRampTex;
 }
 /** Matière d'une figurine texturée (sans texture, en test : gris neutre) ; carte de relief des figurines fines (hd.py). */
+const figMats: THREE.MeshToonMaterial[] = []; let lueur = 0;
+const eclairer = (m: THREE.MeshToonMaterial) => { if (m.userData.efface) m.opacity = 0.3 + lueur * 0.9;  m.emissive.set(0xffffff).multiplyScalar(lueur); if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } };
+/** Lumière propre des figurines (0 = aucune) : à la nuit tombée, elles restent lisibles sur le décor sombre (ambiance3d.ts). */
+export function figLueur(v: number) { if (v === lueur) return; lueur = v; figMats.forEach(eclairer); }
+/** Copie transparente d'une figurine (pion qui cache une case) : suit la même lumière, un peu moins effacée la nuit. */
+export function figEfface(m: THREE.Material, orig: THREE.Material) { if (!figMats.includes(orig as THREE.MeshToonMaterial)) return; m.userData.efface = true; figMats.push(m as THREE.MeshToonMaterial); eclairer(m as THREE.MeshToonMaterial); }
 export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null) {
   // relief renforcé (×2) : l'ombrage en tons et la peinture de Meshy, déjà ombrée, l'effaçaient presque
-  return new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
+  const m = new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
+  figMats.push(m); if (lueur) eclairer(m); return m;
 }
 let cache: Promise<FigLib> | null = null;
 

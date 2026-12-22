@@ -11,6 +11,7 @@
    campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
    Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=sols=photo),
              --xp : pions déjà expérimentés (étoiles 1, 2, 3, 0…), sur le plateau et dans l'arène,
+             --heures : plateau et arènes à l'aube, en plein jour, au crépuscule et la nuit, pendant le même combat (une image par heure),
              --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
    Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
 import { chromium } from 'playwright';
@@ -69,6 +70,10 @@ for (const s of scenes) { // chaque scène part d'une page neuve
   }
   if (camera && ['plateau', ...Object.keys(ARENES)].includes(s))
     await page.evaluate(([y, t, a]) => window[a].orbit(y, t || 0), [camera[0], camera[1], ARENES[s] ? 'kenbuArena3d' : 'kenbu3d']);
+  if (args.includes('--heures') && ['plateau', ...Object.keys(ARENES)].includes(s)) {
+    for (const h of ['aube', 'jour', 'crepuscule', 'nuit']) { await page.evaluate(v => window.kenbuHeure(v), h); console.log((s + ' ' + h).padEnd(24), sec(t).padStart(7), ' ', await shot(s + '-' + h)); }
+    continue;
+  }
   console.log(s.padEnd(14), sec(t).padStart(7), ' ', await shot(s));
 }
 await browser.close();
