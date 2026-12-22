@@ -41,7 +41,10 @@ const joue = async () => { // un déplacement d'un point, aux clics ; un pion ou
   const n = await reste(), l = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; return g.units.filter(u => u.owner === 0).flatMap(u => [...d.S.reachable(g, u).entries()].filter(([, v]) => (typeof v === 'number' ? v : v.cost) === 1).map(([k]) => ({ de: u.q + ',' + u.r, k }))); });
   for (const m of l) { for (const k of [m.de, m.k]) { const p = await versPixel(k); await page.mouse.click(p.x, p.y); } if ((await reste()) < n) return true; }
   return false; };
-{ const m = await bouge(), p = await versPixel(m.q + ',' + m.r); await page.mouse.click(p.x, p.y); await verifie('plateau, pion choisi', 0); await photo('plateau-pion'); await page.mouse.click(p.x, p.y); }
+{ const m = await bouge(), p = await versPixel(m.q + ',' + m.r); await page.mouse.click(p.x, p.y); await verifie('plateau, pion choisi', 0); await photo('plateau-pion');
+  // la fiche la plus longue tient aussi (coupée selon le clan tiré au hasard : « Ashigaru, nodachi »)
+  await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.nom0 = u.name; u.arme0 = u.weapon; u.name = 'Shigemoto'; u.weapon = 'wakizashi'; }); window.kenbuDebug.render(); }); await verifie('plateau, fiche la plus longue', 0); await photo('plateau-fiche-longue');
+  await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.name = u.nom0; u.weapon = u.arme0; }); window.kenbuDebug.render(); }); await page.mouse.click(p.x, p.y); }
 { const chip = await place('#terrChip'); if (!chip) note('plateau', 'chip du terrain absente'); await click('#terrChip'); if (!(await page.isVisible('#legend .tinfo'))) note('plateau', 'la chip du terrain n\'ouvre pas les effets'); await photo('terrains'); await click('#terrChip'); if (await page.isVisible('#legend')) note('plateau', 'effets des terrains : ne se referment pas'); }
 await joue(); const n1 = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
 if (n1 !== 2) note('plateau', 'premier déplacement pas joué (' + n1 + ')');
@@ -83,10 +86,15 @@ await page.waitForSelector('#aPass'); if (await page.evaluate(() => window.kenbu
 // jusqu'au bout : un seul ennemi debout, presque tombé, à côté du pion qui joue (le dessin logiciel des tests est trop lent pour un combat entier)
 await page.evaluate(() => { window.kenbuFast = true; const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.filter(o => o.owner === 1); e.slice(1).forEach(o => { o.hp = 0; }); e[0].hp = 1; f.s.att = 9; const c = [...d.Arena.reach(A, f).values()][0]; e[0].x = c.x; e[0].y = c.y; d.render(); });
 await click('#aAuto'); await page.waitForSelector('#aNext');
+await page.waitForFunction(() => !document.getElementById('etendard').hidden && document.getElementById('etendard').getAnimations({ subtree: true }).every(a => a.playState === 'finished'));
+{ const t = await page.evaluate(() => { const e = document.getElementById('etendard'), n = e.firstChild; window.kenbuDebug.render(); return { txt: e.innerText, garde: e.firstChild === n }; }); if (!/Victoire/.test(t.txt) || !/ennemi/.test(t.txt) || !t.garde) note('étendard', 'mauvais texte, ou rejoué quand l\'écran se redessine ' + JSON.stringify(t)); }
 await verifie('combat fini', 1); await photo('arene-fini');
 
 // autres tailles d'écran
 await arene('colline'); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.hp = Math.max(1, f.hp - 1); d.render(); });
 for (const [width, height] of [[1100, 700], [1280, 800], [1366, 768], [1600, 900], [2400, 900]]) { await page.setViewportSize({ width, height }); await verifie('arène ' + width, 1); await photo('arene-' + width); }
+// « Continuer » range l'étendard
+await page.evaluate(() => { const d = window.kenbuDebug; d.arena.A.winner = 'att'; d.arena.done = true; d.render(); }); await page.waitForSelector('#etendard:not([hidden])');
+await click('#aNext'); if (await page.isVisible('#etendard')) note('étendard', 'encore là après « Continuer »');
 await browser.close(); stop();
 console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);

@@ -1,0 +1,13 @@
+/* Étendard de fin de combat (PC) : pendu en haut à droite de l'arène, couleur du vainqueur */
+.etendard{position:absolute;z-index:3;right:5vw;top:78px;width:236px;pointer-events:none;color:#efe6d2;font-family:Faustina,serif;text-align:center}
+.etendard[hidden]{display:none}
+.etendard .hampe{display:block;height:12px;border-radius:6px;background:#2a1c14;box-shadow:0 3px 8px #0008;animation:hampe .25s ease-out var(--attente,0ms) both}
+.etendard .etoffe{width:204px;height:min(430px,100vh - 260px);margin:-3px auto 0;padding:14px 12px 34px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(90deg,#0003,#0000 12% 88%,#0003),var(--etoffe);clip-path:polygon(0 0,100% 0,100% 100%,50% 94%,0 100%);animation:deroule .75s cubic-bezier(.3,.8,.35,1) calc(var(--attente,0ms) + .2s) both}
+.etendard.gagne{--etoffe:#8f4536}.etendard.perdu{--etoffe:#3e4d62}
+.etendard .kj{font:800 132px/1.1 'Shippori Mincho',serif}
+.etendard b{font-size:42px;line-height:1.15;font-weight:700}
+.etendard p{margin:12px 0 0;font-size:17px;line-height:1.4}
+@keyframes hampe{from{opacity:0}to{opacity:1}}
+@keyframes deroule{from{clip-path:polygon(0 0,100% 0,100% 0,50% 0,0 0)}to{clip-path:polygon(0 0,100% 0,100% 100%,50% 94%,0 100%)}}
+@media (prefers-reduced-motion:reduce){.etendard .hampe,.etendard .etoffe{animation-duration:1ms}}

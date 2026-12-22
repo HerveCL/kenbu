@@ -74,7 +74,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const checkArena3d = async when => {
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
-      const mine = f && f.owner === 0 && !document.getElementById('aPass').disabled, tg = mine ? d.Arena.targets(A, f) : [];
+      const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || !m.topIn; }).length;
       const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
@@ -111,7 +111,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
     if (vp.width >= 1100) { // arène sur PC, maquette A (Hervé, 21/12/2026) : un seul bandeau en bas (frise, fiche, boutons, étapes et « ? »), rien en haut au centre, journal en haut à droite
       const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'), b = r(bar), lt = r(document.querySelector('#logTop summary'));
-        const parts = (p?.id === 'aNext' ? ['.asheet', '.afrise', '.res', '#aNext'] : ['.asheet', '.afrise', '.steps', '#aPass', '#aAuto']).map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .bact button, .steps > .sg, .bst .sst, .who, .bpv')].map(r);
+        const parts = (p?.id === 'aNext' ? ['.asheet', '.afrise', '#aNext'] : ['.asheet', '.afrise', '.steps', '#aPass', '#aAuto']).map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .bact button, .steps > .sg, .bst .sst, .who, .bpv')].map(r);
         return p ? { w: p.getBoundingClientRect().width, bar: b.width, iw: innerWidth, lt: lt && { left: lt.left, top: lt.top }, panel: document.getElementById('panel').innerHTML.trim() === '', strip: bar.querySelectorAll('.afrise .ftile .portrait').length,
           ordre: parts.every((x, i) => x && x.width && (!i || x.left >= parts[i - 1].right - 1)), dedans: kids.every(k => k.left >= b.left && k.right <= b.right && k.top >= b.top && k.bottom <= b.bottom) } : null; });
       if (ab && ab.w > 260) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab));
@@ -865,7 +865,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   const swipe = async (r, dx) => { await touch('touchStart', [[r.x, r.y]]); for (let k = 1; k <= 8; k++) await touch('touchMove', [[r.x + dx * k / 8, r.y]]); await touch('touchEnd', []); await page.waitForTimeout(150); };
   for (const [what, sel, api] of [['plateau', '#board3d', 'kenbu3d'], ['arène', '#arena3d', 'kenbuArena3d']]) {
     if (what === 'arène') { await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); // l'adversaire peut jouer d'abord : on attend ton tour
-      await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena && d.arena.A; return A && !A.winner && d.Arena.fighter(A, A.active).owner === 0 && !document.getElementById('aPass').disabled; }, null, { timeout: 20000 }).catch(() => note('pincement', 'arène : ton tour n\'arrive pas'));
+      await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena && d.arena.A; return A && !A.winner && d.Arena.fighter(A, A.active).owner === 0 && !!document.querySelector('#aPass:not([disabled])'); }, null, { timeout: 20000 }).catch(() => note('pincement', 'arène : ton tour n\'arrive pas'));
       await page.waitForTimeout(300); }
     const ok = await page.evaluate(a => !!window[a], api); if (!ok) { note('pincement', what + ' en relief non chargé'); continue; }
     const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena ? window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp]) : window.kenbuDebug.game.units.map(u => [u.q, u.r])));
@@ -932,6 +932,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
   const fg = await page.waitForFunction(() => window.kenbu3d?.figurines && window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (fg !== 'ok') note('page sécurisée', 'figurines 3D non chargées sous la politique de sécurité du jeu publié (' + fg + ')');
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // une image ou une police encore en route au moment de fermer ne doit pas faire échouer le test
   await ctx.close();
 }
 await browser.close();
