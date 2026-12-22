@@ -3,7 +3,7 @@
  *  Préparation : tools/objets/catalogue/. */
 import * as THREE from 'three';
 import { toonRamp } from './estampe3d';
-import { enneiger, saisonOn, type Saison } from './saisons';
+import { enneiger, PLANTES, saisonOn, type Saison } from './saisons';
 import { rendu } from './leger';
 import type { Objet } from './objets3d';
 
@@ -17,13 +17,13 @@ const PIERRE: Record<string, number> = { pierres: 0.425, dalle: 0.74, dresse: 0.
 /** Peintures trop sombres (écorces) éclaircies. */
 const CLAIR: Record<string, number> = { arbre: 0.62, souche: 0.8 };
 /** Épaisseur de la neige : moins sur les herbes, et la dalle plate devenait toute blanche. */
-const NEIGE_PART: Record<string, number> = { herbes: 0.55, dalle: 0.22 };
+const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux: 0.4, dalle: 0.22 };
 
 /** Objet du jeu -> modèle détaillé. Les autres gardent leur modèle actuel. */
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
   return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', souche: 'souche', tronc: 'tronc', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
-    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
+    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
 interface Fichier { v: 2; size: [number, number, number]; big: boolean; pos: string; uv: string; nor: string; idx: string }
@@ -53,6 +53,8 @@ function teintes(n: string) {
   a = mix(mix(vec3(l0), a, .6) * vec3(1.02, .99, .94), mix(vec3(l0), a, .7) * vec3(1.05, 1., .86), vert); a = pow(max(a, 0.), vec3(.8)) * mix(1.02, 1.12, vert);
   ${CLAIR[n] ? `a = pow(a, vec3(${CLAIR[n].toFixed(2)})) * vec3(.98, .93, .88);` : ''}
   ${PIERRE[n] ? `a = mix(vec3(dot(a, vec3(.33))), a, .4) * vec3(1., .985, .94); a = pow(max(a / ${(PIERRE[n] ** 0.8).toFixed(3)}, 0.), vec3(1.35)) * .40;` : ''}
+  ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
+  ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;
 }
 
@@ -61,7 +63,9 @@ export function chargerFin(n: string): Promise<Objet> {
   if (!faits.has(n)) faits.set(n, (async () => {
     const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), SANS_RELIEF.includes(m) ? null : image(m + '-relief.webp', false)]);
     const geo = forme(d), mat = new THREE.MeshToonMaterial({ map, normalMap: relief, gradientMap: toonRamp(), side: THREE.DoubleSide });
-    mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{' + teintes(m) + '}'); };
+    mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1);
+      if (m === 'herbes' || m === 'buisson') { sh.uniforms.uPlante = PLANTES[m]; sh.uniforms.uFleurs = PLANTES.fleurs; sh.fragmentShader = 'uniform vec3 uPlante; uniform float uFleurs;\n' + sh.fragmentShader; }
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{' + teintes(m) + '}'); };
     mat.customProgramCacheKey = () => 'fin-' + m;
     const outline = new THREE.BufferGeometry();
     if (PIERRE[m] && rendu().contourObjets) { // trait d'encre fin sur les pierres seulement : sur le feuillage, il noircissait tout
