@@ -1,6 +1,6 @@
-/** Panneau d'essai des saisons et des décors détaillés (Hervé, 22/12/2026) : changer de saison, comparer avec les décors actuels, mesurer la
- *  fluidité sur son PC. Absent du jeu publié : seulement avec ?essai=saisons, ou dans une version construite avec VITE_ESSAI=saisons. */
-import { SAISONS, SAISON_NOM, saisonOn, decorFin, setSaison, type Saison } from './saisons';
+/** Panneau d'essai des saisons (Hervé, 22/12/2026) : changer d'arène et de saison, mesurer la fluidité
+ *  sur son PC. Absent du jeu publié : seulement avec ?essai=saisons, ou dans une version construite avec VITE_ESSAI=saisons. */
+import { SAISONS, SAISON_NOM, saisonOn, setSaison, type Saison } from './saisons';
 import { avis, mesurer, type Vue } from './essaiHeures';
 import type { TerrainKey } from '../engine/board';
 
@@ -17,7 +17,6 @@ export function panneauSaisons(acces: Acces) {
   const el = document.createElement('div'); el.id = 'essaiS';
   el.innerHTML = `<button data-r0 aria-expanded="true" style="width:100%">Réduire</button><div data-c><h2>Arène</h2><div class="g">${ARENES.map(([k, n]) => `<button data-a="${k}">${n}</button>`).join('')}</div>
 <h2>Saison</h2><div class="g">${SAISONS.map(s => `<button data-s="${s}">${SAISON_NOM[s]}</button>`).join('')}</div>
-<h2>Décors</h2><div class="g"><button data-d="0">Actuels</button><button data-d="1">Détaillés</button></div>
 <button class="m" data-m>Mesurer la fluidité</button><div data-r aria-live="polite"></div></div>`;
   document.head.appendChild(css); document.body.appendChild(el);
   const res = el.querySelector('[data-r]') as HTMLElement; let terrain: TerrainKey = 'plaine';
@@ -25,8 +24,7 @@ export function panneauSaisons(acces: Acces) {
   const marquer = () => {
     // le bouton suit l'arène vraiment affichée : après un combat venu du plateau, il restait sur le dernier terrain cliqué (Hervé, 22/12/2026)
     const vu = acces.terrain(); if (vu) terrain = vu;
-    el.querySelectorAll<HTMLElement>('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(decorFin() && b.dataset.s === saisonOn())));
-    el.querySelectorAll<HTMLElement>('[data-d]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.d === '1') === decorFin())));
+    el.querySelectorAll<HTMLElement>('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === saisonOn())));
     el.querySelectorAll<HTMLElement>('[data-a]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === vu)));
   };
   /** Depuis l'accueil : clan au hasard et placement automatique, pour arriver directement dans l'arène. */
@@ -45,17 +43,12 @@ export function panneauSaisons(acces: Acces) {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur();
     if (b.dataset.r0 !== undefined) { const c = el.querySelector('[data-c]') as HTMLElement; c.hidden = !c.hidden; b.textContent = c.hidden ? 'Essai des saisons' : 'Réduire'; b.setAttribute('aria-expanded', String(!c.hidden)); return; }
     if (b.dataset.a) { terrain = b.dataset.a as TerrainKey; ouvrir(); return; }
-    if (b.dataset.s) { setSaison(b.dataset.s as Saison, true); ouvrir(); return; }
-    if (b.dataset.d) { setSaison(b.dataset.d === '1' ? saisonOn() : 'ete', b.dataset.d === '1'); ouvrir(); return; }
-    const s0 = saisonOn(), f0 = decorFin(), bs = [...el.querySelectorAll('button')], out: string[] = [];
-    bs.forEach(x => { x.disabled = true; });
+    if (b.dataset.s) { setSaison(b.dataset.s as Saison); ouvrir(); return; }
+    const bs = [...el.querySelectorAll('button')]; bs.forEach(x => { x.disabled = true; });
     try {
-      for (const f of [false, true]) {
-        const nom = f ? 'Détaillés' : 'Actuels'; setSaison(f ? s0 : 'ete', f); if (!await ouvrir()) return;
-        dire(...out, `Mesure en cours : décors ${nom.toLowerCase()}…`); const v = await pret(); if (!v) { out.push(nom + ' : décors pas prêts à temps, recommence.'); continue; }
-        const m = await mesurer(v, 'jour', 3000); out.push(`${nom} : ${m.ips} images/s, ${m.ms.toFixed(1).replace('.', ',')} ms, ${avis(m.ms)}`);
-      }
-      setSaison(s0, f0); await ouvrir(); dire(...out);
-    } finally { setSaison(s0, f0); bs.forEach(x => { x.disabled = false; }); marquer(); }
+      if (!acces.terrain() && !await ouvrir()) return;
+      dire('Mesure en cours…'); const v = await pret(); if (!v) { dire('Décors pas prêts à temps, recommence.'); return; }
+      const m = await mesurer(v, 'jour', 3000); dire(`${m.ips} images/s, ${m.ms.toFixed(1).replace('.', ',')} ms, ${avis(m.ms)}`);
+    } finally { bs.forEach(x => { x.disabled = false; }); marquer(); }
   });
 }

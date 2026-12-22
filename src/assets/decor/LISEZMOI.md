@@ -15,3 +15,5 @@ Modèles du catalogue public de Meshy, licence CC0 affichée sur chaque fiche (v
 | pierres | Tas de pierres | jjjacek123 | https://www.meshy.ai/posts/simple-stone-pile-01a082cd-5796-756d-97fa-f46b5b66fc53 |
 | souche | Souche brisée | cayceeb12 | https://www.meshy.ai/posts/0199767b-39d6-70a9-a532-56970fce25cd |
 | tronc | Tronc mort à branches | RaBBIT_Studios | https://www.meshy.ai/posts/01a1218a-191e-71cc-b89f-29a8617ebc14 |
+
+Allègement du 22/12/2026 (Colline à 12 ms sur le PC d'Hervé) : `pin`, `cedre`, `pinhaut`, `saule` ramenés à ≈ 20 000 facettes (`reduire.mjs`, écart de forme de 1 % au plus), sans carte de relief pour les pins.

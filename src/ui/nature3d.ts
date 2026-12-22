@@ -9,8 +9,8 @@ import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
-import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, peinture, type Pose, type Flore, type Branche, type ObjetKey } from './objets3d';
-import { decorFin, pousse, saisonOn } from './saisons';
+import { ROCHES, rocheTaille, PINS, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey } from './objets3d';
+import { herbesDeSaison, pousse, saisonOn, TERRES } from './saisons';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -119,16 +119,18 @@ export function natureBoard(v: NatureBoardIn) {
   const W = Math.max(...xs) - Math.min(...xs) + 34, D = Math.max(...zs) - Math.min(...zs) + 30, step = 0.13;
   const nx = Math.ceil(W / step), nz = Math.ceil(D / step);
   const geo = new THREE.PlaneGeometry(W, D, nx, nz); geo.rotateX(-Math.PI / 2); geo.translate(cx, 0, cz);
+  const T = TERRES[saisonOn()], c3 = (h: number) => new THREE.Color(h);
+  const TON = T ? { ...COL, meadow: c3(T.pre[0]), meadow2: c3(T.pre[1]), wild: c3(T.friche), bambooFloor: c3(T.sousBois), shore: c3(T.rive), mud: c3(T.vase), rock: T.roche ? c3(T.roche[0]) : COL.rock, rock2: T.roche ? c3(T.roche[1]) : COL.rock2 } : COL;
   const pos = geo.attributes.position, CS = v.fondu ? 4 : 3, colA = new Float32Array(pos.count * CS), tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), f = info(x, z); pos.setY(i, f.h);
     if (CS === 4) colA[i * 4 + 3] = 1 - smooth(FADE[0], FADE[1], f.dmin + (vnoise(x * 0.8, z * 0.8, 71) - 0.5) * 0.9); // bord déchiré, comme un lavis
     const n1 = vnoise(x * 0.9, z * 0.9, 7);
-    tmp.copy(COL.meadow).lerp(COL.meadow2, n1);
-    tmp.lerp(COL.wild, smooth(0.9, 2.2, f.dmin) * 0.8);
-    if (f.bam) tmp.lerp(COL.bambooFloor, f.bam);
-    if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? COL.rock : COL.rock2, smooth(0.15, 0.6, f.mount));
-    if (f.marsh) tmp.lerp(f.h < WATER_Y ? COL.mud : COL.shore, f.marsh);
+    tmp.copy(TON.meadow).lerp(TON.meadow2, n1);
+    tmp.lerp(TON.wild, smooth(0.9, 2.2, f.dmin) * 0.8);
+    if (f.bam) tmp.lerp(TON.bambooFloor, f.bam);
+    if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? TON.rock : TON.rock2, smooth(0.15, 0.6, f.mount));
+    if (f.marsh) tmp.lerp(f.h < WATER_Y ? TON.mud : TON.shore, f.marsh);
     E.inkGround(tmp);
     const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; colA[i * CS] = tmp.r * k; colA[i * CS + 1] = tmp.g * k; colA[i * CS + 2] = tmp.b * k;
   }
@@ -171,10 +173,13 @@ export function natureBoard(v: NatureBoardIn) {
           poses.push({ k, x, y: hf(x, z) - 0.05 - sink, z, h: t.h, rot: r(ci, 94 + i * 7) * 6.28, sx: t.sx, sz: t.sz }); });
       }
       for (let i = 0; i < 4; i++) { // gros rochers au fond de la case (vers le haut de l'écran), dressés : ils ne cachent pas le pion
-        if (M && (i === 0 || i === 3 || r(ci, i + 50) < 0.4)) continue; // avec les objets modélisés : un ou deux rochers taillés seulement, pour varier
+        if (M) break; // objets modélisés : vraies petites pierres ci-dessous, plus de rochers à facettes (Hervé, 22/12/2026)
         const a = Math.PI * (0.1 + 0.8 * (i + r(ci, i)) / 4), rr = 0.7 + r(ci, i + 9) * 0.2, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
         inked.push(E.rock(x, hf(x, z) - 0.06, z, 0.26 + r(ci, i + 11) * 0.08, ci * 10 + i, 1.5 + r(ci, i + 3) * 0.8)); }
-      for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * 0.45, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+      for (let i = 0; i < 6; i++) { const a = r(ci, i + 20) * 6.28, rr = 0.6 + r(ci, i + 30) * (M ? 0.18 : 0.45), x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        if (M) { // au fond de la case seulement : jamais devant le pion
+          const zb = c.z - Math.abs(Math.sin(a) * rr) - 0.05, k: ObjetKey = (ci + i) % 2 ? 'rochers-petit' : 'falaise-petit', h = 0.12 + r(ci, i + 40) * 0.12; // deux sortes seulement : moins d'appels de dessin
+          poses.push({ k, x, y: hf(x, zb) - h * 0.2, z: zb, h, rot: r(ci, i + 44) * 6.28 }); continue; }
         inked.push(E.rock(x, hf(x, z) - 0.02, z, 0.07 + r(ci, i + 40) * 0.06, ci * 10 + i + 5, 0.8)); }
       if (M) { if (hasPine) { const a = Math.PI * (0.5 + (r(ci, 98) - 0.5) * 0.3), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z - Math.sin(a) * 0.74, k = 0.8 + r(ci, 89) * 0.45;
         // trois pins mêlés (Hervé, 19/12/2026), face large vers la caméra (un pin plat vu par la tranche se remarque) : retourné ou non, à PIN_ROT près
@@ -210,7 +215,7 @@ export function natureBoard(v: NatureBoardIn) {
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
       if (f.dmin > (v.fondu ? FADE[0] + 0.4 : 3.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
-      return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11));
+      return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11, T?.herbes));
     if (v.herbes !== false) out.add(E.tallGrass(14000, rr => { // herbes hautes au vent : partout sur les plaines, et la prairie autour
       const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
       if (f.marsh > 0.2 || f.mount > 0.2 || f.bam > 0.25 || f.h < WATER_Y + 0.02) return null;
@@ -226,7 +231,7 @@ export function natureBoard(v: NatureBoardIn) {
       }
       if (f.dmin > FADE[1] || rr() < smooth(1.4, v.fondu ? FADE[0] + 0.3 : 3.2, f.dmin)) return null;
       return [x, f.h - 0.01, z, 0.3];
-    }, 13, undefined, v.fondu ? undefined : { count: 2600, seed: 29, tones: [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)],
+    }, 13, T?.herbes, v.fondu ? undefined : { count: 2600, seed: 29, tones: T?.herbes || [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)],
       // prairie autour du champ : touffes en massifs, de plus en plus rares (en plein jour, sans brume, le sol nu se voyait ; Hervé, 22/12/2026)
       place: rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
         if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
@@ -280,40 +285,27 @@ export interface NatureArenaOpts { style?: 'dalles' | 'sol' | 'avant'; fondu?: b
   /** Eau vivante du marais (essais du 21/12/2026, ?eau=A|B) : style et carte des vagues ; sans elle, l'eau d'avant. */
   eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color } }
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
-/** Sols photographiés (src/assets/sols, LISEZMOI) : noms des fichiers. */
-export type SolNom = 'roc-mousse' | 'cailloux' | 'roc-gris' | 'herbe-rase' | 'boue-feuilles' | 'feuilles' | 'vase' | 'prairie'
-  | 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
-/** Versions de sol par terrain (Hervé, 20/12/2026 : plusieurs versions pour varier d'une arène à l'autre) : le premier sol domine,
- *  le deuxième forme une ou deux grandes plaques, le troisième des taches. */
-export const SOL_VERSIONS: Record<TerrainKey, SolNom[][]> = {
-  colline: [['roc-gris', 'cailloux', 'roc-mousse'], ['cailloux', 'roc-mousse', 'roc-gris'], ['roc-mousse', 'roc-gris', 'cailloux']],
-  bambou: [['feuilles', 'boue-feuilles', 'herbe-rase'], ['boue-feuilles', 'feuilles', 'herbe-rase'], ['feuilles', 'herbe-rase', 'boue-feuilles']],
-  riziere: [['vase', 'boue-feuilles', 'vase'], ['boue-feuilles', 'vase', 'herbe-rase'], ['vase', 'herbe-rase', 'boue-feuilles']],
-  plaine: [['prairie', 'herbe-rase', 'cailloux'], ['prairie', 'cailloux', 'feuilles'], ['prairie', 'feuilles', 'herbe-rase']], // prairie toujours dominante : les sols sombres en grandes plaques faisaient des taches comme des ombres
-};
+/** Sols peints (src/assets/sols, LISEZMOI) : noms des fichiers. */
+export type SolNom = 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
 /** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 /** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
-/** Petites pierres autour de l'arène de colline (décors détaillés). */
-const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
 export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 15 };
 /** Couleur moyenne de chaque sol : posée tout de suite, en attendant l'image (Hervé, 21/12/2026 : sol noir une ou deux secondes au chargement de l'arène). */
 export const SOL_MOYENNE: Record<string, string> = {
   'peint-feuilles-hiver': '#5b5143', 'peint-prairie-automne': '#867258', 'peint-prairie-hiver': '#b6b7b2', 'peint-prairie-printemps': '#9f9e72', 'peint-roche-hiver': '#a8a79e', 'peint-vase-hiver': '#60594d', // saisons
-  'boue-feuilles': '#655536', cailloux: '#6d6353', ecorce: '#5f5743', feuilles: '#86714b', 'herbe-rase': '#626030', 'peint-feuilles': '#423829',
-  'peint-prairie': '#a79766', 'peint-roche': '#a09d91', 'peint-vase': '#564e3f', prairie: '#91875d', 'roc-gris': '#837b6e', 'roc-mousse': '#4f4a32', vase: '#504739',
+  'peint-feuilles': '#423829',
+  'peint-prairie': '#a79766', 'peint-roche': '#a09d91', 'peint-vase': '#564e3f',
 };
 export const solRepeat = (nom: string) => SOL_REPEAT[nom as SolNom] ?? 13;
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
   colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],
   bambou: [['peint-feuilles', 'peint-feuilles', 'peint-feuilles']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
 };
-/** Sols peints (par défaut) ou photographiés (?sols=photo, pour comparer). */
-export function solJeu(): 'peint' | 'photo' { return typeof location !== 'undefined' && new URLSearchParams(location.search).get('sols') === 'photo' ? 'photo' : 'peint'; }
 /** Version du sol d'un combat : tirée de sa disposition (obstacles), la même tant que dure le combat. */
-export function solVersion(terrain: TerrainKey, cle: string, jeu: 'peint' | 'photo' = solJeu()) {
+export function solVersion(terrain: TerrainKey, cle: string) {
   let h = 2166136261; for (let i = 0; i < cle.length; i++) { h ^= cle.charCodeAt(i); h = Math.imul(h, 16777619); }
-  h >>>= 0; const vs = (jeu === 'peint' ? SOL_PEINT : SOL_VERSIONS)[terrain];
+  h >>>= 0; const vs = SOL_PEINT[terrain];
   return { index: h % vs.length, noms: vs[h % vs.length], variante: (h >>> 8) % 997 };
 }
 /** Poids des sols en un point : 1er partout, 2e en grandes plaques, 3e en taches (une zone sur trois à peu près). */
@@ -484,14 +476,14 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (terrain === 'colline') {
       const inked: G[] = [];
       for (let k = 0; k < 40; k++) { const p = around(k, 0.45, 2.6); if (!p) continue;
-        if (decorFin()) { // vraies petites pierres à moitié enterrées, à la place des rochers à facettes (Hervé, 22/12/2026)
+        if (peinture()) { // vraies petites pierres à moitié enterrées, à la place des rochers à facettes (Hervé, 22/12/2026)
           const rk = PETITES[k % PETITES.length], h = (0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4)) * (rk === 'dresse-petit' ? 1.7 : rk === 'falaise-petit' ? 1.25 : 1.05);
           poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - h * (0.15 + R(k, 21) * 0.2), z: p.z, h, rot: R(k, 22) * 6.28, sx: 0.85 + R(k, 23) * 0.4, sz: 0.85 + R(k, 24) * 0.4 }); continue; }
         inked.push(E.rock(p.x, hf(p.x, p.z) - 0.06, p.z, 0.16 + R(k, 3) * 0.22 * (0.6 + p.d * 0.4), 300 + k, 1.2 + R(k, 4) * 0.8)); }
       if (inked.length) { const m = new THREE.Mesh(mergeGeometries(inked, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.014)); }
       for (let k = 0; k < 16; k++) { const p = around(k + 50, 0.7, 2.8); if (!p) continue; const rk = ROCHES[k % ROCHES.length], t = rocheTaille(rk, R(k, 5), R(k, 6), R(k, 7), 1.5 + p.d * 0.3);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.08 - R(k, 8) * 0.2 * t.h, z: p.z, h: t.h, rot: R(k, 9) * 6.28, sx: t.sx, sz: t.sz }); }
-      for (let k = 0; k < (decorFin() ? 2 : 7); k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
+      for (let k = 0; k < (peinture() ? 2 : 7); k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
@@ -513,7 +505,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (themed && peinture()) { // massifs Meshy d'Hervé (20/12/2026) autour de la grille : susuki (plaine, colline), fougères (bambouseraie, colline)
     const v = o.sol?.variante || 0, put = (k: 'susuki' | 'fougere', n: number, seed: number, h0: number, dh: number, d0 = 0.3, d1 = 2.4) => {
       for (let i = 0; i < n; i++) { const p = around(i + seed + v, d0, d1); if (!p) continue; poses.push({ k, x: p.x, y: hf(p.x, p.z) - 0.03, z: p.z, h: (h0 + R(i, seed % 97) * dh) * (p.z > hz ? 0.7 : 1), rot: R(i + v, seed % 89) * 6.28 }); } };
-    if (decorFin()) { // grands arbres aux quatre coins, toujours hors des cases ; ceux de la plaine un tiers plus hauts (Hervé, 22/12/2026)
+    if (peinture()) { // grands arbres aux quatre coins, toujours hors des cases ; ceux de la plaine un tiers plus hauts (Hervé, 22/12/2026)
       const mort = saisonOn() === 'hiver' ? 'saule' : 'arbre';
       const A: [ObjetKey, number, number, number, number][] = terrain === 'plaine' ? [['arbre', -hx - 1.7, -hz + 0.7, 2.53, 0], [mort, hx + 1.8, -hz + 0.5, 2.4, 0.3], ['arbre', -hx - 1.95, hz - 0.9, 2, 2], ['arbre', hx + 2.05, hz - 1.6, 2.13, 4], ['souche', hx + 0.75, -hz + 2.4, 0.5, 1], ['souche', -hx - 0.7, 0.4, 0.42, 3]]
         : terrain === 'colline' ? [['pin', -hx - 1.15, -hz + 1.1, 1.5, 0.3], ['pin3', hx + 1.3, -hz + 0.6, 1.9, 1], ['pin2', -hx - 1.4, hz - 1.6, 1.8, 0.2], ['pin', hx + 1.25, hz - 1.7, 1.3, 2.9]] : [];
@@ -556,7 +548,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), d = dEdge(x, z);
       if (d < 0.15 || d > 3 || vnoise(x * 1.1, z * 1.1, 77) < 0.5) return null; // en massifs, pas en tapis
       return [x, hf(x, z) - 0.01, z, (z > hz ? 0.14 : 0.2) + rr() * 0.08];
-    }, 19, tones));
+    }, 19, herbesDeSaison(tones)));
   }
   if (wet) { // roseaux et massettes (Hervé, 18/12/2026 : plus de roseaux dans les marais) : touffes serrées autour de l'arène,
     // et petites touffes aux coins des cases, jamais au centre où se tient le pion
@@ -588,7 +580,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         c.translate(p.x, Y - 0.05 + (stump ? L / 2 - 0.04 : r * 0.35), p.z); logs.push(c);
         if (!stump && R(k, 26) > 0.4) { const b = new THREE.CylinderGeometry(r * 0.25, r * 0.4, L * 0.35, 6); b.translate(0, L * 0.17, 0); b.rotateZ(0.9); b.rotateY(R(k, 27) * 6.28); b.translate(p.x, Y + r * 0.6, p.z); logs.push(b); } }
       if (logs.length) { const lg = mergeGeometries(logs, false)!;
-        const lm = o.ecorce ? new THREE.MeshStandardMaterial({ map: o.ecorce.map, normalMap: o.ecorce.normal || null, color: 0xc2b8a4, roughness: 0.95 }) : E.inkMat();
+        const lm = E.inkMat();
         const m = new THREE.Mesh(lg, lm); m.name = 'troncs'; m.castShadow = m.receiveShadow = true; out.add(m); out.add(E.inkOutline(lg, 0.008)); }
       for (let k = 0; k < 7; k++) { const p = around(k + 1600 + v, 0.4, 2.6); if (!p) continue; const rk = ROCHES[(k + v) % ROCHES.length], t = rocheTaille(rk, R(k, 31), R(k, 32), R(k, 33), 0.7 + R(k, 34) * 0.6);
         poses.push({ k: rk, x: p.x, y: Y - 0.08 - R(k, 35) * 0.3 * t.h, z: p.z, h: t.h, rot: R(k + v, 36) * 6.28, sx: t.sx, sz: t.sz }); }

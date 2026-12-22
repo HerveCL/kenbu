@@ -11,6 +11,8 @@ const URLS = import.meta.glob('../assets/decor/*', { eager: true, query: '?url',
 const url = (f: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + f))?.[1];
 
 /** Clarté médiane de la peinture de chaque pierre : toutes ramenées au même gris. */
+/** Sans carte de relief : sur les aiguilles fines des pins, elle ne se voyait pas et ralentissait l'image (Colline : 12 ms sur le PC d'Hervé, 22/12/2026). */
+const SANS_RELIEF = ['pin', 'cedre', 'pinhaut'];
 const PIERRE: Record<string, number> = { pierres: 0.425, dalle: 0.74, dresse: 0.502, falaise: 0.498, rochers: 0.489 };
 /** Peintures trop sombres (écorces) éclaircies. */
 const CLAIR: Record<string, number> = { arbre: 0.62, souche: 0.8 };
@@ -57,7 +59,7 @@ function teintes(n: string) {
 const faits = new Map<string, Promise<Objet>>();
 export function chargerFin(n: string): Promise<Objet> {
   if (!faits.has(n)) faits.set(n, (async () => {
-    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), image(m + '-relief.webp', false)]);
+    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), SANS_RELIEF.includes(m) ? null : image(m + '-relief.webp', false)]);
     const geo = forme(d), mat = new THREE.MeshToonMaterial({ map, normalMap: relief, gradientMap: toonRamp(), side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{' + teintes(m) + '}'); };
     mat.customProgramCacheKey = () => 'fin-' + m;

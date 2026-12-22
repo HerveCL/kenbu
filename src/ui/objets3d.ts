@@ -51,7 +51,10 @@ export function rocheTaille(k: ObjetKey, a: number, b: number, c: number, scale 
   return { h, sx: 0.85 + b * 0.35, sz: 0.85 + c * 0.35 };
 }
 export type Peinture = 'estampe';
-export const OBJETS: ObjetKey[] = [...PINS, 'rochers', 'bambou', 'lanterne', 'torii', ...ROCHES_NUES, ...FLORE];
+/** Petites pierres très légères (décors détaillés) : autour de l'arène de colline et sur les collines du plateau. */
+export const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
+/** Objets Meshy d'Hervé préparés dans src/assets/objets ; pins, rochers, souche et tronc viennent des décors détaillés (decorfin.ts, 22/12/2026). */
+export const OBJETS: ObjetKey[] = ['bambou', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -193,7 +196,7 @@ function prepare(d: Baked, key: ObjetKey): Objet {
 /** Charge les objets une seule fois chacun. Le plateau ne charge pas les troncs et les plantes de l'arène (FLORE) : leur préparation
  *  (contour de plusieurs dizaines de milliers de facettes) retardait la première image du plateau sur une machine lente. */
 const one = new Map<ObjetKey, Promise<Objet>>();
-export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
+function loadObjets(keys: ObjetKey[]): Promise<Lib> {
   return Promise.all(keys.map(k => {
     if (!one.has(k)) one.set(k, (async () => {
       const url = Object.entries(URLS).find(([f]) => f.endsWith('/' + k + '.json'))![1];
@@ -202,15 +205,15 @@ export function loadObjets(keys: ObjetKey[] = OBJETS): Promise<Lib> {
     return one.get(k)!.then(o => [k, o] as const);
   })).then(e => Object.fromEntries(e) as Lib);
 }
-/** Objets de l'arène avec les décors détaillés (Hervé, 22/12/2026) : seulement ceux qu'on pose. */
-export async function loadArene(poses: Pose[]): Promise<Lib> {
+/** Charge les objets à poser, et seulement ceux-là : décors détaillés (Hervé, 22/12/2026) ou objets d'Hervé. */
+export async function charger(poses: Pose[]): Promise<Lib> {
   const keys = [...new Set(poses.map(p => p.k))], lib = {} as Lib;
   await Promise.all(keys.map(async k => { const m = modele(k); lib[k] = m ? { ...await chargerFin(m), sansTrait: sansContour(m) } : (await loadObjets([k]))[k]; }));
   const f = lib.arbre && await matiereFeuilles(saisonOn()); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
   return lib;
 }
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
-export const OBJETS_PLATEAU: ObjetKey[] = OBJETS.filter(k => !(FLORE as ObjetKey[]).includes(k));
+export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
 export const FLORE_PLATEAU: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere'];
 

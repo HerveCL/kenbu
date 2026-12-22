@@ -4,7 +4,7 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import * as C from '../engine/campaign';
-import { jourEtape, saisonDu, SAISONS } from '../engine/temps';
+import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import * as H from '../engine/histoire';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
 import * as S from '../engine/board';
@@ -75,7 +75,7 @@ export function readCampaign(): Campaign | null {
 // ---------- état ----------
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
-  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure): void;
+  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison): void;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
 }
@@ -126,7 +126,7 @@ function launch(g: Game) {
   const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit }));
   g.units = g.units.filter(u => u.owner !== 0);
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
-  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id));
+  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key);
 }
 function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen + (narrow() ? ' tel' : ''); draw(); }
 export function hideCampaign() { if (marche) couper(); root().hidden = true; }
