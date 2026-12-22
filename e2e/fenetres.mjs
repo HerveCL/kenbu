@@ -1,0 +1,72 @@
+/* Fenêtres sur PC, style commun du design system (choix d'Hervé, 22/12/2026) : papier sans cadre, une seule police, rien sous 15 px,
+   rien de coupé ni à faire défiler, un seul sceau au plus, grisé quand l'action est impossible. Photos : shots/fenetres-<nom>[-1366].png */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
+const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
+
+async function tour(width, height) {
+  const suf = width === 1920 ? '' : '-' + width, ctx = await browser.newContext({ viewport: { width, height } }); ctx.setDefaultTimeout(process.env.CI ? 90000 : 30000);
+  const page = await ctx.newPage(); page.on('pageerror', e => note('page' + suf, 'erreur JS ' + e.message));
+  const click = async sel => { await page.waitForSelector(sel); await page.evaluate(s => document.querySelector(s).click(), sel); };
+  /** Contrôles communs à toutes les fenêtres ; boite = la fenêtre, sceaux = nombre attendu. */
+  const verifie = async (nom, boite, sceaux) => {
+    await page.mouse.move(5, 5); await page.waitForTimeout(60); await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
+    const r = await page.evaluate(boite => {
+      const f = document.querySelector(boite); if (!f) return null;
+      const b = f.getBoundingClientRect(), cs = getComputedStyle(f), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())), kanji = e => /^[\u3000-\u9fff\s]+$/.test(e.textContent), dit = e => (e.className?.baseVal ?? e.className) + ' « ' + e.textContent.trim().slice(0, 24) + ' »';
+      const rouge = e => /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor);
+      return { cadre: getComputedStyle(f, '::after').boxShadow !== 'none' && getComputedStyle(f, '::after').display !== 'none' || cs.borderTopWidth !== '0px',
+        papier: /papier/.test(cs.backgroundImage), hors: b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1, defile: [f, ...f.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map(dit),
+        petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9).map(dit), police: txt.filter(e => !kanji(e) && !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(dit), italique: txt.filter(e => getComputedStyle(e).fontStyle === 'italic').map(dit),
+        coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(dit), dehors: txt.filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left || q.right > b.right + 1; }).map(dit),
+        sceaux: [...f.querySelectorAll('button')].filter(e => vu(e) && rouge(e)).length, bleme: [...f.querySelectorAll('button:disabled')].filter(e => vu(e) && rouge(e)).length };
+    }, boite);
+    if (!r) return note(nom + suf, 'fenêtre absente');
+    if (r.cadre) note(nom + suf, 'un cadre entoure la fenêtre'); if (!r.papier) note(nom + suf, 'pas sur le papier'); if (r.hors) note(nom + suf, 'dépasse de l\'écran');
+    for (const [k, t] of [['defile', 'il faut faire défiler'], ['petits', 'textes sous 15 px'], ['police', 'autre police que Faustina'], ['italique', 'texte en italique'], ['coupes', 'textes coupés'], ['dehors', 'hors de la fenêtre']]) if (r[k].length) note(nom + suf, t + ' : ' + [...new Set(r[k])].slice(0, 6).join(', '));
+    if (r.sceaux !== sceaux) note(nom + suf, `${r.sceaux} sceau(x) au lieu de ${sceaux}`); if (r.bleme) note(nom + suf, 'bouton impossible encore rouge');
+  };
+
+  await page.addInitScript(() => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  // partie simple : aide, composition du clan, réglages, abandon, fin de partie
+  await click('#aNew'); for (let i = 1; await page.$('#tNext'); i++) { await verifie('aide-' + i, '#modalBody', 1); await click('#tNext'); } await verifie('aide-6', '#modalBody', 1); await click('#tDone');
+  await verifie('partie-vide', '.dpage', 0);
+  await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
+  if (!/1 bannière/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
+  await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
+  for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
+  await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]'); await click('[data-regle="terr:non"]');
+  const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: [s.aiLevel, s.combatMode].join(), on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
+  if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Plaine seulement,Automatiques' || etat.t !== 1) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
+  await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
+  await click('#menu'); await click('#settingsAsk'); await verifie('reglages', '#modalBody', 1); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
+  const regl = await page.evaluate(() => ({ ouvert: !document.getElementById('modal').hidden, on: [...document.querySelectorAll('#modal .dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), s: JSON.parse(localStorage.getItem('kenbu.settings.v1')) }));
+  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène,Plan simple' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
+  await click('#setDone'); await click('#menu'); await click('#newGameAsk'); await verifie('abandon', '#modalBody', 1); await click('#keep');
+
+  // campagne : départ, histoire, carte, arrivée, bilan, camp, sanctuaire, enquête, fin
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); }); await click('#aCamp');
+  for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('campagne', '.dpage', 1); await click('#toCamp');
+  const S = '.campagne .sheet'; await verifie('prologue', S, 1); await click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+  const enc = await page.evaluate(() => { const b = document.querySelector('.campagne .cband'), r = b.getBoundingClientRect(); return { bas: Math.abs(r.bottom - innerHeight) < 1 && r.left === 0, encre: /encre/.test(getComputedStyle(b, '::before').backgroundImage), petits: [...b.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).map(e => e.textContent) }; });
+  if (!enc.bas || !enc.encre || enc.petits.length) note('carte' + suf, 'bandeau pas en lavis d\'encre ' + JSON.stringify(enc)); await page.screenshot({ path: `shots/fenetres-carte${suf}.png` });
+  await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });
+  await click('.campagne .go'); await verifie('arrivee', S, 1); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
+  await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1); await click('[data-act=accept]'); await verifie('camp', S, 1);
+  const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
+  await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: 5, wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
+  await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
+  await va('indice', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
+  await va('enquete', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.path = [0, 1, 2, 3, 4, 5, 6].map(k => at(k).id); d.goto('enquete'); }, 1);
+  await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);
+  await ctx.close();
+}
+await Promise.all([tour(1920, 1080), tour(1366, 768)]);
+await browser.close(); stop();
+console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);
