@@ -156,7 +156,7 @@ export class Arena3D {
   private floor: THREE.Object3D | null = null;
   private big = false;
   private ink: E.LightSet;
-  /** Heure de la journée (essai du 22/12/2026, ?heure=). */
+  /** Heure de la journée (heures.ts). */
   readonly amb: Ambiance; private lanternes: AmbianceLieu['lanternes'] = [];
   frames = 0;
   /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue) et du cadre doré, en cases. */

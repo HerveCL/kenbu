@@ -1,4 +1,5 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
+import { heurePartie, poserHeure } from './ui/heures';
 import './style.css';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
@@ -109,13 +110,13 @@ function resumeGame() {
   const s = readSave(); if (!s) return;
   seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
   S.ensureIdentities(g); // parties sauvegardées avant les noms
-  S.useGame(g); arena = null; queue = []; placing = null;
+  S.useGame(g); arena = null; queue = []; placing = null; poserHeure(heurePartie(seed));
   addLog('Partie reprise.');
   beginTurn();
 }
 
 function newGame(sd?: number) {
-  seed = sd || (Date.now() % 100000) + 1;
+  seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
   g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape });
   g.kanabo = kanabo; g.rules = { renfort };
   clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
@@ -1046,8 +1047,8 @@ if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') imp
 newGame(+(qs.get('seed') || 0) || undefined);
 // campagne : la carte lance chaque bataille ici (placement de ton clan, armée ennemie déjà en place) et y revient à la fin
 initCampaign({
-  playBattle(gg, entries, ai) {
-    campBattle = true; campReports = []; aiLevel = ai;
+  playBattle(gg, entries, ai, heure) {
+    campBattle = true; poserHeure(heure); campReports = []; aiLevel = ai;
     seed = gg.seed; g = gg; g.kanabo = kanabo; terrainOn = true; S.useGame(g);
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();

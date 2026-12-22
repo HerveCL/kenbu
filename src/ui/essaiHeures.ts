@@ -17,8 +17,8 @@ export function avis(ms: number) { return ms <= 11 ? 'fluide, avec de la marge' 
 export async function mesurer(v: Vue, heure: Heure, duree: number): Promise<Mesure> {
   const gl = v.renderer.getContext(), px = new Uint8Array(4), ms: number[] = [];
   const image = () => new Promise<number>(r => requestAnimationFrame(r));
-  setHeure(heure);
-  for (let i = 0; i < 5; i++) { await image(); v.renderNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } // premières images : préparation des matières, hors mesure
+  setHeure(heure); const d0 = performance.now();
+  for (let i = 0; i < 30; i++) { await image(); v.renderNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (performance.now() - d0 > 1500) break; } // premières images : préparation des matières, hors mesure
   const t0 = await image(); let t = t0, n = 0;
   while (t - t0 < duree) { const a = performance.now(); v.renderNow(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ms.push(performance.now() - a); t = await image(); n++; }
   return { heure, ms: milieu(ms), ips: Math.round(n * 1000 / (t - t0)) };

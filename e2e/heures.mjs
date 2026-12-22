@@ -1,5 +1,5 @@
-/* Heures de la journée (essai du 22/12/2026) : rien ne change sans ?heure= ni ?essai=heures ; avec le panneau d'essai, chaque heure
-   se pose sur le plateau et dans l'arène, « plein jour » rend la lumière habituelle, et la mesure de fluidité donne quatre résultats. */
+/* Heures de la journée (22/12/2026) : une heure fixe par bataille, la même sur le plateau, dans l'arène et à la reprise ; avec le panneau
+   d'essai (absent du jeu publié), chaque heure se pose, « plein jour » rend la lumière validée, et la mesure donne quatre résultats. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome } from './serveur.mjs';
@@ -19,8 +19,12 @@ const etat = a => page.evaluate(a => window[a].amb.etat(), a);
 
 await partie('');
 ok(!(await page.$('#essaiH')), 'jeu normal : pas de panneau d’essai');
-const e0 = await etat('kenbu3d'); ok(e0.heure === null && !e0.air && !e0.lanternes && !e0.voile, 'jeu normal : lumière habituelle, rien d’ajouté');
-const jourPlateau = await lum('kenbu3d');
+const e0 = await etat('kenbu3d'); ok(['aube', 'jour', 'crepuscule', 'nuit'].includes(e0.heure), 'jeu normal : heure de la bataille, ' + e0.heure);
+await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await page.waitForFunction(() => window.kenbuDebug.arena && window.kenbuArena3d.objets === 'ok');
+ok((await etat('kenbuArena3d')).heure === e0.heure, 'même heure dans l’arène');
+await page.goto(base + '?leger&seed=77'); await click('#aResume'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok');
+ok((await etat('kenbu3d')).heure === e0.heure, 'même heure en reprenant la partie');
+await partie('&heure=jour'); const jourPlateau = await lum('kenbu3d');
 
 await partie('&essai=heures');
 for (const [api, nom] of [['kenbu3d', 'plateau'], ['kenbuArena3d', 'arène']]) {
@@ -28,12 +32,12 @@ for (const [api, nom] of [['kenbu3d', 'plateau'], ['kenbuArena3d', 'arène']]) {
   const ref = api === 'kenbu3d' ? jourPlateau : await lum(api), vus = new Set();
   for (const h of ['aube', 'crepuscule', 'nuit']) {
     await click(`#essaiH [data-h=${h}]`); const e = await etat(api); vus.add(await lum(api));
-    ok(e.heure === h && e.air === 1 && e.voile, `${nom} : ${h} posée`);
+    ok(e.heure === h && e.voile && e.lucioles === (h === 'nuit' ? 1 : 0) && e.brume > 0 === (h !== 'crepuscule'), `${nom} : ${h} posée (lucioles la nuit seulement, pas de brume au crépuscule)`);
     if (h !== 'aube') ok(e.lanternes >= 1, `${nom} : ${e.lanternes} lanterne(s) allumée(s), ${h}`);
   }
   ok(vus.size === 3, nom + ' : trois lumières différentes');
   await click('#essaiH [data-h=jour]'); const j = await lum(api), e = await etat(api);
-  ok(j === ref && !e.air && !e.lanternes && !e.voile, `${nom} : « plein jour » rend la lumière habituelle` + (j === ref ? '' : `\n  ${j}\n  ${ref}`));
+  ok(j === ref && !e.lucioles && !e.brume && !e.lanternes && !e.voile, `${nom} : « plein jour » rend la lumière validée, sans brume` + (j === ref ? '' : `\n  ${j}\n  ${ref}`));
 }
 await click('#essaiH [data-h=nuit]'); await click('#essaiH [data-m]');
 await page.waitForFunction(() => document.querySelectorAll('#essaiH dd').length === 4, null, { timeout: 240000 });

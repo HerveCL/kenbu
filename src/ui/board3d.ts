@@ -197,7 +197,7 @@ export class Board3D {
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
   private ink: E.LightSet;
-  /** Heure de la journée (essai du 22/12/2026, ?heure=). */
+  /** Heure de la journée (heures.ts). */
   readonly amb: Ambiance; private lanternes: AmbianceLieu['lanternes'] = [];
   private backdrop: Backdrop;
   frames = 0;

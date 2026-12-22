@@ -1,6 +1,6 @@
-/* Kenbu – mise en lumière du plateau et de l'arène selon l'heure (PC, essai du 22/12/2026 ; réglages dans heures.ts).
+/* Kenbu – mise en lumière du plateau et de l'arène selon l'heure (PC, 22/12/2026 ; réglages dans heures.ts).
    Pas d'effet plein écran coûteux ni de lampe à ombres : une seule lumière porte des ombres, comme avant ; les lanternes éclairent
-   sans ombre ; poussières et lucioles tiennent en un seul dessin ; la teinte de l'image est un simple voile posé sous les repères. */
+   sans ombre ; les lucioles tiennent en un seul dessin ; la teinte de l'image est un simple voile posé sous les repères. */
 import * as THREE from 'three';
 import { REGLAGES, heureOn, type Heure, type ReglageHeure } from './heures';
 import { WIND, rng } from './estampe3d';
@@ -48,14 +48,14 @@ export class Ambiance {
     }
     this.teinter(R);
     this.vider();
-    if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.air) this.poserAir(R.air, lieu); }
+    if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles) this.poserLucioles(R.lucioles, lieu); }
   }
 
   /** Brumes et eau : matières sans lumière, à teinter à la main. */
   private teinter(R: ReglageHeure) {
     this.s.scene.traverse(o => {
       const m = (o as THREE.Mesh).material as (THREE.MeshBasicMaterial & THREE.ShaderMaterial) | undefined; if (!m) return;
-      if (o.name === 'brume' || o.parent?.name === 'fog') { m.userData.op ??= m.opacity; m.color.set(R.brume); m.opacity = Math.min(1, m.userData.op * R.brumeForce); }
+      if (o.name === 'brume' || o.parent?.name === 'fog') { m.userData.op ??= m.opacity; m.color.set(R.brume); m.opacity = Math.min(1, m.userData.op * R.brumeForce); o.visible = R.brumeForce > 0; }
       if (o.name === 'grille') m.color.setScalar(1 + (R.grille || 0)); // encre sombre le jour, trait pâle la nuit
       if (o.name === 'eau' && m.uniforms?.uTeinte) {
         m.uniforms.uTeinte.value.set(R.eau); m.uniforms.uCielBas.value.set(R.cielBas); m.uniforms.uCielHaut.value.set(R.cielHaut); m.uniforms.uSoleilCol.value.set(R.eclats);
@@ -63,6 +63,8 @@ export class Ambiance {
       }
     });
   }
+
+  private brumes() { let n = 0; this.s.scene.traverse(o => { if (o.visible && (o.name === 'brume' || o.parent?.name === 'fog')) n++; }); return n; }
 
   private vider() {
     this.groupe.children.forEach(o => { const p = o as THREE.Points; if (p.isPoints) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } if ((o as THREE.Sprite).isSprite) (o as THREE.Sprite).material.dispose(); });
@@ -95,32 +97,32 @@ export class Ambiance {
     }
   }
 
-  /** Poussières dans la lumière ou lucioles : un seul dessin, mouvement calculé par la carte graphique. */
-  private poserAir(a: NonNullable<ReglageHeure['air']>, lieu: AmbianceLieu) {
+  /** Lucioles : un seul dessin, mouvement et clignotement calculés par la carte graphique. */
+  private poserLucioles(a: NonNullable<ReglageHeure['lucioles']>, lieu: AmbianceLieu) {
     const r = rng(41), pos: number[] = [], g = new THREE.BufferGeometry();
     for (let i = 0; i < a.n; i++) { let x = (r() - 0.5) * (lieu.ex + 6), z = (r() - 0.5) * (lieu.ez + 5);
-      if (a.lucioles && Math.abs(x) < lieu.ex / 2 && Math.abs(z) < lieu.ez / 2) { if (r() < 0.5) x = Math.sign(x || 1) * (lieu.ex / 2 + r() * 2.5); else z = Math.sign(z || 1) * (lieu.ez / 2 + r() * 2); } // autour du champ : sur les cases, elles se confondraient avec les pastilles dorées
-      pos.push(x, 0.35 + r() * (a.lucioles ? 0.9 : 2.2), z); }
+      if (Math.abs(x) < lieu.ex / 2 && Math.abs(z) < lieu.ez / 2) { if (r() < 0.5) x = Math.sign(x || 1) * (lieu.ex / 2 + r() * 2.5); else z = Math.sign(z || 1) * (lieu.ez / 2 + r() * 2); } // autour du champ : sur les cases, elles se confondraient avec les pastilles dorées
+      pos.push(x, 0.35 + r() * 0.9, z); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTime: WIND.uTime, uCol: { value: new THREE.Color(a.couleur) }, uTaille: { value: a.taille }, uLuciole: { value: a.lucioles ? 1 : 0 }, uHaut: { value: 800 } },
-      vertexShader: `uniform float uTime, uTaille, uLuciole, uHaut; varying float vA;
+      uniforms: { uTime: WIND.uTime, uCol: { value: new THREE.Color(a.couleur) }, uTaille: { value: a.taille }, uHaut: { value: 800 } },
+      vertexShader: `uniform float uTime, uTaille, uHaut; varying float vA;
         void main() { float k = position.x * 7.3 + position.z * 3.1; vec3 p = position;
-          p += vec3(sin(uTime * .21 + k), sin(uTime * .33 + k * 1.7) * .45, cos(uTime * .17 + k * .6)) * mix(.5, .7, uLuciole);
-          vA = mix(.32 + .2 * sin(uTime * .6 + k), smoothstep(-.35, .9, sin(uTime * 1.1 + k * 2.3)), uLuciole);
+          p += vec3(sin(uTime * .21 + k), sin(uTime * .33 + k * 1.7) * .45, cos(uTime * .17 + k * .6)) * .7;
+          vA = smoothstep(-.35, .9, sin(uTime * 1.1 + k * 2.3));
           vec4 mv = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv;
-          vec4 q = projectionMatrix * (mv + vec4(0., uTaille * mix(1., 2.4, uLuciole), 0., 0.));
-          gl_PointSize = max(2., (q.y / q.w - gl_Position.y / gl_Position.w) * uHaut); }`,
-      fragmentShader: `uniform vec3 uCol; uniform float uLuciole; varying float vA;
-        void main() { float d = length(gl_PointCoord - .5) * 2.; float a = mix(smoothstep(1., .2, d) * .55, smoothstep(.32, .12, d) + pow(max(0., 1. - d), 2.) * .45, uLuciole); gl_FragColor = vec4(uCol, a * vA);
+          vec4 q = projectionMatrix * (mv + vec4(0., uTaille, 0., 0.));
+          gl_PointSize = max(3., (q.y / q.w - gl_Position.y / gl_Position.w) * uHaut * .5); }`,
+      fragmentShader: `uniform vec3 uCol; varying float vA;
+        void main() { float d = length(gl_PointCoord - .5) * 2.; float a = smoothstep(.45, .15, d) + pow(max(0., 1. - d), 2.) * .45; gl_FragColor = vec4(uCol, a * vA);
           #include <colorspace_fragment>
         }` });
-    const p = new THREE.Points(g, m); p.name = 'air'; p.frustumCulled = false; p.renderOrder = 6; p.raycast = () => {};
+    const p = new THREE.Points(g, m); p.name = 'lucioles'; p.frustumCulled = false; p.renderOrder = 6; p.raycast = () => {};
     p.onBeforeRender = rd => { m.uniforms.uHaut.value = rd.domElement.height; };
     this.groupe.add(p);
   }
 
   /** Pour les tests : ce qui est posé dans la scène. */
   etat() { const n = (f: (o: THREE.Object3D) => boolean) => this.groupe.children.filter(f).length;
-    return { heure: this.active, lanternes: n(o => (o as THREE.PointLight).isPointLight), air: n(o => o.name === 'air'), voile: !!this.voile, soleil: this.s.sun.position.clone().normalize().toArray() }; }
+    return { heure: this.active, lanternes: n(o => (o as THREE.PointLight).isPointLight), lucioles: n(o => o.name === 'lucioles'), brume: this.brumes(), voile: !!this.voile, soleil: this.s.sun.position.clone().normalize().toArray() }; }
 }

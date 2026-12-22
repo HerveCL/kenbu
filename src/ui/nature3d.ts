@@ -207,7 +207,7 @@ export function natureBoard(v: NatureBoardIn) {
   { // herbe en touffes (pas au centre des cases), brume au loin
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
-      if ((v.fondu && f.dmin > FADE[0] + 0.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
+      if (f.dmin > (v.fondu ? FADE[0] + 0.4 : 3.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02) return null;
       return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11));
     if (v.herbes !== false) out.add(E.tallGrass(14000, rr => { // herbes hautes au vent : partout sur les plaines, et la prairie autour
       const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
@@ -225,6 +225,10 @@ export function natureBoard(v: NatureBoardIn) {
       if (f.dmin > FADE[1] || rr() < smooth(1.4, v.fondu ? FADE[0] + 0.3 : 3.2, f.dmin)) return null;
       return [x, f.h - 0.01, z, 0.3];
     }, 13));
+    // prairie autour du champ : touffes en massifs, de plus en plus rares (en plein jour, sans brume, le sol nu se voyait ; Hervé, 22/12/2026)
+    if (v.herbes !== false && !v.fondu) out.add(E.tallGrass(2600, rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
+      if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
+      return [x, f.h - 0.02, z, 0.17 + rr() * 0.12]; }, 29, [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 1)]));
     const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8]); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
@@ -482,13 +486,13 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
     } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
-      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28 }); }
+      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
       for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
       // la forêt continue jusque dans les coins de l'écran, devant compris (Hervé, 20/12/2026) : bosquets serrés aux quatre coins
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 0; k < 70; k++) {
         const id = k + (sx > 0 ? 100 : 0) + (sz > 0 ? 200 : 0), x = sx * (hx + 0.3 + R(id, 81) * 3.6), z = sz * (hz - 1.2 + R(id, 82) * 3.8);
         if (dEdge(x, z) < 0.3) continue; const front = sz > 0;
-        if (k < 7) poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28 });
+        if (k < 7) poses.push({ k: 'bambou', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28, sansTrait: true });
         else cul.push(E.bambooCulm(x, hf(x, z), z, (0.9 + R(id, 85) * 1.0) * (front ? 0.8 : 1), 1900 + id));
       }
       const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);
