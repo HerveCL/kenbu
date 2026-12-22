@@ -32,6 +32,9 @@
 .oli{display:grid;grid-template-columns:minmax(0,1fr) 330px;align-items:center;gap:28px;min-height:64px;padding:6px 0;border-bottom:1px solid #4a2c1822}
 .olb b{display:block;font-size:17px;line-height:1.25}.olb span{display:block;margin-top:2px;font-size:15px;line-height:1.25;color:#6b4a2e}
 .modal .oli .dopt{border:0}.modal .oli .dopt button{min-height:44px;border-radius:6px}.modal .oli .vol{width:100%}
+.oessai{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:28px;margin:18px 0 0;font-size:17px;line-height:1.35}.oessai span{padding-top:9px}
+.modal .oessai .lien{min-height:44px;padding:4px 8px;margin-left:-8px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 17px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:4px}
+.modal .oessai .lien:hover{background:#4a2c1814}.modal .oessai .lien:disabled{opacity:.5}
 .orc{display:grid;grid-template-columns:1fr 1fr;gap:44px}.modal .orc h3{margin-top:4px}
 .orac{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid #4a2c1822}
 .ok{display:flex;gap:6px;white-space:nowrap}.orac kbd{font:700 15px/1 Faustina,serif;color:#4a2c18}

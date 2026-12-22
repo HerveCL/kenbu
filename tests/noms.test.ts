@@ -102,9 +102,11 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
 
 test('réserve complète : un dessin pour chaque portrait des deux clans (22 en tout)', async () => {
   const { readdirSync } = await import('node:fs');
-  const files = readdirSync(new URL('../src/assets/portraits/', import.meta.url));
-  for (const clan of ['hishi', 'mitsuboshi']) for (const t of S.TYPE_KEYS) for (let n = 1; n <= N.PORTRAITS[t]; n++)
-    assert.ok(files.some(f => f.startsWith(`${clan}-${t}-${n}.`)), `portrait manquant : ${clan}-${t}-${n}`);
+  for (const dossier of ['portraits', 'portraits-petits']) { // buste entier (fenêtres) et cadrage serré (bandeaux)
+    const files = readdirSync(new URL(`../src/assets/${dossier}/`, import.meta.url));
+    for (const clan of ['hishi', 'mitsuboshi']) for (const t of S.TYPE_KEYS) for (let n = 1; n <= N.PORTRAITS[t]; n++)
+      assert.ok(files.some(f => f.startsWith(`${clan}-${t}-${n}.`)), `${dossier} : portrait manquant ${clan}-${t}-${n}`);
+  }
 });
 
 test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et la fiche', () => {

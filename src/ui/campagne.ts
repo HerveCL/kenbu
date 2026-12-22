@@ -289,7 +289,7 @@ function drawMap() {
   const steps = C.stepsOf(cc), jour = jourDe(cc.path.length - 1), sais = saisonDu(jour);
   // le rouleau : date, et les étapes rangées par saison
   const saisons = SAISONS.map(s => `<div class="${s === sais ? 'n' : s.jour < sais.jour ? 'd' : ''}"><b title="${s.nom}">${s.kanji}</b><span class="dots">${Array.from({ length: steps }, (_, i) => i).filter(i => saisonDu(jourEtape(i, steps)) === s).map(i => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('')}</span></div>`).join('');
-  const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
+  const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
   // écran PC peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
@@ -426,7 +426,7 @@ function drawBilan() {
     else ev = 'A survécu au combat.';
     const tag = dead ? '<span class="tag dead">† Mort</span>' : wnd ? '<span class="tag saved">Relevé, blessé</span>' : '<span class="tag ok">Indemne</span>';
     const W = wnd ? S.WOUNDS[wnd.wound] : null;
-    return `<div class="card${dead ? ' fall' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 72 : 104)}<span class="nm">${esc(m.name)}${dead ? ' <span class="cross">†</span>' : ''}${b.cid === cc.lord ? ' <span class="lordst">★</span>' : ''}</span>${typeTag(m.type)}
+    return `<div class="card${dead ? ' fall' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 72 : 104, false, true)}<span class="nm">${esc(m.name)}${dead ? ' <span class="cross">†</span>' : ''}${b.cid === cc.lord ? ' <span class="lordst">★</span>' : ''}</span>${typeTag(m.type)}
       ${tag}<div class="ev"><span class="evt">${ev}</span>${gain ? ` <b>+${gain} XP</b>` : ''}</div>${up ? `<span class="up">${up}</span>` : ''}${W ? `<div class="wd2"><b>Blessure : ${esc(W.name.toLowerCase())}</b><span>${esc(capF(W.effect))}</span></div>` : ''}</div>`;
   }).join('');
   const end = o.lordDead ? `<p class="grave">Ton seigneur est tombé : la campagne s'achève.</p>` : !o.members.length ? `<p class="grave">Ton clan est anéanti : la campagne s'achève.</p>` : '';
@@ -448,7 +448,7 @@ function drawCamp() {
     const promo = m.type !== 'cavalier' ? dash() : lvOf(m) < C.PROMO_LEVEL ? `<button class="btn" disabled title="Niveau ${C.PROMO_LEVEL} nécessaire">Niv. ${C.PROMO_LEVEL} requis</button>`
       : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 bannière libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} ${kk()}</span></button>`;
     const arms = armOpen === m.cid ? `<div class="wpick">${S.WEAPON_KEYS.map(k => `<button class="wc ${m.weapon === k ? 'on' : ''}" data-act="rearm" data-cid="${m.cid}" data-wpn="${k}" title="${S.WEAPONS[k].name}" ${m.weapon !== k && cc.koku < C.PRICES.arme ? 'disabled' : ''}>${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
-    return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 48 : 58)}</div>
+    return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 48 : 58, false, true)}</div>
       <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
       <div class="arm">${weaponImg(m.weapon, S.WEAPONS[m.weapon].name, 'carm')}<span>${S.WEAPONS[m.weapon].name}</span></div>
       <div class="wds">${wd}</div>
@@ -513,7 +513,7 @@ function drawSanctuary() {
   let block = '', can = true;
   if (r.event === 'ronin' && !r.used) {
     const room = free >= need, rich = cc.koku >= C.RONIN_PRICE; can = room && rich;
-    const clan = cc.clan.map(m => `<span class="sp">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 34)}<b>${banIcon(10)} ${S.TYPES[m.type].cost}</b></span>`).join('');
+    const clan = cc.clan.map(m => `<span class="sp">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 34, false, true)}<b>${banIcon(10)} ${S.TYPES[m.type].cost}</b></span>`).join('');
     block = `<div class="ptsbox"><div class="gauge">${clan}<span class="sp ronin${room ? '' : ' no'}"><span class="q">?</span><b>${banIcon(10)} ${need}</b></span></div>
       <p><b>Ton clan : ${pts} / ${cap} bannières</b>, ${free > 0 ? `${bannieres(free)} libre${free > 1 ? 's' : ''}` : 'aucune bannière libre'}. Le rōnin en porte ${need}.</p><p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${!room ? `<p class="no">Pas assez de place : renvoie un pion au camp pour lui faire de la place, ou poursuis ta route.</p>` : !rich ? `<p class="no">Il te manque ${C.RONIN_PRICE - cc.koku} koku.</p>` : ''}</div>`;
@@ -527,7 +527,7 @@ function drawSanctuary() {
 
 function drawEnd() {
   const cc = c!, won = cc.status === 'gagnee';
-  const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
+  const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const wins = Object.values(cc.results).filter(r => r === 'victoire').length, defs = Object.values(cc.results).filter(r => r === 'defaite').length;
   sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${won ? 'Ōmi est à toi' : 'La campagne s\'achève'}</h1><p>${won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Ton seigneur règne sur Ōmi.` : esc(cc.lostWhy || '')}</p></div></div>
     <div class="loot"><span class="c">Victoires <b>${wins}</b></span><span class="c">Défaites <b>${defs}</b></span><span class="c">Koku <b>${cc.koku}</b></span><span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span></div>
