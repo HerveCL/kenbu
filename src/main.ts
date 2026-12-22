@@ -1039,6 +1039,10 @@ for (const k of ['save', 'settings', 'tuto']) {
 retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
+// panneau d'essai des heures (22/12/2026), jamais dans le jeu publié
+if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') import('./ui/essaiHeures').then(M => M.panneauHeures({
+  vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
+  arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
 newGame(+(qs.get('seed') || 0) || undefined);
 // campagne : la carte lance chaque bataille ici (placement de ton clan, armée ennemie déjà en place) et y revient à la fin
 initCampaign({

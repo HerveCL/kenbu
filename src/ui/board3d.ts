@@ -37,6 +37,8 @@ import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, TURN
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
+import { Ambiance, type AmbianceLieu } from './ambiance3d';
+import { surHeure } from './heures';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
@@ -195,6 +197,8 @@ export class Board3D {
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
   private big = false;
   private ink: E.LightSet;
+  /** Heure de la journée (essai du 22/12/2026, ?heure=). */
+  readonly amb: Ambiance; private lanternes: AmbianceLieu['lanternes'] = [];
   private backdrop: Backdrop;
   frames = 0;
 
@@ -222,6 +226,8 @@ export class Board3D {
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup, this.goalGroup);
+    this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
+    surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
     this.backdrop = new Backdrop('plateau', fondStyle(), 11); this.backdrop.group.visible = false; this.camera.add(this.backdrop.group); this.scene.add(this.camera);
 
@@ -307,12 +313,12 @@ export class Board3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
-    this.floor = floor; this.decor = null;
+    this.floor = floor; this.decor = null; this.lanternes = [];
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
-      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts;
+      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         this.objets = 'charge';
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
@@ -377,7 +383,7 @@ export class Board3D {
   private applyView() {
     const cam = this.camera, v = this.view, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
     const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) + (v.d - d);
+    const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) * this.amb.brumeLoin() + (v.d - d);
     this.backdrop.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
     this.opts.onView?.(this.zoom > 1.01 || this.turned());
     this.request();
@@ -434,6 +440,9 @@ export class Board3D {
   private placeLights() {
     const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
     const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
+    if (!this.cells.length) return;
+    const xs = this.cells.map(c => this.w(c.q, c.r).x), zs = this.cells.map(c => this.w(c.q, c.r).z);
+    this.amb.appliquer(this.big, { lanternes: this.lanternes, ex: Math.max(...xs) - Math.min(...xs), ez: Math.max(...zs) - Math.min(...zs) });
   }
   private wantStretch(shape: string) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -448,7 +457,7 @@ export class Board3D {
     this.backdrop.group.visible = big;
     const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
-    const ch = big !== this.big; this.big = big;
+    const ch = big !== this.big; this.big = big; this.placeLights();
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
