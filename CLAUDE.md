@@ -38,7 +38,7 @@ Règles de référence : la **Bible du jeu** (https://claude.ai/artifact/CxtvdFY
    - la mémoire du projet ;
    - le jeu publié : toujours tout le dossier `dist`, en remplaçant l'ancien (une mise en ligne partielle a déjà cassé la 3D).
 
-Commandes : `npm run check` enchaîne tout (parties en version allégée en local, complète sur GitHub). Sur GitHub, les tests tournent en trois parties en même temps (`.github/workflows/ci.yml` ; tout nouveau fichier `e2e/*.mjs` y est joué) et « test » les résume. `npm run capture` pour des captures rapides. `npm run dev` lance le jeu en local.
+Commandes : `npm run check` enchaîne tout (parties en version allégée en local, complète sur GitHub). Sur GitHub (Hervé, 22/12/2026 : tests allégés selon le changement, l'attente était trop longue), `tools/ci/portee.mjs` choisit d'après les fichiers modifiés : décor, sons, images ou textes seuls = tests rapides et essais d'écran ; règles, interface ou tout autre fichier = parties complètes en plus. Les morceaux tournent en même temps (`.github/workflows/ci.yml` ; tout nouveau fichier `e2e/*.mjs` y est joué) et « test » les résume ; pas de second passage après la fusion. Un nouveau fichier de décor s'ajoute à la liste `DECOR_ET_TEXTES`, sinon il fait tout jouer. `E2E_VUES=desktop,divers node e2e/play.mjs` joue seulement ces morceaux en local. `npm run capture` pour des captures rapides. `npm run dev` lance le jeu en local.
 
 ## Décisions de jeu (ne pas changer sans l'accord d'Hervé)
 - Écran d'accueil : « Nouvelle partie » choisi alors qu'une partie est sauvegardée mène droit à la composition du clan, sans redemander « Reprendre / Abandonner » (Hervé, 21/12/2026 : doublon) ; la sauvegarde reste jusqu'au début de la nouvelle partie.

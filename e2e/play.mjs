@@ -16,6 +16,10 @@ const browser = await lancerChrome(chromium);
 const _newContext = browser.newContext.bind(browser);
 browser.newContext = async (o) => { const c = await _newContext(o); c.setDefaultTimeout(process.env.CI ? 90000 : 30000); return c; };
 const errors = [];
+// E2E_VUES=desktop,divers : seulement ces morceaux (GitHub les joue en même temps, tools/ci/portee.mjs) ; « divers » = accueil et petits essais à part
+const VUES = ['phone', 'desktop', 'phone2d', 'phoneB', 'divers'], choix = process.env.E2E_VUES ? process.env.E2E_VUES.split(',') : VUES;
+if (choix.some(v => !VUES.includes(v))) { console.error('E2E_VUES inconnu : ' + choix.join() + ' (au choix : ' + VUES.join() + ')'); process.exit(2); }
+const joue = v => choix.includes(v);
 const note = (vp, m) => errors.push(vp + ' : ' + m);
 const panelH = {}, arena3dChecks = {}; // hauteurs du panneau de l'arène vues pendant la partie, par écran : une seule attendue
 
@@ -39,7 +43,7 @@ async function checkAccueil(page, name, withSave) {
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
 // Écran d'accueil aux formats courants (PC 1920, 1366, téléphone petit), « Comment jouer » puis retour à l'accueil
-for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1366', width: 1366, height: 768 }, { name: 'acc-se', width: 375, height: 667 }]) {
+if (joue('divers')) for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1366', width: 1366, height: 768 }, { name: 'acc-se', width: 375, height: 667 }]) {
   const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note(v.name, 'erreur JS ' + e.message));
@@ -52,7 +56,7 @@ for (const v of [{ name: 'acc-1920', width: 1920, height: 1080 }, { name: 'acc-1
   await ctx.close();
 }
 
-for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }].filter(v => !process.env.E2E_VUES || process.env.E2E_VUES.split(',').includes(v.name))) { // E2E_VUES=desktop : une seule vue
+for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name: 'desktop', width: 1280, height: 800, v3d: true }, { name: 'phone2d', width: 360, height: 780 }, { name: 'phoneB', width: 412, height: 915, v3d: true, seed: 7 }].filter(v => joue(v.name))) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
   // hébergeur capricieux : le premier envoi de chaque portrait échoue (portraits adverses vides chez Hervé le 19/12/2026) ; le jeu doit les redemander
@@ -808,7 +812,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 
 // Ancien nom (Shobu) : un joueur qui a déjà vu le tutoriel ne doit pas le revoir, et l'ancienne clé disparaît.
-{
+if (joue('divers')) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.setItem('shobu.tuto.v1', '1'); } });
   const page = await ctx.newPage();
@@ -823,7 +827,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
 }
 
 // Partie sauvegardée avec la v0.2 (hexagone de 61 cases, sans renforts) : elle doit se reprendre telle quelle.
-{
+if (joue('divers')) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   page.on('pageerror', e => note('ancienne sauvegarde', 'erreur JS ' + e.message));
@@ -847,7 +851,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   await ctx.close();
 }
-{ // téléphone tactile : pincer à deux doigts zoome le plateau et l'arène, glisser un doigt déplace, « Vue d'ensemble » revient (Hervé, 19/12/2026)
+if (joue('divers')) { // téléphone tactile : pincer à deux doigts zoome le plateau et l'arène, glisser un doigt déplace, « Vue d'ensemble » revient (Hervé, 19/12/2026)
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await ctx.newPage();
   page.on('pageerror', e => note('pincement', 'erreur JS ' + e.message));
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
@@ -889,7 +893,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   }
   await ctx.close();
 }
-{ // « Nouvelle partie » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
+if (joue('divers')) { // « Nouvelle partie » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.goto(Q + 'seed=5');
   await page.evaluate(() => { localStorage.setItem('kenbu.tuto.v1', '1'); const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
@@ -903,7 +907,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.screenshot({ path: 'shots/accueil-nouvelle-partie.png' });
   await ctx.close();
 }
-{ // arène : pas de sol noir pendant que l'image du sol arrive (Hervé, 21/12/2026) ; on retarde les images des sols peints
+if (joue('divers')) { // arène : pas de sol noir pendant que l'image du sol arrive (Hervé, 21/12/2026) ; on retarde les images des sols peints
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } }), page = await ctx.newPage();
   const asked = new Set(); // images des sols retenues jusqu'à la fin : on regarde le sol tant qu'elles ne sont pas arrivées
   await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
@@ -921,7 +925,7 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
   await page.screenshot({ path: 'shots/arene-sol-en-attente.png' });
   await ctx.close();
 }
-{ // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
+if (joue('divers')) { // jeu publié : page sous politique de sécurité stricte (ni WebAssembly, ni fetch de blob:/data:) ; les objets 3D doivent se poser
   // (bug du 18/12/2026 : le décodeur meshopt et les textures blob: étaient bloqués)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
