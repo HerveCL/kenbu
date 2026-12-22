@@ -109,16 +109,16 @@ for (const vp of [{ name: 'phone', width: 390, height: 844, v3d: true }, { name:
     { const fa = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; return v ? a.fadedIds().filter(id => v.figs.some(f => f.id === id && (f.active || f.target))) : []; }); if (fa.length) note(vp.name, when + ' : le pion qui joue ou une cible est devenu transparent ' + JSON.stringify(fa)); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - (vp.width >= 1100 ? 50 : 64)) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° sur PC / 64° sur téléphone (choix d\'Hervé) ' + JSON.stringify(tl)); }
-    if (vp.width >= 1100) { // arène sur PC, maquette B (Hervé, 15/12/2026) : frise en haut au centre, un seul bandeau en bas (fiche, étapes, boutons), journal en haut à droite
-      const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'),
-        af = r(document.getElementById('afrise')), lt = r(document.querySelector('#logTop summary')), sh = document.getElementById('asheet');
-        return p ? { w: p.getBoundingClientRect().width, bar: bar.getBoundingClientRect().width, iw: innerWidth, af: af && { c: (af.left + af.right) / 2, top: af.top, right: af.right, h: af.height }, lt: lt && { left: lt.left, top: lt.top },
-          sheetInBar: !!sh && bar.contains(sh), panel: document.getElementById('panel').innerHTML.trim() === '', strip: document.querySelectorAll('#afrise .ftile .fnm').length } : null; });
+    if (vp.width >= 1100) { // arène sur PC, maquette A (Hervé, 21/12/2026) : un seul bandeau en bas (frise, fiche, boutons, étapes et « ? »), rien en haut au centre, journal en haut à droite
+      const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'), b = r(bar), lt = r(document.querySelector('#logTop summary'));
+        const parts = ['.afrise', '.asheet', '.abtns', '.steps', '.aq'].map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .abtns button, .steps > :not([aria-hidden]), .aq, .schips span')].map(r);
+        return p ? { w: p.getBoundingClientRect().width, bar: b.width, iw: innerWidth, lt: lt && { left: lt.left, top: lt.top }, panel: document.getElementById('panel').innerHTML.trim() === '', strip: bar.querySelectorAll('.afrise .ftile .fnm').length,
+          ordre: parts.every((x, i) => x && x.width && (!i || x.left >= parts[i - 1].right - 1)), dedans: kids.every(k => k.left >= b.left && k.right <= b.right && k.top >= b.top && k.bottom <= b.bottom) } : null; });
       if (ab && ab.w > 260) note(vp.name, when + ' : PC, bouton de l\'arène trop large ' + JSON.stringify(ab));
       if (ab && ab.bar < ab.iw * 0.9) note(vp.name, when + ' : PC, le bandeau du bas de l\'arène ne prend pas toute la largeur ' + JSON.stringify(ab));
-      if (ab && (!ab.af || Math.abs(ab.af.c - ab.iw / 2) > 3 || ab.af.top > 30 || !ab.strip)) note(vp.name, when + ' : PC, frise de l\'arène pas en haut au centre, ou sans prénoms ' + JSON.stringify(ab));
-      if (ab && (!ab.lt || ab.lt.top > 30 || (ab.af && ab.af.right > ab.lt.left - 4))) note(vp.name, when + ' : PC, journal absent en haut à droite de l\'arène, ou collé à la frise ' + JSON.stringify(ab));
-      if (ab && (!ab.sheetInBar || !ab.panel)) note(vp.name, when + ' : PC, fiche pas dans le bandeau du bas, ou panneau de droite encore là ' + JSON.stringify(ab)); }
+      if (ab && (!ab.ordre || !ab.dedans || !ab.strip)) note(vp.name, when + ' : PC, bandeau de l\'arène : frise, fiche, boutons, étapes pas dans l\'ordre, superposés ou coupés ' + JSON.stringify(ab));
+      if (ab && (!ab.lt || ab.lt.top > 30)) note(vp.name, when + ' : PC, journal absent en haut à droite de l\'arène ' + JSON.stringify(ab));
+      if (ab && !ab.panel) note(vp.name, when + ' : PC, panneau de droite encore là ' + JSON.stringify(ab)); }
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);

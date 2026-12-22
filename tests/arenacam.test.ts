@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { camGoal, camAt, camMs, OVERVIEW, HEAD, type CamView, type Pt } from '../src/ui/arenaCam';
+import { camGoal, camWider, camAt, camMs, OVERVIEW, HEAD, type CamView, type Pt } from '../src/ui/arenaCam';
 
 // Caméra de l'arène qui accompagne le pion qui joue (Hervé, 21/12/2026) : cadrage de l'action, sans va-et-vient brutal.
 const half = { x: 4, z: 3 };
@@ -19,6 +19,11 @@ describe('caméra de l\'arène', () => {
     const duel: Pt[] = [{ x: 0.5, z: 0.5 }, { x: 1.5, z: 0.5 }];
     const a = camGoal(duel[0], [duel[1]], half, OVERVIEW), b = camGoal(duel[1], [duel[0]], half, a);
     expect(a.zoom).toBeGreaterThan(1.3); expect(b).toBe(a);
+  });
+  it('vue qui s\'élargit (case dorée cachée par le bandeau) : cran par cran, sans sortir de l\'arène, jusqu\'à toute l\'arène', () => {
+    let v = camGoal({ x: 3.5, z: 2.5 }, [{ x: 1.5, z: 2.5 }], half, OVERVIEW), n = 0; expect(v.zoom).toBeGreaterThan(1.3);
+    while (v !== OVERVIEW && n++ < 20) { const w = camWider(v, half); expect(w.zoom).toBeLessThan(v.zoom); expect(inside(w), JSON.stringify(w)).toBe(true); v = w; }
+    expect(v).toBe(OVERVIEW);
   });
   it('glissement doux : part et arrive exactement, sans à-coup', () => {
     const a = { x: -2, z: 0, zoom: 1.2 }, b = { x: 2, z: 1, zoom: 1.6 };

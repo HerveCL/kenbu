@@ -10,7 +10,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
-import { camGoal, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
+import { camGoal, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, solVersion, solJeu, solRepeat, SOL_VERSIONS, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -346,7 +346,7 @@ export class Arena3D {
   camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - performance.now()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
   camState() { return { follows: this.follows, now: this.camNow, to: this.camTo, manual: this.manual, gliding: !!this.glide }; }
-  /** Point du sol au milieu de la partie libre de l'écran (entre la frise et le bandeau). */
+  /** Point du sol au milieu de la partie libre de l'écran (entre les boutons du haut et le bandeau). */
   private midGround() {
     const s = safeNdc(this.canvas, 0.94); this.ray.setFromCamera(new THREE.Vector2((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2), this.camera);
     return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -ARENA_TOP), new THREE.Vector3()) || new THREE.Vector3();
@@ -358,6 +358,11 @@ export class Arena3D {
     this.zoom = v.zoom; this.placeCam(); const b = this.midGround();
     this.pan.set(v.x + a.x - b.x, 0, v.z + a.z - b.z);
   }
+  /** Tous ces points du sol sont-ils dans la partie libre de l'écran avec cette vue ? (déplace la caméra : à remettre ensuite) */
+  private fits(v: CamView, pts: { x: number; z: number }[]) {
+    this.showCam(v); this.placeCam(); const s = safeNdc(this.canvas, 0.98);
+    return pts.every(p => { const q = new THREE.Vector3(p.x, ARENA_TOP, p.z).project(this.camera); return q.x >= s.x0 && q.x <= s.x1 && q.y >= s.y0 && q.y <= s.y1; });
+  }
   /** Choisit la vue pour le pion qui joue ; elle part après les coups en cours, et suit le pion pendant sa marche. */
   private follow(v: ArenaView3D, now: number, fast: boolean) {
     if (this.manual) return;
@@ -366,7 +371,13 @@ export class Arena3D {
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => Math.max(Math.abs(f.x - act!.x), Math.abs(f.y - act!.y)), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
     const { ex, ez } = sqSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const to = camGoal(act && this.follows && !still ? at(act) : null, act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [], { x: ex / 2, z: ez / 2 }, this.camTo);
+    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.target), ...v.reach].map(at) : [];
+    let to = camGoal(on, around, half, this.camTo);
+    if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
+      if (to === this.camTo && !this.fits(to, around)) to = camGoal(on, around, half, OVERVIEW);
+      while (to.zoom > 1 && !this.fits(to, around)) to = camWider(to, half);
+      this.showCam(this.camNow); this.placeCam();
+    }
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
