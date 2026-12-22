@@ -216,8 +216,9 @@ export class Arena3D {
     });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
     new ResizeObserver(() => this.resize()).observe(canvas);
-    // sols peints de l'arène chargés d'avance, pendant la partie sur le plateau : prêts au premier combat (Hervé, 21/12/2026 : sol noir au chargement)
-    setTimeout(() => pcLook() === 'N' && isBig(this.canvas.clientWidth, this.canvas.clientHeight) && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
+    // sols peints de l'arène chargés d'avance, pendant la partie sur le plateau : prêts au premier combat (Hervé, 21/12/2026 : sol noir au chargement) ;
+    // taille de la fenêtre et non du dessin : l'arène est encore cachée (0 × 0) à ce moment-là
+    setTimeout(() => pcLook() === 'N' && isBig(innerWidth, innerHeight) && [...new Set(Object.values(SOL_PEINT).flatMap(v => v[0]))].forEach(n => this.sol(n, solRepeat(n))), 1500);
   }
 
   setVisible(v: boolean) { const was = this.visible; this.visible = v; if (!v) { this.mouse = null; this.refreshHover(); } if (v && !was) { this.resize(); this.request(); } }
