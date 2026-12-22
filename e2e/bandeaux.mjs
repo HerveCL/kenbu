@@ -11,6 +11,10 @@ const { base, stop } = await serveur(), browser = await lancerChrome(chromium), 
 const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage(); page.setDefaultTimeout(process.env.CI ? T : 30000);
 page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel); await page.evaluate(s => document.querySelector(s).click(), sel); }, survol = sel => page.hover(sel, { force: true }), photo = n => page.screenshot({ path: `shots/bandeaux-${n}.png` });
+/** Chiffres : centrés au-dessus de leur mot, avec ou sans bonus ; le bonus ne touche ni le chiffre ni le filet (Hervé, 22/12/2026). */
+const aligne = async nom => { const l = await page.evaluate(() => [...document.querySelectorAll('#actionbar .sst')].map(e => { const q = x => x.getBoundingClientRect(), g = document.createRange(), b = e.querySelector('b'); g.selectNodeContents(b.firstChild); const c = g.getBoundingClientRect(); g.selectNodeContents(e.querySelector('small')); const m = g.getBoundingClientRect(), s = b.querySelector('sup,em');
+    return { t: e.textContent, ecart: Math.abs((c.left + c.right) / 2 - (m.left + m.right) / 2), bonus: !!s, serre: s ? Math.min(q(s).left - c.right, q(e).right - q(s).right) : 9 }; }));
+  const faux = l.filter(x => x.ecart > 1 || x.serre < 1.5); if (faux.length) note(nom, 'chiffres mal alignés ' + JSON.stringify(faux)); return l.filter(x => x.bonus).length; };
 /** Tout ce qui est dans le bandeau tient dedans, sans se chevaucher ni se couper ; au plus un sceau ; textes d'au moins 15 px (avant réduction d'ensemble). */
 const verifie = async (nom, un = null) => {
   const r = await page.evaluate(() => {
@@ -42,6 +46,7 @@ const joue = async () => { // un déplacement d'un point, aux clics ; un pion ou
   for (const m of l) { for (const k of [m.de, m.k]) { const p = await versPixel(k); await page.mouse.click(p.x, p.y); } if ((await reste()) < n) return true; }
   return false; };
 { const m = await bouge(), p = await versPixel(m.q + ',' + m.r); await page.mouse.click(p.x, p.y); await verifie('plateau, pion choisi', 0); await photo('plateau-pion');
+  for (const [width, height] of [[1100, 700], [1366, 768], [1700, 950], [1920, 1080]]) { await page.setViewportSize({ width, height }); if (!await aligne('plateau ' + width)) note('plateau ' + width, 'pas de bonus de défense à vérifier'); await verifie('plateau ' + width, 0); await photo('plateau-' + width); }
   // la fiche la plus longue tient aussi (coupée selon le clan tiré au hasard : « Ashigaru, nodachi »)
   await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.nom0 = u.name; u.arme0 = u.weapon; u.name = 'Shigemoto'; u.weapon = 'wakizashi'; }); window.kenbuDebug.render(); }); await verifie('plateau, fiche la plus longue', 0); await photo('plateau-fiche-longue');
   await page.evaluate(() => { const g = window.kenbuDebug.game; g.units.filter(u => u.owner === 0).forEach(u => { u.name = u.nom0; u.weapon = u.arme0; }); window.kenbuDebug.render(); }); await page.mouse.click(p.x, p.y); }
@@ -91,8 +96,8 @@ await page.waitForFunction(() => !document.getElementById('etendard').hidden && 
 await verifie('combat fini', 1); await photo('arene-fini');
 
 // autres tailles d'écran
-await arene('colline'); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.hp = Math.max(1, f.hp - 1); d.render(); });
-for (const [width, height] of [[1100, 700], [1280, 800], [1366, 768], [1600, 900], [2400, 900]]) { await page.setViewportSize({ width, height }); await verifie('arène ' + width, 1); await photo('arene-' + width); }
+await arene('colline'); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 1; f.max = 12; f.hp = 10; f.mods = { att: { v: 1, why: 'essai' }, def: { v: -1, why: 'essai' } }; d.render(); });
+for (const [width, height] of [[1100, 700], [1280, 800], [1366, 768], [1600, 900], [2400, 900]]) { await page.setViewportSize({ width, height }); await verifie('arène ' + width, 1); if (await aligne('arène ' + width) < 2) note('arène ' + width, 'bonus et malus absents'); if (await page.textContent('#asheet .bpv') !== '10/12') note('arène ' + width, 'PV restants et total absents (Hervé, 22/12/2026)'); await photo('arene-' + width); }
 // « Continuer » range l'étendard
 await page.evaluate(() => { const d = window.kenbuDebug; d.arena.A.winner = 'att'; d.arena.done = true; d.render(); }); await page.waitForSelector('#etendard:not([hidden])');
 await click('#aNext'); if (await page.isVisible('#etendard')) note('étendard', 'encore là après « Continuer »');
