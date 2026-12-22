@@ -31,6 +31,10 @@ export function camGoal(active: Pt | null, around: Pt[], half: Pt, cur: CamView)
   return at((x0 + x1) / 2, (z0 + z1) / 2, zoom);
 }
 
+/** Vue centrée sur le pion cliqué, même au bord de l'arène ; le zoom du joueur est gardé, sauf si toute l'arène est montrée : on s'approche juste assez pour le centrer. */
+export const FOCUS_ZOOM = 1.35;
+export const camOn = (p: Pt, zoom: number): CamView => ({ x: p.x, z: p.z - HEAD / 2, zoom: zoom > 1.05 ? zoom : FOCUS_ZOOM });
+
 /** Même vue, un cran moins rapprochée, jusqu'à toute l'arène : la vue réelle, en perspective, montre un peu moins de cases devant que prévu ici. */
 export function camWider(v: CamView, half: Pt): CamView {
   const zoom = v.zoom - 0.06; if (zoom < 1.05) return OVERVIEW;
