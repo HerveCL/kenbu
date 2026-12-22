@@ -613,8 +613,8 @@ function selChip() {
     + `</span><i class="bv"></i>${terrChip(t)}`;
 }
 /** Nom, rang, arme et vie d'un pion dans un bandeau PC. */
-function bidHtml(u: { owner: Player; type: S.UnitType; name?: string }, arme: string, hp: number, max: number, loss = 0, plus = '') {
-  return `<span class="bid"><span class="bnm"><b class="who">${esc(u.name || S.TYPES[u.type].name)}</b><span class="bty">${rankIcon(u.type, 17)}<span>${S.TYPES[u.type].name}, ${esc(arme.toLowerCase())}</span></span>${plus}</span><span class="bpv">${lames(u.owner, hp, max, loss)}<b>${hp > 0 ? hp : 'tombé'}</b></span></span>`;
+function bidHtml(u: { owner: Player; type: S.UnitType; name?: string }, arme: string, hp: number, max: number, loss = 0, plus = '', total = false) {
+  return `<span class="bid"><span class="bnm"><b class="who">${esc(u.name || S.TYPES[u.type].name)}</b><span class="bty">${rankIcon(u.type, 17)}<span>${S.TYPES[u.type].name}, ${esc(arme.toLowerCase())}</span></span>${plus}</span><span class="bpv">${lames(u.owner, hp, max, loss)}<b title="Points de vie">${hp > 0 ? hp + (total ? `<small>/${max}</small>` : '') : 'tombé'}</b></span></span>`;
 }
 /** Chip du terrain : l'ouvrir montre les effets des quatre terrains. */
 function terrChip(t?: TerrainKey) {
@@ -666,7 +666,7 @@ function arenaBar(bar: HTMLElement) {
 function arenaBand() {
   const p = arenaParts(), view = arena!, A = view.A, { f, mine, s, loss, over } = p, W = S.WEAPONS[s.weapon], hp = Math.max(0, shp(s));
   const mod = (k: Arena.ModKey) => { const m = s.mods?.[k]; return m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''; };
-  const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(f.name || S.TYPES[f.type].name)} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, loss.get(s.id) || 0)}`
+  const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(f.name || S.TYPES[f.type].name)} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, loss.get(s.id) || 0, '', true)}`
     + chiffres(([['att', 'Attaque'], ['def', 'Défense'], ['dmg', 'Dégâts'], ['move', 'Mouvement']] as [Arena.ModKey, string][]).map(([k, n]) => [statVal(s, k), n, mod(k)])) + '</div>';
   const tile = (id: number) => { const x = Arena.fighter(A, id)!, h = Math.max(0, shp(x)), nom = `${esc(figLine(x))}${h ? '' : ', tombé'}`;
     return `<button class="ftile p${x.owner} ${id === arenaFocus ? 'focus' : ''} ${h ? '' : 'dead'}" data-fig="${id}" aria-label="${nom}" title="${nom} · Initiative ${x.s.init}"><span class="frk">${portraitHtml(x, 66, !h)}${embleme(x.owner)}</span>${lames(x.owner, h, x.max, loss.get(id) || 0)}</button>`; };
