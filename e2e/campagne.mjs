@@ -52,7 +52,8 @@ async function noOverflow(page, name, what) {
   if (!(await page.isEnabled('#toCamp'))) note(name, '« Partir en campagne » inactif avec un daimyō et 6 points');
   await page.click('[data-cmode="honneur"]'); await page.click('[data-cmode="normal"]');
   await page.click('#toCamp');
-  await page.waitForSelector('.cmapcv[data-painted]');
+  if (!/Le père trahi/.test(await page.textContent('.campagne h1'))) note(name, 'pas de prologue au départ');
+  await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.screenshot({ path: 'shots/campagne-tel-1-carte.png' });
   await noOverflow(page, name, 'carte');
   const c0 = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return { n: c.clan.length, lord: c.clan.find(m => m.cid === c.lord)?.type, step: c.step, kits: c.kits, names: c.clan.map(m => m.name) }; });
@@ -172,11 +173,14 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   await page.goto(Q + 'seed=4');
   await page.click('#aCamp');
   for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
-  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#toCamp'); await noOverflow(page, vp.name, 'prologue'); await page.screenshot({ path: `shots/${vp.name}-prologue.png` });
+  await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
   for (let i = 0; i < 2; i++) {
     await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
     if (i === 0) { await noOverflow(page, vp.name, 'arrivée'); await page.screenshot({ path: `shots/${vp.name}-arrivee.png` }); }
+    if (!!(await page.$('.campagne .indice')) !== (i === 1)) note(vp.name, `étape ${i + 1} : indice de l'histoire mal placé`);
+    if (i === 1) { await noOverflow(page, vp.name, 'indice'); await page.screenshot({ path: `shots/${vp.name}-indice.png` }); }
     await page.click('[data-act=arrive]');
     if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
       await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]');
@@ -197,6 +201,11 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
       if (!vp.tel && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
     }
+    await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+  }
+  if (!vp.tel) { // page Enquête : l'indice trouvé s'y relit, puis on revient à la carte
+    await page.click('[data-act=enquete]'); await noOverflow(page, vp.name, 'enquête');
+    if ((await page.$$('.campagne .enq .ind li')).length !== 1) note(vp.name, 'enquête : indice absent');
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }
   await noOverflow(page, vp.name, 'carte');
@@ -237,6 +246,18 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     if (cov.bad.length) note(vp.name, 'carte : ' + cov.bad.join(', '));
     await page.screenshot({ path: `shots/${vp.name}-carte-complete.png` });
   }
+  if (!vp.tel) { // cas les plus chargés (indice des trois noms + objectif, puis enquête complète) : le bouton du bas se voit sans défiler
+    for (const ecran of ['arrivee', 'enquete']) {
+      const cache = await page.evaluate(ecran => {
+        const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k);
+        c.path = Array.from({ length: ecran === 'arrivee' ? 3 : 7 }, (_, k) => at(k).id);
+        if (ecran === 'arrivee') Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' });
+        d.goto(ecran); const f = document.querySelector('.campagne .sheet'); return f.scrollHeight - f.clientHeight;
+      }, ecran);
+      await page.screenshot({ path: `shots/${vp.name}-${ecran}-pleine.png` });
+      if (cache > 1) note(vp.name, `${ecran} : ${cache} px cachés, il faut défiler`);
+    }
+  }
   await ctx.close();
 }
 
@@ -248,7 +269,7 @@ const objectif = async ([kind, [width, height]]) => {
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.goto(Q + 'seed=4'); await page.evaluate(() => { window.kenbuFast = true; });
   await page.click('#aCamp'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
-  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#toCamp'); await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, kind);
   await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
   const arr = await page.textContent('.campagne .arr');
