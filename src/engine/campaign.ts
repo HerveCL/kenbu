@@ -148,7 +148,7 @@ export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; 
 }
 function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () => number, name?: string, portrait?: number, xp = 0): Member {
   const pris = visages(c.clan), noms = c.clan.map(m => m.name);
-  const p = portraitValide(type, portrait) && !pris.has(cleVisage(0, type, portrait)) ? portrait : pickPortrait(0, type, pris, rand, visages(c.memorial));
+  const p = portraitValide(0, type, portrait) && !pris.has(cleVisage(0, type, portrait)) ? portrait : pickPortrait(0, type, pris, rand, visages(c.memorial));
   const n = name && !noms.some(m => m.toLowerCase() === name.toLowerCase()) ? name : nomLibre(0, type, p, noms, rand);
   const m: Member = { cid: c.nextCid++, type, weapon, name: n, portrait: p, xp, wounds: [] };
   c.clan.push(m);

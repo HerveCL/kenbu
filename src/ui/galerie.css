@@ -10,7 +10,7 @@
 #galerie .drang{font-size:17px;margin:6px 0 14px}
 #galerie .recit{max-width:26ch;font-size:22px;line-height:1.35;color:var(--sepia)}
 .gal{flex:1;min-height:0;display:grid;gap:clamp(4px,1vh,12px) 14px;align-content:center}
-.g-soldat{--g:min(19.5vh,7vw);grid-template-columns:repeat(7,1fr)}.g-cavalier{--g:min(29vh,10.4vw);grid-template-columns:repeat(5,1fr)}.g-roi{--g:min(42vh,17vw);grid-template-columns:repeat(3,1fr)}
+.g-soldat{--g:min(19.5vh,7vw);grid-template-columns:repeat(7,1fr)}.g-cavalier{--g:min(29vh,10.4vw);grid-template-columns:repeat(5,1fr)}.g-roi{--g:min(42vh,17vw);grid-template-columns:repeat(3,1fr)}.g-roi:has(:nth-child(4)){--g:min(28vh,17vw);grid-template-columns:repeat(2,auto);justify-content:space-evenly}
 #galerie .vis{display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;min-height:0;height:auto;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
 .vis .dpor{--c:var(--g)}.vis .dpor::before{background:var(--sepia);opacity:.08}
 .vis b{padding:2px 12px 3px;border-radius:5px;font:700 17px/1.2 Faustina,serif;color:var(--sepia)}
