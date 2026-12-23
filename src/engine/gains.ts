@@ -7,15 +7,13 @@ import * as C from './campaign';
 export const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
 /** Bonus gagnés en passant d'un niveau à un autre (parfois deux d'un coup), vide si le niveau n'a pas changé. */
 export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).join(', ');
-/** Avancée vers le niveau suivant, un segment par point : déjà là, gagnés à la dernière bataille, à gagner. Null au dernier niveau. */
-export function jauge(xp: number, gain = 0): { avant: number; neufs: number; reste: number } | null {
-  const n = S.level(xp), bas = S.LEVELS[n - 1], haut = S.LEVELS[n]; if (haut === undefined) return null;
-  const neufs = Math.min(gain, xp - bas); return { avant: xp - bas - neufs, neufs, reste: haut - xp };
+/** Avancée vers le niveau suivant, un segment par point : déjà là, à gagner. Null au dernier niveau. */
+export function jauge(xp: number): { fait: number; reste: number } | null {
+  const n = S.level(xp), haut = S.LEVELS[n]; return haut === undefined ? null : { fait: xp - S.LEVELS[n - 1], reste: haut - xp };
 }
-/** Points de vie d'une troupe au camp, au maximum après chaque bataille : total, dont ceux du niveau qui vient d'être gagné, et ceux qu'enlèvent ses blessures. */
-export function vie(m: Parameters<typeof S.stats>[0] & { xp: number }, gain = 0): { pv: number; neufs: number; perdus: number } {
-  const max = (xp: number, wounds?: S.WoundKey[]) => S.stats({ ...m, xp, wounds }).hp, pv = max(m.xp, m.wounds);
-  return { pv, neufs: Math.min(pv, max(m.xp) - max(m.xp - gain)), perdus: max(m.xp) - pv };
+/** Points de vie d'une troupe au camp, au maximum après chaque bataille, et ceux que lui enlèvent ses blessures. */
+export function vie(m: Parameters<typeof S.stats>[0]): { pv: number; perdus: number } {
+  const pv = S.stats(m).hp; return { pv, perdus: S.stats({ ...m, wounds: [] }).hp - pv };
 }
 export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
 export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }

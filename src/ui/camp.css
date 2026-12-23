@@ -1,6 +1,8 @@
 /* Kenbu – le camp de la campagne (maquette A « Grands portraits » choisie par Hervé, 23/12/2026).
    Toutes les lignes d'une troupe partagent les mêmes colonnes : picto, mot, geste, prix ; les gestes et les prix s'alignent donc d'une ligne et d'une troupe à l'autre. */
 #campagne .tresor{display:flex;align-items:baseline;gap:9px;font-size:17px;color:var(--sepia)}#campagne .tresor b{font:700 32px/1 Faustina,serif}#campagne .tresor svg{align-self:center}
+/* koku de la dernière bataille : à gauche du trésor, en sépia, jamais en vert (Hervé, 23/12/2026) */
+#campagne .tresor small{order:-1;margin-right:14px;font-size:17px;color:var(--sepia2);white-space:nowrap}
 #campagne .kokp{flex:none;vertical-align:-.12em}
 #campagne .sheet:has(.campement){width:min(1600px,calc(100vw - 40px))}
 .campement{--cv:88px;--cp:46px;--c:166px}
@@ -31,14 +33,12 @@
 .campement .ci{display:grid;place-items:center;height:26px}.campement .ci img{width:26px;height:24px;object-fit:contain;mix-blend-mode:multiply}
 .campement .plaie .cm{color:#a02a20;font-weight:700}.campement .plaie .ci::before{content:"";width:14px;height:17px;background:#a02a20;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
 .campement .cic .cm{color:var(--sepia2)}
-/* gains de la dernière bataille : vert réservé aux gains, toujours avec un « + » ou une forme différente (il ressemble au brun en noir et blanc) */
-#campagne .sheet .plus{color:var(--gain);font-weight:700;white-space:nowrap}#campagne .tresor .plus{margin-right:8px}
-.campement .cr .plus,.campement .gx .plus{font-size:17px}
-#campagne .et{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:19px;line-height:1;color:#a87a1c}#campagne .et i{font-style:normal}#campagne .et .v{color:var(--sepia);opacity:.45}
-.campement .gx{display:flex;align-items:center;gap:5px;height:26px;font-size:15px;color:var(--sepia2)}.campement .gx i{box-sizing:border-box;width:24px;height:11px;border:1.5px solid #4a2c1866}.campement .gx i.v{background:var(--sepia);border-color:var(--sepia);opacity:.7}.campement .gx i.n{height:15px;background:var(--gain);border-color:var(--gain)}.campement .gx .but{font-size:17px;line-height:1;opacity:.5}.campement .gx .lib{width:20px}.campement .gx .seg{display:flex;align-items:center;gap:5px}.campement .gx .plus{margin-left:5px}
+/* étoiles : dorées ; vertes et plus grandes au bilan quand elles viennent d'être gagnées. Aucun gain ni vert au camp (Hervé, 23/12/2026) */
+#campagne .et{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:19px;line-height:1;color:#a87a1c}#campagne .et i{font-style:normal}#campagne .et .v{color:var(--sepia);opacity:.45}#campagne .et .n{color:var(--gain);font-size:24px}
+.campement .gx{display:flex;align-items:center;gap:5px;height:26px;font-size:15px;color:var(--sepia2)}.campement .gx i{box-sizing:border-box;width:24px;height:11px;border:1.5px solid #4a2c1866}.campement .gx i.v{background:var(--sepia);border-color:var(--sepia);opacity:.7}.campement .gx .but{font-size:17px;line-height:1;opacity:.5}.campement .gx .lib{width:20px}.campement .gx .seg{display:flex;align-items:center;gap:5px}
 /* points de vie en lames d'armure, comme dans les bandeaux */
-.campement .vie b{font-size:17px;color:var(--sepia)}.campement .vie b.plus{margin-left:0;color:var(--gain)}.campement .lam{display:flex;gap:2px;margin-right:2px}
-.campement .lam i{width:9px;height:12px;border:0;background:var(--bengara);clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}.campement .lam i.n{height:16px;margin-top:-4px}.campement .lam i.p{background:var(--sepia);opacity:.22}
+.campement .vie b{font-size:17px;color:var(--sepia)}.campement .lam{display:flex;gap:2px;margin-right:2px}
+.campement .lam i{width:9px;height:12px;border:0;background:var(--bengara);clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}.campement .lam i.p{background:var(--sepia);opacity:.22}
 /* geste : verbe à gauche, prix à droite */
 .campement .cg{position:relative;grid-column:3/5;display:grid;grid-template-columns:var(--cv) var(--cp);column-gap:8px;align-items:center;height:30px;padding:0;border-radius:4px;font-weight:700;text-align:left;white-space:nowrap}
 .campement .cg u{justify-self:start;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:5px}.campement .cg:hover:not(:disabled) u{text-decoration-color:currentColor;text-decoration-thickness:2px}
@@ -58,7 +58,7 @@
 @media(max-width:1760px){.campement{--c:148px}}
 @media(max-height:860px),(max-width:1500px){
 #campagne .sheet:has(.campement){padding:24px 44px 20px}#campagne .campement .head{margin-bottom:4px}#campagne .campement h1{font-size:32px}
-.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:22px}.campement .cr .plus,.campement .gx .plus{font-size:15px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .crec{gap:30px;padding-top:2px}
+.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:22px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .crec{gap:30px;padding-top:2px}
 .campement .ct{min-height:150px;gap:10px}.campement .cinf{gap:0}.campement .cl,.campement .cg{height:27px;column-gap:6px}.campement .cl{grid-template-columns:22px minmax(0,1fr) var(--cv) var(--cp)}.campement .cg{grid-template-columns:var(--cv) var(--cp)}
 .campement .it{--c:76px;min-height:84px;gap:10px}.campement .it .carmes{grid-template-columns:repeat(5,28px);height:28px}.campement .it .cg{--cv:66px}.campement .carmes{height:27px}
 #campagne .campement h2.shop{margin-top:8px}#campagne .campement .foot{margin-top:4px}
