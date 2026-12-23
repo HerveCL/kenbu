@@ -86,7 +86,7 @@ export class Arena3D {
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number; aim?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -740,7 +740,7 @@ export class Arena3D {
         const t0 = now + (struck.includes(id) ? hitDelay : 0);
         e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : undefined, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
@@ -882,6 +882,12 @@ export class Arena3D {
     });
     this.dying = this.dying.filter(d => {
       if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
+      // l'attaquant abattu par la riposte avant d'avoir pu se tourner (machine lente, GitHub, 23/12/2026) finit de faire face à sa cible en tombant
+      const fo = d.aim !== undefined && d.obj.getObjectByName('figurine');
+      if (fo) {
+        fo.rotation.y = turnToward(fo.rotation.y, d.aim!, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now)));
+        if (Math.abs(angleDiff(fo.rotation.y, d.aim!)) < 0.05) { d.aim = undefined; this.aimFaced.push(d.id!); }
+      }
       const ctl = ctlOf(d.obj);
       if (ctl) { // figurine animée : elle joue sa chute, reste un instant à terre, puis disparaît
         if (!d.on) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
