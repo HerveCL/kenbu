@@ -29,14 +29,14 @@ async function duel(nom, { arme, moi, en, suivant, types = [] }) {
     return { f: f.id, t: t.id, cible: d.Arena.targets(A, f).some(x => x.id === t.id) }; }, { arme, moi, en, suivant, types });
   if (!ids.cible) return note(nom, 'duel mal posé, cible hors de portée');
   // relevé image par image, dans la page
-  await page.evaluate(({ f, t }) => { const a = window.kenbuArena3d, d = window.kenbuDebug, R = window.releve = []; a.fxNeed = []; window.fini = null; clearInterval(window.rel);
+  await page.evaluate(({ f, t }) => { const a = window.kenbuArena3d, d = window.kenbuDebug, R = window.releve = []; a.fxNeed = []; window.fini = null; a.dessiner = () => {}; clearInterval(window.rel);
     window.rel = setInterval(() => { if (!d.arena || window.fini) return;
       // les gestes avancent ici, sans dessin : une machine sans carte graphique (GitHub, 23/12/2026) ne dessinait aucune image pendant tout le coup
       a.visible = false; a.frame(); const A = d.arena.A, F = id => A.fighters.find(x => x.id === id); R.push({ yf: a.yawOf(f), yt: a.yawOf(t), cases: a.tour().cases, reste: a.fxLeft(), zone: a.zone().cases.length, cibles: a.last.figs.filter(x => x.target).length, actif: d.arena.A.active, bandeau: +document.getElementById('asheet')?.dataset.fig, coup: a.fxNeed[0] || null });
       const z = R[R.length - 1]; if (z.coup && z.reste === 0 && z.cases[0] === z.actif) { a.scene.updateMatrixWorld(true); window.fini = { p: a.cellWorld(F(f).x, F(f).y), q: a.cellWorld(F(t).x, F(t).y), barres: a.shown().figs.filter(x => !x.hpVisible).map(x => x.id + ' ' + x.hpBy) }; } }, 15); }, ids); // une fois la main passée, l'adversaire peut jouer : on ne regarde plus
   const p = await page.evaluate(id => window.kenbuArena3d.tapFighter(id), ids.t); await page.mouse.click(p.x, p.y);
   await page.waitForFunction(() => window.releve.some(r => r.coup && r.reste > 0));
-  await page.waitForFunction(() => window.fini); await page.evaluate(() => { window.kenbuFast = true; window.kenbuArena3d.setVisible(true); });
+  await page.waitForFunction(() => window.fini); await page.evaluate(() => { window.kenbuFast = true; delete window.kenbuArena3d.dessiner; window.kenbuArena3d.renderNow(); });
   await page.screenshot({ path: `shots/desktop-face-${nom}-apres.png` });
   const r = await page.evaluate(({ f, t }) => { clearInterval(window.rel); const { p, q, barres } = window.fini;
     const ec = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y))), vf = Math.atan2(q.x - p.x, q.z - p.z), vt = Math.atan2(p.x - q.x, p.z - q.z), R = window.releve, gestes = R.filter(r => r.coup && r.reste > 0), fin = R.slice(-2);
