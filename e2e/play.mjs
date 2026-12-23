@@ -396,10 +396,10 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     await page.screenshot({ path: `shots/${vp.name}-3z-zoom.png` });
     await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Space'); await page.waitForTimeout(100);
     if (await page.evaluate(() => window.kenbu3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'PC : Espace ne remet pas la vue d\'ensemble');
-    // bambous et roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
+    // roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
     const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
       return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
-    if (!fr.n || fr.bad.length) note(vp.name, 'PC : bambous devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+    if (!fr.n || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
     // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
     const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
     await page.waitForTimeout(700);
@@ -478,9 +478,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
           if (await page.$('.atip')) note(vp.name, 'effets du terrain : ne se referment pas');
           // flèche de bonus sur la fiche (bonus prêté le temps d'une capture, puis rendu)
           const arrow = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), old = f.mods;
-            f.mods = { dmg: { v: 1, why: 'Bambouseraie' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet :is(.schips, .sst) em')].map(e => e.className + ':' + e.title);
+            f.mods = { dmg: { v: 1, why: 'Forêt' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet :is(.schips, .sst) em')].map(e => e.className + ':' + e.title);
             const h = document.getElementById('aturn').offsetHeight; f.mods = old; d.render(); return { em, h }; });
-          if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Bambouseraie')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
+          if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Forêt')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
           (panelH[vp.name] ||= new Set()).add(arrow.h);
         }
       }
@@ -588,6 +588,20 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             // les images demandées pendant la marche d'essai (appels directs) ne doivent pas s'accumuler : elles partaient toutes ensemble et figeaient le navigateur (21/12/2026)
             const tq = Date.now(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
             if (Date.now() - tq > 20000) note(vp.name, 'arène : navigateur figé après la marche (' + Math.round((Date.now() - tq) / 1000) + ' s pour deux images)'); }
+          // riposte mortelle avant la première image (GitHub, 23/12/2026) : l'attaquant abattu fait quand même face à sa cible
+          // (après l'essai de marche : juste avant lui, ses milliers d'images demandées d'un coup figeaient le navigateur 3 minutes)
+          if (vp.v3d && !shot.aimMort) { shot.aimMort = true;
+            const am = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
+              const was = window.kenbuFast; window.kenbuFast = false; a.aimSeen = []; a.aimFaced = []; a.visible = false;
+              const fo = a.figs.get(me.id).obj.getObjectByName('figurine');
+              const figs = v.figs.map(f => ({ ...f, active: f.id === foe.id, hp: f.id === foe.id ? f.hp - 1 : f.hp }));
+              a.update({ ...v, figs }); // il frappe, la main passe à l'ennemi
+              const e = a.figs.get(me.id), f2 = e.obj.getObjectByName('figurine'); if (f2 && e.aim) f2.rotation.y = e.aim.yaw + Math.PI * 0.9;
+              a.update({ ...v, figs: figs.filter(f => f.id !== me.id) }); // riposte mortelle, sans image entre les deux
+              a.lastFrame = performance.now() - 2000; a.frame(); a.frame();
+              const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
+              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
+            if (am && am.fo && !am.faced.includes(am.id)) note(vp.name, 'arène : l\'attaquant abattu par la riposte ne fait pas face à sa cible ' + JSON.stringify(am)); }
           const anim = vp.v3d && !shot.anim;
           if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxGapNeed = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
           const hp0 = anim ? await page.evaluate(id => window.kenbuDebug.arena.A.fighters.find(f => f.id === id).hp, a.id) : 0;

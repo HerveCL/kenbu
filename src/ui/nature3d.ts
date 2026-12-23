@@ -37,7 +37,7 @@ export class Bag {
   }
 }
 const COL = {
-  meadow: new THREE.Color(0x7c8a4c), meadow2: new THREE.Color(0x8d8c55), wild: new THREE.Color(0x5b6639), bambooFloor: new THREE.Color(0x56643a),
+  meadow: new THREE.Color(0x7c8a4c), meadow2: new THREE.Color(0x8d8c55), wild: new THREE.Color(0x5b6639), bambooFloor: new THREE.Color(0x46552f),
   rock: new THREE.Color(0x8b8476), rock2: new THREE.Color(0x6f695e), mud: new THREE.Color(0x4d4e36), shore: new THREE.Color(0x6b6f45),
 };
 
@@ -83,6 +83,8 @@ export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKe
   nen?: THREE.Texture }
 /** Sol qui se perd dans la brume (fond peint) : entre ces deux distances au centre de la case la plus proche. */
 const FADE = [1.9, 3.3];
+/** Bois couché au sol : à moitié enfoncé, plutôt en travers. */
+const COUCHES: ObjetKey[] = ['tronc', 'troncmousse', 'flotte'];
 const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return { x: Math.cos(a), z: -Math.sin(a) }; };
 
 export function natureBoard(v: NatureBoardIn) {
@@ -152,12 +154,12 @@ export function natureBoard(v: NatureBoardIn) {
   const fronts = new Map<string, THREE.Mesh>();
   /** Troncs, fougères, iris (Meshy, Hervé 20/12/2026) dans une case : petits (à l'échelle de la case), jamais au centre ni devant lui
    *  (côté caméra), pour ne pas cacher le pion ; liste de [objet, nombre, hauteur, écart de hauteur]. */
-  const flore = (ci: number, c: { x: number; z: number }, l: [Flore | 'roseaux', number, number, number][]) => {
+  const flore = (ci: number, c: { x: number; z: number }, l: [Flore | 'roseaux' | 'troncmousse', number, number, number][]) => {
     let j = 0; const places = Math.max(4, l.reduce((s, x) => s + x[1], 0)); // tout au fond de la case, jamais devant le pion
     for (const [k, n, h0, dh] of l) for (let i = 0; i < n; i++, j++) {
       const a = Math.PI * (0.08 + 0.84 * (j + 0.5 + (r(ci, 180 + j) - 0.5) * 0.6) / places), rr = 0.6 + r(ci, 190 + j) * 0.2;
       const x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr * 0.9, h = h0 + r(ci, 200 + j) * dh;
-      poses.push({ k, x, y: hf(x, z) - (k === 'tronc' || k === 'flotte' ? h * 0.2 : 0.02), z, h, rot: (k === 'tronc' || k === 'flotte' ? 0.3 : 0) + r(ci, 210 + j) * (k === 'tronc' || k === 'flotte' ? 0.8 : 6.28) });
+      poses.push({ k, x, y: hf(x, z) - (COUCHES.includes(k) ? h * 0.2 : 0.02), z, h, rot: (COUCHES.includes(k) ? 0.3 : 0) + r(ci, 210 + j) * (COUCHES.includes(k) ? 0.8 : 6.28) });
     }
   };
   cells.forEach((c, ci) => {
@@ -188,13 +190,16 @@ export function natureBoard(v: NatureBoardIn) {
         poses.push({ front: c.q + ',' + c.r, k: pk, x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: (1.0 + r(ci, 93) * 0.6) * PIN_H[pk], rot, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
       else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
     } else if (c.t === 'bambou') {
-      if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)
-        const a = Math.PI * (0.18 + 0.64 * (i + 0.2 + r(ci, i + 120) * 0.6) / 3), rr = 0.66 + r(ci, i + 130) * 0.16, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
-        poses.push({ front: c.q + ',' + c.r, k: 'bambou', x, y: hf(x, z) - 0.02, z, h: 1.1 + r(ci, i + 140) * 0.25, rot: r(ci, i + 150) * 6.28 }); }
-      if (M) flore(ci, c, [['fougere', 2, 0.32, 0.12], ['tronc', r(ci, 171) < 0.55 ? 1 : 0, 0.22, 0.06]]);
-      for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
-        if (M && z <= c.z + 0.1 && i % 3) continue; // au fond : les touffes modélisées remplacent la plupart des tiges
-        put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // devant le pion : tiges plus basses
+      if (M) { // forêt (Hervé, 23/12/2026) : arbres élancés au fond de la case (grand pin au tronc nu, cèdre étroit), bambous bas à côté ; un arbre
+        // large cacherait le pion de la case derrière. Devant le pion : plantes au ras du sol. Les arbres s'effacent quand un pion est derrière (front)
+        const cd = r(ci, 301) < 0.5 ? 1 : -1, front = c.q + ',' + c.r;
+        const pt = (a: number, rr: number) => { const x = c.x + Math.cos(a * Math.PI) * rr * SX, z = c.z - Math.sin(a * Math.PI) * rr; return { x, z, y: hf(x, z) - 0.03 }; };
+        poses.push({ front, k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { front, k: 'pin2', teinte: VERT_CEDRE, ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
+        for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.25 + i * 0.2), 0.8 - i * 0.05), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
+        flore(ci, c, [['fougere', 2, 0.28, 0.1], [r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse', r(ci, 171) < 0.5 ? 1 : 0, 0.2, 0.05]]);
+        [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 }));
+      } else for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+        put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // ?objets=non : tiges dessinées par le code
     } else if (c.t === 'riziere') {
       if (M) flore(ci, c, [['iris', 2, 0.4, 0.16], ['roseaux', 1 + Math.floor(r(ci, 174) * 3), 0.42, 0.17], [r(ci, 172) < 0.5 ? 'flotte' : 'souche', r(ci, 173) < 0.6 ? 1 : 0, 0.24, 0.08]]);
       for (let i = 0; i < 26; i++) { const a = r(ci, i) * 6.28, rr = 0.56 + r(ci, i + 50) * 0.42, // plus de roseaux (Hervé, 18/12/2026) ; le centre reste libre pour le pion
@@ -285,21 +290,21 @@ export interface NatureArenaOpts { style?: 'sol' | 'avant'; fondu?: boolean; her
   eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color } }
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
 /** Sols peints (src/assets/sols, LISEZMOI) : noms des fichiers. */
-export type SolNom = 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
-/** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
+export type SolNom = 'peint-roche' | 'peint-prairie' | 'peint-mousse' | 'peint-vase';
+/** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, vase ; 23/12/2026 : mousse de la forêt), par défaut.
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
-/** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
-export const SOL_REPEAT: Partial<Record<SolNom, number>> = { 'peint-feuilles': 15 };
+/** Répétitions du sol sur l'arène (13 par défaut). */
+export const SOL_REPEAT: Partial<Record<SolNom, number>> = {};
 /** Couleur moyenne de chaque sol : posée tout de suite, en attendant l'image (Hervé, 21/12/2026 : sol noir une ou deux secondes au chargement de l'arène). */
 export const SOL_MOYENNE: Record<string, string> = {
-  'peint-feuilles-hiver': '#5b5143', 'peint-prairie-automne': '#867258', 'peint-prairie-hiver': '#b6b7b2', 'peint-prairie-printemps': '#9f9e72', 'peint-roche-hiver': '#a8a79e', 'peint-vase-hiver': '#60594d', // saisons
-  'peint-feuilles': '#423829',
+  'peint-mousse-automne': '#6d623d', 'peint-mousse-hiver': '#a0a4a0', 'peint-prairie-automne': '#867258', 'peint-prairie-hiver': '#b6b7b2', 'peint-prairie-printemps': '#9f9e72', 'peint-roche-hiver': '#a8a79e', 'peint-vase-hiver': '#60594d', // saisons
+  'peint-mousse': '#626745',
   'peint-prairie': '#a79766', 'peint-roche': '#a09d91', 'peint-vase': '#564e3f',
 };
 export const solRepeat = (nom: string) => SOL_REPEAT[nom as SolNom] ?? 13;
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
   colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],
-  bambou: [['peint-feuilles', 'peint-feuilles', 'peint-feuilles']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
+  bambou: [['peint-mousse', 'peint-mousse', 'peint-mousse']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
 };
 /** Version du sol d'un combat : tirée de sa disposition (obstacles), la même tant que dure le combat. */
 export function solVersion(terrain: TerrainKey, cle: string) {
@@ -400,6 +405,44 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
   return out;
 }
 
+/** Le cèdre et les petites touffes de bambous sont presque gris dans leur peinture : ramenés à un vert sourd, sinon ils paraissent morts. */
+const VERT_CEDRE = [0.72, 0.92, 0.55] as const, VERT_BAMBOU = [0.66, 0.92, 0.42] as const;
+/** Forêt mêlée autour de l'arène (choix A d'Hervé, 23/12/2026, à la place de la bambouseraie) : cèdres, grands pins et arbres à feuilles tirés du
+ *  combat, trois bosquets de bambous groupés (jamais mêlés un à un aux arbres : c'était confus), plantes basses devant et dans les coins.
+ *  Jamais d'arbre sur les cases ni devant : ils cacheraient les pions. */
+export function foret(hx: number, hz: number, variante: number): Pose[] {
+  let n = 0; const r = () => h2(variante * 17 + 3, n++, 58), out: Pose[] = [], pris: [number, number, number][] = [];
+  const bord = (x: number, z: number) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
+  const planter = (k: ObjetKey, x: number, z: number, h: number, ecart: number, place: number) => {
+    if (Math.max(Math.abs(x) - hx, -z - hz) < place || z > hz - 0.6 || pris.some(p => Math.hypot(p[0] - x, p[1] - z) < (ecart + p[2]) / 2)) return false;
+    pris.push([x, z, ecart]); out.push({ k, x, y: 0, z, h, rot: r() * 6.28, sx: 0.9 + r() * 0.2, sz: 0.9 + r() * 0.2, ...(k === 'bambou-loin' ? { sansTrait: true } : k === 'pin2' ? { teinte: VERT_CEDRE } : {}) }); return true; };
+  // les trois sortes d'abord, puis au hasard ; sorte, hauteur, largeur à laisser libre à côté des cases (par rapport à la hauteur)
+  const S: [ObjetKey, number, number][] = [['pin2', 3.0, 0.3], ['pin3', 2.9, 0.25], ['arbre', 2.6, 0.42], ['pin2', 2.4, 0.3], ['arbre', 2.2, 0.42]];
+  for (let t = 0, m = 0; t < 400 && m < 20; t++) { const [k, h0, pl] = S[m < 3 ? m : Math.floor(r() * S.length)], h = h0 * (0.85 + r() * 0.3);
+    if (planter(k, (r() - 0.5) * 2 * (hx + 3.6), -hz - 2.8 + r() * (2 * hz + 2), h, 1.25, pl * h + 0.15)) m++; }
+  for (let g = 0; g < 3; g++) { const cx = (g % 2 ? 1 : -1) * (hx + 0.9 + r() * 1.8), cz = -hz - 0.6 + r() * hz * 1.8;
+    for (let i = 0; i < 4; i++) planter('bambou-loin', cx + (r() - 0.5) * 1.1, cz + (r() - 0.5) * 1.1, 1.7 + r() * 0.6, 0.45, 0.5); }
+  // toutes les places prises par les arbres : au moins une touffe de bambous quand même
+  for (let t = 0; t < 200 && !out.some(p => p.k === 'bambou-loin'); t++) planter('bambou-loin', (r() < 0.5 ? -1 : 1) * (hx + 0.6 + r() * 3), -hz + r() * hz * 1.8, 1.8, 0.45, 0.5);
+  for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 2 * (hx + 2.6), z = r() < 0.4 ? hz + 0.3 + r() * 0.8 : (r() - 0.5) * 2 * hz, h = 0.3 + r() * 0.16, rot = r() * 6.28;
+    if (bord(x, z) >= 0.25) out.push({ k: i % 4 ? 'fougere' : 'buisson', x, y: 0, z, h, rot }); }
+  return out;
+}
+/** Obstacle de l'arène de forêt : souches (deux sortes), troncs couchés (deux sortes), rochers ou touffe de bambous, jamais deux fois de suite le même
+ *  (Hervé, 23/12/2026) ; un seul gros objet par case, avec une fougère au pied. (x, z) : centre de la case ; t : tirages entre 0 et 1. */
+export const OBSTACLES_FORET = ['souche2', 'tronc', 'rochers', 'souche', 'troncmousse', 'bambou'] as const;
+export function obstacleForet(i: number, x: number, z: number, t: (k: number) => number): Pose[] {
+  const k = OBSTACLES_FORET[i % OBSTACLES_FORET.length], y = ARENA_TOP, sens = (t(1) < 0.5 ? 0 : Math.PI) + (t(2) - 0.5) * 0.9; // troncs plutôt en travers : on voit leur longueur
+  const p = (k: ObjetKey, dx: number, dz: number, h: number, rot: number, plus: Partial<Pose> = {}): Pose => ({ k, x: x + dx, y: y - 0.04, z: z + dz, h, rot, ...plus });
+  if (k === 'bambou') return ([[-0.26, -0.12, 1.25], [0.26, -0.14, 1.1], [0, 0.16, 1.0]] as const).map(([dx, dz, h], q) => p('bambou', dx * 1.15, dz, h, t(3 + q) * 6.28, { sansTrait: true, teinte: VERT_BAMBOU }));
+  const cote = t(6) < 0.5 ? -1 : 1, herbe = p('fougere', cote * 0.36, 0.24, 0.22 + t(7) * 0.05, t(8) * 6.28);
+  if (k === 'souche2') return [p(k, 0, 0, 0.66, t(1) * 6.28), herbe];
+  if (k === 'souche') return [p(k, 0, 0, 0.95, t(1) * 6.28), herbe, p('fougere', -cote * 0.36, 0.14, 0.22, t(9) * 6.28)];
+  if (k === 'tronc') return [p(k, 0, 0, 0.58, sens), herbe];
+  if (k === 'troncmousse') return [p(k, 0, 0, 0.42, sens, { sz: 1.15 }), herbe];
+  return [p(k, 0, -0.05, 0.72, t(1) * 6.28), herbe];
+}
+
 export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: NatureArenaOpts = {}) {
   const hx = ex / 2, hz = ez / 2, out = new THREE.Group(); out.name = 'natureArena';
   const themed = (o.style || 'avant') !== 'avant';
@@ -417,7 +460,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     return h;
   };
   const C = {
-    plaine: [COL.meadow, COL.meadow2], bambou: [new THREE.Color(0x4f553a), new THREE.Color(0x5e5738)], colline: [new THREE.Color(0x8e8b84), new THREE.Color(0x77746d)], riziere: [COL.mud, COL.shore],
+    plaine: [COL.meadow, COL.meadow2], bambou: [new THREE.Color(0x5c6640), new THREE.Color(0x66643f)], colline: [new THREE.Color(0x8e8b84), new THREE.Color(0x77746d)], riziere: [COL.mud, COL.shore],
   }[terrain];
   const base = themed ? C[0] : { plaine: COL.meadow, bambou: COL.bambooFloor, colline: COL.rock, riziere: COL.mud }[terrain];
   const fade = (x: number, z: number) => o.fondu ? 1 - smooth(2.4, 4.2, dEdge(x, z) + (vnoise(x * 0.7, z * 0.7, 71) - 0.5) * 1.2) : 1;
@@ -477,18 +520,10 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.08 - R(k, 8) * 0.2 * t.h, z: p.z, h: t.h, rot: R(k, 9) * 6.28, sx: t.sx, sz: t.sz }); }
       for (let k = 0; k < (peinture() ? 0 : 7); k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
-    } else if (terrain === 'bambou') { // forêt de bambous serrée autour
-      const cul: G[] = [];
-      for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou-loin', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
-      for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
-      // la forêt continue jusque dans les coins de l'écran, devant compris (Hervé, 20/12/2026) : bosquets serrés aux quatre coins
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (let k = 0; k < 70; k++) {
-        const id = k + (sx > 0 ? 100 : 0) + (sz > 0 ? 200 : 0), x = sx * (hx + 0.3 + R(id, 81) * 3.6), z = sz * (hz - 1.2 + R(id, 82) * 3.8);
-        if (dEdge(x, z) < 0.3) continue; const front = sz > 0;
-        if (k < 7) poses.push({ k: 'bambou-loin', x, y: hf(x, z) - 0.02, z, h: (1.2 + R(id, 83) * 0.5) * (front ? 0.8 : 1), rot: R(id, 84) * 6.28, sansTrait: true });
-        else cul.push(E.bambooCulm(x, hf(x, z), z, (0.9 + R(id, 85) * 1.0) * (front ? 0.8 : 1), 1900 + id));
-      }
-      const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m);
+    } else if (terrain === 'bambou') { // forêt mêlée (Hervé, 23/12/2026)
+      if (peinture()) poses.push(...foret(hx, hz, o.sol?.variante || 0).map(p => ({ ...p, y: hf(p.x, p.z) - 0.05 })));
+      else { const cul: G[] = []; for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (p) cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
+        const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); }
     } else if (terrain === 'plaine' && o.herbes !== false) {
       out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.12 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, z > hz ? 0.22 : 0.32]; }, 17));
       // plus de pins autour de l'arène de plaine (Hervé, 20/12/2026) : troncs couchés et rochers à la place, plus bas
@@ -505,19 +540,17 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     // buissons et herbes hautes du catalogue (Hervé, 22/12/2026), autour de la grille ; en hiver, le susuki est déjà fait de ces herbes
     if (terrain === 'plaine') { put('buisson', 6, 3000, 0.42, 0.25, 0.4, 2.4); if (saisonOn() !== 'hiver') put('herbes', 6, 3050, 0.36, 0.16, 0.35, 2.2); }
     if (terrain === 'colline') put('buisson', 5, 3100, 0.36, 0.2, 0.4, 2.2);
-    if (terrain === 'bambou') put('buisson', 4, 3150, 0.34, 0.16, 0.3, 1.2);
     if (terrain === 'colline') { put('susuki', 7, 1950, 0.4, 0.25, 0.4, 2.0); put('fougere', 6, 2000, 0.25, 0.15, 0.3, 1.6); }
-    if (terrain === 'bambou') put('fougere', 16, 2050, 0.28, 0.17, 0.25, 2.0);
     // bois mort et rochers (Hervé, 20/12/2026) : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
-    const bois = (n: number, seed: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.35, 2.2); if (!p) continue; const kind = i % 2 ? 'souche' : 'tronc';
+    const bois = (n: number, seed: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.35, 2.2); if (!p) continue; const kind: ObjetKey = i % 2 ? 'souche' : 'tronc';
       const h = kind === 'souche' ? 0.3 + R(i, 61) * 0.16 : 0.26 + R(i, 62) * 0.1; poses.push({ k: kind, x: p.x, y: hf(p.x, p.z) - (kind === 'souche' ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); } };
     if (terrain === 'colline') { bois(5, 2100); // plus quelques troncs couchés (Hervé, 20/12/2026)
       for (let i = 0; i < 4; i++) { const p = around(i + 2600 + v, 0.4, 2.2); if (!p) continue; const h = 0.26 + R(i, 68) * 0.1;
         poses.push({ k: 'tronc', x: p.x, y: hf(p.x, p.z) - h * 0.15, z: p.z, h, rot: R(i + v, 69) * 6.28 }); } }
     // branches au sol d'Hervé (20/12/2026, couchées à plat) : tige de bambou coupée dans la bambouseraie, branche morte ramifiée sur la colline et dans la plaine
-    const branches = (k: Branche, n: number, seed: number, l0: number, dl: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.15, 1.9); if (!p) continue;
+    const branches = (k: Branche, n: number, seed: number, l0: number, dl: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.15, 1.9); if (!p || (terrain === 'bambou' && p.z > hz)) continue; // en forêt, pas devant : ils passaient sous le bandeau
       const h = (l0 + R(i, seed % 83) * dl) * (p.z > hz ? 0.8 : 1) / BRANCHE_LONG[k]; poses.push({ k, x: p.x, y: hf(p.x, p.z) - h * 0.3, z: p.z, h, rot: R(i + v, seed % 79) * 6.28 }); } };
-    if (terrain === 'bambou') branches('tige', 18, 2400, 0.8, 0.6); // davantage (Hervé, 20/12/2026 : très bien, en ajouter)
+    if (terrain === 'bambou') { branches('branche', 7, 2400, 0.8, 0.4); branches('tige', 7, 2430, 0.8, 0.5); }
     if (terrain === 'colline') branches('branche', 6, 2450, 0.8, 0.4);
     if (terrain === 'plaine') branches('branche', 7, 2500, 0.8, 0.4);
     if (terrain === 'plaine') { // Hervé, 20/12/2026 : troncs couchés et rochers dans les herbes, plus de pins
@@ -528,8 +561,11 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       for (let i = 0; i < 6; i++) { const p = around(i + 2350 + v, 0.4, 2.4); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 77), R(i, 78), R(i, 79), 0.8 + R(i, 80) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 66) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 67) * 6.28, sx: t.sx, sz: t.sz }); }
     }
-    if (terrain === 'bambou') { bois(4, 2150);
-      for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
+    if (terrain === 'bambou') { // forêt : bois mort des deux sortes et rochers au pied des arbres
+      const B: [ObjetKey, number][] = [['troncmousse', 0.3], ['souche2', 0.36], ['tronc', 0.3], ['souche', 0.4]];
+      for (let i = 0; i < 6; i++) { const p = around(i + 2150 + v, 0.4, 2.0); if (!p) continue; const [k, h0] = B[(i + v) % B.length], h = h0 + R(i, 61) * 0.1;
+        poses.push({ k, x: p.x, y: hf(p.x, p.z) - (k.startsWith('souche') ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); }
+      for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = (['falaise', 'dalle'] as const)[(i + v) % 2], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 75) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 76) * 6.28, sx: t.sx, sz: t.sz }); } }
   }
   if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : autour de la grille, jamais sur les cases (Hervé, 22/12/2026 : elles brouillaient le quadrillage)

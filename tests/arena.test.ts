@@ -108,7 +108,7 @@ test('ligne de tir : la même dans les deux sens, sur toute l\'arène', () => {
   }
 });
 
-test('arc : portée 2 à 4, bloqué par les obstacles, portée max 2 en bambouseraie, 1 dégât au contact', () => {
+test('arc : portée 2 à 4, bloqué par les obstacles, portée max 2 en forêt, 1 dégât au contact', () => {
   const a = A.create(combat([U(1, 0, 'soldat', 'yumi')], [U(2, 1, 'soldat', 'katana')]), { seed: 1 });
   a.obs.clear();
   const ar = A.fighter(a, 1), t = A.fighter(a, 2);
@@ -269,7 +269,7 @@ test('fiche de l\'arène : bonus et malus du terrain et de la zone notés à par
   // bambous : sabre court +1 dégât, nodachi −1
   const wak = U(1, 0, 'soldat', 'wakizashi'), noda = U(2, 0, 'roi', 'nodachi'), kat = U(9, 1, 'soldat', 'katana');
   const b = A.create(combat([wak, noda], [kat], 'bambou'), { seed: 1 });
-  assert.deepStrictEqual(A.fighter(b, 1).mods.dmg, { v: 1, why: 'Bambouseraie' });
+  assert.deepStrictEqual(A.fighter(b, 1).mods.dmg, { v: 1, why: 'Forêt' });
   assert.strictEqual(A.fighter(b, 2).mods.dmg.v, -1);
   assert.deepStrictEqual(A.fighter(b, 9).mods, {});
   check(A.fighter(b, 1), wak); check(A.fighter(b, 2), noda); check(A.fighter(b, 9), kat);

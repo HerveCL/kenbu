@@ -24,7 +24,7 @@ const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux
 /** Objet du jeu -> modèle détaillé. Les autres gardent leur modèle actuel. */
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
-  return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', tronc: 'tronc', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
+  return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', souche2: 'souche2', tronc: 'tronc', troncmousse: 'troncmousse', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
     'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 

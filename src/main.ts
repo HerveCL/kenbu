@@ -147,10 +147,10 @@ function newGame(sd?: number) {
 }
 
 // ---------- plateau ----------
-const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambouseraie', colline: 'Colline', riziere: 'Marais' };
+const TNAME: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Forêt', colline: 'Colline', riziere: 'Marais' };
 const PATTERNS = `<defs>
   <pattern id="tp-plaine" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M2 8 l1.5 -4 M7 6 l1 -3 M10 9 l1.4 -3" stroke="#00000030" stroke-width="1"/></pattern>
-  <pattern id="tp-bambou" width="7" height="12" patternUnits="userSpaceOnUse"><line x1="2" y1="0" x2="2" y2="12" stroke="#2e3722" stroke-width="1.4"/><line x1="5.5" y1="3" x2="5.5" y2="12" stroke="#3b462c" stroke-width="1"/></pattern>
+  <pattern id="tp-bambou" width="16" height="14" patternUnits="userSpaceOnUse"><path d="M4 7 L1.5 7 L4 2 L6.5 7 L4 7 L4 9 M12 13 L9.5 13 L12 8 L14.5 13 L12 13 L12 14.5" fill="none" stroke="#2e3722" stroke-width="1"/></pattern>
   <pattern id="tp-colline" width="16" height="14" patternUnits="userSpaceOnUse"><path d="M0 11 Q8 3 16 11" stroke="#5c4c30" fill="none" stroke-width="1.2"/></pattern>
   <pattern id="tp-riziere" width="14" height="7" patternUnits="userSpaceOnUse"><line x1="0" y1="5" x2="14" y2="5" stroke="#d6dedb" stroke-opacity=".35" stroke-width="1"/><path d="M4 4 l-1 -3 M4 4 l1 -3" stroke="#3f4b34" stroke-width=".9"/></pattern>
 </defs>`;
@@ -174,7 +174,7 @@ const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
 let terrInfo: TerrainKey | null = null;
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
-  const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
+  const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Forêt', colline: 'Colline', riziere: 'Marais' };
   $('legend').classList.toggle('open', legendOpen);
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : clique pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
@@ -831,8 +831,8 @@ function drawArena() {
     h += `<polygon class="acell" data-x="${x}" data-y="${y}" points="${caseAr(x, y, 0.97)}" fill="var(--${A.terrain})" opacity="${(x + y) % 2 ? 0.86 : 1}"/>`;
     h += `<polygon points="${caseAr(x, y, 0.93)}" fill="url(#tp-${A.terrain})" pointer-events="none" opacity=".7"/>`;
     const ox = (acx(x) - CS / 2 + 1).toFixed(1), oy = acy(x, y) - CS / 2 + 1; // dessin de l'obstacle, prévu pour un carré de CS
-    if (ob) h += A.terrain === 'bambou'
-      ? `<g pointer-events="none" transform="translate(${ox} ${oy})"><rect x="3" y="3" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#26321c"/>${[10, 20, 31].map((dx, i) => `<line x1="${dx}" y1="42" x2="${dx + 2}" y2="${6 + i * 3}" stroke="#7d8f5f" stroke-width="2.4"/>`).join('')}</g>`
+    if (ob) h += A.terrain === 'bambou' // tronc couché
+      ? `<g pointer-events="none" transform="translate(${ox} ${oy})"><rect x="3" y="3" width="${CS - 8}" height="${CS - 8}" rx="4" fill="#26321c"/><path d="M12 15 L36 21 L34 32 L10 26 Z" fill="#7a6a52" stroke="#1c1916"/><ellipse cx="11" cy="20.5" rx="3.6" ry="5.8" fill="#b39a74" stroke="#1c1916"/><path d="M18 21 L31 24 M24 17.5 L27 11" fill="none" stroke="#1c1916" stroke-width="1.4"/></g>`
       : `<g pointer-events="none" transform="translate(${ox} ${oy})"><ellipse cx="${CS / 2 - 1}" cy="${CS / 2 + 6}" rx="${CS * 0.38}" ry="${CS * 0.22}" fill="#00000040"/><path d="M9 36 L16 14 L28 9 L40 22 L41 36 Z" fill="#6e675d" stroke="#1c1916"/><path d="M16 14 L24 22 L28 9" fill="none" stroke="#8e867a"/></g>`;
   }
   // zone de déplacement : voile et contour d'or, comme en relief (Hervé, 22/12/2026) ; le contour passe sous les voiles, seul le pourtour dépasse
@@ -919,11 +919,11 @@ function showReports(list: CombatReport[], who: Player) {
 const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 // Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
 const WEAPON_TXT: Record<S.WeaponKey, string> = {
-  wakizashi: `Parade (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}). Bambous : +1 dégât.`,
+  wakizashi: `Parade (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}). Forêt : +1 dégât.`,
   katana: 'Équilibré et mobile, sans point faible.',
-  nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en bambouseraie.',
+  nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en forêt.',
   kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
-  yumi: `Tire à 2–${bowR('plaine')} cases (bambous ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
+  yumi: `Tire à 2–${bowR('plaine')} cases (forêt ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
 };
 /** Picto de l'effet propre à l'arme (portée, recul, double coup), avec son nom au survol ; rien pour les autres armes. */
 function effetTag(k: S.WeaponKey, px: number) { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}" aria-label="${EFFET_NAME[e]}">${effetPicto(e, px)}</span>` : ''; }
@@ -949,7 +949,7 @@ const TUTO = [
   { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
   { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
-      <p>Clique sur un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
+      <p>Clique sur un pion : les cases dorées montrent où il peut aller et combien ça coûte. Forêt et colline coûtent 2 points.</p>
       <p class="muted">Chaque terrain a ses effets : clique sur « Terrains », dans le bandeau du bas, pour les lire.</p>` },
   { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p><b>Renforts</b> : les pions collés à la case du combat, des deux camps, s'y joignent (3 par camp au plus). Reste groupé, un pion isolé est une proie.</p>

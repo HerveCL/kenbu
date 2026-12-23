@@ -24,7 +24,7 @@ export async function mesurer(v: Vue, heure: Heure, duree: number): Promise<Mesu
   return { heure, ms: milieu(ms), ips: Math.round(n * 1000 / (t - t0)) };
 }
 
-const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Bambous'], ['colline', 'Colline'], ['riziere', 'Marais']];
+const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Forêt'], ['colline', 'Colline'], ['riziere', 'Marais']];
 
 export function panneauHeures(acces: Acces) {
   const css = document.createElement('style');

@@ -3,10 +3,10 @@
 ## Sols peints
 
 Images Gemini d'Hervé (dossier du projet `kenbu/decors-2012/sols-mixes/sol-*.png`), au style des objets : `peint-roche`, `peint-vase`,
-`peint-feuilles` (feuilles de bambou), `peint-prairie`. Couleur 1024 px telle quelle ; relief calculé à partir de la clarté de l'image (512 px).
+`peint-prairie`. Couleur 1024 px telle quelle ; relief calculé à partir de la clarté de l'image (512 px).
 Les sols photographiés Poly Haven d'avant ont été retirés le 22/12/2026.
 
-`peint-feuilles` remplacé le 20/12/2026 au soir par `sol-bambou-v3.jpg` d'Hervé (dossier du projet `kenbu/decors-2012/sols-mixes/`) : terre sombre, petites feuilles ; répété 15 fois (`SOL_REPEAT`).
+`peint-mousse` (forêt, 23/12/2026, remplace les feuilles de bambou) : images faites avec Gemini par Claude à la demande d'Hervé, ramenées à un vert de mousse sourd ; été, automne et hiver (images et recette : dossier du projet `kenbu/foret-2312/`, prompt `kenbu/prompts/sol-foret-gemini.md`).
 
 ## Saisons (22/12/2026)
 

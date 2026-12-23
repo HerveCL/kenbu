@@ -6,13 +6,14 @@
    ?objets=non : objets dessinés par le code, pour comparer. Chargés à part, après le paysage. Affichage PC seulement. */
 import { chargerFin, feuillage, matiereFeuilles, modele, sansContour } from './decorfin';
 import { matiereNeige, saisonOn } from './saisons';
+import { balancer, ombreAuVent, SOUPLE } from './ombres3d';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
 /** Décors détaillés seulement (decorfin.ts) : arbre à feuilles, saule, pierres, petites pierres très légères. */
-export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
+export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'souche2' | 'troncmousse' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
 export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'bambou-loin' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
 export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
@@ -222,15 +223,18 @@ export async function charger(poses: Pose[]): Promise<Lib> {
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
 export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
-export const FLORE_PLATEAU: (Flore | 'roseaux')[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'roseaux'];
+export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'roseaux', 'buisson'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
-export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean }
+export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
-const SANS_TRAIT = new THREE.Color().setScalar(0.5);
+const TON = new THREE.Color();
 /** Copie d'une matière qui peut s'effacer seule (clone() perd les teintes ajoutées à la compilation). */
 function copieMat<M extends THREE.Material>(m: M) { const c = m.clone() as M; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
+/** Matières des ombres qui balancent, une par souplesse et par feuillage. */
+const ombres = new Map<string, THREE.Material>();
+const ombre = (cle: string, souple: number) => ombres.get(cle) || ombres.set(cle, ombreAuVent(souple)).get(cle)!;
 /** Dessin commun d'un objet et sa copie seule : place dans le lot, et sa matrice. */
 interface Partage { lots: THREE.InstancedMesh[]; i: number; m: THREE.Matrix4 }
 const RIEN = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -249,21 +253,24 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
   by.forEach((list, key) => {
     const [k, sansTrait] = key.split('|') as [ObjetKey, string], o = lib[k];
     const mesh = new THREE.InstancedMesh(o.geo, o.mat, list.length);
+    const vent = SOUPLE[k]; if (vent) { balancer(o.mat, vent); if (o.feuilles) balancer(o.feuilles.mat, vent); } // arbres et plantes au vent, leur ombre avec eux (Hervé, 23/12/2026)
     // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
     const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }), list.length) : null;
+    const teintes = list.some(p => p.teinte);
     list.forEach((p, i) => {
-      q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait) mesh.setColorAt(i, SANS_TRAIT);
+      q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait || teintes) mesh.setColorAt(i, p.teinte ? TON.setRGB(...p.teinte) : TON.setScalar(sansTrait ? 0.5 : 1));
     });
+    if (vent) { mesh.customDepthMaterial = ombre(k, vent); if (line) balancer(line.material as THREE.Material, vent); }
     mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
-    if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
+    if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; if (vent) f.customDepthMaterial = ombre(k + '-feuilles', vent); f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
     const lots = line ? [mesh, line] : [mesh];
     for (const front of new Set(list.map(p => p.front || ''))) {
       if (!front) continue;
       const ids = list.flatMap((p, i) => (p.front === front ? [i] : [])), copies = lots.map((l, n) => new THREE.InstancedMesh(l.geometry, n ? l.material : copieMat(o.mat), ids.length));
-      const partage = ids.map((i, j): Partage => { const p = { lots, i, m: new THREE.Matrix4() }; mesh.getMatrixAt(i, p.m); copies.forEach(c => c.setMatrixAt(j, p.m)); return p; });
-      copies.forEach((c, n) => { c.name = lots[n].name; c.visible = false; c.raycast = () => {}; if (!n) { c.castShadow = c.receiveShadow = true; c.userData.partage = partage; } out.add(c); });
+      const partage = ids.map((i, j): Partage => { const p = { lots, i, m: new THREE.Matrix4() }; mesh.getMatrixAt(i, p.m); copies.forEach(c => c.setMatrixAt(j, p.m)); if (mesh.instanceColor) { mesh.getColorAt(i, TON); copies[0].setColorAt(j, TON); } return p; });
+      copies.forEach((c, n) => { c.name = lots[n].name; c.visible = false; c.raycast = () => {}; if (!n) { c.castShadow = c.receiveShadow = true; if (vent) c.customDepthMaterial = ombre(k, vent); c.userData.partage = partage; } out.add(c); });
       lots.forEach(l => l.computeBoundingSphere()); // la place d'un arbre sorti du lot reste comptée
       fronts.set(front, [...(fronts.get(front) || []), ...copies]);
     }

@@ -32,6 +32,7 @@ import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
+import { reglerOmbre } from './ombres3d';
 import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
@@ -824,7 +825,8 @@ export class Board3D {
   /** Pour les tests : fond peint affiché (nombre de plans). */
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
-  renderNow() { this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
+  renderNow() { reglerOmbre(); this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

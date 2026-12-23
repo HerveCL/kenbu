@@ -37,7 +37,7 @@ export const PROMO_LEVEL = 3;
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
 export type Relief = 'plaine' | 'montagne' | 'foret' | 'delta';
 export interface Province { name: string; relief: Relief }
-/** Provinces réelles de l'époque Sengoku ; le relief donne plus de collines, de bambous ou de marais. */
+/** Provinces réelles de l'époque Sengoku ; le relief donne plus de collines, de forêts ou de marais. */
 export const PROVINCES: Province[] = [
   { name: 'Kai', relief: 'montagne' }, { name: 'Shinano', relief: 'montagne' }, { name: 'Hida', relief: 'montagne' }, { name: 'Sagami', relief: 'montagne' },
   { name: 'Echigo', relief: 'delta' }, { name: 'Settsu', relief: 'delta' }, { name: 'Etchū', relief: 'delta' }, { name: 'Ise', relief: 'delta' },
@@ -192,7 +192,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   return out;
 }
 
-/** Terrain d'une bataille : celui du jeu, avec plus de collines (montagne), de bambous (forêt) ou de marais (delta). */
+/** Terrain d'une bataille : celui du jeu, avec plus de collines (montagne), de forêts ou de marais (delta). */
 export function battleTerrain(g: Game, relief: Relief, seed: number) {
   if (relief === 'plaine') return;
   const kind: TerrainKey = relief === 'montagne' ? 'colline' : relief === 'foret' ? 'bambou' : 'riziere';

@@ -5,7 +5,7 @@ import { avis, mesurer, type Vue } from './essaiHeures';
 import type { TerrainKey } from '../engine/board';
 
 interface Acces { vue(): (Vue & { objets?: string }) | null; /** Terrain de l'arène affichée, null hors de l'arène. */ terrain(): TerrainKey | null; arene(t: TerrainKey): boolean }
-const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Bambous'], ['colline', 'Colline'], ['riziere', 'Marais']];
+const ARENES: [TerrainKey, string][] = [['plaine', 'Plaine'], ['bambou', 'Forêt'], ['colline', 'Colline'], ['riziere', 'Marais']];
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export function panneauSaisons(acces: Acces) {

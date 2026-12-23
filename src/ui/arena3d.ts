@@ -13,8 +13,9 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
 import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
+import { natureArena, obstacleForet, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
+import { ombreArene, reglerOmbre } from './ombres3d';
 import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -85,7 +86,7 @@ export class Arena3D {
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number; aim?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -155,7 +156,7 @@ export class Arena3D {
   private eauFixe: number | null = null;
   eau3d() { const w = this.extra?.getObjectByName('eau'); return w ? (w.userData.eau as string | undefined) || 'avant' : null; }
   /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
-  solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
+  solInfo: { terrain: TerrainKey; index: number; noms: string[]; variante: number } | null = null;
   /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
   solsLoaded = 0;
   /** Pour les tests : le sol de l'arène est-il la photo du terrain ? */
@@ -172,7 +173,9 @@ export class Arena3D {
   frames = 0;
   /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue), 1 = toute la case. */
   goldSizes() {
-    const out: number[] = [], voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return; const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); out.push(Math.min(s.x / AR_CASE, s.z / (2 * AR_COIN)), Math.max(s.x / AR_CASE, s.z / (2 * AR_COIN))); };
+    const out: number[] = [], voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return; if (n === 'veil') (o as THREE.Mesh).geometry.computeBoundingBox();
+      const s = (n === 'veil' ? (o as THREE.Mesh).geometry.boundingBox! : new THREE.Box3().setFromObject(o)).getSize(new THREE.Vector3()); // voiles : toutes les cases ont la même forme
+      out.push(Math.min(s.x / AR_CASE, s.z / (2 * AR_COIN)), Math.max(s.x / AR_CASE, s.z / (2 * AR_COIN))); };
     this.markGroup.children.forEach(o => voir(o, 'veil')); this.figGroup.traverse(o => voir(o, 'act'));
     return out;
   }
@@ -247,7 +250,7 @@ export class Arena3D {
       // sol du combat (Hervé, 20/12/2026) : un sol peint par terrain, dans sa saison
       const sv = solVersion(v.terrain, v.terrain + ':' + v.obs.join('|')), fv = Number(new URLSearchParams(location.search).get('solv') || NaN); // ?solv=0|1|2 : version imposée (comparaisons)
       const VS = SOL_PEINT[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
-      this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
+      this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms, variante: sv.variante } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
       const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so,
         nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
@@ -286,8 +289,7 @@ export class Arena3D {
         const [x, y] = k.split(',').map(Number), w = arWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
-          if (v.terrain === 'bambou') { // trois touffes et des tiges : toute la case est prise [[-0.26, -0.12], [0.26, -0.14], [0, 0.16]].forEach(([dx, dz], q) => poses.push({ k: 'bambou', x: w.x + dx * AR_CASE, y: ARENA_TOP - 0.02, z: w.z + dz, h: 1.15 + hash(x, y, 3 + q) * 0.3, rot: hash(x, y, q) * 6.28 }));
-            for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + hash(x, y, i), r = 0.12 + hash(x, y, i + 9) * 0.24; cul.push(E.bambooCulm(w.x + Math.cos(a) * r * AR_CASE, ARENA_TOP, w.z + Math.sin(a) * r, 0.95 + hash(x, y, i + 3) * 0.5, x * 100 + y * 10 + i)); } }
+          if (v.terrain === 'bambou') poses.push(...obstacleForet(oi + (this.solInfo?.variante || 0), w.x, w.z, q => hash(x, y, q)).filter(p => pousse(p.k))); // forêt : souches, troncs couchés, rochers, bambous
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
             : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
               const rk = ROCHES[Math.floor(hash(x, y, 11) * ROCHES.length) % ROCHES.length], t = rocheTaille(rk, hash(x, y, 2), hash(x, y, 7), hash(x, y, 9), 1.25);
@@ -738,7 +740,7 @@ export class Arena3D {
         const t0 = now + (struck.includes(id) ? hitDelay : 0);
         e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : undefined, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
@@ -795,19 +797,23 @@ export class Arena3D {
   /** Au repos : trait à peine visible et courtes marques aux coins, claires sur les sols sombres ; lavis d'encre sous chaque obstacle. */
   private poserGrille(v: ArenaView3D) {
     const cells: { x: number; y: number }[] = []; for (let x = 0; x < v.w; x++) for (let y = 0; y < v.h; y++) cells.push({ x, y });
-    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = (v.terrain === 'bambou' && saisonOn() !== 'hiver') || wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
+    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
     const T = 0.13 / AR_COIN, pt = (a: { x: number; z: number }, b: { x: number; z: number }, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
     const marques = B.flatMap(({ a, b }) => [{ a, b: pt(a, b, T) }, { a: pt(a, b, 1 - T), b }]);
     [this.traits(nom, B, 0.02, col, sombre ? 0.13 : 0.16, lift, 2), this.traits(nom, marques, 0.034, col, sombre ? 0.5 : 0.62, lift, 2)].forEach(m => m && this.extra!.add(m));
-    v.obs.forEach(k => { const [x, y] = k.split(',').map(Number), w = arWorld(x, y, this.g), m = new THREE.Mesh(this.caseGeo(0.97), this.voile('obstacle', 0x14110d, sombre ? 0.5 : 0.34));
-      m.name = 'socle'; m.position.set(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z); m.renderOrder = 2; this.extra!.add(m); });
+    if (v.obs.length) { // un seul dessin pour toutes les taches
+      const m = new THREE.InstancedMesh(this.caseGeo(0.97), this.voile('obstacle', 0x14110d, sombre ? 0.5 : 0.34), v.obs.length), pose = new THREE.Matrix4();
+      v.obs.forEach((k, i) => { const [x, y] = k.split(',').map(Number), w = arWorld(x, y, this.g); m.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z)); });
+      m.name = 'socle'; m.raycast = () => {}; m.renderOrder = 2; this.extra!.add(m); }
   }
   /** Cases où le pion qui joue peut aller : voile clair, fins traits entre les cases, un seul contour d'or autour de la zone (sa case comprise). */
   private poserPortee(v: ArenaView3D) {
     this.markGroup.children.forEach(o => { if (o.name !== 'veil') (o as THREE.Mesh).geometry.dispose(); }); this.markGroup.clear(); // les traits sont refaits à chaque pion, les voiles partagés
     if (!v.reach.length) return;
-    const act = v.figs.find(f => f.active), lift = v.terrain === 'riziere' ? 0.075 : 0.02, voile = this.voile('portee', 0xf1d58a, v.terrain === 'bambou' ? 0.2 : 0.3);
-    v.reach.forEach(c => { const w = arWorld(c.x, c.y, this.g), m = new THREE.Mesh(this.caseGeo(), voile); m.name = 'veil'; m.userData.cell = c.x + ',' + c.y; m.position.set(w.x, ARENA_TOP + lift, w.z); m.renderOrder = 3; this.markGroup.add(m); });
+    const act = v.figs.find(f => f.active), lift = v.terrain === 'riziere' ? 0.075 : 0.02, voile = this.voile('portee', 0xf1d58a, 0.3);
+    const veil = new THREE.InstancedMesh(this.caseGeo(), voile, v.reach.length), pose = new THREE.Matrix4(); // un seul dessin pour toutes les cases
+    v.reach.forEach((c, i) => { const w = arWorld(c.x, c.y, this.g); veil.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift, w.z)); });
+    veil.name = 'veil'; veil.userData.cells = v.reach.map(c => c.x + ',' + c.y); veil.raycast = () => {}; veil.renderOrder = 3; this.markGroup.add(veil);
     const B = this.bords([...v.reach, ...(act ? [act] : [])]), tour = B.filter(b => b.n === 1);
     [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.085, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.045, 0xf3c64c, 1, lift + 0.01, 5)]
       .forEach(m => m && this.markGroup.add(m));
@@ -815,7 +821,7 @@ export class Arena3D {
   /** Pour les tests : zone de déplacement montrée (cases voilées) et transparence éventuelle des pions (aucune, Hervé, 22/12/2026). */
   zone() {
     const n = (nom: string) => { const m = this.markGroup.children.find(o => o.name === nom) as THREE.Mesh | undefined; return m ? m.geometry.attributes.position.count : 0; };
-    return { cases: this.markGroup.children.filter(o => o.name === 'veil').map(o => o.userData.cell as string), contour: n('contour'), autres: this.markGroup.children.filter(o => !['veil', 'entre', 'contour-encre', 'contour'].includes(o.name)).length };
+    return { cases: this.markGroup.children.flatMap(o => o.name === 'veil' ? o.userData.cells as string[] : []), contour: n('contour'), autres: this.markGroup.children.filter(o => !['veil', 'entre', 'contour-encre', 'contour'].includes(o.name)).length };
   }
 
   // ---------- rendu à la demande ----------
@@ -876,6 +882,12 @@ export class Arena3D {
     });
     this.dying = this.dying.filter(d => {
       if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
+      // l'attaquant abattu par la riposte avant d'avoir pu se tourner (machine lente, GitHub, 23/12/2026) finit de faire face à sa cible en tombant
+      const fo = d.aim !== undefined && d.obj.getObjectByName('figurine');
+      if (fo) {
+        fo.rotation.y = turnToward(fo.rotation.y, d.aim!, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now)));
+        if (Math.abs(angleDiff(fo.rotation.y, d.aim!)) < 0.05) { d.aim = undefined; this.aimFaced.push(d.id!); }
+      }
       const ctl = ctlOf(d.obj);
       if (ctl) { // figurine animée : elle joue sa chute, reste un instant à terre, puis disparaît
         if (!d.on) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
@@ -884,12 +896,14 @@ export class Arena3D {
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
-    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; if (this.mouse) this.refreshHover(); }
+    if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
     else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());
   }
-  renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { this.dessiner(); this.frames++; }
+  /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
+  private dessiner() { const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

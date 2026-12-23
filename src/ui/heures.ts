@@ -43,10 +43,10 @@ export const REGLAGES: Record<Heure, ReglageHeure> = {
     fond: 0xcfc6b0, brume: 0xefe9dc, brumeForce: 0, brumeLoin: 1, teinte: ['#ffffff', '#ffffff'], eau: 0xffffff, cielBas: 0x6f7b78, cielHaut: 0x4a585d, eclats: 0xfff1dc },
   crepuscule: { soleil: 0xffb27a, force: 3.0, cap: 22, hauteur: 19, ombre: 0.82, ciel: 0xc4bcd6, sol: 0x66545a, ambiance: 1.35, contre: 0x8a86c8, contreForce: 0.7, figurines: 0.08,
     fond: 0xa98585, brume: 0xecb79c, brumeForce: 0, brumeLoin: 0.95, teinte: ['#fff0dc', '#c6b8d2'], eau: 0xe0b9a4, cielBas: 0xe0895a, cielHaut: 0x6a5a78, eclats: 0xffb070,
-    lanternes: true, sombre: { bambou: 1.35, riziere: 1.2 } },
+    lanternes: true, sombre: { bambou: 1.1, riziere: 1.2 } },
   nuit: { soleil: 0xa9c2f2, force: 1.45, cap: 55, hauteur: 42, ombre: 0.85, ciel: 0x6f86b8, sol: 0x343a54, ambiance: 0.95, contre: 0xaac0f0, contreForce: 0.55, figurines: 0.2,
     fond: 0x1f2738, brume: 0x5c6c8e, brumeForce: 0.55, brumeLoin: 0.95, teinte: ['#e8eeff', '#8f9bc4'], eau: 0x54658c, cielBas: 0x5b6f9a, cielHaut: 0x1c2740, eclats: 0xcfdcff,
-    lucioles: { couleur: 0xe6ee8a, n: 42, taille: 0.09 }, lanternes: true, sombre: { bambou: 2.1, riziere: 1.75 }, grille: 26 },
+    lucioles: { couleur: 0xe6ee8a, n: 42, taille: 0.09 }, lanternes: true, sombre: { bambou: 1.75, riziere: 1.75 }, grille: 26 },
 };
 
 export function lireHeure(search: string): Heure | null {
