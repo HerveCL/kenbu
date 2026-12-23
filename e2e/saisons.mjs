@@ -21,6 +21,7 @@ const simple = async () => {
     ok(await page.waitForFunction(() => window.kenbuArena3d?.objets === 'ok').then(() => true, () => false), 'arène ' + t + ' : décors posés'); }
   ok(await saison() === s, 'même saison dans l’arène');
   await page.goto(base + '?leger&seed=77'); await click('#aResume'); await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); ok(await saison() === s, 'même saison en reprenant la partie');
+  await page.context().close(); // sinon elle continue de dessiner et la page suivante peut ne jamais finir de se charger sur GitHub (23/12/2026)
 };
 const campagne = async () => {
   const { page, click, saison } = await ouvrir(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); });
