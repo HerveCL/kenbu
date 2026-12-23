@@ -78,7 +78,7 @@ export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; de
   soldat: { cost: 1, hp: 6, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
 };
 export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: number; cleave?: boolean; pierce?: boolean; bow?: boolean; defMod?: number; glyph: string }> = {
-  wakizashi: { name: 'Sabre court', dmg: 2, init: 2, defMod: 1, glyph: '短' }, // parade +1 DÉF (Hervé, 21/12/2026 : sabre court trop faible)
+  wakizashi: { name: 'Wakizashi', dmg: 2, init: 2, defMod: 1, glyph: '短' }, // parade +1 DÉF (Hervé, 21/12/2026 : wakizashi trop faible)
   katana: { name: 'Katana', dmg: 3, init: 0, glyph: '刀' },
   nodachi: { name: 'Nodachi', dmg: 4, init: -1, cleave: true, glyph: '太' },
   kanabo: { name: 'Kanabō', dmg: 3, init: -2, pierce: true, glyph: '棒' },

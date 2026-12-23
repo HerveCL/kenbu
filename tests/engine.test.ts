@@ -108,7 +108,7 @@ test('combat déterministe, ordre par initiative', () => {
   assert.ok(!sides.includes('DD'), sides);
 });
 
-test('sabre court +1 dégât en forêt, nodachi -1', () => {
+test('wakizashi +1 dégât en forêt, nodachi -1', () => {
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'wakizashi', xp: 0 }, 'bambou').dmg, 3);
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'nodachi', xp: 0 }, 'bambou').dmg, 3);
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'nodachi', xp: 0 }, 'plaine').dmg, 4);
@@ -181,7 +181,7 @@ test('IA : joue une partie complète contre elle-même sans erreur', () => {
   }
 }, 60000); // 5 parties IA complètes : ~4 s, trop près de la limite de 5 s quand les tests tournent en parallèle
 
-test('le plus rapide frappe en premier : sabre court (+2 Init) devance le katana', () => {
+test('le plus rapide frappe en premier : wakizashi (+2 Init) devance le katana', () => {
   const mk = (id, owner, w) => ({ id, owner, type: 'soldat', weapon: w, q: 0, r: 0, xp: 0, leftZone: true });
   const r = S.simulate([mk(1, 0, 'wakizashi')], [mk(2, 1, 'katana')], 'plaine');
   assert.match(r.log[0], /^Ton ashigaru/); // l'attaquant (joueur) frappe d'abord

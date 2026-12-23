@@ -436,24 +436,26 @@ function drawCamp() {
   const retraite = !cc.rest && cc.results[cc.path[cc.path.length - 1]] === 'defaite';
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = Math.max(0, cap - pts), kits = C.porteurs(cc);
   const pauvre = (n: number) => (cc.koku < n ? `Il te manque ${n - cc.koku} koku.` : '');
-  const por = (t: S.UnitType, portrait: number, name: string) => `<span class="cpor">${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}</span>`;
+  const por = (t: S.UnitType, portrait: number, name: string, plus = '') => `<span class="cpor">${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
   const armes = (on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
   const donne = kitFrom !== null && !!kits.get(kitFrom), preneur = cc.clan.some(m => !kits.get(m.cid));
   const troupes = cc.clan.map(m => {
     const qui = `data-cid="${m.cid}"`, lv = lvOf(m), nk = kits.get(m.cid) || 0;
     const ligne = (ico: string, mot: string, g = '', cls = '', titre = '') => `<div class="cl ${cls}"><span class="ci">${ico}</span><span class="cm"${titre ? ` title="${titre}"` : ''}>${mot}</span>${g}</div>`;
-    // pendant qu'on confie un kit, seuls restent « Garder » et « Lui confier » : un seul choix à la fois
+    // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
     const arme = armOpen === m.cid && !donne ? armes(m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
       : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name, donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
         : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: 'Changer d\'arme', non: pauvre(C.PRICES.arme) }));
-    const kit = nk ? ligne(`<img src="${imgKit}" alt="">`, nk > 1 ? nk + ' kits de soin' : 'Kit de soin', donne ? (m.cid === kitFrom ? '<button class="cg" data-act="kitFrom"><u>Garder</u></button>' : '')
-      : preneur ? geste({ act: 'kitFrom', data: qui, verbe: 'Confier', titre: 'Confier ce kit à une autre troupe' }) : '', '', 'Rend 3 PV dans l\'arène, à lui ou à un voisin. Perdu s\'il tombe.') : '';
+    // le kit se voit sur le portrait de son porteur ; un clic le passe à une autre troupe (choix B d'Hervé, 23/12/2026 : « Confier » laissait croire qu'il n'était pas distribué)
+    const choisi = donne && m.cid === kitFrom, clic = choisi || (preneur && !donne);
+    const kit = nk ? `<button class="kitp${choisi ? ' on' : ''}" ${clic ? 'data-act="kitFrom"' : 'aria-disabled="true"'} ${choisi ? '' : qui} aria-label="${esc(m.name)} porte ${nk > 1 ? nk + ' kits' : 'un kit'} de soin"><img src="${imgKit}" alt="">${nk > 1 ? `<b>${nk}</b>` : ''}<span class="btip" role="tooltip"><b>${esc(m.name)} porte ${nk > 1 ? nk + ' kits' : 'un kit'} de soin</b>${
+      choisi ? 'Clic : il le garde' : clic ? 'Clic : le passer à une autre troupe' : 'Rend 3 PV en plein combat'}</span></button>` : '';
     const plaies = [...new Set(m.wounds)].map(w => ligne('', WOUND_TAG[w], w === 'cicatrice' || donne ? ''
       : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: pauvre(hp) }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un daimyō', non: free < 1 ? 'Ta renommée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
-    return `<div class="ct">${por(m.type, m.portrait, m.name)}<div class="cinf"><span class="cn">${esc(m.name)}${m.cid === cc.lord ? ' <em class="lordst" title="Ton seigneur">★</em>' : ''}</span>
-      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${S.TYPES[m.type].name} · niveau ${lv}</span>${arme}${kit}${plaies}${promo}</div>
+    return `<div class="ct">${por(m.type, m.portrait, m.name, kit)}<div class="cinf"><span class="cn">${esc(m.name)}${m.cid === cc.lord ? ' <em class="lordst" title="Ton seigneur">★</em>' : ''}</span>
+      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${S.TYPES[m.type].name} · niveau ${lv}</span>${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');

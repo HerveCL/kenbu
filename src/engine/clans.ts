@@ -24,8 +24,8 @@ export const CARACTERES: Record<string, Caractere> = {
   Kurogane: { style: 'garde', roi: 0.4, cavalier: 0.4, armes: ['kanabo', 'nodachi', 'katana'], texte: 'aime les armes lourdes, massues et grands sabres' },
   Mizuchi: { style: 'garde', roi: 0.5, cavalier: 0.6, armes: ['nodachi', 'yumi'], texte: 'mêle grands sabres et archers' },
   // ils visent le seigneur
-  Tsukikage: { style: 'chasse', roi: 0.4, cavalier: 0.6, armes: ['wakizashi', 'yumi'], texte: 'préfère les sabres courts et les arcs' },
-  Akagiri: { style: 'chasse', roi: 0.4, cavalier: 0.3, armes: ['wakizashi'], texte: 'se bat au sabre court, au plus près' },
+  Tsukikage: { style: 'chasse', roi: 0.4, cavalier: 0.6, armes: ['wakizashi', 'yumi'], texte: 'préfère les wakizashi et les arcs' },
+  Akagiri: { style: 'chasse', roi: 0.4, cavalier: 0.3, armes: ['wakizashi'], texte: 'se bat au wakizashi, au plus près' },
   Karasuba: { style: 'chasse', roi: 0.5, cavalier: 0.85, armes: ['wakizashi', 'katana'], texte: 'envoie des cavaliers aux lames rapides' },
   Usugumo: { style: 'chasse', roi: 0.5, cavalier: 0.7, armes: ['yumi', 'katana'], texte: 'aime les cavaliers archers' },
 };

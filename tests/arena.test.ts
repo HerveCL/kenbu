@@ -44,7 +44,7 @@ test('ordre par initiative, défenseur d\'abord à égalité', () => {
   const a = A.create(combat([U(1, 0, 'cavalier', 'katana')], [U(2, 1, 'cavalier', 'katana')]), { seed: 1 });
   assert.strictEqual(a.active, 2);
   const b = A.create(combat([U(1, 0, 'soldat', 'wakizashi')], [U(2, 1, 'roi', 'katana')]), { seed: 1 });
-  assert.strictEqual(b.active, 1, 'sabre court (Init 4) avant roi katana (Init 3)');
+  assert.strictEqual(b.active, 1, 'wakizashi (Init 4) avant roi katana (Init 3)');
 });
 
 test('cases hexagonales (choix d\'Hervé, 22/12/2026) : 6 voisines, distance et recul cohérents partout', () => {
@@ -71,7 +71,7 @@ test('déplacement de case en case, limité au Mouvement', () => {
   assert.ok([...r.values()].some(c => A.dist(c, f) === 2));
 });
 
-test('mouvement : roi et soldat 2, cavalier 3, sabre court +1, katana +1, nodachi −1, rizière −1 (cavalier −2), minimum 1', () => {
+test('mouvement : roi et soldat 2, cavalier 3, wakizashi +1, katana +1, nodachi −1, rizière −1 (cavalier −2), minimum 1', () => {
   const a = A.create(combat([U(1, 0, 'cavalier', 'kanabo'), U(2, 0, 'soldat', 'wakizashi'), U(3, 0, 'roi', 'nodachi')], [U(9, 1, 'soldat', 'katana')]), { seed: 1 });
   assert.deepStrictEqual([1, 2, 3].map(id => A.fighter(a, id).move), [3, 3, 1]);
   const b = A.create(combat([U(1, 0, 'cavalier', 'kanabo'), U(2, 0, 'soldat', 'yumi')], [U(9, 1, 'soldat', 'katana')], 'riziere'), { seed: 1 });
@@ -83,7 +83,7 @@ test('mouvement : roi et soldat 2, cavalier 3, sabre court +1, katana +1, nodach
   assert.deepStrictEqual([1, 2].map(id => A.fighter(d, id).move), [2, 2]);
 });
 
-test('sabre court : parade +1 Défense (Hervé, 21/12/2026), aussi dans l\'arène et contre les coups reçus', () => {
+test('wakizashi : parade +1 Défense (Hervé, 21/12/2026), aussi dans l\'arène et contre les coups reçus', () => {
   for (const t of ['roi', 'cavalier', 'soldat']) assert.strictEqual(S.stats({ type: t, weapon: 'wakizashi' }).def, S.TYPES[t].def + 1);
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'katana' }).def, S.TYPES.soldat.def);
   const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(9, 1, 'soldat', 'wakizashi')]), { seed: 1 });
@@ -266,7 +266,7 @@ test('aperçu des dégâts = PV réellement perdus, dans des centaines de combat
 test('fiche de l\'arène : bonus et malus du terrain et de la zone notés à part, et égaux à l\'écart avec les chiffres de base', () => {
   const plain = (u, side) => { const s = S.stats(u); return { ...s, move: Math.max(1, A.MOVE[u.type] + A.WMOVE[u.weapon]) }; };
   const check = (f, u) => { const b = plain(u); for (const k of ['att', 'def', 'dmg', 'init', 'move']) assert.strictEqual((k === 'move' ? f.move : f.s[k]) - b[k], f.mods[k] ? f.mods[k].v : 0, k + ' ' + u.type + ' ' + u.weapon); };
-  // bambous : sabre court +1 dégât, nodachi −1
+  // bambous : wakizashi +1 dégât, nodachi −1
   const wak = U(1, 0, 'soldat', 'wakizashi'), noda = U(2, 0, 'roi', 'nodachi'), kat = U(9, 1, 'soldat', 'katana');
   const b = A.create(combat([wak, noda], [kat], 'bambou'), { seed: 1 });
   assert.deepStrictEqual(A.fighter(b, 1).mods.dmg, { v: 1, why: 'Forêt' });

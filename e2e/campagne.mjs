@@ -214,8 +214,10 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       if (al.mots.length || al.prixCoupe) note(vp.name, 'camp : texte coupé ou sous un bouton ' + JSON.stringify(al));
       if (!al.koku) note(vp.name, 'camp : le mot koku manque en haut, ou reste dans les prix');
       // confier un kit : on voit son porteur, on le donne à une autre troupe
-      const porte = () => page.evaluate(() => [...document.querySelectorAll('.campement .ct:not(.libre)')].map(t => /Kit de soin/.test(t.textContent)));
+      const porte = () => page.evaluate(() => [...document.querySelectorAll('.campement .ct:not(.libre)')].map(t => !!t.querySelector('.cpor .kitp')));
       await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.kits = 1; d.c.porteurs = []; d.goto('camp'); });
+      if (await page.evaluate(() => [...document.querySelectorAll('.campement .kitp')].some(k => k.getBoundingClientRect().right > k.closest('.ct').querySelector('.cinf').getBoundingClientRect().left))) note(vp.name, 'camp : le kit du portrait touche les textes');
+      await page.click('.campement .kitp'); await page.click('.campement .kitp'); if (await page.$('.campement [data-act=giveKit]')) note(vp.name, 'camp : un second clic sur le kit devrait le laisser à son porteur');
       const kp = await porte(); await page.click('.campement [data-act=kitFrom]'); await noOverflow(page, vp.name, 'camp, kit à confier'); await page.screenshot({ path: `shots/${vp.name}-camp-confier.png` });
       await page.click('.campement [data-act=giveKit] >> nth=0'); const kq = await porte();
       if (!kp[0] || kp[1] || kq[0] || !kq[1]) note(vp.name, 'camp : le kit confié ne change pas de porteur ' + JSON.stringify([kp, kq]));
