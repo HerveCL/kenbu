@@ -6,7 +6,7 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, cacheParArbre, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
@@ -27,7 +27,7 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey, type Pose } from './objets3d';
+import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
@@ -37,6 +37,7 @@ import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
+import { volume, coupe, aEffacer, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
@@ -183,7 +184,7 @@ export class Board3D {
   private anneaux = new Map<THREE.Material, THREE.InstancedMesh>();
   private frontsLot?: { decor: THREE.Object3D; sig: string; mesh: THREE.Mesh };
   /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
-  private arbres: { pieds: { x: number; z: number; h: number; l: number }[]; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
+  private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
   private sol: ((x: number, z: number) => number) | null = null;
   private but: Voile | null = null;
   private rocheTexs = new Map<string, THREE.Texture>();
@@ -333,8 +334,8 @@ export class Board3D {
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
-        const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)), p2 = ps.filter(p => fl(p.k));
-        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; const po = poser(lib, p1); nat.group.add(po.group); this.planter(p1, po.fronts); this.request();
+        const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)).map((p, i) => (p.front ? { ...p, front: p.front + ':' + i } : p)), p2 = ps.filter(p => fl(p.k));
+        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; const po = poser(lib, p1); nat.group.add(po.group); this.planter(po.fronts); this.request();
           return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => charger(p2)).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb, p2).group); }) : undefined; })
           .then(() => { this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
@@ -516,19 +517,38 @@ export class Board3D {
     const mesh = new THREE.Mesh(pleins.length ? mergeGeometries(pleins, false)! : new THREE.BufferGeometry(), E.inkMat(true)); mesh.name = 'tiges'; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = pleins.length > 0;
     this.decor.add(mesh); this.frontsLot = { decor: this.decor, sig, mesh };
   }
-  /** Arbres posés : un groupe par case, qui s'efface seul. */
-  private planter(poses: Pose[], fronts: Map<string, THREE.Object3D[]>) {
-    this.arbres = [...fronts].map(([k, objs]) => ({ objs, op: 1, mats: objs.map(o => (o as THREE.Mesh).material as THREE.Material),
-      pieds: poses.filter(p => p.front === k).map(p => ({ x: p.x, z: p.z, h: p.h, l: 0.32 + p.h * (p.k === 'bambou' ? 0.18 : 0.38) })) }));
+  /** Arbres posés : chacun s'efface seul, d'après sa vraie forme (cache3d.ts). */
+  private planter(fronts: Map<string, THREE.Object3D[]>) {
+    this.arbres = [...fronts.values()].map(objs => {
+      const m = objs[0] as THREE.InstancedMesh, g = m.geometry, monde = new THREE.Matrix4(); m.getMatrixAt(0, monde);
+      const vol: Volume = g.userData.volume ||= volume(g.getAttribute('position').array, g.index?.array || null);
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      return { vol, monde, inv: monde.clone().invert(), boule: g.boundingSphere!.clone().applyMatrix4(monde), objs, op: 1, mats: objs.map(o => (o as THREE.Mesh).material as THREE.Material) };
+    });
+  }
+  /** Points d'un pion à garder visibles : le corps, puis la toile du fanion. */
+  private reperes(e: { obj: THREE.Group; h: number; fan: Voile }) {
+    const p = e.obj.position, h = e.h * e.obj.scale.y, monte = (e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined)?.horse();
+    const cote = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion).multiplyScalar(monte ? 0.3 : 0.13); // le cheval est plus long qu'un homme
+    const corps = [0.15, 0.4, 0.65, 0.9].flatMap(f => [-1, 0, 1].map(k => new THREE.Vector3(p.x, p.y + h * f, p.z).addScaledVector(cote, k)));
+    e.fan.objet.updateWorldMatrix(true, false);
+    const toile = [0.1, 0.4, 0.7, 0.95].flatMap(f => [0.2, 0.8].map(k => new THREE.Vector3(e.fan.largeur * k, FANION.hampe - FANION.toile * f, 0).applyMatrix4(e.fan.objet.matrixWorld)));
+    return [corps, toile];
+  }
+  /** Part (0 à 1) d'un pion que cet arbre cache au joueur : la plus grande entre le corps et le fanion. */
+  private partCachee(a: { vol: Volume; inv: THREE.Matrix4; boule: THREE.Sphere }, reperes: THREE.Vector3[][]) {
+    const cam = this.camera.position, ligne = new THREE.Line3(reperes[0][4], cam), pres = ligne.closestPointToPoint(a.boule.center, true, new THREE.Vector3());
+    if (pres.distanceTo(a.boule.center) > a.boule.radius + 1.6) return 0;
+    const oeil = cam.clone().applyMatrix4(a.inv);
+    return Math.max(...reperes.map(l => l.filter(p => coupe(a.vol, p.clone().applyMatrix4(a.inv), oeil)).length / l.length));
   }
   /** Arbres devant un pion : effacés en douceur (tout de suite en mode rapide). Vrai tant que ça change. */
   private effacerArbres(vite: boolean) {
     if (!this.arbres.length) return false;
-    const d = this.camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(d.x, d.z) || 1, vue = { x: -d.x / n, z: -d.z / n }, pente = -d.y / n;
+    const pions = [...this.pawns.values()].map(e => this.reperes(e));
     let bouge = false;
     this.arbres.forEach(a => {
-      let cache = false; this.pawns.forEach(e => { cache ||= a.pieds.some(t => cacheParArbre(t, e.obj.position, vue, pente)); });
-      const but = cache ? 0.22 : 1; if (a.op === but) return;
+      const but = aEffacer(Math.max(0, ...pions.map(p => this.partCachee(a, p))), a.op < 1) ? 0.22 : 1; if (a.op === but) return;
       if (a.op === 1) aPart(a.objs, true);
       a.op = vite || Math.abs(but - a.op) < 0.03 ? but : a.op + (but - a.op) * 0.15; bouge ||= a.op !== but;
       a.mats.forEach(m => { const t = a.op < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = a.op; m.depthWrite = a.op > 0.9; });
@@ -538,6 +558,8 @@ export class Board3D {
   }
   /** Pour les tests : arbres effacés en ce moment, et leur nombre. */
   arbres3d() { return { effaces: this.arbres.filter(a => a.op < 1).length, total: this.arbres.length }; }
+  /** Pour les tests : chaque arbre (modèle, place, effacé ou non) et les points de chaque pion, pour refaire le calcul sur les vraies facettes. */
+  regard3d() { return { cam: this.camera.position, arbres: this.arbres.map(a => ({ geo: (a.objs[0] as THREE.Mesh).geometry, inv: a.inv, efface: a.op < 1 })), pions: [...this.pawns.values()].map(e => this.reperes(e)) }; }
   /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */
   finirMarche() { let oui = false; this.pawns.forEach(e => { if (e.walk?.turn) { oui = true; e.walk.t0 = -1e9; } }); if (oui) this.request(); return oui; }
   private pawnObj(p: PawnView) {

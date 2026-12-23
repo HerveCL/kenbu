@@ -12,5 +12,5 @@ Le jeu lui-même n'est pas modifié : `main.cjs` le sert par une adresse interne
   quand quelque chose bouge) ; `window.kenbuMesure()` le lit dans les tests.
 - Dossier séparé du jeu, avec son propre `package.json`, pour que les tests sur GitHub ne téléchargent pas Electron.
 
-Reste à faire pour Steam : polices embarquées (le jeu les prend encore chez Google Fonts, donc en ligne),
+Reste à faire pour Steam :
 steamworks.js (succès, sauvegardes Steam Cloud, overlay), icône Windows, essai sur Steam Deck.

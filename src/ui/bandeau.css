@@ -2,6 +2,9 @@
 @font-face{font-family:Faustina;font-weight:700 800;font-display:swap;src:url(../assets/polices/faustina-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:Faustina;font-weight:400;font-display:swap;src:url(../assets/polices/faustina-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB}
 @font-face{font-family:Faustina;font-weight:700 800;font-display:swap;src:url(../assets/polices/faustina-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB}
+/* Kanji : police embarquée, réduite aux signes du jeu (tools/polices/shippori.py), pour ne rien attendre d'internet au démarrage */
+@font-face{font-family:"Shippori Mincho";font-weight:600;font-display:swap;src:url(../assets/polices/shippori-kanji-600.woff2) format('woff2')}
+@font-face{font-family:"Shippori Mincho";font-weight:800;font-display:swap;src:url(../assets/polices/shippori-kanji-800.woff2) format('woff2')}
 
 /* fondu du haut des bandeaux noirs du bas (plateau, arène, carte) : très court, demandé trois fois par Hervé le 22/12/2026 */
 :root{--fondu:1.8vh}
@@ -57,7 +60,10 @@ html[data-pc=N] .bin .bsc::before{content:"";position:absolute;inset:-2px;z-inde
 html[data-pc=N] .bin .bsc:hover::before{background:#a5503f}html[data-pc=N] .bin .bsc:active{transform:translateY(1px)}
 html[data-pc=N] .bin .bpi{position:relative;flex:none;width:38px;height:38px;min-height:0;padding:0;display:grid;place-items:center;border-radius:50%;background:none;box-shadow:none;color:var(--t)}
 html[data-pc=N] .bin .bpi>svg{width:23px;height:23px}html[data-pc=N] .bin .bpi:hover{background:#e9dfc824;box-shadow:0 0 0 1.5px #e9dfc880}html[data-pc=N] .bin .bpi.run{color:var(--toi)}
-html[data-pc=N] .bin #aAuto{margin-left:12px}
+html[data-pc=N] .bin #aAuto{margin-left:12px}html[data-pc=N] .bin .vite+#aAuto{margin-left:6px}html[data-pc=N] .bin .vite{margin-left:12px;box-shadow:inset 0 0 0 1px #cdc2abaa;font:700 17px/1 Faustina,serif}html[data-pc=N] .bin .vite>b{font-size:17px}html[data-pc=N] .bin .vite[aria-pressed=true]{background:#e9dfc8;box-shadow:none;color:#4a2c18}
+/* tour du plateau : trois places fixes, « Annuler » ne bouge jamais ; arène : largeur qui tient aussi avec le kit de soin */
+html[data-pc=N] .bin .btour{padding-right:50px;box-sizing:border-box}html[data-pc=N] .bin .bt1{flex:1;min-width:0;display:flex;justify-content:flex-end}html[data-pc=N] .bin .bt1 :is(.dots,.bpas){margin:0!important}html[data-pc=N] .bin .bt2{flex:none;width:38px;height:38px;margin:0 10px}html[data-pc=N] .bin .bt3{flex:none;width:146px}html[data-pc=N] #actionbar .bin .bt3 .bsc{width:100%;margin:0;padding:0}
+html[data-pc=N] .bin.abar .bact{width:500px}
 html[data-pc=N] .bin .blien{min-height:44px;padding:0 4px;background:none;box-shadow:none;border-radius:0;color:var(--t);font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:var(--d);text-underline-offset:6px}html[data-pc=N] .bin .blien:hover{text-decoration-color:var(--t);text-decoration-thickness:2px}
 /* infobulles : petit papier, comme les fenêtres */
 html[data-pc=N] .btip{position:absolute;right:0;bottom:calc(100% + 14px);z-index:9;width:max-content;max-width:330px;height:auto;margin:0;padding:11px 16px 12px;box-sizing:border-box;border-radius:3px;background:#efe6d0;color:#6b4a2e;box-shadow:0 8px 22px #000a;font:400 17px/1.35 Faustina,serif;text-align:left;white-space:normal;visibility:hidden;pointer-events:none}
@@ -75,13 +81,13 @@ html[data-pc=N] .bin .ftile:hover .portrait{filter:brightness(1.12)}html[data-pc
 html[data-pc=N] .bin .breg{position:absolute;left:92px;top:-10px;font-size:15px;line-height:1;color:var(--d);white-space:nowrap}
 /* arène : les deux signes, dessinés à même l'encre */
 html[data-pc=N] .bin .steps{position:relative;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:flex-start;gap:0;flex:none;height:auto;margin:0;overflow:visible;font-size:15px;color:var(--d)}
-html[data-pc=N] .bin .sg{position:relative;width:96px;text-align:center;color:var(--t)}html[data-pc=N] .bin .g{position:relative;display:grid;place-items:center;height:42px}html[data-pc=N] .bin .g>.sico{width:35px;height:35px}
+html[data-pc=N] .bin .sg{position:relative;width:96px;text-align:center;color:var(--t)}html[data-pc=N] .bin .g{position:relative;display:grid;place-items:center;height:44px}html[data-pc=N] .bin .g>.sico{width:29px;height:29px}
 html[data-pc=N] .bin .sg small{display:block;margin-top:3px;font-size:15px;line-height:1.3;color:var(--d);white-space:nowrap}
 html[data-pc=N] .bin .sg.on small{font-size:15px;line-height:1.2;font-weight:700;color:var(--t)}html[data-pc=N] .bin .sg.on .g::after{content:"";position:absolute;left:50%;bottom:-28px;width:36px;margin-left:-18px;height:2px;border-radius:2px;background:var(--t)}
 html[data-pc=N] .bin .sg.wait .g>svg{opacity:.42}html[data-pc=N] .bin .sg.done .g>svg:first-child{opacity:.5}html[data-pc=N] .bin .sg.non .g>svg:first-child{opacity:.25}
-html[data-pc=N] .bin .ck{position:absolute;right:15px;bottom:0;width:19px;height:19px}
-html[data-pc=N] .bin .li{flex:none;width:38px;height:42px;display:grid;place-items:center}html[data-pc=N] .bin .li:empty::before{content:"";width:24px;height:1px;background:var(--d);opacity:.6}
-html[data-pc=N] .bin .soin{flex:none;width:66px;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;font:inherit}html[data-pc=N] .bin .soin .g>svg{width:30px;height:30px}html[data-pc=N] .bin .soin:hover{background:#e9dfc81f}
+html[data-pc=N] .bin .ck{position:absolute;right:20px;bottom:3px;width:17px;height:17px}
+html[data-pc=N] .bin .li{flex:none;width:38px;height:44px;display:grid;place-items:center}html[data-pc=N] .bin .li:empty::before{content:"";width:24px;height:1px;background:var(--d);opacity:.6}
+html[data-pc=N] .bin .soin{flex:none;width:66px;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;font:inherit}html[data-pc=N] .bin .soin .g>svg{width:27px;height:27px}html[data-pc=N] .bin .soin:hover{background:#e9dfc81f}
 html[data-pc=N] #actionbar .bin :is(.sg,.steps)+.bsc{margin-left:auto}
 /* placement */
 html[data-pc=N] .bin .pqueue{align-items:flex-end;gap:14px;flex:none}html[data-pc=N] .bin .pq{color:var(--d);font-size:15px;gap:2px}html[data-pc=N] .bin .pq small{font-size:15px;line-height:1.2;max-width:88px}
@@ -119,7 +125,7 @@ html[data-pc=N] .bin .bpv{gap:9px}html[data-pc=N] .bin .bpv .hpbar{width:146px}h
 html[data-pc=N] .bin .bst{margin-left:0}html[data-pc=N] .bin .sst{min-width:0;padding:0 9px}html[data-pc=N] .bin .selchip .sst{min-width:66px;padding:0 4px}html[data-pc=N] .bin .asheet .sst{min-width:62px;padding:0 4px}html[data-pc=N] .bin .sst b{font-size:22px}
 html[data-pc=N] .bin .fstrip{gap:12px}html[data-pc=N] .bin .fpart+.fpart{padding-left:12px}html[data-pc=N] .bin .fpart>div{gap:8px}
 html[data-pc=N] .bin .ftile{width:50px}html[data-pc=N] .bin .frk{width:46px}html[data-pc=N] .bin .frk .portrait{width:46px!important;height:46px!important}
-html[data-pc=N] .bin .bact{width:420px}html[data-pc=N] .bin .sg{width:92px}html[data-pc=N] .bin .li{width:30px}html[data-pc=N] .bin .soin{width:58px}html[data-pc=N] .bin .ck{right:8px}
+html[data-pc=N] .bin .bact{width:420px}html[data-pc=N] .bin.abar .bact{width:444px}html[data-pc=N] .bin .btour{padding-right:44px}html[data-pc=N] .bin .bt3{width:138px}html[data-pc=N] .bin .sg{width:92px}html[data-pc=N] .bin .li{width:30px}html[data-pc=N] .bin .soin{width:58px}html[data-pc=N] .bin .ck{right:18px}
 html[data-pc=N] #actionbar .bin .bsc{min-width:120px;padding:0 14px;margin-left:12px}html[data-pc=N] .bin #aAuto{margin-left:6px}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:44px}
 
 }

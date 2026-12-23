@@ -64,7 +64,8 @@ if (n1 !== 2) note('plateau', 'premier déplacement pas joué (' + n1 + ')');
 if ((await page.locator('#actionbar .step.on').count()) !== n1 || !(await page.$('#undo'))) note('plateau', 'sandales ou « Annuler » faux après un déplacement');
 await survol('#undo'); if (!(await page.isVisible('#undo .btip'))) note('plateau', '« Annuler » sans infobulle'); await photo('plateau-annuler');
 await page.keyboard.press('Backspace'); if ((await page.evaluate(() => window.kenbuDebug.game.movesLeft)) !== 3 || (await page.$('#undo'))) note('plateau', 'Retour arrière n\'annule pas, ou « Annuler » reste affiché');
-for (let i = 0; i < 3; i++) await joue();
+{ const ou = []; for (let i = 0; i < 3; i++) { await joue(); const u = await place('#undo'); ou.push(u ? Math.round(u.x) : null); } // « Annuler » ne bouge pas d'un clic à l'autre (Hervé, 23/12/2026)
+  if (ou.includes(null) || new Set(ou).size !== 1) note('plateau', '« Annuler » change de place : ' + ou.join(', ')); }
 await page.mouse.move(900, 300); await verifie('plateau, points dépensés', 1); if (await page.$('#actionbar .step')) note('plateau', 'sandales encore là quand le tour peut finir'); await photo('plateau-fin');
 const fin = await place('#endTurn');
 
@@ -80,7 +81,12 @@ const signes = () => page.evaluate(() => [...document.querySelectorAll('#actionb
 const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.targets(A, f).length > 0; });
 if (s0 !== (but0 ? 'on,on' : 'on,wait') || (await page.$('#aUndo'))) note('arène', 'signes au départ : ' + s0);
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.arena.prev = { x: f.x, y: f.y }; d.Arena.doMove(A, c.x, c.y); f.kit = 1; f.hp -= 1; d.render(); });
+/** Pictos des signes : ils ne mordent jamais sur leur mot (Hervé, 23/12/2026). */
+const mord = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .sg')].filter(e => { const g = document.createRange(); g.selectNodeContents(e.querySelector('small')); return Math.max(...[...e.querySelectorAll('.g > svg *')].map(x => x.getBoundingClientRect().bottom)) > g.getBoundingClientRect().top + 1; }).map(e => e.textContent));
+{ const m = await mord(); if (m.length) note('arène', 'picto qui mord sur son mot : ' + m.join(', ')); }
 if (!/^done,(on|non)$/.test(await signes())) note('arène', 'signes après la marche : ' + await signes());
+{ const avec = await place('#aUndo'), n = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 0; d.render(); const x = document.querySelector('#aUndo').getBoundingClientRect().left; f.kit = 1; d.render(); return x; });
+  if (Math.abs(avec.x - n) > 0.5) note('arène', `« Annuler » bouge quand le soin apparaît : ${n} puis ${avec.x}`); }
 await verifie('arène, après la marche', 1); await survol('#aUndo'); await photo('arene-annuler');
 if (!(await page.isVisible('#aUndo .btip')) || !(await page.$('#aHeal'))) note('arène', 'infobulle d\'« Annuler » ou kit de soin absents');
 await page.keyboard.press('Backspace'); if ((await signes()).startsWith('done')) note('arène', 'Retour arrière n\'annule pas la marche');
@@ -90,12 +96,17 @@ await page.setViewportSize({ width: 1280, height: 800 }); // plus petit : les vr
 await page.evaluate(() => { window.kenbuFast = false; }); await survol('#aAuto'); if (!(await page.isVisible('#aAuto .btip'))) note('auto', 'pas d\'infobulle'); await photo('arene-auto-bulle');
 await click('#aAuto');
 { const e = await page.evaluate(() => ({ done: window.kenbuDebug.arena.done, w: window.kenbuDebug.arena.A.winner, auto: window.kenbuDebug.arena.auto, pass: !!document.getElementById('aPass') })); if (e.done || e.w || !e.auto || e.pass) note('auto', 'combat réglé d\'un coup, ou « Terminer » encore là ' + JSON.stringify(e)); }
+// vitesse ×2 (Hervé, 23/12/2026) : à côté de la pause, gardée d'un combat à l'autre, jamais quand le joueur a la main
+{ const p0 = await place('#aAuto'), lit = () => page.evaluate(() => ({ c: window.kenbuDebug.cadence, on: document.getElementById('aVite')?.getAttribute('aria-pressed'), garde: JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').autoDouble }));
+  const a = await lit(); await click('#aVite'); const b = await lit(), p1 = await place('#aAuto');
+  if (a.c !== 1 || a.on !== 'false' || b.c !== 2 || b.on !== 'true' || b.garde !== true || p0.x !== p1.x) note('auto', 'vitesse ×2 ' + JSON.stringify({ a, b, p0, p1 })); }
 await verifie('combat automatique', 0); await photo('arene-auto');
 const etatCombat = () => { const A = window.kenbuDebug.arena.A; return A.active + '|' + A.round + '|' + A.fighters.map(f => [f.x, f.y, f.hp]).join(); };
 await page.evaluate(() => { window.kenbuFast = true; }); const etat0 = await page.evaluate(etatCombat);
 await page.waitForFunction(`(${etatCombat})() !== ${JSON.stringify(etat0)}`); // il avance tout seul
 await arene('riziere'); await page.evaluate(() => { window.kenbuFast = false; }); await click('#aAuto'); await page.waitForTimeout(120); await click('#aAuto'); // pause avant même le premier geste
-await page.waitForSelector('#aPass'); if (await page.evaluate(() => window.kenbuDebug.arena.auto || window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, window.kenbuDebug.arena.A.active).owner !== 0)) note('auto', 'la pause ne rend pas la main');
+await page.waitForSelector('#aPass'); if (await page.evaluate(() => window.kenbuDebug.cadence) !== 1) note('auto', 'encore en vitesse ×2 après la pause');
+if (await page.evaluate(() => window.kenbuDebug.arena.auto || window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, window.kenbuDebug.arena.A.active).owner !== 0)) note('auto', 'la pause ne rend pas la main');
 // jusqu'au bout : un seul ennemi debout, presque tombé, à côté du pion qui joue (le dessin logiciel des tests est trop lent pour un combat entier)
 await page.evaluate(() => { window.kenbuFast = true; const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.filter(o => o.owner === 1); e.slice(1).forEach(o => { o.hp = 0; }); e[0].hp = 1; f.s.att = 9; const c = [...d.Arena.reach(A, f).values()][0]; e[0].x = c.x; e[0].y = c.y; d.render(); });
 await click('#aAuto'); await page.waitForSelector('#aNext');
