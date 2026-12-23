@@ -17,18 +17,21 @@ export interface ZoomPanView {
  *  rotation à deux doigts sur un écran tactile. Rotation limitée : certains pins sont plats, posés face à la caméra. */
 export const ORBIT_MAX = 35 * Math.PI / 180;
 export const TILT_MIN = 30 * Math.PI / 180, TILT_MAX = 80 * Math.PI / 180;
+/** Sur le plateau, la caméra descend plus bas et le regard se relève en même temps, jusqu'à l'horizon (Hervé, 23/12/2026). */
+export const TILT_BAS = 15 * Math.PI / 180, REGARD_HAUT = 7 * Math.PI / 180;
+export const regard = (elevation: number) => REGARD_HAUT * Math.max(0, Math.min(1, (TILT_MIN - elevation) / (TILT_MIN - TILT_BAS)));
 export const ORBIT_KEY = 15 * Math.PI / 180;
 
 /** Direction caméra (du centre vers la caméra) tournée de `yaw` autour de la verticale et relevée de `tilt` (bornée). */
-export function orbitDir(dir: { x: number; y: number; z: number }, yaw: number, tilt: number) {
+export function orbitDir(dir: { x: number; y: number; z: number }, yaw: number, tilt: number, min = TILT_MIN) {
   const len = Math.hypot(dir.x, dir.y, dir.z) || 1, h = Math.atan2(dir.z, dir.x) - yaw, e0 = Math.asin(dir.y / len);
-  const e = Math.max(TILT_MIN, Math.min(TILT_MAX, e0 + tilt));
+  const e = Math.max(min, Math.min(TILT_MAX, e0 + tilt));
   return { x: Math.cos(e) * Math.cos(h), y: Math.sin(e), z: Math.cos(e) * Math.sin(h) };
 }
 /** Bornes de la rotation et de l'inclinaison ajoutées, pour une direction de départ donnée. */
-export function clampOrbit(dir: { y: number }, yaw: number, tilt: number) {
+export function clampOrbit(dir: { y: number }, yaw: number, tilt: number, min = TILT_MIN) {
   const e0 = Math.asin(Math.max(-1, Math.min(1, dir.y)));
-  return { yaw: Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, yaw)), tilt: Math.max(TILT_MIN - e0, Math.min(TILT_MAX - e0, tilt)) };
+  return { yaw: Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, yaw)), tilt: Math.max(min - e0, Math.min(TILT_MAX - e0, tilt)) };
 }
 
 export const DRAG_PX = 7;

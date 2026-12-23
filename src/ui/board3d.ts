@@ -24,9 +24,10 @@ export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | nul
 const key = (q: number, r: number) => q + ',' + r;
 const HEX_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 import { currentTheme } from './theme';
-import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
+import { bindZoomPan, orbitDir, clampOrbit, regard, TILT_BAS, TILT_MIN } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
+import { valleeOn } from './vallee';
 import { Backdrop } from './fond3d';
 import { aPart, charger, fondArbre, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
@@ -144,7 +145,7 @@ const MOUSSES = import.meta.glob('../assets/sols/peint-mousse*.webp', { eager: t
 export class Board3D {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 420);
   private sun: THREE.DirectionalLight;
   private rim: THREE.DirectionalLight;
   private terrainGroup = new THREE.Group();
@@ -279,6 +280,7 @@ export class Board3D {
   // ---------- décor ----------
   private buildTerrain(v: BoardView) {
     this.terrainGroup.children.forEach(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); });
+    this.decor?.getObjectByName('vallee')?.traverse(o => { (o as THREE.Mesh).geometry?.dispose(); });
     this.terrainGroup.clear();
     this.proxies = [];
     this.terrain = v.terrain; this.radius = v.radius; this.shape = v.shape || 'hex'; this.cells = v.cells.slice();
@@ -346,7 +348,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
+      const paint = peinture(), nat = natureBoard({ vallee: valleeOn(), cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
@@ -408,14 +410,39 @@ export class Board3D {
   private zoom = 1;
   private pan = new THREE.Vector3();
   private orbYaw = 0; private tiltOff = 0; // caméra tournée et inclinée par le joueur (essai d'Hervé le 21/12/2026)
+  /** Vallée derrière le plateau (PC) : la caméra peut descendre jusqu'à l'horizon. */
+  private get versant() { return this.big && !!this.decor?.getObjectByName('vallee'); }
+  private tiltMin() { return this.versant ? TILT_BAS : TILT_MIN; }
   private applyView() {
+    if (this.aOuvrir && this.versant) { this.ouvrir(); if (this.finOuverture) return; }
     const cam = this.camera, v = this.view, t = v.target.clone().add(this.pan), d = v.d / this.zoom;
-    const od = orbitDir(v.dir, this.orbYaw, this.tiltOff); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const od = orbitDir(v.dir, this.orbYaw, this.tiltOff, this.tiltMin()); cam.position.copy(t).add(new THREE.Vector3(od.x, od.y, od.z).multiplyScalar(d)); cam.lookAt(t); if (this.versant) cam.rotateX(regard(Math.asin(od.y))); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const fog = this.scene.fog as THREE.Fog; fog.near = d * (v.look ? 1.05 : 0.92) + (v.d - d); fog.far = d * (v.look ? 2.6 : 1.9) * this.amb.brumeLoin() + (v.d - d);
+    if (this.versant) { fog.near = v.d * 1.3; fog.far = v.d * 5; } // la vallée a son propre voile d'air
     this.backdrop.place(cam.fov, cam.aspect, this.pan.x, this.pan.z, this.zoom);
-    this.opts.onView?.(this.zoom > 1.01 || this.turned()); this.taillerRonds();
+    this.opts.onView?.(!this.finOuverture && (this.zoom > 1.01 || this.turned())); this.taillerRonds();
     this.request();
   }
+  /** Ouverture d'une bataille (accord d'Hervé, 23/12/2026) : une fois par bataille, la caméra part de l'horizon et remonte à la vue habituelle en
+   *  moins de 3 s. Un clic, la molette ou une touche y mène tout de suite ; rien en mode rapide ni si le joueur demande moins de mouvements. */
+  ouvrir() {
+    this.finOuverture?.(); this.aOuvrir = !this.versant; // dessin pas encore à sa taille : au premier cadrage (applyView)
+    if (this.aOuvrir || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const bas = TILT_BAS - Math.asin(this.view.dir.y), pose = (k: number) => { this.tiltOff = bas * (1 - k * k * (3 - 2 * k)); this.applyView(); }, demande = performance.now();
+    let part = false, ms = 0, avant = 0, vue = 0;
+    const fin = () => { cancelAnimationFrame(vue); ['pointerdown', 'wheel', 'keydown'].forEach(n => window.removeEventListener(n, passer, true)); this.finOuverture = null; this.tiltOff = 0; this.applyView(); };
+    const passer = (e: Event) => { if (e.target === this.canvas) { e.stopPropagation(); if (e.type === 'pointerdown') this.dragged = true; } fin(); }; // ce clic-là ne choisit aucune case
+    const pas = (t: number) => {
+      part ||= this.objets !== 'charge' && this.figurines !== 'charge' || t - demande > 2500; // on attend que le décor soit posé
+      if (part && avant) ms += Math.min(100, t - avant); avant = t; // sur un PC lent, le geste dure plus longtemps au lieu de sauter
+      const k = Math.max(0, Math.min(1, (ms - 500) / 2200)); if (k > 0) pose(k); // une demi-seconde sur l'horizon, puis la montée
+      if (k < 1) vue = requestAnimationFrame(pas); else fin();
+    };
+    ['pointerdown', 'wheel', 'keydown'].forEach(n => window.addEventListener(n, passer, { capture: true }));
+    this.finOuverture = fin; this.orbYaw = 0; pose(0); vue = requestAnimationFrame(pas);
+  }
+  private aOuvrir = false;
+  private finOuverture: (() => void) | null = null;
   private ground(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
@@ -439,7 +466,7 @@ export class Board3D {
   }
   /** Tourne la caméra autour du centre de la vue et change son inclinaison, dans les limites (`ORBIT_MAX`, `TILT_MIN`, `TILT_MAX`). */
   orbit(dYaw: number, dTilt: number) {
-    const c = clampOrbit(this.view.dir, this.orbYaw + dYaw, this.tiltOff + dTilt);
+    const c = clampOrbit(this.view.dir, this.orbYaw + dYaw, this.tiltOff + dTilt, this.tiltMin());
     if (c.yaw === this.orbYaw && c.tilt === this.tiltOff) return;
     this.orbYaw = c.yaw; this.tiltOff = c.tilt; this.applyView();
   }

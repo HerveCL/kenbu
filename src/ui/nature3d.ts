@@ -10,6 +10,7 @@ import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
 import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
+import { aerer, bordDe, relief as reliefVallee, vallee } from './vallee';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
 import { MONT } from './decorfin';
 
@@ -107,6 +108,8 @@ function montagnes(col: { x: number; z: number }[], info: (x: number, z: number)
 
 // ---------------------------------------------------------------- plateau
 export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKey>; zone: (q: number, r: number) => Player | -1; sx?: number;
+  /** Vallée et montagnes derrière le champ de bataille (vallee.ts). */
+  vallee?: boolean;
   /** Objets modélisés (Meshy) au fond des collines et des bambouseraies, posés plus tard (objets3d.ts) ; sinon tout est dessiné par le code. */
   objets?: boolean;
   /** Herbes hautes au vent sur les cases de plaine (demande d'Hervé le 20/12/2026) ; false pour les retirer (?herbes=non). */
@@ -144,6 +147,7 @@ const corner = (i: number) => { const a = Math.PI / 2 + i * Math.PI / 3; return 
 export function natureBoard(v: NatureBoardIn) {
   const SX = v.sx || 1, cells = v.cells.map(c => ({ x: toWorld(c.q, c.r).x * SX, z: toWorld(c.q, c.r).z, t: v.terrain[c.q + ',' + c.r] as TerrainKey, q: c.q, r: c.r }));
   const xs = cells.map(c => c.x), zs = cells.map(c => c.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const bord = v.vallee ? bordDe(xs, zs) : null;
   const OUT = -0.02;
   const bosses: { x: number; z: number; r: number }[] = [];
   /** Sol à l'endroit (x, z) : 0,22 sur la prairie, plateau de 0,68 au sommet des montagnes, cuvette sous l'eau au marais. */
@@ -170,7 +174,7 @@ export function natureBoard(v: NatureBoardIn) {
     if (pied) h += pied * 0.13 * smooth(0.3, 0.55, dmin);
     h += ridge * (bosses.length ? 0.55 : 1) * (0.32 + vnoise(x * 2.6, z * 2.6, 63) * 0.25);
     // au loin : douces collines autour du champ de bataille
-    const far = smooth(2.5, 9, dmin); h += far * (vnoise(x * 0.16, z * 0.16, 5) * 1.6 - 0.25);
+    const far = smooth(2.5, 9, dmin); h += bord ? reliefVallee(bord, vnoise, x, z, dmin) : far * (vnoise(x * 0.16, z * 0.16, 5) * 1.6 - 0.25);
     return { h, dmin, near, bump, mount, marsh, bam, far, pied };
   };
   const hf = (x: number, z: number) => info(x, z).h;
@@ -220,6 +224,11 @@ export function natureBoard(v: NatureBoardIn) {
   const ground = new THREE.Mesh(geo, E.groundMat(W / 2.2, D / 2.2)); ground.receiveShadow = true; ground.name = 'natureGround';
   if (CS === 4) { const gm0 = ground.material as THREE.Material; gm0.transparent = true; ground.renderOrder = -1; }
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
+  if (bord) { // le versant (Hervé, 23/12/2026) : le même sol continue jusqu'à la vallée et aux montagnes
+    aerer(ground.material as THREE.Material);
+    out.add(vallee({ bord, bruit: vnoise, sol: info, dessine: (x, z) => Math.abs(x - cx) < W / 2 - 0.4 && Math.abs(z - cz) < D / 2 - 0.4,
+      couleur: (x, z, c) => { c.copy(TON.meadow).lerp(TON.meadow2, vnoise(x * 0.9, z * 0.9, 7)).lerp(TON.wild, 0.8); E.inkGround(c); c.multiplyScalar(0.92 + vnoise(x * 4, z * 4, 9) * 0.16); } }));
+  }
   if (v.roche && neuf) { const m = montagnes(cells.filter(c => c.t === 'colline'), info, v.roche, v.relief, v.foret?.mousse); if (m) {
     out.add(m.group);
     for (let i = 0; i < pos.count; i++) { const f = info(pos.getX(i), pos.getZ(i)); if (f.mount > 0.5) pos.setY(i, pos.getY(i) - 0.16 * smooth(0.5, 0.58, f.mount)); } // sol grossier rentré sous la roche fine
@@ -336,7 +345,7 @@ export function natureBoard(v: NatureBoardIn) {
       place: rr => { const x = minX - 5 + rr() * (maxX - minX + 10), z = minZ - 4 + rr() * (maxZ - minZ + 5), f = info(x, z);
         if (f.dmin < 1.5 || vnoise(x * 0.6, z * 0.6, 83) < 0.6 || rr() < smooth(1.5, 6.5, f.dmin)) return null;
         return [x, f.h - 0.02, z, 0.17 + rr() * 0.12]; } }));
-    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8]); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
+    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + 1.3, (Math.max(...zs) - Math.min(...zs)) / 2 + 1.2, W, D, v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8], 3, !!bord); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
   // filigrane des cases + contour des zones de départ, posés sur le sol
@@ -360,6 +369,12 @@ export function natureBoard(v: NatureBoardIn) {
     for (const p of [0, 1] as const) {
       const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
       [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
+    }
+    if (bord) for (let i = 0, n = 0; i < 400 && n < 20; i++) { // quelques arbres et rochers aux abords : lien entre le champ et le lointain, rares devant
+      const x = cx + (r(i, 700) - 0.5) * (Math.max(...xs) - Math.min(...xs) + 18), z = cz + (r(i, 701) - 0.62) * (Math.max(...zs) - Math.min(...zs) + 16), f = info(x, z), devant = z > cz + 2;
+      if (f.dmin < (devant ? 4 : 2.3) || f.dmin > 7.5 || Math.abs(x - cx) < 2.5 && z < cz || Math.abs(z - cz) < 1.6 || vnoise(x * 0.4, z * 0.4, 79) < 0.5) continue; n++;
+      const t = r(i, 702), rot = r(i, 704) * 6.28;
+      poses.push(t < 0.6 ? { k: 'cedre-jeune', x, y: f.h - 0.05, z, h: 0.9 + r(i, 703) * (devant ? 0.2 : 0.8), rot } : { k: 'rochers-petit', x, y: f.h - 0.12, z, h: 0.3 + r(i, 703) * 0.4, rot });
     }
     const back = Math.min(...zs) - 1.7; poses.push({ k: 'torii', x: cx, y: hf(cx, back) - 0.05, z: back, h: 1.5, rot: 0 });
   }

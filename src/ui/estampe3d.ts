@@ -206,7 +206,7 @@ export function groundMat(repeatX: number, repeatZ: number) {
 
 /** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz).
  *  Un seul dessin pour toutes les nappes : leurs images côte à côte dans une même toile, de la plus basse à la plus haute. */
-export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3) {
+export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3, versant = false) {
   const out = new THREE.Group(); out.name = 'fog';
   const S = 256, N = ys.length, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !N) return out;
   cv.width = S * N; const plans: G[] = [];
@@ -215,7 +215,7 @@ export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: num
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const wx = cx + (i / S - 0.5) * W, wz = cz + (j / S - 0.5) * D, e = Math.hypot((wx - cx) / rx, (wz - cz) / rz);
       const f = vn(wx * 0.35 + li * 7, wz * 0.5, seed + li) * 0.6 + vn(wx * 1.1, wz * 1.3, seed + 9 + li) * 0.4;
-      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255;
+      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255 * (versant ? smooth(cz - rz - 4, cz - rz - 0.5, wz) * smooth(0.5, 0.36, Math.abs(i / S - 0.5)) * smooth(0.5, 0.36, Math.abs(j / S - 0.5)) : 1); // versant : la nappe s'arrête au rebord, au-dessus de la vallée elle flotterait
     }
     c.putImageData(id, li * S, 0);
     const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), uv = g.attributes.uv;
