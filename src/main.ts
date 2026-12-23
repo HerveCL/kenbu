@@ -203,7 +203,7 @@ function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
   return new Map<string, S.Dest>();
 }
-let viewTurn = -1;
+let viewTurn = -1, ouverte: S.Game | null = null;
 function drawBoard() {
   ensure3d();
   const use = !!b3d && want3d();
@@ -222,6 +222,7 @@ function drawBoard() {
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
   b3d.update({ terrainKey: `${saisonOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
 const cellOf = (k: string): S.Hex => { const [q, r] = k.split(',').map(Number); return { q, r }; };

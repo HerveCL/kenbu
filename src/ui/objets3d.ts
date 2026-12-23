@@ -271,7 +271,7 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait || teintes) mesh.setColorAt(i, p.teinte ? TON.setRGB(...p.teinte) : TON.setScalar(sansTrait ? 0.5 : 1));
     });
     if (vent) { mesh.customDepthMaterial = ombre(k, vent); if (line) balancer(line.material as THREE.Material, vent); }
-    mesh.castShadow = k !== 'fougere-petite'; /* trop basse pour que son ombre se voie */ mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
+    mesh.castShadow = k !== 'fougere-petite' && k !== 'pierres-petit'; /* trop bas pour que leur ombre se voie */ mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
     if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; if (vent) f.customDepthMaterial = ombre(k + '-feuilles', vent); f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
