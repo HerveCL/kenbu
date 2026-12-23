@@ -2,6 +2,7 @@
 import * as S from './board';
 import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
 import * as C from './campaign';
+import { MOVE, WMOVE } from './arena';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
@@ -14,6 +15,14 @@ export function jauge(xp: number): { fait: number; reste: number } | null {
 /** Points de vie d'une troupe au camp, au maximum après chaque bataille, et ceux que lui enlèvent ses blessures. */
 export function vie(m: Parameters<typeof S.stats>[0]): { pv: number; perdus: number } {
   const pv = S.stats(m).hp; return { pv, perdus: S.stats({ ...m, wounds: [] }).hp - pv };
+}
+export interface Carac { nom: 'Attaque' | 'Défense' | 'Dégâts' | 'Initiative' | 'Mouvement'; /** valeur au combat, hors terrain */ v: number; /** type et étoiles */ base: number; arme: number; /** ce que les blessures enlèvent vraiment */ plaie: number }
+/** Caractéristiques d'une troupe au camp avec son arme, ou avec une autre pour comparer. Les dégâts viennent tous de l'arme. */
+export function caracteristiques(m: Parameters<typeof S.stats>[0], arme: S.WeaponKey = m.weapon): Carac[] {
+  const W = S.WEAPONS[arme], s = S.stats({ ...m, weapon: arme }), sain = S.stats({ ...m, weapon: arme, wounds: [] });
+  const jambe = (m.wounds || []).filter(w => w === 'jambe').length, mvt = Math.max(1, MOVE[m.type] + WMOVE[arme]), mvtBlesse = Math.max(1, MOVE[m.type] + WMOVE[arme] - jambe);
+  const c = (nom: Carac['nom'], v: number, sans: number, bonus: number): Carac => ({ nom, v, base: sans - bonus, arme: bonus, plaie: v - sans });
+  return [c('Attaque', s.att, sain.att, 0), c('Défense', s.def, sain.def, W.defMod || 0), c('Dégâts', s.dmg, sain.dmg, W.dmg), c('Initiative', s.init, sain.init, W.init), c('Mouvement', mvtBlesse, mvt, WMOVE[arme])];
 }
 export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
 export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }

@@ -39,6 +39,12 @@
 /* points de vie en lames d'armure, comme dans les bandeaux */
 .campement .vie b{font-size:17px;color:var(--sepia)}.campement .lam{display:flex;gap:2px;margin-right:2px}
 .campement .lam i{width:9px;height:12px;border:0;background:var(--bengara);clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}.campement .lam i.p{background:var(--sepia);opacity:.22}
+/* caractéristiques : le chiffre final au-dessus de son mot, rouge si une blessure le baisse ; à côté, ce que changerait l'arme sous la souris */
+.campement .car{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:300px;margin:5px 0 6px}
+.campement .ca{position:relative;display:grid;justify-items:center;justify-self:start;min-width:32px;cursor:default}
+.campement .ca>b{position:relative;font:700 22px/1 Faustina,serif}.campement .ca>small{font-size:15px;line-height:1.05;color:var(--sepia2)}.campement .ca.bl>b{color:#a02a20}
+.campement .ca>b>i{position:absolute;left:calc(100% + 1px);top:-4px;font:700 15px/1 Faustina,serif;color:var(--sepia)}
+.campement .ca:hover{z-index:9}.campement .ca:hover>.btip{visibility:visible}
 /* geste : verbe à gauche, prix à droite */
 .campement .cg{position:relative;grid-column:3/5;display:grid;grid-template-columns:var(--cv) var(--cp);column-gap:8px;align-items:center;height:30px;padding:0;border-radius:4px;font-weight:700;text-align:left;white-space:nowrap}
 .campement .cg u{justify-self:start;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:5px}.campement .cg:hover:not(:disabled) u{text-decoration-color:currentColor;text-decoration-thickness:2px}
@@ -56,11 +62,20 @@
 .campement .off .cpor{mix-blend-mode:multiply;filter:grayscale(.5) opacity(.5)}.campement .off .cinf{opacity:.8}
 .campement .foot{margin-top:12px}
 @media(max-width:1760px){.campement{--c:148px}}
+/* plus de trois troupes sur un écran moyen : deux rangées resserrées, sans défiler */
+@media(max-height:1040px){
+#campagne .sheet:has(.ct:nth-child(4)){padding-top:24px;padding-bottom:20px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:12px}
+.campement:has(.ct:nth-child(4)) .cgrille{gap:8px 40px}.campement:has(.ct:nth-child(4)) .ct{min-height:166px}.campement:has(.ct:nth-child(4)) .cinf{gap:0}.campement:has(.ct:nth-child(4)) .gx{height:22px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:28px}.campement:has(.ct:nth-child(4)) .it{--c:84px;min-height:88px}
+.campement:has(.ct:nth-child(4)) .car{display:flex;justify-content:space-between;margin:0;height:25px;align-items:center}.campement:has(.ct:nth-child(4)) .ca{display:flex;align-items:baseline;gap:4px;min-width:0}.campement:has(.ct:nth-child(4)) .ca>small{order:-1}.campement:has(.ct:nth-child(4)) .ca>b{font-size:17px}.campement:has(.ct:nth-child(4)) .ca>b>i{left:0;top:-11px}
+}
 @media(max-height:860px),(max-width:1500px){
-#campagne .sheet:has(.campement){padding:24px 44px 20px}#campagne .campement .head{margin-bottom:4px}#campagne .campement h1{font-size:32px}
-.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:22px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .crec{gap:30px;padding-top:2px}
+#campagne .sheet:has(.campement){padding:16px 44px 12px}#campagne .campement .head{margin-bottom:4px}#campagne .sheet .campement .head h1{font-size:32px}#campagne .sheet .campement .head h1 .kj{font-size:26px}
+.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:20px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .crec{gap:30px;padding-top:2px}
 .campement .ct{min-height:150px;gap:10px}.campement .cinf{gap:0}.campement .cl,.campement .cg{height:27px;column-gap:6px}.campement .cl{grid-template-columns:22px minmax(0,1fr) var(--cv) var(--cp)}.campement .cg{grid-template-columns:var(--cv) var(--cp)}
-.campement .it{--c:76px;min-height:84px;gap:10px}.campement .it .carmes{grid-template-columns:repeat(5,28px);height:28px}.campement .it .cg{--cv:66px}.campement .carmes{height:27px}
+.campement .it{--c:72px;min-height:74px;gap:10px}.campement .it .carmes{grid-template-columns:repeat(5,28px);height:28px}.campement .it .cg{--cv:66px}.campement .carmes{height:27px}
+#campagne .sheet:has(.ct:nth-child(4)){padding-top:16px;padding-bottom:12px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:8px}.campement:has(.ct:nth-child(4)) .cgrille{gap:6px 30px}.campement:has(.ct:nth-child(4)) .ct{min-height:150px}.campement:has(.ct:nth-child(4)) .gx{height:20px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:27px}.campement:has(.ct:nth-child(4)) .it{--c:72px;min-height:74px}
+/* petits écrans : le mot devant le chiffre, sur une seule ligne */
+.campement .car{display:flex;justify-content:space-between;max-width:270px;margin:0;height:24px;align-items:center}.campement .kitb{right:2px;bottom:8px}.campement .ca{display:flex;align-items:baseline;gap:3px;min-width:0}.campement .ca>small{order:-1}.campement .ca>b{font-size:17px}.campement .ca>b>i{left:0;top:-11px}
 #campagne .campement h2.shop{margin-top:8px}#campagne .campement .foot{margin-top:4px}
 }
 @media(max-width:1300px){.campement .cgrille,.campement .crec{grid-template-columns:repeat(2,minmax(0,1fr))}}
