@@ -9,7 +9,7 @@ const DECOR_ET_TEXTES = [
   /^[^/]+\.md$/,
   /^tools\/(?!ci\/)/,
   /^src\/assets\//,
-  /^src\/ui\/(ambiance3d|decorfin|eau3d|estampe3d|etendards3d|fond3d|nature3d|objets3d|ombres3d|cache3d|saisons|vie3d|abords|lieux|essaiHeures|essaiDecors)\.ts$/,
+  /^src\/ui\/(ambiance3d|decorfin|eau3d|estampe3d|etendards3d|fond3d|nature3d|objets3d|ombres3d|cache3d|saisons|vie3d|abords|lieux|nappes|marais3d|essaiHeures|essaiDecors)\.ts$/,
   /^src\/ui\/(son\.ts|sons\.json|terrainText\.ts)$/,
 ];
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));

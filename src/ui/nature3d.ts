@@ -14,6 +14,8 @@ import { abordsDe, construire, planter } from './abords';
 import type { Lieu } from './lieux';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
 import { MONT } from './decorfin';
+import { nappe } from './nappes';
+import { maraisPlateau, type MaraisIn } from './marais3d';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -78,7 +80,7 @@ function rocheColline(geo: THREE.BufferGeometry, info: (x: number, z: number) =>
  *  (le relief se lit même à l'ombre), mousse au pied des rochers et sur les bords. Rend aussi la carte des hauteurs, pour fondre les rochers dans le sol. */
 function montagnes(col: { x: number; z: number }[], info: (x: number, z: number) => { h: number; mount: number; pied: number }, roche: THREE.Texture, relief?: THREE.Texture, mousse?: THREE.Texture) {
   if (!col.length) return null;
-  const pas = 0.045, R = 1.5, x0 = Math.min(...col.map(c => c.x)) - R, z0 = Math.min(...col.map(c => c.z)) - R;
+  const pas = 0.045, R = 1.6, x0 = Math.min(...col.map(c => c.x)) - R, z0 = Math.min(...col.map(c => c.z)) - R;
   const nx = Math.ceil((Math.max(...col.map(c => c.x)) + R - x0) / pas) + 1, nz = Math.ceil((Math.max(...col.map(c => c.z)) + R - z0) / pas) + 1;
   const H = new Float32Array(nx * nz), Mo = new Float32Array(nx * nz), Pi = new Float32Array(nx * nz), demi = new Uint16Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * pas, z = z0 + j * pas, n = j * nx + i;
@@ -124,7 +126,9 @@ export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKe
   /** Sol des cases de forêt : mousse de la saison et terre couverte d'aiguilles (Hervé, 23/12/2026, « Sous-bois vivant »). */
   foret?: { mousse: THREE.Texture; aig: THREE.Texture };
   /** Nénuphars peints (image Gemini d'Hervé, 20/12/2026), à plat sur l'eau des marais ; sans elle, ceux du code. */
-  nen?: THREE.Texture }
+  nen?: THREE.Texture;
+  /** Vase peinte et vagues : rive fondue et eau vivante des marais (marais3d.ts) ; sans elles, une simple nappe unie. */
+  marais?: MaraisIn }
 /** Montagnes du plateau (Hervé, 23/12/2026, « Grandes dalles ») : teinte et échelle de la roche peinte, pour rejoindre le gris des rochers. */
 const ROCHE_TON = [0.66, 0.66, 0.66] as const, ROCHE_ECH = 3.4;
 /** Peinture glissée selon la hauteur : elle ne s'étire pas sur les parois tournées vers la caméra. */
@@ -134,7 +138,7 @@ const ENFOUI: Partial<Record<ObjetKey, number>> = { rochers: 0.14, dresse: 0.25,
 /** Demi-largeurs de chaque rocher pour 1 de haut. */
 export const EMPRISE: Partial<Record<ObjetKey, [number, number]>> = { rochers: [0.75, 0.5], dresse: [0.23, 0.2], dalle: [2.1, 1.45], falaise: [0.8, 0.6] };
 /** Profil d'une montagne, du sommet (1) à la plaine (0) : plateau où se tiennent les pions, marche de roche franche, replat, puis talus.
- *  Deux montagnes voisines restent séparées par un creux (Hervé, 23/12/2026 : on ne distinguait pas bien le relief). */
+ *  Deux montagnes voisines sont reliées par une épaule de roche plus basse que les sommets (« Massif relié », Hervé, 23/12/2026 au soir). */
 export function profilMontagne(d: number, x: number, z: number) {
   const e = d + (vnoise(x * 2.7, z * 2.7, 93) - 0.5) * 0.13 + (vnoise(x * 8, z * 8, 94) - 0.5) * 0.05;
   return 1 - 0.48 * smooth(0.7, 0.78, e) - 0.2 * smooth(0.95, 1.03, e) - 0.32 * smooth(0.98, 1.36, e);
@@ -151,23 +155,30 @@ export function natureBoard(v: NatureBoardIn) {
   const OUT = -0.02;
   const cadre = { cx, cz, demi: (Math.max(...xs) - Math.min(...xs)) / 2, fond: Math.min(...zs), devant: Math.max(...zs) }, ab = v.lieu ? abordsDe(v.lieu, cadre, vnoise) : null;
   const bosses: { x: number; z: number; r: number }[] = [];
+  const duTerrain = (t: TerrainKey) => cells.filter(c => c.t === t);
+  // cases voisines du même terrain réunies (Hervé, 23/12/2026 : elles ressemblaient à des boules indépendantes)
+  const dMont = nappe(duTerrain('colline'), SX, (x, z) => 0.04 + vnoise(x * 3.7, z * 3.7, 127) * 0.3), dEau = nappe(duTerrain('riziere'), SX, (x, z) => 0.08 + vnoise(x * 3.7, z * 3.7, 124) * 0.3), dBois = nappe(duTerrain('bambou'), SX, (x, z) => vnoise(x * 3.7, z * 3.7, 125) * 0.2);
   /** Sol à l'endroit (x, z) : 0,22 sur la prairie, plateau de 0,68 au sommet des montagnes, cuvette sous l'eau au marais. */
   const info = (x: number, z: number) => {
     let dmin = 99, near = cells[0], bump = 0, dip = 0, bam = 0, mount = 0, marsh = 0, ridge = 0;
-    const wob = (vnoise(x * 2.4, z * 2.4, 61) - 0.5) * 0.5; // bords du marais irréguliers (remarque d'Hervé : trop ronds)
     for (const c of cells) {
       const d = Math.hypot(x - c.x, z - c.z);
       if (d < dmin) { dmin = d; near = c; }
-      if (d > 1.5) continue;
-      if (c.t === 'colline') { const f = v.objets ? profilMontagne(d, x, z) : 1 - smooth(0.42, 1.32, d); bump = Math.max(bump, f); mount = Math.max(mount, f);
-        // crête rocheuse au fond de la case (collines plus hautes, remarque d'Hervé) ; le centre reste plat pour le pion
-        ridge = Math.max(ridge, smooth(0.45, 0.72, d) * (1 - smooth(0.82, 1.08, d)) * smooth(-0.1, 0.7, (c.z - z) / Math.max(d, 0.01))); }
-      else if (c.t === 'riziere') { const dd = d + wob; const f = 1 - smooth(0.6, 1.04, dd); dip = Math.max(dip, f); marsh = Math.max(marsh, 1 - smooth(0.7, 1.15, dd)); }
-      else if (c.t === 'bambou') bam = Math.max(bam, 1 - smooth(0.55, 1.0, d));
+      if (d < 1.1 && c.t === 'colline') // crête rocheuse au fond de la case (collines plus hautes, remarque d'Hervé) ; le centre reste plat pour le pion
+        ridge = Math.max(ridge, smooth(0.45, 0.72, d) * (1 - smooth(0.82, 1.08, d)) * smooth(-0.1, 0.7, (c.z - z) / Math.max(d, 0.01)));
     }
+    const dm = dMont(x, z), de = dEau(x, z), db = dBois(x, z);
+    ridge *= 1 - 0.7 * smooth(0, 0.35, dmin - dm); // l'épaule entre deux sommets reste basse
+    if (dm < 1.6) { bump = mount = v.objets ? profilMontagne(dm + ((vnoise(x * 1.3, z * 1.3, 128) - 0.5) * 0.42 + (vnoise(x * 3.3, z * 3.3, 129) - 0.5) * 0.16) * smooth(0.72, 0.95, dm), x, z) : 1 - smooth(0.42, 1.32, dm);
+      // chaque sommet garde sa marche ; entre deux montagnes, une épaule de roche les relie
+      if (v.objets) bump = Math.min(bump, 1 - 0.4 * smooth(0.72, 0.8, dmin + (vnoise(x * 2.7, z * 2.7, 93) - 0.5) * 0.16 + (vnoise(x * 8, z * 8, 94) - 0.5) * 0.05)); }
+    if (de < 1.6) { // rive : anses et pointes, puis un fin tremblé ; jamais au milieu de la case, où le pion se tient dans l'eau
+      const dd = de + ((vnoise(x * 1.5, z * 1.5, 61) - 0.5) * 0.46 + (vnoise(x * 4.1, z * 4.1, 62) - 0.5) * 0.17 + (vnoise(x * 10, z * 10, 64) - 0.5) * 0.05) * smooth(0.25, 0.6, de);
+      dip = 1 - smooth(0.58, 1.02, dd); marsh = 1 - smooth(0.7, 1.15, dd); }
+    if (db < 1.1) bam = 1 - smooth(0.55, 1.0, db);
     const base = dmin <= 0.95 ? TOP.plaine : TOP.plaine + (OUT - TOP.plaine) * smooth(0.95, 2.4, dmin);
     const flat = smooth(0.3, 0.62, Math.min(dmin, 1)); // centre des cases plat : pions et marques posés juste
-    let h = base + bump * (TOP.colline - TOP.plaine) - (bump > 0 ? 0 : dip * (TOP.plaine - 0.03)) + (bump > 0 || dip > 0 ? 0 : bam * (TOP.bambou - TOP.plaine)); // sol de la bambouseraie à sa hauteur de pose
+    const roc = 1 - smooth(0, 0.35, bump); let h = base + bump * (TOP.colline - TOP.plaine) - roc * dip * (TOP.plaine - 0.03) + roc * (1 - dip) * bam * (TOP.bambou - TOP.plaine); // sol de la bambouseraie à sa hauteur de pose
     h += (vnoise(x * 1.7, z * 1.7) - 0.5) * 0.05 * flat;
     if (bump > 0) h += (vnoise(x * 3.1, z * 3.1, 2) - 0.5) * 0.22 * bump * (1 - bump) * 4 * flat;
     let pied = 0; // pied des rochers : le sol monte vers eux (jamais au centre d'une case)
@@ -239,7 +250,7 @@ export function natureBoard(v: NatureBoardIn) {
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
   if (v.roche && neuf) { const m = montagnes(cells.filter(c => c.t === 'colline'), info, v.roche, v.relief, v.foret?.mousse); if (m) {
     out.add(m.group);
-    for (let i = 0; i < pos.count; i++) { const f = info(pos.getX(i), pos.getZ(i)); if (f.mount > 0.5) pos.setY(i, pos.getY(i) - 0.16 * smooth(0.5, 0.58, f.mount)); } // sol grossier rentré sous la roche fine
+    for (let i = 0; i < pos.count; i++) { const f = info(pos.getX(i), pos.getZ(i)); if (f.mount > 0.5) pos.setY(i, pos.getY(i) - 0.05 * smooth(0.03, 0.12, f.mount) - 0.11 * smooth(0.24, 0.46, f.mount)); } // sol grossier rentré sous la roche fine
     MONT.sol.value = m.hauteurs; MONT.cadre.value.set(...m.cadre); MONT.roche.value = v.roche; MONT.ech.value.set(ROCHE_ECH, ROCHE_PENTE); MONT.ton.value.set(...ROCHE_TON); }
   } else if (v.roche) out.add(rocheColline(geo, info, v.roche)); // sol rocheux peint sur les montagnes (Hervé, 20/12/2026)
 
@@ -249,10 +260,12 @@ export function natureBoard(v: NatureBoardIn) {
     const mousse = rocheColline(geo, info, v.foret.mousse, bord, 2.0, s.mousse, -2), aig = rocheColline(geo, info, v.foret.aig, plaques, 1.5, [0.56, 0.62, 0.62], -3);
     mousse.name = 'solForet'; mousse.renderOrder = -2; aig.name = 'solForetAiguilles'; aig.renderOrder = -1; out.add(mousse, aig);
   }
-  // eau des marais
-  const water: G[] = [];
-  cells.filter(c => c.t === 'riziere').forEach(c => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const p = corner(i); i ? s.lineTo(p.x * 1.02 * SX, -p.z * 1.02) : s.moveTo(p.x * 1.02 * SX, -p.z * 1.02); } const g = new THREE.ShapeGeometry(s, 6); g.rotateX(-Math.PI / 2); g.translate(c.x, WATER_Y, c.z); water.push(g); });
-  if (water.length) { const w = new THREE.Mesh(mergeGeometries(water, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: 0.9 })); w.receiveShadow = true; out.add(w); }
+  // marais : rive et eau en mailles fines, le sol grossier rentré dessous
+  const eaux = duTerrain('riziere');
+  if (eaux.length && v.marais) { out.add(maraisPlateau(eaux, info, vnoise, v.marais));
+    for (let i = 0; i < pos.count; i++) { const f = info(pos.getX(i), pos.getZ(i)); if (f.marsh > 0.4) pos.setY(i, pos.getY(i) - 0.1 * smooth(0.4, 0.7, f.marsh) * (1 - smooth(0.1, 0.4, f.mount))); }
+  } else if (eaux.length) { const g = eaux.map(c => new THREE.CircleGeometry(1.15, 6).rotateX(-Math.PI / 2).scale(SX, 1, 1).translate(c.x, WATER_Y, c.z));
+    const w = new THREE.Mesh(mergeGeometries(g, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp() })); w.name = 'eau'; w.receiveShadow = true; out.add(w); }
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
   const hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [], voiles: [number, number, number][] = [];
@@ -312,9 +325,15 @@ export function natureBoard(v: NatureBoardIn) {
       } else for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // ?objets=non : tiges dessinées par le code
     } else if (c.t === 'riziere') {
-      if (M) flore(ci, c, [['iris', 2, 0.4, 0.16], ['roseaux', 1 + Math.floor(r(ci, 174) * 3), 0.42, 0.17], [r(ci, 172) < 0.5 ? 'flotte' : 'souche', r(ci, 173) < 0.6 ? 1 : 0, 0.24, 0.08]]);
-      for (let i = 0; i < 26; i++) { const a = r(ci, i) * 6.28, rr = 0.56 + r(ci, i + 50) * 0.42, // plus de roseaux (Hervé, 18/12/2026) ; le centre reste libre pour le pion
-        x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+      /** Vraie rive dans cette direction (rayon où l'eau s'arrête), ou null : l'eau continue chez la voisine. */
+      const rive = (a: number) => { const ca = Math.cos(a) * SX, sa = Math.sin(a); for (let q = 0.5; q < 1; q += 0.05) if (hf(c.x + ca * q, c.z + sa * q) > WATER_Y - 0.01) return q; return null; };
+      const bord = M ? (['iris', 'iris', 'roseaux', 'roseaux', 'roseaux'] as const).slice(0, 3 + Math.floor(r(ci, 174) * 3)) : [];
+      bord.forEach((k, i) => { for (let e = 0; e < 5; e++) { // iris et roseaux les pieds au bord de l'eau, au fond de la case ; aucun en pleine eau
+        const a = -Math.PI * (0.1 + 0.8 * r(ci, 220 + i * 5 + e)), q0 = rive(a); if (q0 === null) continue; const q = Math.min(q0, 0.8), x = c.x + Math.cos(a) * q * SX, z = c.z + Math.sin(a) * q; // jamais chez la voisine de derrière, devant son pion
+        poses.push({ k, x, y: hf(x, z) - 0.02, z, h: 0.38 + r(ci, 250 + i) * 0.17, rot: r(ci, 255 + i) * 6.28 }); break; } });
+      if (M) flore(ci, c, [[r(ci, 172) < 0.5 ? 'flotte' : 'souche', r(ci, 173) < 0.6 ? 1 : 0, 0.24, 0.08]]);
+      for (let i = 0; i < 44; i++) { const a = r(ci, i) * 6.28, q = rive(a); if (q === null || vnoise(c.x + Math.cos(a) * 1.9, c.z + Math.sin(a) * 1.9, 126) < 0.36) continue; // par bouquets le long de la vraie rive ; le centre reste libre pour le pion
+        const rr = q - 0.1 + r(ci, i + 50) * 0.17, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         put(z, E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, (0.35 + r(ci, i + 60) * 0.35) * (z > c.z + 0.15 ? 0.7 : 1), ci * 30 + i)); }
       if (v.nen) for (let i = 0; i < 3; i++) { // nénuphars peints d'Hervé : 3 massifs vers le bord de la case, jamais au centre (le pion)
         const a = (i + r(ci, i + 70) * 0.7) * 2.09, rr = 0.46 + r(ci, i + 80) * 0.16;
@@ -332,7 +351,7 @@ export function natureBoard(v: NatureBoardIn) {
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
       if (ab && (ab.chemin(x, z) < 0.5 || ab.riviere(x, z) < 1.2)) return null;
-      if (f.dmin > (v.fondu ? FADE[0] + 0.4 : 3.4) || f.dmin < 0.42 || f.marsh > 0.5 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02 && !(ab && f.dmin > 1.1)) return null;
+      if (f.dmin > (v.fondu ? FADE[0] + 0.4 : 3.4) || f.dmin < 0.42 || f.marsh > 0.7 || f.mount > 0.45 || f.bam > 0.6 || f.h < WATER_Y + 0.02 && !(ab && f.dmin > 1.1)) return null;
       return [x, f.h - 0.01, z, f.dmin > 1.2 ? 1.25 : 1]; }, 11, T?.herbes));
     if (v.herbes !== false) out.add(E.tallGrass(14000, rr => { // herbes hautes au vent : partout sur les plaines, et la prairie autour
       const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
@@ -375,10 +394,12 @@ export function natureBoard(v: NatureBoardIn) {
     const k = Math.round((a.x + b.x) * 50) + ',' + Math.round((a.z + b.z) * 50), e = edges.get(k);
     if (e) { e.n++; e.zones.push(zn); } else edges.set(k, { a, b, n: 1, zones: [zn] });
   } });
+  const surf = (x: number, z: number) => Math.max(hf(x, z), WATER_Y); // les traits passent sur l'eau, jamais dessous
   const grid = new Bag(), zones = new Bag(); // les deux zones de départ en un seul dessin
   edges.forEach(e => {
-    drape(grid, e.a, e.b, 0.035, hf, 0.012, 0x1c1a14);
-    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zones, e.a, e.b, 0.075, hf, 0.016, [0x9a3b2c, 0x3d5f8f][p]); }
+    const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2, roc = cells.filter(c => c.t === 'colline' && Math.hypot((mx - c.x) / SX, mz - c.z) < 1).length === 2; // entre deux montagnes, sur la roche déjà pleine de fissures sombres, le trait est clair
+    drape(grid, e.a, e.b, 0.035, surf, roc ? 0.03 : 0.012, roc ? 0xe6dcc2 : 0x1c1a14);
+    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zones, e.a, e.b, 0.075, surf, 0.016, [0x9a3b2c, 0x3d5f8f][p]); }
   });
   // forceSinglePass : sinon three.js dessine deux fois tout ce qui est transparent et visible des deux côtés ; à plat sur le sol, une fois suffit
   const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f });
