@@ -52,7 +52,7 @@ export const FACE_CAM = 0.6;
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
 /** Pions agrandis sur grand écran (PC). */
-export const PC_PAWN = Number(new URLSearchParams(globalThis.location?.search || '').get('pion')) || 1.2;
+export const PC_PAWN = 1.2;
 export const STAR_PX = 32;
 /** Étoiles d'expérience en ligne, à partir de la place `from` (dessin commun au plateau et à l'arène). */
 export function drawStars(c: CanvasRenderingContext2D, n: number, from = 0) {

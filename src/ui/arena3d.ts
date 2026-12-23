@@ -13,7 +13,7 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
 import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { FORET, natureArena, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
+import { natureArena, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
 import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
@@ -287,12 +287,7 @@ export class Arena3D {
         const [x, y] = k.split(',').map(Number), w = arWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
-          if (v.terrain === 'bambou' && FORET) { // obstacle : souche haute, rochers ou touffe de bambous, un seul gros objet lisible
-            const s = FORET === 'C' ? 2 : oi % 3; const p = (k: Pose['k'], dx: number, dz: number, h: number, w0 = 1) => poses.push({ k, x: w.x + dx, y: ARENA_TOP - 0.04, z: w.z + dz, h, rot: hash(x, y, dx * 9 + 3) * 6.28, sx: w0, sz: w0 });
-            if (s === 0) { p('souche', 0, 0, 0.95, 1.0); p('fougere', 0.34, 0.2, 0.26); p('fougere', -0.36, 0.12, 0.22); }
-            else if (s === 1) { p('rochers', 0, -0.05, 0.72); p('fougere', 0.36, 0.22, 0.24); }
-            else { p('bambou', -0.24, -0.1, 1.25); p('bambou', 0.24, -0.12, 1.1); p('bambou', 0, 0.16, 1.0); } }
-          else if (v.terrain === 'bambou') { // trois touffes et des tiges : toute la case est prise [[-0.26, -0.12], [0.26, -0.14], [0, 0.16]].forEach(([dx, dz], q) => poses.push({ k: 'bambou', x: w.x + dx * AR_CASE, y: ARENA_TOP - 0.02, z: w.z + dz, h: 1.15 + hash(x, y, 3 + q) * 0.3, rot: hash(x, y, q) * 6.28 }));
+          if (v.terrain === 'bambou') { // trois touffes et des tiges : toute la case est prise [[-0.26, -0.12], [0.26, -0.14], [0, 0.16]].forEach(([dx, dz], q) => poses.push({ k: 'bambou', x: w.x + dx * AR_CASE, y: ARENA_TOP - 0.02, z: w.z + dz, h: 1.15 + hash(x, y, 3 + q) * 0.3, rot: hash(x, y, q) * 6.28 }));
             for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + hash(x, y, i), r = 0.12 + hash(x, y, i + 9) * 0.24; cul.push(E.bambooCulm(w.x + Math.cos(a) * r * AR_CASE, ARENA_TOP, w.z + Math.sin(a) * r, 0.95 + hash(x, y, i + 3) * 0.5, x * 100 + y * 10 + i)); } }
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
             : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
@@ -801,7 +796,7 @@ export class Arena3D {
   /** Au repos : trait à peine visible et courtes marques aux coins, claires sur les sols sombres ; lavis d'encre sous chaque obstacle. */
   private poserGrille(v: ArenaView3D) {
     const cells: { x: number; y: number }[] = []; for (let x = 0; x < v.w; x++) for (let y = 0; y < v.h; y++) cells.push({ x, y });
-    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = (v.terrain === 'bambou' && !FORET && saisonOn() !== 'hiver') || wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
+    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = (v.terrain === 'bambou' && saisonOn() !== 'hiver') || wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
     const T = 0.13 / AR_COIN, pt = (a: { x: number; z: number }, b: { x: number; z: number }, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
     const marques = B.flatMap(({ a, b }) => [{ a, b: pt(a, b, T) }, { a: pt(a, b, 1 - T), b }]);
     [this.traits(nom, B, 0.02, col, sombre ? 0.13 : 0.16, lift, 2), this.traits(nom, marques, 0.034, col, sombre ? 0.5 : 0.62, lift, 2)].forEach(m => m && this.extra!.add(m));

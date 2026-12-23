@@ -13,7 +13,6 @@ import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, pinsDe, PIN_ROT, PIN_H,
 import { herbesDeSaison, pousse, saisonOn, TERRES } from './saisons';
 
 type G = THREE.BufferGeometry;
-export const FORET = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('foret') || '';
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function h2(i: number, j: number, k = 0) { let h = (i * 374761393 + j * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 /** Bruit doux (valeurs interpolées) entre 0 et 1. */
@@ -129,7 +128,7 @@ export function natureBoard(v: NatureBoardIn) {
     const n1 = vnoise(x * 0.9, z * 0.9, 7);
     tmp.copy(TON.meadow).lerp(TON.meadow2, n1);
     tmp.lerp(TON.wild, smooth(0.9, 2.2, f.dmin) * 0.8);
-    if (f.bam) tmp.lerp(FORET ? new THREE.Color(0x46552f) : TON.bambooFloor, f.bam);
+    if (f.bam) tmp.lerp(TON.bambooFloor, f.bam);
     if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? TON.rock : TON.rock2, smooth(0.15, 0.6, f.mount));
     if (f.marsh) tmp.lerp(f.h < WATER_Y ? TON.mud : TON.shore, f.marsh);
     E.inkGround(tmp);
@@ -188,15 +187,6 @@ export function natureBoard(v: NatureBoardIn) {
         const pk = pins[Math.floor(r(ci, 86) * pins.length) % pins.length], rot = PINS_RONDS.includes(pk) ? r(ci, 92) * 6.28 : (r(ci, 92) < 0.5 ? 0 : Math.PI) + (r(ci, 84) - 0.5) * 2 * PIN_ROT;
         poses.push({ k: pk, x, y: hf(x, z) - 0.06 - r(ci, 88) * 0.12, z, h: (1.0 + r(ci, 93) * 0.6) * PIN_H[pk], rot, sx: k, sz: k * (0.85 + r(ci, 87) * 0.3) }); } }
       else if (r(ci, 99) > 0.35) { const a = Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.55 * SX, z = c.z - Math.sin(a) * 0.62; inked.push(E.pine(x, hf(x, z) - 0.03, z, 0.95, ci)); }
-    } else if (c.t === 'bambou' && FORET) {
-      const cd = r(ci, 301) < 0.5 ? 1 : -1, large = FORET === 'D';
-      const pt = (a: number, rr: number) => { const x = c.x + Math.cos(a * Math.PI) * rr * SX, z = c.z - Math.sin(a * Math.PI) * rr; return { x, z, y: hf(x, z) - 0.03 }; };
-      // plateau : arbres élancés seulement (grand pin au tronc nu, cèdre étroit), au fond de la case, et deux touffes de bambous basses
-      if (large) poses.push({ k: 'arbre', ...pt(0.5 + cd * 0.2, 0.8), h: 1.7, rot: r(ci, 303) * 6.28 });
-      else poses.push({ k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { k: 'pin2', ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
-      for (let i = 0; i < 2; i++) poses.push({ k: 'bambou', ...pt(0.5 - cd * (0.25 + i * 0.2), 0.8 - i * 0.05), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28 });
-      flore(ci, c, [['fougere', 2, 0.28, 0.1]]);
-      [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 })); // devant : ras du sol
     } else if (c.t === 'bambou') {
       if (M) for (let i = 0; i < 3; i++) { // touffes modélisées au fond de la case ; devant, les tiges basses dessinées restent (elles s'effacent)
         const a = Math.PI * (0.18 + 0.64 * (i + 0.2 + r(ci, i + 120) * 0.6) / 3), rr = 0.66 + r(ci, i + 130) * 0.16, x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr;
@@ -295,7 +285,7 @@ export interface NatureArenaOpts { style?: 'sol' | 'avant'; fondu?: boolean; her
   eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color } }
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
 /** Sols peints (src/assets/sols, LISEZMOI) : noms des fichiers. */
-export type SolNom = 'peint-mousse' | 'peint-litiere' | 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
+export type SolNom = 'peint-roche' | 'peint-prairie' | 'peint-feuilles' | 'peint-vase';
 /** Sols peints au style des objets (images Gemini d'Hervé, 20/12/2026 : roche, prairie, feuilles de bambou, vase), par défaut.
  *  Un seul sol par terrain, sans mélange (Hervé, 20/12/2026 : mêler des terrains différents n'a pas de sens). */
 /** Répétitions du sol sur l'arène (13 par défaut) : feuilles de bambou plus petites (Hervé, 20/12/2026 : pas trop grosses). */
@@ -309,7 +299,7 @@ export const SOL_MOYENNE: Record<string, string> = {
 export const solRepeat = (nom: string) => SOL_REPEAT[nom as SolNom] ?? 13;
 export const SOL_PEINT: Record<TerrainKey, SolNom[][]> = {
   colline: [['peint-roche', 'peint-roche', 'peint-roche']], riziere: [['peint-vase', 'peint-vase', 'peint-vase']],
-  bambou: [FORET === 'A' ? ['peint-mousse', 'peint-mousse', 'peint-mousse'] : FORET ? ['peint-litiere', 'peint-litiere', 'peint-litiere'] : ['peint-feuilles', 'peint-feuilles', 'peint-feuilles']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
+  bambou: [['peint-feuilles', 'peint-feuilles', 'peint-feuilles']], plaine: [['peint-prairie', 'peint-prairie', 'peint-prairie']],
 };
 /** Version du sol d'un combat : tirée de sa disposition (obstacles), la même tant que dure le combat. */
 export function solVersion(terrain: TerrainKey, cle: string) {
@@ -410,22 +400,6 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
   return out;
 }
 
-/** Essai forêt (23/12/2026) : A forêt mêlée, B cédraie, C bambouseraie éclaircie. */
-function foretArene(hx: number, hz: number, v: number, hf: (x: number, z: number) => number, dEdge: (x: number, z: number) => number, poses: Pose[]) {
-  let n = 0; const r = () => h2(v * 17 + 3, n++, 58), pris: [number, number, number][] = [];
-  const put = (k: ObjetKey, x: number, z: number, h: number, ecart: number, place: number) => {
-    if (Math.max(Math.abs(x) - hx, -z - hz) < place || (z > hz - 0.6) || pris.some(p => Math.hypot(p[0] - x, p[1] - z) < (ecart + p[2]) / 2)) return false;
-    pris.push([x, z, ecart]); poses.push({ k, x, y: hf(x, z) - 0.05, z, h, rot: r() * 6.28, sx: 0.9 + r() * 0.2, sz: 0.9 + r() * 0.2, sansTrait: true }); return true; };
-  const S: [ObjetKey, number, number][] = FORET === 'A' ? [['pin2', 3.0, 0.3], ['pin3', 2.9, 0.25], ['arbre', 2.6, 0.42], ['pin2', 2.4, 0.3], ['arbre', 2.2, 0.42]] : [['pin2', 3.3, 0.28], ['pin2', 2.7, 0.28], ['pin3', 3.0, 0.24]];
-  if (FORET !== 'C') for (let t = 0, m = 0; t < 400 && m < 20; t++) { const [k, h0, pl] = S[Math.floor(r() * S.length)], h = h0 * (0.85 + r() * 0.3), x = (r() - 0.5) * 2 * (hx + 3.6), z = -hz - 2.8 + r() * (2 * hz + 2);
-    if (put(k, x, z, h, 1.25, pl * h + 0.15)) m++; }
-  // bambous en bosquets groupés, jamais mêlés un à un aux arbres
-  for (let g = 0; g < (FORET === 'A' ? 3 : FORET === 'B' ? 0 : 9); g++) { const s = g % 2 ? 1 : -1, cx = s * (hx + 0.9 + r() * 1.8), cz = -hz - 0.6 + r() * hz * 1.8;
-    for (let i = 0; i < 4; i++) put(FORET === 'C' ? 'bambou' : 'bambou-loin', cx + (r() - 0.5) * 1.1, cz + (r() - 0.5) * 1.1, 1.7 + r() * 0.6, 0.45, 0.5); }
-  // devant et dans les coins : plantes basses seulement
-  for (let i = 0; i < 26; i++) { const x = (r() - 0.5) * 2 * (hx + 2.6), z = r() < 0.4 ? hz + 0.3 + r() * 0.8 : (r() - 0.5) * 2 * hz; if (dEdge(x, z) < 0.25) continue; poses.push({ k: i % 4 ? 'fougere' : 'buisson', x, y: hf(x, z) - 0.03, z, h: 0.3 + r() * 0.16, rot: r() * 6.28 }); }
-}
-
 export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: NatureArenaOpts = {}) {
   const hx = ex / 2, hz = ez / 2, out = new THREE.Group(); out.name = 'natureArena';
   const themed = (o.style || 'avant') !== 'avant';
@@ -503,8 +477,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.08 - R(k, 8) * 0.2 * t.h, z: p.z, h: t.h, rot: R(k, 9) * 6.28, sx: t.sx, sz: t.sz }); }
       for (let k = 0; k < (peinture() ? 0 : 7); k++) { const p = around(k + 90, 1.0, 2.8); if (!p) continue; const pk = PINS[k % PINS.length];
         poses.push({ k: pk, x: p.x, y: hf(p.x, p.z) - 0.08, z: p.z, h: (1.0 + R(k, 10) * 0.5) * PIN_H[pk], rot: (R(k, 11) < 0.5 ? 0 : Math.PI) + (R(k, 12) - 0.5) * 2 * PIN_ROT, sx: 0.9, sz: 0.9 }); }
-    } else if (terrain === 'bambou' && FORET) foretArene(hx, hz, o.sol?.variante || 0, hf, dEdge, poses);
-    else if (terrain === 'bambou') { // forêt de bambous serrée autour
+    } else if (terrain === 'bambou') { // forêt de bambous serrée autour
       const cul: G[] = [];
       for (let k = 0; k < 26; k++) { const p = around(k + 400, 0.55, 2.6); if (!p) continue; poses.push({ k: 'bambou-loin', x: p.x, y: hf(p.x, p.z) - 0.02, z: p.z, h: 1.3 + R(k, 13) * 0.6, rot: R(k, 14) * 6.28, sansTrait: true }); }
       for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (!p) continue; cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
@@ -544,7 +517,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     // branches au sol d'Hervé (20/12/2026, couchées à plat) : tige de bambou coupée dans la bambouseraie, branche morte ramifiée sur la colline et dans la plaine
     const branches = (k: Branche, n: number, seed: number, l0: number, dl: number) => { for (let i = 0; i < n; i++) { const p = around(i + seed + v, 0.15, 1.9); if (!p) continue;
       const h = (l0 + R(i, seed % 83) * dl) * (p.z > hz ? 0.8 : 1) / BRANCHE_LONG[k]; poses.push({ k, x: p.x, y: hf(p.x, p.z) - h * 0.3, z: p.z, h, rot: R(i + v, seed % 79) * 6.28 }); } };
-    if (terrain === 'bambou' && FORET) branches('branche', 7, 2400, 0.8, 0.4); else if (terrain === 'bambou') branches('tige', 18, 2400, 0.8, 0.6); // davantage (Hervé, 20/12/2026 : très bien, en ajouter)
+    if (terrain === 'bambou') branches('tige', 18, 2400, 0.8, 0.6); // davantage (Hervé, 20/12/2026 : très bien, en ajouter)
     if (terrain === 'colline') branches('branche', 6, 2450, 0.8, 0.4);
     if (terrain === 'plaine') branches('branche', 7, 2500, 0.8, 0.4);
     if (terrain === 'plaine') { // Hervé, 20/12/2026 : troncs couchés et rochers dans les herbes, plus de pins
