@@ -112,11 +112,14 @@ let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tut
 /** Campagne (choix d'Hervé le 21/12/2026) : composition d'un clan de campagne, bataille en cours et ses combats (pour le bilan). */
 let campSetup = false, campBattle = false, campReports: CombatReport[] = [], campMode: 'normal' | 'honneur' = 'normal';
 
+/** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
+let atelier: { fermer(): void } | true | null = null, decorNo = 0;
+
 // ---------- sauvegarde locale ----------
 const store = {
   get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
-  del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
+  set(k: string, v: string) { if (atelier) return; try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
+  del(k: string) { if (atelier) return; try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
 function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel, autoDouble })); }
 function loadSettings() {
@@ -146,6 +149,7 @@ function resumeGame() {
 }
 
 function newGame(sd?: number) {
+  if (atelier) { quitterAtelier(); return; } // fin d'une partie jouée dans l'atelier
   nouvellePartie();
   seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
   g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape });
@@ -221,7 +225,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${saisonOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
   if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
@@ -780,7 +784,7 @@ function nextArena() {
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false }; suivreCadence();
-  jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
+  if (atelier) { /* l'atelier change d'arène sans cesse : pas de gong à chaque fois */ } else jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
@@ -1002,7 +1006,7 @@ function quitter() {
   $('modal').hidden = false;
 }
 /** Le casque rouge ou Échap, en pleine partie. */
-function ouvrirMenu() { menuEnJeu = g.phase !== 'setup' && (g.winner === null || !!finPlateau); showAccueil(); }
+function ouvrirMenu() { if (atelier) { quitterAtelier(); return; } menuEnJeu = g.phase !== 'setup' && (g.winner === null || !!finPlateau); showAccueil(); }
 // Échap : ferme la fenêtre ouverte, sinon passe du jeu au menu principal et retour
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
@@ -1071,9 +1075,29 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') import('./ui/essaiHeures').then(M => M.panneauHeures({
   vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
   arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
-if (qs.get('essai') === 'saisons' || import.meta.env.VITE_ESSAI === 'saisons') import('./ui/essaiSaisons').then(M => M.panneauSaisons({
-  vue: () => (arena ? a3d : null), terrain: () => arena?.c.terrain ?? null,
-  arene: t => { if (g.phase !== 'play' || campBattle || !a3d || ![0, 1].every(o => g.units.some(u => u.owner === o))) return false; (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(t); return true; } }));
+/** Atelier des décors (Hervé, 23/12/2026 ; essaiDecors.ts) : F9, partout dans le jeu, ou ?essai=decors. La partie sauvegardée, la campagne et les réglages restent intacts. */
+const atelierPermis = import.meta.env.VITE_ATELIER !== 'non';
+function ouvrirAtelier() {
+  if (atelier || !atelierPermis) return;
+  atelier = true; nouvellePartie(); $('modal').hidden = true; $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
+  import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
+    vue: () => (arena ? a3d : b3d),
+    montrer(l, sd) {
+      nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; terrainOn = true; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
+      g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
+      if (l.domine) g.terrain = M.dominer(g.terrain, l.domine, rand);
+      for (const o of [0, 1] as const) S.autoPlace(g, o, (['roi', 'cavalier', 'soldat'] as const).map(type => ({ type, weapon: armes[Math.floor(rand() * armes.length)] })), rand);
+      g.phase = 'play'; g.turn = 0;
+    },
+    dessiner(l) { if (l.arene) (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(l.arene); else render(); },
+    quitter: quitterAtelier,
+  }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
+}
+function quitterAtelier() {
+  if (!atelier || atelier === true) return;
+  atelier.fermer(); atelier = null; terrainOn = true; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
+}
+document.addEventListener('keydown', e => { if (e.key !== 'F9' || e.repeat) return; e.preventDefault(); if (atelier) quitterAtelier(); else ouvrirAtelier(); });
 newGame(+(qs.get('seed') || 0) || undefined);
 // campagne : la carte lance chaque bataille ici (placement de ton clan, armée ennemie déjà en place) et y revient à la fin
 initCampaign({
@@ -1086,3 +1110,4 @@ initCampaign({
   home(note) { showAccueil(note); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
+if (qs.get('essai') === 'decors') ouvrirAtelier();
