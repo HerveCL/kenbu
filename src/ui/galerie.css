@@ -1,0 +1,25 @@
+/* Kenbu – « La galerie » : la page où le joueur choisit le visage d'un guerrier (maquette A choisie par Hervé, 23/12/2026).
+   Même page de papier que la composition du clan (depart.css) : aucun cadre, le visage choisi se lit à son nom en sépia plein, aucun sceau puisqu'il n'y a rien à décider. */
+#galerie{z-index:60}
+#galerie .dreg.un{align-items:flex-start;overflow:visible}
+#galerie .un>.dpor{--c:min(100%,46vh);width:var(--c);height:auto;aspect-ratio:1;margin:0 0 10px;align-self:center}
+.gnom{display:flex;align-items:center;gap:10px;color:var(--sepia);cursor:text}
+.gn{display:inline-grid;min-width:2ch;font:700 42px/1.1 Faustina,serif}.gn::after{content:attr(data-v);visibility:hidden;white-space:pre;padding-right:3px}.gn>.nmin,.gn::after{grid-area:1/1}
+.gnom .nmin{box-sizing:border-box;width:0;min-width:100%;max-width:none;padding:0;font:inherit;color:var(--sepia);border-bottom:2px solid transparent}
+.gnom .crayon{flex:none;opacity:.55}.gnom:hover .crayon{opacity:1}.gnom:hover .nmin,.gnom .nmin:focus{border-bottom-color:var(--sepia2)}.gnom .nmin:focus{background:#4a2c1812}
+#galerie .drang{font-size:17px;margin:6px 0 14px}
+#galerie .recit{max-width:26ch;font-size:22px;line-height:1.35;color:var(--sepia)}
+.gal{flex:1;min-height:0;display:grid;gap:clamp(4px,1vh,12px) 14px;align-content:center}
+.g-soldat{--g:min(19.5vh,7vw);grid-template-columns:repeat(7,1fr)}.g-cavalier{--g:min(29vh,10.4vw);grid-template-columns:repeat(5,1fr)}.g-roi{--g:min(42vh,17vw);grid-template-columns:repeat(3,1fr)}.g-roi:has(:nth-child(4)){--g:min(28vh,17vw);grid-template-columns:repeat(2,auto);justify-content:space-evenly}
+#galerie .vis{display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;min-height:0;height:auto;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
+.vis .dpor{--c:var(--g)}.vis .dpor::before{background:var(--sepia);opacity:.08}
+.vis b{padding:2px 12px 3px;border-radius:5px;font:700 17px/1.2 Faustina,serif;color:var(--sepia)}
+.vis:hover:not(:disabled) .dpor::before{opacity:.18}.vis:hover:not(:disabled,.on) b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.vis.on .dpor::before,.vis.on:hover:not(:disabled) .dpor::before{background:linear-gradient(#8f453638,#8f45365c);opacity:1}.vis.on b{background:var(--sepia);color:var(--papier)}
+.vis.pris .portrait{opacity:.3}.vis.pris b{font-weight:400;color:var(--sepia2)}
+/* bouton posé sur un portrait dont le visage se choisit encore : un petit crayon, plus net au survol */
+.depart .bvisage,.campement .bvisage{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--sepia);cursor:pointer}
+.bvisage .crayon{position:absolute;left:0;top:2px;opacity:.6;transition:opacity .15s}.bvisage:hover .crayon,.bvisage:focus-visible .crayon{opacity:1}
+:is(.dpor,.cpor):has(>.bvisage:hover)::before{filter:brightness(.8) saturate(1.3)}
+@media(max-width:1279px){.gal{column-gap:6px}}
+@media(max-height:820px){#galerie .recit{font-size:17px}}

@@ -3,6 +3,8 @@ import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
+import { visages } from '../src/engine/names';
+import { cleVisage, nbVisages, personnage } from '../src/engine/personnages';
 // Mode campagne (fiche « Kenbu – Mode campagne », choix d'Hervé le 21/12/2026). Mesures longues : SIM=1 N=100 npx vitest run tests/campagne.test.ts (résultats dans /tmp/sim.txt) ; FROM=31 et AI=normal pour partager une mesure entre plusieurs lancements
 const out = (s: string) => { if (process.env.SIM) appendFileSync('/tmp/sim.txt', s + '\n'); };
 const CLAN: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'yumi' }, { type: 'soldat', weapon: 'nodachi' }];
@@ -336,6 +338,23 @@ function campaign(seed: number, ai: S.AiLevel = 'normal') {
   }
   return { c, battles, wins };
 }
+test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans l\'armée ennemie ; une recrue choisit son visage tant qu\'elle n\'a pas combattu ; un promu garde le sien', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const c = C.newCampaign({ seed, clan: CLAN }); c.memorial = [0, 1, 2, 3].map(n => ({ name: 'Mort', type: 'soldat' as const, province: 'Kai', portrait: (n * 5 + seed) % 19 }));
+    C.enter(c, c.nodes[0].id); const g = C.battle(c), foes = g.units.filter(u => u.owner === 1), miens = new Set([...visages(c.clan), ...visages(c.memorial)]);
+    expect(visages(g.units).size).toBe(g.units.length); expect([...visages(foes)].filter(k => miens.has(k))).toEqual([]);
+  }
+  const c = C.newCampaign({ seed: 5, clan: CLAN }); c.koku = 99; c.step = 7; c.memorial = [{ name: 'Mort', type: 'soldat', province: 'Kai', portrait: 4 }];
+  const m = C.recruit(c, 'soldat', 'katana'), libre = Array.from({ length: nbVisages(0, 'soldat') }, (_, n) => n).find(n => n !== 4 && !visages(c.clan).has(cleVisage(0, 'soldat', n)))!;
+  C.choisirVisage(c, m.cid, libre); expect([m.portrait, m.name]).toEqual([libre, personnage(0, 'soldat', libre).nom]);
+  expect(() => C.choisirVisage(c, m.cid, 4)).toThrow(); expect(() => C.choisirVisage(c, c.lord, 1)).toThrow();
+  expect(C.renommerRecrue(c, m.cid, 'hervé')).toBe(''); expect(m.name).toBe('Hervé');
+  const k = c.clan.find(x => x.type === 'cavalier')!, avant = cleVisage(0, 'cavalier', k.portrait); k.xp = 9; C.promote(c, k.cid);
+  expect(k.type).toBe('roi'); expect(cleVisage(0, 'roi', k.portrait)).toBe(avant); expect(personnage(0, 'roi', k.portrait).nom).toBe(k.name);
+  c.path = []; c.step = 0; C.enter(c, c.nodes[0].id); const g = C.battle(c); expect(g.units.find(u => u.cid === k.cid)!.portrait).toBe(k.portrait);
+  g.winner = 0; C.accept(c, C.outcome(c, g, [])); expect(c.clan.some(x => x.neuf)).toBe(false);
+});
+
 test('une campagne complète se joue jusqu\'au bout', () => {
   const { c, battles } = campaign(4);
   expect(c.status).not.toBe('en_cours');
