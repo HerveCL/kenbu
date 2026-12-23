@@ -9,7 +9,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, sealHtml, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, renommee } from './ui/pictos';
+import { token, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, renommee } from './ui/pictos';
 import { decide } from './ui/pick';
 import { weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -27,7 +27,7 @@ import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
-import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './ui/effetPictos';
+import { reglesHtml, lancerFilm } from './ui/regles';
 import accueilPc from './assets/accueil/accueil-pc.webp';
 import imgBataille from './assets/campagne/bataille.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
@@ -174,7 +174,6 @@ function ensure3d() {
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
-const bowR = (t: TerrainKey) => Arena.bowRange({ terrain: t } as ArenaState);
 // Effets des terrains, affichés en touchant la légende (sans menu de plus) : ligne Plateau + ligne Combat.
 let terrInfo: TerrainKey | null = null;
 function legendHtml() {
@@ -930,56 +929,18 @@ function showReports(list: CombatReport[], who: Player) {
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
 
-const sgn = (n: number) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
-// Planche des armes : chiffres lus dans les règles (src/engine), jamais recopiés à la main.
-const WEAPON_TXT: Record<S.WeaponKey, string> = {
-  wakizashi: `Parade (Défense ${sgn(S.WEAPONS.wakizashi.defMod || 0)}). Forêt : +1 dégât.`,
-  katana: 'Équilibré et mobile, sans point faible.',
-  nodachi: 'Touche aussi un 2ᵉ ennemi au contact. −1 dégât en forêt.',
-  kanabo: 'Ignore la Défense et repousse d\'1 case (1 PV si la cible est bloquée).',
-  yumi: `Tire à 2–${bowR('plaine')} cases (forêt ${bowR('bambou')}, colline ${bowR('colline')}). Au contact : 1 dégât. Défense ${S.WEAPONS.yumi.defMod}.`.replace('-', '−'),
-};
-/** Picto de l'effet propre à l'arme (portée, recul, double coup), avec son nom au survol ; rien pour les autres armes. */
-function effetTag(k: S.WeaponKey, px: number) { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}" aria-label="${EFFET_NAME[e]}">${effetPicto(e, px)}</span>` : ''; }
-// Pictogrammes des caractéristiques (planches d'Hervé) : lame = dégâts, éclair = initiative (qui frappe en premier), sandales = mouvement
-const statIcon = (k: 'dmg' | 'init' | 'move') => statPicto(k);
-const STAT_NAME = { dmg: 'Dégâts', init: 'Initiative', move: 'Mouvement' } as const;
-function weaponsBoard() {
-  const chip = (k: 'dmg' | 'init' | 'move', v: string) => `<span class="wchip" title="${STAT_NAME[k]}" aria-label="${STAT_NAME[k]} ${v}">${statIcon(k)}${v}</span>`;
-  return `<p class="wlegend">${(['dmg', 'init', 'move'] as const).map(k => `<span>${statIcon(k)}${STAT_NAME[k]}</span>`).join('')}</p>
-    <p class="wformula">Dégâts infligés = arme + Attaque − Défense de la cible (au moins 1). La plus forte Initiative frappe en premier.</p>
-    <div class="wlist">${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k], mv = Arena.WMOVE[k];
-      return `<div class="wrow"><span class="wglyph" aria-hidden="true">${weaponPicto(k, 24)}</span><div class="wtxt"><div class="whead"><b>${w.name}</b><span class="wchips">${chip('dmg', String(w.dmg))}${chip('init', sgn(w.init))}${mv ? chip('move', sgn(mv)) : ''}</span></div>${effetTag(k, 20)}${WEAPON_TXT[k]}<span class="wimgbox">${weaponImg(k, w.name, 'wimg')}</span></div></div>`; }).join('')}</div>`;
+/** « Règles du jeu » (src/ui/regles.ts) : au chapitre `i`, ou à la première visite. */
+function showTuto(i = 0) {
+  tutoStep = i;
+  const el = $('modalBody'), avant = $('modal').hidden ? '' : document.activeElement?.id || '';
+  el.className = 'card regles'; el.innerHTML = reglesHtml(i); $('modal').hidden = false; lancerFilm(el);
+  if (/^t(Prev|Next)$/.test(avant)) (document.getElementById(avant) || document.getElementById(avant === 'tNext' ? 'tPrev' : 'tNext'))?.focus(); // au clavier, la flèche garde la main
 }
-const TUTO = [
-  { t: 'Bienvenue dans Kenbu', b: () => `<p>Deux clans de samouraïs s'affrontent sur un plateau hexagonal. Le but : <b>éliminer tout le clan adverse</b>.</p>
-      <div class="pic">${kamonIcon(0, 40)}${sealHtml('roi', 0, 44)}${sealHtml('cavalier', 0, 44)}${sealHtml('soldat', 0, 44)}<span class="muted">Ton clan, le ${CLAN_NAME[0]}, en rouge.</span></div>
-      <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
-  { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `<span style="white-space:nowrap">${rankIcon(t)}<b>${S.TYPES[t].long}</b> ${S.TYPES[t].cost}</span>`).join(', ')}. Ta <b>renommée</b> dit combien de troupes te suivent : elle est de <b>6</b>, et chaque troupe en demande autant que ses chevrons.</p>
-      <p class="muted">Le daimyō est le seigneur et sa garde, le kiba-musha une poignée de samouraïs à cheval, l'ashigaru une bande de fantassins. Choisis ensuite une arme pour chaque troupe (page suivante).</p>
-      <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Clique sur son nom pour le changer (3 à 6 lettres).</p>
-      <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
-  { t: 'Les armes', b: weaponsBoard },
-  { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>
-      <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
-  { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
-      <p>Clique sur un pion : les cases dorées montrent où il peut aller et combien ça coûte. Forêt et colline coûtent 2 points.</p>
-      <p class="muted">Chaque terrain a ses effets : clique sur « Terrains », dans le bandeau du bas, pour les lire.</p>` },
-  { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>. Les combats ont lieu en fin de tour, dans une arène.</p>
-      <p><b>Renforts</b> : les pions collés à la case du combat, des deux camps, s'y joignent (3 par camp au plus). Reste groupé, un pion isolé est une proie.</p>
-      <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi marqué d'un chiffre rouge est à portée : ce chiffre donne les dégâts.</p>
-      <p class="muted">Ta partie est sauvegardée au début de chaque tour.</p>` },
-];
-function showTuto(step = 0) {
-  tutoStep = step;
-  const s = TUTO[step], last = step === TUTO.length - 1;
-  $('modalBody').className = 'card tuto';
-  // taille fixe pour toutes les pages (demande d'Hervé) : seul le contenu défile si besoin, les boutons restent en bas
-  $('modalBody').innerHTML = `<div class="tbody"><div class="step">${step + 1} / ${TUTO.length}</div><h2>${s.t}</h2>${s.b()}</div>
-    <div class="dotsnav">${TUTO.map((_, i) => `<i class="${i === step ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="btns" style="justify-content:space-between"><button id="tPrev" ${step ? '' : 'disabled'}>Précédent</button><span style="display:flex;gap:8px"><button id="tSkip">Passer</button><button class="primary" id="${last ? 'tDone' : 'tNext'}">${last ? 'Jouer' : 'Suivant'}</button></span></div>`;
-  $('modal').hidden = false;
-}
+// flèches du clavier : feuilleter les règles
+document.addEventListener('keydown', e => {
+  if ($('modal').hidden || !/^Arrow(Left|Right)$/.test(e.key)) return;
+  const b = document.getElementById(e.key === 'ArrowRight' ? 'tNext' : 'tPrev'); if (b) { e.preventDefault(); b.click(); }
+});
 $('help').addEventListener('click', () => showTuto(0));
 
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
@@ -1042,7 +1003,8 @@ $('modal').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
-  if (b.id === 'tDone' || b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; if (b.id === 'tDone') hideAccueil(); return; }
+  if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
+  if (b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.closest('.dopt')) return; // un choix dans les Réglages ne ferme pas la fenêtre

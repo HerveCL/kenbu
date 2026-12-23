@@ -1,0 +1,44 @@
+/* Kenbu – « Règles du jeu » (Hervé, 23/12/2026, maquette A « La grande page »). Design system : papier sans cadre, Faustina 42 / 32 / 22 / 17 / 15,
+   feuilleter = une flèche nue dans la marge, choisir = sépia plein (chapitre en cours), geste secondaire = texte souligné. */
+.modal .card.regles{position:relative;display:block;width:min(1360px,calc(100vw - 176px));max-width:none;height:min(780px,calc(100vh - 48px));padding:0;overflow:hidden}
+.regles .rpage{position:absolute;inset:68px 56px 92px;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:48px;align-items:center;animation:rpage .25s ease-out}
+.regles .rpage.large{display:flex;flex-direction:column;align-items:stretch;gap:0}
+@keyframes rpage{from{opacity:0}}
+.modal .regles :is(h2){margin:0;font-size:42px;line-height:1.1}.modal .regles p{margin:0}.modal .regles .rintro{margin:10px 0 0;max-width:none;font-size:17px;line-height:1.4}
+/* scène : bords fondus dans le papier */
+.rfilm{aspect-ratio:3/2;min-height:0;max-height:100%;background:#4a2c1814 center/cover no-repeat;-webkit-mask:linear-gradient(90deg,#0000,#000 2.5%,#000 97.5%,#0000),linear-gradient(#0000,#000 3.5%,#000 96.5%,#0000);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#0000,#000 2.5%,#000 97.5%,#0000),linear-gradient(#0000,#000 3.5%,#000 96.5%,#0000);mask-composite:intersect}
+.rfilm :is(video,img){display:block;width:100%;height:100%;object-fit:cover}
+.regles ol{list-style:none;margin:22px 0 0;padding:0}.regles li{padding:15px 0;border-top:1px solid #4a2c1833;font-size:22px;line-height:1.35}
+.regles ol.suit li{color:#6b4a2ecc;transition:color .35s}.regles ol.suit li.on{color:#4a2c18}
+.regles .rpas{white-space:nowrap}.regles .rpas svg{vertical-align:-.25em}.regles .rpage li svg{margin-right:2px!important}
+/* gestes */
+.modal .rfermer{position:absolute;right:40px;top:22px;z-index:1;min-height:36px;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
+.modal .rfermer:hover{background:#4a2c1812;text-decoration-thickness:2px}
+.rchap{position:absolute;left:0;right:0;bottom:24px;display:flex;justify-content:center;gap:8px}
+.modal .rchap button{min-height:36px;padding:0 14px;border:0;border-radius:0;background:none;box-shadow:none;color:#6b4a2e;font:400 17px/1 Faustina,serif;white-space:nowrap}
+.modal .rchap button:hover{color:#4a2c18;text-decoration:underline;text-underline-offset:6px}.modal .rchap button.on{background:#4a2c18;color:#f3ead2;font-weight:700;text-decoration:none}
+.modal .rfl{position:fixed;top:50%;width:80px;height:200px;margin-top:-100px;padding:0;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#e9dfc8;transition:transform .2s}
+.rfl svg{width:34px;height:68px}.rfl path{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+#tPrev.rfl{left:max(4px,calc(50vw - 768px))}#tNext.rfl{right:max(4px,calc(50vw - 768px))}#tPrev.rfl:hover{transform:translateX(-5px);background:none}#tNext.rfl:hover{transform:translateX(5px);background:none}
+.modal .rfl:focus-visible{outline-color:#e9dfc8}
+/* armes */
+.rarmes{flex:1;min-height:0;display:grid;grid-template-rows:auto repeat(5,1fr);margin-top:10px}
+.modal .rarmes .wrow{display:grid;grid-template-columns:300px minmax(0,1fr) 110px 110px 120px;gap:24px;align-items:center;padding:0;border:0;border-top:1px solid #4a2c1833;font-size:17px;line-height:1.3}
+.modal .rarmes .rtete{border:0;padding:4px 0;font-size:15px;color:#6b4a2e}.rtete span{white-space:nowrap;text-align:center}.rtete svg{margin-right:5px;vertical-align:-.25em}
+.rarmes b{display:block;font-size:22px;line-height:1.2}.rarmes i{font:700 22px/1 Faustina,serif;text-align:center}.rarmes .eff{margin-right:6px;vertical-align:-.2em}
+.rarmes .rimg{line-height:0}.rarmes .wimg.yumi{height:min(74px,9vh)}
+/* clan */
+.rtrois,.rquatre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;margin-top:24px}
+.rtrois>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:center}
+.rtrois .portrait{grid-row:1/4;border:0;background:none;width:min(200px,21vh)!important;height:min(200px,21vh)!important}
+.regles .rtrois{margin-block:auto}
+.modal .regles h3{margin:0;align-self:end}.rtrois .rrang{color:#6b4a2e}.rtrois .rrang svg{color:#8f4536;margin-right:6px}.rtrois .bst{align-self:start;display:flex;gap:18px}.rtrois .sst{display:grid;justify-items:center;line-height:1.1}.rtrois .sst b{font-size:22px}.rtrois .sst small{font-size:15px;color:#6b4a2e}
+.rtrois>div>p:last-child{grid-column:1/3;margin-top:14px}
+.modal .regles .rnote{margin-top:auto;padding-top:14px;border-top:1px solid #4a2c1833;line-height:1.6}
+/* terrains */
+.rquatre{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px}.rquatre img{display:block;width:100%;height:min(270px,32vh);object-fit:cover;-webkit-mask:radial-gradient(closest-side,#000 78%,#0000);mask:radial-gradient(closest-side,#000 78%,#0000)}
+.rquatre h3 svg{margin-right:8px;vertical-align:-.2em}.modal .regles .rquatre h3{margin:12px 0 4px}.modal .regles .rquatre p{padding:7px 0;border-top:1px solid #4a2c1833;line-height:1.35}.rquatre p b{display:block;font-weight:400;font-size:15px;color:#6b4a2e}.rquatre p span{display:block}.rquatre p span::first-letter{text-transform:uppercase}
+@media(max-width:1439px),(max-height:779px){.regles .rpage{inset:58px 40px 74px;gap:36px}.modal .regles h2{font-size:32px}.regles li{padding:11px 0;font-size:17px}.regles ol{margin-top:14px}.rchap{bottom:16px}.rtrois,.rquatre{gap:26px;margin-top:16px}.modal .rarmes .wrow{grid-template-columns:240px minmax(0,1fr) 92px 92px 110px;gap:18px}}
+@media(max-width:1279px){.regles .rpage{inset:54px 28px 66px;gap:28px}.modal .rchap button{padding:0 9px;font-size:15px}.rchap{gap:4px}.modal .rarmes .wrow{grid-template-columns:170px minmax(0,1fr) 72px 78px 96px;gap:14px;font-size:15px}.modal .regles .rtrois p{font-size:15px}.rtrois .portrait{width:84px!important;height:84px!important}.rtrois .bst{gap:10px}}
+@media(max-height:719px){.rquatre img{height:19vh}.modal .regles .rquatre p{padding:4px 0;font-size:15px}.modal .regles .rquatre h3{margin:6px 0 2px}}
+@media(prefers-reduced-motion:reduce){.regles .rpage{animation:none}.regles ol.suit li,.rfl{transition:none}}

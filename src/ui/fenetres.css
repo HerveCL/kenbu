@@ -124,13 +124,7 @@
 .modal .settings{display:block;margin:0}.modal .settings h3{margin:18px 0 4px}.modal .settings h3:first-child{margin-top:0}.modal .petit{margin:8px 0 0;font-size:15px;color:#6b4a2e}
 .modal .dopt button{color:#4a2c18;font-size:17px}.modal .dopt button.on{color:#f3ead2}
 .modal .vol{display:flex;align-items:center;gap:18px}.modal .vol input{flex:1;height:32px;accent-color:#4a2c18}.modal .vol output{min-width:64px;text-align:right;font-weight:700}
-/* aide */
-.modal .card.tuto{max-width:820px;height:min(690px,calc(100vh - 48px))}
-.modal .tuto .step{font:400 15px/1.2 Faustina,serif;letter-spacing:0}.modal .tuto p{margin:10px 0}.modal .tuto .muted{font-size:17px}
-.modal .dotsnav i{background:#4a2c1833}.modal .dotsnav i.on{background:#4a2c18}
-.modal .tuto .btns{flex-direction:row}.modal .tuto .btns>span{gap:22px!important}
-.modal :is(.wlegend,.wformula){font-size:15px}.modal .wrow{gap:16px;align-items:center;padding:7px 0;font-size:15px}.modal .whead b{font-size:17px}.modal .wchip{font-size:15px}
-.modal .wglyph{background:none;color:#4a2c18}.modal .wtxt{position:relative;padding-right:0}.modal .sico{color:#6b4a2e}
+.modal .sico{color:#6b4a2e}
 /* fin de partie */
 .modal .fight{border-color:#4a2c1833}.modal .fight.end h2{margin:4px 0;font-size:42px}.modal .fight.end .win{color:#8f4536}.modal .fight.end .lose{color:#3e4d62}
 .modal .bilan{padding:0;list-style:none}.modal .bilan li{margin:0;padding:7px 0;border-top:1px solid #4a2c1822}
