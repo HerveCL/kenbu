@@ -72,8 +72,8 @@ export interface Campaign {
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
   /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
   scout?: boolean;
-  /** Gains de la dernière bataille, montrés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, les koku gagnés ne s'affichent plus dès qu'il change. */
-  gains?: { koku: number; apres: number; renommee: number; xp: Record<number, number> };
+  /** Koku de la dernière bataille, rappelés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, le rappel s'efface dès qu'il change. */
+  gains?: { koku: number; apres: number };
   /** Traces de la campagne sur la carte : résultat de chaque province traversée. */
   results: Record<number, 'victoire' | 'defaite' | 'halte'>;
   log: string[];
@@ -311,12 +311,10 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
 /** Applique le résultat. Fin de campagne si le seigneur meurt, si tout le clan tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
-  const xp = Object.fromEntries(o.members.map(m => [m.cid, m.xp - (c.clan.find(b => b.cid === m.cid)?.xp ?? m.xp)]).filter(([, x]) => x > 0));
   c.clan = o.members; c.clan.forEach(m => { delete m.neuf; });
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
   c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
-  c.current = undefined; c.step++; c.scout = false;
-  c.gains = { koku: o.koku, apres: c.koku, renommee: nextCap(c) - capFor(n.step, stepsOf(c)), xp };
+  c.current = undefined; c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
   if (!c.clan.length) return lose(c, 'Ton clan est anéanti.');

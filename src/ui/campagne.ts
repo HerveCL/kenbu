@@ -4,7 +4,7 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import './camp.css';
-import { bonusNiveaux, jauge } from '../engine/gains';
+import { bonusNiveaux, jauge, vie } from '../engine/gains';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
@@ -388,7 +388,7 @@ const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lvOf = (m: { xp: number }) => S.level(m.xp);
 function sheet(inner: string) { root().innerHTML = `<div class="sheetbg" style="background-image:url(${imgPapier})"></div><div class="sheet" style="background-image:url(${imgPapier})">${inner}</div>${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`; msg = ''; }
 const typeTag = (t: S.UnitType, seigneur = false) => `<span class="ty">${rankIcon(t, 12)} ${seigneur ? 'Ton seigneur' : S.TYPES[t].name}</span>`;
-/** Niveau en étoiles, comme sur le plateau et dans l'arène : trois au plus ; celles qui viennent d'être gagnées sont plus grandes et vertes (Hervé, 23/12/2026). */
+/** Niveau en étoiles, comme sur le plateau et dans l'arène : trois au plus ; au bilan, celles qui viennent d'être gagnées sont plus grandes et vertes (Hervé, 23/12/2026). */
 const etoilesCamp = (niveau: number, avant = niveau) => `<span class="et" role="img" aria-label="Niveau ${niveau}">${[2, 3, 4].map(n => `<i class="${n > niveau ? 'v' : n > avant ? 'n' : ''}">${n > niveau ? '☆' : '★'}</i>`).join('')}</span>`;
 
 function drawBilan() {
@@ -447,9 +447,11 @@ function drawCamp() {
   const troupes = cc.clan.map(m => {
     const qui = `data-cid="${m.cid}"`, lv = lvOf(m), nk = kits.get(m.cid) || 0;
     const ligne = (ico: string, mot: string, g = '', cls = '', titre = '') => `<div class="cl ${cls}"><span class="ci">${ico}</span><span class="cm"${titre ? ` title="${titre}"` : ''}>${mot}</span>${g}</div>`;
-    // expérience : un segment par point jusqu'à la prochaine étoile, ceux de la dernière bataille en vert (maquette A choisie par Hervé, 23/12/2026)
-    const gx = cc.gains?.xp[m.cid] || 0, lv0 = S.level(m.xp - gx), J = jauge(m.xp, gx), seg = (n: number, k = '') => `<i class="${k}"></i>`.repeat(n);
-    const avancee = J || gx ? `<div class="gx" title="${J ? `Encore ${J.reste} XP pour la prochaine étoile` : 'Niveau le plus haut'}">${J ? seg(J.avant, 'v') + seg(J.neufs, 'n') + seg(J.reste) + '<span>★</span>' : ''}${gx ? `<b class="plus">+${gx} XP</b>` : ''}</div>` : '';
+    // expérience : un segment par point jusqu'à la prochaine étoile ; aucun gain de la dernière bataille au camp, le bilan vient de les dire (Hervé, 23/12/2026)
+    const J = jauge(m.xp), seg = (n: number, k = '') => `<i class="${k}"></i>`.repeat(n);
+    const avancee = J ? `<div class="gx"><span class="lib">XP</span><span class="seg" title="Encore ${J.reste} XP pour la prochaine étoile">${seg(J.fait, 'v') + seg(J.reste)}<span class="but">★</span></span></div>` : '';
+    // points de vie en lames d'armure, une par PV, de même largeur pour toutes les troupes : la longueur se compare ; en gris, ceux qu'enlève une blessure
+    const P = vie(m), pv = `<div class="gx vie"><span class="lib">PV</span><span class="lam" role="img" aria-label="${P.pv} points de vie" title="${P.pv} points de vie${P.perdus ? `, ${P.perdus} de moins à cause d'une blessure` : ''}">${seg(P.pv) + seg(P.perdus, 'p')}</span><b>${P.pv}</b></div>`;
     // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
     const arme = armOpen === m.cid && !donne ? armes(m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
       : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name, donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
@@ -464,7 +466,7 @@ function drawCamp() {
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un daimyō', non: free < 1 ? 'Ta renommée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
     return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
-      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv, lv0)}${lv > lv0 ? `<b class="plus">${bonusNiveaux(lv0, lv)}</b>` : ''}</span>${avancee}${arme}${plaies}${promo}</div>
+      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv)}</span>${pv}${avancee}${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
@@ -475,8 +477,8 @@ function drawCamp() {
       ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: room ? manque : 'Ta renommée ne suffit pas.' })}</div>`; };
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Deux kits de soin au plus.' : pauvre(C.PRICES.kit);
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : retraite ? `Retraite de ${esc(where)} <span class="kj">退</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="tresor">${cc.gains && cc.gains.koku && cc.gains.apres === cc.koku ? `<b class="plus" title="Gagnés à la dernière bataille">+${cc.gains.koku}</b>` : ''}<b>${cc.koku}</b> koku ${kokuIcon(24)}</div></div>
-    <h2><span class="cclan">${kamonIcon(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Renommée : <b>${pts} sur ${cap}</b>${cc.gains?.renommee ? `<b class="plus" title="Ta renommée a grandi">+${cc.gains.renommee}</b>` : ''}</span></h2>
+  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : retraite ? `Retraite de ${esc(where)} <span class="kj">退</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
+    <h2><span class="cclan">${kamonIcon(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Renommée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${libres}</div>
     <h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta renommée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
     <div class="crec">${recrue('soldat')}${recrue('cavalier')}
