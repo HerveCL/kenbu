@@ -932,7 +932,8 @@ if (joue('divers')) { // jeu publié : page sous politique de sécurité stricte
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  // version complète dessinée sans carte graphique : plus d'une seconde par image sur GitHub, et Playwright attend plusieurs images avant chaque clic
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 60000 }); await page.click(sel, { timeout: 60000 }); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
