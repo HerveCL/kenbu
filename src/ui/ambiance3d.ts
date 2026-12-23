@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { REGLAGES, heureOn, type Heure, type ReglageHeure } from './heures';
 import { aLucioles } from './saisons';
 import { WIND, rng } from './estampe3d';
-import { FENETRES } from './abords';
+import { FENETRES } from './decorfin';
 import { figLueur } from './figurines3d';
 
 export interface AmbianceScene { scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; rim: THREE.DirectionalLight }

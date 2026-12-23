@@ -43,7 +43,7 @@ test('forêt du plateau : quatre arbres au moins, de tailles différentes (Herv�
     assert.ok(l.every(p => p.z < z - (p.k === 'bambou' || p.h < 1.15 ? 0.1 : 0.3)), 'grand arbre pas au fond de la case, petit arbre ou bambou devant');
     const h = l.filter(p => p.k !== 'bambou').map(p => p.h).sort((a, b) => a - b); assert.ok(h[3] > h[0] * 1.5, 'arbres tous de la même taille'); }
   // sous la neige, les fougères disparaissent : les pousses de cèdre restent, trois par case
-  assert.strictEqual(n.poses.filter(p => p.k === 'cedre-jeune' && !p.front && p.h < 0.45).length, cases.length * 3);
+  assert.strictEqual(n.poses.filter(p => p.k === 'cedre-loin' && !p.front && p.h < 0.45 && Math.min(...cases.map(c => Math.hypot(p.x - toWorld(c.q, c.r).x * 1.2, p.z - toWorld(c.q, c.r).z))) < 1).length, cases.length * 3);
   const bois = (k: string) => n.poses.filter(p => p.k === k).length; assert.ok(cases.length < 4 || bois('tronc') + bois('troncmousse') < cases.length * 1.5, 'bois mort sur toutes les cases : il doit rester discret');
   assert.ok(!n.poses.some(p => p.k === 'arbre'), 'un arbre large cache le pion de la case derrière');
 });
