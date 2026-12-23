@@ -2,18 +2,17 @@
    Version allégée du jeu (?leger) par défaut ; --complet pour la version complète (décor, figurines fines, ombres, contours).
 
    npm run capture                         plateau et arène de plaine, sur PC (1280×800)
-   npm run capture -- arene-bambou --tel   arène de bambouseraie sur téléphone (390×844)
    npm run capture -- plateau --complet    plateau tel que le joueur le voit (pour un changement de décor)
    npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
 
    Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
    campagne-clan, campagne-clan0 (vide), campagne-clan6 (six pions), campagne-fin, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château),
    campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
-   Options : --tel, --pc (par défaut), --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=saison=hiver),
+   Options : --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=saison=hiver),
              --xp : pions déjà expérimentés (étoiles 1, 2, 3, 0…), sur le plateau et dans l'arène,
              --heures : plateau et arènes à l'aube, en plein jour, au crépuscule et la nuit, pendant le même combat (une image par heure),
              --camera=rotation,inclinaison en degrés (ex. --camera=30,-15 : caméra tournée de 30°, 15° plus rasante).
-   Images dans shots/capture-<scène>[-tel][-complet].png ; le temps de chaque scène s'affiche. */
+   Images dans shots/capture-<scène>[-complet].png ; le temps de chaque scène s'affiche. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome } from './serveur.mjs';
@@ -27,17 +26,17 @@ if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
 if (scenes.includes('tout')) scenes = TOUT;
 const bad = scenes.filter(s => !TOUT.includes(s));
 if (bad.length) { console.error('scène inconnue : ' + bad.join(', ') + '\nscènes : ' + TOUT.join(', ') + ', tout'); process.exit(2); }
-const complet = args.includes('--complet'), tel = args.includes('--tel');
-const [w, h] = (opt('taille') || (tel ? '390x844' : '1280x800')).split('x').map(Number);
+const complet = args.includes('--complet');
+const [w, h] = (opt('taille') || '1280x800').split('x').map(Number);
 const seed = opt('seed') || '5', extra = args.filter(a => a.startsWith('--q=')).map(a => '&' + a.slice(4)).join('');
 const camera = opt('camera') ? opt('camera').split(',').map(v => Number(v || 0) * Math.PI / 180) : null;
-const suffixe = (tel ? '-tel' : opt('taille') ? '-' + w + 'x' + h : '') + (complet ? '-complet' : '') + (camera ? '-camera' + opt('camera').replace(',', '_') : '');
+const suffixe = (opt('taille') ? '-' + w + 'x' + h : '') + (complet ? '-complet' : '') + (camera ? '-camera' + opt('camera').replace(',', '_') : '');
 
 mkdirSync('shots', { recursive: true });
 const t0 = Date.now(), sec = t => ((Date.now() - t) / 1000).toFixed(1) + ' s';
 const { base } = await serveur();
 const browser = await lancerChrome(chromium);
-const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...(tel ? { hasTouch: true, isMobile: true } : {}) });
+const ctx = await browser.newContext({ viewport: { width: w, height: h } });
 ctx.setDefaultTimeout(complet ? 120000 : 60000);
 const page = await ctx.newPage();
 const erreurs = [];

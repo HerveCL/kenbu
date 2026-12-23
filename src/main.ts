@@ -23,16 +23,12 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   document.documentElement.dataset.theme = k;
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
-{ // PC (grand écran) : paysage naturel et panneaux posés dessus (choix d'Hervé, 14/12/2026) ; ?pc=classique = ancien affichage
-  document.documentElement.dataset.pc = new URLSearchParams(location.search).get('pc') === 'classique' ? 'off' : 'N';
-}
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
 import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './ui/effetPictos';
 import accueilPc from './assets/accueil/accueil-pc.webp';
-import accueilTel from './assets/accueil/accueil-tel.webp';
 import imgBataille from './assets/campagne/bataille.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
 import imgVictoire from './assets/fin/victoire.webp';
@@ -173,20 +169,17 @@ let terrInfo: TerrainKey | null = null;
 function legendHtml() {
   // légende repliée (pastilles) : toucher un terrain affiche ses effets, retoucher les masque
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Bambous', colline: 'Colline', riziere: 'Marais' };
-  // sur téléphone la légende est repliée derrière un bouton « Terrains » (demande d'Hervé) ; sur PC elle reste ouverte
   $('legend').classList.toggle('open', legendOpen);
-  return `<button class="lgtog" id="lgTog" aria-expanded="${legendOpen}">Terrains <span aria-hidden="true">${legendOpen ? '▴' : '▾'}</span></button>` + (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : touche pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
+  return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : clique pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
     + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
     + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
 }
 $('frise').addEventListener('click', e => {
-  if ((e.target as Element).closest('#jPill')) { journalOpen = true; render(); return; }
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
   arenaTerrOpen = !arenaTerrOpen; render();
 });
 let legendOpen = false;
 $('legend').addEventListener('click', e => {
-  if ((e.target as Element).closest('#lgTog')) { legendOpen = !legendOpen; if (!legendOpen) terrInfo = null; $('legend').innerHTML = legendHtml(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
   const t = b.dataset.terr as TerrainKey;
   terrInfo = terrInfo === t ? null : t;
@@ -330,25 +323,8 @@ function examine(id: number) {
 }
 
 // ---------- panneau ----------
-function unitCard(u: Unit | null | undefined) {
-  if (!u) return `<div class="card ucard"><h3>Sélection</h3><p class="muted" style="margin:0">Touche un de tes pions pour voir où il peut aller (le chiffre = points de mouvement), ou un pion adverse pour l'examiner.</p></div>`;
-  const known = u.owner === 0 || u.revealed;
-  const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, g.terrain[S.key(u.q, u.r)]);
-  const w = known ? S.WEAPONS[u.weapon].name : 'Arme inconnue';
-  return `<div class="card ucard"><div class="row" style="border:0;padding:0">${portraitHtml(u, 56)}<div class="nm"><h3>${esc(u.name || S.TYPES[u.type].name)}</h3><span class="utype">${rankIcon(u.type)}${S.TYPES[u.type].long}<span class="muted"> · ${kamonIcon(u.owner, 15)}${CLAN_NAME[u.owner]}${u.owner === 1 ? ' (IA)' : ''}</span></span><span class="muted">${esc(w)} · niveau ${S.level(u.xp)} (${u.xp} XP)</span></div></div>
-    <div class="stats"><div><b>${st.hp}</b><span>${statPicto('hp', 12)}PV</span></div><div><b>${st.att}</b><span>${statPicto('att', 12)}Att</span></div><div><b>${st.def}</b><span>${statPicto('def', 12)}Déf</span></div><div><b>${known ? st.dmg : '?'}</b><span>${statPicto('dmg', 12)}Dég</span></div><div><b>${known ? st.init : '?'}</b><span>${statPicto('init', 12)}Init</span></div></div>
-    <p class="muted" style="margin:0">${S.guarded(u) ? 'Bonus de défense actif (+1 Déf) : n\'a jamais quitté sa zone.' : 'Pas de bonus de défense.'} Terrain : ${S.TERRAINS[g.terrain[S.key(u.q, u.r)]].name}.</p></div>`;
-}
-
 /** « Nouvelle partie » choisi sur l'écran d'accueil : on ne repropose pas de reprendre la partie (Hervé, 21/12/2026 : doublon). */
 let newChosen = false;
-function resumeCard() {
-  const s = readSave(); if (!s || newChosen) return '';
-  const d = new Date(s.date);
-  return `<div class="card resume"><h3>Partie en cours</h3><p class="muted" style="margin:0">Sauvegardée le ${d.toLocaleDateString('fr-FR')} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · tour ${Math.floor(s.g.turnCount / 2) + 1}.</p>
-    <div class="btns"><button class="primary" id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div></div>`;
-}
-
 /** Noms et portraits du clan en cours de composition (tirés au hasard, sans doublon). */
 let nameMsg = '';
 function nameClan() { Names.fillIdentities(clan, S.rng((Date.now() % 99991) + clan.length + 1)); }
@@ -361,46 +337,21 @@ function renameEntry(i: number, raw: string) {
   render();
 }
 
-// options de départ (terrains, vue, combats) repliées sous le clan (choix d'Hervé) ; ouvertes ou fermées, elles le restent d'un affichage à l'autre
-let optsOpen = false;
-document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'opts') optsOpen = t.open;
-  if (t.id === 'logBox') { logOpen = t.open; const ol = t.querySelector<HTMLElement>('#log'); if (ol && t.open) ol.scrollTop = ol.scrollHeight; } }, true);
-$('journal').addEventListener('click', e => { if ((e.target as Element).closest('[data-jclose]')) { journalOpen = false; render(); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && journalOpen) { journalOpen = false; render(); } });
+document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'logBox') { logOpen = t.open; const ol = t.querySelector<HTMLElement>('#log'); if (ol && t.open) ol.scrollTop = ol.scrollHeight; } }, true);
 // corbeille du bouton « Retirer ce pion » : rond, sans fond, pour ne pas ressembler aux cases d'armes (remarque d'Hervé le 15/12/2026)
 const TRASH = '<svg class="trash" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function setupPanel() {
   const pts = S.clanCost(clan.map(c => c.type));
-  if (campSetup) return campSetupPanel(pts);
-  if (campPage()) return partiePage(pts);
-  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > 6 ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${banIcon(11)} ${bannieres(S.TYPES[t].cost)}</span></span></button>`).join('');
-  const big = pcWide();
-  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}</span></span>
-    <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
-    <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
-  // fenêtre « Nouvelle partie » (maquette B choisie par Hervé le 21/12/2026) : 1. ton adversaire, en trois tuiles avec une phrase sur le niveau choisi, puis 2. ton clan
-  const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
-  return resumeCard() + `<div class="card clan"><h2 class="ngt">Nouvelle partie</h2>
-    <div class="csec"><b>1</b>Ton adversaire</div>
-    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
-    <p class="lvx" id="lvx">${AI_DESC[aiLevel]}</p>
-    <div class="status csrow"><span class="csec"><b>2</b>Ton clan</span><span class="pts ${pts === 6 ? 'ok' : ''}">${banIcon(16)} ${pts} / 6 <small>bannières</small></span></div>
-    <div class="btns adds" style="margin-top:8px">${adds}</div>
-    ${units || '<p class="muted" style="margin:8px 0 0">Ajoute des troupes pour lever exactement 6 bannières.</p>'}
-    ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
-    ${clan.length ? '<p class="muted" style="margin:6px 0 0">L\'IA ne verra une arme qu\'après un premier combat contre ce pion.</p>' : ''}
-    <div class="btns" style="margin-top:10px"><button class="primary" id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button><button id="randClan">Clan au hasard</button></div>
-    <details class="opts" id="opts" ${optsOpen ? 'open' : ''}><summary>Options</summary><label class="tog"><input type="checkbox" id="terr" ${terrainOn ? 'checked' : ''}> Terrains activés</label>${settings(false)}</details></div>`;
+  if (campSetup) return campSetupPage(pts);
+  return partiePage(pts);
 }
 
-/** PC : la fenêtre « Nouvelle campagne » remplit l'écran, sans champ de bataille derrière (Hervé, 22/12/2026 : « aucun intérêt de voir ce décor »). */
-const campPage = () => matchMedia('(min-width:1100px) and (min-height:600px)').matches;
 /** Ligne de choix sur un filet, sans boîtes : le choix fait se lit en sépia plein (design system). */
 const choix = (label: string, items: { attr: string; on: boolean; t: string }[]) => `<div class="dopt" role="radiogroup" aria-label="${label}">${items.map(i => `<button class="${i.on ? 'on' : ''}" ${i.attr} role="radio" aria-checked="${i.on}">${i.t}</button>`).join('')}</div>`;
 const choixNiveau = () => choix('Difficulté de l\'adversaire', S.AI_LEVELS.map((l, n) => ({ attr: `data-lvl="${l}"`, on: aiLevel === l, t: `<span class="lvd" aria-hidden="true">${[0, 1, 2].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span>${AI_NAMES[l]}` })));
 /** Rangée de bannières : les pleines à la couleur du clan, les `vides` dernières en contour pâle. */
 const rangBans = (n: number, h: number, vides = 0) => `<span class="bans" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i >= n - vides ? 'v' : ''}">${banIcon(h)}</i>`).join('')}</span>`;
-/** Fenêtres de départ sur PC, en une seule grande page : réglages à gauche, clan à droite.
+/** Fenêtres de départ, en une seule grande page : réglages à gauche, clan à droite.
  *  « Six places fixes » (maquette A choisie par Hervé le 22/12/2026) : chaque troupe a la même taille quel que soit leur nombre, et la ligne « Recruter » ne bouge jamais. */
 function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
   const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
@@ -429,7 +380,7 @@ function campSetupPage(pts: number) {
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });
 }
-/** « Nouvelle partie » sur PC : la même page que la campagne (style commun des fenêtres, Hervé, 22/12/2026). */
+/** « Nouvelle partie » : la même page que la campagne (style commun des fenêtres, Hervé, 22/12/2026). */
 function partiePage(pts: number) {
   const s = newChosen ? null : readSave(), reste = 6 - pts;
   const reprise = s ? `<div class="dreprise"><h3>Partie en cours</h3><p>Tour ${Math.floor(s.g.turnCount / 2) + 1}, sauvegardée le ${new Date(s.date).toLocaleDateString('fr-FR')}.</p><button id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div>` : '';
@@ -441,34 +392,6 @@ function partiePage(pts: number) {
     pied: `<button id="campBack">Retour</button><button id="randClan">Clan au hasard</button><button id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button>` });
 }
 const CAMP_MODE = { normal: 'Une bataille perdue peut être recommencée une fois.', honneur: 'Aucun retour en arrière : chaque défaite compte.' };
-matchMedia('(min-width:1100px) and (min-height:600px)').addEventListener('change', () => { if (campSetup || g.phase === 'setup') render(); });
-
-/** Composition d'un clan de campagne : adversaire, mode Normal ou Honneur, puis un clan de 6 bannières au plus avec un daimyō, le seigneur. */
-function campSetupPanel(pts: number) {
-  if (campPage()) return campSetupPage(pts);
-  const tile = (l: S.AiLevel, n: number) => `<button class="lvb ${aiLevel === l ? 'on' : ''}" data-lvl="${l}" role="radio" aria-checked="${aiLevel === l}"><span class="lvd" aria-hidden="true">${[1, 2, 3].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span><b>${AI_NAMES[l]}</b></button>`;
-  const mode = (m: 'normal' | 'honneur', t: string) => `<button class="lvb ${campMode === m ? 'on' : ''}" data-cmode="${m}" role="radio" aria-checked="${campMode === m}"><b>${t}</b></button>`;
-  const hasLord = clan.some(c => c.type === 'roi'), ok = hasLord && pts > 0 && pts <= Camp.capFor(0);
-  const adds = S.TYPE_KEYS.map(t => `<button data-add="${t}" ${pts + S.TYPES[t].cost > Camp.capFor(0) ? 'disabled' : ''}><span class="rk">${rankIcon(t, 12)}</span><span class="at"><span class="an">+ ${S.TYPES[t].name}</span><span class="ap">${banIcon(11)} ${bannieres(S.TYPES[t].cost)}</span></span></button>`).join('');
-  const big = pcWide();
-  const units = clan.map((c, i) => `<div class="urow">${portraitHtml({ ...c, owner: 0 }, big ? 48 : 40)}<span class="uname"><span class="nmw"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Nom du ${S.TYPES[c.type].name.toLowerCase()} (3 à 6 lettres)"><em class="pen" aria-hidden="true">✎</em></span><span class="utype"><i class="rk">${rankIcon(c.type, 11)}</i>${S.TYPES[c.type].long}${i === clan.findIndex(x => x.type === 'roi') ? ' ★' : ''}</span></span>
-    <span class="uwpn"><span class="chips" role="radiogroup" aria-label="Arme du ${S.TYPES[c.type].name}">${S.WEAPON_KEYS.map(k => `<button class="chip ${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</span>
-    <span class="uart">${weaponImg(c.weapon, S.WEAPONS[c.weapon].name)}</span></span><button class="del" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`).join('');
-  return `<div class="card clan"><h2 class="ngt">Nouvelle campagne</h2>
-    <p class="muted" style="margin:0 0 6px">${Camp.STEPS} étapes à travers les provinces, jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures d'une bataille à l'autre. Si ton seigneur meurt, la campagne s'achève.</p>
-    <div class="csec"><b>1</b>Ton adversaire</div>
-    <div class="lvl" role="radiogroup" aria-label="Difficulté de l'adversaire">${S.AI_LEVELS.map((l, i) => tile(l, i + 1)).join('')}</div>
-    <div class="csec"><b>2</b>Mode</div>
-    <div class="lvl" role="radiogroup" aria-label="Mode de campagne">${mode('normal', 'Normal')}${mode('honneur', 'Honneur')}</div>
-    <p class="lvx">${CAMP_MODE[campMode]}</p>
-    <div class="status csrow"><span class="csec"><b>3</b>Ton clan</span><span class="pts ${ok ? 'ok' : ''}">${banIcon(16)} ${pts} / ${Camp.capFor(0)} <small>bannières</small></span></div>
-    <div class="btns adds" style="margin-top:8px">${adds}</div>
-    ${units || '<p class="muted" style="margin:8px 0 0">Ajoute un daimyō, ton seigneur, puis ses troupes.</p>'}
-    ${clan.length && !hasLord ? '<p class="warn" style="margin:6px 0 0">Il faut un daimyō pour mener la campagne.</p>' : ''}
-    ${nameMsg ? `<p class="warn" role="alert" style="margin:6px 0 0">${esc(nameMsg)}</p>` : ''}
-    <div class="btns" style="margin-top:10px"><button class="primary" id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button><button id="campBack">Retour</button></div></div>`;
-}
-
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
 /** Une phrase par niveau, sous les tuiles de la fenêtre « Nouvelle partie » (aucun niveau ne triche). */
 const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voit mal les menaces : pour découvrir le jeu.', normal: 'Joue juste, sans tricher : une partie équilibrée.', difficile: 'Prévoit ta réponse et calcule la fin des combats, sans tricher.' };
@@ -514,47 +437,25 @@ function plein(oui: boolean) {
   else if (oui) document.documentElement.requestFullscreen().catch(() => showOptions()); else if (document.fullscreenElement) void document.exitFullscreen();
 }
 document.addEventListener('fullscreenchange', () => { if (!$('modal').hidden && onglet === 'affichage' && $('modalBody').classList.contains('opts')) showOptions(); });
-function settings(level = true) {
-  return `<label class="tog">Vue du plateau <select id="vmode"><option value="3d" ${viewMode === '3d' ? 'selected' : ''}>Relief 3D</option><option value="2d" ${viewMode === '2d' ? 'selected' : ''}>Plan 2D (plus léger)</option></select></label>`
-    + (b3dFailed && viewMode === '3d' ? '<p class="muted" style="margin:0">Le relief 3D n\'est pas disponible sur cet appareil : plan 2D affiché.</p>' : '')
-    + `<label class="tog">Combats <select id="cmode"><option value="arene" ${combatMode === 'arene' ? 'selected' : ''}>Arène jouable</option><option value="auto" ${combatMode === 'auto' ? 'selected' : ''}>Résolution automatique</option></select></label>`
-    + `<label class="tog">Volume des bruitages <span class="vol"><input type="range" id="volsons" min="0" max="100" step="5" value="${volumeSons()}"><output id="volsonsTxt">${volTxt()}</output></span></label>`
-    + (level ? `<label class="tog">Adversaire <select id="ailevel">${S.AI_LEVELS.map(l => `<option value="${l}" ${aiLevel === l ? 'selected' : ''}>${AI_NAMES[l]}</option>`).join('')}</select></label>` : '');
-}
-
-/** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, partagés par le panneau (téléphone) et le bandeau du bas (PC, maquette B choisie par Hervé le 15/12/2026). */
-function placeParts() {
+/** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, dans le bandeau du bas (maquette B choisie par Hervé le 15/12/2026). */
+function placeBar(bar: HTMLElement) {
   const next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
   const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
   const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
-  const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 56 : 44)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
   const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
-  const hint = next ? `<p class="phint">Touche une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>+1 DÉF</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
-  const btns = `<button id="autoPlace" ${next ? '' : 'disabled'}>Placement auto</button><button id="resetPlace" ${g.units.some(u => u.owner === 0) ? '' : 'disabled'}>Retirer mes pions</button><button class="primary${next ? '' : ' ready'}" id="start" ${next ? 'disabled' : ''}>Commencer la partie</button>`;
-  return { queue, head, hint, btns, done };
-}
-function placePanel() {
-  const p = placeParts();
-  return `<div class="card place"><div class="status" style="justify-content:space-between;flex-wrap:nowrap;gap:8px"><h2 style="margin:0">Place tes pions</h2><span class="pts">${p.done} / ${clan.length}</span></div>
-    ${p.queue}${p.head}${p.hint}<div class="btns">${p.btns}</div></div>`;
-}
-function placeBar(bar: HTMLElement) {
-  const p = placeParts();
-  const next = placing && placing[0], some = g.units.some(u => u.owner === 0);
-  const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < p.done ? 'done' : i === p.done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === p.done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
-  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${p.head}${p.hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
+  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>+1 DÉF</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
+  const some = g.units.some(u => u.owner === 0);
+  const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
+  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
 }
 
 function playPanel() {
-  const u = sel ? g.units.find(x => x.id === sel) : null;
   // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
   // pendant que la fenêtre de fin est ouverte, pas de carte « Victoire / Défaite » en double derrière
   const end = g.winner === null || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
     <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
-  return `${end}
-    ${g.winner === null || u ? unitCard(u) : ''}
-`;
+  return end;
 }
 /** Journal commun au plateau et à l'arène, dans l'ordre (la dernière action en bas, surlignée) ; chaque combat est regroupé sous sa ligne « Combat (…) ». */
 function journalItems(): LogItem[] {
@@ -567,15 +468,6 @@ function lastAction() {
   const x = log[log.length - 1];
   return x === undefined ? '' : typeof x === 'string' ? x : x.h;
 }
-/** Téléphone : la dernière action sur une ligne, sous le plateau ou l'arène ; un toucher ouvre le journal complet, qui monte du bas (maquette A, 15/12/2026). */
-const jPillHtml = () => `<button class="jpill" id="jPill" aria-haspopup="dialog" title="Ouvrir le journal complet"><span class="last">${esc(lastAction())}</span><b aria-hidden="true">▾</b></button>`;
-let journalOpen = false;
-function journalSheet(show: boolean) {
-  const el = $('journal'); el.hidden = !(show && journalOpen);
-  if (el.hidden) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="jback" data-jclose="1"></div><div class="card jcard" role="dialog" aria-modal="true" aria-label="Journal"><span class="jgrip" aria-hidden="true"></span><div class="jhead"><h3>Journal</h3><button class="wood" id="jClose" data-jclose="1" aria-label="Fermer le journal">✕</button></div>${logList()}</div>`;
-  const ol = el.querySelector<HTMLElement>('#log'); if (ol) ol.scrollTop = ol.scrollHeight;
-}
 const logList = () => {
   const it = journalItems();
   return `<ol id="log" class="jlog">${it.map((x, i) => typeof x === 'string' ? `<li${i === it.length - 1 ? ' class="last"' : ''}>${esc(x)}</li>`
@@ -585,17 +477,13 @@ const logList = () => {
 function logTopHtml() {
   return `<details class="logtop" id="logBox" ${logOpen ? 'open' : ''}><summary title="Ouvrir le journal complet" aria-label="Journal : dernière action"><span class="last">${esc(lastAction())}</span></summary>${logList()}</details>`;
 }
-/** PC en plein écran (paysage) : le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
+/** Le journal est replié par défaut (demande d'Hervé), il s'ouvre d'un clic. */
 let logOpen = false;
-function pcWide() { return document.documentElement.dataset.pc === 'N' && matchMedia('(min-width:1100px) and (min-height:620px)').matches; }
 
-// ---------- barre d'action (toujours sous le pouce sur téléphone, sous le plateau sur PC) ----------
+// ---------- bandeau du bas ----------
 function combatNote() {
   return S.combatsPending(g).map(c => `combat ${c.att.length} contre ${c.def.length}`).join(', ');
 }
-// icônes dessinées (pas de bibliothèque) : flèche = un déplacement en arrière, double flèche = retour au début du tour
-const ico = (d: string) => `<svg class="aico" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ARROW1 = ico('M15 5 L8 12 L15 19'), ARROW2 = ico('M12 5 L5 12 L12 19 M19 5 L12 12 L19 19');
 const turnNo = () => Math.floor(g.turnCount / 2) + 1;
 function turnTag() {
   const el = $('turntag'), show = !arena && g.phase === 'play' && g.winner === null;
@@ -634,36 +522,17 @@ function boardAct(mine: boolean, can: boolean, note: string) {
 function actionBar() {
   const bar = $('actionbar');
   if (arena) { arenaBar(bar); return; }
-  const placeOnBar = g.phase === 'placement' && pcWide();
+  const placeOnBar = g.phase === 'placement';
   bar.classList.toggle('place', placeOnBar);
   if (placeOnBar) { bar.hidden = false; document.body.classList.add('hasbar'); placeBar(bar); return; }
   const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
   if (!show) { bar.innerHTML = ''; return; }
   const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
-  // aides qui étaient dans la carte « À toi de jouer » : combat prévu, plus aucun déplacement possible
-  const note = mine ? [can && g.movesLeft ? 'plus aucun déplacement possible' : '', combatNote()].filter(Boolean).join(' · ') : '';
-  if (pcWide()) { bar.innerHTML = `<div class="bin">${selChip()}${boardAct(mine, can, capF(combatNote()))}</div>`; return; }
-  // points de déplacement : sandales (le picto « Mvt » de l'arène, choix d'Hervé le 14/12/2026), pleines = restantes
-  const dots = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 24)}</i>`).join('');
-  const label = !mine ? 'L\'IA joue…' : can ? `Fin du tour${note ? `<small>${note}</small>` : ''}` : `Encore ${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''}${note ? `<small>${note}</small>` : ''}`;
-  bar.innerHTML = `<span class="dots" aria-label="Mouvements restants : ${g.movesLeft}">${dots}</span>`
-    + `<button id="undo" class="wood ico" ${mine && history.length ? '' : 'disabled'} title="Annuler le dernier déplacement" aria-label="Annuler le dernier déplacement">${ARROW1}<small>Annuler</small></button>`
-    + `<button id="undoAll" class="wood ico" ${mine && history.length > 1 ? '' : 'disabled'} title="Remettre les pions comme au début du tour" aria-label="Remettre les pions comme au début du tour">${ARROW2}<small>Début</small></button>`
-    + `<button id="endTurn" class="primary ${can ? 'ready' : ''}" ${can ? '' : 'disabled'}>${label}</button>`;
+  bar.innerHTML = `<div class="bin">${selChip()}${boardAct(mine, can, capF(combatNote()))}</div>`;
 }
-/** Barre d'action de l'arène : annuler le déplacement, finir l'action (ou ne pas attaquer), résolution auto ; « Continuer » à la fin. */
 function arenaBar(bar: HTMLElement) {
-  const view = arena!, A = view.A;
-  bar.hidden = false; document.body.classList.add('hasbar');
-  if (pcWide()) { bar.innerHTML = arenaBand(); return; }
-  if (view.done || A.winner) { bar.innerHTML = `<button id="aNext" class="primary ready">Continuer</button>`; return; }
-  const f = Arena.fighter(A, A.active)!, mine = f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f) : [];
-  const label = !mine ? 'L\'IA joue…' : A.moved || !tg.length ? 'Terminer l\'action' : 'Ne pas attaquer';
-  bar.innerHTML = `<button id="aUndo" class="wood ico" ${mine && A.moved && view.prev ? '' : 'disabled'} aria-label="Annuler le déplacement">${ARROW1}<small>Annuler</small></button>`
-    + (mine && Arena.healTargets(A, f).length ? `<button id="aHeal" class="wood" title="Kit de soin : +${Arena.KIT_HEAL} PV à toi ou à un allié collé, à la place d'attaquer (${f.kit} kit${(f.kit || 0) > 1 ? 's' : ''})">Kit de soin <small>+${Arena.KIT_HEAL} PV</small></button>` : '')
-    + `<button id="aPass" class="primary" ${mine ? '' : 'disabled'}>${label}</button>`
-    + `<button id="aAuto" class="wood ico" ${busy ? 'disabled' : ''} aria-label="Résolution automatique" title="Résoudre tout le combat automatiquement">${ico('M5 4 L5 20 M9 5 L19 12 L9 19 Z')}<small>Auto</small></button>`;
+  bar.hidden = false; document.body.classList.add('hasbar'); bar.innerHTML = arenaBand();
 }
 /** PC : bandeau de l'arène, de gauche à droite : pion qui joue (ou pion examiné), file « Ensuite », les deux signes, « Terminer », combat automatique. */
 function arenaBand() {
@@ -697,23 +566,20 @@ function arenaButton(id: string) {
     const A = arena.A, f = Arena.fighter(A, A.active)!, t = Arena.healTargets(A, f).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
     if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); arenaTick(); }
   }
-  else if (id === 'aAuto' && pcWide()) {
-    // PC (Hervé, 22/12/2026) : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
+  else if (id === 'aAuto') {
+    // Hervé, 22/12/2026 : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
     arena.auto = !arena.auto; arenaFocus = null;
     if (arena.auto) { jouer('A25'); if (!busy) { arena.prev = null; arenaTick(); return; } }
     render();
   }
-  else if (id === 'aAuto') { Arena.autoResolve(arena.A); arena.done = true; render(); jouer('A25'); arenaWon(arena.A, 1100); }
   else if (id === 'aNext') endArena();
 }
-function undoStep(all = false) {
+function undoStep() {
   if (!history.length || g.turn !== 0 || busy) return;
-  g = S.clone(all ? history[0] : history[history.length - 1]);
-  history = all ? [] : history.slice(0, -1);
+  g = S.clone(history.pop()!);
   // le journal ne garde pas les déplacements annulés (demande d'Hervé) : on efface leurs lignes au lieu d'écrire « annulé »
-  const m = all ? logMarks[0] : logMarks[logMarks.length - 1];
+  const m = logMarks.pop();
   if (m !== undefined && m <= log.length) log.length = m;
-  logMarks = all ? [] : logMarks.slice(0, -1);
   sel = null; render();
 }
 {
@@ -723,7 +589,6 @@ function undoStep(all = false) {
     if (b.id.startsWith('a') && arena) arenaButton(b.id);
     else if (b.id === 'terrChip') { e.stopPropagation(); legendOpen = !legendOpen; terrInfo = legendOpen ? (b.dataset.t as TerrainKey) || 'plaine' : null; b.setAttribute('aria-expanded', String(legendOpen)); $('legend').innerHTML = legendHtml(); }
     else if (b.id === 'undo') undoStep();
-    else if (b.id === 'undoAll') undoStep(true);
     else if (b.id === 'endTurn') finishTurn();
     else placeButton(b.id);
   });
@@ -743,47 +608,28 @@ $('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 // PC : la frise de l'arène est dans le bandeau du bas ; toucher un portrait montre sa fiche juste à côté
 $('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig], #asheet button[data-fig]'); if (!b || !arena) return; const id = +b.dataset.fig!;
   if (b.closest('#asheet') && id !== arena.A.active && !arena.done && !arena.A.winner) { arenaFocus = null; render(); } else examine(id); }); // grand portrait : ramène toujours au pion qui joue, absent de la file
-// téléphone, menu ⋯ (sur PC, le casque ouvre le menu principal) : « Nouvelle partie » à l'abri, avec confirmation si une partie est en cours
-{
-  const menu = $('menuList'), btn = $('menu');
-  const close = () => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
-  btn.addEventListener('click', e => { e.stopPropagation(); if (campPage()) { ouvrirMenu(); return; } menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
-  document.addEventListener('click', e => { if (!menu.hidden && !(e.target as Element).closest('#menuList')) close(); });
-  $('settingsAsk').addEventListener('click', () => {
-    close();
-    $('modalBody').className = 'card';
-    $('modalBody').innerHTML = `<h2>Réglages</h2><div class="settings">${settings()}</div><div class="btns"><button class="primary" id="setDone">Fermer</button></div>`;
-    $('modal').hidden = false;
-  });
-  $('newGameAsk').addEventListener('click', () => {
-    close();
-    if (g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); newGame(); return; }
-    $('modalBody').className = 'card';
-    $('modalBody').innerHTML = `<h2>Nouvelle partie ?</h2><p>La partie en cours sera abandonnée.</p><div class="btns"><button class="primary" id="again">Abandonner et recommencer</button><button id="keep">Continuer la partie</button></div>`;
-    $('modal').hidden = false;
-  });
-}
+// le casque ouvre le menu principal
+$('menu').addEventListener('click', e => { e.stopPropagation(); ouvrirMenu(); });
 
 function render() {
   document.body.classList.toggle('inarena', !!arena); $('actionbar').classList.toggle('arena', !!arena);
   actionBar(); turnTag();
-  const inPlay = !!g && g.phase === 'play', phoneLog = inPlay && !pcWide();
-  $('logTop').innerHTML = inPlay && pcWide() ? logTopHtml() : '';
+  const inPlay = !!g && g.phase === 'play';
+  $('logTop').innerHTML = inPlay ? logTopHtml() : '';
   if (logOpen) { const ol = document.querySelector<HTMLElement>('#logTop #log'); if (ol) ol.scrollTop = ol.scrollHeight; }
-  journalSheet(phoneLog);
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
-  etendard(arena && (arena.done || arena.A.winner) && pcWide() ? arena.A : null, !!arena && gagneCombat(arena.A), gestLeft());
+  etendard(arena && (arena.done || arena.A.winner) ? arena.A : null, !!arena && gagneCombat(arena.A), gestLeft());
   if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
-    $('panel').innerHTML = pcWide() ? '' : arenaPanel(); // PC : tout est dans le bandeau du bas (arenaBand)
-    fr.innerHTML = arenaTagHtml() + (phoneLog ? jPillHtml() : ''); fr.hidden = false;
+    $('panel').innerHTML = ''; // tout est dans le bandeau du bas (arenaBand)
+    fr.innerHTML = arenaTagHtml(); fr.hidden = false;
     $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena();
     const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = '';
     return; }
-  fr.hidden = !phoneLog; fr.innerHTML = phoneLog ? jPillHtml() : ''; arenaFocus = null; arenaTerrOpen = false;
+  fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false;
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
-  // panneau avant le plateau : le relief se cadre autour (sur PC, le placement passe dans le bandeau du bas, plus de panneau)
-  $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? (pcWide() ? '' : placePanel()) : playPanel();
+  // panneau avant le plateau : le relief se cadre autour (le placement passe dans le bandeau du bas, sans panneau)
+  $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? '' : playPanel();
   drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
 }
 function placeButton(id: string) {
@@ -807,12 +653,9 @@ $('panel').addEventListener('click', e => {
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
   else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
-  else if (/^(autoPlace|resetPlace|start)$/.test(b.id)) placeButton(b.id);
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
-  else if (arena && /^a(Pass|Undo|Auto|Next|Heal)$/.test(b.id)) arenaButton(b.id);
-  else if (arena && b.dataset.fig) examine(+b.dataset.fig);
 });
 /** Change un réglage : vue du plateau, combats, adversaire, terrains. */
 function regler(id: string, v: string) {
@@ -827,7 +670,7 @@ function regler(id: string, v: string) {
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) aiLevel = v as S.AiLevel;
   else if (id === 'terr') { terrainOn = v === 'oui'; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }
 }
-// lignes de choix (PC) : fenêtre « Nouvelle partie » et Réglages
+// lignes de choix : fenêtre « Nouvelle partie » et Réglages
 document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('.dopt button'); if (!b || !(b.dataset.regle || b.closest('#modal'))) return;
   if (b.dataset.regle) { const [id, v] = b.dataset.regle.split(':'); regler(id, v); } else regler('ailevel', b.dataset.lvl || '');
@@ -835,13 +678,8 @@ document.addEventListener('click', e => {
   if (b.dataset.lvl && b.closest('.opts')) { const p = b.closest('.dopt')!.nextElementSibling; if (p) p.textContent = AI_DESC[aiLevel]; }
   if (b.isConnected) for (const x of b.parentElement!.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
 });
-// réglages : dans la composition du clan et dans la fenêtre « Réglages » du menu ⋯
-document.addEventListener('change', e => {
-  const t = e.target as HTMLInputElement | HTMLSelectElement;
-  if (t.dataset.nm !== undefined) { renameEntry(+t.dataset.nm, t.value); return; }
-  regler(t.id, t.id === 'terr' ? ((t as HTMLInputElement).checked ? 'oui' : 'non') : t.value);
-  saveSettings();
-});
+// nom d'un pion, dans la composition du clan
+document.addEventListener('change', e => { const t = e.target as HTMLInputElement; if (t.dataset.nm !== undefined) renameEntry(+t.dataset.nm, t.value); });
 
 document.addEventListener('input', e => {
   const t = e.target as HTMLInputElement; if (t.id !== 'volsons') return;
@@ -852,7 +690,7 @@ document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled || b.closest('#campagne')) return;
   const d = b.dataset;
   if (d.add || d.del) jouer('B6'); else if (d.wc) jouer('B7');
-  else if (/^(undo|undoAll|aUndo|resetPlace|keep|campBack)$/.test(b.id)) jouer('B3');
+  else if (/^(undo|aUndo|resetPlace|keep|campBack)$/.test(b.id)) jouer('B3');
   else if ((b.classList.contains('primary') || b.classList.contains('bsc')) && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume|Back)$/.test(b.id)) jouer('B2');
   else if (b.id !== 'aAuto') { // une fenêtre s'ouvre ou se ferme : papier ; sinon, petit toucher
     const avant = $('modal').hidden; setTimeout(() => jouer($('modal').hidden === avant ? 'B1' : 'B5'));
@@ -1011,25 +849,16 @@ function drawArena() {
 const arenaKey = (A: Arena.ArenaState) => `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`;
 /** PV montrés : en relief, ceux d'avant le coup tant que l'attaque n'a pas porté (Hervé, 21/12/2026 : les PV baissaient avant l'animation). */
 function shp(o: Arena.Fighter) { return arena && a3d && want3d() ? a3d.shownHp(arenaKey(arena.A), o.id, o.hp) : o.hp; }
-/** Barre de PV en crans (1 cran = 1 PV), couleur du clan ; les crans que l'attaque enlèverait sont hachurés en rouge. */
-function hpBar(o: Arena.Fighter, loss: number) { return lames(o.owner, Math.max(0, shp(o)), o.max, loss); }
 function figLine(o: Arena.Fighter) { return `${o.name ? o.name + ', ' : ''}${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 // Effets du terrain dans l'arène (étiquette posée sur l'arène). Chiffres lus dans les règles.
 let arenaTerrOpen = false;
 /** Étiquette du terrain sous l'arène : la toucher affiche ses effets (ils ne sont plus dans le panneau). */
 function arenaTagHtml() {
   const A = arena!.A;
-  return `<button class="atag" id="aTerr" aria-expanded="${arenaTerrOpen}" title="Touche pour voir les effets du terrain"><i style="background:var(--${A.terrain})"></i>${TNAME[A.terrain]}<b aria-hidden="true">i</b></button>`
+  return `<button class="atag" id="aTerr" aria-expanded="${arenaTerrOpen}" title="Clique pour voir les effets du terrain"><i style="background:var(--${A.terrain})"></i>${TNAME[A.terrain]}<b aria-hidden="true">i</b></button>`
     + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> · <b class="tl">Combat</b> ${terrainCombat(A.terrain)}</p>` : '');
 }
-const ACHIPS: [Arena.ModKey, string][] = [['att', 'Att'], ['def', 'Déf'], ['dmg', 'Dég'], ['move', 'Mvt'], ['init', 'Init']];
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }
-/** Panneau de l'arène, à hauteur fixe (demande d'Hervé) : frise de portraits = liste des combattants, une seule fiche, étapes, aide sur 2 lignes.
- *  Sur PC, les mêmes éléments sont dans le bandeau du bas (arenaBand). */
-function arenaPanel() {
-  const p = arenaParts();
-  return `<div class="card aturn" id="aturn">${p.strip}${p.sheet}<div class="steps">${p.steps}</div><p class="ahint" id="ahint">${p.hint}</p></div>`;
-}
 /** Le joueur a-t-il gagné ce combat ? */
 const gagneCombat = (A: Arena.ArenaState) => A.fighters.some(f => f.side === A.winner && f.owner === 0);
 function arenaParts() {
@@ -1038,47 +867,21 @@ function arenaParts() {
   // PV que chaque ennemi perdrait si tu l'attaques maintenant (hachurés dans sa barre)
   const loss = new Map<number, number>();
   tg.forEach(t => loss.set(t.id, Math.max(loss.get(t.id) || 0, t.dmg)));
-  // frise : chaque combattant une seule fois, dans l'ordre où il jouera ; ceux qui ont déjà joué ce round sont après « Round N+1 » ; les tombés à la fin
+  // ordre de jeu : chaque combattant une seule fois ; ceux qui ont déjà joué passent au tour suivant
   const o = Arena.turnOrder(A), seen = new Set(o.now);
   const later = o.next.filter(id => !seen.has(id)), dead = A.fighters.filter(x => x.hp <= 0).map(x => x.id);
-  const tile = (id: number) => {
-    const x = Arena.fighter(A, id)!, now = id === A.active && !over, gone = shp(x) <= 0;
-    return `<button class="ftile p${x.owner} ${now ? 'now' : ''} ${id === arenaFocus ? 'focus' : ''} ${gone ? 'dead' : ''}" data-fig="${id}" aria-label="${esc(figLine(x))}${gone ? ', tombé' : ''}" title="${esc(figLine(x))} · Initiative ${x.s.init}">
-      ${portraitHtml(x, now ? 46 : 36, gone)}${gone ? '<em>†</em>' : `<b>${x.s.init}</b>`}${hpBar(x, loss.get(id) || 0)}</button>`;
-  };
-  const strip = `<div class="fstrip" id="fstrip">${o.now.map(tile).join('')}`
-    + (later.length && !over ? `<span class="fsep">Round ${Math.min(A.round + 1, 26)}</span>` : '') + (over ? o.next : later).map(tile).join('')
-    + (dead.length ? `<span class="fsep dead" aria-hidden="true"></span>${dead.map(tile).join('')}` : '') + `</div>`;
   // fiche : le pion touché (frise ou arène), sinon celui qui joue, sinon (fin) le premier encore debout
   const s = Arena.fighter(A, arenaFocus ?? -1) || f || Arena.alive(A)[0] || A.fighters[0];
-  const W = S.WEAPONS[s.weapon], sdead = shp(s) <= 0;
-  const chip = ([k, lab]: [Arena.ModKey, string]) => { const m = s.mods?.[k];
-    return `<span>${m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''}<b>${statVal(s, k)}</b>${statPicto(k, 11)}${lab}</span>`; };
-  const sheet = `<div class="asheet p${s.owner} ${sdead ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><div class="sbody">
-    <div class="shd"><span class="snm"><b class="who p${s.owner}">${esc(s.name || S.TYPES[s.type].name)} ${s.owner === 0 ? '(toi)' : '(IA)'}</b><span class="sw">${rankIcon(s.type)}${S.TYPES[s.type].name} · ${weaponPicto(s.weapon, 14, 'swpic')}${W.name}${effetTag(s.weapon, 14)}</span></span>
-    <span class="shp">${s.id === A.active && !over ? '<em class="joue">Joue</em>' : ''}${sdead ? 'tombé' : shp(s) + '/' + s.max}</span></div>
-    ${hpBar(s, loss.get(s.id) || 0)}<span class="schips">${ACHIPS.map(chip).join('')}</span></div></div>`;
-  // étapes et aide : toujours une ligne d'étapes et deux lignes d'aide, quel que soit l'état (la hauteur ne bouge pas)
-  let steps: string, hint: string;
-  const step = (n: number, txt: string, on: boolean, done: boolean) => `<span class="step ${on ? 'on' : ''} ${done ? 'done' : ''}">${n}. ${txt}</span>`;
-  if (over) {
-    const youWin = gagneCombat(A);
-    steps = `<span class="res ${youWin ? 'win' : 'lose'}">${youWin ? 'Tu remportes ce combat.' : 'Tu perds ce combat.'}</span>`;
-    hint = 'Touche « Continuer » pour revenir au plateau.';
-  } else if (!mine) {
-    steps = `<span class="step on ia">Tour de ${esc(f!.name || S.TYPES[f!.type].name)} (IA)</span>`;
-    hint = 'L\'IA réfléchit à son action.';
-  } else {
-    // étape 2 en rouge seulement si une attaque est possible ; sinon grisée « Pas d'attaque » (remarque d'Hervé le 15/12/2026)
-    const atkNow = A.moved || !Arena.reach(A, f!).size;
-    steps = `${step(1, 'Déplace-toi', !A.moved, A.moved)}<span aria-hidden="true">→</span>${atkNow && !tg.length ? '<span class="step none">2. Pas d\'attaque</span>' : step(2, 'Attaque', atkNow, false)}`;
+  // phrase d'aide, au survol des signes du bandeau
+  let hint = '';
+  if (mine) {
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
-    hint = !A.moved && tg.length ? 'Touche une case dorée pour te déplacer, ou un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
-      : !A.moved ? 'Touche une case dorée pour te déplacer, en ligne droite. Aucun ennemi à portée.'
-      : tg.length ? 'Touche un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
+    hint = !A.moved && tg.length ? 'Clique sur une case dorée pour te déplacer, ou sur un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
+      : !A.moved ? 'Clique sur une case dorée pour te déplacer, en ligne droite. Aucun ennemi à portée.'
+      : tg.length ? 'Clique sur un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
   }
-  return { strip, sheet, steps, hint, over, f, mine, tg, loss, s, now: o.now, next: o.next, later, dead };
+  return { hint, over, f, mine, tg, loss, s, now: o.now, next: o.next, later, dead };
 }
 
 // ---------- fenêtres : comptes rendus et tutoriel ----------
@@ -1134,14 +937,14 @@ const TUTO = [
       <div class="pic">${kamonIcon(1, 40)}${sealHtml('roi', 1, 44)}${sealHtml('cavalier', 1, 44)}${sealHtml('soldat', 1, 44)}<span class="muted">L'IA, le ${CLAN_NAME[1]}, en bleu.</span></div>` },
   { t: 'Compose ton clan', b: () => `<p>Chaque pion est une <b>troupe menée par un chef</b> : ${S.TYPE_KEYS.slice().sort((a, b) => S.TYPES[b].cost - S.TYPES[a].cost).map(t => `${rankIcon(t)}<b>${S.TYPES[t].long}</b> ${bannieres(S.TYPES[t].cost)}`).join(', ')}. Ton clan lève <b>6 bannières</b> (nobori ${banIcon(14)}) : chaque troupe en porte autant que son rang.</p>
       <p class="muted">Le daimyō est le seigneur et sa garde, le kiba-musha une poignée de samouraïs à cheval, l'ashigaru une bande de fantassins. Choisis ensuite une arme pour chaque troupe (page suivante).</p>
-      <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Touche son nom pour le changer (3 à 6 lettres).</p>
+      <p>Le <b>nom</b> et le <b>portrait</b> sont ceux du chef. Clique sur son nom pour le changer (3 à 6 lettres).</p>
       <p class="muted">L'IA ne connaît tes armes qu'après avoir combattu le pion, et inversement.</p>` },
   { t: 'Les armes', b: weaponsBoard },
   { t: 'Place tes pions', b: () => `<p>Pose tes pions dans ta zone de départ : les 8 cases au bord rouge, de ton côté du plateau.</p>
       <p>Un pion qui <b>n'a jamais quitté sa zone</b> a un bonus de défense (petit bouclier clair). Il le perd pour toujours dès qu'il en sort.</p>` },
   { t: 'Déplace-toi', b: () => `<p>À chaque tour, tu dois jouer <b>exactement 3 points de mouvement</b>, avec un ou plusieurs pions.</p>
-      <p>Touche un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
-      <p class="muted">Chaque terrain a ses effets : touche son nom dans la légende sous le plateau pour les lire.</p>` },
+      <p>Clique sur un pion : les cases dorées montrent où il peut aller et combien ça coûte. Bambouseraie et colline coûtent 2 points.</p>
+      <p class="muted">Chaque terrain a ses effets : clique sur « Terrains », dans le bandeau du bas, pour les lire.</p>` },
   { t: 'Combats', b: () => `<p>Entrer sur une case ennemie lance une <b>attaque</b>. Les combats ont lieu en fin de tour, dans une arène.</p>
       <p><b>Renforts</b> : les pions collés à la case du combat, des deux camps, s'y joignent (3 par camp au plus). Reste groupé, un pion isolé est une proie.</p>
       <p>Dans l'arène, chacun agit à son tour selon son Initiative : il se déplace puis frappe. Un ennemi marqué d'un chiffre rouge est à portée : ce chiffre donne les dégâts.</p>
@@ -1162,18 +965,17 @@ $('help').addEventListener('click', () => showTuto(0));
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
 function showAccueil(note = '') {
   const s = readSave(), cs = readCampaign(), el = $('accueil');
-  const pcm = campPage(); el.classList.toggle('menupc', pcm);
-  el.innerHTML = `<picture><source media="(orientation: portrait)" srcset="${accueilTel}"><img class="accbg" src="${accueilPc}" alt=""></picture>
+  el.innerHTML = `<picture><img class="accbg" src="${accueilPc}" alt=""></picture>
     <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
-    <div class="accbtns">${pcm ? menuPc(s, cs) : `${s ? `<button class="primary" id="aResume">Reprendre la partie<small>tour ${Math.floor(s.g.turnCount / 2) + 1}</small></button><button id="aNew">Nouvelle partie</button>` : '<button class="primary" id="aNew">Nouvelle partie</button>'}${cs ? `<button id="aCampResume">Reprendre la campagne<small>étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}</small></button>` : ''}<button id="aCamp">${cs ? 'Nouvelle campagne' : 'Campagne'}</button><button id="aHelp">Comment jouer</button>`}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
+    <div class="accbtns">${menuPrincipal(s, cs)}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
   el.hidden = false;
 }
 function hideAccueil() {
   $('accueil').hidden = true;
   if (menuEnJeu) { menuEnJeu = false; (document.activeElement as HTMLElement | null)?.blur(); for (const fn of enAttente.splice(0)) fn(); }
 }
-/** PC : le menu principal (version A choisie par Hervé, 22/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
-function menuPc(s: Save | null, cs: ReturnType<typeof readCampaign>) {
+/** Le menu principal (version A choisie par Hervé, 22/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
+function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   const b = (id: string, t: string, dit = '') => ({ id, t, dit }), l: ReturnType<typeof b>[] = [];
   const pions = (x: Game) => x.phase === 'placement' ? 'placement des pions' : `tour ${Math.floor(x.turnCount / 2) + 1}, ${[0, 1].map(o => x.units.filter(u => u.owner === o).length).join(' pions contre ')}`;
   if (menuEnJeu) l.push(b('aBack', campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', arena ? 'combat en cours' : pions(g)));
@@ -1195,7 +997,7 @@ function quitter() {
 function ouvrirMenu() { menuEnJeu = g.phase !== 'setup' && g.winner === null; showAccueil(); }
 // Échap : ferme la fenêtre ouverte, sinon passe du jeu au menu principal et retour
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.defaultPrevented || !campPage() || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
+  if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
   if (!$('modal').hidden) { document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
   if (!$('accueil').hidden) { if (menuEnJeu) hideAccueil(); return; }
   if (!$('campagne').hidden) { document.querySelector<HTMLElement>('.campagne:not(.marche) [data-act=home]')?.click(); return; }
@@ -1228,9 +1030,10 @@ $('modal').addEventListener('click', e => {
   if (b.id === 'cont') beginTurn(); else if (b.id === 'again') { store.del(SAVE_KEY); newGame(); } else render();
 });
 
-// ---------- application installable ----------
+// Le jeu ne s'installe plus sur téléphone (Hervé, 22/12/2026) : on retire la copie que les anciennes versions gardaient dans le navigateur.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* hébergement sans service worker : le jeu marche quand même */ });
+  const ici = new URL('./', location.href).href;
+  navigator.serviceWorker.getRegistrations().then(async l => { for (const r of l) if (r.scope === ici && await r.unregister()) await caches.delete('kenbu-v0.2.0'); }).catch(() => { /* rien à retirer */ });
 }
 
 window.kenbuDebug = { campDebug, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },

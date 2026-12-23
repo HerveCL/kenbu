@@ -51,9 +51,9 @@
 .campagne .chron h4{margin:0 0 4px;font:800 14px "Faustina","Shippori Mincho",serif;color:var(--lmute);letter-spacing:.04em}
 .campagne .chron .last{background:#E3C46822;border-radius:6px;padding:2px 6px;margin:0 -6px}
 .campagne .ctop{position:absolute;top:14px;left:16px;display:flex;align-items:center;gap:10px}
-.campagne .cbtn,.campagne .cpill,.campagne .cmode{height:44px;border-radius:12px;background:#1d2023d9;box-shadow:inset 0 0 0 1px #ffffff38;border:0;color:var(--light);font:700 15px "Faustina","Shippori Mincho",serif;padding:0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.campagne .cbtn,.campagne .cmode{height:44px;border-radius:12px;background:#1d2023d9;box-shadow:inset 0 0 0 1px #ffffff38;border:0;color:var(--light);font:700 15px "Faustina","Shippori Mincho",serif;padding:0 14px;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .campagne .cmode{font-weight:400;color:var(--lmute);font-size:13px}
-.campagne .cpill b{font:800 16px "Faustina","Shippori Mincho",serif}
+
 .campagne .steps{display:flex;gap:4px}.campagne .steps i{width:12px;height:7px;border-radius:4px;background:#ffffff26}.campagne .steps i.d{background:#c0644f}.campagne .steps i.n{background:var(--or)}
 .campagne .cband{position:absolute;left:16px;right:16px;bottom:14px;min-height:124px;border-radius:14px;background:#1d2023ee;box-shadow:inset 0 0 0 1px #ffffff2a,0 10px 30px #0008;display:flex;align-items:center;gap:18px;padding:12px 18px}
 .campagne .cband .clan{display:flex;gap:8px}
@@ -67,30 +67,13 @@
 .campagne .prov h3{margin:0;font:800 24px "Faustina","Shippori Mincho",serif;display:flex;align-items:baseline;gap:10px}
 .campagne .prov h3 small{font:600 18px "Faustina","Shippori Mincho",serif;color:var(--lmute)}
 .campagne .chips{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
-.campagne .cchip{background:#efe6d2;color:#2A2623;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700}
-.campagne .cchip.k{background:#3E4D62;color:var(--light)}
+
 .campagne .prov p{margin:6px 0 0;font-size:13px;color:var(--lmute)}
 .campagne .cband .res{text-align:right;font-size:14px;color:var(--lmute);line-height:1.6;white-space:nowrap}.campagne .cband .res b{color:var(--light);font-size:18px}
 .campagne .go{height:56px;min-width:230px;border-radius:12px;border:0;background:var(--bengara);color:var(--light);font:800 18px "Faustina","Shippori Mincho",serif;box-shadow:inset 0 0 0 1px #ffffff30,0 4px 12px #0006;padding:0 16px}
 .campagne .go:hover{filter:brightness(1.12)}
 .campagne .camp{height:56px;border-radius:12px;border:0;background:#ffffff12;color:var(--light);font:700 15px "Faustina","Shippori Mincho",serif;padding:0 16px;box-shadow:inset 0 0 0 1px #ffffff30}
 .campagne .cmsg{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#D2392B;color:#fff;border-radius:10px;padding:8px 16px;font-weight:700;z-index:3;max-width:90vw}
-
-/* téléphone : carte recentrée sur la marche, bandeau sous la carte, légende et morts derrière la rose des vents */
-.campagne.carte.tel .ctop{left:8px;right:8px;top:8px}
-.campagne.tel .cband{left:0;right:0;bottom:0;top:auto;height:300px;border-radius:14px 14px 0 0;flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px}
-.campagne.tel .cband .clan{justify-content:flex-start;overflow-x:auto}
-.campagne.tel .cband .pt{width:54px}
-.campagne.tel .sep{display:none}
-.campagne.tel .cband .row{display:flex;gap:8px;align-items:center;margin-top:auto}
-.campagne.tel .go{min-width:0;flex:1;font-size:16px;height:52px}
-.campagne.tel .camp{height:52px}
-.campagne.tel .prov h3{font-size:21px}
-.campagne .rose.tel{pointer-events:auto;right:8px;bottom:10px;width:76px;height:76px;padding:0;border:0;background:none}
-.campagne .rose.tel img{width:100%;mix-blend-mode:multiply}
-.campagne .legsheet{position:absolute;left:8px;right:8px;bottom:94px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
-.campagne .legsheet .leg,.campagne .legsheet .mem{position:static}
-.campagne .legsheet .mem{background:#f1ead8ee;padding:8px 12px;box-shadow:inset 0 0 0 1.5px #4a2c18aa;align-self:stretch}
 
 /* ---------- registre sur papier : bilan, camp, haltes, fin ---------- */
 .campagne .sheetbg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(3px) brightness(.45)}
@@ -168,33 +151,10 @@
 .campagne .memfin{display:flex;flex-wrap:wrap;gap:14px 30px;color:var(--sepia)}
 .campagne .memfin .portrait img{filter:grayscale(1) contrast(1.1)}
 
-.campagne.tel .sheet{position:absolute;left:0;top:0;transform:none;width:100%;max-height:none;height:100%;padding:24px 20px 24px}
-.campagne.tel .sheet::after{inset:8px}
-.campagne.tel .sheet h1{font-size:28px}.campagne.tel .sheet .res h1{font-size:30px}
-.campagne.tel .head{flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.campagne.tel .koku{gap:14px;font-size:14px}.campagne.tel .koku b{font-size:20px}
-.campagne.tel .cols{flex-direction:column;gap:18px}
-.campagne.tel .sheet .row{grid-template-columns:auto 1fr auto;gap:8px}
-.campagne.tel .shop{flex:none}
-.campagne.tel .who{width:auto;flex:1 1 0}
-.campagne.tel .arm img{max-width:76px!important;max-height:22px}
-.campagne.tel .arm{width:80px;font-size:12px}
-.campagne.tel .wds{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
-.campagne.tel .acts{grid-column:1/-1}
-.campagne.tel .sheet h2{flex-direction:column;align-items:flex-start;gap:2px}
-.campagne.tel .foot{flex-direction:column;align-items:stretch}.campagne.tel .foot .ped:empty{display:none}
-.campagne.tel .fb{flex-direction:column}
-.campagne.tel .sheet .btn.main{min-width:0;width:100%}
-.campagne.tel .cards{grid-template-columns:1fr 1fr;gap:10px}.campagne.tel .card{padding:10px}
-.campagne.tel .sheet .res{gap:14px}.campagne.tel .sealbig{width:72px;height:72px}.campagne.tel .sheet .res p{font-size:14px}
-
-.campagne.tel .halte{flex-direction:column;gap:10px}.campagne.tel .halte .vig{width:180px}
-.campagne.tel .chronfin{columns:1}
-
 /* carte : province inconnue (le type se découvre à l'arrivée) */
 .campagne .unk circle{fill:#f1ead8aa;stroke:#4a2c18;stroke-width:1.6;stroke-dasharray:5 4}
 .campagne .unk text{font:400 26px "Faustina","Shippori Mincho",serif;fill:#4a2c18;text-anchor:middle;dominant-baseline:central}
-.campagne .cchip.q{background:transparent;color:var(--lmute);box-shadow:inset 0 0 0 1px #ffffff40;font-weight:400}
+
 /* fenêtre d'arrivée */
 .campagne .arr{display:flex;gap:36px;align-items:center;margin:10px 0}
 .campagne .arr .vig{width:300px;mix-blend-mode:multiply;flex:none}
@@ -226,11 +186,9 @@
 .campagne .sp{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
 .campagne .sp .q{width:34px;height:34px;border:1.5px dashed var(--sepia);border-radius:8px;display:grid;place-items:center;font:22px "Faustina","Shippori Mincho",serif}
 .campagne .sp.ronin.no .q{border-color:var(--red);color:var(--red)}
-.campagne.tel .arr{flex-direction:column;gap:10px}.campagne.tel .arr .vig{width:180px}
-.campagne.tel .arr p{font-size:15px}.campagne.tel .facts b{width:auto}
-.campagne.tel .bil{flex-direction:column;gap:14px}.campagne.tel .ledger{flex:none;width:100%}
+
 .campagne .sheet:has(.arr){width:min(1040px,calc(100vw - 40px))}
-.campagne.tel .sheet:has(.arr){width:100%}
+
 .campagne .sheet .row.hd{border-bottom:1px solid #4a2c1855;padding:0 4px 2px;font:15px "Faustina","Shippori Mincho",serif;color:var(--sepia2)}
 .campagne .row.hd span:nth-child(n+5){text-align:center}
 .campagne .sl{display:flex;flex-direction:column;gap:4px;align-items:stretch}
@@ -251,8 +209,8 @@
 .campagne .loot{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px}
 /* écran peu haut (PC) : l'arrivée la plus chargée (objectif, grande armée) tient sans défiler */
 @media (max-height:860px){
-  .campagne:not(.tel) .sheet:has(.arr){width:min(1180px,calc(100vw - 40px))}
-  .campagne:not(.tel) .arr{margin:0}.campagne:not(.tel) .arr p{font-size:16px;line-height:1.4;max-width:none;margin:6px 0 10px}
-  .campagne:not(.tel) .arr .goal{padding:8px 12px;margin:2px 0 10px}.campagne:not(.tel) .arr .goal p{margin:0}
-  .campagne:not(.tel) .arr .goal .flag{height:62px}.campagne:not(.tel) .facts{gap:4px}
+  #campagne .sheet:has(.arr){width:min(1180px,calc(100vw - 40px))}
+  #campagne .arr{margin:0}#campagne .arr p{font-size:16px;line-height:1.4;max-width:none;margin:6px 0 10px}
+  #campagne .arr .goal{padding:8px 12px;margin:2px 0 10px}#campagne .arr .goal p{margin:0}
+  #campagne .arr .goal .flag{height:62px}#campagne .facts{gap:4px}
 }

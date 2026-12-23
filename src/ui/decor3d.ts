@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Affichage PC choisi par Hervé le 14/12/2026 : paysage naturel (N), plein écran, panneaux posés sur le paysage.
- *  ?pc=classique dans l'adresse garde l'ancien plateau en tuiles (comparaison). */
+ *  Seul affichage depuis que la version téléphone est retirée (Hervé, 22/12/2026). */
 export type PcLook = 'N';
 export function pcLook(): PcLook | null {
   return typeof document !== 'undefined' && document.documentElement.dataset.pc === 'N' ? 'N' : null;
 }
-/** Grand écran : dessin assez large et en paysage (PC). Le téléphone garde son affichage. */
-export const isBig = (w: number, h: number) => w >= 900 && h >= 420 && w / h >= 1.15;
+/** Le dessin est posé à l'écran : paysage complet, quelle que soit la forme de la fenêtre (sous 1 100 × 600, un message demande d'agrandir). */
+export const isBig = (w: number, h: number) => w > 0 && h > 0;
 
 const CLAN = [0x8f4536, 0x3e4d62];
 const C = {

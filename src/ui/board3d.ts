@@ -1,6 +1,6 @@
 /* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines en terrasses, marais en eau, bambouseraies schématiques,
    pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
-   Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change (batterie du téléphone). */
+   Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change. */
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,9 +8,8 @@ import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/boa
 import { token, drawShield } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
-/** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène : 50° sur grand écran (PC), 64° sur téléphone, où un pion ne cache plus la case derrière lui (choix d'Hervé le 15/12/2026). */
-export const CAM_TILT = { pc: 50, phone: 64 } as const;
-export const camTiltFor = (big: boolean) => big ? CAM_TILT.pc : CAM_TILT.phone;
+/** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
+export const CAM_TILT = 50;
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
@@ -158,7 +157,8 @@ export class Board3D {
   private shape: 'hex' | 'allonge' = 'hex';
   private cells: Hex[] = [];
   /** Angle de la caméra autour du plateau : 0 = vue depuis le bas (hexagone), -90° = vue depuis la gauche, derrière la zone rouge (plateau allongé). */
-  private yaw = 0;
+  /** Vue de côté, armées face à face à gauche et à droite (demande d'Hervé). */
+  private readonly yaw: number = 0;
   private raf = 0;
   private dirty = false;
   private ray = new THREE.Raycaster();
@@ -206,7 +206,6 @@ export class Board3D {
   frames = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
-    const mobile = matchMedia('(pointer: coarse)').matches;
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -222,7 +221,7 @@ export class Board3D {
     // lumière rasante chaude venue du fond à gauche : ombres longues vers le joueur
     this.sun = new THREE.DirectionalLight(0xffe9d2, 3.2); // fin d'après-midi plutôt que coucher de soleil : moins jaune
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.sun, this.sun.target);
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
@@ -255,7 +254,6 @@ export class Board3D {
     this.terrainGroup.clear();
     this.proxies = [];
     this.terrain = v.terrain; this.radius = v.radius; this.shape = v.shape || 'hex'; this.cells = v.cells.slice();
-    this.yaw = this.chooseYaw();
     this.sx = this.wantStretch(v.shape || 'hex');
     const tiles: THREE.BufferGeometry[] = [], water: THREE.BufferGeometry[] = [], lines: THREE.BufferGeometry[][] = [[], []];
     const proxyGeo = new THREE.CylinderGeometry(0.99, 0.99, 1, 6).translate(0, 0.5, 0);
@@ -344,7 +342,7 @@ export class Board3D {
   private fit() {
     const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300;
     const cam = this.camera; cam.aspect = w / h;
-    // on cadre les cases (et un peu de socle), pas tout le socle : sur téléphone chaque case gagne en taille
+    // on cadre les cases (et un peu de socle), pas tout le socle
     const R = this.radius, rb = R + 0.6;
     const pts: THREE.Vector3[] = [];
     if (this.shape === 'allonge') {
@@ -360,7 +358,7 @@ export class Board3D {
     if (this.shape !== 'allonge') pts.push(new THREE.Vector3(0, 1.8, -(1.5 * R)));
     const look = this.big ? pcLook() : null;
     const safe = safeNdc(this.canvas, 0.97);
-    const tilt = camTiltFor(this.big) * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
+    const tilt = CAM_TILT * Math.PI / 180, back = this.turn(0, 1), dir = new THREE.Vector3(back.x * Math.cos(tilt), Math.sin(tilt), back.z * Math.cos(tilt));
     const t0 = this.turn(0, 0.3), target = new THREE.Vector3(t0.x, 0, t0.z);
     let d = 30;
     const place = (dd: number) => { cam.position.copy(target).addScaledVector(dir, dd); cam.lookAt(target); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
@@ -423,7 +421,7 @@ export class Board3D {
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }
-  /** Molette (PC), pincement à deux doigts (téléphone), glisser quand la vue est zoomée. */
+  /** Molette, pincement à deux doigts (écran tactile), glisser quand la vue est zoomée. */
   private bindView() {
     this.zp = bindZoomPan(this.canvas, { zoomed: () => this.zoomed(), zoomAt: (x, y, f) => this.zoomAt(x, y, f), orbit: (a, b) => this.orbit(a, b), panBy: (x0, y0, x1, y1) => {
       const a = this.ground(x0, y0), b = this.ground(x1, y1); if (!a || !b) return;
@@ -431,13 +429,6 @@ export class Board3D {
     } });
   }
 
-  /** Plateau allongé : écran large (PC, téléphone couché) = vu de côté, armées face à face à gauche et à droite (demande d'Hervé) ;
-   *  écran en hauteur (téléphone) = vu depuis la zone rouge, qui est en bas. Hexagone : toujours vu depuis le bas. */
-  private chooseYaw() {
-    if (this.shape !== 'allonge') return 0;
-    const w = this.canvas.clientWidth || 300, h = this.canvas.clientHeight || 300;
-    return w / h >= 1.15 ? 0 : -Math.PI / 2;
-  }
   /** Lumière rasante venue du fond à gauche de l'écran, quel que soit l'angle de vue : mêmes ombres longues vers le joueur. */
   private placeLights() {
     const sp = this.turn(-16, -12); this.sun.position.set(sp.x, 11, sp.z); this.sun.target.position.set(0, 0, 0);
@@ -448,10 +439,10 @@ export class Board3D {
   }
   private wantStretch(shape: string) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    return pcLook() && shape === 'allonge' && this.chooseYaw() === 0 && isBig(w, h) ? PC_STRETCH : 1;
+    return pcLook() && shape === 'allonge' && isBig(w, h) ? PC_STRETCH : 1;
   }
   /** Décor et pions agrandis seulement sur grand écran vu de côté ; renvoie vrai si ça a changé. */
-  /** Objets du décor à charger dès que la vue est en grand écran (le téléphone ne les montre pas : rien à télécharger). */
+  /** Objets du décor à charger dès que le dessin est posé à l'écran. */
   private attente: (() => void) | null = null;
   private applyBig() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -496,8 +487,6 @@ export class Board3D {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     if (!this.terrainKey) return;
-    const y = this.chooseYaw();
-    if (y !== this.yaw) { this.yaw = y; this.placeLights(); if (this.last) this.update(this.last); } // pions refaits (picto du dessus tourné)
     if (this.last && this.wantStretch(this.shape) !== this.sx) { this.terrainKey = ''; this.update(this.last); } // passage grand écran ↔ petit : cases étirées ou non
     if (this.applyBig() && this.last) this.update(this.last);
     this.fit();

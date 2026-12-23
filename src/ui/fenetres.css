@@ -3,17 +3,17 @@
    s'informer = texte nu, choisir = sépia plein, geste secondaire = texte souligné, décider = un seul sceau bengara, grisé avec sa raison. */
 
 /* ---------- le sceau : décider ---------- */
-.depart :is(#toCamp,#toPlace),.campagne:not(.tel) :is(.sheet .btn.main,.go){position:relative;z-index:0;flex:none;display:block;min-width:200px;height:54px;min-height:0;padding:0 30px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead2;font:700 17px/1 Faustina,serif;text-align:center;white-space:nowrap}
-:is(.depart :is(#toCamp,#toPlace),.campagne:not(.tel) :is(.sheet .btn.main,.go))::before{content:"";position:absolute;inset:0;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
-.depart :is(#toCamp,#toPlace):hover:not(:disabled),.campagne:not(.tel) :is(.sheet .btn.main,.go):hover:not(:disabled){background:none;filter:brightness(1.12)}
-.depart :is(#toCamp,#toPlace):disabled,.campagne:not(.tel) .sheet .btn.main:disabled{background:none;color:#4a2c18bb;opacity:1}
-:is(.depart :is(#toCamp,#toPlace),.campagne:not(.tel) .sheet .btn.main):disabled::before{background:#4a2c1830}
+.depart :is(#toCamp,#toPlace),#campagne :is(.sheet .btn.main,.go){position:relative;z-index:0;flex:none;display:block;min-width:200px;height:54px;min-height:0;padding:0 30px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead2;font:700 17px/1 Faustina,serif;text-align:center;white-space:nowrap}
+:is(.depart :is(#toCamp,#toPlace),#campagne :is(.sheet .btn.main,.go))::before{content:"";position:absolute;inset:0;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}
+.depart :is(#toCamp,#toPlace):hover:not(:disabled),#campagne :is(.sheet .btn.main,.go):hover:not(:disabled){background:none;filter:brightness(1.12)}
+.depart :is(#toCamp,#toPlace):disabled,#campagne .sheet .btn.main:disabled{background:none;color:#4a2c18bb;opacity:1}
+:is(.depart :is(#toCamp,#toPlace),#campagne .sheet .btn.main):disabled::before{background:#4a2c1830}
 
 /* ---------- geste secondaire : texte souligné ---------- */
-.dpied button:not(#toCamp,#toPlace),.dreprise button,.campagne:not(.tel) .sheet .btn:not(.main){min-height:40px;height:auto;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1.2 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
-.dpied button:not(#toCamp,#toPlace):hover,.dreprise button:hover,.campagne:not(.tel) .sheet .btn:not(.main):hover:not(:disabled){background:#4a2c1812;text-decoration-color:var(--sepia);text-decoration-thickness:2px}
-.campagne:not(.tel) .sheet .btn:not(.main):disabled{opacity:1;color:#4a2c1899;font-weight:400;text-decoration:none}
-.campagne:not(.tel) .sheet .btn:focus-visible,.campagne:not(.tel) .wc:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+.dpied button:not(#toCamp,#toPlace),.dreprise button,#campagne .sheet .btn:not(.main){min-height:40px;height:auto;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1.2 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
+.dpied button:not(#toCamp,#toPlace):hover,.dreprise button:hover,#campagne .sheet .btn:not(.main):hover:not(:disabled){background:#4a2c1812;text-decoration-color:var(--sepia);text-decoration-thickness:2px}
+#campagne .sheet .btn:not(.main):disabled{opacity:1;color:#4a2c1899;font-weight:400;text-decoration:none}
+#campagne .sheet .btn:focus-visible,#campagne .wc:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 
 /* ---------- fenêtres de départ ---------- */
 .depart .petit,.depart .drang,.depart .darme,.dopt .lvd,.dban small{font-size:15px}
@@ -22,85 +22,85 @@
 .dpied{gap:22px}.dpied .manque{margin-right:auto}
 
 /* ---------- campagne : bilan, camp, haltes, fin ---------- */
-.campagne:not(.tel) .sheetbg{inset:-12px;background-image:url(../assets/campagne/carte.webp)!important;filter:grayscale(.5) blur(3px) brightness(.3)}
-.campagne:not(.tel) .sheet{padding:40px 56px 32px;font:400 17px/1.45 Faustina,serif;box-shadow:0 24px 70px #000b}
-.campagne:not(.tel) .sheet::after{display:none}
-.campagne:not(.tel) .sheet :is(h1,.res h1){font:700 42px/1.12 Faustina,serif}.campagne:not(.tel) .sheet h1 .kj{font-size:32px;color:var(--sepia2)}
-.campagne:not(.tel) .sheet h2{margin:0 0 8px;padding-bottom:6px;font:700 22px/1.2 Faustina,serif;border-bottom:1px solid #4a2c1833}
-.campagne:not(.tel) .sheet h2 small{font:400 15px/1.2 Faustina,serif;color:var(--sepia2);opacity:1}
-.campagne:not(.tel) .sheet .portrait{border:0;background:none;border-radius:6px}
-.campagne:not(.tel) .sheet .nm{font:700 17px/1.15 Faustina,serif}
-.campagne:not(.tel) .sheet :is(.ty,.lv,.none,.arm,.why,.ped,.ptsinfo,.na,.na,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
-.campagne:not(.tel) .sheet .ty{color:var(--sepia2)}.campagne:not(.tel) .sheet :is(.st,.lordst){color:#a87a1c}
-.campagne:not(.tel) .koku b,.campagne:not(.tel) .bancount b{font:700 22px/1 Faustina,serif}.campagne:not(.tel) .bancount{color:var(--sepia);font:400 15px/1 Faustina,serif}
-.campagne:not(.tel) .sheet .ban{color:var(--bengara)}
-.campagne:not(.tel) .bancount em{padding:0;border:0;font-size:15px}
-.campagne:not(.tel) .foot{margin-top:20px}.campagne:not(.tel) .fb{align-items:center;gap:22px}
-.campagne:not(.tel) .sheet .res{margin-bottom:22px}.campagne:not(.tel) .sheet .res p{font-weight:400;opacity:1;color:var(--sepia2)}
+#campagne .sheetbg{inset:-12px;background-image:url(../assets/campagne/carte.webp)!important;filter:grayscale(.5) blur(3px) brightness(.3)}
+#campagne .sheet{padding:40px 56px 32px;font:400 17px/1.45 Faustina,serif;box-shadow:0 24px 70px #000b}
+#campagne .sheet::after{display:none}
+#campagne .sheet :is(h1,.res h1){font:700 42px/1.12 Faustina,serif}#campagne .sheet h1 .kj{font-size:32px;color:var(--sepia2)}
+#campagne .sheet h2{margin:0 0 8px;padding-bottom:6px;font:700 22px/1.2 Faustina,serif;border-bottom:1px solid #4a2c1833}
+#campagne .sheet h2 small{font:400 15px/1.2 Faustina,serif;color:var(--sepia2);opacity:1}
+#campagne .sheet .portrait{border:0;background:none;border-radius:6px}
+#campagne .sheet .nm{font:700 17px/1.15 Faustina,serif}
+#campagne .sheet :is(.ty,.lv,.none,.arm,.why,.ped,.ptsinfo,.na,.na,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
+#campagne .sheet .ty{color:var(--sepia2)}#campagne .sheet :is(.st,.lordst){color:#a87a1c}
+#campagne .koku b,#campagne .bancount b{font:700 22px/1 Faustina,serif}#campagne .bancount{color:var(--sepia);font:400 15px/1 Faustina,serif}
+#campagne .sheet .ban{color:var(--bengara)}
+#campagne .bancount em{padding:0;border:0;font-size:15px}
+#campagne .foot{margin-top:20px}#campagne .fb{align-items:center;gap:22px}
+#campagne .sheet .res{margin-bottom:22px}#campagne .sheet .res p{font-weight:400;opacity:1;color:var(--sepia2)}
 /* alerte : toujours un picto et un texte, en vermillon */
-.campagne:not(.tel) .sheet :is(.wd,.wd2 b,.ptsbox p.no,.grave,.tag.dead,.tag.saved){color:#a02a20;font-weight:700}
-.campagne:not(.tel) .sheet :is(.wd,.wd2 b,.tag.saved,.ptsbox p.no,.grave)::before{content:"";display:inline-block;width:.8em;height:1em;margin-right:6px;vertical-align:-.12em;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
-.campagne:not(.tel) .sheet :is(.ptsbox p.no,.grave)::before{width:1em;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M10 1 20 19H0ZM9 7v6h2V7ZM9 14.6v2h2v-2Z'/%3E%3C/svg%3E")}
-.campagne:not(.tel) .sheet .wd{padding:0;border:0;background:none;font-size:15px;line-height:1.25}
+#campagne .sheet :is(.wd,.wd2 b,.ptsbox p.no,.grave,.tag.dead,.tag.saved){color:#a02a20;font-weight:700}
+#campagne .sheet :is(.wd,.wd2 b,.tag.saved,.ptsbox p.no,.grave)::before{content:"";display:inline-block;width:.8em;height:1em;margin-right:6px;vertical-align:-.12em;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
+#campagne .sheet :is(.ptsbox p.no,.grave)::before{width:1em;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M10 1 20 19H0ZM9 7v6h2V7ZM9 14.6v2h2v-2Z'/%3E%3C/svg%3E")}
+#campagne .sheet .wd{padding:0;border:0;background:none;font-size:15px;line-height:1.25}
 /* bilan : le clan en grands portraits, sans cartes */
-.campagne:not(.tel) .bil{gap:56px}.campagne:not(.tel) .ledger{flex-basis:340px;font-size:17px}
-.campagne:not(.tel) .ln{padding:7px 0;border-bottom:1px solid #4a2c1822}.campagne:not(.tel) .ln.sum{border-top:1px solid var(--sepia);border-bottom:0;font-size:17px;font-weight:700}
-.campagne:not(.tel) .ln.sum b,.campagne:not(.tel) .ln.tot em{font:700 22px/1.1 Faustina,serif}
-.campagne:not(.tel) .cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 24px;padding-top:10px}
-.campagne:not(.tel) .card,.campagne:not(.tel) .card.fall{padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sepia)}
-.campagne:not(.tel) .card .portrait{width:clamp(96px,17vh,170px)!important;height:clamp(96px,17vh,170px)!important;margin-bottom:6px}
-.campagne:not(.tel) .card .nm{font-size:22px}.campagne:not(.tel) .card .evt{display:none}.campagne:not(.tel) .card .ev{margin-top:2px;font-size:15px}
-.campagne:not(.tel) .card :is(.tag,.up){margin-top:4px;padding:0;border:0;background:none;font-size:17px;line-height:1.25}.campagne:not(.tel) .card .up{color:var(--sepia);font-size:15px}
-.campagne:not(.tel) .card .cross{font-family:Faustina,serif}
-.campagne:not(.tel) .tag.ok{font-weight:400;color:var(--sepia2)}
-.campagne:not(.tel) .card .wd2{margin-top:0;padding:0;border:0;background:none;font-size:15px;line-height:1.3;color:var(--sepia2)}.campagne:not(.tel) .card .wd2 b::before{display:none!important}
+#campagne .bil{gap:56px}#campagne .ledger{flex-basis:340px;font-size:17px}
+#campagne .ln{padding:7px 0;border-bottom:1px solid #4a2c1822}#campagne .ln.sum{border-top:1px solid var(--sepia);border-bottom:0;font-size:17px;font-weight:700}
+#campagne .ln.sum b,#campagne .ln.tot em{font:700 22px/1.1 Faustina,serif}
+#campagne .cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 24px;padding-top:10px}
+#campagne .card,#campagne .card.fall{padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sepia)}
+#campagne .card .portrait{width:clamp(96px,17vh,170px)!important;height:clamp(96px,17vh,170px)!important;margin-bottom:6px}
+#campagne .card .nm{font-size:22px}#campagne .card .evt{display:none}#campagne .card .ev{margin-top:2px;font-size:15px}
+#campagne .card :is(.tag,.up){margin-top:4px;padding:0;border:0;background:none;font-size:17px;line-height:1.25}#campagne .card .up{color:var(--sepia);font-size:15px}
+#campagne .card .cross{font-family:Faustina,serif}
+#campagne .tag.ok{font-weight:400;color:var(--sepia2)}
+#campagne .card .wd2{margin-top:0;padding:0;border:0;background:none;font-size:15px;line-height:1.3;color:var(--sepia2)}#campagne .card .wd2 b::before{display:none!important}
 /* camp : un registre à filets, sans boîtes */
-.campagne:not(.tel) .cols{gap:56px}.campagne:not(.tel) .shop{flex-basis:340px}
-.campagne:not(.tel) .sheet .row{grid-template-columns:64px minmax(104px,1fr) 84px minmax(96px,1fr) 78px 112px 104px 88px;padding:8px 0;border-bottom:1px solid #4a2c1822}
-.campagne:not(.tel) .sheet .row.hd{padding:0 0 4px;font:400 15px/1.2 Faustina,serif;align-items:end}
-.campagne:not(.tel) .sheet .row .portrait{width:64px!important;height:64px!important}
-.campagne:not(.tel) .sl .btn:not(.main){min-height:44px;display:block;text-align:center;white-space:normal;padding:2px 4px;font-size:15px;text-underline-offset:4px}
-.campagne:not(.tel) .btn .p{display:inline-block;width:100%;margin-top:2px;font-weight:400;text-decoration:none;opacity:1;color:var(--sepia2)}.campagne:not(.tel) .btn:disabled .p{color:inherit}
-.campagne:not(.tel) .sheet .free{border:0!important;justify-content:flex-start;margin:0;padding:12px 0;opacity:1;font-size:15px;color:var(--sepia2)}
-.campagne:not(.tel) .shop .it,.campagne:not(.tel) .shop .it.off{gap:10px;margin:0;padding:12px 0;border:0;border-bottom:1px solid #4a2c1822;border-radius:0;background:none}
-.campagne:not(.tel) .shop .it .t b{font:700 17px/1.2 Faustina,serif}.campagne:not(.tel) .shop .it .t span{font-size:15px;line-height:1.3;opacity:1;color:var(--sepia2)}
-.campagne:not(.tel) .shop .it .btn:not(.main){width:auto;width:84px;display:block;text-align:center;white-space:normal;text-underline-offset:4px}
-.campagne:not(.tel) .shop .ped{margin:12px 0 0}.campagne:not(.tel) .rw{font-size:15px}.campagne:not(.tel) .rw em{font-style:normal}
-.campagne:not(.tel) .wc{width:36px;height:36px;border:0;border-radius:6px;background:none;opacity:.6}.campagne:not(.tel) .wc:hover:not(:disabled){background:#4a2c1812;opacity:1}
-.campagne:not(.tel) .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}.campagne:not(.tel) .wc:disabled{opacity:.3}
+#campagne .cols{gap:56px}#campagne .shop{flex-basis:340px}
+#campagne .sheet .row{grid-template-columns:64px minmax(104px,1fr) 84px minmax(96px,1fr) 78px 112px 104px 88px;padding:8px 0;border-bottom:1px solid #4a2c1822}
+#campagne .sheet .row.hd{padding:0 0 4px;border-bottom-color:#4a2c1855;font:400 15px/1.2 Faustina,serif;align-items:end}
+#campagne .sheet .row .portrait{width:64px!important;height:64px!important}
+#campagne .sl .btn:not(.main){min-height:44px;display:block;text-align:center;white-space:normal;padding:2px 4px;font-size:15px;text-underline-offset:4px}
+#campagne .btn .p{display:inline-block;width:100%;margin-top:2px;font-weight:400;text-decoration:none;opacity:1;color:var(--sepia2)}#campagne .btn:disabled .p{color:inherit}
+#campagne .sheet .free{border:0!important;justify-content:flex-start;margin:0;padding:12px 0;opacity:1;font-size:15px;color:var(--sepia2)}
+#campagne .shop .it,#campagne .shop .it.off{gap:10px;margin:0;padding:12px 0;border:0;border-bottom:1px solid #4a2c1822;border-radius:0;background:none}
+#campagne .shop .it .t b{font:700 17px/1.2 Faustina,serif}#campagne .shop .it .t span{font-size:15px;line-height:1.3;opacity:1;color:var(--sepia2)}#campagne .shop .it.off .t span{color:#8a2a20}
+#campagne .shop .it .btn:not(.main){width:auto;width:84px;display:block;text-align:center;white-space:normal;text-underline-offset:4px}
+#campagne .shop .ped{margin:12px 0 0}#campagne .rw{font-size:15px}#campagne .rw em{font-style:normal}
+#campagne .wc{width:36px;height:36px;border:0;border-radius:6px;background:none;opacity:.6}#campagne .wc:hover:not(:disabled){background:#4a2c1812;opacity:1}
+#campagne .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}#campagne .wc:disabled{opacity:.3}
 /* écran peu haut : six troupes tiennent sans défiler */
 @media(max-height:860px){
-.campagne:not(.tel) .sheet:has(.cols){padding:22px 36px 18px}.campagne:not(.tel) .sheet:has(.cols) h1{font-size:32px}.campagne:not(.tel) .sheet:has(.cols) .head{margin-bottom:6px}
-.campagne:not(.tel) .cols{gap:36px}.campagne:not(.tel) .shop{flex-basis:300px}.campagne:not(.tel) .sheet:has(.cols) .foot{margin-top:8px}
-.campagne:not(.tel) .sheet .row{grid-template-columns:50px 122px 76px minmax(150px,1fr) 58px 72px 84px 76px;padding:5px 0}.campagne:not(.tel) .sheet .row .portrait{width:50px!important;height:50px!important}
-.campagne:not(.tel) .row .lv .st{display:none}.campagne:not(.tel) .sl .btn:not(.main){min-height:38px}
+#campagne .sheet:has(.cols){padding:22px 36px 18px}#campagne .sheet:has(.cols) h1{font-size:32px}#campagne .sheet:has(.cols) .head{margin-bottom:6px}
+#campagne .cols{gap:36px}#campagne .shop{flex-basis:300px}#campagne .sheet:has(.cols) .foot{margin-top:8px}
+#campagne .sheet .row{grid-template-columns:50px 122px 76px minmax(150px,1fr) 58px 72px 84px 76px;padding:5px 0}#campagne .sheet .row .portrait{width:50px!important;height:50px!important}
+#campagne .row .lv .st{display:none}#campagne .sl .btn:not(.main){min-height:38px}
 }
 /* arrivée, haltes */
-.campagne:not(.tel) .arr{gap:48px;align-items:flex-start}.campagne:not(.tel) .arr .vig{align-self:center}
-.campagne:not(.tel) .arr p,.campagne:not(.tel) .halte p{max-width:66ch;font-size:17px;line-height:1.45}
-.campagne:not(.tel) .arr .kind{font:400 17px/1.2 Faustina,serif;color:var(--sepia2);margin-bottom:4px}.campagne:not(.tel) .arr .kind .kj{padding:0;border:0;font-size:22px;color:var(--red)}
-.campagne:not(.tel) .facts{gap:0;font-size:17px}.campagne:not(.tel) .facts>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:6px 0;border-top:1px solid #4a2c1822;line-height:1.35}
-.campagne:not(.tel) .facts b{width:auto;font:400 15px/1.55 Faustina,serif;color:var(--sepia2)}
-.campagne:not(.tel) .foe{margin:0 14px 0 0;padding:0;border:0;font-size:17px}
-.campagne:not(.tel) .arr .goal{padding:4px 0 4px 2px;background:none;box-shadow:none}
-.campagne:not(.tel) .arr .goal h2{padding:0;border:0;color:var(--sepia)}
-.campagne:not(.tel) .halte{gap:56px;align-items:flex-start;margin:14px 0 0}.campagne:not(.tel) .halte>div{flex:1;max-width:760px}.campagne:not(.tel) .halte .said{font:700 17px/1.4 Faustina,serif;color:var(--sepia)}
-.campagne:not(.tel) .sheet:has(.halte){width:min(1180px,calc(100vw - 40px))}
-.campagne:not(.tel) .ptsbox{margin-top:18px;padding:0;border:0;background:none}.campagne:not(.tel) .ptsbox p{font-size:15px!important}
-.campagne:not(.tel) .sp :is(.portrait,.q){width:52px!important;height:52px!important}.campagne:not(.tel) .sp .q{border:1.5px dashed currentColor}
-.campagne:not(.tel) .chronfin{font-size:15px}.campagne:not(.tel) .memfin .n{font:700 17px/1.2 Faustina,serif}.campagne:not(.tel) .memfin .n small{font-size:15px;font-weight:400}
+#campagne .arr{gap:48px;align-items:flex-start}#campagne .arr .vig{align-self:center}
+#campagne .arr p,#campagne .halte p{max-width:66ch;font-size:17px;line-height:1.45}
+#campagne .arr .kind{font:400 17px/1.2 Faustina,serif;color:var(--sepia2);margin-bottom:4px}#campagne .arr .kind .kj{padding:0;border:0;font-size:22px;color:var(--red)}
+#campagne .facts{gap:0;font-size:17px}#campagne .facts>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:6px 0;border-top:1px solid #4a2c1822;line-height:1.35}
+#campagne .facts b{width:auto;font:400 15px/1.55 Faustina,serif;color:var(--sepia2)}
+#campagne .foe{margin:0 14px 0 0;padding:0;border:0;font-size:17px}
+#campagne .arr .goal{padding:4px 0 4px 2px;background:none;box-shadow:none}
+#campagne .arr .goal h2{margin:0 0 4px;padding:0;border:0;color:var(--sepia)}
+#campagne .halte{gap:56px;align-items:flex-start;margin:14px 0 0}#campagne .halte>div{flex:1;max-width:760px}#campagne .halte .said{font:700 17px/1.4 Faustina,serif;color:var(--sepia)}
+#campagne .sheet:has(.halte){width:min(1180px,calc(100vw - 40px))}
+#campagne .ptsbox{margin-top:18px;padding:0;border:0;background:none}#campagne .ptsbox p{font-size:15px!important}
+#campagne .sp :is(.portrait,.q){width:52px!important;height:52px!important}#campagne .sp .q{border:1.5px dashed currentColor}
+#campagne .chronfin{font-size:15px}#campagne .memfin .n{font:700 17px/1.2 Faustina,serif}#campagne .memfin .n small{font-size:15px;font-weight:400}
 
 /* ---------- carte de campagne : outils nus sur le papier, bandeau « lavis d'encre » en bas ---------- */
-.campagne:not(.tel) .ctop{gap:20px;left:28px}
-.campagne:not(.tel) .cbtn{height:40px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
-.campagne:not(.tel) .cbtn:hover{background:#4a2c1812;text-decoration-color:var(--sepia)}
-.campagne:not(.tel) .cmode{height:40px;padding:0;background:none;box-shadow:none;color:var(--sepia2);font:400 15px/1 Faustina,serif}
-.campagne:not(.tel) .chron{border-radius:0;padding:8px 14px 10px;background:#f1ead8e6;box-shadow:none;color:var(--sepia2);font-size:15px}
-.campagne:not(.tel) .chron h4{font:700 17px/1.2 Faustina,serif;letter-spacing:0;color:var(--sepia)}.campagne:not(.tel) .chron .last{padding:0;margin:0;background:none;font-weight:700;color:var(--sepia)}
-.campagne:not(.tel) .leg{bottom:calc(var(--band,150px) + 4vh);background:#f1ead8e6;box-shadow:none}.campagne:not(.tel) .leg h5{font:700 17px/1.3 Faustina,serif;border-bottom-color:#4a2c1833}.campagne:not(.tel) .km{font-size:15px}
-.campagne:not(.tel) .mem h5,.campagne:not(.tel) .mem h5 b{font-size:17px;font-weight:700}.campagne:not(.tel) .mf .n{font:700 17px/1.15 Faustina,serif}.campagne:not(.tel) .mf .n small{font-size:15px;font-weight:400}
-.campagne:not(.tel) .cart .t1{font-size:22px;font-weight:700}.campagne:not(.tel) .cart .t2{font-size:15px;font-weight:400;letter-spacing:0}
-.campagne:not(.tel) .cart .ct{top:31%}.campagne:not(.tel) .cart .t2 b{font-weight:700}
+#campagne .ctop{gap:20px;left:28px}
+#campagne .cbtn{height:40px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
+#campagne .cbtn:hover{background:#4a2c1812;text-decoration-color:var(--sepia)}
+#campagne .cmode{height:40px;padding:0;background:none;box-shadow:none;color:var(--sepia2);font:400 15px/1 Faustina,serif}
+#campagne .chron{border-radius:0;padding:8px 14px 10px;background:#f1ead8e6;box-shadow:none;color:var(--sepia2);font-size:15px}
+#campagne .chron h4{font:700 17px/1.2 Faustina,serif;letter-spacing:0;color:var(--sepia)}#campagne .chron .last{padding:0;margin:0;background:none;font-weight:700;color:var(--sepia)}
+#campagne .leg{bottom:calc(var(--band,150px) + 4vh);background:#f1ead8e6;box-shadow:none}#campagne .leg h5{font:700 17px/1.3 Faustina,serif;border-bottom-color:#4a2c1833}#campagne .km{font-size:15px}
+#campagne .mem h5,#campagne .mem h5 b{font-size:17px;font-weight:700}#campagne .mf .n{font:700 17px/1.15 Faustina,serif}#campagne .mf .n small{font-size:15px;font-weight:400}
+#campagne .cart .t1{font-size:22px;font-weight:700}#campagne .cart .t2{font-size:15px;font-weight:400;letter-spacing:0}
+#campagne .cart .ct{top:31%}#campagne .cart .t2 b{font-weight:700}
 .campagne .sais{display:flex;justify-content:center;gap:16px;margin-top:7px}.campagne .sais>div{opacity:.45}.campagne .sais :is(.d,.n){opacity:1}
 .campagne .sais b{display:block;font:600 19px/1 "Shippori Mincho",serif}.campagne .sais .n>b{color:var(--red)}
 .campagne .sais .dots{gap:4px;margin-top:5px}.campagne .sais .dots i{box-sizing:border-box;width:9px;height:9px;opacity:1}.campagne .sais .dots i.n{border-width:2px;box-shadow:none}
@@ -114,24 +114,24 @@
 .campagne .jours i{display:inline-block;margin-right:6px;font:600 22px/1 "Shippori Mincho",serif;color:var(--red)}
 .campagne .jours.passe i{animation:saison .7s ease-out}@keyframes saison{from{transform:scale(1.9);opacity:0}}
 .campagne.marche{cursor:pointer}.campagne.marche :is(.ctop,.cband,.hit){pointer-events:none}.campagne.marche :is(.ctop,.leg,.rose,.mem,.chron,.cart .t2){opacity:.25;transition:opacity .4s}.campagne.marche .cband>*{opacity:.35;transition:opacity .4s}
-.campagne:not(.tel) .cband{z-index:0;left:0;right:0;bottom:0;min-height:138px;padding:8px 40px 12px;gap:28px;border-radius:0;background:none;box-shadow:none;color:#e9dfc8}
-.campagne:not(.tel) .cband::before{content:"";position:absolute;left:0;right:0;bottom:0;top:calc(-1*var(--fondu));z-index:-1;pointer-events:none;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - var(--fondu) - .6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px calc(var(--fondu) + .6vh) repeat-x}
-.campagne:not(.tel) .sep{align-self:center;height:84px;background:#e9dfc82e}
-.campagne:not(.tel) .cband .pt{width:78px;font-size:15px;line-height:1.2}.campagne:not(.tel) .cband .pt .portrait{width:58px!important;height:58px!important;border:0;border-radius:0;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}
-.campagne:not(.tel) .cband .pt .portrait img{-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
-.campagne:not(.tel) .cband .pt .rk{font-size:15px;color:#cdc2ab}.campagne:not(.tel) .cband .pt .w{position:static;display:block;margin-bottom:1px;padding:0;background:none;color:#ef7562;font:700 15px/1.1 Faustina,serif;white-space:nowrap}
-.campagne:not(.tel) .cband .pt:has(.w) .rk{display:none}
-.campagne:not(.tel) .prov h3{font:700 22px/1.15 Faustina,serif}.campagne:not(.tel) .prov h3 small{font:400 17px/1 "Shippori Mincho",serif;color:#cdc2ab}
-.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts{font-size:15px;line-height:1.3;margin-top:4px}.campagne:not(.tel) .prov p,.campagne:not(.tel) .pfacts :is(dt,i){color:#cdc2ab;font-style:normal}.campagne:not(.tel) .pfacts{align-items:baseline}.campagne:not(.tel) .pfacts dd{color:#e9dfc8;font-size:17px;font-weight:700}
-.campagne:not(.tel) .cband .res{font-size:15px;color:#cdc2ab}.campagne:not(.tel) .cband .res b{font-size:22px;color:#e9dfc8}
-.campagne:not(.tel) .camp{height:44px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#cdc2ab;text-underline-offset:6px}
-.campagne:not(.tel) .camp:hover{text-decoration-thickness:2px}
-.campagne:not(.tel) .cmsg{border-radius:3px;background:#b8332a;font:700 17px/1.3 Faustina,serif}
+#campagne .cband{z-index:0;left:0;right:0;bottom:0;min-height:138px;padding:8px 40px 12px;gap:28px;border-radius:0;background:none;box-shadow:none;color:#e9dfc8}
+#campagne .cband::before{content:"";position:absolute;left:0;right:0;bottom:0;top:calc(-1*var(--fondu));z-index:-1;pointer-events:none;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - var(--fondu) - .6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px calc(var(--fondu) + .6vh) repeat-x}
+#campagne .sep{align-self:center;height:84px;background:#e9dfc82e}
+#campagne .cband .pt{width:78px;font-size:15px;line-height:1.2}#campagne .cband .pt .portrait{width:58px!important;height:58px!important;border:0;border-radius:0;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}
+#campagne .cband .pt .portrait img{-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
+#campagne .cband .pt .rk{font-size:15px;color:#cdc2ab}#campagne .cband .pt .w{position:static;display:block;margin-bottom:1px;padding:0;background:none;color:#ef7562;font:700 15px/1.1 Faustina,serif;white-space:nowrap}
+#campagne .cband .pt:has(.w) .rk{display:none}
+#campagne .prov h3{font:700 22px/1.15 Faustina,serif}#campagne .prov h3 small{font:400 17px/1 "Shippori Mincho",serif;color:#cdc2ab}
+#campagne .prov p,#campagne .pfacts{font-size:15px;line-height:1.3;margin-top:4px}#campagne .prov p,#campagne .pfacts :is(dt,i){color:#cdc2ab;font-style:normal}#campagne .pfacts{align-items:baseline}#campagne .pfacts dd{color:#e9dfc8;font-size:17px;font-weight:700}
+#campagne .cband .res{font-size:15px;color:#cdc2ab}#campagne .cband .res b{font-size:22px;color:#e9dfc8}
+#campagne .camp{height:44px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#cdc2ab;text-underline-offset:6px}
+#campagne .camp:hover{text-decoration-thickness:2px}
+@media(max-width:1279px){#campagne .cband{padding:8px 20px 12px;gap:14px}#campagne .cband .pt{width:68px}#campagne .cband .go{min-width:0;padding:0 18px}}
+#campagne .cmsg{border-radius:3px;background:#b8332a;font:700 17px/1.3 Faustina,serif}
 
-.campagne:not(.tel) .rose{bottom:calc(var(--band,150px) + 4vh);width:calc(172px*var(--ui,1))}
+#campagne .rose{bottom:calc(var(--band,150px) + 4vh);width:calc(172px*var(--ui,1))}
 
 /* ---------- petites fenêtres : réglages, aide, combats, fin de partie ---------- */
-@media(min-width:1100px) and (min-height:600px){
 .modal{--sepia:#4a2c18;--sepia2:#6b4a2e;--papier:#f3ead2;--filet:#4a2c1833;--ink:#4a2c18;--mute:#6b4a2e;--line:#4a2c1822;padding:24px;background:#14121099}
 .modal .card,html[data-pc=N] .panel>.card:has(#restart){box-sizing:border-box;max-width:600px;max-height:calc(100vh - 48px);padding:36px 48px 30px;border:0;border-radius:0;background:url(../assets/campagne/papier.webp) center/cover;box-shadow:0 24px 70px #000b;color:#4a2c18;font:400 17px/1.45 Faustina,serif;opacity:1}
 .modal .card h2{margin:0 0 12px;font:700 32px/1.15 Faustina,serif;color:#4a2c18}.modal .card h3{margin:0 0 6px;font:700 22px/1.2 Faustina,serif;color:#4a2c18}
@@ -159,9 +159,8 @@
 .modal .fight{border-color:#4a2c1833}.modal .fight.end h2{margin:4px 0;font-size:42px}.modal .fight.end .win{color:#8f4536}.modal .fight.end .lose{color:#3e4d62}
 .modal .bilan{padding:0;list-style:none}.modal .bilan li{margin:0;padding:7px 0;border-top:1px solid #4a2c1822}
 html[data-pc=N] .panel>.card:has(#restart) .who{font:700 32px/1.1 Faustina,serif}html[data-pc=N] .panel>.card:has(#restart) .muted{font-size:17px;color:#6b4a2e}
-}
 
 /* bandeau de la carte : informations d'un côté, consigne à part (Hervé, 22/12/2026) */
-.campagne:not(.tel) :is(.pfacts dt,.facts b)::after{content:"\00a0:"}
-.campagne:not(.tel) .pfacts dd svg{vertical-align:-.2em;margin-right:5px}
-.campagne:not(.tel) .prov .geste{display:flex;align-items:center;gap:9px;margin-top:7px;color:#cdc2ab}
+#campagne :is(.pfacts dt,.facts b)::after{content:"\00a0:"}
+#campagne .pfacts dd svg{vertical-align:-.2em;margin-right:5px}
+#campagne .prov .geste{display:flex;align-items:center;gap:9px;margin-top:7px;color:#cdc2ab}
