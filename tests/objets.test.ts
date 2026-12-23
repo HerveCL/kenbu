@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, PINS, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked, type ObjetKey } from '../src/ui/objets3d';
+import { OBJETS, PINS, PINS_RONDS, pinsDe, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked, type ObjetKey } from '../src/ui/objets3d';
 import { forme, modele } from '../src/ui/decorfin';
 import { INK } from '../src/ui/estampe3d';
 
@@ -35,15 +35,19 @@ test('bambouseraie fluide : bambous et fougères restent légers (15,8 ms mesur�
   for (const [k, max] of [['bambou-loin', 8_000], ['bambou', 13_000], ['fougere', 12_000]] as const) assert.ok(facettes(k) <= max, `${k} : ${facettes(k)} facettes, ${max} au plus`);
 });
 
-test('trois pins (Hervé, 19 et 22/12/2026) : trois formes en volume, toutes sur le plateau', () => {
-  assert.deepStrictEqual(PINS, ['pin', 'pin2', 'pin3']);
+test('cinq pins (Hervé, 19, 22 et 23/12/2026) : formes en volume, toutes sur le plateau, trois sortes au plus par bataille', () => {
+  assert.deepStrictEqual(PINS, ['pin', 'pin2', 'pin3', 'matsu', 'pinroche']);
+  const tirages = new Set<string>();
+  for (let g = 0; g < 60; g++) { const l = pinsDe(g); tirages.add([...l].sort().join()); assert.strictEqual(new Set(l).size, 3); assert.ok(l.some(k => PINS_RONDS.includes(k)), 'ni matsu ni pin sur rocher'); }
+  assert.ok(tirages.size >= 9, 'bois variés : ' + tirages.size);
   for (const k of PINS) { // décors détaillés (22/12/2026) : de vrais arbres en volume, à la place des trois pins plats
     const [w, , d] = detail(k).size; assert.ok(Math.min(w, d) / Math.max(w, d) > 0.45, k + ' : plat');
+    if (PINS_RONDS.includes(k)) assert.ok(Math.min(w, d) / Math.max(w, d) > 0.9, k + ' : posé dans tous les sens, il doit être aussi épais que large');
   }
-  // les trois sortes apparaissent sur le plateau (sur quelques graines)
+  // toutes les sortes apparaissent sur le plateau (sur quelques graines)
   S.setSize(5, 'allonge'); const seen = new Set<string>();
-  for (const seed of [1, 2, 3, 4, 5, 6, 42, 2026]) { const terrain = S.makeTerrain(seed, true); natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.forEach(p => isPin(p.k) && seen.add(p.k)); }
-  assert.strictEqual(seen.size, 3, 'les trois pins : ' + [...seen]);
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 42, 2026]) { const terrain = S.makeTerrain(seed, true), l = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.map(p => p.k).filter(isPin); assert.ok(new Set(l).size <= 3, 'trop de sortes à dessiner'); l.forEach(k => seen.add(k)); }
+  assert.strictEqual(seen.size, 5, 'les cinq pins : ' + [...seen]);
 }, 20000); // lit et décode trois gros fichiers : plus de 5 s sur une machine d'intégration chargée par les autres tests en parallèle
 
 test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise', () => {
@@ -74,7 +78,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   if (rocks.length >= 4) assert.ok(new Set(rocks.map(p => p.k)).size >= 3, 'au moins trois sortes de rochers mêlées');
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
   // pins plats (Hervé, 19/12/2026) : toujours face large vers la caméra (rotation proche de 0 ou d'un demi-tour), jamais par la tranche
-  for (const p of pins) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
+  for (const p of pins.filter(p => !PINS_RONDS.includes(p.k as never))) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
   assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 3, 'trois touffes par bambouseraie');
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];

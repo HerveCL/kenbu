@@ -9,6 +9,8 @@ Modèles du catalogue public de Meshy, licence CC0 affichée sur chaque fiche (v
 | arbre | Arbre nu | xenon281 | https://www.meshy.ai/posts/leafless-tree-01a0e0ab-a0d0-74c3-a5d8-f7f5e7fcd00f |
 | pin | Pin noueux étalé | Wispy | https://www.meshy.ai/posts/twisted-bonsai-juniper-tree-01a09a28-77a4-7025-883a-fe984add22d2 |
 | pinhaut | Grand pin | rosss.swaney92 | https://www.meshy.ai/posts/019a6f13-cb69-7d4f-8ce5-bc1ce5f3f37d |
+| matsu | Matsu (socle de terre retiré) | marrvel10 | https://www.meshy.ai/posts/019c0566-cfba-7f6e-a457-ee5e3649591f |
+| pinroche | Pin sur rocher (Resilient Harmony) | Artisan | https://www.meshy.ai/posts/0199e9a3-38d8-71cb-bf8f-b8c4a7a7bf14 |
 | cedre | Cèdre | alcon21801 | https://www.meshy.ai/posts/pacific-northwest-01a1716d-d284-7667-8f9f-4ecb06c5c7c3 |
 | saule | Saule nu | vospn24 | https://www.meshy.ai/posts/01a1cc7b-f5a1-73f9-b82d-bfca0a453c70 |
 | herbes | Herbes hautes | aaron.cordova | https://www.meshy.ai/posts/01a234bb-0d41-7774-8182-8b8873cda317 |
