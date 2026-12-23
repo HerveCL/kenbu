@@ -23,7 +23,7 @@ const SOLDATS: Personnage[] = [
   { nom: 'Sakon', histoire: 'Il tenait les livres d\'un prêteur. Quand les paysans ont forcé l\'entrepôt pour brûler leurs dettes, c\'est lui qui leur a ouvert, après avoir tout recopié. Au camp, il écrit les lettres de ceux qui ne savent pas. Il lit aussi les réponses, et parfois il les adoucit.' },
   { nom: 'Kanbei', histoire: 'Moine, il suivait les armées sans arme. Il disait dix fois le nom d\'Amida à l\'oreille des mourants, puis allait raconter leur fin aux familles. Un soir, des pillards achevaient les blessés. Il a ramassé une lame. Il récite toujours, pour les deux camps.' },
   { nom: 'Masao', histoire: 'Il montre aux recrues comment nouer le riz dans le dos et tromper la soif en regardant une prune salée. Ses deux fils l\'ont appris de lui. Ils sont enterrés dans deux provinces différentes. À chaque départ, il demande par où passe la route.' },
-  { nom: 'Shiro', histoire: 'Né en Echigo, où l\'on sort l\'hiver par le toit. Il portait le sel aux villages de montagne. Quand la guerre a fermé la route, il est passé de nuit, dix-neuf fois. La vingtième, son frère avait pris la charge à sa place.' },
+  { nom: 'Shiro', histoire: 'Né en Echigo, où l\'on sort l\'hiver par le toit. Il portait le sel aux villages de montagne. Quand la guerre a fermé la route, il est passé de nuit, dix-neuf fois. La vingtième, son frère est parti à sa place. Il n\'est pas revenu.' },
 ];
 const CAVALIERS: Personnage[] = [
   { nom: 'Hideo', histoire: 'À sept ans, il a été remis en otage pour garantir une alliance. On l\'a bien traité : un maître de lettres, un cheval, une chambre près de la porte. Puis son père a rompu l\'alliance. On ne l\'a pas tué. Il cherche encore à qui il le doit.' },
