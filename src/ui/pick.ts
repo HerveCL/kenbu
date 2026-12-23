@@ -12,7 +12,7 @@ export type PickAction =
 export function decide(g: Game, sel: number | null, unitId: number | null, cell: Hex | null): PickAction {
   if (g.phase === 'placement') return cell ? { kind: 'place', q: cell.q, r: cell.r } : { kind: 'none' };
   if (g.phase !== 'play') return { kind: 'none' };
-  // toucher la case d'un pion vaut toucher le pion (sur téléphone le pion est petit, la case l'est moins) ; ton pion d'abord
+  // toucher la case d'un pion vaut toucher le pion ; ton pion d'abord
   const here = cell ? S.unitsAt(g, cell.q, cell.r).sort((a, b) => a.owner - b.owner) : [];
   const target = unitId !== null ? g.units.find(u => u.id === unitId) : here[0];
   const at = target ? { q: target.q, r: target.r } : cell;

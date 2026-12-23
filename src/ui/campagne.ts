@@ -25,7 +25,6 @@ import imgElite from '../assets/campagne/elite.webp';
 import imgVillage from '../assets/campagne/village.webp';
 import imgSanctuaire from '../assets/campagne/sanctuaire.webp';
 import imgChateau from '../assets/campagne/chateau.webp';
-import imgRose from '../assets/campagne/rose.webp';
 import imgCiel from '../assets/campagne/rose-ciel.webp';
 import imgEchelle from '../assets/campagne/echelle.webp';
 import imgCartouche from '../assets/campagne/cartouche.webp';
@@ -57,7 +56,7 @@ function route(a: string, b: string): [number, number][] {
 }
 /** Dimensions de la carte de référence (positions en pixels de l'image d'origine, 1344 × 756). */
 const MW = 1344, MH = 756;
-/** Hauteur du bandeau du bas sur PC, gardée libre sous la carte. */
+/** Hauteur du bandeau du bas, gardée libre sous la carte. */
 const BAND_PC = 176;
 
 // ---------- sauvegarde ----------
@@ -81,7 +80,7 @@ export interface CampHost {
 type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
 let arrival: Game | null = null;
-let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null, legendOpen = false;
+let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
 let pending: (ReturnType<typeof C.outcome> & { before: Member[] }) | null = null;
 let msg = '', armOpen: number | null = null, recruitWpn: Record<'soldat' | 'cavalier', WeaponKey> = { soldat: 'katana', cavalier: 'katana' }, sanctMsg = '';
 const root = () => document.getElementById('campagne')!;
@@ -127,9 +126,8 @@ function launch(g: Game) {
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
   host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key);
 }
-function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen + (narrow() ? ' tel' : ''); draw(); }
+function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
 export function hideCampaign() { if (marche) couper(); root().hidden = true; }
-const narrow = () => innerWidth < 900 || innerHeight > innerWidth;
 
 function draw() {
   if (!c) return;
@@ -161,7 +159,7 @@ const ici = () => nodeOf(c!.path.length ? c!.path[c!.path.length - 1] : c!.nodes
 const depart = () => !c!.path.length;
 const nodeOf = (id: number) => c!.nodes.find(n => n.id === id)!;
 /** Ce qui attend dans une province reste caché jusqu'à l'arrivée (Hervé, 21/12/2026 : garder le suspense), sauf le château, les provinces traversées et la rumeur du sanctuaire. */
-const known = (n: MapNode) => (n.step === 0 && !narrow()) || n.kind === 'chateau' || c!.path.includes(n.id) || !!c!.scout;
+const known = (n: MapNode) => n.step === 0 || n.kind === 'chateau' || c!.path.includes(n.id) || !!c!.scout;
 function links(states: Map<number, St>) {
   const cc = c!, out: { a: MapNode; b: MapNode; kind: 'marche' | 'choix' | 'vu' }[] = [];
   for (let i = 1; i < cc.path.length; i++) out.push({ a: nodeOf(cc.path[i - 1]), b: nodeOf(cc.path[i]), kind: 'marche' });
@@ -172,23 +170,10 @@ function links(states: Map<number, St>) {
   return out;
 }
 interface View { k: number; x: number; y: number; w: number; h: number }
-function viewFor(w: number, h: number, states: Map<number, St>, tel: boolean): View {
-  const cover = Math.max(w / MW, h / MH);
-  // PC : toute la carte au-dessus du bandeau du bas (aucune province cachée dessous), le papier vierge remplit le reste de l'écran
-  if (!tel) { const k = Math.min(cover, (h - BAND_PC - 36) / MH); return { k, x: (MW - w / k) / 2, y: -36 / k, w, h }; }
-  // téléphone : recentré sur la marche du clan (choix d'Hervé), sans jamais montrer le bord de la feuille
-  const pts = [...states.entries()].filter(([, s]) => s !== 'but').map(([id]) => POS[nodeOf(id).province]);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  // marge en pixels d'écran autour des provinces : vignette, nom et zone à toucher restent dans l'écran
-  const mx = 64, my = 70, bw = Math.max(1, Math.max(...xs) - Math.min(...xs)), bh = Math.max(1, Math.max(...ys) - Math.min(...ys));
-  const k = Math.min((w - 2 * mx) / bw, (h - 2 * my) / bh, 1.2);
-  const cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
-  const vw = w / k, vh = h / k;
-  // la vue reste sur la feuille quand elle est plus petite qu'elle ; sinon, le papier vierge remplit les bords
-  const fit = (c: number, v: number, M: number) => (v < M ? Math.min(M - v, Math.max(0, c - v / 2)) : c - v / 2);
-  // une province près du bord de la feuille (Kazusa, Shimotsuke) garde aussi sa marge : la zone à toucher ne sort pas de l'écran
-  const keep = (o: number, v: number, lo: number, hi: number, m: number) => Math.min(lo - m, Math.max(hi + m - v, o));
-  return { k, x: keep(fit(cx, vw, MW), vw, Math.min(...xs), Math.max(...xs), mx / k), y: keep(fit(cy, vh, MH), vh, Math.min(...ys), Math.max(...ys), my / k), w, h };
+function viewFor(w: number, h: number): View {
+  // toute la carte au-dessus du bandeau du bas (aucune province cachée dessous), le papier vierge remplit le reste de l'écran
+  const k = Math.min(Math.max(w / MW, h / MH), (h - BAND_PC - 36) / MH);
+  return { k, x: (MW - w / k) / 2, y: -36 / k, w, h };
 }
 const imgCache: Record<string, Promise<HTMLImageElement>> = {};
 const loadImg = (src: string) => (imgCache[src] ||= new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(i); i.src = src; }));
@@ -241,14 +226,14 @@ async function paint(cv: HTMLCanvasElement, v: View, states: Map<number, St>, ls
 }
 
 function drawMap() {
-  const cc = c!, el = root(), tel = narrow();
+  const cc = c!, el = root();
   const states = mapStates(), ls = links(states), opts = C.choices(cc);
   if (selId === null || !opts.some(n => n.id === selId)) selId = opts[0]?.id ?? null;
   const sel = selId !== null ? nodeOf(selId) : null;
-  const bandH = tel ? 300 : 0, W = innerWidth, H = innerHeight - bandH;
-  const v = viewFor(W, H, states, tel);
+  const W = innerWidth, H = innerHeight;
+  const v = viewFor(W, H);
   const X = (x: number) => (x - v.x) * v.k, Y = (y: number) => (y - v.y) * v.k;
-  const sc = tel ? 0.55 : Math.min(1.25, Math.max(0.8, v.k / 1.43)), vw = 150 * sc, fs = 22 * sc * (tel ? 1.15 : 1);
+  const sc = Math.min(1.25, Math.max(0.8, v.k / 1.43)), vw = 150 * sc, fs = 22 * sc;
   let svg = '', imgs = '';
   // éclaircies de papier sous les vignettes, pour qu'elles se lisent sur la gravure
   states.forEach((st, id) => { if (st === 'victoire' || st === 'defaite') return; const [x, y] = POS[nodeOf(id).province]; svg += `<ellipse cx="${X(x)}" cy="${Y(y) - vw * 0.2}" rx="${vw * 0.62}" ry="${vw * 0.42}" fill="#efe8d6" opacity="${st === 'vu' ? 0.45 : 0.8}" filter="url(#cclear)"/>`; });
@@ -284,7 +269,7 @@ function drawMap() {
   });
   // étendard planté là où se tient le clan (Hervé, 22/12/2026) ; pendant la marche, `marcher` le fait avancer
   const cl = ici(), pied: [number, number] = [X(POS[cl.province][0]), Y(POS[cl.province][1])], eh = 128 * sc;
-  const flag = tel ? '' : etendard(pied[0] + (depart() ? vw * 0.3 : 30 * sc), pied[1] + 4 * sc, eh);
+  const flag = etendard(pied[0] + (depart() ? vw * 0.3 : 30 * sc), pied[1] + 4 * sc, eh);
   vue = { X, Y, sc, W, eh };
   const steps = C.stepsOf(cc), jour = jourDe(cc.path.length - 1), sais = saisonDu(jour);
   // le rouleau : date, et les étapes rangées par saison
@@ -292,8 +277,8 @@ function drawMap() {
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
-  // écran PC peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
-  const ui = tel ? 1 : Math.min(1, Math.max(0.7, innerHeight / 1000));
+  // écran peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
+  const ui = Math.min(1, Math.max(0.7, innerHeight / 1000));
   el.style.setProperty('--ui', String(ui));
   const kmW = 80 / KM_PX * v.k / ui;
   const legend = `<div class="leg" id="cleg"><h5>Légende</h5><div class="lgrid"><div>
@@ -302,19 +287,19 @@ function drawMap() {
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
-  const cart = tel ? '' : `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2"><b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
-  const chron = tel ? '' : `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
-  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>${tel ? `<div class="cpill"><b>Étape ${Math.min(cc.step + 1, steps)} sur ${steps}</b></div>` : ''}<span class="cmode">${tel ? (cc.mode === 'honneur' ? 'Honneur' : 'Normal') : cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
+  const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2"><b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
+  const chron = `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
+  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button><span class="cmode">${cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
     <svg class="cov" width="${W}" height="${H}"><defs><filter id="cbrush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="${4 * sc + 1}"/></filter>
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
     <filter id="chalo"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2"/><feGaussianBlur stdDeviation="2.4"/><feColorMatrix values="0 0 0 0 .94 0 0 0 0 .91 0 0 0 0 .84 0 0 0 .9 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${svg}</svg>
-    ${imgs}${flag}${hits.join('')}${cart}${tel ? '' : memoBox}
-    ${tel ? `<button class="rose tel" data-act="legend" aria-label="Légende et morts au combat"><img src="${imgRose}" alt=""></button>${legendOpen ? `<div class="legsheet">${legend}${memoBox}</div>` : ''}` : `<img class="rose ciel" src="${imgCiel}" alt="">${legend}`}
-    ${chron}</div>${top}${mapBand(sel, tel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
+    ${imgs}${flag}${hits.join('')}${cart}${memoBox}
+    <img class="rose ciel" src="${imgCiel}" alt="">${legend}
+    ${chron}</div>${top}${mapBand(sel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
   msg = '';
   // la légende et la rose restent au-dessus du bandeau, même quand sa fiche prend plus de lignes
-  if (!tel) { const b = el.querySelector<HTMLElement>('.cband'); if (b) el.style.setProperty('--band', `${b.offsetHeight + 14}px`); }
+  const b = el.querySelector<HTMLElement>('.cband'); if (b) el.style.setProperty('--band', `${b.offsetHeight + 14}px`);
   paint(el.querySelector('canvas')!, v, states, ls);
 }
 /** Étendard du clan : le pied de la hampe est posé en (x, y). */
@@ -328,7 +313,7 @@ let couper = () => { marche = null; };
 /** L'étendard suit la route, les jours défilent à côté de lui, les saisons passent (choix C d'Hervé, 22/12/2026). Un clic ou une touche passe à l'arrivée. */
 function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void) {
   const el = root(), st = el.querySelector<HTMLElement>('.cstage'), fl = el.querySelector<HTMLElement>('.drapeau'), v = vue;
-  if (!st || !fl || !v || narrow() || (window as { kenbuFast?: boolean }).kenbuFast || matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
+  if (!st || !fl || !v || (window as { kenbuFast?: boolean }).kenbuFast || matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
   const pts = route(a.province, b.province).map(([x, y]) => [v.X(x), v.Y(y)]), cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const L = cum[cum.length - 1], ms = Math.min(4600, Math.max(3000, L * 9)), w = v.eh * RATIO;
@@ -375,27 +360,24 @@ function reward(n: MapNode) {
   const m = n.kind === 'elite' ? 2 : 1;
   return `${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu`;
 }
-const terrain = (n: MapNode) => `${narrow() ? '' : terrainPicto(SOL[n.relief], 20)}${RELIEF[n.relief]}`;
+const terrain = (n: MapNode) => `${terrainPicto(SOL[n.relief], 20)}${RELIEF[n.relief]}`;
 /** Deux routes au choix, en tirets comme sur la carte : le signe de la consigne, à part des informations (Hervé, 22/12/2026). */
 const ROUTE = '<svg viewBox="0 0 30 20" width="30" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10h5M12 8l4-2M20 4.4l4-1M12 12l4 2M20 15.6l4 1"/></svg>';
-function mapBand(sel: MapNode | null, tel: boolean) {
+function mapBand(sel: MapNode | null) {
   const cc = c!;
-  const pts = cc.clan.map(m => `<div class="pt${m.cid === cc.lord ? ' lord' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, tel ? 44 : 54)}${m.wounds.length ? `<span class="w">${m.wounds.length > 1 ? m.wounds.length + ' bless.' : capF(WOUND_SHORT[m.wounds[0]])}</span>` : ''}<div class="nm">${esc(m.name)}${m.cid === cc.lord ? ' ★' : ''}</div><div class="rk">${S.TYPES[m.type].name}</div></div>`).join('');
+  const pts = cc.clan.map(m => `<div class="pt${m.cid === cc.lord ? ' lord' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 54)}${m.wounds.length ? `<span class="w">${m.wounds.length > 1 ? m.wounds.length + ' bless.' : capF(WOUND_SHORT[m.wounds[0]])}</span>` : ''}<div class="nm">${esc(m.name)}${m.cid === cc.lord ? ' ★' : ''}</div><div class="rk">${S.TYPES[m.type].name}</div></div>`).join('');
   const kn = !!sel && known(sel);
   // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
   const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
-  const ban = tel ? '' : fact('Ton clan', `${banIcon(14)} ${bannieres(C.clanPoints(cc))} sur ${C.nextCap(cc)} permises`);
+  const ban = fact('Ton clan', `${banIcon(14)} ${bannieres(C.clanPoints(cc))} sur ${C.nextCap(cc)} permises`);
   const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', terrain(sel)) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel)) + ban
-    : fact('Terrain', terrain(sel)) + (tel ? fact('Lieu', '<i>inconnu : tu le découvriras en arrivant</i>') : ban);
+    : fact('Terrain', terrain(sel)) + ban;
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
-    ${tel ? '' : `${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}`}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
+    ${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
   const res = `<div class="res">Koku <b>${cc.koku}</b><br>Kits de soin <b>${cc.kits}</b></div>`;
-  const go = sel ? `<button class="go" data-act="go">${depart() && !tel ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
-  return tel ? `<div class="cband">${prov}<div class="clan">${pts}</div><div class="row">${res}<button class="camp" data-act="camp">Camp</button>${go}</div></div>`
-    : `<div class="cband"><div class="clan">${pts}</div><div class="sep"></div>${prov}<div class="sep"></div>${res}<button class="camp" data-act="camp">Camp</button>${go}</div>`;
+  const go = sel ? `<button class="go" data-act="go">${depart() ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
+  return `<div class="cband"><div class="clan">${pts}</div><div class="sep"></div>${prov}<div class="sep"></div>${res}<button class="camp" data-act="camp">Camp</button>${go}</div>`;
 }
-/** « koku » en toutes lettres sur PC, abrégé sur téléphone. */
-const kk = () => (narrow() ? 'k' : 'koku');
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------- registre sur papier : bilan, camp, sanctuaire, fin ----------
@@ -426,7 +408,7 @@ function drawBilan() {
     else ev = 'A survécu au combat.';
     const tag = dead ? '<span class="tag dead">† Mort</span>' : wnd ? '<span class="tag saved">Relevé, blessé</span>' : '<span class="tag ok">Indemne</span>';
     const W = wnd ? S.WOUNDS[wnd.wound] : null;
-    return `<div class="card${dead ? ' fall' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 72 : 104, false, true)}<span class="nm">${esc(m.name)}${dead ? ' <span class="cross">†</span>' : ''}${b.cid === cc.lord ? ' <span class="lordst">★</span>' : ''}</span>${typeTag(m.type)}
+    return `<div class="card${dead ? ' fall' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 104, false, true)}<span class="nm">${esc(m.name)}${dead ? ' <span class="cross">†</span>' : ''}${b.cid === cc.lord ? ' <span class="lordst">★</span>' : ''}</span>${typeTag(m.type)}
       ${tag}<div class="ev"><span class="evt">${ev}</span>${gain ? ` <b>+${gain} XP</b>` : ''}</div>${up ? `<span class="up">${up}</span>` : ''}${W ? `<div class="wd2"><b>Blessure : ${esc(W.name.toLowerCase())}</b><span>${esc(capF(W.effect))}</span></div>` : ''}</div>`;
   }).join('');
   const end = o.lordDead ? `<p class="grave">Ton seigneur est tombé : la campagne s'achève.</p>` : !o.members.length ? `<p class="grave">Ton clan est anéanti : la campagne s'achève.</p>` : '';
@@ -442,18 +424,18 @@ function drawCamp() {
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = cap - pts;
   const rows = cc.clan.map(m => {
     const wd = m.wounds.map(w => `<span class="wd"><span>${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}</span></span>`).join('') || '<span class="none">Aucune blessure</span>';
-    const heals = [...new Set(m.wounds)].filter(w => w !== 'cicatrice').map(w => `<button class="btn" data-act="heal" data-cid="${m.cid}" data-w="${w}" ${cc.koku < hp ? 'disabled' : ''}>${capF(WOUND_SHORT[w])} <span class="p">${hp} ${kk()}</span></button>`).join('');
+    const heals = [...new Set(m.wounds)].filter(w => w !== 'cicatrice').map(w => `<button class="btn" data-act="heal" data-cid="${m.cid}" data-w="${w}" ${cc.koku < hp ? 'disabled' : ''}>${capF(WOUND_SHORT[w])} <span class="p">${hp} koku</span></button>`).join('');
     // quatre colonnes fixes, toujours dans le même ordre : soins, arme, promotion, renvoi (Hervé, 21/12/2026 : les boutons changeaient de place d'une ligne à l'autre)
     const dash = (t = '—') => `<span class="na">${t}</span>`;
     const promo = m.type !== 'cavalier' ? dash() : lvOf(m) < C.PROMO_LEVEL ? `<button class="btn" disabled title="Niveau ${C.PROMO_LEVEL} nécessaire">Niv. ${C.PROMO_LEVEL} requis</button>`
-      : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 bannière libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} ${kk()}</span></button>`;
+      : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 bannière libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} koku</span></button>`;
     const arms = armOpen === m.cid ? `<div class="wpick">${S.WEAPON_KEYS.map(k => `<button class="wc ${m.weapon === k ? 'on' : ''}" data-act="rearm" data-cid="${m.cid}" data-wpn="${k}" title="${S.WEAPONS[k].name}" ${m.weapon !== k && cc.koku < C.PRICES.arme ? 'disabled' : ''}>${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
-    return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, narrow() ? 48 : 58, false, true)}</div>
+    return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 58, false, true)}</div>
       <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
       <div class="arm">${weaponImg(m.weapon, S.WEAPONS[m.weapon].name, 'carm')}<span>${S.WEAPONS[m.weapon].name}</span></div>
       <div class="wds">${wd}</div>
       <div class="sl">${heals || dash()}</div>
-      <div class="sl"><button class="btn" data-act="arms" data-cid="${m.cid}">Changer <span class="p">${C.PRICES.arme} ${kk()}</span></button></div>
+      <div class="sl"><button class="btn" data-act="arms" data-cid="${m.cid}">Changer <span class="p">${C.PRICES.arme} koku</span></button></div>
       <div class="sl">${promo}</div>
       <div class="sl">${m.cid === cc.lord ? dash('Seigneur') : `<button class="btn" data-act="dismiss" data-cid="${m.cid}">Renvoyer</button>`}</div>${arms}</div>`;
   }).join('');
@@ -463,15 +445,15 @@ function drawCamp() {
     const why = !room ? `Pas de place : il faut ${bannieres(S.TYPES[t].cost)} libre${S.TYPES[t].cost > 1 ? 's' : ''}` : !rich ? `Il te manque ${C.PRICES[t] - cc.koku} koku` : `Niveau 1, ${bannieres(S.TYPES[t].cost)}. Choisis son arme :`;
     return `<div class="it rec${ok ? '' : ' off'}"><div class="t"><b>${rankIcon(t, 12)} ${S.TYPES[t].name}</b><span>${why}</span>
       ${ok ? `<div class="rw">${S.WEAPON_KEYS.map(k => `<button class="wc ${recruitWpn[t] === k ? 'on' : ''}" data-act="rwpn" data-type="${t}" data-wpn="${k}" title="${S.WEAPONS[k].name}">${weaponPicto(k, 18)}</button>`).join('')}<em>${S.WEAPONS[recruitWpn[t]].name}</em></div>` : ''}</div>
-      <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} ${kk()}</span></button></div>`; };
+      <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} koku</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
     <div class="cols"><div class="clan"><h2>Ton clan <span class="bancount${pts >= cap ? ' full' : ''}">${banIcon(22)}<b>${pts} / ${cap}</b> bannières${free > 0 ? `<em>${bannieres(free)} libre${free > 1 ? 's' : ''}</em>` : ''}</span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${shop('soldat')}${shop('cavalier')}
-      <div class="it"><img class="kit" src="${imgKit}" alt=""><div class="t"><b>Kit de soin</b><span>+3 PV dans l'arène, à la place d'attaquer. ${C.MAX_KITS} au plus.</span></div><button class="btn" data-act="kit" ${cc.kits >= C.MAX_KITS || cc.koku < C.PRICES.kit ? 'disabled' : ''}>Acheter <span class="p">${C.PRICES.kit} ${kk()}</span></button></div>
-      <p class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}. ` : ''}Les blessures restent jusqu'aux soins. ${narrow() ? 'k = koku.' : ''}</p></div></div>
+      <div class="it"><img class="kit" src="${imgKit}" alt=""><div class="t"><b>Kit de soin</b><span>+3 PV dans l'arène, à la place d'attaquer. ${C.MAX_KITS} au plus.</span></div><button class="btn" data-act="kit" ${cc.kits >= C.MAX_KITS || cc.koku < C.PRICES.kit ? 'disabled' : ''}>Acheter <span class="p">${C.PRICES.kit} koku</span></button></div>
+      <p class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}. ` : ''}Les blessures restent jusqu'aux soins.</p></div></div>
     <div class="foot"><span class="ped"></span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div>`);
 }
 
@@ -544,11 +526,10 @@ function onClick(e: Event) {
   if (marche) { marche(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
-  if (d.node && depart() && !narrow()) { d.act = 'go'; selId = +d.node; }
+  if (d.node && depart()) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
     case 'home': save(); root().hidden = true; host.home(); return;
-    case 'legend': jouer('B5'); legendOpen = !legendOpen; show(); return;
     case 'camp': jouer('C11'); armOpen = null; screen = 'camp'; show(); return;
     case 'map': jouer('C1'); armOpen = null; screen = 'carte'; save(); show(); return;
     case 'go': {
