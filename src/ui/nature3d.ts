@@ -385,7 +385,7 @@ function solMelange(c: SolCouche[]) {
  *  seuls ou en bosquets serrés, à des distances inégales, sur les côtés et au fond ; jamais sur les cases ni devant. */
 export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, variante: number): Pose[] {
   let n = 0; const r = () => h2(variante * 13 + 7, n++, 57), s = saisonOn();
-  // les trois sortes d'abord, puis au hasard ; sorte, hauteur, largeur à laisser libre à côté des cases (par rapport à la hauteur)
+  // sorte, hauteur, largeur à laisser libre à côté des cases (par rapport à la hauteur)
   const sortes: [ObjetKey, number, number][] = terrain === 'colline' ? ([['pin', 1.8, 0.68], ['pin3', 2.4, 0.46], ['pin2', 2.3, 0.46], ['matsu', 1.85, 0.46], ['pinroche', 1.7, 0.4]] as [PinKey, number, number][]).filter(([k]) => pinsDe(variante).includes(k))
     : s === 'printemps' ? [['arbre', 2.4, 0.62], ['cerisier', 2.3, 0.55]] : s === 'hiver' ? [['arbre', 2.4, 0.62], ['saule', 2.3, 0.62]] : [['arbre', 2.4, 0.62]];
   const total = 2 + Math.floor(r() * 5), out: Pose[] = [], libre = (x: number, z: number, d: number) => Math.max(Math.abs(x) - hx, -z - hz) >= d && z < hz - 0.7;
