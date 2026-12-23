@@ -75,3 +75,21 @@ test('pins refaits : bois, cœur et bouquets d\'aiguilles, assez fournis et sans
     let r = 0, b = 0, v = 0; for (let i = 0; i < t.count; i++) if (t.getW(i) < 0.25) { r += t.getX(i); v += t.getY(i); b += t.getZ(i); } assert.ok(r > v && v > b, `${n} : écorce brune, pas violette`); }
   for (const f of ['aiguilles', 'ecorce']) assert.ok(existsSync(`src/assets/decor/${f}.webp`));
 });
+
+test('plateau : sol « Sous-bois vivant » sur les cases de forêt seulement, milieu libre (Hervé, 23/12/2026)', async () => {
+  const S = await import('../src/engine/board'), THREE = await import('three'), { solForet } = await import('../src/ui/saisons');
+  S.setSize(5, 'allonge');
+  const base = { cells: S.CELLS.slice(), terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: 1.2, objets: true };
+  const sols = (g: InstanceType<typeof THREE.Object3D>) => { const l: InstanceType<typeof THREE.Mesh>[] = []; g.traverse(o => { if (o.name.startsWith('solForet')) l.push(o as never); }); return l; };
+  assert.equal(sols(natureBoard(base).group).length, 0, 'sol de forêt sans image');
+  const nat = natureBoard({ ...base, foret: { mousse: new THREE.Texture(), aig: new THREE.Texture() } }), l = sols(nat.group);
+  assert.deepStrictEqual(l.map(m => m.name), ['solForet', 'solForetAiguilles']);
+  const centres = base.cells.map(c => ({ t: base.terrain[c.q + ',' + c.r], x: Math.sqrt(3) * (c.q + c.r / 2) * 1.2, z: c.r * 1.5 }));
+  const proche = (x: number, z: number) => centres.map(c => ({ ...c, d: Math.hypot((x - c.x) / 1.2, z - c.z) })).sort((a, b) => a.d - b.d)[0];
+  let vus = 0;
+  for (const m of l) { const P = m.geometry.getAttribute('position'), C = m.geometry.getAttribute('color');
+    for (let i = 0; i < P.count; i++) if (C.getW(i) > 0.5) { const c = proche(P.getX(i), P.getZ(i)); vus++; assert.ok(c.t === 'bambou' || c.d > 0.7, 'sol de forêt au milieu d\'une case de ' + c.t); } }
+  assert.ok(vus > 100, 'sol de forêt absent');
+  for (const p of nat.poses.filter(p => p.k === 'pierres-petit' || (p.k === 'fougere' && p.h < 0.2))) assert.ok(proche(p.x, p.z).d > 0.4, p.k + ' au milieu de la case');
+  const h = solForet('hiver').mousse; assert.ok(Math.max(...h) - Math.min(...h) < 0.06, 'mousse menthe sous la neige');
+});

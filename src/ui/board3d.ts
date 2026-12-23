@@ -136,6 +136,7 @@ export function pawnProfile(H: number): [number, number][] {
 }
 
 // ---------- le plateau ----------
+const MOUSSES = import.meta.glob('../assets/sols/peint-mousse*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export class Board3D {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -192,6 +193,12 @@ export class Board3D {
   private roche() {
     const u = solDeSaison('peint-roche') === 'peint-roche' ? rocheUrl : rocheHiverUrl; let t = this.rocheTexs.get(u);
     if (!t) { t = new THREE.TextureLoader().load(u, () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(u, t); }
+    return t;
+  }
+  /** Sols de forêt des cases du plateau, chargés une fois. */
+  private mousseTex(n: string) {
+    let t = this.rocheTexs.get(n);
+    if (!t) { t = new THREE.TextureLoader().load(MOUSSES[`../assets/sols/${n}.webp`], () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(n, t); }
     return t;
   }
   private nenTex: THREE.Texture | null = null;
@@ -330,7 +337,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)

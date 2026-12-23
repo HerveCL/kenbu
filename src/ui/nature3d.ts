@@ -10,7 +10,7 @@ import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
 import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
-import { herbesDeSaison, pousse, saisonOn, TERRES } from './saisons';
+import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
 
 type G = THREE.BufferGeometry;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -55,17 +55,19 @@ export function drape(bag: Bag, a: { x: number; z: number }, b: { x: number; z: 
 }
 
 /** Sol rocheux peint sur les montagnes du plateau : les triangles du sol où monte une colline, recouverts de l'image de roche
- *  (répétée tous les 1,6 environ), en fondu sur les bords de la colline ; même ombrage en aplats que le reste. */
-function rocheColline(geo: THREE.BufferGeometry, info: (x: number, z: number) => { mount: number }, tex: THREE.Texture) {
+ *  (répétée tous les 1,6 environ), en fondu sur les bords de la colline ; même ombrage en aplats que le reste.
+ *  Sert aussi aux cases de forêt : `poids` dit où poser l'image (0 à 1), `ech` sa taille, `ton` sa teinte, `pof` son rang au-dessus du sol. */
+function rocheColline(geo: THREE.BufferGeometry, info: (x: number, z: number) => { mount: number }, tex: THREE.Texture, poids?: (x: number, z: number) => number, ech = 1.6, ton: [number, number, number] = [1, 1, 1], pof = -2) {
   const P = geo.attributes.position, idx = geo.index!, w = new Float32Array(P.count);
-  for (let i = 0; i < P.count; i++) w[i] = smooth(0.12, 0.5, info(P.getX(i), P.getZ(i)).mount);
+  for (let i = 0; i < P.count; i++) w[i] = poids ? poids(P.getX(i), P.getZ(i)) : smooth(0.12, 0.5, info(P.getX(i), P.getZ(i)).mount);
   const keep: number[] = []; for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); if (w[a] + w[b] + w[c] > 0) keep.push(a, b, c); }
   const g = new THREE.BufferGeometry(), map = new Map<number, number>(), pos: number[] = [], uv: number[] = [], col: number[] = [], ix: number[] = [];
   for (const v of keep) { let n = map.get(v); if (n === undefined) { n = pos.length / 3; map.set(v, n); const x = P.getX(v), z = P.getZ(v);
-    pos.push(x, P.getY(v) + 0.004, z); uv.push(x / 1.6, z / 1.6); col.push(1, 1, 1, w[v] * (0.85 + vnoise(x * 1.7, z * 1.7, 81) * 0.15)); } ix.push(n); }
+    pos.push(x, P.getY(v) + 0.004, z); uv.push(x / ech, z / ech); const k = poids ? 0.78 + vnoise(x * 2.1, z * 2.1, 83) * 0.44 : 1; // un peu plus clair ou plus sombre par endroits
+    col.push(ton[0] * k, ton[1] * k, ton[2] * k, w[v] * (0.85 + vnoise(x * 1.7, z * 1.7, 81) * 0.15)); } ix.push(n); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(ix); g.computeVertexNormals();
-  const m = new THREE.MeshToonMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, gradientMap: E.toonRamp(), polygonOffset: true, polygonOffsetFactor: -2 });
+  const m = new THREE.MeshToonMaterial({ map: tex, vertexColors: true, transparent: true, depthWrite: false, gradientMap: E.toonRamp(), polygonOffset: true, polygonOffsetFactor: pof });
   const mesh = new THREE.Mesh(g, m); mesh.name = 'rocheColline'; mesh.receiveShadow = true; return mesh;
 }
 
@@ -79,6 +81,8 @@ export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKe
   fondu?: boolean;
   /** Sol rocheux peint (image Gemini d'Hervé, roche) posé sur les cases de colline (Hervé, 20/12/2026). */
   roche?: THREE.Texture;
+  /** Sol des cases de forêt : mousse de la saison et terre couverte d'aiguilles (Hervé, 23/12/2026, « Sous-bois vivant »). */
+  foret?: { mousse: THREE.Texture; aig: THREE.Texture };
   /** Nénuphars peints (image Gemini d'Hervé, 20/12/2026), à plat sur l'eau des marais ; sans elle, ceux du code. */
   nen?: THREE.Texture }
 /** Sol qui se perd dans la brume (fond peint) : entre ces deux distances au centre de la case la plus proche. */
@@ -142,6 +146,12 @@ export function natureBoard(v: NatureBoardIn) {
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
   if (v.roche) out.add(rocheColline(geo, info, v.roche)); // sol rocheux peint sur les montagnes (Hervé, 20/12/2026)
 
+  if (v.foret) { // sol de forêt « Sous-bois vivant » (choix C d'Hervé, 23/12/2026) : mousse peinte, puis plaques de terre et d'aiguilles
+    const bord = (x: number, z: number) => { const f = info(x, z); return f.bam <= 0 || f.mount > 0.3 || f.marsh > 0.3 ? 0 : smooth(0.05, 0.5, f.bam + (vnoise(x * 3, z * 3, 85) - 0.5) * 0.35); };
+    const s = solForet(), plaques = (x: number, z: number) => s.plaques * bord(x, z) * smooth(0.5, 0.66, vnoise(x * 1.5, z * 1.5, 87) * 0.75 + vnoise(x * 5, z * 5, 88) * 0.25);
+    const mousse = rocheColline(geo, info, v.foret.mousse, bord, 2.0, s.mousse, -2), aig = rocheColline(geo, info, v.foret.aig, plaques, 1.5, [0.56, 0.62, 0.62], -3);
+    mousse.name = 'solForet'; mousse.renderOrder = -2; aig.name = 'solForetAiguilles'; aig.renderOrder = -1; out.add(mousse, aig);
+  }
   // eau des marais
   const water: G[] = [];
   cells.filter(c => c.t === 'riziere').forEach(c => { const s = new THREE.Shape(); for (let i = 0; i < 6; i++) { const p = corner(i); i ? s.lineTo(p.x * 1.02 * SX, -p.z * 1.02) : s.moveTo(p.x * 1.02 * SX, -p.z * 1.02); } const g = new THREE.ShapeGeometry(s, 6); g.rotateX(-Math.PI / 2); g.translate(c.x, WATER_Y, c.z); water.push(g); });
@@ -197,6 +207,10 @@ export function natureBoard(v: NatureBoardIn) {
         poses.push({ front, k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { front, k: 'pin2', ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
         for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.25 + i * 0.2), 0.8 - i * 0.05), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
         flore(ci, c, [['fougere', 2, 0.28, 0.1], [r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse', r(ci, 171) < 0.5 ? 1 : 0, 0.2, 0.05]]);
+        // sous-bois au ras du sol, sur le tour de la case ; le milieu reste libre pour les pions
+        const tour = (k: ObjetKey, n: number, g: number, r0: number, r1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) poses.push({ k, ...pt(r(ci, g + i) * 2, r0 + r(ci, g + 10 + i) * r1), h: h0 + r(ci, g + 20 + i) * h1, rot: r(ci, g + 30 + i) * 6.28 }); };
+        tour('fougere', 7, 400, 0.55, 0.33, 0.1, 0.09); tour('pierres-petit', 4, 440, 0.5, 0.35, 0.07, 0.07);
+        poses.push({ k: 'tronc', ...pt(1.2 + r(ci, 480) * 0.6, 0.62), h: 0.09, rot: 0.3 + r(ci, 481) * 0.8 });
         [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 }));
       } else for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // ?objets=non : tiges dessinées par le code

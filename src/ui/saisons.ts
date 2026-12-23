@@ -64,6 +64,11 @@ export function matiereNeige<M extends THREE.Material>(m: M, part = 1): M {
   m.onBeforeCompile = sh => enneiger(sh as never, part); m.customProgramCacheKey = () => 'neige' + part; return m;
 }
 
+/** Sol de forêt du plateau (Hervé, 23/12/2026) : teinte de la mousse, et force des plaques de terre et d'aiguilles.
+ *  Sous la neige, la teinte verte donnait une couleur menthe : presque neutre, et la terre ne fait que percer. */
+export const solForet = (s: Saison = saison): { mousse: [number, number, number]; plaques: number } =>
+  s === 'hiver' ? { mousse: [0.9, 0.92, 0.88], plaques: 0.55 } : { mousse: [0.8, 1, 0.76], plaques: 1 };
+
 /** Sol et herbes du plateau : teintes plus sourdes que dans l'arène, car elles couvrent tout l'écran et les figurines doivent rester devant.
  *  Absent en été : couleurs du jeu. */
 export const TERRES: Partial<Record<Saison, { pre: [number, number]; friche: number; sousBois: number; rive: number; vase: number; roche?: [number, number]; herbes: number[] }>> = {
