@@ -35,11 +35,16 @@ test('obstacles de la forêt : deux souches, deux troncs couchés, rochers, bamb
   }
 });
 
-test('forêt du plateau : arbres élancés et bambous bas au fond de la case, qui s\'effacent devant un pion ; rien de haut devant lui', () => {
+test('forêt du plateau : quatre arbres au moins, de tailles différentes (Hervé, 23/12/2026), et bambous bas au fond de la case, qui s\'effacent devant un pion ; rien de haut devant lui', () => {
   S.setSize(5, 'allonge'); const terrain = S.makeTerrain(42, true), n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true });
   const cases = S.CELLS.filter(c => terrain[S.key(c.q, c.r)] === 'bambou'); assert.ok(cases.length);
   for (const c of cases) { const l = n.poses.filter(p => p.front === S.key(c.q, c.r)), z = toWorld(c.q, c.r).z;
-    assert.deepStrictEqual(l.map(p => p.k).sort(), ['bambou', 'bambou', 'pin2', 'pin3']); assert.ok(l.every(p => p.z < z - (p.k === 'bambou' ? 0 : 0.3)), 'arbre pas au fond de la case, bambou devant'); }
+    assert.deepStrictEqual(l.map(p => p.k).sort(), ['bambou', 'bambou', 'cedre-jeune', 'pin2', 'pin3', 'pin3']);
+    assert.ok(l.every(p => p.z < z - (p.k === 'bambou' || p.h < 1.15 ? 0.1 : 0.3)), 'grand arbre pas au fond de la case, petit arbre ou bambou devant');
+    const h = l.filter(p => p.k !== 'bambou').map(p => p.h).sort((a, b) => a - b); assert.ok(h[3] > h[0] * 1.5, 'arbres tous de la même taille'); }
+  // sous la neige, les fougères disparaissent : les pousses de cèdre restent, trois par case
+  assert.strictEqual(n.poses.filter(p => p.k === 'cedre-jeune' && !p.front && p.h < 0.45).length, cases.length * 3);
+  const bois = (k: string) => n.poses.filter(p => p.k === k).length; assert.ok(cases.length < 4 || bois('tronc') + bois('troncmousse') < cases.length * 1.5, 'bois mort sur toutes les cases : il doit rester discret');
   assert.ok(!n.poses.some(p => p.k === 'arbre'), 'un arbre large cache le pion de la case derrière');
 });
 
@@ -71,7 +76,8 @@ test('voile des cases où aller : suit le relief, rien du sol ne le perce (Herv�
 test('pins refaits : bois, cœur et bouquets d\'aiguilles, assez fournis et sans excès de facettes', () => {
   for (const n of PINS_REFAITS) { const d = JSON.parse(readFileSync(`src/assets/decor/${n}.json`, 'utf8')), g = forme(d), t = g.attributes.teinte, sortes = [0, 0, 0];
     assert.strictEqual(t.count, g.attributes.position.count); for (let i = 0; i < t.count; i++) sortes[Math.round(t.getW(i) * 2)]++;
-    assert.ok(sortes[0] > 800 && sortes[1] > 300 && sortes[2] > 4000, `${n} : ${sortes}`); assert.ok(g.index!.count / 3 < 16000, n);
+    const petit = n === 'cedre-jeune'; // jeune arbre, posé en nombre : trois fois plus léger
+    assert.ok(petit ? sortes[0] > 400 && sortes[1] > 100 && sortes[2] > 3000 : sortes[0] > 800 && sortes[1] > 300 && sortes[2] > 4000, `${n} : ${sortes}`); assert.ok(g.index!.count / 3 < (petit ? 5000 : 16000), n);
     let r = 0, b = 0, v = 0; for (let i = 0; i < t.count; i++) if (t.getW(i) < 0.25) { r += t.getX(i); v += t.getY(i); b += t.getZ(i); } assert.ok(r > v && v > b, `${n} : écorce brune, pas violette`); }
   for (const f of ['aiguilles', 'ecorce']) assert.ok(existsSync(`src/assets/decor/${f}.webp`));
 });

@@ -148,10 +148,10 @@ test('plateau : troncs, fougères et iris dans la forêt et le marais, à la tai
   const n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true });
   const flore = n.poses.filter(p => (FLORE_PLATEAU as string[]).includes(p.k));
   for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k) || (FLORE_PLATEAU as string[]).includes(p.k), 'objet inattendu : ' + p.k);
-  for (const k of ['fougere', 'iris']) assert.ok(flore.some(p => p.k === k), 'aucun ' + k + ' sur le plateau');
+  for (const k of ['fougere', 'iris']) assert.ok(flore.some(p => p.k.startsWith(k)), 'aucun ' + k + ' sur le plateau');
   assert.ok(flore.some(p => p.k === 'tronc'), 'aucun tronc couché dans les bambous');
   // Hervé, 20/12/2026 : taille doublée (trop petits)
-  assert.ok(Math.max(...flore.filter(p => p.k === 'fougere').map(p => p.h)) >= 0.32, 'fougères trop petites');
+  assert.ok(Math.max(...flore.filter(p => p.k.startsWith('fougere')).map(p => p.h)) >= 0.32, 'fougères trop petites');
   for (const p of flore) assert.ok(p.h <= 0.6, 'végétation trop grande pour la case : ' + p.k + ' ' + p.h);
 });
 
@@ -210,4 +210,10 @@ test('branches au sol de l\'arène : bambou coupé en forêt, branche morte en c
   assert.ok(!poses('riziere').some(p => p.k === 'tige' || p.k === 'branche'), 'pas de branche au marais');
   assert.ok(poses('plaine').filter(p => p.k === 'souche').length >= 1, 'plaine : une ou deux souches (Hervé, 20/12/2026)');
   assert.ok(poses('colline').filter(p => p.k === 'tronc').length >= 5, 'colline : troncs couchés en plus (Hervé, 20/12/2026)');
+});
+
+test('hautes herbes légères : points partagés dans chaque brin (23/12/2026 : un quart du temps de dessin du plateau)', async () => {
+  const { tallGrass } = await import('../src/ui/estampe3d'), g = tallGrass(3, () => [0, 0, 0, 1]).geometry;
+  assert.ok(g.index && g.index.count / 3 === 63, 'facettes par touffe');
+  assert.strictEqual(g.attributes.position.count, 81); // 9 brins de 9 points ; 216 avant
 });

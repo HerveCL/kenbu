@@ -351,6 +351,9 @@ function renameEntry(i: number, raw: string) {
   render();
 }
 
+// état du journal retenu dès le clic : l'événement « toggle » vient après coup, et si l'écran était redessiné entre les deux, le journal refermé
+// se rouvrait et cachait des cases (GitHub, 23/12/2026 : clics sans effet dans l'arène)
+document.addEventListener('click', e => { const d = (e.target as Element).closest?.('#logBox > summary')?.parentElement as HTMLDetailsElement | undefined; if (d) logOpen = !d.open; }, true);
 document.addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement; if (t.id === 'logBox') { logOpen = t.open; const ol = t.querySelector<HTMLElement>('#log'); if (ol && t.open) ol.scrollTop = ol.scrollHeight; } }, true);
 // corbeille du bouton « Retirer ce pion » : rond, sans fond, pour ne pas ressembler aux cases d'armes (remarque d'Hervé le 15/12/2026)
 const TRASH = '<svg class="trash" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';

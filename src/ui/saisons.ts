@@ -44,8 +44,9 @@ export const pousse = (k: string) => !(saison === 'hiver' && (k.startsWith('foug
 /** Lucioles : seulement aux nuits de printemps et d'été ; dans la neige, on les prenait pour des étincelles (22/12/2026). */
 export const aLucioles = () => saison === 'printemps' || saison === 'ete';
 
-/** Neige posée sur ce qui regarde vers le ciel. `part` : épaisseur (1 = pierre ou branche, moins sur les plantes et les dalles plates). */
-export function enneiger(sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }, part: number, apres = '#include <color_fragment>') {
+/** Neige posée sur ce qui regarde vers le ciel. `part` : épaisseur (1 = pierre ou branche, moins sur les plantes et les dalles plates) ;
+ *  `seuil` : plus il est haut, plus la neige se limite au dessus. */
+export function enneiger(sh: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }, part: number, apres = '#include <color_fragment>', seuil = 0.3) {
   sh.uniforms.uNeige = NEIGE;
   sh.vertexShader = 'varying vec3 vHaut; varying vec3 vOu;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   vHaut = normal; vec4 ou = vec4(transformed, 1.); 
@@ -56,7 +57,7 @@ export function enneiger(sh: { uniforms: Record<string, unknown>; vertexShader: 
   sh.fragmentShader = 'uniform float uNeige; varying vec3 vHaut; varying vec3 vOu;\n' + sh.fragmentShader.replace(apres, apres + `
   if (uNeige > 0.) { float l = pow(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .4545);
     float plaques = sin(vOu.x * 9.1 + vOu.z * 5.3) * .5 + sin(vOu.z * 13.7 - vOu.x * 6.1) * .5; // la pierre reste visible par endroits
-    float k = smoothstep(.3, .6, normalize(vHaut).y + (l - .35) * .5 + plaques * ${(0.12 + (1 - part) * 0.5).toFixed(2)}) * ${Math.min(1, part + 0.15).toFixed(2)};
+    float k = smoothstep(${seuil.toFixed(2)}, ${(seuil + 0.3).toFixed(2)}, normalize(vHaut).y + (l - .35) * .5 + plaques * ${(0.12 + (1 - part) * 0.5).toFixed(2)}) * ${Math.min(1, part + 0.15).toFixed(2)};
     diffuseColor.rgb = mix(diffuseColor.rgb, pow(vec3(.79, .825, .86) * (.86 + l * .3), vec3(2.2)), k); }`);
 }
 /** Matière existante (couleurs par sommet) qui prend la neige. */
@@ -67,7 +68,7 @@ export function matiereNeige<M extends THREE.Material>(m: M, part = 1): M {
 /** Sol de forêt du plateau (Hervé, 23/12/2026) : teinte de la mousse, et force des plaques de terre et d'aiguilles.
  *  Sous la neige, la teinte verte donnait une couleur menthe : presque neutre, et la terre ne fait que percer. */
 export const solForet = (s: Saison = saison): { mousse: [number, number, number]; plaques: number } =>
-  s === 'hiver' ? { mousse: [0.9, 0.92, 0.88], plaques: 0.55 } : { mousse: [0.8, 1, 0.76], plaques: 1 };
+  s === 'hiver' ? { mousse: [0.77, 0.79, 0.74], plaques: 0.8 } : { mousse: [0.8, 1, 0.76], plaques: 1 };
 
 /** Sol et herbes du plateau : teintes plus sourdes que dans l'arène, car elles couvrent tout l'écran et les figurines doivent rester devant.
  *  Absent en été : couleurs du jeu. */
