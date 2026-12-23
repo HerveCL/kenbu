@@ -211,3 +211,9 @@ test('branches au sol de l\'arène : bambou coupé en forêt, branche morte en c
   assert.ok(poses('plaine').filter(p => p.k === 'souche').length >= 1, 'plaine : une ou deux souches (Hervé, 20/12/2026)');
   assert.ok(poses('colline').filter(p => p.k === 'tronc').length >= 5, 'colline : troncs couchés en plus (Hervé, 20/12/2026)');
 });
+
+test('hautes herbes légères : points partagés dans chaque brin (23/12/2026 : un quart du temps de dessin du plateau)', async () => {
+  const { tallGrass } = await import('../src/ui/estampe3d'), g = tallGrass(3, () => [0, 0, 0, 1]).geometry;
+  assert.ok(g.index && g.index.count / 3 === 63, 'facettes par touffe');
+  assert.strictEqual(g.attributes.position.count, 81); // 9 brins de 9 points ; 216 avant
+});
