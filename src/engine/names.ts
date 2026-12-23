@@ -1,8 +1,10 @@
-/* Noms et portraits des pions (demande d'Hervé, déc. 2026) : chaque pion choisi reçoit un nom japonais de 3 à 6 lettres
- * et un portrait propre à son clan et à son rang. Aucun affichage ici : seulement les listes, le tirage et les contrôles. */
+/* Noms et portraits des pions (demande d'Hervé, déc. 2026) : chaque pion est un personnage (visage, nom, histoire : personnages.ts),
+ * dont le joueur peut changer le nom (3 à 6 lettres). Aucun affichage ici : seulement le tirage et les contrôles. */
 import type { Player, UnitType } from './board';
+import { cleVisage, personnage, PORTRAITS, portraitValide } from './personnages';
+export { PORTRAITS };
 
-/** Prénoms japonais de 3 à 6 lettres, sans accent (lisibles partout, comptés simplement). */
+/** Prénoms japonais de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé. */
 export const NAMES = [
   'Ren', 'Kai', 'Ryo', 'Jin', 'Sho', 'Ken', 'Rei', 'Gen', 'Tadao', 'Hiro', 'Taro', 'Isao', 'Kenji', 'Daiki', 'Haru',
   'Yuto', 'Sota', 'Riku', 'Akio', 'Goro', 'Ichiro', 'Jiro', 'Saburo', 'Shiro', 'Kazuo', 'Masao', 'Noboru', 'Osamu',
@@ -10,10 +12,6 @@ export const NAMES = [
   'Nobu', 'Raiden', 'Ryota', 'Seiji', 'Shinji', 'Tetsu', 'Torao', 'Yuki', 'Kota', 'Genji', 'Hayato', 'Ikki', 'Juzo',
   'Kanbei', 'Kohei', 'Mamoru', 'Naoki', 'Masa', 'Sakon', 'Senta', 'Shin', 'Tokuma', 'Ukyo', 'Yahei', 'Zenbei',
 ];
-
-/** Taille de la réserve de portraits par clan : autant que le plus grand nombre de pions d'un rang dans un clan de 6 points
- *  (6 soldats, 3 cavaliers, 2 rois), pour qu'aucun portrait ne revienne deux fois dans un même clan. */
-export const PORTRAITS: Record<UnitType, number> = { soldat: 6, cavalier: 3, roi: 2 };
 
 export const NAME_MIN = 3, NAME_MAX = 6;
 
@@ -35,24 +33,46 @@ export function pickName(taken: string[], rand: () => number): string {
   return pool[Math.floor(rand() * pool.length)];
 }
 
-/** Tire un portrait libre pour ce rang (numéros 0 à PORTRAITS[type]-1) parmi ceux que le clan n'utilise pas encore. */
-export function pickPortrait(type: UnitType, taken: number[], rand: () => number): number {
-  const all = Array.from({ length: PORTRAITS[type] }, (_, i) => i);
-  const free = all.filter(i => !taken.includes(i));
-  const pool = free.length ? free : all;
+/** Tire un visage de ce rang que personne ne porte (`pris`), de préférence jamais vu non plus parmi les morts du clan (`evites`). */
+export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, rand: () => number, evites: Set<string> = new Set()): number {
+  const all = Array.from({ length: PORTRAITS[type] }, (_, i) => i), libres = all.filter(i => !pris.has(cleVisage(owner, type, i)));
+  const neufs = libres.filter(i => !evites.has(cleVisage(owner, type, i)));
+  const pool = neufs.length ? neufs : libres.length ? libres : all;
   return pool[Math.floor(rand() * pool.length)];
 }
 
 export interface Identity { owner?: Player; type: UnitType; name?: string; portrait?: number }
+/** Clé du visage d'un pion, ou null s'il n'en a pas encore. */
+export const visageDe = (u: Identity): string | null => (portraitValide(u.type, u.portrait) ? cleVisage(u.owner ?? 0, u.type, u.portrait) : null);
+export const visages = (l: Identity[]): Set<string> => new Set(l.map(visageDe).filter((k): k is string => !!k));
 
-/** Donne un nom et un portrait à ceux qui n'en ont pas, sans doublon : nom unique dans la partie, portrait unique par clan et rang. */
-export function fillIdentities<T extends Identity>(list: T[], rand: () => number): T[] {
+/** Nom d'un personnage, ou un autre s'il est déjà pris. */
+export function nomLibre(owner: Player, type: UnitType, portrait: number, taken: string[], rand: () => number): string {
+  const n = personnage(owner, type, portrait).nom;
+  return taken.some(t => same(t, n)) ? pickName(taken, rand) : n;
+}
+
+/** Donne un visage et un nom à ceux qui n'en ont pas, sans doublon : aucun homme deux fois dans la partie, les deux clans confondus. */
+export function fillIdentities<T extends Identity>(list: T[], rand: () => number, evites?: Set<string>): T[] {
   list.forEach(u => {
-    if (!u.name) u.name = pickName(list.filter(o => o !== u && o.name).map(o => o.name!), rand);
-    if (u.portrait === undefined || u.portrait < 0 || u.portrait >= PORTRAITS[u.type]) {
-      const taken = list.filter(o => o !== u && o.owner === u.owner && o.type === u.type && o.portrait !== undefined).map(o => o.portrait!);
-      u.portrait = pickPortrait(u.type, taken, rand);
-    }
+    if (!portraitValide(u.type, u.portrait)) u.portrait = pickPortrait(u.owner ?? 0, u.type, visages(list.filter(o => o !== u)), rand, evites);
+    if (!u.name) u.name = nomLibre(u.owner ?? 0, u.type, u.portrait!, list.filter(o => o !== u && o.name).map(o => o.name!), rand);
   });
   return list;
+}
+
+/** Le joueur choisit un autre visage (page « La galerie ») : le nom du personnage suit, sauf si le joueur l'avait changé. */
+export function changerVisage(u: Identity, portrait: number, autres: Identity[], rand: () => number) {
+  const own = u.owner ?? 0;
+  if (!portraitValide(u.type, portrait) || visages(autres).has(cleVisage(own, u.type, portrait))) throw new Error('Ce guerrier est déjà dans ton clan');
+  const sien = !u.name || portraitValide(u.type, u.portrait) && same(personnage(own, u.type, u.portrait).nom, u.name);
+  u.portrait = portrait;
+  if (sien) u.name = nomLibre(own, u.type, portrait, autres.flatMap(o => (o.name ? [o.name] : [])), rand);
+}
+/** Nom tapé par le joueur ; vide : le personnage reprend le sien. Renvoie la raison du refus, ou une chaîne vide. */
+export function renommer(u: Identity, raw: string, autres: Identity[]): string {
+  const vide = !raw.trim() && portraitValide(u.type, u.portrait), n = vide ? personnage(u.owner ?? 0, u.type, u.portrait!).nom : cleanName(raw);
+  if (!n) return `« ${raw.trim()} » : un nom doit avoir de ${NAME_MIN} à ${NAME_MAX} lettres, sans chiffre ni espace.`;
+  if (autres.some(o => o.name && same(o.name, n))) return `${n} est déjà pris dans ton clan.`;
+  u.name = n; return '';
 }

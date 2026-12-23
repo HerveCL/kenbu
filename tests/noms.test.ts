@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as N from '../src/engine/names';
+import * as P from '../src/engine/personnages';
 
 test('liste des noms : 3 à 6 lettres, sans doublon, assez pour deux clans de 6 soldats', () => {
   N.NAMES.forEach(n => assert.ok(n.length >= 3 && n.length <= 6 && /^[A-Z][a-z]+$/.test(n), n));
@@ -10,9 +11,30 @@ test('liste des noms : 3 à 6 lettres, sans doublon, assez pour deux clans de 6 
   assert.ok(N.NAMES.length >= 12);
 });
 
-test('réserve de portraits : 6 soldats, 3 cavaliers, 2 rois, soit le plus grand nombre possible dans un clan de 6 points', () => {
-  assert.deepStrictEqual(N.PORTRAITS, { soldat: 6, cavalier: 3, roi: 2 });
+test('réserve de visages : 19 fantassins, 9 cavaliers, 3 seigneurs par clan, bien plus que dans un clan de 6 points', () => {
+  assert.deepStrictEqual(N.PORTRAITS, { soldat: 19, cavalier: 9, roi: 3 });
   for (const t of S.TYPE_KEYS) assert.ok(N.PORTRAITS[t] >= Math.floor(6 / S.TYPES[t].cost));
+});
+
+const TOUS = [0, 1].flatMap(o => S.TYPE_KEYS.flatMap(t => Array.from({ length: N.PORTRAITS[t] }, (_, n) => ({ o: o as S.Player, t, n }))));
+test('personnages : chacun a un nom à lui (3 à 6 lettres) et une histoire courte', () => {
+  const hommes = new Map(TOUS.map(x => [P.cleVisage(x.o, x.t, x.n), P.personnage(x.o, x.t, x.n)]));
+  assert.strictEqual(hommes.size, 19 + 9 + 3 + 3);
+  assert.strictEqual(new Set([...hommes.values()].map(p => p.nom)).size, hommes.size, 'deux personnages ont le même nom');
+  hommes.forEach(p => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length > 10 && p.histoire.length <= 70, p.nom + ' : ' + p.histoire.length); });
+});
+
+test('la galerie : le nom suit le visage, sauf si le joueur l\'a changé ; un visage pris est refusé ; un nom vidé redevient celui du personnage', () => {
+  const r = S.rng(5), clan = N.fillIdentities([{ type: 'soldat' }, { type: 'soldat' }] as N.Identity[], r), [a, b] = clan;
+  const nom = (n: number) => P.personnage(0, 'soldat', n).nom, libre = [7, 8, 9].find(n => n !== a.portrait && n !== b.portrait)!;
+  N.changerVisage(a, libre, [b], r); assert.deepStrictEqual([a.portrait, a.name], [libre, nom(libre)]);
+  assert.throws(() => N.changerVisage(a, b.portrait!, [b], r)); assert.throws(() => N.changerVisage(a, 19, [b], r));
+  assert.strictEqual(N.renommer(a, 'hervé', [b]), ''); N.changerVisage(a, 12, [b].filter(x => x.portrait !== 12), r); assert.strictEqual(a.name, 'Hervé');
+  assert.match(N.renommer(a, 'Al', [b]), /3 à 6 lettres/); assert.match(N.renommer(a, b.name!, [b]), /déjà pris/); assert.strictEqual(a.name, 'Hervé');
+  assert.strictEqual(N.renommer(a, ' ', [b]), ''); assert.strictEqual(a.name, nom(12));
+  // le nom d'un personnage pris par un pion renommé : il en reçoit un autre
+  N.renommer(b, nom(3), [a]); N.changerVisage(a, 3, [], r); assert.strictEqual(a.name, nom(3));
+  a.portrait = undefined; a.name = undefined; N.fillIdentities([a, b], r); assert.notStrictEqual(a.name, b.name);
 });
 
 test('nom saisi : lettres seulement, 3 à 6, majuscule au début', () => {
@@ -24,7 +46,7 @@ test('nom saisi : lettres seulement, 3 à 6, majuscule au début', () => {
   assert.strictEqual(N.cleanName(''), null);
 });
 
-test('chaque partie : noms tous différents (deux clans confondus), portraits jamais en double dans un même clan et rang', () => {
+test('chaque partie : noms tous différents et aucun visage en double, les deux clans confondus', () => {
   for (let seed = 1; seed < 300; seed++) {
     const g = S.newGame({ seed, terrain: true, shape: 'allonge' });
     const rand = S.rng(seed);
@@ -32,17 +54,15 @@ test('chaque partie : noms tous différents (deux clans confondus), portraits ja
     S.autoPlace(g, 1, S.randomClan(rand), rand);
     const names = g.units.map(u => u.name!.toLowerCase());
     assert.strictEqual(new Set(names).size, names.length, 'seed ' + seed);
-    g.units.forEach(u => {
-      assert.ok(u.portrait! >= 0 && u.portrait! < N.PORTRAITS[u.type]);
-      assert.ok(!g.units.some(o => o !== u && o.owner === u.owner && o.type === u.type && o.portrait === u.portrait), 'seed ' + seed);
-    });
+    g.units.forEach(u => { assert.ok(u.portrait! >= 0 && u.portrait! < N.PORTRAITS[u.type]); assert.strictEqual(u.name, P.personnage(u.owner, u.type, u.portrait!).nom); });
+    assert.strictEqual(N.visages(g.units).size, g.units.length, 'seed ' + seed);
   }
 });
 
-test('clan de 6 soldats : les 6 portraits de soldat sont tous utilisés, une fois chacun', () => {
+test('clan de 6 soldats : 6 visages différents', () => {
   const g = S.newGame({ seed: 4, shape: 'allonge' });
   S.autoPlace(g, 0, Array.from({ length: 6 }, () => ({ type: 'soldat', weapon: 'katana' }) as S.ClanEntry));
-  assert.deepStrictEqual(g.units.map(u => u.portrait).sort(), [0, 1, 2, 3, 4, 5]);
+  assert.strictEqual(new Set(g.units.map(u => u.portrait)).size, 6);
 });
 
 test('le nom et le portrait choisis à la composition du clan sont gardés au placement', () => {
@@ -100,7 +120,7 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
   });
 });
 
-test('réserve complète : un dessin pour chaque portrait des deux clans (22 en tout)', async () => {
+test('réserve complète : un dessin pour chaque portrait des deux clans (62 en tout)', async () => {
   const { readdirSync } = await import('node:fs');
   for (const dossier of ['portraits', 'portraits-petits']) { // buste entier (fenêtres) et cadrage serré (bandeaux)
     const files = readdirSync(new URL(`../src/assets/${dossier}/`, import.meta.url));
