@@ -25,7 +25,7 @@ test('fanion : le bord de la hampe et le haut restent tenus, le bas du bord libr
 });
 
 test('étendards : une toile par clan et par rang, une écrue pour les objectifs', () => {
-  for (const f of ['hishi-1', 'hishi-2', 'hishi-3', 'mitsuboshi-1', 'mitsuboshi-2', 'mitsuboshi-3', 'ecru']) assert.ok(existsSync(`src/assets/etendards/${f}.webp`), f);
+  for (const f of ['hishi-1', 'hishi-2', 'hishi-3', 'mitsuboshi-1', 'mitsuboshi-2', 'mitsuboshi-3', 'kurogane-1', 'kurogane-2', 'kurogane-3', 'yukishiro-1', 'yukishiro-2', 'yukishiro-3', 'ecru']) assert.ok(existsSync(`src/assets/etendards/${f}.webp`), f);
 });
 
 test('plateau : marche plus lente que dans l\'arène, dont le rythme ne change pas', () => assert.ok(PLATEAU_STEP_MS === 800 && STEP_MS === 560));

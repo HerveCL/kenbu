@@ -244,9 +244,9 @@ export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
 function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
   // les visages ennemis ne sont ni ceux du clan ni ceux de ses morts ; tirage à part, pour ne rien changer au reste de la bataille
   const armee = enemyClan(c, n).map(e => ({ ...e, owner: 1 as const })), goal = n.goal;
-  fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), visages(c.memorial));
+  fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), visages(c.memorial), n.clan);
   const foes: ClanEntry[] = armee;
-  g.style = CARACTERES[n.clan!].style;
+  g.style = CARACTERES[n.clan!].style; g.clan = n.clan;
   if (!goal) { autoPlace(g, 1, foes, rand); return; }
   const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
   g.objective = o;

@@ -3,6 +3,7 @@
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
    Rendu seulement quand quelque chose change. */
 import { pousse, saisonOn, solDeSaison } from './saisons';
+import { aspectAdverse, estPale, CLAIR as CLAIR_CLAN } from './blason';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
@@ -60,15 +61,14 @@ export interface ArenaPick { id: number | null; cell: { x: number; y: number } |
 
 // couleurs des dalles : celles de l'arène 2D (le marais de l'arène est une eau grise, sans creux)
 const TILE_COL: Record<TerrainKey, number> = { ...TERRAIN_COL, riziere: 0x6d7b7b };
-const HP_COL = ['#c0644f', '#7b93bf'];
 /** Lames d'armure sur un canevas de 440×62 : pointe en bas, cernées d'encre ; PV perdus = lame sombre, PV que le coup enlèverait = rouge. */
-const LAME_COL = ['#e08b74', '#93abc9'];
 function drawLames(c: CanvasRenderingContext2D, owner: number, hp: number, max: number, loss: number) {
   const w = 432 / max, g = max > 12 ? 1 : 2; c.lineJoin = 'round'; c.strokeStyle = '#171513'; c.lineWidth = 5;
+  if (estPale(owner)) { c.fillStyle = '#171513'; c.beginPath(); c.moveTo(0, 0); c.lineTo(440, 0); c.lineTo(440, 48); c.lineTo(424, 62); c.lineTo(16, 62); c.lineTo(0, 48); c.fill(); } // lames blanches : sur fond d'encre, pour la neige
   for (let i = 0; i < max; i++) {
     const x0 = 4 + i * w + g, x1 = 4 + (i + 1) * w - g;
     c.beginPath(); c.moveTo(x0, 5); c.lineTo(x1, 5); c.lineTo(x1, 41); c.lineTo((x0 + x1) / 2, 56); c.lineTo(x0, 41); c.closePath();
-    c.stroke(); c.fillStyle = i < hp - loss ? LAME_COL[owner] : i < hp ? '#d2392b' : '#3a342d'; c.fill();
+    c.stroke(); c.fillStyle = i < hp - loss ? CLAIR_CLAN[owner] : i < hp ? '#d2392b' : '#3a342d'; c.fill();
   }
 }
 
@@ -579,7 +579,7 @@ export class Arena3D {
   /** Repères de la figurine (Hervé, 21/12/2026) : chevrons de rang, arme, étoiles d'expérience, à la place du rond blanc (voir marques3d.ts). */
   private addMarks(g: THREE.Group, f: ArenaFig, top: number) {
     const ns = (f.level || 1) - 1, ms: Mark[] = [{ k: 'rang', type: f.type, owner: f.owner }, { k: 'arme', weapon: f.weapon }, ...(ns > 0 ? [{ k: 'etoiles' as const, n: ns }] : [])];
-    const s = new THREE.Sprite(this.got('mq' + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
+    const s = new THREE.Sprite(this.got('mq' + aspectAdverse() + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
       drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars).then(() => { t.needsUpdate = true; this.request(); });
       return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }));
     s.name = 'marques'; s.renderOrder = 5; Object.assign(s.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1, ratio: marksWidth(ms) / MARK_PX, top }); g.add(s); // taille et visibilité : refreshMarks
@@ -591,10 +591,10 @@ export class Arena3D {
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
     const lam = !!this.figFor(f), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; un pion en bois garde ses crans
     const geo = lam ? this.got('hpl', () => new THREE.PlaneGeometry(0.88, 0.125).rotateX(-Math.PI / 2)) : this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2));
-    const mat = lam ? this.flatTex(`hl${f.owner}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}:${hp}/${f.max}-${loss}`, 200, 28, c => {
+    const mat = lam ? this.flatTex(`hl${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
-      for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? HP_COL[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
+      for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? CLAIR_CLAN[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
     }, top);
     const hb = new THREE.Mesh(geo, mat);
     hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus;
@@ -633,8 +633,8 @@ export class Arena3D {
       };
       return merge(rankLineY(RANK_LINES[f.type]).map(k => { const h = 0.045 * H, y = k * H; return new THREE.CylinderGeometry(rAt(y + h / 2) + 0.012, rAt(y - h / 2) + 0.012, h, 28, 1, true).translate(0, y, 0); }));
     });
-    const lac = this.got('lac' + f.owner, () => new THREE.MeshStandardMaterial({ color: RANK_COL[f.owner], roughness: 0.32, metalness: 0.05 }));
-    const capMat = this.got('cap' + f.type + f.owner, () => {
+    const lac = this.got('lac' + f.owner + aspectAdverse(), () => new THREE.MeshStandardMaterial({ color: RANK_COL[f.owner], roughness: 0.32, metalness: 0.05 }));
+    const capMat = this.got('cap' + f.type + f.owner + aspectAdverse(), () => {
       const tex = canvasTex(128, 128, () => {});
       const img = new Image();
       img.onload = () => { (tex.image as HTMLCanvasElement).getContext('2d')!.drawImage(img, 0, 0, 128, 128); tex.needsUpdate = true; this.request(); };
@@ -718,7 +718,7 @@ export class Arena3D {
     }
     v.figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
+      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
       const w = arWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }

@@ -9,6 +9,7 @@ import { toonRamp } from './estampe3d';
 import { rendu } from './leger';
 import { angleDiff } from './marche';
 import { RANK_LINES } from './hexmath';
+import { auChangement } from './blason';
 import { TEAM } from './pictos';
 
 const URLS = import.meta.glob('../assets/etendards/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -45,10 +46,12 @@ function toilesClans(pret: () => void) {
   return got('clans', () => {
     const cv = document.createElement('canvas'); cv.width = 320 * COLS; cv.height = 1185;
     const c = cv.getContext('2d')!, tex = regler(new THREE.CanvasTexture(cv));
-    for (let i = 0; i < COLS; i++) {
-      c.fillStyle = TEAM[i < 3 ? 0 : 1]; c.fillRect(i * 320, 0, 320, 1185);
-      const im = new Image(); im.onload = () => { c.drawImage(im, i * 320, 0, 320, 1185); tex.needsUpdate = true; pret(); }; im.src = url(`${i < 3 ? 'hishi' : 'mitsuboshi'}-${i % 3 + 1}`);
-    }
+    let tour = 0;
+    const peindre = (camp: number, clan: string) => { const n = ++tour; for (let k = 0; k < 3; k++) {
+      const x = (camp * 3 + k) * 320; c.fillStyle = TEAM[camp]; c.fillRect(x, 0, 320, 1185);
+      const im = new Image(); im.onload = () => { if (camp && n !== tour) return; c.drawImage(im, x, 0, 320, 1185); tex.needsUpdate = true; pret(); }; im.src = url(`${clan}-${k + 1}`);
+    } tex.needsUpdate = true; };
+    peindre(0, 'hishi'); auChangement(a => peindre(1, a)); // toiles de l'adversaire refaites quand on change de clan
     return matToile(tex, 0.34);
   });
 }

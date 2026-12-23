@@ -59,6 +59,8 @@ export interface Game {
   objective?: Objective;
   /** Campagne : manière de se battre du camp 1 (absent = l'IA habituelle). */
   style?: Style;
+  /** Campagne : nom du clan ennemi (absent = Mitsuboshi) ; affichage seulement. */
+  clan?: string;
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
@@ -245,11 +247,11 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (ident.kit) u.kit = ident.kit;
   if (zoneOf(q, r) !== owner) u.leftZone = true;
   g.units.push(u);
-  fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0));
+  fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0), undefined, g.clan);
   return u;
 }
 /** Sauvegardes d'avant les noms : chaque pion reçoit un nom et un portrait, sans rien changer d'autre. */
-export function ensureIdentities(g: Game) { fillIdentities(g.units, rng(((g.seed || 1) * 7 + 3) >>> 0)); }
+export function ensureIdentities(g: Game) { fillIdentities(g.units, rng(((g.seed || 1) * 7 + 3) >>> 0), undefined, g.clan); }
 /** Renomme un pion (3 à 6 lettres, nom libre dans la partie). Renvoie le nom retenu, ou null si refusé. */
 export function renameUnit(g: Game, id: number, raw: string): string | null {
   const u = g.units.find(o => o.id === id), n = cleanName(raw);
