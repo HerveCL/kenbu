@@ -60,6 +60,11 @@ async function tour(width, height) {
   await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });
   await click('.campagne .go'); await verifie('arrivee', S, 1); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
   if (await page.evaluate(() => /Ōmi/.test(document.querySelector('.campagne svg')?.textContent || ''))) note('carte', 'le château d\'Ōmi est montré au départ (Hervé, 22/12/2026 : caché jusqu\'à la dernière marche)');
+  // une défaite dont on se relève est une retraite : le bouton le dit (Hervé, 23/12/2026)
+  // graine fixe : le sort du seigneur tombé est tiré d'elle, on essaie jusqu'à ce qu'il en réchappe
+  await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c, s = c.seed; for (let k = 1; k < 40; k++) { c.seed = k; window.kenbuDebug.campFinish(false, 0); if (!document.querySelector('.campagne .grave')) break; } c.seed = s; }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan-defaite', S, 1);
+  if ((await page.textContent('[data-act=accept]')).trim() !== 'Battre en retraite') note('bilan-defaite', 'le bouton ne dit pas que la campagne continue');
+  await click('[data-act=retry]'); await page.waitForFunction(() => window.kenbuDebug.campBattle && !document.querySelector('[data-act=retry]')?.offsetParent);
   await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1);
   // la renommée passe de 6 à 7 après la 2e bataille : annoncé dans le bilan, et seulement là (Hervé, 23/12/2026)
   if (await page.$('.ledger .ren')) note('bilan' + suf, 'renommée annoncée trop tôt');
@@ -70,6 +75,9 @@ async function tour(width, height) {
   await click('[data-act=map]'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-carte-choix${suf}.png` }); await click('.campagne [data-act=camp]');
   const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
   await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: 5, wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
+  if (!/^Le camp de/.test(await page.textContent(S + ' h1'))) note('camp', 'titre du camp après une victoire');
+  await va('camp-retraite', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.results[c.path[c.path.length - 1]] = 'defaite'; d.goto('camp'); }, 1);
+  if (!/^Retraite de/.test(await page.textContent(S + ' h1'))) note('camp-retraite', 'le titre ne parle pas de retraite');
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
   await va('arrivee-objectif', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
   await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);

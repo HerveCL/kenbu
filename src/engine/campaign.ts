@@ -61,6 +61,8 @@ export interface Campaign {
   version: 1; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
   nodes: MapNode[]; path: number[]; step: number;
   clan: Member[]; lord: number; nextCid: number; koku: number; kits: number;
+  /** Troupes à qui le joueur a confié un kit (cid) ; voir porteurs(), qui complète et corrige cette liste. */
+  porteurs?: number[];
   memorial: { name: string; type: UnitType; province: string; portrait?: number }[];
   status: 'en_cours' | 'gagnee' | 'perdue'; lostWhy?: string;
   /** Bataille en cours : nœud, clan avant la bataille (pour la recommencer en mode normal) et si elle a déjà été recommencée. */
@@ -217,6 +219,16 @@ export function enter(c: Campaign, id: number): Game | null {
   c.current = { node: id, before: JSON.parse(JSON.stringify(c.clan)), beforeKoku: c.koku, beforeKits: c.kits, retried: false };
   return battle(c);
 }
+/** Qui porte les kits de soin (cid → nombre) : un par troupe, d'abord celles choisies au camp, puis le seigneur et les plus précieuses
+ *  (Hervé, 23/12/2026 : voir qui porte un kit et pouvoir le confier à un autre). Un clan plus petit que ses kits en donne deux au seigneur. */
+export function porteurs(c: Campaign): Map<number, number> {
+  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+  const choisis = (c.porteurs || []).flatMap(cid => c.clan.filter(m => m.cid === cid));
+  const autres = c.clan.filter(m => !choisis.includes(m)).sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VAL[b.type] - VAL[a.type]) || (a.cid - b.cid));
+  const rang = [...choisis, ...autres], kitOf = new Map<number, number>();
+  for (let k = 0; k < c.kits && rang.length; k++) { const m = rang[k % rang.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
+  return kitOf;
+}
 /** Partie de la bataille en cours (la même à chaque essai). */
 export function battle(c: Campaign): Game {
   const n = node(c, c.current!.node), seed = (c.seed * 101 + n.id * 7) >>> 0 || 1;
@@ -224,11 +236,7 @@ export function battle(c: Campaign): Game {
   g.rules = { renfort: true };
   battleTerrain(g, n.relief, seed);
   const rand = rng(seed * 3 + 1);
-  // kits de soin : un par pion, aux plus précieux d'abord (le seigneur en premier)
-  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
-  const carriers = c.clan.slice().sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VAL[b.type] - VAL[a.type]) || (a.cid - b.cid));
-  const kitOf = new Map<number, number>();
-  for (let k = 0; k < c.kits; k++) { const m = carriers[k % carriers.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
+  const kitOf = porteurs(c);
   autoPlace(g, 0, c.clan.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid) })), rand);
   setupEnemy(g, c, n, rand);
   g.phase = 'placement';
@@ -259,7 +267,7 @@ function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
 
 // ---------- après la bataille ----------
 export interface Outcome {
-  won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number;
+  won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number }[];
   lordDead: boolean; canRetry: boolean;
 }
@@ -269,7 +277,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   const rand = rng(c.seed * 557 + n.id * 13 + (c.current!.retried ? 99 : 0));
   const members: Member[] = JSON.parse(JSON.stringify(c.clan));
   const kits = g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0);
-  const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, kills: 0, kits, wounded: [], dead: [], lordDead: false, canRetry: false };
+  const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, kills: 0, kits, porteurs: g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid!), wounded: [], dead: [], lordDead: false, canRetry: false };
   members.forEach(m => {
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
     if (alive) { m.xp = alive.xp; return; }
@@ -297,7 +305,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
   c.clan = o.members;
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
-  c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.results[n.id] = o.won ? 'victoire' : 'defaite';
+  c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
@@ -325,10 +333,13 @@ export function visible(c: Campaign): MapNode[] {
 }
 
 // ---------- le camp ----------
+/** Fige les porteurs actuels : recruter ou promouvoir une troupe ne lui passe pas le kit d'une autre. */
+const figer = (c: Campaign) => { c.porteurs = [...porteurs(c).keys()]; };
+function ouvert(c: Campaign) { if (c.status !== 'en_cours' || c.current) throw new Error('Le camp est fermé pendant une bataille'); }
 function pay(c: Campaign, price: number) {
-  if (c.status !== 'en_cours' || c.current) throw new Error('Le camp est fermé pendant une bataille');
+  ouvert(c);
   if (c.koku < price) throw new Error('Pas assez de koku');
-  c.koku -= price;
+  c.koku -= price; figer(c);
 }
 const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid === cid); if (!m) throw new Error('Pion absent du clan'); return m; };
 /** Plafond qui s'appliquera à la prochaine bataille. */
@@ -361,10 +372,17 @@ export function buyKit(c: Campaign) {
   if (c.kits >= MAX_KITS) throw new Error('Deux kits de soin au plus');
   pay(c, PRICES.kit); c.kits++;
 }
+/** Confie le kit d'une troupe à une autre qui n'en a pas (gratuit). */
+export function giveKit(c: Campaign, from: number, to: number) {
+  ouvert(c); member(c, to); const k = porteurs(c);
+  if (!k.get(from)) throw new Error('Cette troupe ne porte pas de kit');
+  if (k.get(to)) throw new Error('Cette troupe porte déjà un kit');
+  c.porteurs = [...k.keys()].map(cid => (cid === from ? to : cid));
+}
 /** Renvoyer un pion (gratuit) pour faire de la place ; jamais le seigneur. */
 export function dismiss(c: Campaign, cid: number) {
   if (cid === c.lord) throw new Error('On ne renvoie pas son seigneur');
-  member(c, cid); c.clan = c.clan.filter(m => m.cid !== cid);
+  member(c, cid); figer(c); c.clan = c.clan.filter(m => m.cid !== cid);
 }
 /** Sanctuaire : offrande (+8 koku), rōnin (un kiba-musha de niveau 2 rejoint le clan pour 6 koku, s'il y a la place), rumeur (armée de la prochaine bataille connue). */
 export const RONIN_PRICE = 6, OFFERING = 8;
@@ -376,7 +394,7 @@ export function sanctuary(c: Campaign, accept = true): string {
   if (r.event === 'offrande') { c.koku += OFFERING; return 'Les moines t\'offrent ' + OFFERING + ' koku.'; }
   if (r.event === 'rumeur') { c.scout = true; return 'Une rumeur te révèle l\'armée ennemie de la prochaine bataille et la route au-delà.'; }
   if (clanPoints(c) + cost('cavalier') > nextCap(c) || c.koku < RONIN_PRICE) { r.used = false; throw new Error('Pas de place ou pas assez de koku pour le rōnin'); }
-  c.koku -= RONIN_PRICE;
+  c.koku -= RONIN_PRICE; figer(c);
   const m = join(c, 'cavalier', pick(WEAPON_KEYS, rng(c.seed * 5 + r.node)), rng(c.seed * 11 + r.node), undefined, undefined, 2);
   return 'Le rōnin ' + m.name + ' rejoint ton clan.';
 }

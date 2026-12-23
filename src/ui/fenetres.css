@@ -13,7 +13,7 @@
 .dpied button:not(#toCamp,#toPlace),.dreprise button,#campagne .sheet .btn:not(.main){min-height:40px;height:auto;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1.2 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
 .dpied button:not(#toCamp,#toPlace):hover,.dreprise button:hover,#campagne .sheet .btn:not(.main):hover:not(:disabled){background:#4a2c1812;text-decoration-color:var(--sepia);text-decoration-thickness:2px}
 #campagne .sheet .btn:not(.main):disabled{opacity:1;color:#4a2c1899;font-weight:400;text-decoration:none}
-#campagne .sheet .btn:focus-visible,#campagne .wc:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+#campagne .sheet .btn:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 
 /* ---------- fenêtres de départ ---------- */
 .depart .petit,.depart .drang,.depart .darme,.dopt .lvd,.dban small{font-size:15px}
@@ -30,17 +30,15 @@
 #campagne .sheet h2 small{font:400 15px/1.2 Faustina,serif;color:var(--sepia2);opacity:1}
 #campagne .sheet .portrait{border:0;background:none;border-radius:6px}
 #campagne .sheet .nm{font:700 17px/1.15 Faustina,serif}
-#campagne .sheet :is(.ty,.lv,.none,.arm,.why,.ped,.ptsinfo,.na,.na,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
-#campagne .sheet .ty{color:var(--sepia2)}#campagne .sheet :is(.st,.lordst){color:#a87a1c}
-#campagne .koku b,#campagne .rencount b{font:700 22px/1 Faustina,serif}#campagne .rencount{color:var(--sepia);font:400 15px/1 Faustina,serif}
+#campagne .sheet :is(.ty,.ped,.ptsinfo,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
+#campagne .sheet .ty{color:var(--sepia2)}#campagne .sheet :is(.lordst){color:#a87a1c}
 #campagne .sheet .chev{color:var(--bengara)}
 #campagne .foot{margin-top:20px}#campagne .fb{align-items:center;gap:22px}
 #campagne .sheet .res{margin-bottom:22px}#campagne .sheet .res p{font-weight:400;opacity:1;color:var(--sepia2)}
 /* alerte : toujours un picto et un texte, en vermillon */
-#campagne .sheet :is(.wd,.wd2 b,.ptsbox p.no,.grave,.tag.dead,.tag.saved){color:#a02a20;font-weight:700}
-#campagne .sheet :is(.wd,.wd2 b,.tag.saved,.ptsbox p.no,.grave)::before{content:"";display:inline-block;width:.8em;height:1em;margin-right:6px;vertical-align:-.12em;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
+#campagne .sheet :is(.wd2 b,.ptsbox p.no,.grave,.tag.dead,.tag.saved){color:#a02a20;font-weight:700}
+#campagne .sheet :is(.wd2 b,.tag.saved,.ptsbox p.no,.grave)::before{content:"";display:inline-block;width:.8em;height:1em;margin-right:6px;vertical-align:-.12em;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
 #campagne .sheet :is(.ptsbox p.no,.grave)::before{width:1em;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M10 1 20 19H0ZM9 7v6h2V7ZM9 14.6v2h2v-2Z'/%3E%3C/svg%3E")}
-#campagne .sheet .wd{padding:0;border:0;background:none;font-size:15px;line-height:1.25}
 /* bilan : le clan en grands portraits, sans cartes */
 #campagne .bil{gap:56px}#campagne .ledger{flex-basis:340px;font-size:17px}
 #campagne .ln{padding:7px 0;border-bottom:1px solid #4a2c1822}#campagne .ln.sum{border-top:1px solid var(--sepia);border-bottom:0;font-size:17px;font-weight:700}
@@ -53,27 +51,6 @@
 #campagne .card .cross{font-family:Faustina,serif}
 #campagne .tag.ok{font-weight:400;color:var(--sepia2)}
 #campagne .card .wd2{margin-top:0;padding:0;border:0;background:none;font-size:15px;line-height:1.3;color:var(--sepia2)}#campagne .card .wd2 b::before{display:none!important}
-/* camp : un registre à filets, sans boîtes */
-#campagne .cols{gap:56px}#campagne .shop{flex-basis:340px}
-#campagne .sheet .row{grid-template-columns:64px minmax(104px,1fr) 84px minmax(96px,1fr) 78px 112px 104px 88px;padding:8px 0;border-bottom:1px solid #4a2c1822}
-#campagne .sheet .row.hd{padding:0 0 4px;border-bottom-color:#4a2c1855;font:400 15px/1.2 Faustina,serif;align-items:end}
-#campagne .sheet .row .portrait{width:64px!important;height:64px!important}
-#campagne .sl .btn:not(.main){min-height:44px;display:block;text-align:center;white-space:normal;padding:2px 4px;font-size:15px;text-underline-offset:4px}
-#campagne .btn .p{display:inline-block;width:100%;margin-top:2px;font-weight:400;text-decoration:none;opacity:1;color:var(--sepia2)}#campagne .btn:disabled .p{color:inherit}
-#campagne .sheet .free{border:0!important;justify-content:flex-start;margin:0;padding:12px 0;opacity:1;font-size:15px;color:var(--sepia2)}
-#campagne .shop .it,#campagne .shop .it.off{gap:10px;margin:0;padding:12px 0;border:0;border-bottom:1px solid #4a2c1822;border-radius:0;background:none}
-#campagne .shop .it .t b{font:700 17px/1.2 Faustina,serif}#campagne .shop .it .t span{font-size:15px;line-height:1.3;opacity:1;color:var(--sepia2)}#campagne .shop .it.off .t span{color:#8a2a20}
-#campagne .shop .it .btn:not(.main){width:auto;width:84px;display:block;text-align:center;white-space:normal;text-underline-offset:4px}
-#campagne .shop .ped{margin:12px 0 0}#campagne .rw{font-size:15px}#campagne .rw em{font-style:normal}
-#campagne .wc{width:36px;height:36px;border:0;border-radius:6px;background:none;opacity:.6}#campagne .wc:hover:not(:disabled){background:#4a2c1812;opacity:1}
-#campagne .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}#campagne .wc:disabled{opacity:.3}
-/* écran peu haut : six troupes tiennent sans défiler */
-@media(max-height:860px){
-#campagne .sheet:has(.cols){padding:22px 36px 18px}#campagne .sheet:has(.cols) h1{font-size:32px}#campagne .sheet:has(.cols) .head{margin-bottom:6px}
-#campagne .cols{gap:36px}#campagne .shop{flex-basis:300px}#campagne .sheet:has(.cols) .foot{margin-top:8px}
-#campagne .sheet .row{grid-template-columns:50px 122px 76px minmax(150px,1fr) 58px 72px 84px 76px;padding:5px 0}#campagne .sheet .row .portrait{width:50px!important;height:50px!important}
-#campagne .row .lv .st{display:none}#campagne .sl .btn:not(.main){min-height:38px}
-}
 /* arrivée, haltes */
 #campagne .arr{gap:48px;align-items:flex-start}#campagne .arr .vig{align-self:center}
 #campagne .arr p,#campagne .halte p{max-width:66ch;font-size:17px;line-height:1.45}
