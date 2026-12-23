@@ -5,8 +5,9 @@ export interface P3 { x: number; y: number; z: number }
 /** Forme d'un modèle : cubes pleins, coin bas de la grille, côté d'un cube. */
 export interface Volume { plein: Uint8Array; n: [number, number, number]; o: [number, number, number]; c: number }
 
-/** Range les facettes d'un modèle dans une grille (`fin` cubes sur le plus grand côté). */
-export function volume(pos: ArrayLike<number>, idx: ArrayLike<number> | null, fin = 28): Volume {
+/** Range les facettes d'un modèle dans une grille (`fin` cubes sur le plus grand côté). 28 cubes bouchaient les vides entre les branches
+ *  des pins : un arbre s'effaçait sans cacher personne, selon le vent dans le fanion (23/12/2026). */
+export function volume(pos: ArrayLike<number>, idx: ArrayLike<number> | null, fin = 56): Volume {
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < pos.length; i++) { const k = i % 3; lo[k] = Math.min(lo[k], pos[i]); hi[k] = Math.max(hi[k], pos[i]); }
   const c = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 1e-6) / fin, n = [0, 1, 2].map(k => Math.floor((hi[k] - lo[k]) / c) + 1) as [number, number, number];
