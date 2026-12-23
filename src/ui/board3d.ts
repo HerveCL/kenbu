@@ -433,14 +433,14 @@ export class Board3D {
     if (this.aOuvrir || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const bas = TILT_BAS - Math.asin(this.view.dir.y), fond = this.turn(0, -1), demande = performance.now();
     const pose = (k: number) => { const r = 1 - k * k * (3 - 2 * k); this.tiltOff = bas * r; this.orbYaw = -0.2 * r; this.zoom = 1 + 0.55 * r; this.pan.set(fond.x * 3.4 * r, 0, fond.z * 3.4 * r); this.applyView(); };
-    let part = false, ms = 0, avant = 0, vue = 0;
+    let part = false, ms = 0, avant = 0, vue = 0, limite = Infinity;
     const fin = () => { cancelAnimationFrame(vue); ['pointerdown', 'wheel', 'keydown'].forEach(n => window.removeEventListener(n, passer, true)); this.finOuverture = null; this.tiltOff = this.orbYaw = 0; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); };
     const passer = (e: Event) => { if (e.target === this.canvas) { e.stopPropagation(); if (e.type === 'pointerdown') this.dragged = true; } fin(); }; // ce clic-là ne choisit aucune case
     const pas = (t: number) => {
-      part ||= this.objets !== 'charge' && this.figurines !== 'charge' || t - demande > 2500; // on attend que le décor soit posé
+      part ||= this.objets !== 'charge' && this.figurines !== 'charge' || t - demande > 2500; if (part) limite = Math.min(limite, t + 6000); // on attend que le décor soit posé ; jamais plus de 6 s, même sur un PC très lent
       if (part && avant) ms += Math.min(100, t - avant); avant = t; // sur un PC lent, le geste dure plus longtemps au lieu de sauter
       const k = Math.max(0, Math.min(1, (ms - 500) / 2200)); if (k > 0) pose(k); // une demi-seconde sur le lieu, puis le recul
-      if (k < 1) vue = requestAnimationFrame(pas); else fin();
+      if (k < 1 && t < limite) vue = requestAnimationFrame(pas); else fin();
     };
     ['pointerdown', 'wheel', 'keydown'].forEach(n => window.addEventListener(n, passer, { capture: true }));
     this.finOuverture = fin; pose(0); vue = requestAnimationFrame(pas);
@@ -476,7 +476,7 @@ export class Board3D {
   }
   turned() { return Math.abs(this.orbYaw) > 0.01 || Math.abs(this.tiltOff) > 0.01; }
   camAngles() { return { yaw: this.orbYaw, tilt: this.tiltOff }; }
-  zoomed() { return this.zoom > 1.01; }
+  zoomed() { return !this.finOuverture && this.zoom > 1.01; }
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }

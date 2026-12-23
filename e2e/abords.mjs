@@ -11,16 +11,18 @@ const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
 const ouvrir = async (o = {}) => {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: o.calme ? 'reduce' : 'no-preference' })).newPage(); page.setDefaultTimeout(process.env.CI ? 120000 : 60000);
   page.on('pageerror', e => ok(false, 'erreur JS ' + e.message)); page.on('console', m => { if (m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text())) ok(false, 'console ' + m.text()); });
-  await page.goto(base + '?leger&notuto&saison=ete&heure=jour&seed=5' + (o.q || '')); if (await page.isVisible('#aNew')) await page.click('#aNew'); await page.click('#randClan'); await page.click('#toPlace'); await page.waitForFunction(() => window.kenbu3d?.decor); return page;
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window); let n = -1; window.requestAnimationFrame = f => { if (!window.gel) return raf(f); window.gel.set(n, f); return n--; }; window.cancelAnimationFrame = i => { window.gel?.delete(i); caf(i); }; });
+  await page.goto(base + '?leger&notuto&saison=ete&heure=jour&seed=5' + (o.q || '')); if (await page.isVisible('#aNew')) await page.click('#aNew'); await page.click('#randClan'); if (o.gel) await page.evaluate(() => { window.gel = new Map(); }); await page.click('#toPlace'); await page.waitForFunction(() => window.kenbu3d?.decor, null, { polling: 200 }); return page;
 };
 const angle = p => p.evaluate(() => Math.round(window.kenbu3d.camAngles().tilt * 180 / Math.PI)), poses = p => p.evaluate(() => window.kenbuDebug.game.units.filter(u => u.owner === 0).length);
 
-const p = await ouvrir();
+const p = await ouvrir({ gel: true }); // images arrêtées : l’ouverture reste à son début, même sur une machine lente
 ok(await angle(p) < -10, 'la bataille s’ouvre près du lieu, caméra basse (' + await angle(p) + '°)');
-ok(!(await p.isVisible('#overview')), 'pas de bouton « Vue d’ensemble » pendant l’ouverture');
+await p.evaluate(() => { document.querySelector('#autoPlace').click(); document.querySelector('#resetPlace').click(); }); // écran redessiné pendant l’ouverture : le bouton apparaissait (GitHub, 23/12/2026)
+ok(await angle(p) < -10 && !(await p.isVisible('#overview')), 'pas de bouton « Vue d’ensemble » pendant l’ouverture');
 const c = await p.evaluate(() => { const r = document.querySelector('#board3d').getBoundingClientRect(); return { x: r.left + r.width * 0.25, y: r.top + r.height * 0.6 }; });
 await p.mouse.click(c.x, c.y); ok(await angle(p) === 0, 'un clic mène à la vue habituelle'); ok(await poses(p) === 0, 'ce clic ne pose aucun pion');
-await p.evaluate(() => { window.kenbuFast = true; }); await p.click('#autoPlace'); await p.click('#start'); await p.waitForFunction(() => window.kenbu3d.objets === 'ok' && window.kenbu3d.figurines === 'ok');
+await p.evaluate(() => { window.kenbuFast = true; const g = window.gel; window.gel = null; g.forEach(f => window.requestAnimationFrame(f)); }); await p.click('#autoPlace'); await p.click('#start'); await p.waitForFunction(() => window.kenbu3d.objets === 'ok' && window.kenbu3d.figurines === 'ok');
 ok(await angle(p) === 0, 'pas de seconde ouverture dans la même bataille');
 await p.evaluate(() => { const b = window.kenbu3d; b.orbit(0, -2); b.renderNow(); });
 const e = await p.evaluate(() => { const b = window.kenbu3d, v = b.camera.getWorldDirection(b.camera.position.clone()); return { bas: Math.round(40 + b.camAngles().tilt * 180 / Math.PI), haut: -Math.asin(v.y) * 180 / Math.PI - 15 }; });
