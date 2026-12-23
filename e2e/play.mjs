@@ -94,8 +94,10 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const clickCell = (q, r) => vp.v3d ? settle().then(() => page.evaluate(([q, r]) => window.kenbu3d.tapCell(q, r), [q, r])).then(at)
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
-  const clickFig = id => vp.v3d ? page.evaluate(id => window.kenbuArena3d.tapFighter(id), id).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
-  const clickACell = (x, y) => vp.v3d ? page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y]).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
+  // la caméra de l'arène peut glisser vers un pion : viser pendant qu'elle bouge, c'est cliquer à côté (23/12/2026) ; on attend qu'elle soit posée
+  const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 20000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
+  const clickFig = id => vp.v3d ? posee().then(() => page.evaluate(id => window.kenbuArena3d.tapFighter(id), id)).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
+  const clickACell = (x, y) => vp.v3d ? posee().then(() => page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y])).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
   const checkArena3d = async when => {
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
@@ -380,9 +382,12 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200);
         // le chronomètre tourne dans la page : vu d'ici, la réponse d'un navigateur occupé à dessiner arrive plusieurs images en retard
         // (23/12/2026 : 14,9 s pour deux images dessinées en 5,6 s ; l'essai échouait sur GitHub alors que le plateau respirait)
-        const vie = await page.evaluate(() => new Promise(fin => { const k = window.kenbu3d, f0 = k.frames, t0 = performance.now();
-          const t = setInterval(() => { const n = k.frames - f0, ms = Math.round(performance.now() - t0); if (n >= 2 || ms > 15000) { clearInterval(t); fin({ n, ms }); } }, 50); })), alive = vie.n >= 2 && vie.ms <= 15000;
-        console.log(vp.name, 'respiration au repos :', vie.n, 'images en', vie.ms, 'ms');
+        // délai : 15 s, ou cinq fois le temps que cette machine met à dessiner une image (60 s au plus). Le même plateau prend 4 s ou plus de 15 s
+        // selon la machine que prête GitHub (23/12/2026) ; un plateau figé, lui, ne dessine jamais la 2e image et échoue toujours
+        const vie = await page.evaluate(() => new Promise(fin => { const k = window.kenbu3d, d0 = performance.now(); k.sample(); // sample dessine une image et la relit : elle est vraiment finie
+          const image = Math.round(performance.now() - d0), max = Math.min(60000, Math.max(15000, 5 * image)), f0 = k.frames, t0 = performance.now();
+          const t = setInterval(() => { const n = k.frames - f0, ms = Math.round(performance.now() - t0); if (n >= 2 || ms > max) { clearInterval(t); fin({ n, ms, image, max }); } }, 50); })), alive = vie.n >= 2;
+        console.log(vp.name, 'respiration au repos :', vie.n, 'images en', vie.ms, 'ms (une image :', vie.image, 'ms, délai :', vie.max, 'ms)');
         const g0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
         const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
         if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (' + vie.n + ' image(s) en ' + Math.round(vie.ms / 1000) + ' s, au moins 2 attendues)');
