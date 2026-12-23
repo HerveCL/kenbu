@@ -24,7 +24,7 @@ const essai = async taille => {
   if (!/Jour 1 · Printemps/.test(await page.textContent('.cart'))) note(nom, 'date du départ absente du rouleau');
   // clic sur Mikawa : la bataille, sans marche même hors du mode rapide
   await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.hit');
-  if (await ecran() !== 'arrivee' || !/Mikawa/.test(await page.textContent('.arr h1'))) note(nom, 'un clic sur Mikawa ne lance pas la bataille');
+  if (await ecran() !== 'arrivee' || !/Mikawa/.test(await page.textContent('.arr .lieu'))) note(nom, 'un clic sur Mikawa ne lance pas la bataille');
   for (const k of [2, 4, 7]) { // été, automne, dernière marche sur le château
     await etape(page, k); const a = await lire(page), but = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return c.nodes.find(n => n.step === c.step).id; });
     if (await page.locator('.cart .sais .dots i.d').count() !== k) note(nom, `étape ${k + 1} : les points du rouleau ne suivent pas`);

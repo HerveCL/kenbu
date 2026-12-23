@@ -4,8 +4,10 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import './camp.css';
+import './arrivee.css';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
-import { ABREGE } from './bandeau';
+import { ABREGE, embleme } from './bandeau';
+import { poserAdversaire } from './blason';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
@@ -507,27 +509,36 @@ function drawCamp() {
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
 const habitudes = (n: MapNode) => `Ce clan ${CARACTERES[n.clan!].texte}. ${STYLE_TEXTE[CARACTERES[n.clan!].style]}`;
-const ARRIVE: Record<C.NodeKind, (n: MapNode) => string> = {
-  bataille: n => `Le clan ${esc(n.clan)} tient la province et range son armée face à la tienne.`,
-  elite: n => `Le clan ${esc(n.clan)} s'est retranché ici avec ses meilleurs guerriers : un combat plus dur, mais un butin doublé.`,
-  village: () => 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.',
-  sanctuaire: () => 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
-  chateau: n => `Le château d'Ōmi se dresse devant toi. Le clan ${esc(n.clan)} y livre sa dernière bataille.`,
+const HALTE: Record<'village' | 'sanctuaire', string> = {
+  village: 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.',
+  sanctuaire: 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
 };
-/** Fenêtre d'arrivée dans une province : ce qui t'attend, l'armée ennemie et le butin espéré. */
+const LIEU: Record<'bataille' | 'elite' | 'chateau', string> = { bataille: 'Bataille en', elite: 'Camp retranché en', chateau: 'Dernière bataille, au château d\'' };
+/** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, sa vie, puis le combat en quelques lignes
+ *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026). Village ou sanctuaire : ce qui t'y attend. */
 function drawArrival() {
-  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]), fight = C.isFight(n.kind);
-  const army = fight ? C.enemyClan(cc, n) : [];
-  const foes = army.map(e => `<span class="foe">${rankIcon(e.type, 12)} ${S.TYPES[e.type].name}</span>`).join('');
-  const m = n.kind === 'elite' ? 2 : 1;
-  sheet(`<div class="arr"><img class="vig" src="${VIG[n.kind]}" alt=""><div class="txt">
+  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]);
+  const pied = (t: string) => `<div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${t}</button></div>`;
+  if (n.kind === 'village' || n.kind === 'sanctuaire') {
+    sheet(`<div class="arr"><img class="vig" src="${VIG[n.kind]}" alt=""><div class="txt">
     <div class="kind"><span class="kj">${KIND_KJ[n.kind]}</span>${KIND[n.kind]}</div>
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
-    <p>${ARRIVE[n.kind](n)}</p>
+    <p>${HALTE[n.kind]}</p></div></div>${pied(n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire')}`);
+    return;
+  }
+  poserAdversaire(n.clan);
+  const army = C.armeeEnnemie(cc, n), m = C.chef(army), T = S.TYPES[m.type], x = n.kind === 'elite' ? 2 : 1, clan = esc(n.clan);
+  const troupes = S.TYPE_KEYS.map(t => ({ t, k: army.filter(e => e.type === t).length })).filter(e => e.k)
+    .map(({ t, k }) => `<span class="foe">${rankIcon(t, 12)} ${k > 1 ? k + ' ' : ''}${S.TYPES[t].name}</span>`).join('');
+  const ligne = (k: string, v: string) => `<div><b>${k}</b><span>${v}</span></div>`;
+  sheet(`<div class="arr chef"><div class="apor">${portraitHtml({ owner: 1, type: m.type, portrait: m.portrait, name: m.name }, 430, false, true)}</div><div class="txt">
+    <div class="lieu"><span class="kj">${KIND_KJ[n.kind]}</span><span>${LIEU[n.kind]}${n.kind === 'chateau' ? '' : ' '}<b>${esc(n.province)}</b></span><span class="kj pk">${KANJI[n.province] || ''}</span></div>
+    <h1>${esc(m.name!)}</h1>
+    <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
+    <p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>
     ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
-    ${fight ? `<div class="facts"><div><b>Terrain</b><span>${RELIEF[n.relief]}</span></div><div><b>Armée ennemie</b><span>Renommée ${C.enemyPoints(n, C.stepsOf(cc))} : ${foes}</span></div><div class="hab"><b>Ses habitudes</b><span>${esc(fr(habitudes(n)))}</span></div><div><b>Butin si tu gagnes</b><span>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</span></div></div>` : ''}
-  </div></div>
-  <div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${fight ? 'Au combat' : n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire'}</button></div>`);
+    <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Renommée ${C.enemyPoints(n, C.stepsOf(cc))}</span>`)}${ligne('Au combat', esc(fr(habitudes(n))))}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${n.goal ? '<br>' + GOAL_BONUS : ''}`)}</div>
+  </div></div>${pied('Au combat')}`);
 }
 
 const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
