@@ -72,11 +72,12 @@ async function noOverflow(page, name, what) {
   if (st.mine.length !== 3 || st.mine.some(s => /undefined/.test(s)) || st.phase !== 'play') note(name, 'pions de campagne sans leur identité ' + JSON.stringify(st));
   if (!st.mine.some(s => !s.endsWith(':0'))) note(name, 'kits de soin pas portés par le clan ' + JSON.stringify(st));
   // tours joués en cliquant (plan de l'IA pour ton camp), combats résolus automatiquement
-  let guard = 0;
+  let guard = 0, etendard = '';
   while (guard++ < 400) {
     const s = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; return { over: !document.getElementById('campagne').hidden, modal: !document.getElementById('modal').hidden, turn: g.turn, winner: g.winner, end: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (s.over) break;
     if (s.modal) { const b = await page.$('#cont'); if (b) await b.click(); else { note(name, 'fenêtre inattendue pendant la bataille'); break; } continue; }
+    if (s.winner !== null && await page.isVisible('#bFin')) { etendard = await page.textContent('#etendard'); await page.click('#bFin'); continue; } // l'étendard dit le butin avant le bilan (Hervé, 23/12/2026)
     if (s.winner !== null) { await page.waitForTimeout(100); continue; }
     if (s.turn !== 0) { await page.waitForTimeout(80); continue; }
     if (s.end) { await page.click('#endTurn'); continue; }
@@ -90,6 +91,7 @@ async function noOverflow(page, name, what) {
   if (!(await page.isVisible('[data-act=accept]'))) note(name, 'pas de bilan après la bataille de campagne');
   const led = await page.evaluate(() => [...document.querySelectorAll('.campagne .ledger .ln')].map(l => l.textContent));
   if (!led.some(t => /Butin de la bataille/.test(t)) || !led.some(t => /Trésor du clan/.test(t))) note(name, 'bilan : butin sans liste ni total ' + JSON.stringify(led));
+  const dit = t => (String(t).match(/\+(\d+)\s*koku/) || [])[1]; if (!dit(etendard) || dit(etendard) !== dit(led.find(t => /Butin de la bataille/.test(t)))) note(name, `étendard du plateau absent ou faux : « ${etendard} »`);
   if (await page.$('.campagne .card .dice')) note(name, 'bilan : la phrase sur les chances de survie est revenue');
   await page.screenshot({ path: 'shots/campagne-jouee-2-bilan.png', fullPage: true });
   const saved = await page.evaluate(() => localStorage.getItem('kenbu.save.v1'));
@@ -298,7 +300,7 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi'] : ['Place ton seigneur ★ à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi'] : ['Place ton seigneur à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
       const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
       const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
@@ -313,7 +315,7 @@ const objectif = async ([kind, [width, height]]) => {
   await page.screenshot({ path: `shots/${name}.png` });
   if (kind === 'escorte') { // fin du tour : le seigneur est au bord, la bataille est gagnée
     await page.evaluate(() => { const g = window.kenbuDebug.game; g.phase = 'play'; g.turn = 0; g.movesLeft = 0; window.kenbuDebug.render(); });
-    await page.click('#endTurn'); await page.waitForSelector('[data-act=accept]');
+    await page.click('#endTurn'); await page.click('#bFin'); await page.waitForSelector('[data-act=accept]');
     const led = await page.textContent('.campagne .ledger'); if (!/Objectif rempli : escorte/.test(led)) note(name, 'bilan : objectif rempli absent ' + led);
     await noOverflow(page, name, 'bilan');
   }

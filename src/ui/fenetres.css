@@ -31,7 +31,7 @@
 #campagne .sheet .portrait{border:0;background:none;border-radius:6px}
 #campagne .sheet .nm{font:700 17px/1.15 Faustina,serif}
 #campagne .sheet :is(.ty,.ped,.ptsinfo,.sp){font-size:15px;line-height:1.3;color:var(--sepia2);opacity:1}
-#campagne .sheet .ty{color:var(--sepia2)}#campagne .sheet :is(.lordst){color:#a87a1c}
+#campagne .sheet .ty{color:var(--sepia2)}
 #campagne .sheet .chev{color:var(--bengara)}
 #campagne .foot{margin-top:20px}#campagne .fb{align-items:center;gap:22px}
 #campagne .sheet .res{margin-bottom:22px}#campagne .sheet .res p{font-weight:400;opacity:1;color:var(--sepia2)}
@@ -47,7 +47,7 @@
 #campagne .card,#campagne .card.fall{padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--sepia)}
 #campagne .card .portrait{width:clamp(96px,17vh,170px)!important;height:clamp(96px,17vh,170px)!important;margin-bottom:6px}
 #campagne .card .nm{font-size:22px}#campagne .card .evt{display:none}#campagne .card .ev{margin-top:2px;font-size:15px}
-#campagne .card :is(.tag,.up){margin-top:4px;padding:0;border:0;background:none;font-size:17px;line-height:1.25}#campagne .card .up{color:var(--sepia);font-size:15px}
+#campagne .card :is(.tag,.up){margin-top:4px;padding:0;border:0;background:none;font-size:17px;line-height:1.25}#campagne :is(.card .up,.card .ev b,.ln.sum b){color:var(--gain)}#campagne .card .up{font-size:15px}
 #campagne .card .cross{font-family:Faustina,serif}
 #campagne .tag.ok{font-weight:400;color:var(--sepia2)}
 #campagne .card .wd2{margin-top:0;padding:0;border:0;background:none;font-size:15px;line-height:1.3;color:var(--sepia2)}#campagne .card .wd2 b::before{display:none!important}
