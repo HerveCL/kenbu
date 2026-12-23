@@ -42,6 +42,7 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
     { nom: 'Satoru', histoire: 'Il veut tout le Japon, et il le veut vite.' },
     { nom: 'Kohei', histoire: 'Vingt sièges derrière lui. Il n\'a plus rien à prouver.' },
     { nom: 'Makoto', histoire: 'Il sourit toujours avant de donner l\'ordre.' },
+    { nom: 'Hisao', histoire: 'Vieux cerf du clan. Il a survécu à tous ses rivaux.' },
   ],
   1: [
     { nom: 'Takeo', histoire: 'Stratège. Il gagne ses batailles la veille.' },
@@ -50,15 +51,15 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
   ],
 };
 
-/** Taille de la réserve de visages par rang (seigneurs : par clan). */
-export const PORTRAITS: Record<UnitType, number> = { soldat: SOLDATS.length, cavalier: CAVALIERS.length, roi: SEIGNEURS[0].length };
+/** Taille de la réserve de visages d'un rang (les seigneurs ne sont pas aussi nombreux dans chaque clan). */
+export const nbVisages = (owner: Player, type: UnitType): number => (type === 'soldat' ? SOLDATS : type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner]).length;
 /** Un kiba-musha promu daimyō garde son visage : son portrait est le numéro du cavalier, plus PROMU. */
 export const PROMU = 100;
 /** Rang et numéro du dessin d'un portrait. */
 export const dessin = (type: UnitType, portrait: number): { type: UnitType; n: number } => (type === 'roi' && portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait });
-export const portraitValide = (type: UnitType, portrait: number | undefined): portrait is number => {
+export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number => {
   if (portrait === undefined || !Number.isInteger(portrait) || portrait < 0) return false;
-  const d = dessin(type, portrait); return d.n < PORTRAITS[d.type];
+  const d = dessin(type, portrait); return d.n < nbVisages(owner, d.type);
 };
 export function personnage(owner: Player, type: UnitType, portrait: number): Personnage {
   const d = dessin(type, portrait); return (d.type === 'soldat' ? SOLDATS : d.type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner])[d.n];

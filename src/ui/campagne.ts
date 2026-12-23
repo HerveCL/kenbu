@@ -600,7 +600,7 @@ function onClick(e: Event) {
 /** « La galerie » pour une recrue qui n'a pas encore combattu (Hervé, 23/12/2026) ; les morts du clan ne reviennent pas. */
 function galerie(cid: number) {
   const cc = c!, m = cc.clan.find(x => x.cid === cid)!, pris = new Map<string, string>();
-  cc.memorial.forEach(d => { if (portraitValide(d.type, d.portrait)) pris.set(cleVisage(0, d.type, d.portrait), `${d.name}, tombé au combat (${d.province})`); });
+  cc.memorial.forEach(d => { if (portraitValide(0, d.type, d.portrait)) pris.set(cleVisage(0, d.type, d.portrait), `${d.name}, tombé au combat (${d.province})`); });
   visages(cc.clan.filter(x => x !== m)).forEach(k => pris.set(k, 'Déjà dans ton clan'));
   ouvrirGalerie({ owner: 0, type: m.type, lire: () => m, pris, visage: n => { C.choisirVisage(cc, cid, n); save(); }, nom: n => { const r = C.renommerRecrue(cc, cid, n); save(); return r; }, fermer: () => show() }, `.bvisage[data-cid="${cid}"]`);
 }
