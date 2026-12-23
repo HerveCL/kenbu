@@ -1,6 +1,6 @@
 /* Campagne jouée dans un vrai navigateur (Playwright), en plan 2D et combats automatiques pour aller vite :
    accueil → composition du clan de campagne → carte → vraie bataille (placement de ton clan, armée ennemie en place, tours joués en cliquant)
-   → bilan → camp (achat) → carte avec son sceau → retour à l'accueil → « Reprendre la campagne ». Puis la carte et le camp sur PC et téléphone :
+   → bilan → camp (achat) → carte avec son sceau → retour à l'accueil → « Reprendre la campagne ». Puis la carte et le camp en 1920, 1366 et dans la plus petite fenêtre acceptée :
    rien ne déborde de l'écran. Captures dans shots/campagne-*.png. */
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -21,8 +21,8 @@ async function noOverflow(page, name, what) {
     const scroller = root.querySelector('.sheet');
     root.querySelectorAll('button, .cband, .cart, .leg, .chron').forEach(e => {
       const b = e.getBoundingClientRect(); if (!b.width) return;
-      const inSheet = scroller && scroller.contains(e) && scroller.scrollHeight > scroller.clientHeight; // la feuille du téléphone défile
-      if (b.left < -1 || b.right > vw + 1 || (!inSheet && (b.top < -1 || b.bottom > vh + 1))) out.push((e.className || e.tagName) + ' hors écran');
+      const inSheet = scroller && scroller.contains(e) && scroller.scrollHeight > scroller.clientHeight; // dans une petite fenêtre, la feuille défile
+      if (b.left < -1 || b.right > vw + 1 || (!inSheet && (b.top < -1 || b.bottom > vh + 1))) out.push((e.className || e.tagName) + ' ' + (e.getAttribute('aria-label') || '') + ' hors écran ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
       if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2) out.push('texte coupé : ' + e.textContent.trim().slice(0, 30));
     });
     return out;
@@ -30,10 +30,10 @@ async function noOverflow(page, name, what) {
   if (r.length) note(name, what + ' : ' + r.slice(0, 5).join(' ; '));
 }
 
-// ---------- une bataille de campagne jouée pour de vrai (plan 2D, téléphone) ----------
+// ---------- une bataille de campagne jouée pour de vrai (plan 2D) ----------
 {
-  const name = 'campagne-tel';
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const name = 'campagne-jouee';
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
   page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
@@ -42,7 +42,7 @@ async function noOverflow(page, name, what) {
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aNew,aCamp,aHelp' + (page.viewportSize().width >= 1100 ? ',aOpt,aQuit' : '')) note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aNew,aCamp,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
@@ -53,23 +53,15 @@ async function noOverflow(page, name, what) {
   await page.click('[data-cmode="honneur"]'); await page.click('[data-cmode="normal"]');
   await page.click('#toCamp');
   await page.waitForSelector('.cmapcv[data-painted]');
-  await page.screenshot({ path: 'shots/campagne-tel-1-carte.png' });
+  await page.screenshot({ path: 'shots/campagne-jouee-1-carte.png' });
   await noOverflow(page, name, 'carte');
   const c0 = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return { n: c.clan.length, lord: c.clan.find(m => m.cid === c.lord)?.type, step: c.step, kits: c.kits, names: c.clan.map(m => m.name) }; });
   if (c0.n !== 3 || c0.lord !== 'roi' || c0.step !== 0 || c0.kits !== 2) note(name, 'campagne mal créée ' + JSON.stringify(c0));
-  // la légende s'ouvre d'un toucher sur la rose des vents
-  await page.click('.rose.tel');
-  if (!(await page.isVisible('.legsheet .leg'))) note(name, 'téléphone : la rose des vents n\'ouvre pas la légende');
-  await page.click('.rose.tel');
-
-  // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
-  const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
-  if (!/inconnu/.test(band) || /Camp retranché|Sanctuaire :|Village :/.test(band)) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
   // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
   await page.click('.campagne .go');
   await page.waitForSelector('[data-act=arrive]');
   if (!/Arrivée en/.test(await page.textContent('.campagne .arr h1'))) note(name, 'pas de fenêtre d\'arrivée');
-  await page.screenshot({ path: 'shots/campagne-tel-1b-arrivee.png' });
+  await page.screenshot({ path: 'shots/campagne-jouee-1b-arrivee.png' });
   await noOverflow(page, name, 'arrivée');
   await page.click('[data-act=arrive]');
   await page.waitForSelector('#autoPlace');
@@ -99,7 +91,7 @@ async function noOverflow(page, name, what) {
   const led = await page.evaluate(() => [...document.querySelectorAll('.campagne .ledger .ln')].map(l => l.textContent));
   if (!led.some(t => /Butin de la bataille/.test(t)) || !led.some(t => /Trésor du clan/.test(t))) note(name, 'bilan : butin sans liste ni total ' + JSON.stringify(led));
   if (await page.$('.campagne .card .dice')) note(name, 'bilan : la phrase sur les chances de survie est revenue');
-  await page.screenshot({ path: 'shots/campagne-tel-2-bilan.png', fullPage: true });
+  await page.screenshot({ path: 'shots/campagne-jouee-2-bilan.png', fullPage: true });
   const saved = await page.evaluate(() => localStorage.getItem('kenbu.save.v1'));
   if (saved) note(name, 'une bataille de campagne a écrasé la sauvegarde de partie simple');
   const bil = await page.evaluate(() => ({ cards: document.querySelectorAll('.campagne .card').length, won: /Victoire/.test(document.querySelector('.campagne h1').textContent) }));
@@ -118,10 +110,13 @@ async function noOverflow(page, name, what) {
   const after = await page.evaluate(() => { const c = window.kenbuDebug.campDebug; return { screen: c.screen, step: c.c.step, status: c.c.status, koku: c.c.koku }; });
   if (after.status === 'en_cours') {
     if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
-    await page.screenshot({ path: 'shots/campagne-tel-3-camp.png', fullPage: true });
+    await page.screenshot({ path: 'shots/campagne-jouee-3-camp.png', fullPage: true });
     await noOverflow(page, name, 'camp');
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
     if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
+    // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
+    const band = await page.evaluate(() => document.querySelector('.cband .prov').textContent);
+    if (!/Terrain/.test(band) || /Bataille|Camp retranché|Sanctuaire|Village|Ennemi|Butin/.test(band)) note(name, 'carte : le type de la province choisie se voit avant d\'y arriver ' + band);
     // retour à l'accueil, puis reprise de la campagne
     await page.click('[data-act=home]');
     const acc = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
@@ -162,9 +157,9 @@ async function noOverflow(page, name, what) {
   await ctx.close();
 }
 
-// ---------- écrans de la campagne sur PC (1920, 1366) et petit téléphone : rien ne déborde ----------
-for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 'campagne-1366', width: 1366, height: 768 }, { name: 'campagne-se', width: 375, height: 667, tel: true }]) {
-  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, ...(vp.tel ? { hasTouch: true, isMobile: true } : {}) });
+// ---------- écrans de la campagne (1920, 1366, plus petite fenêtre acceptée) : rien ne déborde ----------
+for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 'campagne-1366', width: 1366, height: 768 }, { name: 'campagne-mini', width: 1100, height: 600, mini: true }]) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
@@ -176,7 +171,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     if (b.width < innerWidth || b.height < innerHeight || b.left || b.top) return 'la page ne couvre pas l\'écran ' + JSON.stringify(b);
     for (const s of ['.dgrille', '.dreg']) { const e = d.querySelector(s); if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) return s + ' déborde ' + e.scrollHeight + '/' + e.clientHeight + ' ' + e.scrollWidth + '/' + e.clientWidth; }
     const f = d.querySelector('#toCamp').getBoundingClientRect(); return f.bottom > innerHeight || f.right > innerWidth ? 'bouton hors écran' : ''; }); if (r) note(vp.name, 'départ (' + quoi + ') : ' + r); };
-  if (!vp.tel) {
+  if (!vp.mini) {
     await page0('vide');
     // six places fixes (Hervé, 22/12/2026) : ni les portraits ni la ligne « Recruter » ne changent de taille ou de place selon le nombre de troupes
     const places = () => page.evaluate(() => [...document.querySelectorAll('.drec button, .dpor')].map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(' '); }).join(' | ')), repere = await places();
@@ -188,7 +183,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     for (let i = 0; i < 6; i++) await page.click('.dret');
   }
   for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
-  if (!vp.tel) await page0('clan prêt');
+  if (!vp.mini) await page0('clan prêt');
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); // le départ mène droit à la carte
   await page.screenshot({ path: `shots/${vp.name}-depart-carte.png` });
   if (/enquête|trahi|traître/i.test(await page.textContent('.campagne'))) note(vp.name, 'carte : reste de l\'enquête (retirée par Hervé, 22/12/2026)');
@@ -210,17 +205,17 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
         return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length,
           over: (() => { const sh2 = document.querySelector('.campagne .shop').getBoundingClientRect(); return [...document.querySelectorAll('.campagne .cols .row')].filter(r => r.getBoundingClientRect().right > sh2.left + 1).length; })() }; });
-      if (!vp.tel && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
+      if (!vp.mini && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
       const ov = await page.evaluate(() => [...document.querySelectorAll('.campagne .cols .row:not(.hd)')].filter(r => { const i = r.querySelector('.arm img'), w = r.querySelector('.wds'); if (!i || !w) return false; const a = i.getBoundingClientRect(), b = w.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1; }).length);
       if (ov) note(vp.name, `camp : l'image de l'arme passe sur les blessures (${ov} ligne(s))`);
       if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
-      if (!vp.tel && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
+      if (!vp.mini && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
     }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }
   await noOverflow(page, vp.name, 'carte');
   // la légende reste au-dessus du bandeau ; la marche du clan est en pointillés, sans cercle autour du choix (Hervé, 21/12/2026)
-  if (!vp.tel) {
+  if (!vp.mini) {
     const lg = await page.evaluate(() => { const l = document.querySelector('.campagne .leg').getBoundingClientRect(), b = document.querySelector('.cband').getBoundingClientRect();
       const m = document.querySelector('.campagne .r-marche'); return { under: l.bottom > b.top + 1, dash: m ? m.getAttribute('stroke-dasharray') : 'aucune', ring: document.querySelectorAll('.campagne path.r-sel[filter]').length }; });
     if (lg.under) note(vp.name, 'carte : la légende passe sous le bandeau');
@@ -232,15 +227,16 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     return [...document.querySelectorAll('.campagne .hit, .campagne img.seal')].filter(e => { const b = e.getBoundingClientRect(); return (b.top + b.bottom) / 2 > band.top; }).length; });
   if (hid) note(vp.name, `carte : ${hid} province(s) cachée(s) sous le bandeau du bas`);
   await page.screenshot({ path: `shots/${vp.name}-carte.png` });
-  // téléphone : chaque province proposée, même au bord de la feuille, garde sa zone à toucher dans l'écran (Kazusa sortait à droite)
-  if (vp.tel) for (const [de, vers] of [['Suruga', ['Sagami', 'Kazusa', 'Izu']], ['Kazusa', ['Shimotsuke', 'Kōzuke', 'Musashi']], ['Tamba', ['Harima', 'Settsu', 'Kii']], ['Musashi', ['Echigo', 'Etchū', 'Hida']]]) {
+  // chaque province proposée, même au bord de la feuille, garde sa zone à cliquer dans l'écran, aux quatre cinquièmes au moins (Kazusa sortait à droite)
+  for (const [de, vers] of [['Suruga', ['Sagami', 'Kazusa', 'Izu']], ['Kazusa', ['Shimotsuke', 'Kōzuke', 'Musashi']], ['Tamba', ['Harima', 'Settsu', 'Kii']], ['Musashi', ['Echigo', 'Etchū', 'Hida']]]) {
     await page.evaluate(([de, vers]) => { const d = window.kenbuDebug.campDebug, c = d.c, n = (id, province, step, kind, next) => ({ id, province, step, kind, next, relief: 'plaine', clan: 'Hayate' });
       c.nodes = [n(0, 'Mikawa', 0, 'bataille', [1]), n(1, de, 1, 'bataille', vers.map((_, i) => i + 2)), ...vers.map((v, i) => n(i + 2, v, 2, 'bataille', [9])), n(9, 'Ōmi', 3, 'chateau', [])];
       c.path = [0, 1]; c.step = 2; c.results = { 0: 'victoire', 1: 'victoire' }; c.current = undefined; c.rest = undefined; c.scout = false; d.goto('carte'); }, [de, vers]);
-    await noOverflow(page, vp.name, 'carte depuis ' + de);
+    const coupe = await page.evaluate(() => [...document.querySelectorAll('.campagne .hit')].filter(e => { const b = e.getBoundingClientRect(), l = Math.min(b.right, innerWidth) - Math.max(b.left, 0), h = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); return l * h < 0.8 * b.width * b.height; }).map(e => e.getAttribute('aria-label')));
+    if (coupe.length) note(vp.name, `carte depuis ${de} : zone à cliquer coupée par le bord (${coupe.join()})`);
   }
   // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende, la rose des vents ou la chronique
-  if (!vp.tel) {
+  if (!vp.mini) {
     await page.evaluate(() => {
       const d = window.kenbuDebug.campDebug, c = d.c, P = [...d.provinces.filter(p => p !== 'Ōmi'), 'Ōmi'], K = ['bataille', 'village', 'elite', 'sanctuaire'];
       c.nodes = P.map((province, i) => ({ id: i, step: Math.min(7, i), kind: i === P.length - 1 ? 'chateau' : K[i % 4], province, relief: 'plaine', next: i < P.length - 1 ? [i + 1] : [], clan: 'Hayate' }));
@@ -256,7 +252,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     if (cov.bad.length) note(vp.name, 'carte : ' + cov.bad.join(', '));
     await page.screenshot({ path: `shots/${vp.name}-carte-complete.png` });
   }
-  if (!vp.tel) { // arrivée la plus chargée (objectif, grande armée) : le bouton du bas se voit sans défiler
+  if (!vp.mini) { // arrivée la plus chargée (objectif, grande armée) : le bouton du bas se voit sans défiler
     const cache = await page.evaluate(() => {
       const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k);
       c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' });

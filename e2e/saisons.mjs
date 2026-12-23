@@ -1,5 +1,5 @@
 /* Saisons (22/12/2026) : une saison fixe par bataille, la même sur le plateau, dans l'arène et à la reprise ; en campagne, celle de la marche
-   (printemps à la 1re bataille, hiver au château) ; décors posés, aucun ancien fichier demandé, rien à télécharger sur téléphone. */
+   (printemps à la 1re bataille, hiver au château) ; décors posés, aucun ancien fichier demandé. */
 import { chromium } from 'playwright';
 import { serveur, lancerChrome } from './serveur.mjs';
 
@@ -31,13 +31,7 @@ const campagne = async () => {
   await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.path = Array.from({ length: 7 }, (_, k) => c.nodes.find(n => n.step === k).id); c.path.forEach(id => { c.results[id] = 'victoire'; }); c.step = 7; c.rest = null; });
   await click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]'); ok(await combat() === 'hiver', 'campagne : hiver au château');
 };
-const telephone = async () => {
-  const { page, click } = await ouvrir({ width: 390, height: 844 }); const vus = []; page.on('request', r => vus.push(r.url()));
-  await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew');
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbu3d && !window.kenbu3d.bigView()); await page.waitForTimeout(1500);
-  ok(!vus.some(u => /(cedre|pinhaut|falaise|bambou)[^/]*\.json/.test(u)), 'téléphone : décors du PC non téléchargés');
-};
-const essai = f => f().catch(e => ok(false, String(e).slice(0, 300))), essais = [simple, campagne, telephone]; // ensemble en local, l'un après l'autre sur GitHub (machine plus lente)
+const essai = f => f().catch(e => ok(false, String(e).slice(0, 300))), essais = [simple, campagne]; // ensemble en local, l'un après l'autre sur GitHub (machine plus lente)
 if (process.env.CI) for (const f of essais) await essai(f); else await Promise.all(essais.map(essai));
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }

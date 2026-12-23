@@ -240,7 +240,7 @@ export function wisps(at: [number, number, number][], seed: number) {
   m.renderOrder = 4; m.raycast = () => {}; m.name = 'brume'; return m;
 }
 
-/** Lumière de l'estampe (grand écran) ou lumière d'origine (téléphone, ?pc=classique). */
+/** Lumière de l'estampe (grand écran) ou lumière d'origine (tant que le paysage n'est pas prêt). */
 export interface LightSet { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; renderer: THREE.WebGLRenderer; base: { sun: number; sunI: number; hs: number; hg: number; hi: number; exp: number } }
 export function lightSet(renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight): LightSet {
   return { sun, hemi, renderer, base: { sun: sun.color.getHex(), sunI: sun.intensity, hs: hemi.color.getHex(), hg: hemi.groundColor.getHex(), hi: hemi.intensity, exp: renderer.toneMappingExposure } };

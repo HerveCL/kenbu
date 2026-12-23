@@ -1,22 +1,18 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-pc="N">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kenbu 剣舞 – La Guerre des clans</title>
 <meta name="claude:search" content="Kenbu – La Guerre des clans est un jeu tactique au tour par tour dans le Japon de l'époque Sengoku. On compose un clan de samouraïs, on avance ses pions en bois sur un plateau hexagonal en relief (collines, rizières, bambous) et on affronte une IA dans une arène tactique. Jeu de stratégie façon échecs, sur fond de laque sombre.">
 <meta name="description" content="Kenbu – La Guerre des clans : jeu tactique au tour par tour dans le Japon de l'époque Sengoku. Compose ton clan, avance sur le plateau hexagonal et affronte l'IA dans l'arène.">
 <meta name="theme-color" content="#1c1f22">
-<link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap" rel="stylesheet">
 </head>
 <body>
-<header><h1><img class="logo" src="./icon-192.png" alt="" width="38" height="38">Kenbu <span>剣舞</span></h1><div id="logTop"></div><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer" title="Comment jouer">?</button><button id="menu" class="ghost" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu"><img class="mlogo" alt=""><span class="m3">⋯</span></button><div class="menu" id="menuList" hidden><button id="settingsAsk">Réglages</button><button id="newGameAsk">Nouvelle partie</button></div></div></header>
+<header><h1><img class="logo" src="./icon-192.png" alt="" width="38" height="38">Kenbu <span>剣舞</span></h1><div id="logTop"></div><div class="hbtns"><button id="help" class="ghost" aria-label="Comment jouer" title="Comment jouer">?</button><button id="menu" class="ghost" aria-label="Menu" title="Menu"><img class="mlogo" alt=""></button></div></header>
 <main>
   <div class="boardwrap" id="boardwrap"><svg id="board" role="img" aria-label="Plateau de jeu"></svg><canvas id="board3d" aria-label="Plateau de jeu en relief"></canvas><canvas id="arena3d" aria-label="Arène en relief"></canvas>
     <div class="turntag" id="turntag" hidden></div>
@@ -30,7 +26,7 @@
   <div class="panel" id="panel"></div>
 </main>
 <div class="figtip" id="figtip" hidden></div>
-<div class="jsheet" id="journal" hidden></div>
+<div class="petit-ecran" role="alert"><p><b>Fenêtre trop petite</b>Kenbu se joue sur ordinateur. Agrandis la fenêtre pour continuer.</p></div>
 <div class="accueil" id="accueil" hidden></div>
 <div class="campagne" id="campagne" hidden></div>
 <div class="modal" id="modal" hidden><div class="card" id="modalBody" role="dialog" aria-modal="true"></div></div>

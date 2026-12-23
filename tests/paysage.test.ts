@@ -25,9 +25,9 @@ test('paysage de l\'arène : construit pour chaque terrain', () => {
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) assert.ok(natureArena(8, 6, t).children.length >= 2);
 });
 
-test('grand écran : PC en paysage oui, téléphone non', () => {
-  assert.ok(isBig(1500, 900)); assert.ok(isBig(1240, 700));
-  assert.ok(!isBig(390, 800)); assert.ok(!isBig(800, 700)); assert.ok(!isBig(1000, 1000));
+test('paysage complet dans toutes les formes de fenêtre, même plus haute que large', () => {
+  assert.ok(isBig(1500, 900)); assert.ok(isBig(1100, 600)); assert.ok(isBig(1280, 1400));
+  assert.ok(!isBig(0, 0), 'dessin pas encore posé à l\'écran');
 });
 
 test('paysage étiré en largeur (PC) : sol toujours à la bonne hauteur au centre des cases', () => {

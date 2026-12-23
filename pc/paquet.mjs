@@ -10,7 +10,6 @@ const sh = (c, cwd) => execSync(c, { stdio: 'inherit', cwd });
 sh('npm run build', '..');
 rmSync('jeu', { recursive: true, force: true });
 cpSync('../dist', 'jeu', { recursive: true });
-rmSync('jeu/sw.js', { force: true }); // pas de service worker hors du web
 
 const [out] = await packager({
   dir: '.', out: 'sortie', overwrite: true, platform, arch: 'x64',

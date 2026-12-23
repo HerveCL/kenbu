@@ -22,7 +22,7 @@ export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));
   const lots = [...GROUPES.map(g => g.filter(f => ecrans.includes(f))), reste].filter(g => g.length);
   const M = [{ nom: 'regles', essais: '' }, ...lots.map((g, i) => ({ nom: 'ecrans-' + (i + 1), essais: g.join(' ') }))];
-  if (parties(fichiers)) for (const v of ['desktop', 'phone,phone2d,phoneB', 'divers']) M.push({ nom: 'parties-' + v.split(',')[0], essais: 'play.mjs', vues: v });
+  if (parties(fichiers)) for (const v of ['desktop', 'plan2d,difficile', 'divers']) M.push({ nom: 'parties-' + v.split(',')[0], essais: 'play.mjs', vues: v });
   return M;
 }
 

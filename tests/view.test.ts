@@ -63,7 +63,7 @@ test('toucher : pendant le tour de l\'IA on ne déplace rien, au placement on po
   assert.deepStrictEqual(decide(p, null, null, { q: 1, r: 4 }), { kind: 'place', q: 1, r: 4 });
 });
 
-test('toucher : la case d\'un pion sélectionne ce pion (cible plus grande sur téléphone)', () => {
+test('toucher : la case d\'un pion sélectionne ce pion (cible plus grande)', () => {
   const g = playing();
   assert.deepStrictEqual(decide(g, null, null, { q: 1, r: 3 }), { kind: 'select', id: 2 });
   assert.deepStrictEqual(decide(g, null, null, { q: 0, r: -4 }), { kind: 'select', id: 3 }, 'pion ennemi : on l\'examine');
