@@ -39,7 +39,7 @@ const HERBES: Partial<Record<Saison, number[]>> = {
 };
 export const herbesDeSaison = (tons: number[]) => HERBES[saison] || tons;
 /** Plantes absentes en hiver (elles sèchent ou gèlent). */
-export const pousse = (k: string) => !(saison === 'hiver' && (k === 'fougere' || k === 'iris'));
+export const pousse = (k: string) => !(saison === 'hiver' && (k.startsWith('fougere') || k === 'iris'));
 
 /** Lucioles : seulement aux nuits de printemps et d'été ; dans la neige, on les prenait pour des étincelles (22/12/2026). */
 export const aLucioles = () => saison === 'printemps' || saison === 'ete';

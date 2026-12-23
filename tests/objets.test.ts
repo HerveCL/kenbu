@@ -32,7 +32,11 @@ test('objets : les cinq fichiers sont là, légers (moins de 600 Ko chacun), au 
 
 test('bambouseraie fluide : bambous et fougères restent légers (15,8 ms mesurées par Hervé, 22/12/2026 : trop juste)', () => {
   const facettes = (k: ObjetKey) => fromBaked(JSON.parse(readFileSync('src/assets/objets/' + k + '.json', 'utf8')) as Baked).attributes.position.count / 3;
-  for (const [k, max] of [['bambou-loin', 8_000], ['bambou', 13_000], ['fougere', 12_000]] as const) assert.ok(facettes(k) <= max, `${k} : ${facettes(k)} facettes, ${max} au plus`);
+  for (const [k, max] of [['bambou-loin', 8_000], ['bambou', 13_000], ['fougere', 12_000], ['fougere-petite', 2_700]] as const) assert.ok(facettes(k) <= max, `${k} : ${facettes(k)} facettes, ${max} au plus`);
+  // sous-bois du plateau : le 23/12/2026, ses petites fougères prises en version entière alourdissaient le plateau de 45 %
+  S.setSize(5, 'allonge'); const terrain = S.makeTerrain(42, true), bams = S.CELLS.filter(c => terrain[c.q + ',' + c.r] === 'bambou').length;
+  const n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, objets: true }).poses.filter(p => p.k.startsWith('fougere')).reduce((s, p) => s + facettes(p.k), 0);
+  assert.ok(bams > 0 && n / bams <= 70_000, `fougères : ${Math.round(n / bams)} facettes par case de forêt, 70 000 au plus`);
 });
 
 test('cinq pins (Hervé, 19, 22 et 23/12/2026) : formes en volume, toutes sur le plateau, trois sortes au plus par bataille', () => {
@@ -85,7 +89,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];
     assert.ok(near.d > 0.5, `${p.k} trop près du centre d'une case (${near.d.toFixed(2)})`);
     // devant : plantes au ras du sol, et (sous-bois choisi par Hervé, 23/12/2026) cailloux et branche couchée, encore plus bas, à la cheville des pions
-    const ras = (p.h < 0.25 && ['fougere', 'buisson'].includes(p.k)) || (p.h < 0.15 && ['pierres-petit', 'tronc'].includes(p.k));
+    const ras = (p.h < 0.25 && ['fougere', 'fougere-petite', 'buisson'].includes(p.k)) || (p.h < 0.15 && ['pierres-petit', 'tronc'].includes(p.k));
     assert.ok(p.z < near.z || ras, `${p.k} devant le pion (côté caméra)`);
     const gy = on.height(p.x, p.z); assert.ok(p.y <= gy + 0.05 && p.y > gy - 0.1 - 0.35 * p.h, `${p.k} posé sur le sol (ou un peu enfoncé)`);
   }

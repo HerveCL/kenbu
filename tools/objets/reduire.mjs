@@ -26,6 +26,9 @@ for (let t = 0; t < r.length / 3; t++) {
 }
 const place = new Int32Array(uni.length).fill(-1), garde = [], ix = r.map(v => place[v] < 0 ? (place[v] = garde.push(v) - 1) : place[v]);
 const p2 = new Int16Array(garde.length * 3); garde.forEach((v, i) => p2.set(q.subarray(3 * v, 3 * v + 3), 3 * i));
+// des pointes ont pu disparaître : même encombrement qu'avant (1 de haut, posé au sol, centré)
+for (let a = 0; a < 3; a++) { const bornes = t => { let m = Infinity, M = -Infinity; for (let i = a; i < t.length; i += 3) { m = Math.min(m, t[i]); M = Math.max(M, t[i]); } return [m, M]; };
+  const [m, M] = bornes(q), [n, N] = bornes(p2); for (let i = a; i < p2.length; i += 3) p2[i] = Math.round(m + (p2[i] - n) * (M - m) / (N - n)); }
 const big = garde.length > 65535;
 writeFileSync(`src/assets/objets/${sortie}.json`, JSON.stringify({ v: 1, size: d.size, pos: ecrire(p2), idx: ecrire(big ? ix : Uint16Array.from(ix)), big, col: ecrire(couleurs) }));
 console.log(sortie, idx.length / 3, '->', r.length / 3, 'facettes, écart', e.toFixed(4));

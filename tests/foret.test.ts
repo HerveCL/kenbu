@@ -90,6 +90,6 @@ test('plateau : sol « Sous-bois vivant » sur les cases de forêt seulement, mi
   for (const m of l) { const P = m.geometry.getAttribute('position'), C = m.geometry.getAttribute('color');
     for (let i = 0; i < P.count; i++) if (C.getW(i) > 0.5) { const c = proche(P.getX(i), P.getZ(i)); vus++; assert.ok(c.t === 'bambou' || c.d > 0.7, 'sol de forêt au milieu d\'une case de ' + c.t); } }
   assert.ok(vus > 100, 'sol de forêt absent');
-  for (const p of nat.poses.filter(p => p.k === 'pierres-petit' || (p.k === 'fougere' && p.h < 0.2))) assert.ok(proche(p.x, p.z).d > 0.4, p.k + ' au milieu de la case');
+  for (const p of nat.poses.filter(p => p.k === 'pierres-petit' || p.k === 'fougere-petite')) assert.ok(proche(p.x, p.z).d > 0.4, p.k + ' au milieu de la case');
   const h = solForet('hiver').mousse; assert.ok(Math.max(...h) - Math.min(...h) < 0.06, 'mousse menthe sous la neige');
 });
