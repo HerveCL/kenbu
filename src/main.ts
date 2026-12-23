@@ -25,7 +25,7 @@ import { pickTheme, THEME_KEY } from './ui/theme';
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
-import { ANNULER, AUTO, PAUSE, SOIN, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
+import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
 import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './ui/effetPictos';
 import accueilPc from './assets/accueil/accueil-pc.webp';
@@ -36,6 +36,7 @@ import imgDefaite from './assets/fin/defaite.webp';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
+import { cadence, reglerCadence } from './ui/horloge';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
@@ -53,7 +54,8 @@ const esc = (s: unknown) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 const SZ = 30, SQ = Math.sqrt(3);
 const px = (c: S.Hex) => ({ x: SZ * SQ * (c.q + c.r / 2), y: SZ * 1.5 * c.r });
 const hexPts = (cx: number, cy: number, s: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 180 * (60 * i - 30); return (cx + s * Math.cos(a)).toFixed(1) + ',' + (cy + s * Math.sin(a)).toFixed(1); }).join(' ');
-const wait = (ms: number) => (window.kenbuFast ? 0 : ms);
+/** Attente (ms de jeu, horloge.ts) : plus courte pendant un combat automatique accéléré. */
+const wait = (ms: number) => (window.kenbuFast ? 0 : ms / cadence());
 /** Petit temps d'arrêt avant que l'adversaire joue, sur le plateau et à chaque pion de l'arène (Hervé, 19/12/2026 : l'IA enchaînait aussitôt). */
 const AI_PAUSE = 900;
 /** Temps qu'il reste aux gestes en cours dans l'arène en relief (ms). */
@@ -97,6 +99,9 @@ let combatMode: CombatMode = 'arene', arena: ArenaView | null = null;
 let arenaNo = 0;
 /** Niveau de l'adversaire (demande d'Hervé le 15/12/2026) : plateau et arène ; ton camp, en résolution auto, joue toujours en normal. */
 let aiLevel: S.AiLevel = 'normal';
+/** Combat automatique en vitesse ×2 (Hervé, 23/12/2026), gardé d'un combat à l'autre. */
+let autoDouble = false;
+const suivreCadence = () => reglerCadence(arena?.auto && autoDouble ? 2 : 1);
 type ViewMode = '3d' | '2d';
 let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null = null, b3dLoading = false, b3dFailed = false;
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
@@ -109,11 +114,11 @@ const store = {
   set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel, autoDouble })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
-    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; }
+    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; if (typeof s.autoDouble === 'boolean') autoDouble = s.autoDouble; }
   } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
@@ -521,9 +526,11 @@ function terrChip(t?: TerrainKey) {
 function boardAct(mine: boolean, can: boolean, note: string) {
   if (!mine) return '<div class="bact"><span class="bpas"><b>L\'adversaire joue</b></span></div>';
   const undo = history.length ? picto('undo', ANNULER, 'Annuler le déplacement', 'Ton dernier pion déplacé revient sur ses pas.', 'Retour arrière') : '';
-  if (can) return `<div class="bact"><span class="bpas droite">${g.movesLeft ? '<b>Plus aucun pas possible</b>' : ''}${note ? `<span>${note}</span>` : ''}</span>${undo}${sceau('endTurn', 'Finir le tour')}</div>`;
+  // trois places fixes (Hervé, 23/12/2026 : « Annuler » bougeait d'un clic à l'autre) : sandales ou combats à venir, « Annuler », puis le texte ou le sceau
+  const places = (g1: string, g3: string) => `<div class="bact btour"><span class="bt1">${g1}</span><span class="bt2">${undo}</span><span class="bt3">${g3}</span></div>`;
+  if (can) return places(`<span class="bpas droite">${g.movesLeft ? '<b>Plus aucun pas possible</b>' : ''}${note ? `<span>${note}</span>` : ''}</span>`, sceau('endTurn', 'Finir le tour'));
   const pas = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 34)}</i>`).join('');
-  return `<div class="bact"><span class="dots" role="img" aria-label="Points de déplacement restants : ${g.movesLeft}">${pas}</span>${undo}<span class="bpas"><span>${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à dépenser</span>${note ? `<span>${note}</span>` : ''}</span></div>`;
+  return places(`<span class="dots" role="img" aria-label="Points de déplacement restants : ${g.movesLeft}">${pas}</span>`, `<span class="bpas"><span>${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à dépenser</span>${note ? `<span>${note}</span>` : ''}</span>`);
 }
 function actionBar() {
   const bar = $('actionbar');
@@ -551,15 +558,16 @@ function arenaBand() {
   const now = p.now.filter(id => id !== f?.id), part = (ids: number[], lab: string) => ids.length ? `<div class="fpart"><small>${lab}</small><div>${ids.map(tile).join('')}</div></div>` : '';
   const strip = `<div class="afrise" id="afrise"><div class="fstrip" id="fstrip">${over ? part([...new Set([...p.now, ...p.next])], 'Encore debout') : part(now, 'Ensuite') + part(p.later, `Tour ${Math.min(A.round + 1, 26)}`)}${part(p.dead, 'Tombés')}</div></div>`;
   const auto = over ? '' : view.auto ? picto('aAuto', PAUSE, 'Pause', 'Tu reprends la main.', '', 'run') : picto('aAuto', AUTO, 'Combat automatique', 'Ton clan se bat seul, tu peux mettre en pause.');
+  const vite = `<button id="aVite" class="bpi vite" aria-pressed="${autoDouble}" aria-label="Vitesse ×2"><b>×2</b>${bulle('Vitesse ×2', autoDouble ? 'Le combat va deux fois plus vite. Clique pour revenir au rythme normal.' : 'Le combat automatique va deux fois plus vite.')}</button>`;
   let act: string;
   if (over) act = `<div class="bact fini">${sceau('aNext', 'Continuer')}</div>`;
-  else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b><span>pause pour reprendre la main</span></span>${auto}</div>`;
+  else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b><span>pause pour reprendre la main</span></span>${vite}${auto}</div>`;
   else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour de ${esc(f!.name || S.TYPES[f!.type].name)}` : 'Un instant…'}</b>${f!.owner ? '<span>clan adverse</span>' : ''}</span>${auto}</div>`;
   else {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.tg.length > 0);
     const undo = A.moved && view.prev ? picto('aUndo', ANNULER, 'Annuler le déplacement', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`, 'Retour arrière') : '';
     const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, à la place d'attaquer. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
-    act = `<div class="bact"><div class="steps">${signe(statPicto('move', 46), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 60), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
+    act = `<div class="bact"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
   }
   return `<div class="bin abar" id="aturn">${sheet}<i class="bv"></i>${strip}${act}</div>`;
 }
@@ -574,10 +582,11 @@ function arenaButton(id: string) {
   }
   else if (id === 'aAuto') {
     // Hervé, 22/12/2026 : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
-    arena.auto = !arena.auto; arenaFocus = null;
+    arena.auto = !arena.auto; arenaFocus = null; suivreCadence();
     if (arena.auto) { jouer('A25'); if (!busy) { arena.prev = null; arenaTick(); return; } }
     render();
   }
+  else if (id === 'aVite') { autoDouble = !autoDouble; suivreCadence(); saveSettings(); render(); }
   else if (id === 'aNext') endArena();
 }
 function undoStep() {
@@ -757,7 +766,7 @@ function nextArena() {
   const c = queue.shift();
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false };
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false }; suivreCadence();
   jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
@@ -1042,7 +1051,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.getRegistrations().then(async l => { for (const r of l) if (r.scope === ici && await r.unregister()) await caches.delete('kenbu-v0.2.0'); }).catch(() => { /* rien à retirer */ });
 }
 
-window.kenbuDebug = { campDebug, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
+window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
   /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
   campFinish(won: boolean, fallen = 0, xp = 0) {
     if (!campBattle) return false;

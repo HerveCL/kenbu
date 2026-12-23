@@ -1,5 +1,6 @@
 // Bruitages (PC). Sons choisis par Hervé le 21/12/2026, tous Freesound CC0 (tools/sons/ : recette, licences), coupés et mis au même
 // niveau d'avance. Aucun son n'entre dans les règles : l'affichage dit « ce geste commence ici, il porte là », ce module joue.
+import { cadence } from './horloge';
 import liste from './sons.json';
 import bande from '../assets/sons/bruitages.mp3?url&no-inline';
 import type { TerrainKey, UnitType, WeaponKey } from '../engine/board';
@@ -129,7 +130,7 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
   const v = SONS[k]; let c = v[Math.floor(Math.random() * v.length)];
   if (v.length > 1 && c.f === dernier.get(k)) c = v[(v.indexOf(c) + 1) % v.length]; // jamais deux fois de suite le même
   dernier.set(k, c.f);
-  const dans = Math.max(0, (o.dans || 0) - (o.surPic ? c.pic : 0));
+  const dans = Math.max(0, (o.dans || 0) / cadence() - (o.surPic ? c.pic : 0)); // combat automatique accéléré : le bruit suit le geste
   vus.push({ k, f: c.f, dans, pic: c.pic }); if (vus.length > 300) vus.shift();
   if (!ctx || !sortie || volume === 0 || opt.muet) return;
   const a = ctx, s = sortie, veut = performance.now() + dans;

@@ -4,6 +4,7 @@
    (qui suit le corps), arme accrochée à l'os de la main (elle suit le coup). Affichage PC seulement, comme les figurines fixes.
    Rôles : idle (attente, en boucle), walk (marche, en boucle pendant un déplacement), attack (coup), shoot (tir à l'arc),
    hit (coup reçu), death (chute, reste à terre). ?anim=non : figurines fixes, pour comparer. */
+import { cadence, maintenant } from './horloge';
 import * as THREE from 'three';
 import { legerOn } from './leger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
@@ -289,17 +290,17 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         for (const k of ['idle', 'walk', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd) x.fadeOut(0.15 + delayMs / 1000); }
         hTurn = null; dying = hd;
         const cur = ctl.once ? act(ctl.once) : act(ctl.role); if (cur) cur.fadeOut(0.3 + delayMs / 1000);
-        ctl.once = 'death'; ctl.started = performance.now(); return;
+        ctl.once = 'death'; ctl.started = maintenant(); return;
       }
       const a = act(r); if (!a) return;
       const cur = ctl.once ? act(ctl.once) : act(ctl.role);
-      ctl.once = r; ctl.started = performance.now();
+      ctl.once = r; ctl.started = maintenant();
       const dur = a.getClip().duration, want = ROLE_SECONDS[r] || dur;
       a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur / want;
       a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur && cur !== a) cur.fadeOut(0.12 + delayMs / 1000);
     },
     update(now) {
-      const dt = ctl.last ? Math.min(0.1, (now - ctl.last) / 1000) : 0; ctl.last = now;
+      const dt = ctl.last ? Math.min(0.1 * cadence(), (now - ctl.last) / 1000) : 0; ctl.last = now;
       mixer.update(dt);
       let turning = false;
       if (horse) {
