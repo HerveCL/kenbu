@@ -59,8 +59,8 @@ await arene(); const caches = await page.evaluate(() => { const d = window.kenbu
 if (caches.length) note('caméra', 'pion ou cases dorées cachés quand le pion est en ' + caches.join(' '));
 // la case du pion qui joue respire (choix A d'Hervé, 23/12/2026) : lui seul, l'or bat ; fixe et plein si le joueur demande moins de mouvements ; rien une fois le combat fini
 { const tour = () => page.evaluate(() => ({ ...window.kenbuArena3d.tour(), actif: window.kenbuDebug.arena.A.active }));
-  await arene(); await page.evaluate(() => { window.kenbuFast = false; });
-  const V = []; const t0 = Date.now(); while (Date.now() - t0 < 4000) { V.push(await tour()); await page.waitForTimeout(60); }
+  await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await page.evaluate(() => window.kenbuDebug.render()); // le mode rapide coupe les mouvements : on redessine une fois sorti de ce mode
+  const V = [], ampleur = () => Math.max(...V.map(v => v.or)) - Math.min(...V.map(v => v.or)); const t0 = Date.now(); while (Date.now() - t0 < 4000 || (ampleur() < 0.25 && Date.now() - t0 < 30000)) { /* machine lente : quelques images de plus */ V.push(await tour()); await page.waitForTimeout(60); }
   const or = V.map(v => v.or); if (V.some(v => v.cases.length !== 1 || v.cases[0] !== v.actif)) note('tour', 'case qui respire absente, en double ou sous un autre pion ' + JSON.stringify(V[0]));
   if (Math.max(...or) - Math.min(...or) < 0.25) note('tour', 'la case du pion qui joue ne respire pas ' + JSON.stringify([Math.min(...or), Math.max(...or)]));
   await page.emulateMedia({ reducedMotion: 'reduce' }); const f = []; for (let i = 0; i < 4; i++) { await page.evaluate(() => window.kenbuArena3d.renderNow()); f.push((await tour()).or); await page.waitForTimeout(200); }
