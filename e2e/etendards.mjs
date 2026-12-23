@@ -37,10 +37,23 @@ try {
     const A = b.pawns.get(a.id), D = b.pawns.get(d.id), r = { ecart: D.to.x - A.to.x, tailles: [A.obj.scale.x, D.obj.scale.x], face: [Math.sin(A.rest), Math.sin(D.rest)] }; b.update(v); return r; });
   ok(duel.ecart > 1.2 && duel.ecart < 2.2 && duel.tailles.every(t => t === 0.6) && duel.face[0] > 0.9 && duel.face[1] < -0.9, 'attaque : face à face au bord, sans rétrécir ' + JSON.stringify(duel));
 
-  // arbre devant un pion : effacé ; tous pleins quand il n'y a personne derrière
-  const arbre = await page.evaluate(() => { const b = window.kenbu3d, v = b.last; b.update({ ...v, pawns: [] }); b.frame(); const seul = b.arbres3d();
-    let pris = 0; const cells = v.cells.slice(); for (const c of cells) { b.update({ ...v, pawns: [{ ...v.pawns[0], q: c.q, r: c.r, slot: 0, of: 1 }] }); b.frame(); pris = Math.max(pris, b.arbres3d().effaces); } b.update(v); b.frame(); return { seul, pris }; });
-  ok(arbre.seul.total > 0 && arbre.seul.effaces === 0 && arbre.pris > 0, 'arbres effacés seulement devant un pion ' + JSON.stringify(arbre));
+  // arbres : transparent si, et seulement si, il cache un pion au joueur. Calcul refait ici sur les vraies facettes de chaque arbre, pion par
+  // pion sur toutes les cases, caméra droite puis tournée (Hervé, 23/12/2026 : ceux qui cachaient restaient pleins, d'autres s'effaçaient pour rien)
+  const arbre = await page.evaluate(() => { const b = window.kenbu3d, v = b.last, r = { total: b.arbres3d().total, seuls: 0, effaces: 0, manques: 0, inutiles: 0 };
+    b.visible = false; // calcul seulement, sans dessiner chaque essai
+    b.update({ ...v, pawns: [] }); b.frame(); r.seuls = b.arbres3d().effaces;
+    const perce = (g, p, d) => { const a = g.getAttribute('position').array, ix = g.index?.array, n = ix ? ix.length : a.length / 3;
+      for (let t = 0; t < n; t += 3) { const [i, j, k] = [0, 1, 2].map(q => (ix ? ix[t + q] : t + q) * 3), ux = a[j] - a[i], uy = a[j + 1] - a[i + 1], uz = a[j + 2] - a[i + 2], wx = a[k] - a[i], wy = a[k + 1] - a[i + 1], wz = a[k + 2] - a[i + 2];
+        const hx = d.y * wz - d.z * wy, hy = d.z * wx - d.x * wz, hz = d.x * wy - d.y * wx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-12) continue;
+        const sx = p.x - a[i], sy = p.y - a[i + 1], sz = p.z - a[i + 2], m = (sx * hx + sy * hy + sz * hz) / det; if (m < 0 || m > 1) continue;
+        const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, w = (d.x * qx + d.y * qy + d.z * qz) / det; if (w < 0 || m + w > 1) continue;
+        const l = (wx * qx + wy * qy + wz * qz) / det; if (l > 0 && l < 1) return true; } return false; };
+    for (const tour of [0, 0.5]) { b.orbit(tour, 0);
+      for (const c of v.cells) { b.update({ ...v, pawns: [] }); b.frame(); b.update({ ...v, pawns: [{ ...v.pawns[0], q: c.q, r: c.r, slot: 0, of: 1 }] }); b.frame(); const g = b.regard3d();
+        for (const a of g.arbres) { const oeil = g.cam.clone().applyMatrix4(a.inv), part = Math.max(...g.pions[0].map(l => l.filter(p => { const o = p.clone().applyMatrix4(a.inv); return perce(a.geo, o, oeil.clone().sub(o)); }).length / l.length));
+          r.effaces += a.efface; if (part >= 0.5 && !a.efface) r.manques++; if (part === 0 && a.efface) r.inutiles++; } } }
+    b.visible = true; b.overview(); b.update(v); b.frame(); return r; });
+  ok(arbre.total > 0 && arbre.seuls === 0 && arbre.effaces > 0 && arbre.manques === 0 && arbre.inutiles === 0, 'arbre transparent seulement s’il cache un pion ' + JSON.stringify(arbre));
 
   // marche : la toile part derrière ; un clic mène à l'arrivée
   const but = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; for (const u of g.units.filter(u => u.owner === 0)) for (const c of d.S.reachable(g, u).values()) if (!c.attack && c.cost > 1 && Math.abs(c.r - u.r) < 2) { const p = window.kenbu3d.tapUnit(u.id); if (p) return { id: u.id, q: c.q, r: c.r, p }; } return null; });
