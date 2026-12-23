@@ -42,4 +42,4 @@ export function coupe(v: Volume, p: P3, q: P3) {
 export const CACHE = { des: 0.25, garde: 0.1 };
 export const aEffacer = (part: number, efface: boolean) => part >= (efface ? CACHE.garde : CACHE.des) && part > 0;
 /** Ce qui reste d'un arbre effacé. */
-export const EFFACE = 0.22;
+export const EFFACE = 0.32;
