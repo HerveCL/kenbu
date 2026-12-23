@@ -48,10 +48,11 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
     { nom: 'Takeo', histoire: 'Stratège. Il gagne ses batailles la veille.' },
     { nom: 'Osamu', histoire: 'Il ne hausse jamais la voix. Personne ne la hausse devant lui.' },
     { nom: 'Tadao', histoire: 'Il n\'a jamais pardonné, ni oublié.' },
+    { nom: 'Naoto', histoire: 'Il marche la nuit et frappe avant l\'aube.' },
   ],
 };
 
-/** Taille de la réserve de visages d'un rang (les seigneurs ne sont pas aussi nombreux dans chaque clan). */
+/** Taille de la réserve de visages d'un rang (seigneurs : ceux de son clan). */
 export const nbVisages = (owner: Player, type: UnitType): number => (type === 'soldat' ? SOLDATS : type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner]).length;
 /** Un kiba-musha promu daimyō garde son visage : son portrait est le numéro du cavalier, plus PROMU. */
 export const PROMU = 100;

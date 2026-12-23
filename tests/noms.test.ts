@@ -11,15 +11,15 @@ test('liste des noms : 3 à 6 lettres, sans doublon, assez pour deux clans de 6 
   assert.ok(N.NAMES.length >= 12);
 });
 
-test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs Hishi et 3 Mitsuboshi, bien plus que dans un clan de 6 points', () => {
-  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[4, 9, 19], [3, 9, 19]]);
+test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs par clan, bien plus que dans un clan de 6 points', () => {
+  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[4, 9, 19], [4, 9, 19]]);
   for (const o of [0, 1] as const) for (const t of S.TYPE_KEYS) assert.ok(P.nbVisages(o, t) >= Math.floor(6 / S.TYPES[t].cost));
 });
 
 const TOUS = [0, 1].flatMap(o => S.TYPE_KEYS.flatMap(t => Array.from({ length: P.nbVisages(o as S.Player, t) }, (_, n) => ({ o: o as S.Player, t, n }))));
 test('personnages : chacun a un nom à lui (3 à 6 lettres) et une histoire courte', () => {
   const hommes = new Map(TOUS.map(x => [P.cleVisage(x.o, x.t, x.n), P.personnage(x.o, x.t, x.n)]));
-  assert.strictEqual(hommes.size, 19 + 9 + 4 + 3);
+  assert.strictEqual(hommes.size, 19 + 9 + 4 + 4);
   assert.strictEqual(new Set([...hommes.values()].map(p => p.nom)).size, hommes.size, 'deux personnages ont le même nom');
   hommes.forEach(p => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length > 10 && p.histoire.length <= 70, p.nom + ' : ' + p.histoire.length); });
 });
@@ -120,7 +120,7 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
   });
 });
 
-test('réserve complète : un dessin pour chaque portrait des deux clans (63 en tout)', async () => {
+test('réserve complète : un dessin pour chaque portrait des deux clans (64 en tout)', async () => {
   const { readdirSync } = await import('node:fs');
   for (const dossier of ['portraits', 'portraits-petits']) { // buste entier (fenêtres) et cadrage serré (bandeaux)
     const files = readdirSync(new URL(`../src/assets/${dossier}/`, import.meta.url));

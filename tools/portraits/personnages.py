@@ -1,4 +1,4 @@
-"""Portraits des personnages (Hervé, 23/12/2026) : 19 fantassins et 9 cavaliers communs à tous les clans, 4 seigneurs Hishi et 3 Mitsuboshi.
+"""Portraits des personnages (Hervé, 23/12/2026) : 19 fantassins et 9 cavaliers communs à tous les clans, 4 seigneurs par clan.
 
   python3 tools/portraits/personnages.py <dossier kenbu du projet> [dossier de sortie]
 
@@ -117,10 +117,10 @@ v = rgb('premiers-clans.jpg'); F[19] = detoure(arr(v.crop((int(v.width * .69), i
 K = {i: seul(f'v3-cavalier-{i}') for i in range(1, 10) if i != 7}
 K[7] = planche('cavaliers-2', 3, 1)[0]
 # ---------- seigneurs ----------
-# bois de cerf (Hishi n° 4) : portrait d'avant la galerie, remis à la demande d'Hervé (23/12/2026)
-cerf = detoure(arr(Image.open(SRC.parents[1] / 'portraits/hishi-roi-2.png').convert('RGB')))
+# n° 4, bois de cerf (Hishi) et croissant doré (Mitsuboshi) : portraits d'avant la galerie, remis à la demande d'Hervé (23/12/2026)
+cerf, croissant = (detoure(arr(Image.open(SRC.parents[1] / f'portraits/{f}.png').convert('RGB'))) for f in ('hishi-roi-2', 'mitsoboshi-roi-2'))
 hm, r = planche('seigneurs-hishi-mitsuboshi', 3, 2), planche('refait-seigneurs-hm', 3, 1)
-R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], r[0], hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2]]}
+R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], r[0], hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2], croissant]}
 
 SANS = {'soldat-15': [(.36, .8, .84, 1)], 'cavalier-1': [(.68, .86, .78, .93)]}  # lavis bleu du fer, à laisser tel quel
 for clan, col in CLANS.items():
