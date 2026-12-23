@@ -12,6 +12,11 @@ export function jauge(xp: number, gain = 0): { avant: number; neufs: number; res
   const n = S.level(xp), bas = S.LEVELS[n - 1], haut = S.LEVELS[n]; if (haut === undefined) return null;
   const neufs = Math.min(gain, xp - bas); return { avant: xp - bas - neufs, neufs, reste: haut - xp };
 }
+/** Points de vie d'une troupe au camp, au maximum après chaque bataille : total, dont ceux du niveau qui vient d'être gagné, et ceux qu'enlèvent ses blessures. */
+export function vie(m: Parameters<typeof S.stats>[0] & { xp: number }, gain = 0): { pv: number; neufs: number; perdus: number } {
+  const max = (xp: number, wounds?: S.WoundKey[]) => S.stats({ ...m, xp, wounds }).hp, pv = max(m.xp, m.wounds);
+  return { pv, neufs: Math.min(pv, max(m.xp) - max(m.xp - gain)), perdus: max(m.xp) - pv };
+}
 export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
 export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }
 

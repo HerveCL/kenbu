@@ -34,8 +34,11 @@
 /* gains de la dernière bataille : vert réservé aux gains, toujours avec un « + » ou une forme différente (il ressemble au brun en noir et blanc) */
 #campagne .sheet .plus{color:var(--gain);font-weight:700;white-space:nowrap}#campagne .tresor .plus{margin-right:8px}
 .campement .cr .plus,.campement .gx .plus{font-size:17px}
-#campagne .et{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:19px;line-height:1;color:#a87a1c}#campagne .et i{font-style:normal}#campagne .et .v{color:var(--sepia);opacity:.45}#campagne .et .n{color:var(--gain);font-size:24px}
-.campement .gx{display:flex;align-items:center;gap:5px;height:26px;font-size:15px;color:var(--sepia2)}.campement .gx i{box-sizing:border-box;width:24px;height:11px;border:1.5px solid #4a2c1866}.campement .gx i.v{background:var(--sepia);border-color:var(--sepia);opacity:.7}.campement .gx i.n{height:15px;background:var(--gain);border-color:var(--gain)}.campement .gx span{font-size:17px;line-height:1;opacity:.5}.campement .gx .plus{margin-left:5px}
+#campagne .et{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:19px;line-height:1;color:#a87a1c}#campagne .et i{font-style:normal}#campagne .et .v{color:var(--sepia);opacity:.45}
+.campement .gx{display:flex;align-items:center;gap:5px;height:26px;font-size:15px;color:var(--sepia2)}.campement .gx i{box-sizing:border-box;width:24px;height:11px;border:1.5px solid #4a2c1866}.campement .gx i.v{background:var(--sepia);border-color:var(--sepia);opacity:.7}.campement .gx i.n{height:15px;background:var(--gain);border-color:var(--gain)}.campement .gx .but{font-size:17px;line-height:1;opacity:.5}.campement .gx .lib{width:20px}.campement .gx .seg{display:flex;align-items:center;gap:5px}.campement .gx .plus{margin-left:5px}
+/* points de vie en lames d'armure, comme dans les bandeaux */
+.campement .vie b{font-size:17px;color:var(--sepia)}.campement .vie b.plus{margin-left:0;color:var(--gain)}.campement .lam{display:flex;gap:2px;margin-right:2px}
+.campement .lam i{width:9px;height:12px;border:0;background:var(--bengara);clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}.campement .lam i.n{height:16px;margin-top:-4px}.campement .lam i.p{background:var(--sepia);opacity:.22}
 /* geste : verbe à gauche, prix à droite */
 .campement .cg{position:relative;grid-column:3/5;display:grid;grid-template-columns:var(--cv) var(--cp);column-gap:8px;align-items:center;height:30px;padding:0;border-radius:4px;font-weight:700;text-align:left;white-space:nowrap}
 .campement .cg u{justify-self:start;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:5px}.campement .cg:hover:not(:disabled) u{text-decoration-color:currentColor;text-decoration-thickness:2px}

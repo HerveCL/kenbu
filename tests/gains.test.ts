@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 vi.mock('../src/ui/gains.css', () => ({}));
 import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
-import { bonusNiveaux, gainsXp, jauge, kokuFinal } from '../src/engine/gains';
+import { bonusNiveaux, gainsXp, jauge, kokuFinal, vie } from '../src/engine/gains';
 import { ecarter, texteXp } from '../src/ui/gains';
 
 const clan: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'katana' }, { type: 'soldat', weapon: 'yumi' }];
@@ -41,6 +41,11 @@ it('jauge du camp : segments vers la prochaine étoile, gains de la dernière ba
   expect(jauge(0)).toEqual({ avant: 0, neufs: 0, reste: 2 }); expect(jauge(4, 1)).toEqual({ avant: 1, neufs: 1, reste: 1 });
   expect(jauge(3, 3)).toEqual({ avant: 0, neufs: 1, reste: 2 }); expect(jauge(5, 2)).toEqual({ avant: 0, neufs: 0, reste: 4 }); expect(jauge(9, 1)).toBeNull();
   expect(bonusNiveaux(1, 3)).toBe('+2 PV, +1 ATT'); expect(bonusNiveaux(2, 2)).toBe('');
+});
+it('points de vie au camp : total, ceux de la nouvelle étoile, ceux qu\'enlève une blessure', () => {
+  const m = { type: 'roi', weapon: 'katana', xp: 3 } as const;
+  expect(vie(m)).toEqual({ pv: 16, neufs: 0, perdus: 0 }); expect(vie(m, 3)).toEqual({ pv: 16, neufs: 2, perdus: 0 }); expect(vie({ ...m, xp: 6 }, 2)).toEqual({ pv: 16, neufs: 0, perdus: 0 });
+  expect(vie({ ...m, wounds: ['cotes', 'bras'] }, 3)).toEqual({ pv: 14, neufs: 2, perdus: 2 }); expect(vie({ type: 'soldat', weapon: 'yumi', xp: 1, wounds: ['cotes', 'cotes'] }, 1)).toEqual({ pv: 2, neufs: 0, perdus: 4 });
 });
 it('camp : les gains de la dernière bataille sont ceux du bilan, renommée comprise, et s\'effacent à la marche suivante', () => {
   const { c, g, me, en, combat } = bataille(), avant = c.koku;

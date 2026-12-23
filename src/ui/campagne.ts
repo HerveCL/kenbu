@@ -4,7 +4,7 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import './camp.css';
-import { bonusNiveaux, jauge } from '../engine/gains';
+import { bonusNiveaux, jauge, vie } from '../engine/gains';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
@@ -385,8 +385,8 @@ const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lvOf = (m: { xp: number }) => S.level(m.xp);
 function sheet(inner: string) { root().innerHTML = `<div class="sheetbg" style="background-image:url(${imgPapier})"></div><div class="sheet" style="background-image:url(${imgPapier})">${inner}</div>${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`; msg = ''; }
 const typeTag = (t: S.UnitType, seigneur = false) => `<span class="ty">${rankIcon(t, 12)} ${seigneur ? 'Ton seigneur' : S.TYPES[t].name}</span>`;
-/** Niveau en étoiles, comme sur le plateau et dans l'arène : trois au plus ; celles qui viennent d'être gagnées sont plus grandes et vertes (Hervé, 23/12/2026). */
-const etoilesCamp = (niveau: number, avant = niveau) => `<span class="et" role="img" aria-label="Niveau ${niveau}">${[2, 3, 4].map(n => `<i class="${n > niveau ? 'v' : n > avant ? 'n' : ''}">${n > niveau ? '☆' : '★'}</i>`).join('')}</span>`;
+/** Niveau en étoiles, comme sur le plateau et dans l'arène : trois au plus, toujours dorées, même celle qui vient d'être gagnée (Hervé, 23/12/2026). */
+const etoilesCamp = (niveau: number) => `<span class="et" role="img" aria-label="Niveau ${niveau}">${[2, 3, 4].map(n => `<i class="${n > niveau ? 'v' : ''}">${n > niveau ? '☆' : '★'}</i>`).join('')}</span>`;
 
 function drawBilan() {
   const cc = c!, o = pending!, n = nodeOf(cc.current!.node);
@@ -404,7 +404,7 @@ function drawBilan() {
     + (cap1 > cap0 && !fini ? line(o.won ? 'Ta renommée grandit' : 'Ta renommée', `${cap0} → ${cap1}`, 'kits ren') : '');
   const cards = o.before.map(b => {
     const after = o.members.find(m => m.cid === b.cid), dead = !after, wnd = o.wounded.find(w => w.name === b.name);
-    const m = after || b, gain = after ? after.xp - b.xp : 0, up = after && lvOf(after) > lvOf(b) ? `${etoilesCamp(lvOf(after), lvOf(b))} ${bonusNiveaux(lvOf(b), lvOf(after))}` : '';
+    const m = after || b, gain = after ? after.xp - b.xp : 0, up = after && lvOf(after) > lvOf(b) ? `${etoilesCamp(lvOf(after))} ${bonusNiveaux(lvOf(b), lvOf(after))}` : '';
     let ev: string;
     if (dead) ev = `Mort au combat en ${esc(n.province)}.`;
     else if (wnd) ev = `Tombé au combat, relevé par ses compagnons.`;
@@ -446,7 +446,10 @@ function drawCamp() {
     const ligne = (ico: string, mot: string, g = '', cls = '', titre = '') => `<div class="cl ${cls}"><span class="ci">${ico}</span><span class="cm"${titre ? ` title="${titre}"` : ''}>${mot}</span>${g}</div>`;
     // expérience : un segment par point jusqu'à la prochaine étoile, ceux de la dernière bataille en vert (maquette A choisie par Hervé, 23/12/2026)
     const gx = cc.gains?.xp[m.cid] || 0, lv0 = S.level(m.xp - gx), J = jauge(m.xp, gx), seg = (n: number, k = '') => `<i class="${k}"></i>`.repeat(n);
-    const avancee = J || gx ? `<div class="gx" title="${J ? `Encore ${J.reste} XP pour la prochaine étoile` : 'Niveau le plus haut'}">${J ? seg(J.avant, 'v') + seg(J.neufs, 'n') + seg(J.reste) + '<span>★</span>' : ''}${gx ? `<b class="plus">+${gx} XP</b>` : ''}</div>` : '';
+    const avancee = J || gx ? `<div class="gx"><span class="lib">XP</span><span class="seg" title="${J ? `Encore ${J.reste} XP pour la prochaine étoile` : 'Niveau le plus haut'}">${J ? seg(J.avant, 'v') + seg(J.neufs, 'n') + seg(J.reste) + '<span class="but">★</span>' : ''}</span>${gx ? `<b class="plus">+${gx} XP</b>` : ''}</div>` : '';
+    // points de vie en lames d'armure, une par PV, de même largeur pour toutes les troupes : la longueur se compare ; vert = gagnés avec l'étoile, gris = enlevés par une blessure
+    const P = vie(m, gx), autres = bonusNiveaux(Math.max(2, lv0), lv);
+    const pv = `<div class="gx vie"><span class="lib">PV</span><span class="lam" role="img" aria-label="${P.pv} points de vie" title="${P.pv} points de vie${P.perdus ? `, ${P.perdus} de moins à cause d'une blessure` : ''}">${seg(P.pv - P.neufs) + seg(P.neufs, 'n') + seg(P.perdus, 'p')}</span><b>${P.pv}</b>${P.neufs ? `<b class="plus">+${P.neufs}</b>` : ''}</div>`;
     // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
     const arme = armOpen === m.cid && !donne ? armes(m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
       : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name, donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
@@ -461,7 +464,7 @@ function drawCamp() {
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un daimyō', non: free < 1 ? 'Ta renommée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
     return `<div class="ct">${por(m.type, m.portrait, m.name, kit)}<div class="cinf"><span class="cn">${esc(m.name)}</span>
-      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv, lv0)}${lv > lv0 ? `<b class="plus">${bonusNiveaux(lv0, lv)}</b>` : ''}</span>${avancee}${arme}${plaies}${promo}</div>
+      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv)}${autres ? `<b class="plus">${autres}</b>` : ''}</span>${pv}${avancee}${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
