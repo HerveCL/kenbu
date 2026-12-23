@@ -10,6 +10,7 @@ R = {  # vert et écorce de chaque arbre ; pas entre les bouquets, taille des bo
     'pinhaut': dict(vert=(110, 124, 78), bois=(124, 106, 86), pas=.027, t=.043, sorte=0, bois_f=2600, coeur_f=2600),
     'pin': dict(vert=(104, 120, 78), bois=(126, 108, 87), pas=.036, t=.054, sorte=0, bois_f=5200, coeur_f=2600),
     'matsu': dict(vert=(114, 124, 74), bois=(122, 103, 82), pas=.031, t=.048, sorte=0, bois_f=4200, coeur_f=2600),
+    'pinroche': dict(vert=(108, 121, 75), bois=(114, 100, 84), pas=.021, t=.041, sorte=0, bois_f=6000, coeur_f=2600),
 }[nom]
 P = np.fromfile(F + '.pos', np.float32).reshape(-1, 3); U = np.fromfile(F + '.uv', np.float32).reshape(-1, 2); N = np.fromfile(F + '.nor', np.float32).reshape(-1, 3); I = np.fromfile(F + '.idx', np.uint32).reshape(-1, 3)
 lo, hi = P.min(0), P.max(0); H = hi[1] - lo[1]; P = (P - [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]) / H; P = P.astype(np.float32); size = ((hi - lo) / H)
@@ -24,14 +25,17 @@ def flou(a, n=1):
         for ax in range(3): a = (np.roll(a, 1, ax) + 2 * a + np.roll(a, -1, ax)) / 4
     return a
 part = flou(nv) / np.maximum(flou(nb), 1e-3); feuille = part.ravel()[k] > .5
+if nom == 'pinroche': feuille &= (P[:, 1] > .54) & ~((np.abs(P[:, 0] + .02) < .11) & (np.abs(P[:, 2]) < .12) & (P[:, 1] < .7))  # veines vertes de l'écorce : du bois
 f3 = feuille[I].sum(1) >= 2; socle = (P[I[:, 0], 1] < .16) & (np.hypot(P[I[:, 0], 0], P[I[:, 0], 2]) > .13) & (nom == 'matsu')  # le matsu vient avec un disque de terre : retiré
+if nom == 'pinroche':  # son rocher ne ressemblait pas aux nôtres (Hervé, 23/12/2026) : retiré ; on garde l'arbre, coupé juste sous ses racines
+    m = P[I].mean(1); x, y, z = m.T; pied = (y > .245) & (x > -.225) & (x < -.02 + np.maximum(0, y - .32) * 1.5) & (z > -.1 - np.maximum(0, y - .3) * .3) & (z < .2); socle = (y < .41) & ~pied
 print(nom, 'feuillage', round(f3.mean(), 2), 'taille', size.round(2))
 
 def alleger(tri, suf, but, sloppy):
     u, inv = np.unique(tri, return_inverse=True); P[u].tofile(f'{F}{suf}.pos'); N[u].tofile(f'{F}{suf}.nor'); inv.reshape(-1).astype(np.uint32).tofile(f'{F}{suf}.idx')
     subprocess.run(['node', 'tools/objets/catalogue/allege-pins.mjs', F + suf, str(but), '1' if sloppy else ''], check=True)
     r = np.fromfile(f'{F}{suf}-f.ref', np.uint32); return u[r], np.fromfile(f'{F}{suf}-f.idx', np.uint32)
-vb, ib = alleger(I[~f3 & ~socle], '-bois', R['bois_f'], False); vc, ic = alleger(I[f3], '-coeur', R['coeur_f'], True)
+vb, ib = alleger(I[~f3 & ~socle], '-bois', R['bois_f'], False); vc, ic = alleger(I[f3 & ~socle], '-coeur', R['coeur_f'], True)
 
 # ombre du feuillage : place prise autour de chaque point ; ce qui est enfoui est sombre, ce qui dépasse vers le ciel est clair
 occ = (np.bincount(k[feuille], minlength=np.prod(dim)).reshape(dim) > 0).astype(np.float32); doux = flou(occ, 5)
@@ -79,7 +83,7 @@ ab = np.clip(1 - .55 * lire(doux, P[vb]) / doux.max(), .5, 1); colb *= ab[:, Non
 pos = np.concatenate([P[vb], pc, np.array(cp)]); nor = np.concatenate([N[vb], dehors(P[vc]), np.array(cn)]); uv = np.concatenate([np.zeros((len(vb) + len(vc), 2)), np.array(cu)])
 col = np.concatenate([np.c_[colb, np.zeros(len(vb))], np.c_[colc, np.full(len(vc), 128)], np.c_[np.array(cc), np.full(len(cp), 255)]]).clip(0, 255).round().astype(np.uint8)
 idx = np.concatenate([ib, ic + len(vb), np.array(cx) + len(vb) + len(vc)]).astype(np.uint32)
-pos[:, 1] = np.maximum(pos[:, 1], 0); pos /= pos[:, 1].max()  # 1 de haut, bouquets compris
+pos[:, 1] = np.maximum(pos[:, 1] - (.245 if nom == 'pinroche' else 0), 0); pos /= pos[:, 1].max()  # 1 de haut, bouquets compris
 pos[:, [0, 2]] -= ((pos.min(0) + pos.max(0)) / 2)[[0, 2]]  # centré, comme les autres modèles
 a, b = pos.min(0), pos.max(0); a[1] = 0; b[0] = max(b[0], -a[0]); a[0] = -b[0]; b[2] = max(b[2], -a[2]); a[2] = -b[2]; s = b - a
 E = lambda x: base64.b64encode(x.tobytes()).decode(); big = len(pos) > 65535

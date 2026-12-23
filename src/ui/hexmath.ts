@@ -20,8 +20,8 @@ export const TOP: Record<TerrainKey, number> = { plaine: 0.22, bambou: 0.24, col
 export const WATER_Y = 0.13;
 /** Hauteur des marques (cases atteignables, cibles) : jamais sous l'eau. */
 /** Case découpée en petits triangles qui suivent le sol (h : hauteur en un point), entre les rayons a et b ; sx : étirement en largeur. */
-export function voileCase(cx: number, cz: number, sx: number, a: number, b: number, h: (x: number, z: number) => number) {
-  const pos: number[] = [], idx: number[] = [], N = 5, R = Math.max(2, Math.ceil((b - a) / 0.09)), T = 6 * N;
+export function voileCase(cx: number, cz: number, sx: number, a: number, b: number, h: (x: number, z: number) => number, fin = false) {
+  const pos: number[] = [], idx: number[] = [], N = fin ? 20 : 5, R = Math.max(2, Math.ceil((b - a) / (fin ? 0.03 : 0.09))), T = 6 * N;
   for (let i = 0; i <= R; i++) { const r = a + (b - a) * i / R;
     for (let j = 0; j < T; j++) { const k = Math.floor(j / N), f = (j % N) / N, A = Math.PI / 2 + k * Math.PI / 3, B = A + Math.PI / 3;
       const x = cx + (Math.cos(A) * (1 - f) + Math.cos(B) * f) * r * sx, z = cz - (Math.sin(A) * (1 - f) + Math.sin(B) * f) * r; pos.push(x, h(x, z), z); } }
