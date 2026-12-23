@@ -1,0 +1,54 @@
+/* Gains sur le champ de bataille (maquette A choisie par Hervé, 23/12/2026) : expérience au-dessus de chaque guerrier, riz là où les ennemis
+   sont tombés, koku sur l'étendard ; les mêmes que dans le bilan. En campagne (combat final, défaite, objectif rempli) et en partie simple. */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); }, complet = process.argv.includes('--complet');
+const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
+const page = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); page.setDefaultTimeout(process.env.CI ? 120000 : 60000);
+page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
+const click = async s => { await page.waitForSelector(s + ':not([disabled])'); await page.click(s); };
+const ouvrir = async q => { await page.goto(base + '?' + (complet ? '' : 'leger&') + 'seed=5' + q); await page.evaluate(() => { window.kenbuFast = true; localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); }); };
+const bataille = async but => { await ouvrir(''); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  if (but) await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but);
+  await click('.campagne .go'); await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start'); await pret(); };
+const pret = () => page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));
+/** Combat fini : tous les ennemis tombés (ou tout le clan), sans le jouer. `reste` : un ennemi encore sur le plateau. */
+const finir = async (gagne, reste = false) => { await page.evaluate(reste => { const d = window.kenbuDebug, g = d.game, en = g.units.filter(u => u.owner === 1), garde = en.slice(0, reste ? 4 : 3); if (reste && en.length < 4) garde.push({ ...en[0], id: 999, q: 3, r: -3 }); g.units = [...g.units.filter(u => u.owner === 0), ...garde]; d.arenaTest('plaine'); }, reste);
+  await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
+  await page.evaluate(gagne => { const d = window.kenbuDebug, a = d.arena, A = a.A, me = A.fighters.filter(f => f.owner === 0), en = A.fighters.filter(f => f.owner === 1), [G, P] = gagne ? [me, en] : [en, me];
+    en.forEach((f, i) => { f.x = 1 + i * 2; f.y = 4; }); P.forEach(f => { f.hp = 0; }); G[0].kills = P.length; if (!gagne) en[0].hp = 0; A.winner = G[0].side; a.done = true; d.render(); }, gagne);
+  await poses(); };
+const poses = () => page.waitForFunction(() => ['gains', 'etendard'].every(i => document.getElementById(i).getAnimations({ subtree: true }).every(a => a.playState === 'finished')));
+const lire = () => page.evaluate(() => { const R = e => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; }, bas = document.getElementById('actionbar').getBoundingClientRect().top;
+  const E = document.getElementById('etendard'), et = E.querySelector('.etoffe'), L = [...document.querySelectorAll('#gains>div')].filter(e => !e.hidden).map(e => ({ dit: e.innerText.replace(/\s+/g, ' ').trim(), koku: !!e.querySelector('.kokp'), ...R(e) }));
+  return { L, et: E.hidden ? '' : E.innerText.replace(/\s+/g, ' '), coupe: !!et && et.scrollHeight > et.clientHeight + 1, hors: L.filter(e => e.l < 0 || e.r > innerWidth || e.t < 0 || e.b > bas + 4).map(e => e.dit) }; });
+const koku = t => +(t.match(/\+(\d+) koku/) || [])[1];
+
+// 1. dernier combat d'une bataille gagnée
+await bataille(); await finir(true); let v = await lire(); await page.screenshot({ path: 'shots/gains-victoire.png' });
+if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+4 XP Niveau 2, \+2 PV$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
+if (v.L.filter(e => e.koku && e.dit === '+2').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
+if (v.hors.length || v.coupe) note('victoire', 'étiquette hors de l\'écran ou étendard coupé ' + JSON.stringify(v));
+const p0 = v.L[0].l; await page.evaluate(() => { const a = window.kenbuArena3d; a.orbit(0.3, 0); a.renderNow(); }); if (Math.abs((await lire()).L[0].l - p0) < 2) note('caméra', 'les gains ne suivent pas la caméra');
+for (const [width, height] of [[1100, 600], [1366, 768]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); v = await lire(); if (v.coupe) note('étendard ' + height, 'texte coupé'); await page.screenshot({ path: `shots/gains-${width}.png` }); }
+await page.setViewportSize({ width: 1600, height: 900 });
+const dit = koku(v.et); await click('#aNext'); await page.waitForSelector('[data-act=accept]');
+let bilan = koku(await page.textContent('.ledger .sum')); if (!dit || dit !== bilan) note('victoire', `étendard +${dit}, bilan +${bilan}`);
+if (await page.isVisible('#gains') || await page.isVisible('#etendard')) note('victoire', 'gains encore là après « Continuer »');
+// 2. la bataille continue : expérience, mais aucun koku promis
+await bataille(); await finir(true, true); v = await lire(); if (!v.L.length || v.L.some(e => e.koku) || /koku/.test(v.et)) note('bataille qui continue', JSON.stringify(v));
+// 3. défaite : la retraite seule
+await bataille(); await finir(false); v = await lire(); await page.screenshot({ path: 'shots/gains-defaite.png' }); if (v.L.length || koku(v.et) !== 8 || !/Défaite/.test(v.et)) note('défaite', JSON.stringify(v));
+// 4. objectif rempli sur le plateau, sans combat : l'étendard s'y déroule, puis le bilan
+await bataille('escorte'); await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, o = g.objective, l = g.units.find(u => u.cid === o.lord), k = o.cells.map(c => c.split(',').map(Number)).find(([q, r]) => !g.units.some(u => u.q === q && u.r === r)); [l.q, l.r] = k; g.movesLeft = 0; d.render(); });
+await click('#endTurn'); await page.waitForSelector('#bFin'); await poses(); v = await lire(); await page.screenshot({ path: 'shots/gains-objectif.png' });
+if (!/Victoire/.test(v.et) || !koku(v.et) || v.L.length || v.coupe) note('objectif', JSON.stringify(v));
+await click('#bFin'); await page.waitForSelector('[data-act=accept]'); bilan = koku(await page.textContent('.ledger .sum')); if (koku(v.et) !== bilan) note('objectif', `étendard +${koku(v.et)}, bilan +${bilan}`);
+// 5. partie simple : expérience seulement
+await ouvrir('&notuto'); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await pret();
+await finir(true); v = await lire(); if (!v.L.length || v.L.some(e => e.koku) || /koku/.test(v.et)) note('partie simple', JSON.stringify(v));
+await browser.close(); stop();
+console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);

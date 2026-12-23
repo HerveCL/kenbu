@@ -27,6 +27,8 @@ import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
+import { gainsChamp, placerGains } from './ui/gains';
+import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
 import { reglesHtml, lancerFilm } from './ui/regles';
 import accueilPc from './assets/accueil/accueil-pc.webp';
 import imgBataille from './assets/campagne/bataille.webp';
@@ -40,7 +42,7 @@ import { cadence, reglerCadence } from './ui/horloge';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -68,7 +70,9 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
 /** Pause : le menu principal ouvert en pleine partie arrête l'adversaire, qui reprend exactement où il en était au retour.
  *  Une autre partie commencée depuis le menu annule ce qui restait à jouer dans l'ancienne. */
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
-function nouvellePartie() { partieNo++; enAttente.length = 0; menuEnJeu = false; abrege = null; }
+/** Bataille de campagne finie sur le plateau, sans combat dans l'arène (objectif rempli, combats réglés tout seuls) : l'étendard y dit aussi ce qu'elle rapporte. */
+let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
+function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
   setTimeout(() => { if (n !== partieNo) return; if (menuEnJeu) enAttente.push(fn); else fn(); }, ms);
@@ -170,7 +174,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onDraw: placerGains });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -462,7 +466,7 @@ function placeBar(bar: HTMLElement) {
 function playPanel() {
   // la carte d'état ne sert plus qu'en fin de partie (choix d'Hervé) : le tour en cours est dit par la barre d'action, le n° de tour par le coin du plateau
   // pendant que la fenêtre de fin est ouverte, pas de carte « Victoire / Défaite » en double derrière
-  const end = g.winner === null || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
+  const end = g.winner === null || finPlateau || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
     <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
     <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
   return end;
@@ -539,6 +543,7 @@ function actionBar() {
   if (placeOnBar) { bar.hidden = false; document.body.classList.add('hasbar'); placeBar(bar); return; }
   const show = g.phase === 'play' && g.winner === null;
   bar.hidden = !show; document.body.classList.toggle('hasbar', show);
+  if (finPlateau) { bar.hidden = false; document.body.classList.add('hasbar'); bar.innerHTML = `<div class="bin"><div class="bact fini" style="margin-left:auto">${sceau('bFin', 'Continuer')}</div></div>`; return; }
   if (!show) { bar.innerHTML = ''; return; }
   const mine = g.turn === 0 && !busy, can = mine && S.canEndTurn(g);
   bar.innerHTML = `<div class="bin">${selChip()}${boardAct(mine, can, capF(combatNote()))}</div>`;
@@ -609,6 +614,7 @@ function undoStep() {
     else if (b.id === 'terrChip') { e.stopPropagation(); legendOpen = !legendOpen; terrInfo = legendOpen ? (b.dataset.t as TerrainKey) || 'plaine' : null; b.setAttribute('aria-expanded', String(legendOpen)); $('legend').innerHTML = legendHtml(); }
     else if (b.id === 'undo') undoStep();
     else if (b.id === 'endTurn') finishTurn();
+    else if (b.id === 'bFin') bilanCampagne();
     else placeButton(b.id);
   });
 }
@@ -638,18 +644,17 @@ function render() {
   if (logOpen) { const ol = document.querySelector<HTMLElement>('#logTop #log'); if (ol) ol.scrollTop = ol.scrollHeight; }
   const fr = $('frise');
   if (arena && arena.A.active !== focusFor) { focusFor = arena.A.active; arenaFocus = null; } // nouveau pion qui joue : sa fiche revient
-  etendard(arena && (arena.done || arena.A.winner) ? arena.A : null, !!arena && gagneCombat(arena.A), gestLeft());
   if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
     $('panel').innerHTML = ''; // tout est dans le bandeau du bas (arenaBand)
     fr.innerHTML = arenaTagHtml(); fr.hidden = false;
-    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena();
+    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); finDeCombat(); // après le dessin : l'arène sait alors combien dure le dernier geste
     const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = '';
     return; }
   fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false;
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   // panneau avant le plateau : le relief se cadre autour (le placement passe dans le bandeau du bas, sans panneau)
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? '' : playPanel();
-  drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
+  finDeCombat(); drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
 }
 function placeButton(id: string) {
   if (id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
@@ -774,6 +779,19 @@ function nextArena() {
   jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
   busy = false; render(); arenaTick();
 }
+/** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
+function finDeCombat() {
+  if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
+  const v = arena && (arena.done || arena.A.winner) ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
+  let k: GainKoku | null = null, lu = false;
+  const koku = () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
+  etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
+  const plan = (x: number, y: number) => { const m = ($('board') as unknown as SVGSVGElement).getScreenCTM(); return m && new DOMPoint(x, y).matrixTransform(m); };
+  gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
+    id => { const f = Arena.fighter(A!, id)!; return a3d && want3d() ? a3d.dessusPion(id) : plan(acx(f.x), acy(f.x, f.y) - 24); },
+    c => (a3d && want3d() ? a3d.cellScreen(c.x, c.y) : plan(acx(c.x), acy(c.x, c.y))));
+}
+function bilanCampagne() { finPlateau = null; campBattle = false; loadSettings(); $('modal').hidden = true; finDeCombat(); battleOver(g, campReports); }
 /** Fin du combat : le cri ou le tambour vient après le dernier geste. */
 function arenaWon(A: ArenaState, apres = 200) { jouer((A.winner === 'att') === (turnWho === 0) ? 'A23' : 'A24', { dans: gestLeft() + apres }); }
 function afterCombats() {
@@ -781,7 +799,12 @@ function afterCombats() {
   if (reports.length) closeTurn(reports.length);
   if (campBattle) {
     campReports.push(...reports);
-    if (g.winner !== null) { campBattle = false; loadSettings(); $('modal').hidden = true; battleOver(g, campReports); return; }
+    if (g.winner !== null) {
+      const camp = campagneEnCours();
+      if (kokuVu || !camp?.current) return bilanCampagne();
+      finPlateau = { fighters: (g.fallen || []).map(f => ({ owner: f.owner, hp: 0 })), koku: gainsKoku(camp, g, campReports).total };
+      busy = false; sel = null; jouer(g.winner === 0 ? 'A23' : 'A24'); render(); return;
+    }
   } else if (g.winner !== null) store.del(SAVE_KEY);
   if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
 }
@@ -975,7 +998,7 @@ function quitter() {
   $('modal').hidden = false;
 }
 /** Le casque rouge ou Échap, en pleine partie. */
-function ouvrirMenu() { menuEnJeu = g.phase !== 'setup' && g.winner === null; showAccueil(); }
+function ouvrirMenu() { menuEnJeu = g.phase !== 'setup' && (g.winner === null || !!finPlateau); showAccueil(); }
 // Échap : ferme la fenêtre ouverte, sinon passe du jeu au menu principal et retour
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
@@ -1027,7 +1050,7 @@ window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison
     const gone = new Set(won ? mine.slice(0, fallen).map(u => u.id) : mine.map(u => u.id));
     g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
-    g.winner = won ? 0 : 1; campBattle = false; loadSettings(); battleOver(g, []); return true;
+    g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };

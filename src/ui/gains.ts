@@ -1,0 +1,43 @@
+// Fin d'un combat : l'expérience au-dessus de chaque guerrier, et le riz là où les ennemis sont tombés (maquette A choisie par Hervé, 23/12/2026).
+import './gains.css';
+import { LEVEL_GAIN, type GainXp } from '../engine/gains';
+import { kokuIcon } from './pictos';
+
+type Point = { x: number; y: number };
+export interface Etiquette extends Point { w: number; h: number }
+/** Remonte les étiquettes qui se recouvrent, la plus basse d'abord ; (x, y) = milieu du bas. */
+export function ecarter<T extends Etiquette>(l: T[]): T[] {
+  const mis: T[] = [];
+  for (const e of [...l].sort((a, b) => b.y - a.y)) {
+    for (let n = 0; n < 20; n++) { const o = mis.find(m => Math.abs(m.x - e.x) < (m.w + e.w) / 2 && e.y > m.y - m.h && m.y > e.y - e.h); if (!o) break; e.y = o.y - o.h; }
+    mis.push(e);
+  }
+  return l;
+}
+export interface GainsChamp { xp: GainXp[]; /** cases où un ennemi est tombé */ tombes: Point[]; /** koku par ennemi, 0 si la bataille continue */ parEnnemi: number }
+/** Texte d'un guerrier : son expérience, et son nouveau niveau s'il y en a un. */
+export const texteXp = (g: GainXp) => `+${g.xp} XP${g.niveau ? `<small>Niveau ${g.niveau}, ${LEVEL_GAIN[g.niveau]}</small>` : ''}`;
+
+let pour: object | null = null, places: { el: HTMLElement; ou: () => Point | null; w: number; h: number }[] = [];
+/** `combat` : le combat fini, ou null pour tout ranger. `tete` et `sol` donnent la place à l'écran d'un guerrier et d'une case. */
+export function gainsChamp(combat: object | null, lire: () => GainsChamp, attente: number, tete: (id: number) => Point | null, sol: (c: Point) => Point | null) {
+  if (combat !== pour) {
+    pour = combat; places = [];
+    const el = document.getElementById('gains')!; el.hidden = !combat; el.innerHTML = '';
+    if (!combat) return;
+    const G = lire(), poser = (html: string, ou: () => Point | null, i: number) => {
+      const d = document.createElement('div'); d.style.setProperty('--d', Math.round(attente + 700 + i * 140) + 'ms'); d.innerHTML = `<span>${html}</span>`; el.append(d);
+      places.push({ el: d, ou, w: d.offsetWidth, h: d.offsetHeight });
+    };
+    G.xp.forEach((g, i) => poser(texteXp(g), () => tete(g.id), i));
+    if (G.parEnnemi) G.tombes.forEach((c, i) => poser(`+${G.parEnnemi} ${kokuIcon(22)}`, () => { const p = sol(c); return p && { x: p.x, y: p.y + 26 }; }, G.xp.length + i));
+  }
+  placerGains();
+}
+/** Suit la caméra : rappelé à chaque dessin de l'arène. */
+export function placerGains() {
+  if (!places.length) return;
+  const r = document.getElementById('gains')!.getBoundingClientRect(), l = places.flatMap(p => { const o = p.ou(); p.el.hidden = !o; return o ? [{ el: p.el, x: o.x - r.left, y: o.y - r.top, w: p.w, h: p.h }] : []; });
+  // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements
+  ecarter(l.map(e => Object.assign(e, { w: e.w - 56, h: e.h - 16 }))).forEach(e => { e.el.style.transform = `translate(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px) translate(-50%,-100%)`; });
+}

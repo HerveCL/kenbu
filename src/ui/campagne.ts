@@ -4,6 +4,7 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import './camp.css';
+import { LEVEL_GAIN } from '../engine/gains';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
@@ -384,7 +385,6 @@ const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const lvOf = (m: { xp: number }) => S.level(m.xp);
 function sheet(inner: string) { root().innerHTML = `<div class="sheetbg" style="background-image:url(${imgPapier})"></div><div class="sheet" style="background-image:url(${imgPapier})">${inner}</div>${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`; msg = ''; }
 const typeTag = (t: S.UnitType) => `<span class="ty">${rankIcon(t, 12)} ${S.TYPES[t].name}</span>`;
-const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
 
 function drawBilan() {
   const cc = c!, o = pending!, n = nodeOf(cc.current!.node);

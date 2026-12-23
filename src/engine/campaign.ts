@@ -271,6 +271,8 @@ export interface Outcome {
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number }[];
   lordDead: boolean; canRetry: boolean;
 }
+/** Koku par ennemi vaincu dans la bataille en cours, si elle est gagnée. */
+export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
 /** Conséquences d'une bataille finie : XP, sort des pions tombés (75 % / 25 %), blessures, koku. Ne change rien tant qu'on n'appelle pas accept. */
 export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome & { members: Member[] } {
   const n = node(c, c.current!.node), won = g.winner === 0;

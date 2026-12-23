@@ -1,0 +1,33 @@
+/* Kenbu – gains d'un combat, avant de les appliquer (Hervé, 23/12/2026 : les montrer sur le champ de bataille). Aucun affichage, rien n'est modifié. */
+import * as S from './board';
+import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
+import * as C from './campaign';
+
+/** Ce que rapporte chaque niveau (rien au niveau 1). */
+export const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
+export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number }
+export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }
+
+/** La partie telle qu'elle sera une fois ce combat compté. */
+function apres(g: Game, c: Combat, res: CombatResult): { g: Game; report: CombatReport } {
+  const h = S.clone(g), de = (l: Unit[]) => l.map(u => h.units.find(x => x.id === u.id)!);
+  return { g: h, report: S.applyCombat(h, { ...c, att: de(c.att), def: de(c.def) }, res) };
+}
+/** Expérience gagnée par chacun de tes guerriers encore debout. */
+export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
+  const h = apres(g, c, res).g;
+  return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id)).map(u => {
+    const xp = h.units.find(x => x.id === u.id)!.xp, n = S.level(xp);
+    return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n } : {}) };
+  });
+}
+/** Koku d'une bataille de campagne finie (`g.winner` connu). */
+export function gainsKoku(camp: C.Campaign, g: Game, reports: CombatReport[]): GainKoku {
+  return { total: C.outcome(camp, g, reports).koku, parEnnemi: g.winner === 0 ? C.primeEnnemi(camp) : 0 };
+}
+/** Koku si ce combat, le dernier du tour, finit la bataille ; null si elle continue : on ne promet rien, une défaite ne rapporte que sa retraite.
+ *  `avant` : combats déjà comptés dans `g` ; `duTour` : combien d'entre eux sont de ce tour. */
+export function kokuFinal(camp: C.Campaign, g: Game, c: Combat, res: CombatResult, avant: CombatReport[], duTour: number): GainKoku | null {
+  const a = apres(g, c, res); S.closeTurn(a.g, duTour + 1);
+  return a.g.winner === null ? null : gainsKoku(camp, a.g, [...avant, a.report]);
+}

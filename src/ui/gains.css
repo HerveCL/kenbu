@@ -1,0 +1,9 @@
+/* Gains à la fin d'un combat (maquette A choisie par Hervé, 23/12/2026) : posés à même l'arène, sur une touche d'encre */
+.gains{position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;color:#efe6d2;font:700 22px/1.15 Faustina,serif}
+.gains[hidden]{display:none}
+.gains>div{position:absolute;left:0;top:0;white-space:nowrap;text-align:center}
+.gains span{display:block;padding:14px 44px 16px;background:radial-gradient(closest-side,#14110de0 0,#14110dcc 52%,#14110d66 78%,#14110d00);animation:gain .45s ease-out var(--d) both}
+.gains .kokp{vertical-align:-.15em}
+.gains small{display:block;font-size:17px;color:#f0b09c}
+@keyframes gain{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.gains span{animation-duration:1ms}}
