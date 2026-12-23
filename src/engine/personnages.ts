@@ -36,7 +36,10 @@ const CAVALIERS: Personnage[] = [
   { nom: 'Rokuro', histoire: 'Il jouait les valets menteurs dans une troupe de farceurs, de sanctuaire en sanctuaire. Un seigneur lui a offert un cheval pour rire. Il a appris à le monter. Le soir, il imite les officiers, et les officiers viennent écouter. Il ne fait jamais les morts.' },
   { nom: 'Mamoru', histoire: 'Le château est tombé pendant qu\'il était en campagne. Sa femme avait barré la porte de l\'intérieur et mis le feu. On lui a remis un peigne. Il porte le blanc du deuil par-dessus l\'armure. Le délai prescrit est passé depuis longtemps.' },
 ];
-/** Seigneurs : chacun appartient à un seul clan (Hishi, puis Mitsuboshi). Kurogane et Yukishiro ont déjà les leurs, dessinés mais pas encore dans le jeu. */
+/** Seigneurs du camp adverse : dix numéros par clan (Mitsuboshi dès 0, Kurogane dès 10, Yukishiro dès 20). */
+export const SEIGNEURS_PAR = 10;
+const CLANS_ADVERSES = ['Mitsuboshi', 'Kurogane', 'Yukishiro'];
+/** Seigneurs : chacun appartient à un seul clan (Hishi, puis les clans adverses). */
 const SEIGNEURS: Record<Player, Personnage[]> = {
   0: [
     { nom: 'Satoru', histoire: 'Adopté à douze ans par un seigneur sans fils, il a appris par cœur les ancêtres d\'une maison qui n\'était pas la sienne. À vingt ans, il en a défendu la porte contre ses propres cousins. Une fois l\'an, il rend visite à sa première mère. Il s\'annonce comme un invité.' },
@@ -52,15 +55,36 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
   ],
 };
 
-/** Taille de la réserve de visages d'un rang (seigneurs : ceux de son clan). */
-export const nbVisages = (owner: Player, type: UnitType): number => (type === 'soldat' ? SOLDATS : type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner]).length;
+/** Seigneurs de Kurogane et de Yukishiro (vies approuvées par Hervé le 24/12/2026), rencontrés en campagne seulement. */
+const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
+  [
+    { nom: 'Iwao', histoire: 'Son château a tenu onze mois de siège. Il pesait lui-même le riz de chaque foyer, le sien compris, et a fait exécuter un intendant pour deux mesures cachées. Il mange beaucoup depuis. Il ne laisse jamais un grain au fond du bol.' },
+    { nom: 'Genba', histoire: 'Il a pris trois forteresses sans un assaut, en promettant la vie sauve à ceux qui ouvriraient. Il a tenu parole deux fois. Il reçoit les messagers avec le sourire, les fait bien nourrir et retient le nom de leurs enfants.' },
+    { nom: 'Tsuneo', histoire: 'Il est entré dans une tour en feu pour sauver les registres du clan. Il en est ressorti sans voix, le bas du visage brûlé. Il commande au tambour, et ses hommes connaissent neuf batteries. Au printemps, il mène lui-même les bœufs du premier labour.' },
+  ],
+  [
+    { nom: 'Yukio', histoire: 'Il a chassé le lièvre en raquettes avant de savoir lire. Un hiver, il a conduit par les crêtes quatre cents hommes que l\'ennemi croyait bloqués par la neige. Trente et un ont gelé. Chaque année, la première nuit de neige, il dort dehors.' },
+    { nom: 'Fuyuki', histoire: 'Il a succédé à son père à seize ans. Le conseil attendait qu\'il se taise. Il a demandé les comptes des greniers : il en manquait un tiers. Deux conseillers sont partis dans la nuit. Il a gardé leurs fils auprès de lui et leur apprend à compter.' },
+    { nom: 'Hajime', histoire: 'Il dresse ses faucons lui-même et les relâche au bout de trois hivers. Son frère servait un autre maître, sur l\'autre rive du fleuve. Ils se sont envoyé des oiseaux pendant dix ans. Le dernier est revenu seul, le lendemain de la bataille.' },
+  ],
+];
+SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
+
+/** Numéros des visages d'un rang (seigneurs : ceux du clan ; un clan sans seigneurs à lui a ceux de Mitsuboshi). */
+export function reserve(owner: Player, type: UnitType, clan?: string): number[] {
+  if (type !== 'roi') return (type === 'soldat' ? SOLDATS : CAVALIERS).map((_, n) => n);
+  const k = owner ? Math.max(0, CLANS_ADVERSES.indexOf(clan || '')) : 0;
+  return Object.keys(SEIGNEURS[owner]).map(Number).filter(n => Math.floor(n / SEIGNEURS_PAR) === k);
+}
+/** Taille de cette réserve. */
+export const nbVisages = (owner: Player, type: UnitType, clan?: string): number => reserve(owner, type, clan).length;
 /** Un kiba-musha promu daimyō garde son visage : son portrait est le numéro du cavalier, plus PROMU. */
 export const PROMU = 100;
 /** Rang et numéro du dessin d'un portrait. */
 export const dessin = (type: UnitType, portrait: number): { type: UnitType; n: number } => (type === 'roi' && portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait });
 export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number => {
   if (portrait === undefined || !Number.isInteger(portrait) || portrait < 0) return false;
-  const d = dessin(type, portrait); return d.n < nbVisages(owner, d.type);
+  const d = dessin(type, portrait); return d.type === 'roi' ? !!SEIGNEURS[owner][d.n] : d.n < nbVisages(owner, d.type);
 };
 export function personnage(owner: Player, type: UnitType, portrait: number): Personnage {
   const d = dessin(type, portrait); return (d.type === 'soldat' ? SOLDATS : d.type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner])[d.n];

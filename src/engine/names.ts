@@ -1,7 +1,7 @@
 /* Noms et portraits des pions (demande d'Hervé, déc. 2026) : chaque pion est un personnage (visage, nom, histoire : personnages.ts),
  * dont le joueur peut changer le nom (3 à 6 lettres). Aucun affichage ici : seulement le tirage et les contrôles. */
 import type { Player, UnitType } from './board';
-import { cleVisage, nbVisages, personnage, portraitValide } from './personnages';
+import { cleVisage, personnage, portraitValide, reserve } from './personnages';
 
 /** Prénoms japonais de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé. */
 export const NAMES = [
@@ -33,8 +33,8 @@ export function pickName(taken: string[], rand: () => number): string {
 }
 
 /** Tire un visage de ce rang que personne ne porte (`pris`), de préférence jamais vu non plus parmi les morts du clan (`evites`). */
-export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, rand: () => number, evites: Set<string> = new Set()): number {
-  const all = Array.from({ length: nbVisages(owner, type) }, (_, i) => i), libres = all.filter(i => !pris.has(cleVisage(owner, type, i)));
+export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, rand: () => number, evites: Set<string> = new Set(), clan?: string): number {
+  const all = reserve(owner, type, clan), libres = all.filter(i => !pris.has(cleVisage(owner, type, i)));
   const neufs = libres.filter(i => !evites.has(cleVisage(owner, type, i)));
   const pool = neufs.length ? neufs : libres.length ? libres : all;
   return pool[Math.floor(rand() * pool.length)];
@@ -51,10 +51,10 @@ export function nomLibre(owner: Player, type: UnitType, portrait: number, taken:
   return taken.some(t => same(t, n)) ? pickName(taken, rand) : n;
 }
 
-/** Donne un visage et un nom à ceux qui n'en ont pas, sans doublon : aucun homme deux fois dans la partie, les deux clans confondus. */
-export function fillIdentities<T extends Identity>(list: T[], rand: () => number, evites?: Set<string>): T[] {
+/** Donne un visage et un nom à ceux qui n'en ont pas, sans doublon : aucun homme deux fois dans la partie, les deux clans confondus. `clan` : clan ennemi de la campagne, pour tirer ses propres seigneurs. */
+export function fillIdentities<T extends Identity>(list: T[], rand: () => number, evites?: Set<string>, clan?: string): T[] {
   list.forEach(u => {
-    if (!portraitValide(u.owner ?? 0, u.type, u.portrait)) u.portrait = pickPortrait(u.owner ?? 0, u.type, visages(list.filter(o => o !== u)), rand, evites);
+    if (!portraitValide(u.owner ?? 0, u.type, u.portrait)) u.portrait = pickPortrait(u.owner ?? 0, u.type, visages(list.filter(o => o !== u)), rand, evites, clan);
     if (!u.name) u.name = nomLibre(u.owner ?? 0, u.type, u.portrait!, list.filter(o => o !== u && o.name).map(o => o.name!), rand);
   });
   return list;

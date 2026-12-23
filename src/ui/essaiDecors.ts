@@ -20,11 +20,11 @@ export function suivant(lieu: string, saison: Saison): [string, Saison] {
 }
 
 type Camera = Vue & { objets?: string; orbit(yaw: number, tilt: number): void; overview(): void; ouvrir?(): void };
-export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner */ montrer(l: Lieu, seed: number): void; dessiner(l: Lieu): void; vue(): Camera | null; quitter(): void }
+export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner */ montrer(l: Lieu, seed: number, clan: string): void; dessiner(l: Lieu): void; vue(): Camera | null; quitter(): void }
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export function atelierDecors(acces: Acces) {
-  let lieu = LIEUX[0], seed = 42, basse = false, tour = 0, defile = false;
+  let lieu = LIEUX[0], seed = 42, clan = 'Mitsuboshi', basse = false, tour = 0, defile = false;
   const el = document.createElement('div'); el.id = 'atelier'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Atelier des décors');
   const choix = (t: string, k: string, l: [string, string][]) => `<h2>${t}</h2><div class="g" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>`;
   const nom = (x: Lieu): [string, string] => [x.id, x.nom];
@@ -32,13 +32,14 @@ export function atelierDecors(acces: Acces) {
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
 ${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p>
+${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro'].map(c => [c, c]))}
 ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
 <div class="gestes"><button class="lien" data-fait="tirage">Autre tirage</button><button class="lien" data-fait="defile">Tout faire défiler</button><button class="lien" data-fait="ouverture">Revoir l'ouverture</button><button class="lien" data-fait="cacher">Image seule</button><button class="lien" data-fait="mesure">Mesurer la fluidité</button><button class="lien" data-fait="quitter">Quitter l'atelier</button></div>
 <p data-dit role="status"></p></div>`;
   document.body.appendChild(el);
   const $ = (s: string) => el.querySelector(s) as HTMLElement, dire = (t: string) => { $('[data-dit]').textContent = t; };
   const marquer = () => {
-    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), fond: fondOn(), cam: basse ? 'bas' : 'haut' };
+    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), fond: fondOn(), clan, cam: basse ? 'bas' : 'haut' };
     for (const k in on) el.querySelectorAll<HTMLButtonElement>(`[data-${k}]`).forEach(b => { b.setAttribute('aria-pressed', String(b.dataset[k] === on[k])); if (k === 'fond') b.disabled = !!lieu.arene; });
     $('[data-note]').hidden = !lieu.arene; $('[data-fait=ouverture]').hidden = !!lieu.arene || fondOn() === 'aucun';
     $('[data-fait=defile]').textContent = defile ? 'Arrêter le défilement' : 'Tout faire défiler';
@@ -47,7 +48,7 @@ ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
   const pret = async () => { const n = tour; for (let i = 0; i < 400; i++) { await attendre(100); if (n !== tour) return null; const v = acces.vue(); if (v && v.objets === 'ok') return v; } return null; };
   const cadrer = (v: Camera) => { v.overview(); if (basse) v.orbit(0, -2); };
   const montrer = async () => {
-    const n = ++tour, s = saisonOn(), h = heureOn(), f = fondOn(); acces.montrer(lieu, seed); setSaison(s); setHeure(h); setFond(f); acces.dessiner(lieu); // une nouvelle partie tire sa saison et son heure : on garde celles de l'atelier
+    const n = ++tour, s = saisonOn(), h = heureOn(), f = fondOn(); acces.montrer(lieu, seed, clan); setSaison(s); setHeure(h); setFond(f); acces.dessiner(lieu); // une nouvelle partie tire sa saison et son heure : on garde celles de l'atelier
     marquer(); dire('Préparation du décor…');
     const v = await pret(); if (n !== tour) return false; if (v) cadrer(v); dire(v ? '' : 'Le décor tarde à venir, recommence.'); return !!v;
   };
@@ -72,6 +73,7 @@ ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
     else if (d.saison) { setSaison(d.saison as Saison); void montrer(); }
     else if (d.heure) { setHeure(d.heure as Heure); marquer(); }
     else if (d.fond) { setFond(d.fond as Fond); void montrer(); }
+    else if (d.clan) { clan = d.clan; void montrer(); }
     else if (d.cam) { basse = d.cam === 'bas'; marquer(); const v = acces.vue(); if (v) cadrer(v); }
     else if (d.fait === 'reduire') reduire();
     else if (d.fait === 'tirage') { seed = 1 + Math.floor(Math.random() * 99999); void montrer(); }

@@ -291,7 +291,7 @@ html[data-pc=N] #logTop{right:22px;width:min(560px,calc(50vw - 150px))}
 
 /* étiquette du pion survolé dans l'arène (PC) */
 .figtip{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
-.figtip[hidden]{display:none}.figtip .rank{color:#e08b74}.figtip.p1 .rank{color:#93abc9}.figtip .arme{display:flex;align-items:center;gap:2px}
+.figtip[hidden]{display:none}.figtip .rank{color:#e08b74}.figtip.p1 .rank{color:var(--lui,#93abc9)}.figtip .arme{display:flex;align-items:center;gap:2px}
 .figtip small{font-size:10px;color:#d5cab2}.figtip .st{color:#f2c53d;font-size:8px;letter-spacing:.5px}
 html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
 html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}

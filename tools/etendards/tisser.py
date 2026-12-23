@@ -4,12 +4,32 @@ Images d'origine (Gemini) dans le dossier du projet, kenbu/etendards/ : toile.jp
 Usage : python3 tools/etendards/tisser.py <dossier des images> src/assets/etendards"""
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 W, H = 512, 1896  # dessin ; image du jeu réduite ensuite
 SORTIE = (320, 1185)
 TEINTES = {'hishi': (0x8c, 0x4a, 0x3c), 'mitsuboshi': (0x47, 0x55, 0x69)}  # bengara et aigo du jeu, à peine éclaircis
 ECRU, CREME, ENCRE = (214, 201, 172), (238, 227, 202), (28, 22, 19)
+# Kurogane et Yukishiro (Hervé, 23/12/2026, « Fer et neige ») : emblèmes dessinés ici ; bande d'encre large au bas de la toile blanche,
+# pour qu'elle ne se perde pas dans la neige
+TEINTES |= {'kurogane': (0x35, 0x31, 0x2f), 'yukishiro': (0xdc, 0xdc, 0xd4)}
+SIGNES = {'kurogane': (0xc2, 0x91, 0x4a), 'yukishiro': (0x2a, 0x2b, 0x30)}
+BANDE = {'yukishiro': 190}
+
+
+def carre_de_fer(c):
+    im = Image.new('L', (c, c), 0); d = ImageDraw.Draw(im); d.rectangle((c * .1, c * .1, c * .9, c * .9), fill=255); d.rectangle((c * .35, c * .35, c * .65, c * .65), fill=0)
+    return im
+
+
+def cristal(c):
+    n = 4 * c; im = Image.new('L', (n, n), 0); d = ImageDraw.Draw(im); w = round(n * .11)
+    for k in range(6):
+        a = k * np.pi / 3
+        for x0, y0, x1, y1 in ((50, 50, 50, 5), (34, 14, 50, 30), (66, 14, 50, 30)):
+            p = [((50 + (x - 50) * np.cos(a) - (y - 50) * np.sin(a)) * n / 100, (50 + (x - 50) * np.sin(a) + (y - 50) * np.cos(a)) * n / 100) for x, y in ((x0, y0), (x1, y1))]
+            d.line(p, fill=255, width=w)
+    return im.resize((c, c), Image.LANCZOS)
 
 
 def signe(src, i, largeur):
@@ -29,24 +49,24 @@ def main(entree, sortie):
     planche = Image.open(entree + '/signes.jpg')
     losange, points, chevron = signe(planche, 0, 350), signe(planche, 1, 350), signe(planche, 2, 320)
 
-    def bord(img):
-        for s in (np.s_[:9], np.s_[-9:], np.s_[:, :9], np.s_[:, -9:]):
-            img[s] = ENCRE
+    def bord(img, e=9, col=ENCRE):
+        for s in (np.s_[:e], np.s_[-e:], np.s_[:, :e], np.s_[:, -e:]):
+            img[s] = col
         im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize(SORTIE, Image.LANCZOS)
         return im
 
-    for clan, mon in (('hishi', losange), ('mitsuboshi', points)):
+    for clan, mon in (('hishi', losange), ('mitsuboshi', points), ('kurogane', carre_de_fer(350)), ('yukishiro', cristal(350))):
         for n in (1, 2, 3):
             a = Image.new('L', (W, H), 0)
             a.paste(mon, ((W - mon.width) // 2, 330 - mon.height // 2))
             for i in range(n):
                 a.paste(chevron, ((W - chevron.width) // 2, 760 + i * 180))
             m = np.array(a, np.float32) / 255
-            m[1770:1802] = 1
+            m[1802 - BANDE.get(clan, 32):1802] = 1
             m = (m * np.clip(t[..., 0] * 1.05, .55, 1))[..., None]
             fond = np.array(TEINTES[clan], np.float32) * t
-            signes = np.array(CREME, np.float32) * np.clip(t, .5, 1.12)
-            bord(fond * (1 - m) + signes * m).save(f'{sortie}/{clan}-{n}.webp', quality=86, method=6)
+            signes = np.array(SIGNES.get(clan, CREME), np.float32) * np.clip(t, .5, 1.12)
+            bord(fond * (1 - m) + signes * m, *({'yukishiro': (24,), 'kurogane': (14, SIGNES['kurogane'])}.get(clan, ()))).save(f'{sortie}/{clan}-{n}.webp', quality=86, method=6)
     bord(np.array(ECRU, np.float32) * t).save(f'{sortie}/ecru.webp', quality=86, method=6)
 
 
