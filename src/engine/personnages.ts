@@ -1,54 +1,54 @@
-/* Personnages du jeu (Hervé, 23/12/2026) : chaque visage a un nom fixe, que le joueur peut changer, et une ligne d'histoire, sans effet sur les règles.
+/* Personnages du jeu (Hervé, 23/12/2026) : chaque visage a un nom fixe, que le joueur peut changer, et une courte vie (métier, croyances, passé), sans effet sur les règles.
  * L'ordre est celui des portraits (tools/portraits/personnages.py) : le personnage n° 0 est dessiné dans <clan>-<rang>-1.webp. Aucun affichage ici. */
 import type { Player, UnitType } from './board';
 
 export interface Personnage { nom: string; histoire: string }
 /** Fantassins et cavaliers : les mêmes hommes pour tous les clans, reteints à leurs couleurs ; jamais le même dans les deux camps. */
 const SOLDATS: Personnage[] = [
-  { nom: 'Taro', histoire: 'Fils de passeur. Il n\'avait jamais quitté sa rivière.' },
-  { nom: 'Goro', histoire: 'Joueur de dés. Il triche partout, sauf au combat.' },
-  { nom: 'Kenta', histoire: 'Garde de nuit. Il ne dort que d\'un œil.' },
-  { nom: 'Isao', histoire: 'Trente ans de service, et pas une promesse rompue.' },
-  { nom: 'Genji', histoire: 'Il a gagné sa cicatrice en sauvant son frère.' },
-  { nom: 'Shin', histoire: 'Il n\'a plus parlé depuis la chute de son village.' },
-  { nom: 'Daigo', histoire: 'Brasseur de saké. On l\'entend rire avant la charge.' },
-  { nom: 'Jin', histoire: 'Il frappe d\'abord et réfléchit ensuite.' },
-  { nom: 'Zenbei', histoire: 'Il a perdu un œil. L\'autre voit tout.' },
-  { nom: 'Yahei', histoire: 'Chasseur d\'ours. Patient, et sans pitié.' },
-  { nom: 'Juzo', histoire: 'Ancien bandit. Le clan lui a laissé une seconde chance.' },
-  { nom: 'Kazuo', histoire: 'Pêcheur. Aucune tempête ne l\'a fait rentrer au port.' },
-  { nom: 'Ukyo', histoire: 'Samouraï déchu. Il cherche une mort digne de son nom.' },
-  { nom: 'Tetsu', histoire: 'Forgeron. Il croit au fer plus qu\'aux hommes.' },
-  { nom: 'Senta', histoire: 'Fils de paysans. Il a peur, et il avance quand même.' },
-  { nom: 'Sakon', histoire: 'Il connaît les secrets de tous, et les fait payer.' },
-  { nom: 'Kanbei', histoire: 'Ancien moine. Il prie pour ceux qu\'il va tuer.' },
-  { nom: 'Masao', histoire: 'Il a formé la moitié du clan, et enterré l\'autre.' },
-  { nom: 'Shiro', histoire: 'Venu des neiges. Le froid ne l\'a jamais arrêté.' },
+  { nom: 'Taro', histoire: 'Son père tenait le bac de la Tenryū. Une nuit de crue, une armée l\'a réquisitionné, et le bac n\'est pas revenu. Depuis, il marche devant les colonnes et sonde les gués avec une perche. Il compte à voix haute les hommes qui passent.' },
+  { nom: 'Goro', histoire: 'Il a perdu aux dés la rizière de sa mère, puis le bœuf. Il s\'est engagé pour rembourser et envoie sa solde au village chaque automne. On ne lui a jamais répondu. Il joue encore, mais le chapelet qu\'elle lui a donné n\'a jamais servi de mise.' },
+  { nom: 'Kenta', histoire: 'Enfant, il veillait les rizières contre les sangliers, seul dans une hutte sur pilotis. Il garde maintenant les nuits du camp et reconnaît chaque homme à son pas. Un hiver, il a laissé entrer un pas qu\'il connaissait. Il y a eu quatre morts.' },
+  { nom: 'Isao', histoire: 'Trente ans de service. Il a porté son capitaine blessé pendant deux jours de marche et reçu une lettre de félicitations, qu\'il garde dans un étui de bambou. Avec elle, la liste des voisins partis le même matin que lui. Il les raye lui-même.' },
+  { nom: 'Genji', histoire: 'Deux villages se battaient pour l\'eau d\'une digue. Il a reçu en plein visage le coup de faucille destiné à son frère cadet, et tué l\'homme qui la tenait. Son frère cultive toujours la terre. Lui n\'avait plus le droit de rester.' },
+  { nom: 'Shin', histoire: 'Il rentrait de la coupe du bois. Les soldats avaient pris la récolte, puis les femmes et les enfants, pour les vendre au port. Il parle peu. Quand un convoi de captifs croise l\'armée, il regarde chaque visage. Sa sœur aurait dix-neuf ans.' },
+  { nom: 'Daigo', histoire: 'Il brassait le saké d\'un temple de Nara, qui en vivait mieux que des offrandes. Le temple a brûlé avec les cuves pleines. Au camp, il goûte l\'eau de chaque puits avant les autres, la fait tourner en bouche, et rend son avis comme pour un grand cru.' },
+  { nom: 'Jin', histoire: 'Cadet d\'une famille de convoyeurs de Sakamoto, il menait des chevaux de bât vers Kyōto. Il part devant, revient, repart. Après son premier combat, il a demandé aux prisonniers le nom de l\'homme qu\'il avait tué. Il le dit chaque soir avec ceux de ses parents.' },
+  { nom: 'Zenbei', histoire: 'Maçon d\'Anō, comme son père. Un éclat de pierre lui a pris un œil pendant qu\'il montait le rempart d\'un château. De l\'autre, il voit où un mur cédera. Il a aidé à prendre deux forteresses. L\'une d\'elles était de sa main.' },
+  { nom: 'Yahei', histoire: 'Chasseur d\'ours dans les monts de Dewa. Avant d\'entrer en forêt, il se lave à l\'eau froide et ne parle plus. Il fait de même avant une bataille. Son fils chassait avec lui. L\'avalanche ne l\'a rendu qu\'au printemps.' },
+  { nom: 'Juzo', histoire: 'Il rançonnait les voyageurs au col de Suzuka. Pris avec sept compagnons, il attendait son tour quand un officier a demandé qui connaissait les sentiers. Il a levé la main. L\'été, à la fête des morts, il allume sept feux.' },
+  { nom: 'Kazuo', histoire: 'Pêcheur de bonites sur la côte de Kii. Trois barques sont sorties, la sienne est rentrée. Les veuves continuaient de lui apporter à manger. Il est parti s\'engager à l\'intérieur des terres. Il annonce la pluie une demi-journée d\'avance et dort mal loin des vagues.' },
+  { nom: 'Ukyo', histoire: 'Il était page d\'un seigneur mort à vingt-six ans. Les autres pages l\'ont suivi dans la mort. Lui avait reçu l\'ordre de conduire les enfants chez leur grand-mère. Il l\'a fait, à pied, en dix-neuf jours. Il sert parmi les fantassins et tait son nom de famille.' },
+  { nom: 'Tetsu', histoire: 'En Izumo, il nourrissait le four à sable de fer trois jours et trois nuits de suite. Il a forgé des socs, puis des pointes de lance, quand on ne lui a plus commandé que cela. Après les combats, il ramasse le fer. Certaines pointes portent sa marque.' },
+  { nom: 'Senta', histoire: 'Troisième fils, sans terre à recevoir. L\'année où la récolte a pourri, il s\'est engagé pour le riz. Il en met chaque jour une poignée de côté, sans savoir pour qui. Ses mains tremblent jusqu\'au premier choc. Ensuite, on peut se placer à côté de lui.' },
+  { nom: 'Sakon', histoire: 'Il tenait les livres d\'un prêteur. Quand les paysans ont forcé l\'entrepôt pour brûler leurs dettes, c\'est lui qui leur a ouvert, après avoir tout recopié. Au camp, il écrit les lettres de ceux qui ne savent pas. Il lit aussi les réponses, et parfois il les adoucit.' },
+  { nom: 'Kanbei', histoire: 'Moine, il suivait les armées sans arme. Il disait dix fois le nom d\'Amida à l\'oreille des mourants, puis allait raconter leur fin aux familles. Un soir, des pillards achevaient les blessés. Il a ramassé une lame. Il récite toujours, pour les deux camps.' },
+  { nom: 'Masao', histoire: 'Il montre aux recrues comment nouer le riz dans le dos et tromper la soif en regardant une prune salée. Ses deux fils l\'ont appris de lui. Ils sont enterrés dans deux provinces différentes. À chaque départ, il demande par où passe la route.' },
+  { nom: 'Shiro', histoire: 'Né en Echigo, où l\'on sort l\'hiver par le toit. Il portait le sel aux villages de montagne. Quand la guerre a fermé la route, il est passé de nuit, dix-neuf fois. La vingtième, son frère avait pris la charge à sa place.' },
 ];
 const CAVALIERS: Personnage[] = [
-  { nom: 'Hideo', histoire: 'Héritier d\'une grande maison. Il déteste perdre.' },
-  { nom: 'Raiden', histoire: 'Personne n\'a jamais vu son masque reculer.' },
-  { nom: 'Riku', histoire: 'Il parie sa vie chaque matin, et gagne chaque soir.' },
-  { nom: 'Tokuma', histoire: 'Vieux loup des montagnes. Son cheval est son seul ami.' },
-  { nom: 'Seiji', histoire: 'Duelliste. Il compte ses victoires, jamais ses torts.' },
-  { nom: 'Torao', histoire: 'Le plus doux des hommes, une fois le masque ôté.' },
-  { nom: 'Ryo', histoire: 'Premier en selle, dernier à mettre pied à terre.' },
-  { nom: 'Rokuro', histoire: 'Il plaisante même en pleine charge.' },
-  { nom: 'Mamoru', histoire: 'Il porte un masque depuis qu\'il a perdu les siens.' },
+  { nom: 'Hideo', histoire: 'À sept ans, il a été remis en otage pour garantir une alliance. On l\'a bien traité : un maître de lettres, un cheval, une chambre près de la porte. Puis son père a rompu l\'alliance. On ne l\'a pas tué. Il cherche encore à qui il le doit.' },
+  { nom: 'Raiden', histoire: 'Son grand-père a fait forger ce masque à soixante ans, avec une moustache blanche, pour rire de son âge. On l\'a rapporté deux fois d\'une bataille sans celui qui le portait. Lui en a vingt-quatre. À la revue, les anciens s\'inclinent devant le masque.' },
+  { nom: 'Riku', histoire: 'Fils d\'un marchand de chevaux de Mutsu, il a appris à monter sans selle, sur des bêtes à demi dressées. Il rit quand l\'une d\'elles le jette à terre. Dans sa doublure est cousu un sutra copié par sa mère. Il s\'arrête au milieu d\'une ligne.' },
+  { nom: 'Tokuma', histoire: 'Son domaine tenait dans une vallée : onze maisons et un sanctuaire. Il s\'est soumis à un voisin puissant pour la garder. Il l\'a servi vingt ans et a tenu un col avec neuf hommes. La vallée a été donnée à un autre. Son cheval y est né.' },
+  { nom: 'Seiji', histoire: 'Formé au sabre à Kashima, il a traversé six provinces pour se mesurer à d\'autres écoles. Il note chaque duel dans un carnet : le lieu, la lumière, l\'erreur commise. La page de Harima ne porte qu\'un nom. Ils avaient eu le même maître.' },
+  { nom: 'Torao', histoire: 'Ascète des montagnes, il guidait les pèlerins au son de la conque, et son casque en garde la forme. Il connaît les herbes, recoud les plaies, veille les fiévreux. Il ne met le masque que pour se battre. Des hommes qu\'il a guéris en ont peur.' },
+  { nom: 'Ryo', histoire: 'Il portait les ordres d\'une aile à l\'autre, une grande cape de soie gonflée dans le dos. À dix-huit ans, il a épuisé deux chevaux pour transmettre un ordre de retraite. La charge était partie. Il selle depuis avant l\'aube, même les jours de repos.' },
+  { nom: 'Rokuro', histoire: 'Il jouait les valets menteurs dans une troupe de farceurs, de sanctuaire en sanctuaire. Un seigneur lui a offert un cheval pour rire. Il a appris à le monter. Le soir, il imite les officiers, et les officiers viennent écouter. Il ne fait jamais les morts.' },
+  { nom: 'Mamoru', histoire: 'Le château est tombé pendant qu\'il était en campagne. Sa femme avait barré la porte de l\'intérieur et mis le feu. On lui a remis un peigne. Il porte le blanc du deuil par-dessus l\'armure. Le délai prescrit est passé depuis longtemps.' },
 ];
 /** Seigneurs : chacun appartient à un seul clan (Hishi, puis Mitsuboshi). Kurogane et Yukishiro ont déjà les leurs, dessinés mais pas encore dans le jeu. */
 const SEIGNEURS: Record<Player, Personnage[]> = {
   0: [
-    { nom: 'Satoru', histoire: 'Il veut tout le Japon, et il le veut vite.' },
-    { nom: 'Kohei', histoire: 'Vingt sièges derrière lui. Il n\'a plus rien à prouver.' },
-    { nom: 'Makoto', histoire: 'Il sourit toujours avant de donner l\'ordre.' },
-    { nom: 'Hisao', histoire: 'Vieux cerf du clan. Il a survécu à tous ses rivaux.' },
+    { nom: 'Satoru', histoire: 'Adopté à douze ans par un seigneur sans fils, il a appris par cœur les ancêtres d\'une maison qui n\'était pas la sienne. À vingt ans, il en a défendu la porte contre ses propres cousins. Une fois l\'an, il rend visite à sa première mère. Il s\'annonce comme un invité.' },
+    { nom: 'Kohei', histoire: 'Il a pris part à vingt sièges et en a conduit neuf. Il tient le registre des veuves et vérifie que le riz leur est livré. Levé avant ses hommes, il copie chaque matin une page de sutra. Après une bataille, il en copie davantage.' },
+    { nom: 'Makoto', histoire: 'Cadet, il était promis au temple. Il y a passé neuf ans à balayer et à lire les classiques chinois. Ses deux aînés sont morts la même semaine, et on est venu le chercher. À sa première bataille, ses cheveux n\'avaient pas repoussé. Il a gardé le sourire des moines.' },
+    { nom: 'Hisao', histoire: 'Le matin de son premier combat, un cerf a traversé les rangs sans fuir. Il y a vu un messager du sanctuaire de Kasuga et en porte les bois. Douze hommes l\'entouraient ce jour-là. Il est le dernier. Il n\'a plus jamais chassé.' },
   ],
   1: [
-    { nom: 'Takeo', histoire: 'Stratège. Il gagne ses batailles la veille.' },
-    { nom: 'Osamu', histoire: 'Il ne hausse jamais la voix. Personne ne la hausse devant lui.' },
-    { nom: 'Tadao', histoire: 'Il n\'a jamais pardonné, ni oublié.' },
-    { nom: 'Naoto', histoire: 'Il marche la nuit et frappe avant l\'aube.' },
+    { nom: 'Takeo', histoire: 'Avant une campagne, il parcourt le terrain habillé en marchand, et un commis compte les pas. En Kaga, un vieux passeur lui a montré un gué, puis offert le thé. L\'armée est passée par là. Il a fait rebâtir le village et n\'y est pas retourné.' },
+    { nom: 'Osamu', histoire: 'Il s\'est rasé le crâne à cinquante ans, comme on entre en religion, et a gardé le commandement. Il rend la justice le matin, si bas que les plaideurs retiennent leur souffle. Un jour, il a condamné l\'un de ses fils. Le greffier a demandé le nom. Il l\'a répété.' },
+    { nom: 'Tadao', histoire: 'À neuf ans, il a vu son père s\'ouvrir le ventre pour que la garnison ait la vie sauve. Le vainqueur a tenu parole. L\'éventail de son casque est celui de ce jour-là, refait en fer. Il respecte une trêve à l\'heure près.' },
+    { nom: 'Naoto', histoire: 'Voué à Marishiten, la déesse qu\'on ne peut ni voir ni saisir, il fait marcher ses troupes de nuit, les mors enveloppés de linge. Une fois, deux de ses colonnes se sont battues entre elles jusqu\'au jour. Il a élevé un autel à cet endroit. Il y porte l\'encens lui-même.' },
   ],
 };
 

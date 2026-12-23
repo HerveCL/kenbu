@@ -24,6 +24,10 @@ async function tour(width, height) {
         nom: (i => i.scrollWidth > i.clientWidth + 1 || q(i).width > 30 * i.value.length + 10 || q(f.querySelector('.gnom .crayon')).left - q(i).right > 14)(f.querySelector('.nmin')), ecran: b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight, sceaux: [...f.querySelectorAll('button')].filter(e => /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length,
         dessus: f.contains(document.elementFromPoint(b.left + 40, b.top + 40)) && f.contains(document.elementFromPoint(b.right - 60, b.bottom - 40)) };
     });
+    // toutes les vies du rang tiennent dans la page, pas seulement celle du guerrier choisi
+    const longues = await page.evaluate(() => { const p = document.querySelector('#galerie .recit'), av = p.textContent, bas = document.querySelector('#galerie .dpied').getBoundingClientRect().top + 14;
+      const L = [...document.querySelectorAll('#galerie .vis:not(.pris)')].filter(v => { p.textContent = v.title; return p.getBoundingClientRect().bottom > bas; }).map(v => v.textContent); p.textContent = av; return L; });
+    if (longues.length) dit(nom, 'vie trop longue pour la page : ' + longues.join(', '));
     if (r.vis !== NB[type]) dit(nom, `${r.vis} visages au lieu de ${NB[type]}`); if (r.on !== 1) dit(nom, r.on + ' visage(s) choisi(s)'); if (r.sceaux) dit(nom, 'un sceau sans décision à prendre');
     for (const k of ['hors', 'petits', 'police', 'coupes']) if (r[k].length) dit(nom, k + ' : ' + [...new Set(r[k])].slice(0, 5).join(', '));
     for (const k of ['deborde', 'chevauche', 'ecran', 'nom']) if (r[k]) dit(nom, k); if (!r.dessus) dit(nom, 'la page passe sous un autre écran');

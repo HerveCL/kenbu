@@ -17,11 +17,11 @@ test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs par clan, bi
 });
 
 const TOUS = [0, 1].flatMap(o => S.TYPE_KEYS.flatMap(t => Array.from({ length: P.nbVisages(o as S.Player, t) }, (_, n) => ({ o: o as S.Player, t, n }))));
-test('personnages : chacun a un nom à lui (3 à 6 lettres) et une histoire courte', () => {
+test('personnages : chacun a un nom à lui (3 à 6 lettres) et une courte vie, sans son nom (le joueur peut le changer)', () => {
   const hommes = new Map(TOUS.map(x => [P.cleVisage(x.o, x.t, x.n), P.personnage(x.o, x.t, x.n)]));
   assert.strictEqual(hommes.size, 19 + 9 + 4 + 4);
   assert.strictEqual(new Set([...hommes.values()].map(p => p.nom)).size, hommes.size, 'deux personnages ont le même nom');
-  hommes.forEach(p => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length > 10 && p.histoire.length <= 70, p.nom + ' : ' + p.histoire.length); });
+  hommes.forEach(p => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length >= 150 && p.histoire.length <= 270, p.nom + ' : ' + p.histoire.length); assert.ok(!p.histoire.includes(p.nom), p.nom); });
 });
 
 test('la galerie : le nom suit le visage, sauf si le joueur l\'a changé ; un visage pris est refusé ; un nom vidé redevient celui du personnage', () => {
