@@ -13,6 +13,7 @@ import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe,
 import { abordsDe, construire, planter } from './abords';
 import type { Lieu } from './lieux';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
+import { cerne, ZONE } from './blason';
 import { MONT } from './decorfin';
 import { nappe } from './nappes';
 import { maraisPlateau, type MaraisIn } from './marais3d';
@@ -399,7 +400,9 @@ export function natureBoard(v: NatureBoardIn) {
   edges.forEach(e => {
     const mx = (e.a.x + e.b.x) / 2, mz = (e.a.z + e.b.z) / 2, roc = cells.filter(c => c.t === 'colline' && Math.hypot((mx - c.x) / SX, mz - c.z) < 1).length === 2; // entre deux montagnes, sur la roche déjà pleine de fissures sombres, le trait est clair
     drape(grid, e.a, e.b, 0.035, surf, roc ? 0.03 : 0.012, roc ? 0xe6dcc2 : 0x1c1a14);
-    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zones, e.a, e.b, 0.075, surf, 0.016, [0x9a3b2c, 0x3d5f8f][p]); }
+    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) {
+      const bord = cerne(p); if (bord) drape(zones, e.a, e.b, 0.15, surf, 0.014, new THREE.Color(bord).getHex()); // zone blanche bordée d'encre pour la neige, zone noire bordée d'ocre pour la nuit
+      drape(zones, e.a, e.b, 0.075, surf, 0.016, new THREE.Color(ZONE[p]).getHex()); } }
   });
   // forceSinglePass : sinon three.js dessine deux fois tout ce qui est transparent et visible des deux côtés ; à plat sur le sol, une fois suffit
   const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f });
