@@ -271,14 +271,14 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
   for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
     const a = i / 9 * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = 0.03 + r0() * 0.015, ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
-    const pos: number[] = [], col: number[] = [], S = 4;
-    for (let s = 0; s < S; s++) {
-      const t0 = s / S, t1 = (s + 1) / S, p = (t: number) => ({ x: ox + Math.cos(a) * lean * t * t, y: h * t, z: oz + Math.sin(a) * lean * t * t, w: w * (1 - t * 0.92) });
-      const A = p(t0), B = p(t1), px = -Math.sin(a), pz = Math.cos(a);
-      const quad = [[A, -1], [B, -1], [B, 1], [A, -1], [B, 1], [A, 1]] as const;
-      quad.forEach(([q, sd]) => { pos.push(q.x + px * q.w * sd, q.y, q.z + pz * q.w * sd); const k = 0.5 + 0.6 * (q.y / h); col.push(k, k, k); });
+    // points partagés d'un étage à l'autre et pointe en un seul triangle : 9 points par brin au lieu de 24, donc 2,7 fois moins de calculs de vent
+    const pos: number[] = [], col: number[] = [], ix: number[] = [], S = 4, px = -Math.sin(a), pz = Math.cos(a);
+    for (let s = 0; s <= S; s++) {
+      const t = s / S, x = ox + Math.cos(a) * lean * t * t, z = oz + Math.sin(a) * lean * t * t, lw = s < S ? w * (1 - t * 0.92) : 0, k = 0.5 + 0.6 * t;
+      for (const sd of s < S ? [-1, 1] : [0]) { pos.push(x + px * lw * sd, h * t, z + pz * lw * sd); col.push(k, k, k); }
+      if (s < S) { const i = s * 2; ix.push(...(s < S - 1 ? [i, i + 2, i + 3, i, i + 3, i + 1] : [i, i + 2, i + 1])); }
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); g.computeVertexNormals();
     blades.push(g);
   }
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });

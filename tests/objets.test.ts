@@ -36,7 +36,7 @@ test('bambouseraie fluide : bambous et fougères restent légers (15,8 ms mesur�
   // sous-bois du plateau : le 23/12/2026, ses petites fougères prises en version entière alourdissaient le plateau de 45 %
   S.setSize(5, 'allonge'); const terrain = S.makeTerrain(42, true), bams = S.CELLS.filter(c => terrain[c.q + ',' + c.r] === 'bambou').length;
   const n = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, objets: true }).poses.filter(p => p.k.startsWith('fougere')).reduce((s, p) => s + facettes(p.k), 0);
-  assert.ok(bams > 0 && n / bams <= 70_000, `fougères : ${Math.round(n / bams)} facettes par case de forêt, 70 000 au plus`);
+  assert.ok(bams > 0 && n / bams <= 35_000, `fougères : ${Math.round(n / bams)} facettes par case de forêt, 35 000 au plus`);
 });
 
 test('cinq pins (Hervé, 19, 22 et 23/12/2026) : formes en volume, toutes sur le plateau, trois sortes au plus par bataille', () => {

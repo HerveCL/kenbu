@@ -211,7 +211,7 @@ export function natureBoard(v: NatureBoardIn) {
         for (let i = 0; i < 3; i++) poses.push({ k: 'cedre-jeune', ...pt(0.5 + [cd * 0.13, -cd * 0.32, cd * 0.33][i] + (r(ci, 330 + i) - 0.5) * 0.06, 0.6 + r(ci, 333 + i) * 0.08), h: 0.24 + r(ci, 336 + i) * 0.16, rot: r(ci, 339 + i) * 6.28 });
         for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.13 + i * 0.13), 0.84 - i * 0.04), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
         // bois mort discret, de temps en temps : un tronc couché, une souche, ou rien
-        const bois = r(ci, 171); flore(ci, c, [['fougere', 2, 0.28, 0.1], [bois < 0.35 ? (r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse') : 'souche', bois < 0.7 ? 1 : 0, 0.17, 0.05]]);
+        const bois = r(ci, 171); flore(ci, c, [['fougere-petite', 2, 0.28, 0.1], [bois < 0.35 ? (r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse') : 'souche', bois < 0.7 ? 1 : 0, 0.17, 0.05]]);
         // sous-bois au ras du sol, sur le tour de la case ; le milieu reste libre pour les pions
         const tour = (k: ObjetKey, n: number, g: number, r0: number, r1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) poses.push({ k, ...pt(r(ci, g + i) * 2, r0 + r(ci, g + 10 + i) * r1), h: h0 + r(ci, g + 20 + i) * h1, rot: r(ci, g + 30 + i) * 6.28, ...(k === 'fougere-petite' ? SANS_TRAIT : {}) }); };
         tour('fougere-petite', 7, 400, 0.55, 0.33, 0.1, 0.09); tour('pierres-petit', 4, 440, 0.55, 0.3, 0.07, 0.07);
