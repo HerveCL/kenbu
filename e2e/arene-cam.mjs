@@ -57,6 +57,16 @@ await arene(); const caches = await page.evaluate(() => { const d = window.kenbu
     if ([{ x, y }, ...a.last.reach].map(k => a.cellScreen(k.x, k.y)).some(q => q.y > bot || q.y < 0 || q.x < cv.left || q.x > cv.right)) bad.push(x + ',' + y + (moved ? ' (déplacé)' : '')); }
   A.fighters.forEach((g, i) => { [g.x, g.y] = pos[i]; }); A.moved = false; d.render(); return bad; });
 if (caches.length) note('caméra', 'pion ou cases dorées cachés quand le pion est en ' + caches.join(' '));
+// la case du pion qui joue respire (choix A d'Hervé, 23/12/2026) : lui seul, l'or bat ; fixe et plein si le joueur demande moins de mouvements ; rien une fois le combat fini
+{ const tour = () => page.evaluate(() => ({ ...window.kenbuArena3d.tour(), actif: window.kenbuDebug.arena.A.active }));
+  await arene(); await page.evaluate(() => { window.kenbuFast = false; });
+  const V = []; const t0 = Date.now(); while (Date.now() - t0 < 4000) { V.push(await tour()); await page.waitForTimeout(60); }
+  const or = V.map(v => v.or); if (V.some(v => v.cases.length !== 1 || v.cases[0] !== v.actif)) note('tour', 'case qui respire absente, en double ou sous un autre pion ' + JSON.stringify(V[0]));
+  if (Math.max(...or) - Math.min(...or) < 0.25) note('tour', 'la case du pion qui joue ne respire pas ' + JSON.stringify([Math.min(...or), Math.max(...or)]));
+  await page.emulateMedia({ reducedMotion: 'reduce' }); const f = []; for (let i = 0; i < 4; i++) { await page.evaluate(() => window.kenbuArena3d.renderNow()); f.push((await tour()).or); await page.waitForTimeout(200); }
+  if (f.some(o => Math.abs(o - 0.65) > 0.001)) note('tour', 'la case bouge alors que le joueur demande moins de mouvements ' + f.join(' ')); await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const fin = await page.evaluate(() => { const d = window.kenbuDebug; d.arena.A = { ...d.arena.A, winner: 'att' }; d.render(); return window.kenbuArena3d.tour().cases; }); if (fin.length) note('tour', 'case encore allumée après le combat');
+  await page.evaluate(() => { window.kenbuFast = true; }); await arene(); }
 // un combat remplacé pendant le tour de l'adversaire : son ancien tour ne continue pas dans le nouveau
 for (let k = 0; k < 8; k++) { await page.evaluate(() => { window.kenbuDebug.arenaTest('plaine'); document.querySelector('#aPass:not([disabled])')?.click(); }); await page.waitForTimeout(15 * (k % 4)); }
 await page.waitForTimeout(600);
