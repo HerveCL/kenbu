@@ -1,0 +1,114 @@
+/** Étendards en relief du plateau (Hervé, 23/12/2026) : chaque guerrier porte dans le dos un fanion (sashimono) à la couleur de son clan,
+ *  emblème et chevrons de rang en crème, sur une hampe de bambou ; toile écrue à grand kanji noir pour les cases d'un objectif.
+ *  La toile est orientée comme une voile : au repos dans le sens du vent (celui des herbes), en marche derrière le guerrier.
+ *  Images : tools/etendards/tisser.py. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Player, UnitType } from '../engine/board';
+import { toonRamp } from './estampe3d';
+import { rendu } from './leger';
+import { angleDiff } from './marche';
+import { RANK_LINES } from './hexmath';
+
+const URLS = import.meta.glob('../assets/etendards/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const url = (n: string) => URLS[`../assets/etendards/${n}.webp`];
+/** Largeur de la toile par rapport à sa hauteur : étroite et haute. */
+const RATIO = 1 / 3.7;
+/** Tailles (unités du plateau) : hampe et toile, pour un guerrier et pour un objectif. */
+export const FANION = { hampe: 1.34, toile: 0.98 };
+export const OBJECTIF = { hampe: 2.5, toile: 1.5 };
+/** Sens du vent, celui des herbes hautes : vers la droite, un peu vers le fond (angle de la toile autour de la hampe). */
+export const VENT = 0.12;
+/** Angle de la toile en marche : à l'opposé du sens de la marche (`cap` = angle de la figurine, 0 = vers la caméra). */
+export const voileEnMarche = (cap: number) => Math.atan2(Math.cos(cap), -Math.sin(cap));
+
+/** Un point de la toile : u du bord tenu (0) au bord libre (1), v de haut (0) en bas (1), `elan` 0 au repos, 1 en marche (toile tendue,
+ *  qui claque plus vite). Le haut est tenu par la traverse, le côté de la hampe par les liens : seul le bas du bord libre flotte vraiment. */
+export function onde(u: number, v: number, t: number, w: number, elan = 0): [number, number, number] {
+  const a = u * (0.12 + 0.88 * v) * w * (0.75 + 0.25 * Math.sin(t * 0.7)) * (1 - 0.25 * elan);
+  return [
+    u * w * (1 - 0.05 * v * (1 + Math.sin(5 * v - 2.6 * t))),
+    u * v * w * (0.1 * Math.sin(1.3 * t + 3 * v) + 0.28 * elan),
+    a * (0.42 * Math.sin(5 * v + 3.2 * u - 2.6 * t) + 0.16 * Math.sin(11 * v - 4.1 * t + 2 * u)),
+  ];
+}
+
+const cache = new Map<string, unknown>();
+const got = <T,>(k: string, f: () => T): T => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k) as T; };
+/** Toile éclairée par la scène, plus un peu de lumière propre : à contre-jour, les signes doivent rester lisibles. */
+const matToile = (map: THREE.Texture, propre: number) => new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: new THREE.Color().setScalar(propre), emissiveMap: map });
+function regler(t: THREE.Texture) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+function toileClan(owner: Player, type: UnitType, pret: () => void) {
+  const n = `${owner ? 'mitsuboshi' : 'hishi'}-${RANK_LINES[type]}`;
+  return got('m' + n, () => matToile(regler(new THREE.TextureLoader().load(url(n), pret)), 0.34));
+}
+/** Toile écrue, grand kanji à l'encre ; redessinée quand la toile puis la police japonaise arrivent. */
+function toileObjectif(kanji: string, pret: () => void) {
+  return got('k' + kanji, () => {
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 1185;
+    const c = cv.getContext('2d')!, tex = regler(new THREE.CanvasTexture(cv)), im = new Image();
+    const dessin = () => {
+      c.fillStyle = '#d6c9ac'; c.fillRect(0, 0, 320, 1185); if (im.complete && im.naturalWidth) c.drawImage(im, 0, 0, 320, 1185);
+      c.fillStyle = '#1c1613'; c.globalAlpha = 0.93; c.font = '800 268px "Shippori Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kanji, 160, 330); c.globalAlpha = 1;
+      tex.needsUpdate = true; pret();
+    };
+    im.onload = dessin; im.src = url('ecru'); dessin();
+    document.fonts?.load('800 268px "Shippori Mincho"', kanji).then(dessin).catch(() => { /* police absente : kanji du système */ });
+    return matToile(tex, 0.34);
+  });
+}
+
+/** Hampe de bambou à nœuds, traverse, liens ; `dos` : étui de bois et cordes qui la tiennent au dos du guerrier. */
+function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
+  const w = toile * RATIO, r = ht * 0.0075, top = ht * 0.975, jeu = w * 0.12, L: THREE.BufferGeometry[] = [];
+  const pose = (g: THREE.BufferGeometry, col: number, x = 0, y = 0, rz = 0) => {
+    if (rz) g.rotateZ(rz); g.translate(x, y, 0); const n = g.index ? g.toNonIndexed() : g, c = new THREE.Color(col), a = new Float32Array(n.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; } n.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(n);
+  };
+  const k = trait ? 1.5 : 1, bambou = 0x9a8250;
+  pose(new THREE.CylinderGeometry(r * k, r * k, ht + (trait ? r : 0), 8), bambou, 0, ht / 2);
+  pose(new THREE.CylinderGeometry(r * 0.8 * k, r * 0.8 * k, w * 1.22 + (trait ? r : 0), 8), bambou, w * 0.55, top, Math.PI / 2);
+  if (!trait) {
+    for (let i = 1; i < 7; i++) pose(new THREE.CylinderGeometry(r * 1.3, r * 1.3, r * 0.8, 8), 0x6f5b33, 0, ht * i / 7);
+    for (let i = 0; i < 6; i++) pose(new THREE.BoxGeometry(jeu * 1.5, r * 1.3, r * 2.6), 0xd8cbb0, jeu * 0.45, top - r * 2 - toile * (0.03 + i * 0.186));
+    pose(new THREE.TorusGeometry(r * 1.7, r * 0.45, 5, 10).rotateX(Math.PI / 2), 0xd8cbb0, 0, top - r);
+    if (dos) {
+      pose(new THREE.BoxGeometry(0.05, 0.15, 0.05), 0x2b1d14, 0, 0.075);
+      for (const y of [0.035, 0.12]) pose(new THREE.TorusGeometry(0.033, 0.007, 5, 12).rotateX(Math.PI / 2), 0xcdbf9f, 0, y);
+    }
+  }
+  return mergeGeometries(L, false)!;
+}
+
+export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; haut: number; largeur: number; libere(): void }
+const NX = 8, NY = 24;
+function etendard(mat: THREE.Material, ht: number, toile: number, dos: boolean, graine: number): Voile {
+  const g = new THREE.Group(); g.name = 'etendard';
+  const w = toile * RATIO, top = ht * 0.975 - ht * 0.015, k = `${ht}|${toile}|${dos}`;
+  const bois = new THREE.Mesh(got('b' + k, () => monture(ht, toile, dos, false)), got('bois', () => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }))); bois.castShadow = true; g.add(bois);
+  if (rendu().contourObjets) { const o = new THREE.Mesh(got('t' + k, () => monture(ht, toile, dos, true)), got('encre', () => new THREE.MeshBasicMaterial({ color: 0x1c1613, side: THREE.BackSide }))); o.raycast = () => {}; g.add(o); }
+  const geo = new THREE.PlaneGeometry(w, toile, NX, NY), p = geo.attributes.position as THREE.BufferAttribute;
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(w / 2, top - toile / 2, 0), toile * 0.75); // la toile bouge : sphère fixe et large, pour le clic
+  const m = new THREE.Mesh(geo, mat); m.name = 'toile'; m.castShadow = true; g.add(m);
+  let t = graine * 1.7, ang = VENT, vit = 0, elan = 0;
+  const onduler = () => {
+    for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const v = j / NY, [x, y, z] = onde(i / NX, v, t, w, elan); p.setXYZ(j * (NX + 1) + i, w * 0.12 + x, top - v * toile + y, z); }
+    p.needsUpdate = true; geo.computeVertexNormals(); g.rotation.y = ang;
+  };
+  onduler();
+  return {
+    objet: g, haut: ht, largeur: w, angle: () => ang,
+    avance(dt, cap) {
+      dt = Math.min(0.05, dt); elan += ((cap === null ? 0 : 1) - elan) * Math.min(1, dt * 5); t += dt * (1 + 0.9 * elan);
+      // ressort amorti : la toile prend le vent, dépasse un peu, puis se cale, comme une voile qui vire
+      vit += (angleDiff(ang, cap === null ? VENT : voileEnMarche(cap)) * 55 - vit * 9) * dt; ang += vit * dt;
+      onduler(); return Math.abs(vit) > 0.06;
+    },
+    repos() { if (ang !== VENT || elan) { ang = VENT; vit = elan = 0; onduler(); } },
+    libere() { geo.dispose(); },
+  };
+}
+/** Fanion porté dans le dos par un guerrier du plateau. */
+export const fanion = (owner: Player, type: UnitType, graine: number, pret: () => void) => etendard(toileClan(owner, type, pret), FANION.hampe, FANION.toile, true, graine);
+/** Étendard planté sur une case d'objectif. */
+export const etendardObjectif = (kanji: string, pret: () => void) => etendard(toileObjectif(kanji, pret), OBJECTIF.hampe, OBJECTIF.toile, false, 3);

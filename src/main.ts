@@ -66,10 +66,16 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
 /** Pause : le menu principal ouvert en pleine partie arrête l'adversaire, qui reprend exactement où il en était au retour.
  *  Une autre partie commencée depuis le menu annule ce qui restait à jouer dans l'ancienne. */
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
-function nouvellePartie() { partieNo++; enAttente.length = 0; menuEnJeu = false; }
+function nouvellePartie() { partieNo++; enAttente.length = 0; menuEnJeu = false; abrege = null; }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
   setTimeout(() => { if (n !== partieNo) return; if (menuEnJeu) enAttente.push(fn); else fn(); }, ms);
+}
+/** Suite du tour de l'adversaire, en attente de la fin d'une marche : un clic qui écourte la marche l'avance aussi. */
+let abrege: (() => void) | null = null;
+function apresMarche(fn: () => void, ms: number) {
+  let fait = false; const une = () => { if (fait) return; fait = true; abrege = null; fn(); };
+  abrege = () => plusTard(une, wait(150)); plusTard(une, ms);
 }
 const aiWaits: number[] = [];
 const aiWaitFrom = () => { const t0 = performance.now(); return () => { if (!window.kenbuFast) aiWaits.push(performance.now() - t0); }; };
@@ -158,7 +164,7 @@ function ensure3d() {
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (!arena) $('overview').hidden = !z; } });
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
     a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
@@ -205,7 +211,7 @@ function drawBoard() {
   const groups: Record<string, Unit[]> = {};
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
-  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
   b3d.update({ terrainKey: `${saisonOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
 }
@@ -723,7 +729,7 @@ function aiTurn() {
         const d = S.move(g, p.id, p.q, p.r);
         addLog(`${capF(S.unitLabel(u))} avance de ${d.cost} point${d.cost > 1 ? 's' : ''}` + (d.attack ? ' et attaque !' : '.'));
         sel = p.id; render(); if (d.attack) jouer('P3', { dans: boardWalkLeft() });
-        plusTard(step, wait(Math.max(550, boardWalkLeft() + 250)));
+        apresMarche(step, wait(Math.max(550, boardWalkLeft() + 250)));
       } else { busy = false; sel = null; finishTurn(); }
     };
     step();

@@ -21,11 +21,18 @@ export const WATER_Y = 0.13;
 /** Hauteur des marques (cases atteignables, cibles) : jamais sous l'eau. */
 export const markY = (t: TerrainKey) => Math.max(TOP[t], WATER_Y) + 0.012;
 
-/** Plusieurs pions sur une case (attaque en cours) : décalés et réduits pour rester tous visibles. */
-export function slotOffset(i: number, n: number) {
-  if (n <= 1) return { dx: 0, dz: 0, scale: 1 };
-  const k = i - (n - 1) / 2;
-  return { dx: k * 0.52, dz: k * 0.2, scale: n > 2 ? 0.45 : 0.5 };
+/** Attaque en cours : l'attaquant s'arrête au bord de la case, face au défenseur, chacun de son côté de la limite ; personne n'est réduit
+ *  (Hervé, 23/12/2026). `cote` : du centre de la case attaquée vers le centre de la case d'où vient l'attaquant ; `k` : rang parmi `m` pions
+ *  venus du même côté. Renvoie l'écart avec le centre de la case. */
+export function placeDuel(attaque: boolean, cote: { x: number; z: number }, k = 0, m = 1) {
+  const l = Math.hypot(cote.x, cote.z) || 1, a = attaque ? 0.58 : -0.13, b = (k - (m - 1) / 2) * 0.62;
+  return { dx: cote.x * a - cote.z / l * b, dz: cote.z * a + cote.x / l * b };
+}
+/** Un arbre (pied en x, z, hauteur h) cache-t-il un pion ? Vrai si l'arbre est entre lui et la caméra et assez haut. `vue` : direction de
+ *  la caméra au sol (vers elle), `pente` : tangente de son inclinaison. */
+export function cacheParArbre(arbre: { x: number; z: number; h: number; l: number }, pion: { x: number; z: number }, vue: { x: number; z: number }, pente: number) {
+  const dx = arbre.x - pion.x, dz = arbre.z - pion.z, devant = dx * vue.x + dz * vue.z, cote = Math.abs(dx * vue.z - dz * vue.x);
+  return devant > 0.1 && devant < arbre.h / pente + 0.1 && cote < arbre.l;
 }
 
 /** Hauteur des pions en bois : la même pour tous (choix d'Hervé), le rang se lit aux lignes. */
