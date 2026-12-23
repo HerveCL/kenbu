@@ -2,6 +2,9 @@
 @font-face{font-family:Faustina;font-weight:700 800;font-display:swap;src:url(../assets/polices/faustina-latin-700-normal.woff2) format('woff2')}
 @font-face{font-family:Faustina;font-weight:400;font-display:swap;src:url(../assets/polices/faustina-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB}
 @font-face{font-family:Faustina;font-weight:700 800;font-display:swap;src:url(../assets/polices/faustina-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB}
+/* Kanji : police embarquée, réduite aux signes du jeu (tools/polices/shippori.py), pour ne rien attendre d'internet au démarrage */
+@font-face{font-family:"Shippori Mincho";font-weight:600;font-display:swap;src:url(../assets/polices/shippori-kanji-600.woff2) format('woff2')}
+@font-face{font-family:"Shippori Mincho";font-weight:800;font-display:swap;src:url(../assets/polices/shippori-kanji-800.woff2) format('woff2')}
 
 /* fondu du haut des bandeaux noirs du bas (plateau, arène, carte) : très court, demandé trois fois par Hervé le 22/12/2026 */
 :root{--fondu:1.8vh}
