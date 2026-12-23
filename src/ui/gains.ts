@@ -1,6 +1,6 @@
 // Fin d'un combat : l'expérience au-dessus de chaque guerrier, et le riz là où les ennemis sont tombés (maquette A choisie par Hervé, 23/12/2026).
 import './gains.css';
-import { LEVEL_GAIN, type GainXp } from '../engine/gains';
+import type { GainXp } from '../engine/gains';
 import { kokuIcon } from './pictos';
 
 type Point = { x: number; y: number };
@@ -15,8 +15,8 @@ export function ecarter<T extends Etiquette>(l: T[]): T[] {
   return l;
 }
 export interface GainsChamp { xp: GainXp[]; /** cases où un ennemi est tombé */ tombes: Point[]; /** koku par ennemi, 0 si la bataille continue */ parEnnemi: number }
-/** Texte d'un guerrier : son expérience, et son nouveau niveau s'il y en a un. */
-export const texteXp = (g: GainXp) => `+${g.xp} XP${g.niveau ? `<small>Niveau ${g.niveau}, ${LEVEL_GAIN[g.niveau]}</small>` : ''}`;
+/** Texte d'un guerrier : son expérience et, s'il vient de changer de niveau, ses étoiles (une par niveau gagné depuis le premier) avec leur bonus. */
+export const texteXp = (g: GainXp) => `+${g.xp} XP${g.niveau ? `<small aria-label="Niveau ${g.niveau}, ${g.bonus}"><i>${'★'.repeat(g.niveau - 1)}</i> ${g.bonus}</small>` : ''}`;
 
 let pour: object | null = null, places: { el: HTMLElement; ou: () => Point | null; w: number; h: number }[] = [];
 /** `combat` : le combat fini, ou null pour tout ranger. `tete` et `sol` donnent la place à l'écran d'un guerrier et d'une case. */
@@ -30,7 +30,7 @@ export function gainsChamp(combat: object | null, lire: () => GainsChamp, attent
       places.push({ el: d, ou, w: d.offsetWidth, h: d.offsetHeight });
     };
     G.xp.forEach((g, i) => poser(texteXp(g), () => tete(g.id), i));
-    if (G.parEnnemi) G.tombes.forEach((c, i) => poser(`+${G.parEnnemi} ${kokuIcon(22)}`, () => { const p = sol(c); return p && { x: p.x, y: p.y + 26 }; }, G.xp.length + i));
+    if (G.parEnnemi) G.tombes.forEach((c, i) => poser(`+${G.parEnnemi} <em>${kokuIcon(22)}</em>`, () => { const p = sol(c); return p && { x: p.x, y: p.y + 26 }; }, G.xp.length + i));
   }
   placerGains();
 }
@@ -38,6 +38,8 @@ export function gainsChamp(combat: object | null, lire: () => GainsChamp, attent
 export function placerGains() {
   if (!places.length) return;
   const r = document.getElementById('gains')!.getBoundingClientRect(), l = places.flatMap(p => { const o = p.ou(); p.el.hidden = !o; return o ? [{ el: p.el, x: o.x - r.left, y: o.y - r.top, w: p.w, h: p.h }] : []; });
-  // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements
-  ecarter(l.map(e => Object.assign(e, { w: e.w - 56, h: e.h - 16 }))).forEach(e => { e.el.style.transform = `translate(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px) translate(-50%,-100%)`; });
+  // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements ; aucune ne sort par le haut (fenêtre basse, caméra tournée)
+  const haut = (e: Etiquette) => { e.y = Math.max(e.y, e.h); };
+  l.forEach(e => { Object.assign(e, { w: e.w - 56, h: e.h - 16 }); haut(e); });
+  ecarter(l).forEach(haut); l.forEach(e => { e.el.style.transform = `translate(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px) translate(-50%,-100%)`; });
 }

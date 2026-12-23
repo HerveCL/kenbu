@@ -374,7 +374,7 @@ function departPage(o: { titre: string; gauche: string; cap: number; seigneur: b
   const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
   const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}</span><div class="dinf">
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
-      <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur <em>★</em></span>' : T.name}</span></div>
+      <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur</span>' : T.name}</span></div>
     <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</div>
     <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}</div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');

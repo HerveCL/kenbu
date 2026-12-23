@@ -19,7 +19,7 @@ export function goalState(g: Game): string {
   const o = g.objective!;
   if (o.kind === 'col') return holds(o, g.units) ? 'Le col est à toi' : g.phase === 'placement' ? GOAL.col.short : '';
   const lord = g.units.find(u => u.owner === 0 && u.cid === o.lord), left = escortLeft(o, g.units);
-  if (g.phase === 'placement' && !lord) return 'Place ton seigneur ★ à l\'avant';
+  if (g.phase === 'placement' && !lord) return 'Place ton seigneur à l\'avant';
   return left === null || !lord ? 'Ton seigneur est tombé : bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')} pour ${lord.name}`;
 }
 /** Rouleau de l'objectif, réduit d'un tiers (Hervé, 23/12/2026) : titre, tours tenus (ronds), où on en est ; la consigne entière au survol. */

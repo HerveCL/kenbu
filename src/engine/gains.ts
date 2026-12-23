@@ -5,7 +5,14 @@ import * as C from './campaign';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
-export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number }
+/** Bonus gagnés en passant d'un niveau à un autre (parfois deux d'un coup), vide si le niveau n'a pas changé. */
+export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).join(', ');
+/** Avancée vers le niveau suivant, un segment par point : déjà là, gagnés à la dernière bataille, à gagner. Null au dernier niveau. */
+export function jauge(xp: number, gain = 0): { avant: number; neufs: number; reste: number } | null {
+  const n = S.level(xp), bas = S.LEVELS[n - 1], haut = S.LEVELS[n]; if (haut === undefined) return null;
+  const neufs = Math.min(gain, xp - bas); return { avant: xp - bas - neufs, neufs, reste: haut - xp };
+}
+export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
 export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }
 
 /** La partie telle qu'elle sera une fois ce combat compté. */
@@ -18,7 +25,7 @@ export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
   const h = apres(g, c, res).g;
   return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id)).map(u => {
     const xp = h.units.find(x => x.id === u.id)!.xp, n = S.level(xp);
-    return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n } : {}) };
+    return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n, bonus: bonusNiveaux(S.level(u.xp), n) } : {}) };
   });
 }
 /** Koku d'une bataille de campagne finie (`g.winner` connu). */

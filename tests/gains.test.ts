@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 vi.mock('../src/ui/gains.css', () => ({}));
 import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
-import { gainsXp, kokuFinal } from '../src/engine/gains';
+import { bonusNiveaux, gainsXp, jauge, kokuFinal } from '../src/engine/gains';
 import { ecarter, texteXp } from '../src/ui/gains';
 
 const clan: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'katana' }, { type: 'soldat', weapon: 'yumi' }];
@@ -16,7 +16,7 @@ function bataille(elite = false) {
 it('expérience : +1 par combat survécu, +1 par ennemi achevé, niveau annoncé, rien pour un pion tombé ; la partie ne change pas', () => {
   const { g, me, en, combat } = bataille(), avant = JSON.stringify(g);
   const res = { attWin: true, deadIds: [me[2].id, ...en.map(u => u.id)], kills: { [me[0].id]: 2, [me[2].id]: 1 }, log: [] };
-  expect(gainsXp(g, combat, res)).toEqual([{ id: me[0].id, xp: 3, niveau: 2 }, { id: me[1].id, xp: 1 }]);
+  expect(gainsXp(g, combat, res)).toEqual([{ id: me[0].id, xp: 3, niveau: 2, bonus: '+2 PV' }, { id: me[1].id, xp: 1 }]);
   expect(JSON.stringify(g)).toBe(avant);
 });
 it('koku annoncés sur le champ de bataille = koku du bilan, camp retranché compris', () => {
@@ -36,4 +36,17 @@ it('étiquettes : jamais l\'une sur l\'autre, la plus basse ne bouge pas', () =>
   expect(l[1].y).toBe(110); expect(l[3].y).toBe(100);
   l.forEach((a, i) => l.slice(i + 1).forEach(b => expect(Math.abs(a.x - b.x) >= 100 || Math.abs(a.y - b.y) >= 30).toBe(true)));
 });
-it('texte d\'un guerrier', () => { expect(texteXp({ id: 1, xp: 1 })).toBe('+1 XP'); expect(texteXp({ id: 1, xp: 3, niveau: 2 })).toContain('Niveau 2, +2 PV'); });
+it('texte d\'un guerrier', () => { expect(texteXp({ id: 1, xp: 1 })).toBe('+1 XP'); expect(texteXp({ id: 1, xp: 3, niveau: 2, bonus: '+2 PV' })).toMatch(/Niveau 2, \+2 PV.*★<\/i> \+2 PV/); });
+it('jauge du camp : segments vers la prochaine étoile, gains de la dernière bataille à part, rien au dernier niveau', () => {
+  expect(jauge(0)).toEqual({ avant: 0, neufs: 0, reste: 2 }); expect(jauge(4, 1)).toEqual({ avant: 1, neufs: 1, reste: 1 });
+  expect(jauge(3, 3)).toEqual({ avant: 0, neufs: 1, reste: 2 }); expect(jauge(5, 2)).toEqual({ avant: 0, neufs: 0, reste: 4 }); expect(jauge(9, 1)).toBeNull();
+  expect(bonusNiveaux(1, 3)).toBe('+2 PV, +1 ATT'); expect(bonusNiveaux(2, 2)).toBe('');
+});
+it('camp : les gains de la dernière bataille sont ceux du bilan, renommée comprise, et s\'effacent à la marche suivante', () => {
+  const { c, g, me, en, combat } = bataille(), avant = c.koku;
+  const o = C.outcome(c, g, [S.applyCombat(g, combat, { attWin: true, deadIds: en.map(u => u.id), kills: { [me[0].id]: 2 }, log: [] })].filter(() => (g.winner = 0) === 0));
+  C.accept(c, o); expect(c.gains!.koku).toBe(c.koku - avant); expect(c.gains!.apres).toBe(c.koku); expect(c.gains!.renommee).toBe(0);
+  expect(me.map(u => c.gains!.xp[u.cid!])).toEqual([3, 1, 1]);
+  const n = C.choices(c)[0]; n.kind = 'bataille'; n.clan ||= c.nodes[0].clan; C.enter(c, n.id); expect(c.gains).toBeUndefined();
+  C.accept(c, { ...o, members: c.clan }); expect(c.gains!.renommee).toBe(1);
+});
