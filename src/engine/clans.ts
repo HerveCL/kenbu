@@ -1,11 +1,11 @@
 /* Kenbu – caractère des clans ennemis de la campagne (choix B d'Hervé le 22/12/2026 : « leur armée et leur façon de jouer »). Aucun affichage ici.
- * Chaque clan a ses troupes et ses armes préférées, et une manière de se battre. Aucun bonus : même nombre de bannières, mêmes règles que les autres.
+ * Chaque clan a ses troupes et ses armes préférées, et une manière de se battre. Aucun bonus : même renommée, mêmes règles que les autres.
  * Les armes de chaque pion restent cachées ; la phrase du clan ne dit que ses habitudes. */
 import type { Style, WeaponKey } from './board';
 
 export interface Caractere {
   style: Style;
-  /** chance qu'un daimyō mène l'armée (toujours au château), et chance de prendre un cavalier quand il reste deux bannières */
+  /** chance qu'un daimyō mène l'armée (toujours au château), et chance de prendre un cavalier quand il reste 2 de renommée */
   roi: number; cavalier: number;
   /** armes préférées : portées par sept pions sur dix, les autres au hasard */
   armes: WeaponKey[];

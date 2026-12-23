@@ -10,7 +10,7 @@ import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, TerrainKey, WeaponKey } from '../engine/board';
 import { terrainPicto } from './statPictos';
-import { rankIcon, banIcon, bannieres } from './pictos';
+import { rankIcon, chevIcon, renommee } from './pictos';
 import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
 import { jouer, type Bruit } from './son';
@@ -94,7 +94,7 @@ export function initCampaign(h: CampHost) {
 }
 export const active = () => !!c && !root().hidden;
 export const current = () => c;
-/** Nouvelle campagne à partir du clan composé (6 bannières au plus, un daimyō au moins). */
+/** Nouvelle campagne à partir du clan composé (renommée de 6 au plus, un daimyō au moins). */
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel) {
   c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan });
   c.log.push('Ton clan prend les armes en Mikawa.');
@@ -352,7 +352,7 @@ function enemyLine(n: MapNode) {
   // troupes regroupées par type (« 2 Kiba-musha, 3 Ashigaru ») pour tenir sur une ligne
   const types = (['roi', 'cavalier', 'soldat'] as const).map(t => [t, army.filter(e => e.type === t).length] as const).filter(([, k]) => k > 0);
   const detail = cc.scout ? ' : ' + types.map(([t, k]) => `${k} ${S.TYPES[t].name}`).join(', ') : '';
-  return `Clan ${esc(n.clan)}, ${bannieres(C.enemyPoints(n, C.stepsOf(cc)))}${esc(detail)}`;
+  return `Clan ${esc(n.clan)}, renommée ${C.enemyPoints(n, C.stepsOf(cc))}${esc(detail)}`;
 }
 function reward(n: MapNode) {
   if (n.kind === 'village') return 'Soins à moitié prix';
@@ -369,7 +369,7 @@ function mapBand(sel: MapNode | null) {
   const kn = !!sel && known(sel);
   // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
   const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
-  const ban = fact('Ton clan', `${banIcon(14)} ${bannieres(C.clanPoints(cc))} sur ${C.nextCap(cc)} permises`);
+  const ban = fact('Ta renommée', `${chevIcon(14)} ${C.clanPoints(cc)} sur ${C.nextCap(cc)}`);
   const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', terrain(sel)) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel)) + ban
     : fact('Terrain', terrain(sel)) + ban;
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
@@ -390,6 +390,7 @@ const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
 function drawBilan() {
   const cc = c!, o = pending!, n = nodeOf(cc.current!.node);
   const kills = o.kills, mult = n.kind === 'elite' ? 2 : 1;
+  const cap0 = C.capFor(n.step, C.stepsOf(cc)), cap1 = C.capFor(n.step + 1, C.stepsOf(cc)), fini = o.canRetry || o.lordDead || !o.members.length || n.kind === 'chateau';
   // butin en liste, comme un livre de comptes, avec son total (Hervé, 21/12/2026 : les cases côte à côte n'étaient pas claires)
   const line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
   const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur un camp retranché' : 'Victoire', `+${C.GAINS.victoire * mult} koku`)
@@ -398,7 +399,8 @@ function drawBilan() {
     : line('Défaite, retraite', `+${C.GAINS.defaite} koku`))
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
     + line('Trésor du clan', `${cc.koku} → <em>${cc.koku + o.koku}</em> koku`, 'tot')
-    + line('Kits de soin', `${Math.min(C.MAX_KITS, o.kits)} / ${C.MAX_KITS}`, 'kits');
+    + line('Kits de soin', `${Math.min(C.MAX_KITS, o.kits)} / ${C.MAX_KITS}`, 'kits')
+    + (cap1 > cap0 && !fini ? line(o.won ? 'Ta renommée grandit' : 'Ta renommée', `${cap0} → ${cap1}`, 'kits ren') : '');
   const cards = o.before.map(b => {
     const after = o.members.find(m => m.cid === b.cid), dead = !after, wnd = o.wounded.find(w => w.name === b.name);
     const m = after || b, gain = after ? after.xp - b.xp : 0, up = after && lvOf(after) > lvOf(b) ? `Niveau ${lvOf(after)} : ${LEVEL_GAIN[lvOf(after)]}` : '';
@@ -428,7 +430,7 @@ function drawCamp() {
     // quatre colonnes fixes, toujours dans le même ordre : soins, arme, promotion, renvoi (Hervé, 21/12/2026 : les boutons changeaient de place d'une ligne à l'autre)
     const dash = (t = '—') => `<span class="na">${t}</span>`;
     const promo = m.type !== 'cavalier' ? dash() : lvOf(m) < C.PROMO_LEVEL ? `<button class="btn" disabled title="Niveau ${C.PROMO_LEVEL} nécessaire">Niv. ${C.PROMO_LEVEL} requis</button>`
-      : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Il faut 1 bannière libre' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} koku</span></button>`;
+      : `<button class="btn" data-act="promote" data-cid="${m.cid}" ${cc.koku < C.PRICES.promotion || pts + 1 > cap ? 'disabled' : ''} title="${pts + 1 > cap ? 'Ta renommée ne suffit pas : il en faut 1 de plus' : 'Devient daimyō'}">Daimyō <span class="p">${C.PRICES.promotion} koku</span></button>`;
     const arms = armOpen === m.cid ? `<div class="wpick">${S.WEAPON_KEYS.map(k => `<button class="wc ${m.weapon === k ? 'on' : ''}" data-act="rearm" data-cid="${m.cid}" data-wpn="${k}" title="${S.WEAPONS[k].name}" ${m.weapon !== k && cc.koku < C.PRICES.arme ? 'disabled' : ''}>${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
     return `<div class="row"><div class="pt">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 58, false, true)}</div>
       <div class="who"><span class="nm">${esc(m.name)}${m.cid === cc.lord ? ' <span class="lordst" title="Seigneur">★</span>' : ''}</span>${typeTag(m.type)}<div class="lv">Niveau ${lvOf(m)} <span class="st">${stars(lvOf(m))}</span> · ${m.xp} XP</div></div>
@@ -439,16 +441,16 @@ function drawCamp() {
       <div class="sl">${promo}</div>
       <div class="sl">${m.cid === cc.lord ? dash('Seigneur') : `<button class="btn" data-act="dismiss" data-cid="${m.cid}">Renvoyer</button>`}</div>${arms}</div>`;
   }).join('');
-  const freeRow = free > 0 ? `<div class="row free">${bannieres(free)} libre${free > 1 ? 's' : ''} : tu peux recruter pour la prochaine bataille</div>` : '';
+  const freeRow = free > 0 ? `<div class="row free">Il te reste ${renommee(free)} : tu peux recruter pour la prochaine bataille</div>` : '';
   // une recrue = son type et son arme, choisis ensemble ; les armes ne se choisissent que si la recrue est possible (Hervé, 21/12/2026)
   const shop = (t: 'soldat' | 'cavalier') => { const room = pts + S.TYPES[t].cost <= cap, rich = cc.koku >= C.PRICES[t], ok = room && rich;
-    const why = !room ? `Pas de place : il faut ${bannieres(S.TYPES[t].cost)} libre${S.TYPES[t].cost > 1 ? 's' : ''}` : !rich ? `Il te manque ${C.PRICES[t] - cc.koku} koku` : `Niveau 1, ${bannieres(S.TYPES[t].cost)}. Choisis son arme :`;
+    const why = !room ? `Ta renommée ne suffit pas : il en demande ${S.TYPES[t].cost}` : !rich ? `Il te manque ${C.PRICES[t] - cc.koku} koku` : `Niveau 1, ${renommee(S.TYPES[t].cost)}. Choisis son arme :`;
     return `<div class="it rec${ok ? '' : ' off'}"><div class="t"><b>${rankIcon(t, 12)} ${S.TYPES[t].name}</b><span>${why}</span>
       ${ok ? `<div class="rw">${S.WEAPON_KEYS.map(k => `<button class="wc ${recruitWpn[t] === k ? 'on' : ''}" data-act="rwpn" data-type="${t}" data-wpn="${k}" title="${S.WEAPONS[k].name}">${weaponPicto(k, 18)}</button>`).join('')}<em>${S.WEAPONS[recruitWpn[t]].name}</em></div>` : ''}</div>
       <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} koku</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
-    <div class="cols"><div class="clan"><h2>Ton clan <span class="bancount${pts >= cap ? ' full' : ''}">${banIcon(22)}<b>${pts} / ${cap}</b> bannières${free > 0 ? `<em>${bannieres(free)} libre${free > 1 ? 's' : ''}</em>` : ''}</span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
+    <div class="cols"><div class="clan"><h2>Ton clan <span class="rencount${pts >= cap ? ' full' : ''}">${chevIcon(18)}Renommée : <b>${pts} sur ${cap}</b></span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${shop('soldat')}${shop('cavalier')}
@@ -477,7 +479,7 @@ function drawArrival() {
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
     <p>${ARRIVE[n.kind](n)}</p>
     ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
-    ${fight ? `<div class="facts"><div><b>Terrain</b><span>${RELIEF[n.relief]}</span></div><div><b>Armée ennemie</b><span>${bannieres(C.enemyPoints(n, C.stepsOf(cc)))} : ${foes}</span></div><div class="hab"><b>Ses habitudes</b><span>${esc(fr(habitudes(n)))}</span></div><div><b>Butin si tu gagnes</b><span>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</span></div></div>` : ''}
+    ${fight ? `<div class="facts"><div><b>Terrain</b><span>${RELIEF[n.relief]}</span></div><div><b>Armée ennemie</b><span>Renommée ${C.enemyPoints(n, C.stepsOf(cc))} : ${foes}</span></div><div class="hab"><b>Ses habitudes</b><span>${esc(fr(habitudes(n)))}</span></div><div><b>Butin si tu gagnes</b><span>${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu${n.goal ? '<br>' + GOAL_BONUS : ''}</span></div></div>` : ''}
   </div></div>
   <div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${fight ? 'Au combat' : n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire'}</button></div>`);
 }
@@ -487,18 +489,18 @@ const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
   ronin: { t: 'Un rōnin au sanctuaire', p: `Un samouraï sans maître, kiba-musha de niveau 2, propose de rejoindre ton clan pour ${C.RONIN_PRICE} koku.`, yes: `Engager le rōnin (${C.RONIN_PRICE} koku)` },
   rumeur: { t: 'Une rumeur au sanctuaire', p: 'Un pèlerin a vu les armées en marche. Il te dit qui t\'attend à la prochaine bataille, et la route au-delà.', yes: 'Écouter la rumeur' },
 };
-/** Chaque pion porte des bannières (« points » avant le 21/12/2026), et le clan a un plafond pour la prochaine bataille : explication commune au camp et au sanctuaire (Hervé, 21/12/2026 : « de quel point s'agit-il ? »). */
-const PTS_TXT = (cap: number) => `Prochaine bataille : ${cap} bannières au plus. ${banIcon(13)} Daimyō ${S.TYPES.roi.cost} · kiba-musha ${S.TYPES.cavalier.cost} · ashigaru ${S.TYPES.soldat.cost}.`;
+/** Chaque troupe demande une part de la renommée (« bannières » avant le 23/12/2026), qui est le plafond du clan à la prochaine bataille : explication commune au camp et au sanctuaire (Hervé, 21/12/2026 : « de quel point s'agit-il ? »). */
+const PTS_TXT = (cap: number) => `Ta renommée, ${cap} à la prochaine bataille, dit combien de troupes te suivent : daimyō ${S.TYPES.roi.cost}, kiba-musha ${S.TYPES.cavalier.cost}, ashigaru ${S.TYPES.soldat.cost}.`;
 function drawSanctuary() {
   const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event || 'offrande'];
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), free = cap - pts, need = S.TYPES.cavalier.cost;
   let block = '', can = true;
   if (r.event === 'ronin' && !r.used) {
     const room = free >= need, rich = cc.koku >= C.RONIN_PRICE; can = room && rich;
-    const clan = cc.clan.map(m => `<span class="sp">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 34, false, true)}<b>${banIcon(10)} ${S.TYPES[m.type].cost}</b></span>`).join('');
-    block = `<div class="ptsbox"><div class="gauge">${clan}<span class="sp ronin${room ? '' : ' no'}"><span class="q">?</span><b>${banIcon(10)} ${need}</b></span></div>
-      <p><b>Ton clan : ${pts} / ${cap} bannières</b>, ${free > 0 ? `${bannieres(free)} libre${free > 1 ? 's' : ''}` : 'aucune bannière libre'}. Le rōnin en porte ${need}.</p><p class="ptsinfo">${PTS_TXT(cap)}</p>
-      ${!room ? `<p class="no">Pas assez de place : renvoie un pion au camp pour lui faire de la place, ou poursuis ta route.</p>` : !rich ? `<p class="no">Il te manque ${C.RONIN_PRICE - cc.koku} koku.</p>` : ''}</div>`;
+    const clan = cc.clan.map(m => `<span class="sp">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 34, false, true)}<b>${chevIcon(12)} ${S.TYPES[m.type].cost}</b></span>`).join('');
+    block = `<div class="ptsbox"><div class="gauge">${clan}<span class="sp ronin${room ? '' : ' no'}"><span class="q">?</span><b>${chevIcon(12)} ${need}</b></span></div>
+      <p><b>Renommée : ${pts} sur ${cap}</b>, ${free > 0 ? `il t'en reste ${free}` : 'il ne t\'en reste pas'}. Le rōnin en demande ${need}.</p><p class="ptsinfo">${PTS_TXT(cap)}</p>
+      ${!room ? `<p class="no">Ta renommée ne suffit pas : renvoie un pion au camp pour lui faire de la place, ou poursuis ta route.</p>` : !rich ? `<p class="no">Il te manque ${C.RONIN_PRICE - cc.koku} koku.</p>` : ''}</div>`;
   }
   const btns = r.used ? '<button class="btn main" data-act="map">Reprendre la route</button>'
     : `<button class="btn" data-act="sanctNo">Poursuivre sans s'arrêter</button>${r.event === 'ronin' && free < need ? '<button class="btn" data-act="camp">Faire de la place au camp</button>' : ''}<button class="btn main" data-act="sanctYes" ${can ? '' : 'disabled'}>${e.yes}</button>`;
