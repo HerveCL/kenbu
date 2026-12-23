@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as S from '../src/engine/board';
-import { toWorld, toAxial, TOP, WATER_Y, markY, slotOffset, PAWN_W } from '../src/ui/hexmath';
+import { toWorld, toAxial, TOP, WATER_Y, markY, placeDuel, cacheParArbre } from '../src/ui/hexmath';
 import { decide } from '../src/ui/pick';
 
 test('relief 3D : chaque case se retrouve depuis sa position, même en touchant près du bord', () => {
@@ -21,14 +21,26 @@ test('relief 3D : colline au-dessus de la plaine, marais creusé, marques jamais
   (['plaine', 'bambou', 'colline', 'riziere'] as const).forEach(t => assert.ok(markY(t) > Math.max(TOP[t], WATER_Y)));
 });
 
-test('relief 3D : 2 ou 3 pions sur une case restent dans la case sans se chevaucher', () => {
-  for (const n of [2, 3]) {
-    const o = [...Array(n)].map((_, i) => slotOffset(i, n));
-    const rad = 0.345 * PAWN_W * o[0].scale;
-    o.forEach(a => assert.ok(Math.hypot(a.dx, a.dz) + rad <= 0.86, 'déborde de la case'));
-    for (let i = 1; i < n; i++) assert.ok(Math.hypot(o[i].dx - o[i - 1].dx, o[i].dz - o[i - 1].dz) >= 2 * rad, 'pions qui se chevauchent');
+test('attaque : attaquant et défenseur face à face, chacun de son côté du bord, sans se chevaucher ni rétrécir', () => {
+  const D = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]].map(([q, r]) => { const w = toWorld(q, r); return { x: w.x * 1.2, z: w.z }; });
+  for (const s of D) {
+    const l = Math.hypot(s.x, s.z), le = (o: { dx: number; dz: number }) => (o.dx * s.x + o.dz * s.z) / l;
+    const a = placeDuel(true, s), d = placeDuel(false, s);
+    assert.ok(le(a) > l / 2 && le(a) < l * 0.75, 'attaquant juste derrière le bord, de son côté');
+    assert.ok(le(d) < 0 && le(d) > -0.4, 'défenseur dans sa case');
+    assert.ok(le(a) - le(d) > 1.2, 'deux cavaliers (1,3 de long) nez à nez, sans se traverser');
   }
-  assert.deepStrictEqual(slotOffset(0, 1), { dx: 0, dz: 0, scale: 1 });
+  const [a, b] = [0, 1].map(k => placeDuel(true, D[0], k, 2)); // deux attaquants venus du même côté : côte à côte
+  assert.ok(Math.hypot(a.dx - b.dx, a.dz - b.dz) > 0.5);
+});
+
+test('arbres : seuls ceux qui sont entre la caméra et le pion s\'effacent', () => {
+  const vue = { x: 0, z: 1 }, arbre = { x: 0, z: 0, h: 1.4, l: 0.8 };
+  assert.ok(cacheParArbre(arbre, { x: 0.2, z: -0.8 }, vue, 1.19), 'pion juste derrière');
+  assert.ok(!cacheParArbre(arbre, { x: 0, z: 0.7 }, vue, 1.19), 'pion devant l\'arbre (même case)');
+  assert.ok(!cacheParArbre(arbre, { x: 0, z: -2.2 }, vue, 1.19), 'pion trop loin derrière');
+  assert.ok(!cacheParArbre(arbre, { x: 1.5, z: -0.8 }, vue, 1.19), 'pion à côté');
+  assert.ok(cacheParArbre(arbre, { x: -0.8, z: 0 }, { x: 1, z: 0 }, 1.19), 'suit la caméra quand on la tourne');
 });
 
 function playing() {

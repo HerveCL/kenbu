@@ -6,11 +6,11 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, slotOffset, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, cacheParArbre, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
-export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey }
+export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>;
@@ -27,16 +27,17 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { charger, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
+import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey, type Pose } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { marcher } from './son';
-import { gridPath, walkAt, walkMs, angleDiff, turnToward, STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
+import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
+import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
 import { pousse, solDeSaison } from './saisons';
@@ -50,8 +51,8 @@ export const TEAM = ['#8F4536', '#3E4D62'];
 export const FACE_CAM = 0.6;
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
 export const RANK_COL = ['#b3352a', '#3d5f8f'];
-/** Pions agrandis sur grand écran (PC). */
-export const PC_PAWN = 1.2;
+/** Taille des figurines sur le plateau (Hervé, 23/12/2026 : deux fois plus petites, 1,2 avant) ; l'arène ne change pas. */
+export const PC_PAWN = 0.6;
 export const STAR_PX = 32;
 /** Étoiles d'expérience en ligne, à partir de la place `from` (dessin commun au plateau et à l'arène). */
 export function drawStars(c: CanvasRenderingContext2D, n: number, from = 0) {
@@ -60,8 +61,8 @@ export function drawStars(c: CanvasRenderingContext2D, n: number, from = 0) {
     c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
   }
 }
-/** Étoiles d'expérience : taille d'une étoile et hauteur au-dessus de la tête (figurine) ou du pion en bois. */
-export const XP_STAR = { fig: { s: 0.17, dy: 0.06 }, pawn: { s: 0.22, dy: 0.3 } };
+/** Étoiles d'expérience et écusson de défense : taille d'une étoile et hauteur au-dessus du fanion (Hervé, 23/12/2026 : près de l'étendard, lisibles). */
+export const XP_STAR = { s: 0.24, dy: 0.15 };
 /** Cases étirées en largeur sur grand écran (PC). */
 export const PC_STRETCH = 1.2;
 
@@ -141,10 +142,11 @@ export class Board3D {
   private rim: THREE.DirectionalLight;
   private terrainGroup = new THREE.Group();
   private pawnGroup = new THREE.Group();
+  private fanionsLot = lotFanions(() => this.request());
   private markGroup = new THREE.Group();
   private goalGroup = new THREE.Group(); private goalSig = '';
   private proxies: THREE.Mesh[] = [];
-  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean }>();
+  private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; de?: Hex; fan: Voile; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean; vire?: boolean }>();
   /** Pour les tests : marches vues (pion, nombre de cases, durée) et pions vus tournés dans le sens de la marche. */
   walkSeen: { id: number; cells: number; ms: number; pts: { x: number; z: number }[] }[] = []; walkFaced: number[] = [];
   /** Pour les tests : pions dont les jambes ont marché. */
@@ -177,6 +179,12 @@ export class Board3D {
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
+  private anneaux = new Map<THREE.Material, THREE.InstancedMesh>();
+  private frontsLot?: { decor: THREE.Object3D; sig: string; mesh: THREE.Mesh };
+  /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
+  private arbres: { pieds: { x: number; z: number; h: number; l: number }[]; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
+  private sol: ((x: number, z: number) => number) | null = null;
+  private but: Voile | null = null;
   private rocheTexs = new Map<string, THREE.Texture>();
   /** Sol rocheux peint des montagnes (image de roche d'Hervé), chargé une fois ; image suivante dès qu'il arrive. */
   private roche() {
@@ -205,7 +213,7 @@ export class Board3D {
   private backdrop: Backdrop;
   frames = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; /** marche écourtée par un clic */ onSkip?: () => void; onView?: (zoomed: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -227,7 +235,7 @@ export class Board3D {
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
-    this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup, this.goalGroup);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.goalGroup);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
     surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
@@ -237,6 +245,8 @@ export class Board3D {
     canvas.addEventListener('click', e => {
       if (this.dragged) { this.dragged = false; return; } // fin d'un glisser : pas un toucher
       const p = this.pick(e.clientX, e.clientY);
+      // un clic pendant la marche mène tout de suite le pion à l'arrivée (Hervé, 23/12/2026) ; il ne fait rien d'autre, sauf sur un pion ou une case dorée
+      if (this.finirMarche()) { this.opts.onSkip?.(); const c = p.mark || p.cell; if (p.unitId === null && !(c && this.last?.marks.some(m => m.q === c.q && m.r === c.r))) return; }
       if (p.unitId !== null || p.cell || p.mark) this.onPick(p);
     });
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.opts.onLost(); });
@@ -246,7 +256,7 @@ export class Board3D {
   /** Tourne un vecteur (x, z) du plan « vue depuis le bas » vers l'angle de caméra du plateau. */
   private turn(x: number, z: number) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
 
-  setVisible(v: boolean) { this.visible = v; if (v) { this.resize(); this.request(); } }
+  setVisible(v: boolean) { this.visible = v; if (!v) this.fouler(); if (v) { this.resize(); this.request(); } }
 
   // ---------- décor ----------
   private buildTerrain(v: BoardView) {
@@ -314,16 +324,16 @@ export class Board3D {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2).translate(0, -0.92, 0), new THREE.MeshStandardMaterial({ color: TH().floor3d, roughness: 1 }));
     floor.receiveShadow = true;
     this.terrainGroup.add(top, base, floor);
-    this.floor = floor; this.decor = null; this.attente = null; this.lanternes = [];
+    this.floor = floor; this.decor = null; this.attente = null; this.lanternes = []; this.arbres = []; this.sol = null;
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
-      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
+      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
         const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)), p2 = ps.filter(p => fl(p.k));
-        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; nat.group.add(poser(lib, p1).group); this.request();
+        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; const po = poser(lib, p1); nat.group.add(po.group); this.planter(p1, po.fronts); this.request();
           return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => charger(p2)).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb, p2).group); }) : undefined; })
           .then(() => { this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
@@ -349,7 +359,7 @@ export class Board3D {
       this.outline(this.cells, 0.95).forEach(p => pts.push(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(p.x, -0.5, p.z)));
       // pions du fond (du côté adverse) : leur tête doit rester dans le cadre
       const far = this.turn(0, -1), dmax = Math.max(...this.cells.map(c => { const w = this.w(c.q, c.r); return w.x * far.x + w.z * far.z; }));
-      this.cells.forEach(c => { const w = this.w(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, this.big ? 2.2 : 1.8, w.z)); });
+      this.cells.forEach(c => { const w = this.w(c.q, c.r); if (w.x * far.x + w.z * far.z > dmax - 0.5) pts.push(new THREE.Vector3(w.x, this.big ? 2.45 : 1.8, w.z)); });
     } else for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3, b = a + Math.PI / 3; // coins du grand hexagone des cases (pointes à gauche et à droite)
       const cx = SQ3 * rb * Math.cos(a), cz = SQ3 * rb * Math.sin(a), dx = SQ3 * rb * Math.cos(b), dz = SQ3 * rb * Math.sin(b);
@@ -494,6 +504,41 @@ export class Board3D {
 
   // ---------- pions en bois ----------
   private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
+  /** Tiges et roseaux devant un pion : transparents dans les cases occupées ; ceux des autres cases sont dessinés ensemble, d'un coup. */
+  private ecarter(occ: Set<string>) {
+    const sig = [...this.fronts.keys()].filter(k => occ.has(k)).join(' ');
+    if (this.frontsLot?.decor === this.decor && this.frontsLot?.sig === sig) return;
+    const vieux = this.frontsLot; if (vieux) { vieux.mesh.removeFromParent(); vieux.mesh.geometry.dispose(); this.frontsLot = undefined; }
+    const pleins: THREE.BufferGeometry[] = [];
+    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; m.visible = on; if (!on) pleins.push(m.geometry); });
+    if (!this.decor || !this.fronts.size) return;
+    const mesh = new THREE.Mesh(pleins.length ? mergeGeometries(pleins, false)! : new THREE.BufferGeometry(), E.inkMat(true)); mesh.name = 'tiges'; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = pleins.length > 0;
+    this.decor.add(mesh); this.frontsLot = { decor: this.decor, sig, mesh };
+  }
+  /** Arbres posés : un groupe par case, qui s'efface seul. */
+  private planter(poses: Pose[], fronts: Map<string, THREE.Object3D[]>) {
+    this.arbres = [...fronts].map(([k, objs]) => ({ objs, op: 1, mats: objs.map(o => (o as THREE.Mesh).material as THREE.Material),
+      pieds: poses.filter(p => p.front === k).map(p => ({ x: p.x, z: p.z, h: p.h, l: 0.32 + p.h * (p.k === 'bambou' ? 0.18 : 0.38) })) }));
+  }
+  /** Arbres devant un pion : effacés en douceur (tout de suite en mode rapide). Vrai tant que ça change. */
+  private effacerArbres(vite: boolean) {
+    if (!this.arbres.length) return false;
+    const d = this.camera.getWorldDirection(new THREE.Vector3()), n = Math.hypot(d.x, d.z) || 1, vue = { x: -d.x / n, z: -d.z / n }, pente = -d.y / n;
+    let bouge = false;
+    this.arbres.forEach(a => {
+      let cache = false; this.pawns.forEach(e => { cache ||= a.pieds.some(t => cacheParArbre(t, e.obj.position, vue, pente)); });
+      const but = cache ? 0.22 : 1; if (a.op === but) return;
+      if (a.op === 1) aPart(a.objs, true);
+      a.op = vite || Math.abs(but - a.op) < 0.03 ? but : a.op + (but - a.op) * 0.15; bouge ||= a.op !== but;
+      a.mats.forEach(m => { const t = a.op < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = a.op; m.depthWrite = a.op > 0.9; });
+      if (a.op === 1) aPart(a.objs, false); else a.objs.forEach(o => { if (o.name === 'ink') o.visible = a.op > 0.9; });
+    });
+    return bouge;
+  }
+  /** Pour les tests : arbres effacés en ce moment, et leur nombre. */
+  arbres3d() { return { effaces: this.arbres.filter(a => a.op < 1).length, total: this.arbres.length }; }
+  /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */
+  finirMarche() { let oui = false; this.pawns.forEach(e => { if (e.walk?.turn) { oui = true; e.walk.t0 = -1e9; } }); if (oui) this.request(); return oui; }
   private pawnObj(p: PawnView) {
     const fig = this.figFor(p);
     const H = fig ? FIG_H : PAWN_H[p.type];
@@ -523,7 +568,7 @@ export class Board3D {
     });
     const g = new THREE.Group();
     if (fig) { // PC : figurine sur son socle laqué, tournée vers l'ennemi, arme en main si on la connaît
-      const fo = { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.27 * PAWN_W, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat, style: socleStyle() };
+      const fo = { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.36 * PAWN_W, plateau: true, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat, style: socleStyle() };
       const af = socleStyle() === 'anneau' ? this.animFor(p) : null, f = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       f.rotation.y = this.faceYaw(p.owner); g.add(f);
     } else {
@@ -532,6 +577,9 @@ export class Board3D {
       m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
       g.add(m1, m2, m3);
     }
+    // fanion dans le dos (Hervé, 23/12/2026) ; posé et penché avec le corps par suivreDos
+    const fan = fanion(p.owner, p.type, p.id * 1.3), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
+    fan.objet.traverse(o => { o.userData.fanion = true; }); dos.add(fan.objet); dos.scale.setScalar(1 / PC_PAWN); dos.position.y = H * 0.62; g.add(dos);
     const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
     if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const ns = p.level - 1, n = ns + (withShield ? 1 : 0);
@@ -542,13 +590,12 @@ export class Board3D {
         drawStars(c, ns, withShield ? 1 : 0);
       }), transparent: true, depthWrite: false })));
       xs.name = ns > 0 ? 'xp' : 'garde'; xs.userData.level = p.level; xs.userData.guard = withShield;
-      // plus petites et juste au-dessus de la tête (Hervé, 20/12/2026 : trop grosses et trop hautes)
-      const xsz = fig ? XP_STAR.fig : XP_STAR.pawn;
-      xs.position.set(0, H + xsz.dy, 0); xs.scale.set(xsz.s * n, xsz.s, 1);
-      g.add(xs);
+      const XS = XP_STAR; // juste au-dessus du fanion (grand écran), sinon du pion en bois
+      xs.scale.set(XS.s * n, XS.s, 1);
+      if (this.big) { xs.position.set(fan.largeur * 0.6, FANION.hampe + XS.dy, 0); xs.userData.base = [XS.s * n, XS.s]; fan.objet.add(xs); } else { xs.position.set(0, H + 0.3, 0); g.add(xs); }
     }
     g.traverse(o => { o.userData.id = p.id; });
-    return { obj: g, h: H };
+    return { obj: g, h: H, fan };
   }
 
   private spriteMat(kind: string) {
@@ -574,8 +621,8 @@ export class Board3D {
     const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' ')].join('|') : '';
     if (sig === this.goalSig) return;
     this.goalSig = sig;
-    this.goalGroup.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
-    this.goalGroup.clear();
+    this.but?.libere(); this.goalGroup.children.forEach(o => (o as THREE.Mesh).geometry?.dispose());
+    this.goalGroup.clear(); this.but = null;
     if (!v.goal) return;
     const set = new Set(v.goal.cells.map(c => key(c.q, c.r))), fills: THREE.BufferGeometry[] = [], edges: THREE.BufferGeometry[] = [];
     // coin i d'une case ; le bord entre les coins i et i + 1 touche la voisine NEAR[i]
@@ -595,25 +642,10 @@ export class Board3D {
     const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
     this.goalGroup.add(fm, em, eb);
     // étendard au fond de la case du milieu de la liste
-    const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1), k = this.big ? 1 : 0.8;
-    // toujours droit et face à l'écran (planté dans le décor, il penchait au bord du plateau)
-    const ban = new THREE.Sprite(this.got('banm' + v.goal.kanji, () => new THREE.SpriteMaterial({ map: this.bannerTex(v.goal!.kanji), transparent: true, alphaTest: 0.4, depthTest: false, toneMapped: false, fog: false }))); ban.name = 'etendard';
-    ban.center.set(16 / 160, 0); ban.scale.set(0.8 * k, 2.6 * k, 1);
-    ban.position.set(w0.x + back.x * 0.72, TOP[t0], w0.z + back.z * 0.72);
-    this.goalGroup.add(ban);
-  }
-  /** Étendard : hampe sombre, toile bengara, kanji crème ; redessinée quand la police japonaise arrive. */
-  private bannerTex(kanji: string) {
-    return this.got('ban' + kanji, () => {
-      const draw = (c: CanvasRenderingContext2D) => {
-        c.fillStyle = '#2b1d14'; c.fillRect(12, 0, 8, 520); c.fillRect(8, 8, 146, 7);
-        c.fillStyle = '#9c3a2c'; c.fillRect(22, 18, 128, 230); c.strokeStyle = '#efe6d2'; c.lineWidth = 4; c.strokeRect(30, 26, 112, 214);
-        c.fillStyle = '#efe6d2'; c.font = '800 92px "Shippori Mincho",serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(kanji, 86, 134);
-      };
-      const tex = canvasTex(160, 520, draw);
-      document.fonts?.load('800 92px "Shippori Mincho"', kanji).then(() => { draw((tex.image as HTMLCanvasElement).getContext('2d')!); tex.needsUpdate = true; this.request(); }).catch(() => { /* police absente : kanji du système */ });
-      return tex;
-    });
+    const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1);
+    // toile écrue, grand kanji noir, sans emblème : à ne pas confondre avec les fanions des clans (Hervé, 23/12/2026)
+    const ban = etendardObjectif(v.goal.kanji, () => this.request()); ban.objet.position.set(w0.x + back.x * 0.72, TOP[t0], w0.z + back.z * 0.72);
+    this.goalGroup.add(ban.objet); this.but = ban;
   }
   /** Pour les tests : cases marquées comme objectif et étendard posé. */
   goal3d() { return { cells: this.last?.goal?.cells.length || 0, etendard: !!this.goalGroup.getObjectByName('etendard') }; }
@@ -626,35 +658,51 @@ export class Board3D {
     this.drawGoal(v);
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>();
+    // chemin de ceux qui bougent, et case d'où vient chaque attaquant : l'attaquant et le défenseur se font face de part et d'autre du bord
+    const chemins = new Map<number, Hex[]>(), board = new Set(v.cells.map(c => key(c.q, c.r)));
+    v.pawns.forEach(p => {
+      const e = this.pawns.get(p.id); if (!e || key(e.cell.q, e.cell.r) === key(p.q, p.r)) return;
+      const cells = gridPath<Hex>(e.cell, { q: p.q, r: p.r }, c => key(c.q, c.r), c => HEX_DIRS.map(([dq, dr]) => ({ q: c.q + dq, r: c.r + dr })).filter(n => board.has(key(n.q, n.r))),
+        c => (v.pawns.some(o => o.owner !== p.owner && o.q === c.q && o.r === c.r) ? Infinity : moveCost(v.terrain[key(c.q, c.r)] || 'plaine', p.type)));
+      chemins.set(p.id, cells); e.de = cells[cells.length - 2];
+    });
+    /** Écart avec le centre de la case et regard, quand plusieurs pions s'y trouvent. */
+    const duel = (p: PawnView) => {
+      if (p.of <= 1) return null;
+      const la = v.pawns.filter(o => o.q === p.q && o.r === p.r), att = la.filter(o => o.attacking), c = this.w(p.q, p.r);
+      const cote = (o: PawnView) => { const d = this.pawns.get(o.id)?.de, w = d && key(d.q, d.r) !== key(o.q, o.r) ? this.w(d.q, d.r) : this.w(o.q + (o.owner ? 1 : -1), o.r); return { x: w.x - c.x, z: w.z - c.z }; };
+      const chef = p.attacking ? p : att[0], s = chef ? cote(chef) : { x: SQ3 * this.sx, z: 0 };
+      const memes = p.attacking ? att.filter(o => { const x = cote(o); return Math.hypot(x.x - s.x, x.z - s.z) < 0.1; }) : la.filter(o => !o.attacking);
+      const o = placeDuel(!!p.attacking, s, memes.indexOf(p), memes.length);
+      return { ...o, regard: chef ? Math.atan2(p.attacking ? -s.x : s.x, p.attacking ? -s.z : s.z) : null };
+    };
     v.pawns.forEach(p => {
       seen.add(p.id);
       const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
       let e = this.pawns.get(p.id);
-      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), off = slotOffset(p.slot, p.of), od = this.turn(off.dx, off.dz);
+      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = w.x + (du?.dx || 0), z = w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
-      const to = new THREE.Vector3(w.x + od.x, TOP[t] + (v.sel === p.id && !this.figFor(p) ? 0.12 : 0), w.z + od.z);
-      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: fresh.obj, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
-      if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
-      e.obj.scale.setScalar(off.scale * (this.big ? PC_PAWN : 1));
-      e.rest = this.faceYaw(p.owner);
+      const to = new THREE.Vector3(x, (du?.dx || du?.dz ? this.auSol(x, z, TOP[t]) : TOP[t]) + (v.sel === p.id && !this.figFor(p) ? 0.12 : 0), z);
+      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e.fan.libere(); e = { ...e, obj: fresh.obj, fan: fresh.fan, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, fan: n.fan, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      e.obj.scale.setScalar(this.big ? PC_PAWN : 1);
+      e.rest = du?.regard ?? this.faceYaw(p.owner);
       // marche de case en case, tourné dans le sens de la marche, puis retour à sa pose (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
       const dest = key(p.q, p.r), moved = key(e.cell.q, e.cell.r) !== dest;
       if (fast) { e.obj.position.copy(to); e.walk = undefined; const fo = e.obj.getObjectByName('figurine'); if (fo) fo.rotation.y = e.rest; }
       else if (moved) {
-        const board = new Set(v.cells.map(c => key(c.q, c.r)));
-        const cells = gridPath<Hex>(e.cell, { q: p.q, r: p.r }, c => key(c.q, c.r), c => HEX_DIRS.map(([dq, dr]) => ({ q: c.q + dq, r: c.r + dr })).filter(n => board.has(key(n.q, n.r))),
-          c => (v.pawns.some(o => o.owner !== p.owner && o.q === c.q && o.r === c.r) ? Infinity : moveCost(v.terrain[key(c.q, c.r)] || 'plaine', p.type)));
+        const cells = chemins.get(p.id) || [e.cell, { q: p.q, r: p.r }];
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = this.w(c.q, c.r); return new THREE.Vector3(w.x, TOP[v.terrain[key(c.q, c.r)] || 'plaine'], w.z); }), to.clone()];
-        e.walk = { pts, t0: performance.now(), step: STEP_MS, dest, turn: true };
-        if (v.pawns.length === this.pawns.size) marcher(cells.slice(1).map(c => v.terrain[key(c.q, c.r)] || 'plaine'), p.type, STEP_MS);
+        e.walk = { pts, t0: performance.now(), step: PLATEAU_STEP_MS, dest, turn: true };
+        if (v.pawns.length === this.pawns.size) marcher(cells.slice(1).map(c => v.terrain[key(c.q, c.r)] || 'plaine'), p.type, PLATEAU_STEP_MS);
         this.walkSeen.push({ id: p.id, cells: pts.length - 1, ms: walkMs(e.walk), pts: pts.map(q => ({ x: q.x, z: q.z })) });
       } else if (e.walk) e.walk.pts[e.walk.pts.length - 1] = to.clone(); // même destination : on ne recommence pas la marche (sélection, autre pion sur la case)
       else if (e.obj.position.distanceTo(to) > 0.05) e.walk = { pts: [e.obj.position.clone(), to.clone()], t0: performance.now(), step: 380, dest, turn: false }; // place dans la case qui change
       e.to = to; e.cell = { q: p.q, r: p.r };
     });
-    [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { this.pawnGroup.remove(this.pawns.get(id)!.obj); this.pawns.delete(id); } });
+    [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { const e = this.pawns.get(id)!; this.pawnGroup.remove(e.obj); e.fan.libere(); this.pawns.delete(id); } });
     const occ = new Set(v.pawns.map(p => key(p.q, p.r)));
-    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; });
+    this.ecarter(occ);
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
@@ -686,6 +734,7 @@ export class Board3D {
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
   private taillerRonds() {
+    this.pawns.forEach(e => { const xs = e.obj.getObjectByName('xp') || e.obj.getObjectByName('garde'), b = xs?.userData.base as number[] | undefined; if (xs && b) { const k = 1 / Math.sqrt(this.zoom); xs.scale.set(b[0] * k, b[1] * k, 1); } });
     this.markGroup.children.forEach(o => { const u = o.userData; if (u.rond) o.scale.setScalar(u.pas ? 32 / this.pixels(o, 1) : u.rond / (this.big ? this.zoom : 1)); });
   }
   /** Hauteur à l'écran, en pixels, d'un objet haut de `h` à cet endroit. */
@@ -712,7 +761,7 @@ export class Board3D {
       let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
       if (e.walk) {
         const w = walkAt(e.walk, now);
-        e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
+        e.obj.position.set(w.pos.x, this.auSol(w.pos.x, w.pos.z, w.pos.y), w.pos.z); // suit le relief : petit, il s'enfonçait dans les pentes
         if (!fig) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.15; // pion en bois : un petit bond par case
         if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; if (e.walk.turn) { walk = w.steps / 2; heading = w.yaw; this.legs.add(id); } } // jambes seulement pour une vraie marche (Hervé, 20/12/2026 : le pion sélectionné, soulevé, bougeait les jambes)
       }
@@ -731,20 +780,62 @@ export class Board3D {
         if (walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { if (ctl.update(now)) moving = true; }
         e.wasWalking = walk !== null;
       } else if (fig && (walk !== null || idleTick || e.wasWalking)) { pose(animPart(e.obj)!, now, id * 1.7, breathe, undefined, walk); e.wasWalking = walk !== null; }
+      if (this.big) { // fanion : suit le dos, se tourne comme une voile
+        const cap = walk !== null ? heading : null, dt = (now - (this.lastFrame || now)) / 1000;
+        if (calm) e.fan.repos(); else if (moving || idleTick || cap !== null || e.vire) { e.vire = e.fan.avance(e.vire || cap !== null ? dt : Math.max(dt, (now - (this.idleAt || now)) / 1000), cap); if (e.vire) moving = true; }
+        this.suivreDos(e.obj);
+      }
     });
+    if (this.big) { if (this.but && idleTick) this.but.avance((now - (this.idleAt || now)) / 1000, null); if (this.effacerArbres(calm)) moving = true; this.fouler(); }
     this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
-    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    if ((this.dirty || moving || idleTick) && this.visible) this.renderNow();
     this.dirty = false;
     if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
   }
+  /** Hauteur du sol du paysage à cet endroit, au moins `y` : les petites figurines gardent les pieds dehors. */
+  private auSol(x: number, z: number, y: number) { return this.big && this.sol ? Math.max(y, this.sol(x, z)) : y; }
+  /** Pose le fanion dans le dos de la figurine, penché avec le buste. */
+  private suivreDos(obj: THREE.Group) {
+    const dos = obj.getObjectByName('dos'), fo = obj.getObjectByName('figurine'), b = fo?.userData.dos as THREE.Bone | null | undefined; if (!dos || !fo) return;
+    const a = fo.rotation.y, v = new THREE.Vector3(0, FIG_H * 0.66, 0); dos.quaternion.identity();
+    if (b) {
+      obj.updateWorldMatrix(true, true); b.getWorldPosition(v);
+      const h = fo.userData.hanches as THREE.Bone | null, k = h ? h.getWorldPosition(new THREE.Vector3()) : null;
+      if (k) { const p = v.clone().sub(k).normalize().lerp(new THREE.Vector3(0, 1, 0), 0.55).normalize(); dos.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p); }
+      obj.worldToLocal(v);
+    }
+    // au bord de l'écran, la perspective couche les hampes : redressées en partie, pour que les signes restent lisibles
+    const M = this.camera.matrixWorldInverse, p0 = obj.position.clone().applyMatrix4(M), p1 = obj.position.clone().setY(obj.position.y + 1).applyMatrix4(M);
+    const penche = Math.atan2(p1.x / -p1.z - p0.x / -p0.z, p1.y / -p1.z - p0.y / -p0.z);
+    dos.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(this.camera.getWorldDirection(new THREE.Vector3()), -penche * 0.6));
+    const r = 0.13 / PC_PAWN; dos.position.set(v.x - Math.sin(a) * r, v.y - 0.1 / PC_PAWN, v.z - Math.cos(a) * r);
+  }
+  /** Herbes hautes : écartées autour des pions, un peu plus devant ceux qui marchent. */
+  private fouler() {
+    const l = [...this.pawns.values()].sort((a, b) => +!!b.walk - +!!a.walk);
+    E.PAS.value.forEach((p, i) => { const e = this.visible ? l[i] : undefined; if (e) p.set(e.obj.position.x, e.obj.position.z, e.walk ? 0.62 : 0.5, e.walk ? 0.5 : 0.35); else p.set(0, 0, 1, 0); });
+  }
+  /** Pour les tests : angle de la toile et marche en cours de chaque pion. */
+  fanions3d() { return [...this.pawns].map(([id, e]) => ({ id, angle: e.fan.angle(), visible: !!e.obj.getObjectByName('dos')?.visible, marche: !!e.walk, echelle: e.obj.scale.x })); }
   /** Herbes hautes au vent dans le paysage affiché : la boucle continue pour les faire bouger. */
   private windy() { return !!this.decor?.visible && !!this.decor.getObjectByName('herbesHautes'); }
   /** Pour les tests : herbes hautes (nombre de touffes) et heure du vent. */
   /** Pour les tests : fond peint affiché (nombre de plans). */
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
-  renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
+  private placerAnneaux() {
+    this.anneaux.forEach(l => { l.count = 0; });
+    this.pawns.forEach(e => {
+      const r = e.obj.getObjectByName('anneau') as THREE.Mesh | undefined; if (!r) return;
+      const mat = r.material as THREE.Material, l = this.anneaux.get(mat) || new THREE.InstancedMesh(r.geometry, mat, 24);
+      if (!this.anneaux.has(mat)) { l.name = 'anneaux'; l.frustumCulled = false; l.raycast = () => {}; l.renderOrder = r.renderOrder; l.receiveShadow = r.receiveShadow; l.count = 0; this.anneaux.set(mat, l); this.scene.add(l); }
+      if (l.count >= 24) return; // jamais plus de 15 pions en jeu
+      r.visible = false; r.updateWorldMatrix(true, false); l.setMatrixAt(l.count++, r.matrixWorld); l.instanceMatrix.needsUpdate = true;
+    });
+  }
   /** Temps qu'il reste aux marches en cours (ms) : l'adversaire attend que son pion soit arrivé avant d'enchaîner. */
   walkLeft() { let t = 0; const now = performance.now(); this.pawns.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */
@@ -759,8 +850,13 @@ export class Board3D {
     // ce que l'œil voit en premier gagne : marque (chiffre doré, cible) ou pion, le plus proche ; sinon la case dessous
     let mh: THREE.Intersection | undefined = this.ray.intersectObjects(this.markGroup.children.filter(o => o instanceof THREE.Sprite), false)[0];
     let ph: THREE.Intersection | undefined = this.ray.intersectObjects(this.pawnGroup.children, true)[0];
+    // un fanion passe devant la case du fond : le chiffre ou la case dorée qu'on vise à travers lui gagne, sauf si ce pion est une cible (Hervé, 23/12/2026)
+    const th = this.ray.intersectObjects(this.proxies, false)[0], M = this.last?.marks || [];
+    if (ph?.object.userData.fanion) {
+      const e = this.pawns.get(ph.object.userData.id as number), ici = (h: Hex, attaque: boolean) => M.some(m => m.q === h.q && m.r === h.r && !!m.attack === attaque);
+      if (e && !ici(e.cell, true) && (mh || (th && ici(th.object.userData as Hex, false)))) ph = undefined;
+    }
     if (mh && ph) { if (mh.distance <= ph.distance) ph = undefined; else mh = undefined; }
-    const th = this.ray.intersectObjects(this.proxies, false)[0];
     return { unitId: ph ? (ph.object.userData.id as number) : null, cell: th ? { q: th.object.userData.q, r: th.object.userData.r } : null, mark: mh ? { q: mh.object.userData.q, r: mh.object.userData.r } : null };
   }
   private toScreen(v: THREE.Vector3) {
@@ -800,7 +896,7 @@ export class Board3D {
   /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
     return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
-      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v), lift: xs.position.y - e.h, size: xs.scale.y, fig: !!e.obj.getObjectByName('figurine') }; });
+      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v), lift: xs.position.y - (this.big ? FANION.hampe : e.h), size: xs.scale.y, fig: !!e.obj.getObjectByName('figurine') }; });
   }
   pawnCells() { return [...this.pawns.entries()].map(([id, e]) => ({ id, ...e.to })); }
   /** Pour les tests : nombre de couleurs différentes à l'écran (un écran noir ou vide en a très peu). */

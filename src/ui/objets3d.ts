@@ -224,24 +224,33 @@ export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
 export const FLORE_PLATEAU: (Flore | 'roseaux')[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'roseaux'];
 
-/** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
+/** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
 const SANS_TRAIT = new THREE.Color().setScalar(0.5);
-/** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Les objets « devant » une case vont dans fronts. */
+/** Copie d'une matière qui peut s'effacer seule (clone() perd les teintes ajoutées à la compilation). */
+function copieMat<M extends THREE.Material>(m: M) { const c = m.clone() as M; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
+/** Dessin commun d'un objet et sa copie seule : place dans le lot, et sa matrice. */
+interface Partage { lots: THREE.InstancedMesh[]; i: number; m: THREE.Matrix4 }
+const RIEN = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Sort un groupe d'arbres du dessin commun pour l'effacer seul (`seul`), ou l'y remet. */
+export function aPart(objs: THREE.Object3D[], seul: boolean) {
+  objs.forEach(o => { o.visible = seul; (o.userData.partage as Partage[] | undefined)?.forEach(p => p.lots.forEach(l => { l.setMatrixAt(p.i, seul ? RIEN : p.m); l.instanceMatrix.needsUpdate = true; })); });
+}
+/** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Ceux qui peuvent cacher un pion (`front` : leur groupe) ont aussi
+ *  une copie seule dans fronts, cachée : elle ne coûte rien tant qu'aucun pion n'est derrière (`aPart`). */
 export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) {
   const out = new THREE.Group(); out.name = 'objets';
   const fronts = new Map<string, THREE.Object3D[]>();
   const by = new Map<string, Pose[]>();
-  poses.forEach(p => { const key = p.k + '|' + (p.front || '') + '|' + (p.sansTrait ? 1 : ''); (by.get(key) || by.set(key, []).get(key)!).push(p); });
+  poses.forEach(p => { const key = p.k + '|' + (p.sansTrait ? 1 : ''); (by.get(key) || by.set(key, []).get(key)!).push(p); });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
   by.forEach((list, key) => {
-    const [k, front, sansTrait] = key.split('|') as [ObjetKey, string, string], o = lib[k];
-    const mat = front ? (o.mat.clone() as THREE.MeshToonMaterial) : o.mat; if (front) mat.transparent = true;
-    const mesh = new THREE.InstancedMesh(o.geo, mat, list.length);
+    const [k, sansTrait] = key.split('|') as [ObjetKey, string], o = lib[k];
+    const mesh = new THREE.InstancedMesh(o.geo, o.mat, list.length);
     // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
-    const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length) : null;
+    const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }), list.length) : null;
     list.forEach((p, i) => {
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait) mesh.setColorAt(i, SANS_TRAIT);
     });
@@ -249,7 +258,15 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
     if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
-    if (front) fronts.set(front, [...(fronts.get(front) || []), mesh, ...(line ? [line] : [])]);
+    const lots = line ? [mesh, line] : [mesh];
+    for (const front of new Set(list.map(p => p.front || ''))) {
+      if (!front) continue;
+      const ids = list.flatMap((p, i) => (p.front === front ? [i] : [])), copies = lots.map((l, n) => new THREE.InstancedMesh(l.geometry, n ? l.material : copieMat(o.mat), ids.length));
+      const partage = ids.map((i, j): Partage => { const p = { lots, i, m: new THREE.Matrix4() }; mesh.getMatrixAt(i, p.m); copies.forEach(c => c.setMatrixAt(j, p.m)); return p; });
+      copies.forEach((c, n) => { c.name = lots[n].name; c.visible = false; c.raycast = () => {}; if (!n) { c.castShadow = c.receiveShadow = true; c.userData.partage = partage; } out.add(c); });
+      lots.forEach(l => l.computeBoundingSphere()); // la place d'un arbre sorti du lot reste comptée
+      fronts.set(front, [...(fronts.get(front) || []), ...copies]);
+    }
   });
   return { group: out, fronts };
 }

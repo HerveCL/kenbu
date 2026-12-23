@@ -161,13 +161,13 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (!vp.v3d) return;
     const st = await page.evaluate(() => { const b = window.kenbu3d, g = window.kenbuDebug.game; if (!b) return null;
       const s = b.sample(), cells = b.pawnCells(), SQ = Math.sqrt(3);
-      const sx = b.stretch(), wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2) * sx, p.z - 1.5 * u.r) > 0.7; }).length;
+      const sx = b.stretch(), wrong = g.units.filter(u => { const p = cells.find(c => c.id === u.id); return !p || Math.hypot(p.x - SQ * (u.q + u.r / 2) * sx, p.z - 1.5 * u.r) > (u.attacking ? 1.6 : 0.7); }).length; // l'attaquant se tient au bord de la case, face au défenseur
       const xp = b.xpShown(), cv = document.getElementById('board3d').getBoundingClientRect();
       const xpBad = g.units.filter(u => { const lv = window.kenbuDebug.S.level(u.xp), m = xp.find(c => c.id === u.id);
         return !m || m.level !== lv || (lv > 1 && (!m.pt || m.pt.x < cv.left || m.pt.x > cv.right || m.pt.y < cv.top || m.pt.y > cv.bottom)); }).length;
       const xpUnits = g.units.filter(u => window.kenbuDebug.S.level(u.xp) > 1).length;
-      // étoiles d'expérience petites et juste au-dessus de la tête des figurines (Hervé, 20/12/2026 : trop grosses et trop hautes)
-      const xpBig = xp.filter(m => m.fig && m.level > 1 && (m.lift > 0.12 || m.size > 0.2)).map(m => ({ id: m.id, lift: +m.lift.toFixed(2), size: +m.size.toFixed(2) }));
+      // étoiles d'expérience petites, juste au-dessus du fanion (Hervé, 23/12/2026)
+      const xpBig = xp.filter(m => m.fig && m.level > 1 && (m.lift > 0.2 || m.size > 0.26)).map(m => ({ id: m.id, lift: +m.lift.toFixed(2), size: +m.size.toFixed(2) }));
       return { ...s, wrong, xpBad, xpBig, xpUnits, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
     if (!st) { note(vp.name, when + ' : relief 3D non chargé'); return; }
     if (!st.shown) note(vp.name, when + ' : relief 3D masqué');
@@ -428,6 +428,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
   let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false;
+  let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
   const once = async (k, path, full = true) => { if (!shot[k]) { shot[k] = 1; await page.screenshot({ path, fullPage: full }); } };
@@ -542,6 +543,13 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (st.done) { arenas++; (panelH[vp.name] ||= new Set()).add(await page.evaluate(() => document.getElementById('aturn').offsetHeight)); await once('arenaEnd', `shots/${vp.name}-8-arena-end.png`); await page.click('#aNext'); continue; }
       if (!st.mine) { await page.waitForTimeout(15); continue; }
       if (arenas % 3 === 2) { await page.click('#aAuto'); continue; }
+      // clics sans effet dans l'arène : la partie ne finirait jamais ; on dit tout de suite ce qui reçoit le clic (GitHub, 23/12/2026)
+      const sig = await page.evaluate(() => { const A = window.kenbuDebug.arena.A; return JSON.stringify([A.active, A.moved, A.log.length, A.fighters.map(f => [f.x, f.y, f.hp])]); });
+      figes = sig === arSig ? figes + 1 : 0; arSig = sig;
+      if (figes > 20) {
+        note(vp.name, 'arène : les clics restent sans effet ' + JSON.stringify(await page.evaluate(() => { const A = window.kenbuDebug.arena.A, f = window.kenbuDebug.Arena.fighter(A, A.active), c = document.querySelector(`.afig[data-id="${f.id}"]`), r = c && c.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return { active: f, moved: A.moved, acts: window.kenbuDebug.Arena.aiChoose(A), dessous: e && e.outerHTML.slice(0, 200), ecran: [innerWidth, innerHeight, scrollX, scrollY], menu: !document.getElementById('accueil').hidden }; })));
+        await page.screenshot({ path: `shots/${vp.name}-fige.png` }); break; }
       const acts = await page.evaluate(() => { const d = window.kenbuDebug; return d.Arena.aiChoose(d.arena.A); });
       for (const a of acts) {
         if (a.type === 'move') { if (!await clickACell(a.x, a.y)) note(vp.name, `arène : case ${a.x},${a.y} impossible à toucher`); moves++; }
@@ -718,7 +726,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
           const was = window.kenbuFast; window.kenbuFast = false; b.visible = false; b.walkSeen = []; b.walkFaced = [];
           b.update({ ...v, pawns: v.pawns.map(x => x.id === pk.p.id ? { ...x, q: pk.c.q, r: pk.c.r, slot: 0, of: 1 } : x) });
           const e = b.pawns.get(pk.p.id), wa = b.w(pk.a.q, pk.a.r), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
-          while (performance.now() - t0 < 1500) { b.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
+          while (performance.now() - t0 < 2300) { b.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
           const r = { seen: b.walkSeen.slice(), faced: b.walkFaced.slice(), mid, fig, id: pk.p.id, wa }; // mid : échantillonné à chaque image (images espacées sur machine lente) ; le chemin, lui, doit passer pile par le centre de la case du milieu
           window.kenbuFast = true; b.update(v); window.kenbuFast = was; b.visible = true; b.poke(); return r; });
         if (!wk || !wk.seen.length || wk.seen[0].cells !== 2 || wk.seen[0].ms < 900 || Math.hypot(wk.seen[0].pts[1].x - wk.wa.x, wk.seen[0].pts[1].z - wk.wa.z) > 0.05 || wk.mid > 0.35 || (wk.fig && !wk.faced.includes(wk.id))) note(vp.name, 'plateau : le pion ne marche pas de case en case, tourné dans le sens de la marche ' + JSON.stringify(wk)); }
