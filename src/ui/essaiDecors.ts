@@ -8,16 +8,11 @@ import { FONDS, fondOn, setFond, type Fond } from './lieux';
 import { avis, mesurer, type Vue } from './essaiHeures';
 import type { TerrainKey } from '../engine/board';
 
-export interface Lieu { id: string; nom: string; /** arène de ce terrain ; sinon le plateau */ arene?: TerrainKey; /** terrain qui domine sur le plateau ; sinon le mélange du jeu */ domine?: TerrainKey }
+export interface Lieu { id: string; nom: string; /** arène de ce terrain ; sinon le plateau */ arene?: TerrainKey; /** pays : terrain qui domine sur le plateau et autour */ domine?: TerrainKey }
 export const LIEUX: Lieu[] = [
-  { id: 'p-melange', nom: 'Mélangé' }, { id: 'p-plaine', nom: 'Plaine', domine: 'plaine' }, { id: 'p-bambou', nom: 'Forêt', domine: 'bambou' }, { id: 'p-colline', nom: 'Montagne', domine: 'colline' }, { id: 'p-riziere', nom: 'Marais', domine: 'riziere' },
+  { id: 'p-plaine', nom: 'Plaine', domine: 'plaine' }, { id: 'p-bambou', nom: 'Forêt', domine: 'bambou' }, { id: 'p-colline', nom: 'Montagne', domine: 'colline' }, { id: 'p-riziere', nom: 'Marais', domine: 'riziere' },
   { id: 'a-plaine', nom: 'Plaine', arene: 'plaine' }, { id: 'a-bambou', nom: 'Forêt', arene: 'bambou' }, { id: 'a-colline', nom: 'Colline', arene: 'colline' }, { id: 'a-riziere', nom: 'Marais', arene: 'riziere' },
 ];
-/** Plateau où un terrain domine : deux cases sur cinq, le reste en plaine (tout en forêt ou en montagne, il serait bien plus lourd que dans le jeu). */
-export function dominer(terrain: Record<string, TerrainKey>, t: TerrainKey, rand: () => number) {
-  const cases = Object.keys(terrain).map(k => ({ k, n: rand() })).sort((a, b) => a.n - b.n), n = Math.round(cases.length * 0.4);
-  return Object.fromEntries(cases.map((c, i) => [c.k, i < n ? t : 'plaine'])) as Record<string, TerrainKey>;
-}
 /** Suite du défilement : chaque lieu dans les quatre saisons, puis le lieu suivant. */
 export function suivant(lieu: string, saison: Saison): [string, Saison] {
   const s = SAISONS.indexOf(saison) + 1, l = LIEUX.findIndex(x => x.id === lieu);

@@ -14,6 +14,7 @@ import { abordsDe, construire, planter } from './abords';
 import type { Lieu } from './lieux';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
 import { MONT } from './decorfin';
+import { casesHors, hauteur, paysDe } from './pays';
 import { nappe } from './nappes';
 import { maraisPlateau, type MaraisIn } from './marais3d';
 
@@ -80,7 +81,7 @@ function rocheColline(geo: THREE.BufferGeometry, info: (x: number, z: number) =>
  *  (le relief se lit même à l'ombre), mousse au pied des rochers et sur les bords. Rend aussi la carte des hauteurs, pour fondre les rochers dans le sol. */
 function montagnes(col: { x: number; z: number }[], info: (x: number, z: number) => { h: number; mount: number; pied: number }, roche: THREE.Texture, relief?: THREE.Texture, mousse?: THREE.Texture) {
   if (!col.length) return null;
-  const pas = 0.045, R = 1.6, x0 = Math.min(...col.map(c => c.x)) - R, z0 = Math.min(...col.map(c => c.z)) - R;
+  const pas = col.length > 24 ? 0.06 : 0.045, R = 1.6, x0 = Math.min(...col.map(c => c.x)) - R, z0 = Math.min(...col.map(c => c.z)) - R;
   const nx = Math.ceil((Math.max(...col.map(c => c.x)) + R - x0) / pas) + 1, nz = Math.ceil((Math.max(...col.map(c => c.z)) + R - z0) / pas) + 1;
   const H = new Float32Array(nx * nz), Mo = new Float32Array(nx * nz), Pi = new Float32Array(nx * nz), demi = new Uint16Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = x0 + i * pas, z = z0 + j * pas, n = j * nx + i;
@@ -117,6 +118,8 @@ export interface NatureBoardIn { cells: Hex[]; terrain: Record<string, TerrainKe
   objets?: boolean;
   /** Herbes hautes au vent sur les cases de plaine (demande d'Hervé le 20/12/2026) ; false pour les retirer (?herbes=non). */
   herbes?: boolean;
+  /** Terrain du pays (Game.pays) : il continue tout autour du plateau. */
+  pays?: TerrainKey;
   /** Fond peint (fond3d.ts) : le sol se perd dans la brume autour du champ de bataille et laisse voir la peinture. */
   fondu?: boolean;
   /** Sol rocheux peint (image Gemini d'Hervé, roche) posé sur les cases de colline (Hervé, 20/12/2026). */
@@ -154,8 +157,10 @@ export function natureBoard(v: NatureBoardIn) {
   const xs = cells.map(c => c.x), zs = cells.map(c => c.z), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   const OUT = -0.02;
   const cadre = { cx, cz, demi: (Math.max(...xs) - Math.min(...xs)) / 2, fond: Math.min(...zs), devant: Math.max(...zs) }, ab = v.lieu ? abordsDe(v.lieu, cadre, vnoise) : null;
+  /** Le pays continue hors de la grille (pays.ts) : masses posées sur le même pas que les cases, mêmes sols, mêmes objets, moins nombreux. */
+  const hors = ab && v.objets ? casesHors(cells, SX, paysDe(v.terrain, v.pays), cadre, ab, vnoise) : [];
   const bosses: { x: number; z: number; r: number }[] = [];
-  const duTerrain = (t: TerrainKey) => cells.filter(c => c.t === t);
+  const duTerrain = (t: TerrainKey) => [...cells, ...hors].filter(c => c.t === t);
   // cases voisines du même terrain réunies (Hervé, 23/12/2026 : elles ressemblaient à des boules indépendantes)
   const dMont = nappe(duTerrain('colline'), SX, (x, z) => 0.04 + vnoise(x * 3.7, z * 3.7, 127) * 0.3), dEau = nappe(duTerrain('riziere'), SX, (x, z) => 0.08 + vnoise(x * 3.7, z * 3.7, 124) * 0.3), dBois = nappe(duTerrain('bambou'), SX, (x, z) => vnoise(x * 3.7, z * 3.7, 125) * 0.2);
   /** Sol à l'endroit (x, z) : 0,22 sur la prairie, plateau de 0,68 au sommet des montagnes, cuvette sous l'eau au marais. */
@@ -168,17 +173,19 @@ export function natureBoard(v: NatureBoardIn) {
         ridge = Math.max(ridge, smooth(0.45, 0.72, d) * (1 - smooth(0.82, 1.08, d)) * smooth(-0.1, 0.7, (c.z - z) / Math.max(d, 0.01)));
     }
     const dm = dMont(x, z), de = dEau(x, z), db = dBois(x, z);
+    let dc = dmin; for (const c of hors) { const X = x - c.x; if (X < 2 && X > -2) dc = Math.min(dc, Math.hypot(X, z - c.z)); } // case la plus proche, dehors compris
     ridge *= 1 - 0.7 * smooth(0, 0.35, dmin - dm); // l'épaule entre deux sommets reste basse
     if (dm < 1.6) { bump = mount = v.objets ? profilMontagne(dm + ((vnoise(x * 1.3, z * 1.3, 128) - 0.5) * 0.42 + (vnoise(x * 3.3, z * 3.3, 129) - 0.5) * 0.16) * smooth(0.72, 0.95, dm), x, z) : 1 - smooth(0.42, 1.32, dm);
       // chaque sommet garde sa marche ; entre deux montagnes, une épaule de roche les relie
-      if (v.objets) bump = Math.min(bump, 1 - 0.4 * smooth(0.72, 0.8, dmin + (vnoise(x * 2.7, z * 2.7, 93) - 0.5) * 0.16 + (vnoise(x * 8, z * 8, 94) - 0.5) * 0.05)); }
+      if (v.objets) bump = Math.min(bump, 1 - 0.4 * smooth(0.72, 0.8, dc + (vnoise(x * 2.7, z * 2.7, 93) - 0.5) * 0.16 + (vnoise(x * 8, z * 8, 94) - 0.5) * 0.05)); }
     if (de < 1.6) { // rive : anses et pointes, puis un fin tremblé ; jamais au milieu de la case, où le pion se tient dans l'eau
       const dd = de + ((vnoise(x * 1.5, z * 1.5, 61) - 0.5) * 0.46 + (vnoise(x * 4.1, z * 4.1, 62) - 0.5) * 0.17 + (vnoise(x * 10, z * 10, 64) - 0.5) * 0.05) * smooth(0.25, 0.6, de);
       dip = 1 - smooth(0.58, 1.02, dd); marsh = 1 - smooth(0.7, 1.15, dd); }
     if (db < 1.1) bam = 1 - smooth(0.55, 1.0, db);
-    const base = dmin <= 0.95 ? TOP.plaine : TOP.plaine + (OUT - TOP.plaine) * smooth(0.95, 2.4, dmin);
+    const plat = ab && dmin > 0.95 ? 1 - smooth(1.65, 2.2, de) : 0; // autour d'un étang du dehors, le sol reste à plat, plus haut que l'eau
+    const base = dmin <= 0.95 ? TOP.plaine : TOP.plaine + (OUT - TOP.plaine) * smooth(0.95, 2.4, dmin) * (1 - plat);
     const flat = smooth(0.3, 0.62, Math.min(dmin, 1)); // centre des cases plat : pions et marques posés juste
-    const roc = 1 - smooth(0, 0.35, bump); let h = base + bump * (TOP.colline - TOP.plaine) - roc * dip * (TOP.plaine - 0.03) + roc * (1 - dip) * bam * (TOP.bambou - TOP.plaine); // sol de la bambouseraie à sa hauteur de pose
+    const roc = 1 - smooth(0, 0.35, bump); let h = base + bump * (TOP.colline - TOP.plaine) * (hors.length ? hauteur(x, z, cadre) : 1) - roc * dip * (TOP.plaine - 0.03) + roc * (1 - dip) * bam * (TOP.bambou - TOP.plaine); // sol de la bambouseraie à sa hauteur de pose
     h += (vnoise(x * 1.7, z * 1.7) - 0.5) * 0.05 * flat;
     if (bump > 0) h += (vnoise(x * 3.1, z * 3.1, 2) - 0.5) * 0.22 * bump * (1 - bump) * 4 * flat;
     let pied = 0; // pied des rochers : le sol monte vers eux (jamais au centre d'une case)
@@ -186,7 +193,7 @@ export function natureBoard(v: NatureBoardIn) {
     if (pied) h += pied * 0.13 * smooth(0.3, 0.55, dmin);
     h += ridge * (bosses.length ? 0.55 : 1) * (0.32 + vnoise(x * 2.6, z * 2.6, 63) * 0.25);
     // au loin : douces collines autour du champ de bataille
-    const far = smooth(2.5, 9, dmin); h += ab ? ab.relief(x, z, dmin) : far * (vnoise(x * 0.16, z * 0.16, 5) * 1.6 - 0.25);
+    const far = smooth(2.5, 9, dmin); h += ab ? ab.relief(x, z, dmin) * (1 - plat) : far * (vnoise(x * 0.16, z * 0.16, 5) * 1.6 - 0.25);
     return { h, dmin, near, bump, mount, marsh, bam, far, pied };
   };
   const hf = (x: number, z: number) => info(x, z).h;
@@ -202,8 +209,11 @@ export function natureBoard(v: NatureBoardIn) {
       l.push({ k, x: c.x + Math.cos(a) * rr * SX, z: c.z - Math.sin(a) * (neuf ? 0.62 : 0.68), h: t.h, sx: t.sx, sz: t.sz, rot: r(ci, 94 + i * 7) * 6.28 }); });
     return l;
   };
+  const loinDesCases = (x: number, z: number) => cells.every(c => Math.hypot(x - c.x, z - c.z) > 1.25);
   const taille = (p: { k: ObjetKey; h: number; sx?: number; sz?: number }) => { const e = EMPRISE[p.k]!; return [e[0] * p.h * (p.sx || 1), e[1] * p.h * (p.sz || 1)]; };
   if (neuf) cells.forEach((c, ci) => { if (c.t === 'colline') deLaMontagne(c, ci).forEach(p => { const [a, b] = taille(p); if (p.k !== 'dalle') bosses.push({ x: p.x, z: p.z, r: (a + b) / 2 }); }); });
+  const rochersHors = hors.map((c, i) => c.t === 'colline' ? deLaMontagne(c, 900 + i).filter((p, j) => j < (c.loin || c.devant ? 1 : 2) && loinDesCases(p.x, p.z)).map(p => ({ ...p, h: p.h * Math.min(1.7, hauteur(p.x, p.z, cadre)) })) : []);
+  rochersHors.flat().forEach(p => { const [a, b] = taille(p); if (p.k !== 'dalle') bosses.push({ x: p.x, z: p.z, r: (a + b) / 2 }); });
   /** Rocher posé pour de bon : base sous le point le plus bas de son emprise, étiré d'autant pour garder sa hauteur visible. */
   const assis = (p: Pose): Pose => {
     if (!neuf || !EMPRISE[p.k]) return p;
@@ -248,7 +258,7 @@ export function natureBoard(v: NatureBoardIn) {
   const ground = new THREE.Mesh(geo, E.groundMat(W / 2.2, D / 2.2)); ground.receiveShadow = true; ground.name = 'natureGround';
   if (CS === 4) { const gm0 = ground.material as THREE.Material; gm0.transparent = true; ground.renderOrder = -1; }
   const out = new THREE.Group(); out.name = 'nature'; out.add(ground);
-  if (v.roche && neuf) { const m = montagnes(cells.filter(c => c.t === 'colline'), info, v.roche, v.relief, v.foret?.mousse); if (m) {
+  if (v.roche && neuf) { const m = montagnes(duTerrain('colline'), info, v.roche, v.relief, v.foret?.mousse); if (m) {
     out.add(m.group);
     for (let i = 0; i < pos.count; i++) { const f = info(pos.getX(i), pos.getZ(i)); if (f.mount > 0.5) pos.setY(i, pos.getY(i) - 0.05 * smooth(0.03, 0.12, f.mount) - 0.11 * smooth(0.24, 0.46, f.mount)); } // sol grossier rentré sous la roche fine
     MONT.sol.value = m.hauteurs; MONT.cadre.value.set(...m.cadre); MONT.roche.value = v.roche; MONT.ech.value.set(ROCHE_ECH, ROCHE_PENTE); MONT.ton.value.set(...ROCHE_TON); }
@@ -343,6 +353,27 @@ export function natureBoard(v: NatureBoardIn) {
     }
     if (fb.length) { const fm = new THREE.Mesh(mergeGeometries(fb, false)!, E.inkMat(true)); fm.castShadow = fm.receiveShadow = true; fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
+  hors.forEach((c, i) => { // dehors : les mêmes objets que sur les cases, moins nombreux ; tout reste bas devant le champ, pour ne rien cacher
+    const ci = 900 + i, bas = c.devant, o: Partial<Pose> = c.loin && c.t === 'bambou' ? { loin: true } : {};
+    const poser = (k: ObjetKey, a: number, rr: number, h: number, p: Partial<Pose> = {}) => { const x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
+      if (loinDesCases(x, z) && ab!.libre(x, z, 0.75)) poses.push({ k, x, y: hf(x, z) - 0.04, z, h, rot: r(ci, 500 + Math.floor(a * 9)) * 6.28, ...o, ...p }); };
+    if (c.t === 'colline') {
+      rochersHors[i].forEach(p => poses.push(assis({ ...p, y: 0, ...o })));
+      if (!bas && r(ci, 91) > 0.6) { const pk = pins[Math.floor(r(ci, 86) * pins.length) % pins.length], a = -Math.PI * (0.3 + r(ci, 98) * 0.4), x = c.x + Math.cos(a) * 0.7 * SX, z = c.z + Math.sin(a) * 0.74;
+        if (loinDesCases(x, z)) poses.push(assis({ k: pk, x, y: hf(x, z) - 0.12, z, h: (1 + r(ci, 93) * 0.6) * PIN_H[pk], rot: r(ci, 92) < 0.5 ? 0 : Math.PI, ...o })); }
+    } else if (c.t === 'bambou') { const n = bas ? 3 : 4;
+      for (let j = 0; j < n; j++) { const grand = !bas && j === 0;
+        poser(grand && !c.loin && r(ci, 520) < 0.4 ? 'pin3' : bas || c.loin || j > 1 ? 'cedre-loin' : 'cedre-jeune', (j + r(ci, 510 + j) * 0.7) * 6.28 / n, 0.3 + r(ci, 515 + j) * 0.55, bas ? 0.3 + r(ci, 525 + j) * 0.4 : grand ? 1.7 + r(ci, 530) * 0.7 : 0.8 + r(ci, 525 + j) * 0.8); }
+      poser('fougere-petite', r(ci, 540) * 6.28, 0.5 + r(ci, 545) * 0.4, 0.14 + r(ci, 550) * 0.12, SANS_TRAIT);
+    } else { // étang : iris, roseaux et joncs les pieds sur la vraie rive, nénuphars au large
+      const rive = (a: number) => { for (let q = 0.4; q < 1.1; q += 0.06) if (hf(c.x + Math.cos(a) * SX * q, c.z + Math.sin(a) * q) > WATER_Y - 0.01) return q; return null; };
+      for (let j = 0; j < 4; j++) { const a = (j + r(ci, 560 + j)) * 1.57, q = rive(a); if (q !== null) poser(j === 0 && r(ci, 565) < 0.4 ? 'iris' : 'roseaux', a, q, 0.36 + r(ci, 570 + j) * 0.2); }
+      for (let j = 0; j < 18; j++) { const a = r(ci, j) * 6.28, q = rive(a); if (q === null) continue;
+        const rr = q - 0.08 + r(ci, j + 50) * 0.16, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr; if (loinDesCases(x, z)) hero.push(E.reed(x, Math.max(hf(x, z), WATER_Y - 0.04), z, 0.32 + r(ci, j + 60) * 0.35, ci * 30 + j)); }
+      if (v.nen && r(ci, 575) < 0.7) for (let j = 0; j < 2; j++) { const a = r(ci, 576 + j) * 6.28, rr = r(ci, 578 + j) * 0.55;
+        nen.push({ x: c.x + Math.cos(a) * rr * SX, y: WATER_Y + 0.006, z: c.z + Math.sin(a) * rr, d: 0.42 + r(ci, 580 + j) * 0.2, rot: r(ci, 582 + j) * 6.28, i: Math.floor(r(ci, 584 + j) * 6) }); }
+    }
+  });
   const brume = E.wisps(voiles, 3); if (brume) out.add(brume);
   if (pousse('iris') && nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
   if (hero.length || inked.length) { const hm = new THREE.Mesh(mergeGeometries([...hero, ...inked], false)!, E.inkMat()); hm.castShadow = hm.receiveShadow = true; out.add(hm); }
@@ -413,7 +444,7 @@ export function natureBoard(v: NatureBoardIn) {
       const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
       [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
     }
-    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf); out.add(c.group); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise })); }
+    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf); out.add(c.group); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise }, paysDe(v.terrain, v.pays))); }
     const back = Math.min(...zs) - 1.7; poses.push({ k: 'torii', x: cx, y: hf(cx, back) - 0.05, z: back, h: 1.5, rot: 0 });
   }
   // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)

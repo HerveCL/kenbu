@@ -24,7 +24,7 @@ for (const l of ['p-bambou', 'a-plaine', 'a-bambou', 'a-colline', 'a-riziere']) 
   ok(e.saison === s && (l[0] === 'a' ? e.arene === l.slice(2) : !e.arene && e.bois > 15), `${l}, ${s}`);
 }
 ok(await page.isDisabled('#atelier [data-fond=temple]') && await page.isVisible('#atelier [data-note]'), 'arène : lieu indisponible, raison écrite');
-await A('[data-lieu=p-melange]'); await A('[data-fond=aucun]'); await pret(); ok(!(await etat()).lieu, 'lieu : aucun');
+await A('[data-lieu=p-plaine]'); await A('[data-fond=aucun]'); await pret(); ok(!(await etat()).lieu, 'lieu : aucun');
 for (const l of ['temple', 'hameau', 'torrent']) { await A(`[data-fond=${l}]`); await pret(); ok((await etat()).lieu === l, 'lieu : ' + l); }
 await A('[data-heure=nuit]'); await A('[data-cam=bas]'); ok(await page.evaluate(() => window.kenbu3d.camAngles().tilt < -0.25), 'caméra au plus bas');
 const debord = await page.evaluate(() => { const r = document.querySelector('#atelier').getBoundingClientRect(); return { bas: r.bottom - document.querySelector('#actionbar').getBoundingClientRect().top, coupe: [...document.querySelectorAll('#atelier button')].filter(b => b.scrollWidth > b.clientWidth + 1).length }; });

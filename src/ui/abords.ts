@@ -135,30 +135,32 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
   out.traverse(o => { o.raycast = () => {}; }); return { group: out, poses };
 }
 
+/** Arbres du bois du fond : moins dans un pays qui a déjà ses montagnes, ses étangs ou sa forêt. */
+const BOIS: Record<TerrainKey, number> = { plaine: 90, bambou: 45, colline: 40, riziere: 60 };
 /** Ce que les plantations ont besoin de savoir du sol. */
-export interface Sol { info(x: number, z: number): { h: number; dmin: number; near: { z: number; t: TerrainKey } }; bruit: (x: number, z: number, k?: number) => number }
+export interface Sol { info(x: number, z: number): { h: number; dmin: number; near: { z: number; t: TerrainKey }; mount: number; marsh: number; bam: number }; bruit: (x: number, z: number, k?: number) => number }
 /** Arbres, rochers et plantes autour du champ : chaque case du bord déborde au-dehors (forêt, rochers, roseaux), un bois monte sur la pente du
  *  fond, un sous-bois léger partout. Bas devant et sur les côtés, pour ne rien cacher. */
-export function planter(lieu: Lieu, b: Cadre, a: Abords, { info, bruit }: Sol): Pose[] {
+export function planter(lieu: Lieu, b: Cadre, a: Abords, { info, bruit }: Sol, pays: TerrainKey = 'plaine'): Pose[] {
   const out: Pose[] = [], pris: [number, number, number][] = [], P = E.rng(909);
   const place = (x: number, z: number, e: number) => { if (pris.some(p => Math.hypot(p[0] - x, p[1] - z) < (e + p[2]) / 2)) return false; pris.push([x, z, e]); return true; };
   const mettre = (k: ObjetKey, x: number, z: number, h: number, sous: number, o: Partial<Pose> = {}) => out.push({ k, x, y: info(x, z).h - sous, z, h, rot: P() * 6.28, ...o });
   for (let i = 0; i < 900; i++) {
     const x = b.cx + (P() - 0.5) * (2 * b.demi + 9), z = b.fond - 4 + P() * (b.devant - b.fond + 7), f = info(x, z);
-    if (f.dmin < 1.25 || f.dmin > 3.6 || !a.libre(x, z, 0.8) || P() > (1 - ad(1.5, 3.4, f.dmin + (bruit(x * 0.8, z * 0.8, 53) - 0.5) * 1.8)) * 0.8 + 0.08) continue;
+    if (f.mount + f.marsh + f.bam > 0.05 || f.dmin < 1.25 || f.dmin > 3.6 || !a.libre(x, z, 0.8) || P() > (1 - ad(1.5, 3.4, f.dmin + (bruit(x * 0.8, z * 0.8, 53) - 0.5) * 1.8)) * 0.8 + 0.08) continue;
     const devant = z > f.near.z + 0.2;
-    if (f.near.t === 'bambou') { const h = devant ? 0.35 + P() * 0.35 : 1.1 + P() * 0.9; if (place(x, z, h * 0.6)) mettre(devant || P() < 0.5 ? 'cedre-jeune' : P() < 0.5 ? 'pin2' : 'pin3', x, z, h, 0.04); }
+    if (f.near.t === 'bambou') { const h = devant ? 0.35 + P() * 0.35 : 1.1 + P() * 0.9; if (place(x, z, h * 0.6)) mettre(devant ? 'cedre-loin' : P() < 0.5 ? 'cedre-jeune' : P() < 0.5 ? 'pin2' : 'pin3', x, z, h, 0.04); }
     else if (f.near.t === 'colline') { const h = 0.2 + P() * P() * (devant ? 0.35 : 0.8); if (place(x, z, h * 1.6)) mettre(h > 0.45 ? (P() < 0.5 ? 'rochers' : 'dresse') : 'rochers-petit', x, z, h, h * 0.3); }
     else if (f.near.t === 'riziere' && place(x, z, 0.5)) mettre(P() < 0.75 ? 'roseaux' : 'iris', x, z, 0.4 + P() * 0.25, 0.03);
   }
-  for (let i = 0, n = 0, arbres = 0; i < 6000 && n < 90; i++) { // le bois : serré en lisière, clair ailleurs, jamais devant
+  for (let i = 0, n = 0, arbres = 0; i < 6000 && n < BOIS[pays]; i++) { // le bois : serré en lisière, clair ailleurs, jamais devant
     const x = b.cx + (P() - 0.5) * (46 + 2 * (b.demi - DEMI)), z = b.fond - 1 - Math.pow(P(), 0.75) * 15 + (Math.abs(x - b.cx) > b.demi + 3 ? P() * 10 : 0), f = info(x, z), u = b.fond - z;
-    if (f.dmin < 3.2 || !a.libre(x, z, 1) || bruit(x * 0.22, z * 0.22, 56) < (lieu === 'hameau' ? 0.58 : 0.44) - ad(8, 14, u) * 0.2) continue;
+    if (f.mount + f.marsh > 0.05 || f.dmin < 3.2 || !a.libre(x, z, 1) || bruit(x * 0.22, z * 0.22, 56) < (lieu === 'hameau' ? 0.58 : 0.44) - ad(8, 14, u) * 0.2) continue;
     const h = (1.5 + P() * 1.2) * (0.8 + ad(3, 11, u) * 0.45); if (!place(x, z, h * 0.5)) continue; n++;
-    const t = P(), k: ObjetKey = u > 8 ? (t < 0.8 ? 'cedre-jeune' : 'pin3') : t < 0.6 ? 'cedre-jeune' : t < 0.88 || arbres > 2 ? 'pin3' : (arbres++, 'arbre'); mettre(k, x, z, k === 'arbre' ? h * 0.85 : h, 0.06, { sx: 0.9 + P() * 0.2, sz: 0.9 + P() * 0.2, ...(u > 8 ? { loin: true, teinte: [0.6, 0.64, 0.62] as const } : {}) /* sans ombre reçue, plus sombre d'autant */ });
+    const t = P(), k: ObjetKey = u > 8 ? (t < 0.85 ? 'cedre-loin' : 'pin3') : t < 0.6 ? 'cedre-jeune' : t < 0.88 || arbres > 2 ? 'pin3' : (arbres++, 'arbre'); mettre(k, x, z, k === 'arbre' ? h * 0.85 : h, 0.06, { sx: 0.9 + P() * 0.2, sz: 0.9 + P() * 0.2, ...(u > 8 ? { loin: true, teinte: [0.6, 0.64, 0.62] as const } : {}) /* sans ombre reçue, plus sombre d'autant */ });
   }
   for (let i = 0, n = 0; i < 3000 && n < 120; i++) { // sous-bois et cailloux
-    const x = b.cx + (P() - 0.5) * (2 * b.demi + 22), z = b.fond - 9 + P() * (b.devant - b.fond + 14), f = info(x, z); if (f.dmin < 1.4 || !a.libre(x, z, 0.55) || bruit(x * 0.5, z * 0.5, 57) < 0.47) continue; n++; const t = P();
+    const x = b.cx + (P() - 0.5) * (2 * b.demi + 22), z = b.fond - 9 + P() * (b.devant - b.fond + 14), f = info(x, z); if (f.mount + f.marsh > 0.05 || f.dmin < 1.4 || !a.libre(x, z, 0.55) || bruit(x * 0.5, z * 0.5, 57) < 0.47) continue; n++; const t = P();
     if (t < 0.6) mettre('fougere-petite', x, z, 0.18 + P() * 0.14, 0.03, { sansTrait: true, teinte: saisonOn() === 'automne' ? [0.62, 0.42, 0.26] : [0.5, 0.5, 0.5] }); else if (t < 0.65) mettre('buisson', x, z, 0.25 + P() * 0.25, 0.03); else mettre('rochers-petit', x, z, 0.12 + P() * 0.22, 0.06);
   }
   return out;

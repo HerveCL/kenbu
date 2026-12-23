@@ -16,7 +16,7 @@ export const PLATEAU_TILT = 40;
 export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
-  terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>;
+  terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>; /** pays de la bataille (pays.ts) */ pays?: TerrainKey;
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
   /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
   goal?: { cells: Hex[]; kanji: string };
@@ -358,7 +358,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ lieu: lieuOn(), cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.solPeint(solDeSaison('peint-mousse')), aig: this.solPeint('peint-mousse-automne') }, nen: paint ? this.nen() : undefined, marais: { vase: this.solPeint(solDeSaison('peint-vase')), vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } });
+      const paint = peinture(), nat = natureBoard({ lieu: lieuOn(), cells: v.cells, terrain: v.terrain, pays: v.pays, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.solPeint(solDeSaison('peint-mousse')), aig: this.solPeint('peint-mousse-automne') }, nen: paint ? this.nen() : undefined, marais: { vase: this.solPeint(solDeSaison('peint-vase')), vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
