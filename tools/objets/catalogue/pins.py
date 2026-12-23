@@ -6,7 +6,7 @@ import sys, os, json, base64, subprocess, numpy as np
 from PIL import Image
 d, src, nom = sys.argv[1:4]; rng = np.random.default_rng(7); F = f'{d}/{src}'
 R = {  # vert et écorce de chaque arbre ; pas entre les bouquets, taille des bouquets (part de la hauteur) ; sorte (0 touffe, 2 rameau) ; facettes
-    'cedre': dict(vert=(124, 140, 98), bois=(116, 98, 79), pas=.023, t=.046, sorte=2, bois_f=2600, coeur_f=2200),
+    'cedre': dict(vert=(124, 140, 98), bois=(116, 98, 79), pas=.0185, t=.046, sorte=2, bois_f=2600, coeur_f=2200),
     'pinhaut': dict(vert=(110, 124, 78), bois=(124, 106, 86), pas=.027, t=.043, sorte=0, bois_f=2600, coeur_f=2600),
     'pin': dict(vert=(104, 120, 78), bois=(126, 108, 87), pas=.036, t=.054, sorte=0, bois_f=5200, coeur_f=2600),
     'matsu': dict(vert=(114, 124, 74), bois=(122, 103, 82), pas=.031, t=.048, sorte=0, bois_f=4200, coeur_f=2600),
@@ -60,12 +60,14 @@ def teinte(lum, h): return base * (.42 + .86 * lum)[:, None] * (1 + np.stack([.0
 teint = teinte(j, rng.uniform(.88, 1.12, n))
 for i in range(n):
     s = R['t'] * rng.uniform(.8, 1.2); no = v[i] + rng.normal(0, .28, 3) + [0, .35, 0]; no /= np.linalg.norm(no)
+    lx = 1.
     if R['sorte'] == 2:  # rameau : il part du tronc vers le dehors et retombe
-        bas = np.array([p[i][0], 0, p[i][2]]); bas = bas / max(np.linalg.norm(bas), 1e-3) + [0, -.55, 0] + rng.normal(0, .25, 3); w = bas - no * (bas @ no)
+        bas = np.array([p[i][0], 0, p[i][2]]); ray = np.linalg.norm(bas); s *= .5 + .7 * min(1, ray / .2); lx = .5  # étroit, et court vers la cime : le cèdre garde sa pointe
+        bas = bas / max(ray, 1e-3) + [0, -.45, 0] + rng.normal(0, .2, 3); w = bas - no * (bas @ no)
     else: w = rng.normal(0, 1, 3); w -= no * (w @ no)
     w /= np.linalg.norm(w); u = np.cross(no, w); q = R['sorte'] + int(rng.integers(2)); u0, v0 = q % 2 * .5, q // 2 * .5; b = len(cp)
     for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1), (0, 0)):
-        cp.append(p[i] + (u * x + w * y) * s + no * s * (.12 if x == 0 else -.30)); m = no * .6 + v[i] * .5 + u * x * .3 + w * y * .3; cn.append(m / np.linalg.norm(m))
+        cp.append(p[i] + (u * x * lx + w * y) * s + no * s * (.12 if x == 0 else -.30)); m = no * .6 + v[i] * .5 + u * x * .3 + w * y * .3; cn.append(m / np.linalg.norm(m))
         cu.append((u0 + .5 * (x * .985 + 1) / 2, v0 + .5 * (y * .985 + 1) / 2)); cc.append(teint[i])
     cx += [b, b + 1, b + 4, b + 1, b + 2, b + 4, b + 2, b + 3, b + 4, b + 3, b, b + 4]
 # cœur : rentré sous les bouquets, sombre
