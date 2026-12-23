@@ -217,7 +217,7 @@ function loadObjets(keys: ObjetKey[]): Promise<Lib> {
 export async function charger(poses: Pose[]): Promise<Lib> {
   const keys = [...new Set(poses.map(p => p.k))], lib = {} as Lib;
   await Promise.all(keys.map(async k => { const m = modele(k); lib[k] = m ? { ...await chargerFin(m), sansTrait: sansContour(m) } : (await loadObjets([k]))[k]; }));
-  const f = lib.arbre && await matiereFeuilles(saisonOn()); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
+  const f = lib.arbre && await matiereFeuilles(saisonOn(), poses.some(p => p.vert)); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
   return lib;
 }
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
@@ -226,7 +226,7 @@ export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii
 export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'roseaux', 'buisson'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
-export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
+export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** arbre à feuilles vertes même au printemps, sans fleurs (forêt) */ vert?: boolean; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
 const TON = new THREE.Color();

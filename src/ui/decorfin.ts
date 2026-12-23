@@ -11,13 +11,11 @@ const URLS = import.meta.glob('../assets/decor/*', { eager: true, query: '?url',
 const url = (f: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + f))?.[1];
 
 /** Clarté médiane de la peinture de chaque pierre : toutes ramenées au même gris. */
-/** Sans carte de relief : sur les aiguilles fines des pins, elle ne se voyait pas et ralentissait l'image (Colline : 12 ms sur le PC d'Hervé, 22/12/2026). */
-const SANS_RELIEF = ['pin', 'cedre', 'pinhaut', 'matsu', 'pinroche'];
 const PIERRE: Record<string, number> = { pierres: 0.425, dalle: 0.74, dresse: 0.502, falaise: 0.498, rochers: 0.489 };
 /** Peintures trop sombres (écorces) éclaircies. */
 const CLAIR: Record<string, number> = { arbre: 0.62, souche: 0.8 };
-/** Feuillages ramenés au vert sourd des autres pins (à l'origine, vert vif pour le matsu, vert clair pour le pin sur rocher). */
-const VERT: Record<string, string[]> = { matsu: ['.78', '.78', '.96'], pinroche: ['.68', '.66', '.62'] };
+/** Feuillage du pin sur rocher ramené au vert sourd des autres pins (à l'origine, vert clair). */
+const VERT: Record<string, string[]> = { pinroche: ['.68', '.66', '.62'] };
 /** Épaisseur de la neige : moins sur les herbes, et la dalle plate devenait toute blanche. */
 const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux: 0.4, dalle: 0.22 };
 
@@ -28,7 +26,7 @@ export function modele(k: string): string | null {
     'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
-interface Fichier { v: 2; size: [number, number, number]; big: boolean; pos: string; uv: string; nor: string; idx: string }
+interface Fichier { v: 2 | 3; /** couleur par sommet, puis sorte (0 bois, 128 cœur du feuillage, 255 bouquet) : pins refaits */ col?: string; size: [number, number, number]; big: boolean; pos: string; uv: string; nor: string; idx: string }
 const b64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer;
 /** Reconstitue la forme : base à y = 0, centrée en x et z, 1 de haut. */
 export function forme(d: Fichier) {
@@ -38,6 +36,7 @@ export function forme(d: Fichier) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(b64(d.uv)), 2, true));
+  if (d.col) g.setAttribute('teinte', new THREE.BufferAttribute(new Uint8Array(b64(d.col)), 4, true));
   g.setIndex(new THREE.BufferAttribute(d.big ? new Uint32Array(b64(d.idx)) : new Uint16Array(b64(d.idx)), 1));
   return g;
 }
@@ -55,16 +54,36 @@ function teintes(n: string) {
   a = mix(mix(vec3(l0), a, .6) * vec3(1.02, .99, .94), mix(vec3(l0), a, .7) * vec3(1.05, 1., .86), vert); a = pow(max(a, 0.), vec3(.8)) * mix(1.02, 1.12, vert);
   ${CLAIR[n] ? `a = pow(a, vec3(${CLAIR[n].toFixed(2)})) * vec3(.98, .93, .88);` : ''}
   ${PIERRE[n] ? `a = mix(vec3(dot(a, vec3(.33))), a, .4) * vec3(1., .985, .94); a = pow(max(a / ${(PIERRE[n] ** 0.8).toFixed(3)}, 0.), vec3(1.35)) * .40;` : ''}
+  ${n === 'tronc' || n === 'troncmousse' ? 'a *= vec3(.98, .94, .82);' : ''}
   ${VERT[n] ? `a = mix(a, a * vec3(${VERT[n].join(', ')}), vert);` : ''}
   ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
   ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;
 }
 
+/** Pins refaits (Hervé, 23/12/2026 : de près, peinture floue, feuillage en paquets, tronc violet) : bois à la plume et bouquets d'aiguilles peints,
+ *  les mêmes images pour tous ; la couleur vient de chaque sommet. Une seule matière par arbre. Préparation : tools/objets/catalogue/pins.py. */
+export const PINS_REFAITS = ['cedre', 'pinhaut', 'pin', 'matsu'];
+async function chargerPin(n: string): Promise<Objet> {
+  const [d, map, ecorce] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image('aiguilles.webp', true), image('ecorce.webp', false)]);
+  if (ecorce) ecorce.wrapS = ecorce.wrapT = THREE.RepeatWrapping;
+  const mat = new THREE.MeshToonMaterial({ map, gradientMap: toonRamp(), side: THREE.DoubleSide });
+  mat.onBeforeCompile = sh => { enneiger(sh as never, 0.8);
+    sh.uniforms.uEcorce = { value: ecorce };
+    sh.vertexShader = 'attribute vec4 teinte; varying vec4 vTeinte; varying vec3 vBois, vCote;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTeinte = teinte; vBois = position; vCote = abs(normal);');
+    sh.fragmentShader = 'uniform sampler2D uEcorce; varying vec4 vTeinte; varying vec3 vBois, vCote;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    { vec3 b = vBois * 4.5; float e = mix(texture2D(uEcorce, b.xy).g, texture2D(uEcorce, b.zy).g, smoothstep(.35, .65, vCote.x / max(vCote.x + vCote.z, .001)));
+      vec4 f = texture2D(map, vMapUv); float fg = pow(f.g, .4545), k = vTeinte.a > .75 ? .28 + .95 * fg : vTeinte.a > .25 ? 1. : .25 + 1.15 * e;
+      if (vTeinte.a > .75 && f.a < .4) discard;
+      diffuseColor.rgb = pow(clamp(vTeinte.rgb * k, 0., 1.), vec3(2.2)); }`); };
+  mat.customProgramCacheKey = () => 'pin-refait';
+  return { geo: forme(d), mat, outline: new THREE.BufferGeometry(), size: new THREE.Vector3(...d.size) };
+}
+
 const faits = new Map<string, Promise<Objet>>();
 export function chargerFin(n: string): Promise<Objet> {
-  if (!faits.has(n)) faits.set(n, (async () => {
-    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), SANS_RELIEF.includes(m) ? null : image(m + '-relief.webp', false)]);
+  if (!faits.has(n)) faits.set(n, PINS_REFAITS.includes(n) ? chargerPin(n) : (async () => {
+    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), m === 'pinroche' ? null : image(m + '-relief.webp', false)]);
     const geo = forme(d), mat = new THREE.MeshToonMaterial({ map, normalMap: relief, gradientMap: toonRamp(), side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1);
       if (m === 'herbes' || m === 'buisson') { sh.uniforms.uPlante = PLANTES[m]; sh.uniforms.uFleurs = PLANTES.fleurs; sh.fragmentShader = 'uniform vec3 uPlante; uniform float uFleurs;\n' + sh.fragmentShader; }
@@ -116,11 +135,13 @@ export function feuillage(tronc: THREE.BufferGeometry) {
 const COULEUR: Record<Saison, string> = {
   printemps: 'a = mix(vec3(dot(a, vec3(.33))), a, 1.15) * vec3(1.02, .97, .96);', ete: 'a = vec3(.50, .53, .31) * (.35 + 1.5 * dot(a, vec3(.33)));', automne: 'a = mix(vec3(dot(a, vec3(.33))), a, .75) * vec3(1.05, 1.03, .96);', hiver: '',
 };
-export async function matiereFeuilles(s: Saison) {
+const JEUNES = 'a = vec3(.53, .60, .30) * (.38 + 1.5 * dot(a, vec3(.33)));';
+/** vert : jeunes feuilles au printemps au lieu des fleurs (forêt : ni cerisier ni arbre en fleurs, Hervé, 23/12/2026). */
+export async function matiereFeuilles(s: Saison, vert = false) {
   if (s === 'hiver') return null;
-  const map = await image(s === 'printemps' ? 'fleurs.webp' : 'feuilles.webp', true); if (!map) return null;
+  const map = await image(s === 'printemps' && !vert ? 'fleurs.webp' : 'feuilles.webp', true); if (!map) return null;
   const mat = new THREE.MeshToonMaterial({ map, alphaTest: 0.42, vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
-  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); ' + COULEUR[s] + ' diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }'); };
-  mat.customProgramCacheKey = () => 'feuilles-' + s;
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); ' + (vert && s === 'printemps' ? JEUNES : COULEUR[s]) + ' diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }'); };
+  mat.customProgramCacheKey = () => 'feuilles-' + s + (vert ? '-vert' : '');
   return mat;
 }

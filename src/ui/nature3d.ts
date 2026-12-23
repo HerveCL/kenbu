@@ -36,8 +36,8 @@ export class Bag {
     m.castShadow = shadow; m.receiveShadow = true; return m;
   }
 }
-const COL = {
-  meadow: new THREE.Color(0x7c8a4c), meadow2: new THREE.Color(0x8d8c55), wild: new THREE.Color(0x5b6639), bambooFloor: new THREE.Color(0x46552f),
+export const COL = {
+  meadow: new THREE.Color(0x7c8a4c), meadow2: new THREE.Color(0x8d8c55), wild: new THREE.Color(0x5b6639), bambooFloor: new THREE.Color(0x455c2f),
   rock: new THREE.Color(0x8b8476), rock2: new THREE.Color(0x6f695e), mud: new THREE.Color(0x4d4e36), shore: new THREE.Color(0x6b6f45),
 };
 
@@ -194,7 +194,7 @@ export function natureBoard(v: NatureBoardIn) {
         // large cacherait le pion de la case derrière. Devant le pion : plantes au ras du sol. Les arbres s'effacent quand un pion est derrière (front)
         const cd = r(ci, 301) < 0.5 ? 1 : -1, front = c.q + ',' + c.r;
         const pt = (a: number, rr: number) => { const x = c.x + Math.cos(a * Math.PI) * rr * SX, z = c.z - Math.sin(a * Math.PI) * rr; return { x, z, y: hf(x, z) - 0.03 }; };
-        poses.push({ front, k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { front, k: 'pin2', teinte: VERT_CEDRE, ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
+        poses.push({ front, k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { front, k: 'pin2', ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
         for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.25 + i * 0.2), 0.8 - i * 0.05), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
         flore(ci, c, [['fougere', 2, 0.28, 0.1], [r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse', r(ci, 171) < 0.5 ? 1 : 0, 0.2, 0.05]]);
         [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 }));
@@ -405,17 +405,17 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
   return out;
 }
 
-/** Le cèdre et les petites touffes de bambous sont presque gris dans leur peinture : ramenés à un vert sourd, sinon ils paraissent morts. */
-const VERT_CEDRE = [0.72, 0.92, 0.55] as const, VERT_BAMBOU = [0.66, 0.92, 0.42] as const;
+/** Les petites touffes de bambous sont presque grises dans leur peinture : ramenées à un vert sourd, sinon elles paraissent mortes. */
+const VERT_BAMBOU = [0.66, 0.92, 0.42] as const;
 /** Forêt mêlée autour de l'arène (choix A d'Hervé, 23/12/2026, à la place de la bambouseraie) : cèdres, grands pins et arbres à feuilles tirés du
- *  combat, trois bosquets de bambous groupés (jamais mêlés un à un aux arbres : c'était confus), plantes basses devant et dans les coins.
+ *  combat (ni cerisier ni saule, et aucun arbre en fleurs au printemps : Hervé, 23/12/2026), trois bosquets de bambous groupés (jamais mêlés un à un aux arbres : c'était confus), plantes basses devant et dans les coins.
  *  Jamais d'arbre sur les cases ni devant : ils cacheraient les pions. */
 export function foret(hx: number, hz: number, variante: number): Pose[] {
   let n = 0; const r = () => h2(variante * 17 + 3, n++, 58), out: Pose[] = [], pris: [number, number, number][] = [];
   const bord = (x: number, z: number) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
   const planter = (k: ObjetKey, x: number, z: number, h: number, ecart: number, place: number) => {
     if (Math.max(Math.abs(x) - hx, -z - hz) < place || z > hz - 0.6 || pris.some(p => Math.hypot(p[0] - x, p[1] - z) < (ecart + p[2]) / 2)) return false;
-    pris.push([x, z, ecart]); out.push({ k, x, y: 0, z, h, rot: r() * 6.28, sx: 0.9 + r() * 0.2, sz: 0.9 + r() * 0.2, ...(k === 'bambou-loin' ? { sansTrait: true } : k === 'pin2' ? { teinte: VERT_CEDRE } : {}) }); return true; };
+    pris.push([x, z, ecart]); out.push({ k, x, y: 0, z, h, rot: r() * 6.28, sx: 0.9 + r() * 0.2, sz: 0.9 + r() * 0.2, ...(k === 'bambou-loin' ? { sansTrait: true } : k === 'arbre' ? { vert: true } : {}) }); return true; };
   // les trois sortes d'abord, puis au hasard ; sorte, hauteur, largeur à laisser libre à côté des cases (par rapport à la hauteur)
   const S: [ObjetKey, number, number][] = [['pin2', 3.0, 0.3], ['pin3', 2.9, 0.25], ['arbre', 2.6, 0.42], ['pin2', 2.4, 0.3], ['arbre', 2.2, 0.42]];
   for (let t = 0, m = 0; t < 400 && m < 20; t++) { const [k, h0, pl] = S[m < 3 ? m : Math.floor(r() * S.length)], h = h0 * (0.85 + r() * 0.3);

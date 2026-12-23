@@ -6,7 +6,7 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, cacheParArbre, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, cacheParArbre, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
@@ -709,14 +709,17 @@ export class Board3D {
     this.markGroup.clear();
     const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
     const red = this.got('redm', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }));
+    // forêt : voile vert clair, sinon le doré rendait la mousse brune comme la vase du marais (Hervé, 23/12/2026)
+    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
+    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
       const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
       if (m.attack) {
-        const ring = new THREE.Mesh(ringGeo(0.7, 0.93), red); ring.position.set(w.x, y, w.z); ring.scale.x = this.sx; this.markGroup.add(ring);
+        const ring = this.surSol(m.q, m.r, 0.7, 0.93, red, 0.004) || new THREE.Mesh(ringGeo(0.7, 0.93), red); if (!ring.userData.sol) { ring.position.set(w.x, y, w.z); ring.scale.x = this.sx; } this.markGroup.add(ring);
         const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
       } else {
-        if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
+        if (!m.spot) { const f = this.surSol(m.q, m.r, 0, 0.9, t === 'bambou' ? mousse : t === 'riziere' ? eau : gold) || new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); if (!f.userData.sol) { f.position.set(w.x, y, w.z); f.scale.x = this.sx; } this.markGroup.add(f); }
         const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : (this.big ? 'n' : '') + m.cost)); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7, pas: !m.spot && this.big }; s.renderOrder = 10; this.markGroup.add(s);
       }
     });
@@ -727,10 +730,18 @@ export class Board3D {
     });
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
-      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; this.markGroup.add(r); }
+      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, 0.55, 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
     this.taillerRonds();
     this.request();
+  }
+  /** Voile ou contour d'une case, posé sur le relief du paysage : à plat, les bosses du sol le perçaient en plaques brunes (Hervé, 23/12/2026).
+   *  a, b : rayons (0 = case pleine). Null sans paysage : le plan simple garde ses marques plates. */
+  private surSol(q: number, r: number, a: number, b: number, mat: THREE.Material, plus = 0) {
+    if (!this.big || !this.sol) return null;
+    const c = this.w(q, r), eau = this.terrain[key(q, r)] === 'riziere', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + 0.02 + plus);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.userData.sol = true; m.renderOrder = 2; return m;
   }
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */

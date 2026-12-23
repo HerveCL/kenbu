@@ -3,10 +3,11 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
-import { foret, natureBoard, obstacleForet, OBSTACLES_FORET } from '../src/ui/nature3d';
+import { COL, foret, natureBoard, obstacleForet, OBSTACLES_FORET } from '../src/ui/nature3d';
 import type { Pose } from '../src/ui/objets3d';
-import { modele } from '../src/ui/decorfin';
-import { AR_CASE, toWorld } from '../src/ui/hexmath';
+import { forme, modele, PINS_REFAITS } from '../src/ui/decorfin';
+import { TERRES } from '../src/ui/saisons';
+import { AR_CASE, toWorld, voileCase } from '../src/ui/hexmath';
 
 const taille = (k: string) => JSON.parse(readFileSync(modele(k) ? `src/assets/decor/${modele(k)}.json` : `src/assets/objets/${k}.json`, 'utf8')).size as number[];
 const haut = (p: Pose) => ['pin2', 'pin3', 'arbre', 'bambou-loin'].includes(p.k);
@@ -45,4 +46,32 @@ test('forêt du plateau : arbres élancés et bambous bas au fond de la case, qu
 test('nom du terrain : « Forêt » partout, plus de bambouseraie dans les textes du jeu (règles inchangées)', () => {
   assert.strictEqual(S.TERRAINS.bambou.name, 'Forêt'); assert.strictEqual(S.TERRAINS.bambou.cost, 2);
   for (const f of ['src/main.ts', 'src/ui/campagne.ts', 'src/ui/terrainText.ts', 'src/engine/board.ts']) assert.ok(!/bambouseraie|Bambous/i.test(readFileSync(f, 'utf8').replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '')), f);
+});
+
+test('forêt sans cerisier, sans saule et sans arbre en fleurs, même au printemps (Hervé, 23/12/2026)', () => {
+  for (let v = 0; v < 200; v++) for (const p of foret(4.6, 3, v)) {
+    assert.ok(!['cerisier', 'saule'].includes(p.k), p.k); if (p.k === 'arbre') assert.ok(p.vert, 'arbre en fleurs dans la forêt'); }
+});
+
+test('case de forêt : plus verte que la vase et la rive du marais, en toute saison (Hervé, 23/12/2026 : on les confondait)', () => {
+  const vert = (h: number) => { const [r, g, b] = [h >> 16, h >> 8 & 255, h & 255]; return (g - r) + (g - b) * 0.2; };
+  const cas = Object.entries(TERRES).map(([s, t]) => [s, t!.sousBois, t!.vase, t!.rive] as const); cas.push(['ete', COL.bambooFloor.getHex(), COL.mud.getHex(), COL.shore.getHex()]);
+  for (const [s, bois, vase, rive] of cas) if (s === 'hiver') { const l = (h: number) => (h >> 8) & 255; assert.ok(l(bois) - l(vase) > 40, 'neige claire, vase sombre'); }
+    else for (const x of [vase, rive]) assert.ok(vert(bois) - vert(x) > 10, `${s} : sous-bois #${bois.toString(16)}, marais #${x.toString(16)}`);
+});
+
+test('voile des cases où aller : suit le relief, rien du sol ne le perce (Hervé, 23/12/2026 : plaques brunes sur la forêt)', () => {
+  const h = (x: number, z: number) => Math.sin(x * 3) * 0.05 + Math.cos(z * 4) * 0.05, { pos, idx } = voileCase(2, 1, 1.2, 0, 0.9, (x, z) => h(x, z) + 0.02);
+  for (let i = 0; i < idx.length; i += 3) { const p = [0, 1, 2].map(k => idx[i + k] * 3), m = (o: number) => p.reduce((s, q) => s + pos[q + o], 0) / 3; // milieu de chaque triangle
+    assert.ok(m(1) > h(m(0), m(2)), 'le sol perce le voile'); assert.ok(Math.abs(m(0) - 2) <= 0.9 * 1.2 && Math.abs(m(2) - 1) <= 0.9); }
+  const nz = (i: number) => { const [a, b, c] = [0, 1, 2].map(k => idx[i + k] * 3); return (pos[b + 2] - pos[a + 2]) * (pos[c] - pos[a]) - (pos[b] - pos[a]) * (pos[c + 2] - pos[a + 2]); };
+  for (let i = 0; i < idx.length; i += 3) assert.ok(nz(i) >= -1e-9, 'triangle tourné vers le bas : invisible');
+});
+
+test('pins refaits : bois, cœur et bouquets d\'aiguilles, assez fournis et sans excès de facettes', () => {
+  for (const n of PINS_REFAITS) { const d = JSON.parse(readFileSync(`src/assets/decor/${n}.json`, 'utf8')), g = forme(d), t = g.attributes.teinte, sortes = [0, 0, 0];
+    assert.strictEqual(t.count, g.attributes.position.count); for (let i = 0; i < t.count; i++) sortes[Math.round(t.getW(i) * 2)]++;
+    assert.ok(sortes[0] > 800 && sortes[1] > 300 && sortes[2] > 4000, `${n} : ${sortes}`); assert.ok(g.index!.count / 3 < 16000, n);
+    let r = 0, b = 0, v = 0; for (let i = 0; i < t.count; i++) if (t.getW(i) < 0.25) { r += t.getX(i); v += t.getY(i); b += t.getZ(i); } assert.ok(r > v && v > b, `${n} : écorce brune, pas violette`); }
+  for (const f of ['aiguilles', 'ecorce']) assert.ok(existsSync(`src/assets/decor/${f}.webp`));
 });

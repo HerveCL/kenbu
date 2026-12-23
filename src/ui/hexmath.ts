@@ -19,6 +19,15 @@ export function toAxial(x: number, z: number): Hex {
 export const TOP: Record<TerrainKey, number> = { plaine: 0.22, bambou: 0.24, colline: 0.68, riziere: 0.08 };
 export const WATER_Y = 0.13;
 /** Hauteur des marques (cases atteignables, cibles) : jamais sous l'eau. */
+/** Case découpée en petits triangles qui suivent le sol (h : hauteur en un point), entre les rayons a et b ; sx : étirement en largeur. */
+export function voileCase(cx: number, cz: number, sx: number, a: number, b: number, h: (x: number, z: number) => number) {
+  const pos: number[] = [], idx: number[] = [], N = 5, R = Math.max(2, Math.ceil((b - a) / 0.09)), T = 6 * N;
+  for (let i = 0; i <= R; i++) { const r = a + (b - a) * i / R;
+    for (let j = 0; j < T; j++) { const k = Math.floor(j / N), f = (j % N) / N, A = Math.PI / 2 + k * Math.PI / 3, B = A + Math.PI / 3;
+      const x = cx + (Math.cos(A) * (1 - f) + Math.cos(B) * f) * r * sx, z = cz - (Math.sin(A) * (1 - f) + Math.sin(B) * f) * r; pos.push(x, h(x, z), z); } }
+  for (let i = 0; i < R; i++) for (let j = 0; j < T; j++) { const p = i * T + j, q = i * T + (j + 1) % T; idx.push(p, p + T, q, q, p + T, q + T); }
+  return { pos, idx };
+}
 export const markY = (t: TerrainKey) => Math.max(TOP[t], WATER_Y) + 0.012;
 
 /** Attaque en cours : l'attaquant s'arrête au bord de la case, face au défenseur, chacun de son côté de la limite ; personne n'est réduit
