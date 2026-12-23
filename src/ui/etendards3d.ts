@@ -9,6 +9,7 @@ import { toonRamp } from './estampe3d';
 import { rendu } from './leger';
 import { angleDiff } from './marche';
 import { RANK_LINES } from './hexmath';
+import { TEAM } from './pictos';
 
 const URLS = import.meta.glob('../assets/etendards/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const url = (n: string) => URLS[`../assets/etendards/${n}.webp`];
@@ -38,9 +39,18 @@ const got = <T,>(k: string, f: () => T): T => { if (!cache.has(k)) cache.set(k, 
 /** Toile éclairée par la scène, plus un peu de lumière propre : à contre-jour, les signes doivent rester lisibles. */
 const matToile = (map: THREE.Texture, propre: number) => new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: new THREE.Color().setScalar(propre), emissiveMap: map });
 function regler(t: THREE.Texture) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-function toileClan(owner: Player, type: UnitType, pret: () => void) {
-  const n = `${owner ? 'mitsuboshi' : 'hishi'}-${RANK_LINES[type]}`;
-  return got('m' + n, () => matToile(regler(new THREE.TextureLoader().load(url(n), pret)), 0.34));
+/** Les six toiles des clans côte à côte dans une seule image : tous les fanions se dessinent d'un coup. */
+const COLS = 6, colonne = (owner: Player, type: UnitType) => (owner ? 3 : 0) + RANK_LINES[type] - 1;
+function toilesClans(pret: () => void) {
+  return got('clans', () => {
+    const cv = document.createElement('canvas'); cv.width = 320 * COLS; cv.height = 1185;
+    const c = cv.getContext('2d')!, tex = regler(new THREE.CanvasTexture(cv));
+    for (let i = 0; i < COLS; i++) {
+      c.fillStyle = TEAM[i < 3 ? 0 : 1]; c.fillRect(i * 320, 0, 320, 1185);
+      const im = new Image(); im.onload = () => { c.drawImage(im, i * 320, 0, 320, 1185); tex.needsUpdate = true; pret(); }; im.src = url(`${i < 3 ? 'hishi' : 'mitsuboshi'}-${i % 3 + 1}`);
+    }
+    return matToile(tex, 0.34);
+  });
 }
 /** Toile écrue, grand kanji à l'encre ; redessinée quand la toile puis la police japonaise arrivent. */
 function toileObjectif(kanji: string, pret: () => void) {
@@ -80,16 +90,19 @@ function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
   return mergeGeometries(L, false)!;
 }
 
-export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; haut: number; largeur: number; libere(): void }
+export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; haut: number; largeur: number; libere(): void }
 const NX = 8, NY = 24;
-function etendard(mat: THREE.Material, ht: number, toile: number, dos: boolean, graine: number): Voile {
+/** Invisible, mais touché par le clic : la hampe et la toile de chaque fanion, dessinées ensemble par `lotFanions`. */
+const fantome = () => got('fantome', () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
+/** `mat` absent : fanion d'un guerrier, dessiné avec les autres par `lotFanions`. */
+function etendard(mat: THREE.Material | null, ht: number, toile: number, dos: boolean, graine: number): Voile {
   const g = new THREE.Group(); g.name = 'etendard';
   const w = toile * RATIO, top = ht * 0.975 - ht * 0.015, k = `${ht}|${toile}|${dos}`;
-  const bois = new THREE.Mesh(got('b' + k, () => monture(ht, toile, dos, false)), got('bois', () => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }))); bois.castShadow = true; g.add(bois);
-  if (rendu().contourObjets) { const o = new THREE.Mesh(got('t' + k, () => monture(ht, toile, dos, true)), got('encre', () => new THREE.MeshBasicMaterial({ color: 0x1c1613, side: THREE.BackSide }))); o.raycast = () => {}; g.add(o); }
+  const bois = new THREE.Mesh(got('b' + k, () => monture(ht, toile, dos, false)), mat ? matBois() : fantome()); bois.castShadow = true; g.add(bois);
+  if (mat && rendu().contourObjets) { const o = new THREE.Mesh(got('t' + k, () => monture(ht, toile, dos, true)), got('encre', () => new THREE.MeshBasicMaterial({ color: 0x1c1613, side: THREE.BackSide }))); o.raycast = () => {}; g.add(o); }
   const geo = new THREE.PlaneGeometry(w, toile, NX, NY), p = geo.attributes.position as THREE.BufferAttribute;
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(w / 2, top - toile / 2, 0), toile * 0.75); // la toile bouge : sphère fixe et large, pour le clic
-  const m = new THREE.Mesh(geo, mat); m.name = 'toile'; m.castShadow = true; g.add(m);
+  const m = new THREE.Mesh(geo, mat || fantome()); m.name = 'toile'; m.castShadow = true; g.add(m);
   let t = graine * 1.7, ang = VENT, vit = 0, elan = 0;
   const onduler = () => {
     for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const v = j / NY, [x, y, z] = onde(i / NX, v, t, w, elan); p.setXYZ(j * (NX + 1) + i, w * 0.12 + x, top - v * toile + y, z); }
@@ -97,7 +110,7 @@ function etendard(mat: THREE.Material, ht: number, toile: number, dos: boolean, 
   };
   onduler();
   return {
-    objet: g, haut: ht, largeur: w, angle: () => ang,
+    objet: g, toile: m, col: 0, haut: ht, largeur: w, angle: () => ang,
     avance(dt, cap) {
       dt = Math.min(0.05, dt); elan += ((cap === null ? 0 : 1) - elan) * Math.min(1, dt * 5); t += dt * (1 + 0.9 * elan);
       // ressort amorti : la toile prend le vent, dépasse un peu, puis se cale, comme une voile qui vire
@@ -109,6 +122,40 @@ function etendard(mat: THREE.Material, ht: number, toile: number, dos: boolean, 
   };
 }
 /** Fanion porté dans le dos par un guerrier du plateau. */
-export const fanion = (owner: Player, type: UnitType, graine: number, pret: () => void) => etendard(toileClan(owner, type, pret), FANION.hampe, FANION.toile, true, graine);
+export const fanion = (owner: Player, type: UnitType, graine: number): Voile => Object.assign(etendard(null, FANION.hampe, FANION.toile, true, graine), { col: colonne(owner, type) });
+const matBois = () => got('bois', () => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }));
+/** Hampe et son trait d'encre en une seule forme (trait : même forme un peu plus grosse, retournée). */
+function hampeEncree() {
+  const b = monture(FANION.hampe, FANION.toile, true, false); if (!rendu().contourObjets) return b;
+  const t = monture(FANION.hampe, FANION.toile, true, true);
+  for (const n of ['position', 'normal', 'uv', 'color']) { const a = t.attributes[n]; if (!a) continue;
+    for (let i = 0; i < a.count; i += 3) for (let c = 0; c < a.itemSize; c++) { const v = a.getComponent(i + 1, c); a.setComponent(i + 1, c, a.getComponent(i + 2, c)); a.setComponent(i + 2, c, v); } }
+  const e = new THREE.Color(0x1c1613), c = t.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, e.r, e.g, e.b);
+  return mergeGeometries([b, t], false)!;
+}
+/** Tous les fanions des guerriers en deux dessins (hampes, toiles) au lieu de cinq par pion ; `placer` suit chaque fanion avant chaque image. */
+export function lotFanions(pret: () => void, max = 24) {
+  const N = (NX + 1) * (NY + 1), groupe = new THREE.Group(); groupe.name = 'fanions';
+  const bois = new THREE.InstancedMesh(hampeEncree(), matBois(), max), geo = new THREE.BufferGeometry(), modele = new THREE.PlaneGeometry(1, 1, NX, NY).index!;
+  const pos = new THREE.BufferAttribute(new Float32Array(max * N * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(max * N * 3), 3), uv = new THREE.BufferAttribute(new Float32Array(max * N * 2), 2), index: number[] = [];
+  for (let k = 0; k < max; k++) for (let i = 0; i < modele.count; i++) index.push(k * N + modele.getX(i));
+  geo.setIndex(index); geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('uv', uv);
+  const toiles = new THREE.Mesh(geo, toilesClans(pret)), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const m of [bois, toiles]) { m.castShadow = true; m.frustumCulled = false; m.raycast = () => {}; groupe.add(m); }
+  bois.name = 'hampes'; toiles.name = 'toiles';
+  return { groupe, placer(fans: Voile[]) {
+    const n = Math.min(max, fans.length); groupe.visible = n > 0; bois.count = n; geo.setDrawRange(0, n * modele.count);
+    for (let k = 0; k < n; k++) {
+      const f = fans[k], m = f.toile, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal, U = m.geometry.attributes.uv;
+      f.objet.updateWorldMatrix(true, true); bois.setMatrixAt(k, f.objet.matrixWorld); nm.getNormalMatrix(m.matrixWorld);
+      for (let i = 0; i < N; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.setXYZ(k * N + i, v.x, v.y, v.z);
+        v.fromBufferAttribute(Q, i).applyNormalMatrix(nm); nor.setXYZ(k * N + i, v.x, v.y, v.z);
+        uv.setXY(k * N + i, (f.col + 0.01 + 0.98 * U.getX(i)) / COLS, U.getY(i)); // un cheveu en dedans : la toile voisine ne déborde pas
+      }
+    }
+    bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = true;
+  } };
+}
 /** Étendard planté sur une case d'objectif. */
 export const etendardObjectif = (kanji: string, pret: () => void) => etendard(toileObjectif(kanji, pret), OBJECTIF.hampe, OBJECTIF.toile, false, 3);
