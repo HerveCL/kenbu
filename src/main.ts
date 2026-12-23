@@ -35,6 +35,7 @@ import imgBataille from './assets/campagne/bataille.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
 import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
+import { boutonVisage, ouvrirGalerie } from './ui/galerie';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
@@ -349,11 +350,13 @@ let nameMsg = '';
 function nameClan() { Names.fillIdentities(clan, S.rng((Date.now() % 99991) + clan.length + 1)); }
 function renameEntry(i: number, raw: string) {
   const c = clan[i]; if (!c) return;
-  const n = Names.cleanName(raw);
-  if (!n) nameMsg = `« ${raw.trim()} » : un nom doit avoir de 3 à ${Names.NAME_MAX} lettres, sans chiffre ni espace.`;
-  else if (clan.some((o, j) => j !== i && o.name && o.name.toLowerCase() === n.toLowerCase())) nameMsg = `${n} est déjà pris dans ton clan.`;
-  else { c.name = n; nameMsg = ''; }
-  render();
+  nameMsg = Names.renommer(c, raw, clan.filter(o => o !== c)); render();
+}
+/** « La galerie » : choisir le visage d'un guerrier pendant la composition du clan. */
+function choisirVisage(i: number) {
+  const c = clan[i], autres = clan.filter(o => o !== c); nameMsg = '';
+  ouvrirGalerie({ owner: 0, type: c.type, lire: () => ({ name: c.name!, portrait: c.portrait! }), pris: new Map([...Names.visages(autres)].map(k => [k, 'Déjà dans ton clan'])),
+    visage: n => Names.changerVisage(c, n, autres, S.rng(Date.now() % 99991)), nom: n => Names.renommer(c, n, autres), fermer: render }, `[data-visage="${i}"]`);
 }
 
 // état du journal retenu dès le clic : l'événement « toggle » vient après coup, et si l'écran était redessiné entre les deux, le journal refermé
@@ -377,7 +380,7 @@ const rangChev = (n: number, h: number, vides = 0) => `<span class="chevs" aria-
  *  « Six places fixes » (maquette A choisie par Hervé le 22/12/2026) : chaque troupe a la même taille quel que soit leur nombre, et la ligne « Recruter » ne bouge jamais. */
 function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
   const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
-  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}</span><div class="dinf">
+  const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}${boutonVisage(`data-visage="${i}"`, c.name || T.name)}</span><div class="dinf">
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
       <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur</span>' : T.name}</span></div>
     <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</div>
@@ -680,6 +683,7 @@ $('panel').addEventListener('click', e => {
   if (d.cmode) { campMode = d.cmode as 'normal' | 'honneur'; render(); return; }
   if (b.id === 'toCamp') { campSetup = false; startCampaign(clan.map(c => ({ ...c })), campMode, aiLevel); return; }
   if (b.id === 'campBack') { campSetup = false; clan = []; render(); showAccueil(); return; }
+  if (d.visage) { choisirVisage(+d.visage); return; }
   if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }

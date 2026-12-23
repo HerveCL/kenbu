@@ -15,6 +15,9 @@ import { terrainPicto } from './statPictos';
 import { rankIcon, chevIcon, kamonIcon, kokuIcon, renommee } from './pictos';
 import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
+import { boutonVisage, ouvrirGalerie } from './galerie';
+import { visages } from '../engine/names';
+import { cleVisage, personnage, portraitValide } from '../engine/personnages';
 import { jouer, type Bruit } from './son';
 import { heureProvince, type Heure } from './heures';
 import { weaponPicto } from './weaponArt';
@@ -438,7 +441,7 @@ function drawCamp() {
   const retraite = !cc.rest && cc.results[cc.path[cc.path.length - 1]] === 'defaite';
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = Math.max(0, cap - pts), kits = C.porteurs(cc);
   const pauvre = (n: number) => (cc.koku < n ? `Il te manque ${n - cc.koku} koku.` : '');
-  const por = (t: S.UnitType, portrait: number, name: string, plus = '') => `<span class="cpor">${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
+  const por = (t: S.UnitType, portrait: number, name: string, plus = '', titre = '') => `<span class="cpor"${titre ? ` title="${titre}"` : ''}>${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
   const armes = (on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
   const donne = kitFrom !== null && !!kits.get(kitFrom), preneur = cc.clan.some(m => !kits.get(m.cid));
   const troupes = cc.clan.map(m => {
@@ -462,14 +465,14 @@ function drawCamp() {
       : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: pauvre(hp) }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un daimyō', non: free < 1 ? 'Ta renommée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
-    return `<div class="ct">${por(m.type, m.portrait, m.name, kit)}<div class="cinf"><span class="cn">${esc(m.name)}</span>
+    return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
       <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv)}</span>${pv}${avancee}${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
   // une recrue = son type et son arme, choisis ensemble ; les armes ne se choisissent que si la recrue est possible (Hervé, 21/12/2026)
   const recrue = (t: 'soldat' | 'cavalier') => { const room = free >= S.TYPES[t].cost, manque = pauvre(C.PRICES[t]), ok = room && !manque, w = recruitWpn[t];
-    return `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' ? 5 : 2, S.TYPES[t].name)}<div class="cinf"><span class="cn">${S.TYPES[t].name}</span><span class="cr">${rankIcon(t, 13)}${renommee(S.TYPES[t].cost)}</span>
+    return `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' ? 0 : 4, S.TYPES[t].name)}<div class="cinf"><span class="cn">${S.TYPES[t].name}</span><span class="cr">${rankIcon(t, 13)}${renommee(S.TYPES[t].cost)}</span>
       ${ok ? armes(w, k => `data-act="rwpn" data-type="${t}" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[w].name}</span>` : room ? `<span class="cr">${manque}</span>` : ''}</div>
       ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: room ? manque : 'Ta renommée ne suffit pas.' })}</div>`; };
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Deux kits de soin au plus.' : pauvre(C.PRICES.kit);
@@ -589,11 +592,19 @@ function onClick(e: Event) {
     case 'rwpn': jouer('B7'); recruitWpn[d.type as 'soldat' | 'cavalier'] = d.wpn as WeaponKey; show(); return;
     case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
     case 'recruit': act(() => { const t = d.type as 'soldat' | 'cavalier'; const m = C.recruit(cc, t, recruitWpn[t]); cc.log.push(m.name + ' rejoint ton clan.'); }, 'C16'); return;
+    case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => C.buyKit(cc), 'C13'); return;
     case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
     case 'sanctNo': act(() => { sanctMsg = C.sanctuary(cc, false); }); return;
     case 'end': store.del(CAMP_KEY); c = null; root().hidden = true; host.home(); return;
   }
+}
+/** « La galerie » pour une recrue qui n'a pas encore combattu (Hervé, 23/12/2026) ; les morts du clan ne reviennent pas. */
+function galerie(cid: number) {
+  const cc = c!, m = cc.clan.find(x => x.cid === cid)!, pris = new Map<string, string>();
+  cc.memorial.forEach(d => { if (portraitValide(d.type, d.portrait)) pris.set(cleVisage(0, d.type, d.portrait), `${d.name}, tombé au combat (${d.province})`); });
+  visages(cc.clan.filter(x => x !== m)).forEach(k => pris.set(k, 'Déjà dans ton clan'));
+  ouvrirGalerie({ owner: 0, type: m.type, lire: () => m, pris, visage: n => { C.choisirVisage(cc, cid, n); save(); }, nom: n => { const r = C.renommerRecrue(cc, cid, n); save(); return r; }, fermer: () => show() }, `.bvisage[data-cid="${cid}"]`);
 }
 /** Renvoyer un pion demande un second clic (bouton qui change de texte), sans fenêtre du navigateur. */
 function confirmDismiss(b: HTMLButtonElement, name: string) {

@@ -7,7 +7,8 @@ import {
   TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, mirror, newGame, placeOn, rng, zoneOf,
 } from './board';
 import { CARACTERES } from './clans';
-import { pickName, pickPortrait } from './names';
+import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visages, type Identity } from './names';
+import { cleVisage, PROMU, portraitValide } from './personnages';
 
 export const STEPS = 8;
 /** Nombre d'étapes d'une campagne : celui de sa carte (les campagnes commencées avec 6 étapes se finissent en 6). */
@@ -55,7 +56,7 @@ export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
 export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Sagami', 'Kazusa', 'Izu'], ['Shimotsuke', 'Kōzuke', 'Musashi'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Tamba', 'Ise'], ['Harima', 'Settsu', 'Kii']];
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind }
-export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[] }
+export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 export interface Campaign {
   version: 1; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
@@ -146,9 +147,9 @@ export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; 
   return c;
 }
 function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () => number, name?: string, portrait?: number, xp = 0): Member {
-  const n = name && !c.clan.some(m => m.name.toLowerCase() === name.toLowerCase()) ? name : pickName(c.clan.map(m => m.name), rand);
-  const taken = c.clan.filter(m => m.type === type).map(m => m.portrait);
-  const p = portrait !== undefined && !taken.includes(portrait) ? portrait : pickPortrait(type, taken, rand);
+  const pris = visages(c.clan), noms = c.clan.map(m => m.name);
+  const p = portraitValide(type, portrait) && !pris.has(cleVisage(0, type, portrait)) ? portrait : pickPortrait(0, type, pris, rand, visages(c.memorial));
+  const n = name && !noms.some(m => m.toLowerCase() === name.toLowerCase()) ? name : nomLibre(0, type, p, noms, rand);
   const m: Member = { cid: c.nextCid++, type, weapon, name: n, portrait: p, xp, wounds: [] };
   c.clan.push(m);
   return m;
@@ -249,7 +250,10 @@ export function battle(c: Campaign): Game {
 export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
 /** Pose l'armée ennemie et l'objectif de la bataille. */
 function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
-  const foes = enemyClan(c, n), goal = n.goal;
+  // les visages ennemis ne sont ni ceux du clan ni ceux de ses morts ; tirage à part, pour ne rien changer au reste de la bataille
+  const armee = enemyClan(c, n).map(e => ({ ...e, owner: 1 as const })), goal = n.goal;
+  fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), visages(c.memorial));
+  const foes: ClanEntry[] = armee;
   g.style = CARACTERES[n.clan!].style;
   if (!goal) { autoPlace(g, 1, foes, rand); return; }
   const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
@@ -307,7 +311,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
 /** Applique le résultat. Fin de campagne si le seigneur meurt, si tout le clan tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
-  c.clan = o.members;
+  c.clan = o.members; c.clan.forEach(m => { delete m.neuf; });
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
   c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
@@ -352,14 +356,21 @@ export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.s
 export function recruit(c: Campaign, type: 'soldat' | 'cavalier', weapon: WeaponKey): Member {
   if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La renommée du clan ne suffit pas');
   pay(c, PRICES[type]);
-  return join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919));
+  const m = join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919)); m.neuf = true;
+  return m;
 }
+/** Visage et nom d'une recrue, tant qu'elle n'a pas combattu : ensuite, un homme garde son visage (Hervé, 23/12/2026). */
+function recrue(c: Campaign, cid: number) { ouvert(c); const m = member(c, cid); if (!m.neuf) throw new Error('Un guerrier qui a combattu garde son visage'); return m; }
+export function choisirVisage(c: Campaign, cid: number, portrait: number) {
+  const m = recrue(c, cid); changerVisage(m, portrait, [...c.clan.filter(o => o !== m), ...c.memorial.map(d => ({ type: d.type, portrait: d.portrait }))], rng(c.seed * 23 + cid * 101 + portrait));
+}
+export function renommerRecrue(c: Campaign, cid: number, nom: string): string { const m = recrue(c, cid); return renommer(m, nom, c.clan.filter(o => o !== m)); }
 export function promote(c: Campaign, cid: number) {
   const m = member(c, cid);
   if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir daimyō');
   if (clanPoints(c) + 1 > nextCap(c)) throw new Error('La renommée du clan ne suffit pas');
   pay(c, PRICES.promotion);
-  m.type = 'roi'; m.portrait = pickPortrait('roi', c.clan.filter(o => o.type === 'roi' && o !== m).map(o => o.portrait), rng(c.seed + cid));
+  m.type = 'roi'; if (m.portrait < PROMU) m.portrait += PROMU; // il change de rang, pas de visage
 }
 export function heal(c: Campaign, cid: number, wound: WoundKey) {
   const m = member(c, cid), i = m.wounds.indexOf(wound);
