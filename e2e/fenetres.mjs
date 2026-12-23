@@ -35,7 +35,25 @@ async function tour(width, height) {
   await page.addInitScript(() => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
-  await click('#aNew'); for (let i = 1; await page.$('#tNext'); i++) { await verifie('aide-' + i, '#modalBody', 1); await click('#tNext'); } await verifie('aide-6', '#modalBody', 1); await click('#tDone');
+  await click('#aNew');
+  // règles du jeu (Hervé, 23/12/2026) : 8 chapitres sans sceau, une flèche de chaque côté, le clavier, les noms des chapitres ; les films tournent
+  const chapitre = () => page.evaluate(() => [...document.querySelectorAll('.rchap button')].findIndex(b => b.classList.contains('on')) + 1), regles = m => note('regles' + suf, m);
+  for (let i = 1; i <= 8; i++) {
+    if (await chapitre() !== i) regles(`chapitre ${await chapitre()} au lieu de ${i}`);
+    if (await page.$('#modalBody video') && !await page.waitForFunction(() => { const v = document.querySelector('#modalBody video'); return v && !v.paused && v.currentTime > .2; }, null, { timeout: 15000 }).catch(() => null)) regles('film arrêté au chapitre ' + i);
+    await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img')].every(m => m.complete && m.naturalWidth)).catch(() => regles('image absente au chapitre ' + i));
+    await page.waitForTimeout(350); await verifie('regles-' + i, '#modalBody', 0);
+    const m = await page.evaluate(() => { const f = document.getElementById('modalBody').getBoundingClientRect(), z = document.querySelector('.rpage').getBoundingClientRect(), c = document.querySelector('.rchap').getBoundingClientRect();
+      const bas = Math.max(...[...document.querySelectorAll('.rpage *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom));
+      const fl = [...document.querySelectorAll('.rfl')].map(b => { const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return b.contains(document.elementFromPoint(x, y)) && (x < f.left || x > f.right); });
+      return { trop: Math.round(bas - c.top), fl: fl.join(), fermer: document.querySelector('.rfermer').getBoundingClientRect().bottom > z.top + 6 }; });
+    if (m.trop > 0) regles(`chapitre ${i} : le contenu passe ${m.trop} px sous les noms des chapitres`); if (m.fl !== (i === 1 || i === 8 ? 'true' : 'true,true')) regles(`chapitre ${i} : flèches ${m.fl}`);
+    if (m.fermer) regles('« Fermer » touche la page');
+    if (i < 8) await (i % 2 ? page.click('#tNext') : page.keyboard.press('ArrowRight'));
+  }
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 7) regles('flèches du clavier : chapitre ' + await chapitre());
+  await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
+  await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
   await verifie('partie-vide', '.dpage', 0);
   await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
   if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');

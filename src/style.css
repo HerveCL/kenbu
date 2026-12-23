@@ -61,20 +61,8 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .fight{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.fight:first-child{border:0;padding-top:0;margin-top:0}.fight ol{padding-left:18px;font-size:14px;margin:6px 0}
 .res{font-weight:700}.win{color:var(--bengara)}.lose{color:var(--aigo)}
 
-.modal .card.tuto{height:min(700px,92vh);display:flex;flex-direction:column;overflow:hidden}.tuto .tbody{flex:1;overflow:auto;min-height:0}
-.tuto .step{font:700 13px "Faustina","Shippori Mincho",serif;color:var(--mute);letter-spacing:.04em}
-.tuto p{margin:8px 0}.tuto ul{margin:6px 0;padding-left:20px}.tuto li{margin:3px 0}
-.tuto .pic{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}
-.dotsnav{display:flex;gap:6px;justify-content:center;margin-top:10px}.dotsnav i{width:8px;height:8px;border-radius:50%;background:#0003}.dotsnav i.on{background:var(--bengara)}
 
-.tuto h2{margin:2px 0 12px}
-.wlegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px!important;font-size:13px;color:var(--mute)}.wlegend span{display:inline-flex;align-items:center;gap:4px}
-.wformula{font-size:13px;line-height:1.35;color:var(--mute);margin:0 0 6px!important}
 .sico{width:15px;height:15px;flex:none;color:var(--bengara)}
-.wlist{display:grid;margin:0}.wrow{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.3;padding:6px 0;border-bottom:1px solid var(--line)}.wrow:last-child{border:0}
-.wglyph{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(#a0483a,#86392c);color:#fff;font:700 17px "Faustina","Shippori Mincho",serif}
-.wtxt{flex:1}.whead{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}.whead b{font-size:15px}
-.wchips{display:flex;gap:8px}.wchip{display:inline-flex;align-items:center;gap:2px;font-weight:700;font-size:14px}
 
 /* légende repliée en pastilles */
 .legend{align-items:center}.legend button.lg{min-height:34px;padding:0 11px;font-size:13px;border-radius:17px;background:#ffffff0f;color:var(--light);box-shadow:inset 0 0 0 1px #ffffff26}
@@ -113,8 +101,6 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-of
 .wart,.wimg{display:block;height:auto;mix-blend-mode:multiply}
 /* l'arc (avec carquois) est plus haut que long : hauteur bornée, largeur libre ; les sabres gardent leur échelle commune */
 .wart.yumi{width:auto!important;height:34px}.wimg.yumi{width:auto!important;height:26px}
-.wimgbox{display:block;margin-top:3px;line-height:0;max-width:240px}
-.tuto .wrow{padding:5px 0}
 /* portraits et noms des pions (déc. 2026) : cadre carré aux couleurs du clan ; sceau du rang tant que le dessin manque */
 .portrait{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;box-sizing:border-box;background:var(--washi2);border-radius:3px;border:2px solid var(--bengara)}
 .portrait.p1{border-color:var(--aigo)}.portrait.dim{opacity:.45;filter:grayscale(1)}
