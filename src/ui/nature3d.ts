@@ -565,7 +565,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       const B: [ObjetKey, number][] = [['troncmousse', 0.3], ['souche2', 0.36], ['tronc', 0.3], ['souche', 0.4]];
       for (let i = 0; i < 6; i++) { const p = around(i + 2150 + v, 0.4, 2.0); if (!p) continue; const [k, h0] = B[(i + v) % B.length], h = h0 + R(i, 61) * 0.1;
         poses.push({ k, x: p.x, y: hf(p.x, p.z) - (k.startsWith('souche') ? 0.03 : h * 0.15), z: p.z, h, rot: R(i + v, 63) * 6.28 }); }
-      for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = ROCHES[(i + v) % ROCHES.length], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
+      for (let i = 0; i < 6; i++) { const p = around(i + 2200 + v, 0.35, 2.2); if (!p) continue; const rk = (['falaise', 'dalle'] as const)[(i + v) % 2], t = rocheTaille(rk, R(i, 71), R(i, 72), R(i, 73), 0.8 + R(i, 74) * 0.5);
         poses.push({ k: rk, x: p.x, y: hf(p.x, p.z) - 0.05 - R(i, 75) * 0.2 * t.h, z: p.z, h: t.h, rot: R(i + v, 76) * 6.28, sx: t.sx, sz: t.sz }); } }
   }
   if (themed && terrain !== 'plaine') { // massifs de végétation (Hervé, 20/12/2026) : autour de la grille, jamais sur les cases (Hervé, 22/12/2026 : elles brouillaient le quadrillage)
