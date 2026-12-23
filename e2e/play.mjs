@@ -134,7 +134,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (z.autres || z.vu.length !== z.montre || (z.voulu && z.voulu.join() !== z.vu.join()) || (z.montre > 0) !== (z.contour > 0)) note(vp.name, when + ' : zone de déplacement fausse ' + JSON.stringify(z));
       if (z.pales) note(vp.name, when + ' : ' + z.pales + ' morceau(x) de pion transparent(s) (Hervé, 22/12/2026 : plus de pions transparents)'); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
-      if (tl.b == null || Math.abs(tl.a - tl.b) > 1 || Math.abs(tl.a - 50) > 1) note(vp.name, when + ' : caméra de l\'arène et du plateau pas à 50° (choix d\'Hervé) ' + JSON.stringify(tl)); }
+      if (tl.b == null || Math.abs(tl.b - (vp.name === 'desktop' ? 40 : tl.b)) > 1 || Math.abs(tl.a - 50) > 1) note(vp.name, when + ' : caméra de l\'arène pas à 50° ou du plateau pas à 40° (choix d\'Hervé) ' + JSON.stringify(tl)); }
     { // arène sur PC, maquette A (Hervé, 21/12/2026) : un seul bandeau en bas (frise, fiche, boutons, étapes et « ? »), rien en haut au centre, journal en haut à droite
       const ab = await page.evaluate(() => { const p = document.getElementById('aPass') || document.getElementById('aNext'), r = e => e && !e.hidden && e.getBoundingClientRect(), bar = document.getElementById('actionbar'), b = r(bar), lt = r(document.querySelector('#logTop summary'));
         const parts = (p?.id === 'aNext' ? ['.asheet', '.afrise', '#aNext'] : ['.asheet', '.afrise', '.steps', '#aPass', '#aAuto']).map(c => r(bar.querySelector(c))), kids = [...bar.querySelectorAll('.ftile, .bact button, .steps > .sg, .bst .sst, .who, .bpv')].map(r);

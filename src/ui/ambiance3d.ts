@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { REGLAGES, heureOn, type Heure, type ReglageHeure } from './heures';
 import { aLucioles } from './saisons';
 import { WIND, rng } from './estampe3d';
-import { reglerAir } from './vallee';
+import { FENETRES } from './abords';
 import { figLueur } from './figurines3d';
 
 export interface AmbianceScene { scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; rim: THREE.DirectionalLight }
@@ -48,7 +48,7 @@ export class Ambiance {
       hemi.color.set(R.ciel); hemi.groundColor.set(R.sol); hemi.intensity = R.ambiance * k;
       (scene.background as THREE.Color).set(R.fond); (scene.fog as THREE.Fog | null)?.color.set(R.fond);
     }
-    reglerAir(h); this.teinter(R);
+    FENETRES.value = R.lanternes ? (h === 'nuit' ? 1 : 0.6) : 0; this.teinter(R);
     this.vider();
     if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles && aLucioles()) this.poserLucioles(R.lucioles, lieu); }
   }
@@ -92,7 +92,7 @@ export class Ambiance {
   private allumer(lieu: AmbianceLieu, k: number) {
     if (!lieu.lanternes.length) return;
     this.halo ??= toile(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,226,160,1)'); g.addColorStop(0.18, 'rgba(255,170,80,.55)'); g.addColorStop(0.5, 'rgba(255,130,50,.14)'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
-    for (const l of lieu.lanternes) {
+    for (const l of lieu.lanternes.slice(0, 6)) { // les plus proches du champ éclairent le sol ; les autres n'ont que leur flamme
       const y = l.y + l.h * 0.62;
       const p = new THREE.PointLight(0xff9a45, 1.9 * k, 4.6, 1.3); p.position.set(l.x, y + 0.25, l.z + 0.6); this.groupe.add(p);
     }

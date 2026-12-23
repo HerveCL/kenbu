@@ -206,7 +206,7 @@ export function groundMat(repeatX: number, repeatZ: number) {
 
 /** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz).
  *  Un seul dessin pour toutes les nappes : leurs images côte à côte dans une même toile, de la plus basse à la plus haute. */
-export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3, versant = false) {
+export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3) {
   const out = new THREE.Group(); out.name = 'fog';
   const S = 256, N = ys.length, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !N) return out;
   cv.width = S * N; const plans: G[] = [];
@@ -215,7 +215,7 @@ export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: num
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
       const wx = cx + (i / S - 0.5) * W, wz = cz + (j / S - 0.5) * D, e = Math.hypot((wx - cx) / rx, (wz - cz) / rz);
       const f = vn(wx * 0.35 + li * 7, wz * 0.5, seed + li) * 0.6 + vn(wx * 1.1, wz * 1.3, seed + 9 + li) * 0.4;
-      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255 * (versant ? smooth(cz - rz - 4, cz - rz - 0.5, wz) * smooth(0.5, 0.36, Math.abs(i / S - 0.5)) * smooth(0.5, 0.36, Math.abs(j / S - 0.5)) : 1); // versant : la nappe s'arrête au rebord, au-dessus de la vallée elle flotterait
+      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255;
     }
     c.putImageData(id, li * S, 0);
     const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), uv = g.attributes.uv;
@@ -267,12 +267,13 @@ export const PAS = { value: Array.from({ length: PAS_MAX }, () => new THREE.Vect
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
  *  place() renvoie [x, y, z, hauteur] ou null. */
 export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = herbesDeSaison(SECHE),
-  /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => [number, number, number, number] | null; seed: number; tones: number[] }) {
+  /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => [number, number, number, number] | null; seed: number; tones: number[] },
+  /** brins par touffe et étages par brin : moins hors du champ, où l'herbe est basse et loin */ N = 9, S = 4) {
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
-  for (let i = 0; i < 9; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
-    const a = i / 9 * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = 0.03 + r0() * 0.015, ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
+  for (let i = 0; i < N; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
+    const a = i / N * Math.PI * 2 + r0() * 0.6, lean = 0.12 + r0() * 0.22, h = 0.65 + r0() * 0.35, w = (0.03 + r0() * 0.015) * (N < 9 ? 1.5 : 1), ox = (r0() - 0.5) * 0.08, oz = (r0() - 0.5) * 0.08;
     // points partagés d'un étage à l'autre et pointe en un seul triangle : 9 points par brin au lieu de 24, donc 2,7 fois moins de calculs de vent
-    const pos: number[] = [], col: number[] = [], ix: number[] = [], S = 4, px = -Math.sin(a), pz = Math.cos(a);
+    const pos: number[] = [], col: number[] = [], ix: number[] = [], px = -Math.sin(a), pz = Math.cos(a);
     for (let s = 0; s <= S; s++) {
       const t = s / S, x = ox + Math.cos(a) * lean * t * t, z = oz + Math.sin(a) * lean * t * t, lw = s < S ? w * (1 - t * 0.92) : 0, k = 0.5 + 0.6 * t;
       for (const sd of s < S ? [-1, 1] : [0]) { pos.push(x + px * lw * sd, h * t, z + pz * lw * sd); col.push(k, k, k); }

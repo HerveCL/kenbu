@@ -21,6 +21,7 @@ import { visages } from '../engine/names';
 import { cleVisage, personnage, portraitValide } from '../engine/personnages';
 import { jouer, type Bruit } from './son';
 import { heureProvince, type Heure } from './heures';
+import { lieuProvince, type Lieu } from './lieux';
 import { weaponPicto } from './weaponArt';
 import ROUTES_DATA from './carteRoutes.json';
 import imgCarte from '../assets/campagne/carte.webp';
@@ -78,7 +79,7 @@ export function readCampaign(): Campaign | null {
 // ---------- état ----------
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
-  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison): void;
+  playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu): void;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
 }
@@ -130,7 +131,7 @@ function launch(g: Game) {
   const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit }));
   g.units = g.units.filter(u => u.owner !== 0);
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
-  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key);
+  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key, lieuProvince(c.seed, n.step));
 }
 function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
 export function hideCampaign() { if (marche) couper(); root().hidden = true; }
