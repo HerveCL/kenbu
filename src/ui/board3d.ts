@@ -27,7 +27,7 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { charger, poser, peinture, FLORE_PLATEAU, type ObjetKey, type Pose } from './objets3d';
+import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey, type Pose } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
@@ -38,7 +38,7 @@ import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
-import { fanion, etendardObjectif, FANION, type Voile } from './etendards3d';
+import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
 import { pousse, solDeSaison } from './saisons';
@@ -143,6 +143,7 @@ export class Board3D {
   private rim: THREE.DirectionalLight;
   private terrainGroup = new THREE.Group();
   private pawnGroup = new THREE.Group();
+  private fanionsLot = lotFanions(() => this.request());
   private markGroup = new THREE.Group();
   private goalGroup = new THREE.Group(); private goalSig = '';
   private proxies: THREE.Mesh[] = [];
@@ -179,6 +180,8 @@ export class Board3D {
   private decor: THREE.Group | null = null;
   /** Paysage : bambous et roseaux devant chaque case, écartés (transparents) quand un pion s'y trouve. */
   private fronts = new Map<string, THREE.Mesh>();
+  private anneaux = new Map<THREE.Material, THREE.InstancedMesh>();
+  private frontsLot?: { decor: THREE.Object3D; sig: string; mesh: THREE.Mesh };
   /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
   private arbres: { pieds: { x: number; z: number; h: number; l: number }[]; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
   private sol: ((x: number, z: number) => number) | null = null;
@@ -233,7 +236,7 @@ export class Board3D {
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
-    this.scene.add(this.terrainGroup, this.pawnGroup, this.markGroup, this.goalGroup);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.goalGroup);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
     surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
@@ -502,6 +505,17 @@ export class Board3D {
 
   // ---------- pions en bois ----------
   private got<T>(k: string, make: () => T): T { if (!this.cache.has(k)) this.cache.set(k, make()); return this.cache.get(k) as T; }
+  /** Tiges et roseaux devant un pion : transparents dans les cases occupées ; ceux des autres cases sont dessinés ensemble, d'un coup. */
+  private ecarter(occ: Set<string>) {
+    const sig = [...this.fronts.keys()].filter(k => occ.has(k)).join(' ');
+    if (this.frontsLot?.decor === this.decor && this.frontsLot?.sig === sig) return;
+    const vieux = this.frontsLot; if (vieux) { vieux.mesh.removeFromParent(); vieux.mesh.geometry.dispose(); this.frontsLot = undefined; }
+    const pleins: THREE.BufferGeometry[] = [];
+    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; m.visible = on; if (!on) pleins.push(m.geometry); });
+    if (!this.decor || !this.fronts.size) return;
+    const mesh = new THREE.Mesh(pleins.length ? mergeGeometries(pleins, false)! : new THREE.BufferGeometry(), E.inkMat(true)); mesh.name = 'tiges'; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = pleins.length > 0;
+    this.decor.add(mesh); this.frontsLot = { decor: this.decor, sig, mesh };
+  }
   /** Arbres posés : un groupe par case, qui s'efface seul. */
   private planter(poses: Pose[], fronts: Map<string, THREE.Object3D[]>) {
     this.arbres = [...fronts].map(([k, objs]) => ({ objs, op: 1, mats: objs.map(o => (o as THREE.Mesh).material as THREE.Material),
@@ -515,9 +529,10 @@ export class Board3D {
     this.arbres.forEach(a => {
       let cache = false; this.pawns.forEach(e => { cache ||= a.pieds.some(t => cacheParArbre(t, e.obj.position, vue, pente)); });
       const but = cache ? 0.22 : 1; if (a.op === but) return;
+      if (a.op === 1) aPart(a.objs, true);
       a.op = vite || Math.abs(but - a.op) < 0.03 ? but : a.op + (but - a.op) * 0.15; bouge ||= a.op !== but;
       a.mats.forEach(m => { const t = a.op < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = a.op; m.depthWrite = a.op > 0.9; });
-      a.objs.forEach(o => { if (o.name === 'ink') o.visible = a.op > 0.9; });
+      if (a.op === 1) aPart(a.objs, false); else a.objs.forEach(o => { if (o.name === 'ink') o.visible = a.op > 0.9; });
     });
     return bouge;
   }
@@ -564,7 +579,7 @@ export class Board3D {
       g.add(m1, m2, m3);
     }
     // fanion dans le dos (Hervé, 23/12/2026) ; posé et penché avec le corps par suivreDos
-    const fan = fanion(p.owner, p.type, p.id * 1.3, () => this.request()), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
+    const fan = fanion(p.owner, p.type, p.id * 1.3), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
     fan.objet.traverse(o => { o.userData.fanion = true; }); dos.add(fan.objet); dos.scale.setScalar(1 / PC_PAWN); dos.position.y = H * 0.62; g.add(dos);
     const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
     if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
@@ -688,7 +703,7 @@ export class Board3D {
     });
     [...this.pawns.keys()].forEach(id => { if (!seen.has(id)) { const e = this.pawns.get(id)!; this.pawnGroup.remove(e.obj); e.fan.libere(); this.pawns.delete(id); } });
     const occ = new Set(v.pawns.map(p => key(p.q, p.r)));
-    this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; });
+    this.ecarter(occ);
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
@@ -775,7 +790,7 @@ export class Board3D {
     if (this.big) { if (this.but && idleTick) this.but.avance((now - (this.idleAt || now)) / 1000, null); if (this.effacerArbres(calm)) moving = true; this.fouler(); }
     this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
-    if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; }
+    if ((this.dirty || moving || idleTick) && this.visible) this.renderNow();
     this.dirty = false;
     if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
   }
@@ -811,8 +826,18 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  private dessiner() { reglerOmbre(); this.renderer.render(this.scene, this.camera); }
-  renderNow() { this.dessiner(); this.frames++; }
+  renderNow() { reglerOmbre(); this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
+  private placerAnneaux() {
+    this.anneaux.forEach(l => { l.count = 0; });
+    this.pawns.forEach(e => {
+      const r = e.obj.getObjectByName('anneau') as THREE.Mesh | undefined; if (!r) return;
+      const mat = r.material as THREE.Material, l = this.anneaux.get(mat) || new THREE.InstancedMesh(r.geometry, mat, 24);
+      if (!this.anneaux.has(mat)) { l.name = 'anneaux'; l.frustumCulled = false; l.raycast = () => {}; l.renderOrder = r.renderOrder; l.receiveShadow = r.receiveShadow; l.count = 0; this.anneaux.set(mat, l); this.scene.add(l); }
+      if (l.count >= 24) return; // jamais plus de 15 pions en jeu
+      r.visible = false; r.updateWorldMatrix(true, false); l.setMatrixAt(l.count++, r.matrixWorld); l.instanceMatrix.needsUpdate = true;
+    });
+  }
   /** Temps qu'il reste aux marches en cours (ms) : l'adversaire attend que son pion soit arrivé avant d'enchaîner. */
   walkLeft() { let t = 0; const now = performance.now(); this.pawns.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */

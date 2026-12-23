@@ -21,8 +21,12 @@ try {
     b.pawns.forEach((e, id) => { const m = e.obj.getObjectByName('toile'), P = m.geometry.attributes.position, au = i => { const v = e.to.clone().set(P.getX(i), P.getY(i), P.getZ(i)); return b.toScreen(m.localToWorld(v)); };
       L.push({ id, moi: window.kenbuDebug.game.units.find(u => u.id === id).owner === 0, c: au((P.count - 1) / 2), coins: [au(0), au(8), au(P.count - 1)] }); }); return L; });
   ok(vue.every(v => v.coins.every(p => p.x > 0 && p.x < 1280 && p.y > 0 && p.y < 700)), 'toiles entières à l’écran');
-  const touche = await page.evaluate(L => L.filter(v => window.kenbu3d.pick(v.c.x, v.c.y).unitId === v.id).length, vue); ok(touche === vue.length, `clic sur la toile = clic sur le pion (${touche}/${vue.length})`);
-  const mien = vue.find(v => v.moi); await page.mouse.click(mien.c.x, mien.c.y); ok(await page.evaluate(() => window.kenbuDebug.selected) === mien.id, 'pion choisi par son fanion');
+  // un guerrier devant peut cacher une partie de la toile : ce qu'on en voit doit choisir son pion, et le reste, celui qui est devant
+  const touche = await page.evaluate(L => L.map(v => { const [h, d, b] = v.coins, P = []; for (let i = 1; i < 8; i++) for (const k of [0.25, 0.5, 0.75]) P.push(window.kenbu3d.pick(h.x + (d.x - h.x) * k + (b.x - d.x) * i / 8, h.y + (d.y - h.y) * k + (b.y - d.y) * i / 8).unitId);
+    return { part: P.filter(id => id === v.id).length / P.length, vide: P.filter(id => id === null).length / P.length }; }), vue);
+  ok(touche.every(t => t.part > 0.2 && t.vide < 0.2), 'clic sur la toile = clic sur le pion ' + JSON.stringify(touche.map(t => [+t.part.toFixed(2), +t.vide.toFixed(2)])));
+  const calls = await page.evaluate(() => { const g = window.kenbu3d.scene.getObjectByName('fanions'); return g.children.length; }); ok(calls === 2, 'tous les fanions dessinés en deux fois');
+  const mien = vue.find((v, i) => v.moi && touche[i].part > 0.9) || vue.find(v => v.moi); await page.mouse.click(mien.c.x, mien.c.y); ok(await page.evaluate(() => window.kenbuDebug.selected) === mien.id, 'pion choisi par son fanion');
 
   // attaque : personne n'est réduit, face à face de part et d'autre du bord
   const duel = await page.evaluate(() => { const b = window.kenbu3d, v = b.last, a = v.pawns.find(p => p.owner === 0), d = v.pawns.find(p => p.owner === 1);
