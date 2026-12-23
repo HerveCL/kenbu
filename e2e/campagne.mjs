@@ -284,6 +284,14 @@ const objectif = async ([kind, [width, height]]) => {
     return { cells: window.kenbu3d.goal3d().cells, w: o.width, cut: [...document.querySelectorAll('#objectif .otx > div')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map(e => e.textContent), pions: d.game.units.filter(u => { const s = window.kenbu3d.screenOfUnit(u.id), i = b('#objectif .opap'); return s && s.x > i.left - 14 && s.x < i.right + 24 && s.y > i.top - 10 && s.y < i.bottom + 20; }).map(u => u.name), under: ['#menu', '#help'].filter(s => { const r = b(s); return r.bottom > o.top + 30 && r.right > o.left && r.top < o.bottom; }) }; });
   if (v.cells !== (kind === 'col' ? 2 : 7)) note(name, 'cases marquées : ' + v.cells);
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
+  // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
+  const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
+    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi'] : ['Place ton seigneur ★ à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
+      e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
+      const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
+      const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
+    e.textContent = garde; return out; }, kind);
+  if (deborde.length) note(name, 'le texte du rouleau dépasse du papier : ' + deborde.join(' ; '));
   // on remplit l'objectif puis on finit le tour comme le ferait le joueur
   await page.evaluate(k => { const d = window.kenbuDebug, o = d.game.objective, me = d.game.units.filter(u => u.owner === 0), at = (u, c) => { [u.q, u.r] = c.split(',').map(Number); };
     d.game.units = d.game.units.filter(u => u.owner === 0 || !o.cells.includes(u.q + ',' + u.r));

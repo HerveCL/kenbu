@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
-import { token, drawShield } from './pictos';
+import { token, drawShield, SCEAU_ATTAQUE } from './pictos';
 import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
@@ -74,6 +74,8 @@ export function webglOk(): boolean {
 
 // ---------- petits outils ----------
 export function hash(q: number, r: number, k = 0) { let h = (q * 374761393 + r * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+/** Côté du sceau d'attaque à l'écran, en pixels, quel que soit le zoom. */
+const SCEAU_PX = 38;
 function hexShape(rad: number, hole?: number) {
   const pts = (rr: number) => [0, 1, 2, 3, 4, 5].map(i => { const a = Math.PI / 2 + i * Math.PI / 3; return new THREE.Vector2(rr * Math.cos(a), rr * Math.sin(a)); });
   const s = new THREE.Shape(pts(rad));
@@ -621,13 +623,19 @@ export class Board3D {
     return { obj: g, h: H, fan };
   }
 
+  /** Signe d'attaque : sceau rouge à deux lames croisées (choix B d'Hervé, 23/12/2026 : la croix blanche sur un rond rouge disait « interdit »). */
+  private sceauMat() {
+    return this.got('sceau', () => {
+      const tex = canvasTex(192, 192, () => {}), img = new Image();
+      img.onload = () => { (tex.image as HTMLCanvasElement).getContext('2d')!.drawImage(img, 0, 0, 192, 192); tex.needsUpdate = true; this.request(); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(SCEAU_ATTAQUE);
+      return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false });
+    });
+  }
   private spriteMat(kind: string) {
     return this.got('spr' + kind, () => {
       const tex = canvasTex(64, 64, c => {
-        if (kind === 'atk') {
-          c.fillStyle = '#D2392B'; c.beginPath(); c.arc(32, 32, 27, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
-          c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(20, 20); c.lineTo(44, 44); c.moveTo(44, 20); c.lineTo(20, 44); c.stroke();
-        } else if (kind[0] === 'n') { // PC : le nombre de pas seul, crème cerné d'un trait d'encre fin (choix d'Hervé, 22/12/2026)
+        if (kind[0] === 'n') { // PC : le nombre de pas seul, crème cerné d'un trait d'encre fin (choix d'Hervé, 22/12/2026)
           c.font = '700 44px Faustina, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
           c.strokeStyle = '#1c1613'; c.lineWidth = 7; c.strokeText(kind.slice(1), 32, 35); c.fillStyle = '#f7ecca'; c.fillText(kind.slice(1), 32, 35);
         } else {
@@ -730,13 +738,14 @@ export class Board3D {
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
     const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
-    const red = this.got('redm', () => new THREE.MeshBasicMaterial({ color: 0xd2392b }));
+    const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
       const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
       if (m.attack) {
-        const ring = new THREE.Mesh(ringGeo(0.7, 0.93), red); ring.position.set(w.x, y, w.z); ring.scale.x = this.sx; this.markGroup.add(ring);
-        const s = new THREE.Sprite(this.spriteMat('atk')); s.position.set(w.x, y + 1.6, w.z); s.scale.setScalar(0.55); s.userData = { q: m.q, r: m.r }; s.renderOrder = 10; this.markGroup.add(s);
+        // contour fin de la case, encore visible, plus pâle, là où les herbes et les rochers le cachent
+        [false, true].forEach(cache => { const e = new THREE.Mesh(ringGeo(0.88, 0.94), rouge(cache)); e.position.set(w.x, y + 0.012, w.z); e.scale.x = this.sx; e.renderOrder = 4; this.markGroup.add(e); });
+        const s = new THREE.Sprite(this.sceauMat()); s.position.set(w.x, y + 1.75, w.z); s.userData = { q: m.q, r: m.r, sceau: SCEAU_PX }; s.center.set(0.95, 0.5); /* à gauche de la hampe : le fanion et ses chevrons restent lisibles */ s.renderOrder = 10; this.markGroup.add(s);
       } else {
         if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
         const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : (this.big ? 'n' : '') + m.cost)); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7, pas: !m.spot && this.big }; s.renderOrder = 10; this.markGroup.add(s);
@@ -758,12 +767,15 @@ export class Board3D {
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
   private taillerRonds() {
     this.pawns.forEach(e => { const xs = e.obj.getObjectByName('xp') || e.obj.getObjectByName('garde'), b = xs?.userData.base as number[] | undefined; if (xs && b) { const k = 1 / Math.sqrt(this.zoom); xs.scale.set(b[0] * k, b[1] * k, 1); } });
-    this.markGroup.children.forEach(o => { const u = o.userData; if (u.rond) o.scale.setScalar(u.pas ? 32 / this.pixels(o, 1) : u.rond / (this.big ? this.zoom : 1)); });
+    this.markGroup.children.forEach(o => { const u = o.userData; if (u.sceau) o.scale.setScalar(u.sceau / this.pixels(o, 1)); if (u.rond) o.scale.setScalar(u.pas ? 32 / this.pixels(o, 1) : u.rond / (this.big ? this.zoom : 1)); });
   }
   /** Hauteur à l'écran, en pixels, d'un objet haut de `h` à cet endroit. */
   private pixels(o: THREE.Object3D, h: number) { const c = this.camera; return h * this.canvas.clientHeight * c.zoom / (2 * Math.tan(c.fov * Math.PI / 360) * c.position.distanceTo(o.position)); }
   /** Taille des repères de déplacement à l'écran, en pixels (pour les tests). */
   tailleRonds() { return this.markGroup.children.filter(o => o.userData.rond).map(o => this.pixels(o, o.scale.y)); }
+
+  /** Sceaux d'attaque affichés : case, taille et place à l'écran, en pixels (pour les tests). */
+  sceaux() { return this.markGroup.children.filter(o => o.userData.sceau).map(o => { const px = this.pixels(o, o.scale.y), c = this.toScreen(o.position.clone()); return { q: o.userData.q as number, r: o.userData.r as number, px, x: c.x - px * 0.45, y: c.y }; }); }
 
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }

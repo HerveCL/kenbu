@@ -1,5 +1,6 @@
 /* Pictogrammes des pions (blanc sur la couleur du clan). Les kamon restent définis mais ne sont plus posés sur les pions (choix d'Hervé : ils brouillaient la lecture). */
 import type { UnitType, Player } from '../engine/board';
+import { WEAPON_ICON } from './weaponArt';
 
 // Dessinés dans une boîte de 24×24, centrés sur (12,12).
 export const PICTO: Record<UnitType, string> = {
@@ -48,6 +49,13 @@ export function topMarks(r: number, stars: number, guard: boolean): string {
   return (guard ? shield(x0 + 5, -r - 8.5, 11) : '') + (stars ? `<text class="xp" x="${x0 + (guard ? 11 : 0) + sw / 2}" y="${-r - 5}">${'★'.repeat(stars)}</text>` : '');
 }
 export const shieldIcon = (px = 16) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-3px;margin-right:5px">${shield(12, 12, 24)}</svg>`;
+
+/** Sceau d'attaque du plateau : cachet vermillon aux bords usés, deux lames croisées crème (choix B d'Hervé, 23/12/2026). Le trait
+ *  vermillon de la lame du dessus la détache de l'autre ; les gardes sont cernées avec elle, pour rester lisibles en petit. */
+const lameCroisee = (sens: string, trait: number) => `<g transform="${sens}rotate(-48) scale(.98)" fill="#f3ead2">${trait ? `<g stroke="#b8332a" stroke-width="${trait}" stroke-linejoin="round">${WEAPON_ICON.katana}</g>` : ''}${WEAPON_ICON.katana}</g>`;
+export const SCEAU_ATTAQUE = '<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="-17 -17 34 34">'
+  + '<path d="M-14.5 -13.8 L-3 -14.6 L6 -14 L14.3 -14.5 L14.7 -4 L14.1 5 L14.6 14.2 L4 14.7 L-6 14 L-14.2 14.5 L-14.7 3 L-14 -6Z" fill="#b8332a" stroke="#1c1613" stroke-opacity=".55" stroke-width=".8"/>'
+  + lameCroisee('', 0) + lameCroisee('scale(-1 1) ', 3) + '</svg>';
 
 /** Pion rond : couleur du clan et pictogramme de classe. */
 export function token(type: UnitType, owner: Player, r: number, opts: { dim?: boolean } = {}): string {

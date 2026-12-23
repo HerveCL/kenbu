@@ -561,7 +561,7 @@ function arenaBand() {
   const vite = `<button id="aVite" class="bpi vite" aria-pressed="${autoDouble}" aria-label="Vitesse ×2"><b>×2</b>${bulle('Vitesse ×2', autoDouble ? 'Le combat va deux fois plus vite. Clique pour revenir au rythme normal.' : 'Le combat automatique va deux fois plus vite.')}</button>`;
   let act: string;
   if (over) act = `<div class="bact fini">${sceau('aNext', 'Continuer')}</div>`;
-  else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b><span>pause pour reprendre la main</span></span>${vite}${auto}</div>`;
+  else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b></span><button id="aMain" class="blien">Reprendre la main</button>${vite}${auto}</div>`;
   else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour de ${esc(f!.name || S.TYPES[f!.type].name)}` : 'Un instant…'}</b>${f!.owner ? '<span>clan adverse</span>' : ''}</span>${auto}</div>`;
   else {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.tg.length > 0);
@@ -580,7 +580,7 @@ function arenaButton(id: string) {
     const A = arena.A, f = Arena.fighter(A, A.active)!, t = Arena.healTargets(A, f).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
     if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); arenaTick(); }
   }
-  else if (id === 'aAuto') {
+  else if (id === 'aAuto' || id === 'aMain') {
     // Hervé, 22/12/2026 : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
     arena.auto = !arena.auto; arenaFocus = null; suivreCadence();
     if (arena.auto) { jouer('A25'); if (!busy) { arena.prev = null; arenaTick(); return; } }
@@ -598,9 +598,14 @@ function undoStep() {
   sel = null; render();
 }
 {
-  const bar = $('actionbar');
+  const bar = $('actionbar'), AUTO_VITE = /^a(Auto|Main|Vite)$/;
+  // combat automatique : le bandeau se redessine sans cesse ; entre l'appui et le relâché, le bouton était remplacé et le clic perdu (23/12/2026)
+  bar.addEventListener('pointerdown', e => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (b && e.button === 0 && arena && AUTO_VITE.test(b.id)) arenaButton(b.id);
+  });
   bar.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
+    if (AUTO_VITE.test(b.id) && e.detail > 0) return; // souris : déjà fait à l'appui (ci-dessous) ; le clavier passe ici
     if (b.id.startsWith('a') && arena) arenaButton(b.id);
     else if (b.id === 'terrChip') { e.stopPropagation(); legendOpen = !legendOpen; terrInfo = legendOpen ? (b.dataset.t as TerrainKey) || 'plaine' : null; b.setAttribute('aria-expanded', String(legendOpen)); $('legend').innerHTML = legendHtml(); }
     else if (b.id === 'undo') undoStep();
