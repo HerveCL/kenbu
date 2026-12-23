@@ -12,7 +12,13 @@ type G = THREE.BufferGeometry;
 type Bruit = (x: number, z: number, seed?: number) => number;
 /** Couleur qui désigne une fenêtre : sombre le jour, éclairée au crépuscule et la nuit (voir `aerer`). */
 const FENETRE = 0.99;
-export const valleeOn = () => typeof location === 'undefined' || new URLSearchParams(location.search).get('vallee') !== 'non';
+/** Décors de fond du plateau. Un nouveau décor (Fuji, mer, château…) s'ajoute ici : l'atelier des décors (F9) le propose alors tout seul. */
+export type Fond = 'vallee' | 'aucun';
+export const FONDS: { id: Fond; nom: string }[] = [{ id: 'vallee', nom: 'Vallée' }, { id: 'aucun', nom: 'Aucun' }];
+let fond: Fond = typeof location !== 'undefined' && new URLSearchParams(location.search).get('vallee') === 'non' ? 'aucun' : 'vallee';
+export const fondOn = () => fond;
+export function setFond(f: Fond) { fond = f; }
+export const valleeOn = () => fond !== 'aucun';
 
 /** Profondeur de la vallée sous le champ de bataille. */
 export const CREUX = 5;
