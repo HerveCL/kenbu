@@ -178,14 +178,36 @@ function donnerPays(t: Record<string, TerrainKey>, pays: TerrainKey, seed: numbe
   if (pays === 'plaine') { autres.forEach(c => { if (rand() < PAYS_PLAINE) mettre(c, 'plaine'); }); return; }
   autres.forEach(c => { if (rand() < 0.65) mettre(c, pays); });
   const compte = (k: TerrainKey) => neutres.filter(c => t[key(c.q, c.r)] === k).length, but = Math.round(neutres.length * PAYS_PART);
+  if (SHAPE === 'allonge') { // une seule bande de plaine : un chemin qui serpente d'un camp à l'autre ; le pays prend le reste
+    const chemin = cheminDePlaine(rand), sur = new Set(chemin.map(c => key(c.q, c.r)));
+    moitie.forEach(c => { const k = key(c.q, c.r); if (sur.has(k)) mettre(c, 'plaine'); else if (t[k] === 'plaine') mettre(c, pays); });
+    for (const c of autres) if (compte(pays) < but && t[key(c.q, c.r)] !== 'plaine') mettre(c, pays);
+    return;
+  }
   while (compte(pays) < but) { // de proche en proche : une case de plaine voisine du pays compte double, ou triple
     const libres = moitie.filter(c => t[key(c.q, c.r)] === 'plaine').map(c => ({ c, n: (1 + Math.min(2, neutres.filter(o => t[key(o.q, o.r)] === pays && dist(o, c) === 1).length)) * rand() })).sort((a, b) => b.n - a.n);
     if (!libres.length) break;
     mettre(libres[0].c, pays);
   }
 }
+/** Chemin de plaine large d'une case, jamais droit (Hervé, 23/12/2026 : « au maximum un chemin de plaine qui serpente », au lieu d'une large bande). En miroir, il passe par les deux cases du milieu ; de là, il longe un camp ou file vers le bord du plateau, et l'inverse de l'autre côté : un S. */
+export function cheminDePlaine(rand: () => number): Hex[] {
+  const milieu = { q: -1, r: 0 }, trouves: Hex[][] = [], colle = (a: Hex, b: Hex) => dist(a, b) === 1;
+  const avance = (l: Hex[]) => {
+    if (l.length >= CHEMIN[0]) trouves.push(l);
+    if (l.length === CHEMIN[1]) return;
+    const fin = l[l.length - 1];
+    // une case ne touche que la précédente, sinon le chemin s'élargirait ; jamais tout droit du milieu vers le camp
+    for (const n of neighbors(fin.q, fin.r)) if (zoneOf(n.q, n.r) === -1 && n.r !== 0 && !l.some(c => c !== fin && dist(c, n) < 2) && !l.some(c => colle(mirror(c.q, c.r), n))) avance([...l, n]);
+  };
+  avance([milieu]);
+  const moitie = trouves[Math.floor(rand() * trouves.length)];
+  return [...moitie.slice().reverse(), ...moitie.map(c => mirror(c.q, c.r))];
+}
+/** Longueur d'une moitié du chemin, en cases. */
+const CHEMIN = [3, 4];
 /** Part des cases du milieu prises par le terrain du pays, et part des autres terrains qui s'effacent dans un pays de plaine. */
-export const PAYS_PART = 0.4, PAYS_PLAINE = 0.5;
+export const PAYS_PART = 0.5, PAYS_PLAINE = 0.5;
 
 // ---------- pions ----------
 export function level(xp: number) { let l = 1; LEVELS.forEach((n, i) => { if (xp >= n) l = i + 1; }); return l; }
