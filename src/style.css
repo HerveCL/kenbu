@@ -369,15 +369,17 @@ html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 110px))}
 .objectif .opap{position:absolute;left:14%;right:13%;top:27%;bottom:27%;background:#efe4c8;box-shadow:inset 0 0 14px #b0935a}
 .objectif .otx{position:absolute;left:19%;right:18%;top:26%;bottom:24%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Faustina","Shippori Mincho",serif;line-height:1.08}
 .objectif .ot{font-size:13px}.objectif .ot span{font:800 .72em "Shippori Mincho",serif}
-.objectif .os{display:none}.objectif .oe{font-size:10px}
+.objectif .oe{font-size:10px}
 .objectif .odots{display:flex;gap:4px;margin:2px 0}
 .objectif .odots i{width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #a8322a}.objectif .odots i.d{background:#a8322a}
-html[data-pc=N] .objectif{position:fixed;top:98px;left:8px;width:clamp(230px,17.7vw,340px)}
-html[data-pc=N] .objectif .ot{font-size:clamp(17px,1.3vw,25px)}
-html[data-pc=N] .objectif .os{display:block;font-size:clamp(12px,.85vw,16px);margin-top:3px}
-html[data-pc=N] .objectif .oe{font-size:clamp(12px,.85vw,16px);color:#8f2f22}
-html[data-pc=N] .objectif .odots{gap:7px;margin:5px 0 4px}
-html[data-pc=N] .objectif .odots i{width:clamp(9px,.65vw,12px);height:clamp(9px,.65vw,12px)}
+/* réduit d'un tiers (Hervé, 23/12/2026) ; textes jamais sous 15 px, la consigne passe au survol */
+html[data-pc=N] .objectif{position:fixed;top:78px;left:8px;width:clamp(212px,11.9vw,228px)}
+html[data-pc=N] .objectif .otx{left:15%;right:14%;pointer-events:auto}
+html[data-pc=N] .objectif .ot{font-size:17px;line-height:1.05}
+html[data-pc=N] .objectif .oe{font-size:15px;line-height:1.05;color:#8f2f22}
+html[data-pc=N] .objectif .odots{gap:6px;margin:4px 0 3px}
+html[data-pc=N] .objectif .odots i{width:11px;height:11px}
+html[data-pc=N] .objectif .btip{left:16%;right:auto;top:82%;bottom:auto}html[data-pc=N] .objectif .otx:hover~.btip{visibility:visible}
 .hex.goal{stroke:#c3362b;stroke-width:3}
 .goalkj{font:800 15px "Faustina","Shippori Mincho",serif;fill:#c3362b;stroke:#efe6d2;stroke-width:3px;paint-order:stroke;text-anchor:middle;pointer-events:none}
 /* Fenêtre trop petite pour le jeu (moins de 1 100 × 600) : le téléphone n'est plus pris en charge (Hervé, 22/12/2026) */
