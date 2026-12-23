@@ -38,7 +38,7 @@ async function tour(width, height) {
   await click('#aNew'); for (let i = 1; await page.$('#tNext'); i++) { await verifie('aide-' + i, '#modalBody', 1); await click('#tNext'); } await verifie('aide-6', '#modalBody', 1); await click('#tDone');
   await verifie('partie-vide', '.dpage', 0);
   await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
-  if (!/1 bannière/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
+  if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
   for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
   await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]'); await click('[data-regle="terr:non"]');
@@ -60,7 +60,12 @@ async function tour(width, height) {
   await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });
   await click('.campagne .go'); await verifie('arrivee', S, 1); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
   if (await page.evaluate(() => /Ōmi/.test(document.querySelector('.campagne svg')?.textContent || ''))) note('carte', 'le château d\'Ōmi est montré au départ (Hervé, 22/12/2026 : caché jusqu\'à la dernière marche)');
-  await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1); await click('[data-act=accept]'); await page.waitForTimeout(1700); await verifie('camp', S, 1);
+  await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1);
+  // la renommée passe de 6 à 7 après la 2e bataille : annoncé dans le bilan, et seulement là (Hervé, 23/12/2026)
+  if (await page.$('.ledger .ren')) note('bilan' + suf, 'renommée annoncée trop tôt');
+  await page.evaluate(() => { const d = window.kenbuDebug.campDebug, n = d.c.nodes.find(n => n.id === d.c.current.node); n.step = 1; d.goto('bilan'); }); await verifie('bilan-renommee', S, 1);
+  if (!/Ta renommée grandit\s*6 → 7/.test(await page.textContent('.ledger .ren').catch(() => ''))) note('bilan' + suf, 'renommée qui grandit pas annoncée');
+  await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.nodes.find(n => n.id === d.c.current.node).step = 0; d.goto('bilan'); }); await click('[data-act=accept]'); await page.waitForTimeout(1700); await verifie('camp', S, 1);
   if (await page.$('.neuf')) note('camp', 'surlignage jaune encore là (retiré par Hervé, 22/12/2026)');
   await click('[data-act=map]'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-carte-choix${suf}.png` }); await click('.campagne [data-act=camp]');
   const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
