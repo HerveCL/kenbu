@@ -16,10 +16,11 @@
 .campement .cpor.kit::before{display:none}.campement .cpor.kit img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .campement .libre{align-items:center}.campement .libre .cpor::before{background:var(--sepia);opacity:.09}
 /* le kit de soin, posé sur le portrait de son porteur */
-.campement .kitp{--k:calc(var(--c)*.36);position:absolute;right:-6px;bottom:-4px;z-index:2;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border-radius:50%;background:#f1e7cd;box-shadow:0 0 0 1.5px var(--sepia),0 2px 5px #0004}
+.campement .kitb{position:absolute;right:-6px;bottom:-4px;z-index:2;width:calc(var(--c)*.36);height:calc(var(--c)*.36)}.campement .kitb:hover{z-index:9}
+.campement .kitp{display:grid;place-items:center;width:100%;height:100%;padding:0;border-radius:50%;background:#f1e7cd;box-shadow:0 0 0 1.5px var(--sepia),0 2px 5px #0004}
 .campement .kitp img{width:84%;height:74%;object-fit:contain;mix-blend-mode:multiply}.campement .kitp>b{position:absolute;right:-2px;top:-4px;font:700 17px/1 Faustina,serif}
 .campement .kitp[aria-disabled]{cursor:default}.campement .kitp:not([aria-disabled]):hover,.campement .kitp.on{background:#fff8e4;box-shadow:0 0 0 3px var(--sepia),0 2px 5px #0004}
-.campement .kitp:hover>.btip,.campement .kitp:focus-visible>.btip{visibility:visible}#campagne .campement .kitp .btip{left:0;right:auto;top:calc(100% + 8px);bottom:auto;text-align:left}
+.campement .kitb:hover>.btip,.campement .kitp:focus-visible+.btip{visibility:visible}#campagne .campement .kitb .btip{left:0;right:auto;top:calc(100% + 8px);bottom:auto;text-align:left}
 /* troupes */
 .campement .cgrille{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 40px;padding-top:12px}
 .campement .ct{position:relative;display:flex;gap:14px;min-width:0;min-height:192px}.campement .ct:not(.libre){align-items:flex-start}
