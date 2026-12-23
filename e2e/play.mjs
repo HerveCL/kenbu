@@ -533,6 +533,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
           if (!jr.vis || !jr.atEnd) note(vp.name, 'journal ouvert hors de l\'écran, ou pas descendu jusqu\'à la dernière action ' + JSON.stringify(jr));
           await page.click('#logTop summary');
           if (await page.evaluate(() => document.getElementById('logBox').open)) note(vp.name, 'journal : ne se referme pas');
+          // refermé, puis écran redessiné aussitôt (machine lente) : il se rouvrait et cachait des cases (GitHub, 23/12/2026)
+          if (await page.evaluate(async () => { const clic = () => document.querySelector('#logTop summary').click(); clic(); await new Promise(r => setTimeout(r, 100)); clic(); window.kenbuDebug.render(); await new Promise(r => setTimeout(r, 100)); return document.getElementById('logBox').open; })) note(vp.name, 'journal : refermé, il se rouvre quand l\'écran est redessiné aussitôt');
         }
       }
       if (st.done && vp.v3d && !shot.ghost) { shot.ghost = true; // bug vu par Hervé le 19/12/2026 : au combat suivant, un pion du combat d'avant apparaissait une seconde et tombait
@@ -548,7 +550,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       figes = sig === arSig ? figes + 1 : 0; arSig = sig;
       if (figes > 20) {
         note(vp.name, 'arène : les clics restent sans effet ' + JSON.stringify(await page.evaluate(() => { const A = window.kenbuDebug.arena.A, f = window.kenbuDebug.Arena.fighter(A, A.active), c = document.querySelector(`.afig[data-id="${f.id}"]`), r = c && c.getBoundingClientRect(), e = r && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-          return { active: f, moved: A.moved, acts: window.kenbuDebug.Arena.aiChoose(A), dessous: e && e.outerHTML.slice(0, 200), ecran: [innerWidth, innerHeight, scrollX, scrollY], menu: !document.getElementById('accueil').hidden }; })));
+          return { active: f, moved: A.moved, acts: window.kenbuDebug.Arena.aiChoose(A), dessous: e && e.outerHTML.slice(0, 200), ecran: [innerWidth, innerHeight, scrollX, scrollY], menu: !document.getElementById('accueil').hidden, journal: document.getElementById('logBox')?.open }; })));
         await page.screenshot({ path: `shots/${vp.name}-fige.png` }); break; }
       const acts = await page.evaluate(() => { const d = window.kenbuDebug; return d.Arena.aiChoose(d.arena.A); });
       for (const a of acts) {
