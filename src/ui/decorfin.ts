@@ -22,7 +22,7 @@ const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux
 /** Objet du jeu -> modèle détaillé. Les autres gardent leur modèle actuel. */
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
-  return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', souche2: 'souche2', tronc: 'tronc', troncmousse: 'troncmousse', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
+  return ({ pin: 'pin', pin2: 'cedre', 'cedre-jeune': 'cedre-jeune', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', souche2: 'souche2', tronc: 'tronc', troncmousse: 'troncmousse', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
     'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
@@ -63,12 +63,12 @@ function teintes(n: string) {
 
 /** Pins refaits (Hervé, 23/12/2026 : de près, peinture floue, feuillage en paquets, tronc violet) : bois à la plume et bouquets d'aiguilles peints,
  *  les mêmes images pour tous ; la couleur vient de chaque sommet. Une seule matière par arbre. Préparation : tools/objets/catalogue/pins.py. */
-export const PINS_REFAITS = ['cedre', 'pinhaut', 'pin', 'matsu'];
+export const PINS_REFAITS = ['cedre', 'cedre-jeune', 'pinhaut', 'pin', 'matsu'];
 async function chargerPin(n: string): Promise<Objet> {
   const [d, map, ecorce] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image('aiguilles.webp', true), image('ecorce.webp', false)]);
   if (ecorce) ecorce.wrapS = ecorce.wrapT = THREE.RepeatWrapping;
   const mat = new THREE.MeshToonMaterial({ map, gradientMap: toonRamp(), side: THREE.DoubleSide });
-  mat.onBeforeCompile = sh => { enneiger(sh as never, 0.8);
+  mat.onBeforeCompile = sh => { enneiger(sh as never, 0.8, undefined, 0.58); // neige sur le dessus des branches seulement : la forêt reste verte en hiver (Hervé, 23/12/2026 : on ne la reconnaissait plus)
     sh.uniforms.uEcorce = { value: ecorce };
     sh.vertexShader = 'attribute vec4 teinte; varying vec4 vTeinte; varying vec3 vBois, vCote;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTeinte = teinte; vBois = position; vCote = abs(normal);');
     sh.fragmentShader = 'uniform sampler2D uEcorce; varying vec4 vTeinte; varying vec3 vBois, vCote;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
