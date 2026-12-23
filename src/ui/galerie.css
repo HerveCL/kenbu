@@ -8,7 +8,7 @@
 .gnom .nmin{box-sizing:border-box;width:0;min-width:100%;max-width:none;padding:0;font:inherit;color:var(--sepia);border-bottom:2px solid transparent}
 .gnom .crayon{flex:none;opacity:.55}.gnom:hover .crayon{opacity:1}.gnom:hover .nmin,.gnom .nmin:focus{border-bottom-color:var(--sepia2)}.gnom .nmin:focus{background:#4a2c1812}
 #galerie .drang{font-size:17px;margin:6px 0 14px}
-#galerie .recit{max-width:26ch;font-size:22px;line-height:1.35;color:var(--sepia)}
+#galerie .recit{max-width:44ch;font-size:22px;line-height:1.35;text-wrap:pretty;color:var(--sepia)}
 .gal{flex:1;min-height:0;display:grid;gap:clamp(4px,1vh,12px) 14px;align-content:center}
 .g-soldat{--g:min(19.5vh,7vw);grid-template-columns:repeat(7,1fr)}.g-cavalier{--g:min(29vh,10.4vw);grid-template-columns:repeat(5,1fr)}.g-roi{--g:min(42vh,17vw);grid-template-columns:repeat(3,1fr)}.g-roi:has(:nth-child(4)){--g:min(28vh,17vw);grid-template-columns:repeat(2,auto);justify-content:space-evenly}
 #galerie .vis{display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;min-height:0;height:auto;padding:0;border:0;border-radius:6px;background:none;box-shadow:none}
@@ -23,3 +23,4 @@
 :is(.dpor,.cpor):has(>.bvisage:hover)::before{filter:brightness(.8) saturate(1.3)}
 @media(max-width:1279px){.gal{column-gap:6px}}
 @media(max-height:820px){#galerie .recit{font-size:17px}}
+@media(max-height:700px){#galerie .un>.dpor{--c:min(100%,33vh)}#galerie .drang{margin:2px 0 8px}#galerie .recit{line-height:1.28}}
