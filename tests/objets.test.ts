@@ -84,7 +84,9 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];
     assert.ok(near.d > 0.5, `${p.k} trop près du centre d'une case (${near.d.toFixed(2)})`);
-    assert.ok(p.z < near.z || (p.h < 0.25 && ['fougere', 'buisson'].includes(p.k)), `${p.k} devant le pion (côté caméra)`); // devant : plantes au ras du sol seulement
+    // devant : plantes au ras du sol, et (sous-bois choisi par Hervé, 23/12/2026) cailloux et branche couchée, encore plus bas, à la cheville des pions
+    const ras = (p.h < 0.25 && ['fougere', 'buisson'].includes(p.k)) || (p.h < 0.15 && ['pierres-petit', 'tronc'].includes(p.k));
+    assert.ok(p.z < near.z || ras, `${p.k} devant le pion (côté caméra)`);
     const gy = on.height(p.x, p.z); assert.ok(p.y <= gy + 0.05 && p.y > gy - 0.1 - 0.35 * p.h, `${p.k} posé sur le sol (ou un peu enfoncé)`);
   }
 });

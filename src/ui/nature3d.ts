@@ -209,7 +209,7 @@ export function natureBoard(v: NatureBoardIn) {
         flore(ci, c, [['fougere', 2, 0.28, 0.1], [r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse', r(ci, 171) < 0.5 ? 1 : 0, 0.2, 0.05]]);
         // sous-bois au ras du sol, sur le tour de la case ; le milieu reste libre pour les pions
         const tour = (k: ObjetKey, n: number, g: number, r0: number, r1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) poses.push({ k, ...pt(r(ci, g + i) * 2, r0 + r(ci, g + 10 + i) * r1), h: h0 + r(ci, g + 20 + i) * h1, rot: r(ci, g + 30 + i) * 6.28 }); };
-        tour('fougere', 7, 400, 0.55, 0.33, 0.1, 0.09); tour('pierres-petit', 4, 440, 0.5, 0.35, 0.07, 0.07);
+        tour('fougere', 7, 400, 0.55, 0.33, 0.1, 0.09); tour('pierres-petit', 4, 440, 0.55, 0.3, 0.07, 0.07);
         poses.push({ k: 'tronc', ...pt(1.2 + r(ci, 480) * 0.6, 0.62), h: 0.09, rot: 0.3 + r(ci, 481) * 0.8 });
         [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 }));
       } else for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;

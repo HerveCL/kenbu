@@ -129,6 +129,7 @@ html[data-pc=N] .bin .bact{width:420px}html[data-pc=N] .bin.abar .bact{width:444
 html[data-pc=N] #actionbar .bin .bsc{min-width:120px;padding:0 14px;margin-left:12px}html[data-pc=N] .bin #aAuto{margin-left:6px}html[data-pc=N] .bin .bact:has(.bsc):not(:has(#aAuto)){padding-right:44px}
 
 }
+@media(max-width:1365px){html[data-pc=N] .bin.abar .bv{margin:0 6px}html[data-pc=N] .bin .fstrip{gap:8px}html[data-pc=N] .bin .fpart+.fpart{padding-left:8px}html[data-pc=N] .bin .fpart>div{gap:6px}} /* trois groupes dans la file (tombés) : la pause ne sort plus de l'écran */
 @media(min-width:1366px) and (max-width:1459px){html[data-pc=N]{--bz:1}}
 @media(min-width:1270px) and (max-width:1365px){html[data-pc=N]{--bz:.95}}
 @media(max-width:1269px){html[data-pc=N]{--bz:.82}}
