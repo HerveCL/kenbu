@@ -55,8 +55,20 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
   ],
 };
 
-/** Seigneurs de Kurogane et de Yukishiro (Hervé, 23/12/2026), rencontrés en campagne seulement ; leurs vies attendent l'accord d'Hervé. */
-[['Iwao', 'Genba', 'Tsuneo'], ['Yukio', 'Fuyuki', 'Hajime']].forEach((noms, k) => noms.forEach((nom, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = { nom, histoire: '' }; }));
+/** Seigneurs de Kurogane et de Yukishiro (vies approuvées par Hervé le 24/12/2026), rencontrés en campagne seulement. */
+const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
+  [
+    { nom: 'Iwao', histoire: 'Son château a tenu onze mois de siège. Il pesait lui-même le riz de chaque foyer, le sien compris, et a fait exécuter un intendant pour deux mesures cachées. Il mange beaucoup depuis. Il ne laisse jamais un grain au fond du bol.' },
+    { nom: 'Genba', histoire: 'Il a pris trois forteresses sans un assaut, en promettant la vie sauve à ceux qui ouvriraient. Il a tenu parole deux fois. Il reçoit les messagers avec le sourire, les fait bien nourrir et retient le nom de leurs enfants.' },
+    { nom: 'Tsuneo', histoire: 'Il est entré dans une tour en feu pour sauver les registres du clan. Il en est ressorti sans voix, le bas du visage brûlé. Il commande au tambour, et ses hommes connaissent neuf batteries. Au printemps, il mène lui-même les bœufs du premier labour.' },
+  ],
+  [
+    { nom: 'Yukio', histoire: 'Il a chassé le lièvre en raquettes avant de savoir lire. Un hiver, il a conduit par les crêtes quatre cents hommes que l\'ennemi croyait bloqués par la neige. Trente et un ont gelé. Chaque année, la première nuit de neige, il dort dehors.' },
+    { nom: 'Fuyuki', histoire: 'Il a succédé à son père à seize ans. Le conseil attendait qu\'il se taise. Il a demandé les comptes des greniers : il en manquait un tiers. Deux conseillers sont partis dans la nuit. Il a gardé leurs fils auprès de lui et leur apprend à compter.' },
+    { nom: 'Hajime', histoire: 'Il dresse ses faucons lui-même et les relâche au bout de trois hivers. Son frère servait un autre maître, sur l\'autre rive du fleuve. Ils se sont envoyé des oiseaux pendant dix ans. Le dernier est revenu seul, le lendemain de la bataille.' },
+  ],
+];
+SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
 
 /** Numéros des visages d'un rang (seigneurs : ceux du clan ; un clan sans seigneurs à lui a ceux de Mitsuboshi). */
 export function reserve(owner: Player, type: UnitType, clan?: string): number[] {
