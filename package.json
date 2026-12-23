@@ -10,8 +10,8 @@
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "node e2e/play.mjs && node e2e/campagne.mjs && node e2e/arene-cam.mjs && node e2e/sons.mjs && node e2e/heures.mjs && node e2e/bandeaux.mjs && node e2e/fenetres.mjs && node e2e/marche.mjs && node e2e/saisons.mjs && node e2e/menu.mjs",
-    "e2e:complet": "KENBU_COMPLET=1 node e2e/play.mjs && KENBU_COMPLET=1 node e2e/campagne.mjs && KENBU_COMPLET=1 node e2e/arene-cam.mjs && KENBU_COMPLET=1 node e2e/sons.mjs && node e2e/heures.mjs && node e2e/bandeaux.mjs && node e2e/fenetres.mjs && node e2e/marche.mjs && node e2e/saisons.mjs && node e2e/menu.mjs",
+    "e2e": "node e2e/play.mjs && node e2e/campagne.mjs && node e2e/arene-cam.mjs && node e2e/sons.mjs && node e2e/heures.mjs && node e2e/bandeaux.mjs && node e2e/fenetres.mjs && node e2e/marche.mjs && node e2e/saisons.mjs && node e2e/menu.mjs && node e2e/gains.mjs",
+    "e2e:complet": "KENBU_COMPLET=1 node e2e/play.mjs && KENBU_COMPLET=1 node e2e/campagne.mjs && KENBU_COMPLET=1 node e2e/arene-cam.mjs && KENBU_COMPLET=1 node e2e/sons.mjs && node e2e/heures.mjs && node e2e/bandeaux.mjs && node e2e/fenetres.mjs && node e2e/marche.mjs && node e2e/saisons.mjs && node e2e/menu.mjs && node e2e/gains.mjs",
     "capture": "node e2e/capture.mjs",
     "check": "npm run typecheck && npm test && npm run build && npm run e2e"
   },

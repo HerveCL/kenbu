@@ -49,7 +49,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .did .nmin{box-sizing:border-box;width:8ch;max-width:calc(100% - 26px);padding-inline:0;text-align:left;font:700 22px/1.15 "Faustina","Shippori Mincho",serif;color:var(--sepia);border-bottom-color:transparent}
 .dpion:hover .nmin,.did .nmin:focus{border-bottom-color:var(--sepia2)}
 .drang{display:flex;align-items:center;gap:7px;font-size:15px;color:var(--sepia2);white-space:nowrap}
-.drang .seig{font-weight:700;color:var(--sepia)}.drang .seig em{font-style:normal;color:#a87a1c}
+.drang .seig{font-weight:700;color:var(--sepia)}
 .darmes{display:flex;gap:1px}.darmes svg{max-width:100%}
 .darmes button{flex:1 1 0;min-width:0;max-width:42px;height:34px;min-height:0;padding:0;border:0;border-radius:6px;background:none;box-shadow:none;display:grid;place-items:center;opacity:.55;transition:opacity .15s}
 .dpion:hover .darmes button,.darmes button:focus-visible{opacity:.85}

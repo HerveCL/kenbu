@@ -103,7 +103,8 @@ export const WOUND_KEYS = Object.keys(WOUNDS) as WoundKey[];
 const hurt = (u: { wounds?: WoundKey[] }, w: WoundKey) => (u.wounds || []).filter(x => x === w).length;
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];
-const LEVELS = [0, 2, 5, 9];
+/** Expérience à atteindre pour chaque niveau, du 1 au 4. */
+export const LEVELS = [0, 2, 5, 9];
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 // ---------- aléatoire reproductible ----------

@@ -1,5 +1,5 @@
 /* Kenbu – écrans de la campagne (choix d'Hervé le 21/12/2026) : carte ancienne à l'encre, registre sur papier pour le bilan, le camp et les haltes. */
-.campagne{--sepia:#4a2c18;--sepia2:#6b4a2e;--red:#b8332a;--light:#e3d9c0;--lmute:#b2a78e;--bengara:#8F4536;--or:#E3C468;
+.campagne{--sepia:#4a2c18;--sepia2:#6b4a2e;--red:#b8332a;--light:#e3d9c0;--lmute:#b2a78e;--bengara:#8F4536;--gain:#4b6b2f;--or:#E3C468;
   position:fixed;inset:0;z-index:8;overflow:hidden;background:#1d2023;color:var(--light);font-family:"Faustina","Shippori Mincho",serif}
 .campagne[hidden]{display:none}
 .campagne button{font-family:inherit;cursor:pointer}
@@ -89,7 +89,6 @@
 .campagne .sheet>*{flex-shrink:0}
 .campagne .sheet .nm{font:22px "Faustina","Shippori Mincho",serif;line-height:1.05}
 .campagne .ty{font-size:13px;display:flex;align-items:center;gap:6px;margin-top:2px;color:var(--sepia2)}
-.campagne .lordst{color:#c99a2e}
 .campagne .sheet .btn{min-height:36px;box-shadow:none;border-radius:8px;font:700 14px "Faustina","Shippori Mincho",serif;padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f4ecd9;border:1.5px solid #4a2c18aa;color:var(--sepia)}
 .campagne .sheet .btn:not(.main):hover:not(:disabled){background:#fbf5e6}
 .campagne .sheet .btn.main:hover{filter:brightness(1.1)}
@@ -106,7 +105,7 @@
 .campagne .card{border-radius:12px;padding:14px;text-align:center;border:1.5px solid #4a2c1866;background:#f6efdd99;display:flex;flex-direction:column;align-items:center;gap:2px}
 .campagne .card .portrait{margin-bottom:8px}
 .campagne .card .ev{margin-top:8px;font-size:14px;line-height:1.4}
-.campagne .card .up{display:inline-block;margin-top:8px;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px;background:#c99a2e22;border:1px solid #c99a2e;color:#7a5a12}
+.campagne .card .up{display:inline-block;margin-top:8px;border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px}
 .campagne .card.fall{background:#e9e0cb99}.campagne .card.fall .nm{text-decoration:line-through 1px}
 .campagne .card.fall .portrait img{filter:grayscale(1) contrast(1.1)}
 .campagne .card .cross{font:800 20px "Shippori Mincho",serif;color:var(--red)}
