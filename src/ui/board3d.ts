@@ -32,6 +32,7 @@ import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
+import { reglerOmbre } from './ombres3d';
 import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
@@ -774,7 +775,7 @@ export class Board3D {
     if (this.big) { if (this.but && idleTick) this.but.avance((now - (this.idleAt || now)) / 1000, null); if (this.effacerArbres(calm)) moving = true; this.fouler(); }
     this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
-    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; }
+    if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; }
     this.dirty = false;
     if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
   }
@@ -809,7 +810,9 @@ export class Board3D {
   /** Pour les tests : fond peint affiché (nombre de plans). */
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
-  renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
+  private dessiner() { reglerOmbre(); this.renderer.render(this.scene, this.camera); }
+  renderNow() { this.dessiner(); this.frames++; }
   /** Temps qu'il reste aux marches en cours (ms) : l'adversaire attend que son pion soit arrivé avant d'enchaîner. */
   walkLeft() { let t = 0; const now = performance.now(); this.pawns.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   /** Pour les tests : relance l'image suivante (après avoir quitté le mode rapide). */

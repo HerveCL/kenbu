@@ -20,13 +20,13 @@ test('été par défaut : sols et herbes du jeu, pas de neige', () => {
 test('hiver : neige, sols enneigés, ni fougères ni iris ; chaque sol de saison existe', () => {
   setSaison('hiver'); assert.strictEqual(NEIGE.value, 1); assert.ok(!pousse('fougere') && !pousse('iris') && pousse('rochers'));
   assert.notDeepStrictEqual(herbesDeSaison([1]), [1]);
-  for (const s of SAISONS) { setSaison(s); for (const n of ['peint-prairie', 'peint-roche', 'peint-feuilles', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${solDeSaison(n)}.webp`), solDeSaison(n)); }
+  for (const s of SAISONS) { setSaison(s); for (const n of ['peint-prairie', 'peint-roche', 'peint-mousse', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${solDeSaison(n)}.webp`), solDeSaison(n)); }
   setSaison('ete'); assert.strictEqual(NEIGE.value, 0);
 });
 
-test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 13 Mo', () => {
+test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 14 Mo', () => {
   const f = readdirSync('src/assets/decor'); assert.ok(!f.some(x => x.endsWith('.glb')));
-  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 13e6); // 11 Mo avant le matsu et le pin sur rocher (Hervé, 23/12/2026) ; un combat ne charge que trois pins sur cinq
+  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 14e6); // 11 Mo avant le matsu et le pin sur rocher, 12,9 avant la 2e souche et le tronc moussu de la forêt (Hervé, 23/12/2026) ; un combat ne charge que trois pins sur cinq
   for (const x of f.filter(x => x.endsWith('.json'))) {
     const n = x.slice(0, -5), g = forme(lire(n)); g.computeBoundingBox(); const b = g.boundingBox!;
     assert.ok(Math.abs(b.min.y) < 0.02 && Math.abs(b.max.y - 1) < 0.02, n); assert.ok(Math.abs(b.min.x + b.max.x) < 0.05 && Math.abs(b.min.z + b.max.z) < 0.05, n);

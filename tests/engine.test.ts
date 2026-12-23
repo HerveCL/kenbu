@@ -108,7 +108,7 @@ test('combat déterministe, ordre par initiative', () => {
   assert.ok(!sides.includes('DD'), sides);
 });
 
-test('sabre court +1 dégât en bambouseraie, nodachi -1', () => {
+test('sabre court +1 dégât en forêt, nodachi -1', () => {
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'wakizashi', xp: 0 }, 'bambou').dmg, 3);
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'nodachi', xp: 0 }, 'bambou').dmg, 3);
   assert.strictEqual(S.stats({ type: 'soldat', weapon: 'nodachi', xp: 0 }, 'plaine').dmg, 4);
@@ -195,7 +195,7 @@ test('journal lisible : le nodachi touche deux cibles en une seule ligne, les ti
   assert.match(b.log[0], /tire à l'arc avant le contact/);
 });
 
-test("tirs d'arc avant le contact : plaine 1, colline 2, rizière 2, bambouseraie 0", () => {
+test("tirs d'arc avant le contact : plaine 1, colline 2, rizière 2, forêt 0", () => {
   assert.deepStrictEqual(['plaine', 'colline', 'riziere', 'bambou'].map(t => S.TERRAINS[t].volleys), [1, 2, 2, 0]);
 });
 

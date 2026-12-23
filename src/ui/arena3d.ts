@@ -13,8 +13,9 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { marksWidth, drawMarks, MARK_H, MARK_PX, type Mark } from './marques3d';
 import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
-import { natureArena, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
+import { natureArena, obstacleForet, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
+import { ombreArene, reglerOmbre } from './ombres3d';
 import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -155,7 +156,7 @@ export class Arena3D {
   private eauFixe: number | null = null;
   eau3d() { const w = this.extra?.getObjectByName('eau'); return w ? (w.userData.eau as string | undefined) || 'avant' : null; }
   /** Pour les tests : version du sol de l'arène affichée (terrain, numéro, sols mêlés). */
-  solInfo: { terrain: TerrainKey; index: number; noms: string[] } | null = null;
+  solInfo: { terrain: TerrainKey; index: number; noms: string[]; variante: number } | null = null;
   /** Pour les tests : sols photographiés arrivés (couleur + relief comptent pour deux). */
   solsLoaded = 0;
   /** Pour les tests : le sol de l'arène est-il la photo du terrain ? */
@@ -247,7 +248,7 @@ export class Arena3D {
       // sol du combat (Hervé, 20/12/2026) : un sol peint par terrain, dans sa saison
       const sv = solVersion(v.terrain, v.terrain + ':' + v.obs.join('|')), fv = Number(new URLSearchParams(location.search).get('solv') || NaN); // ?solv=0|1|2 : version imposée (comparaisons)
       const VS = SOL_PEINT[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
-      this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms } : null;
+      this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms, variante: sv.variante } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
       const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so,
         nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
@@ -286,8 +287,7 @@ export class Arena3D {
         const [x, y] = k.split(',').map(Number), w = arWorld(x, y, n);
         if (paint) { // objets modélisés (Meshy) : touffes de bambous, amas de rochers, lanternes en plaine
           const lant = v.terrain === 'plaine' && oi % 2 === 0; // une lanterne sur deux obstacles de la plaine (Hervé, 18/12/2026)
-          if (v.terrain === 'bambou') { // trois touffes et des tiges : toute la case est prise [[-0.26, -0.12], [0.26, -0.14], [0, 0.16]].forEach(([dx, dz], q) => poses.push({ k: 'bambou', x: w.x + dx * AR_CASE, y: ARENA_TOP - 0.02, z: w.z + dz, h: 1.15 + hash(x, y, 3 + q) * 0.3, rot: hash(x, y, q) * 6.28 }));
-            for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + hash(x, y, i), r = 0.12 + hash(x, y, i + 9) * 0.24; cul.push(E.bambooCulm(w.x + Math.cos(a) * r * AR_CASE, ARENA_TOP, w.z + Math.sin(a) * r, 0.95 + hash(x, y, i + 3) * 0.5, x * 100 + y * 10 + i)); } }
+          if (v.terrain === 'bambou') poses.push(...obstacleForet(oi + (this.solInfo?.variante || 0), w.x, w.z, q => hash(x, y, q)).filter(p => pousse(p.k))); // forêt : souches, troncs couchés, rochers, bambous
           else poses.push(lant ? { k: 'lanterne', x: w.x, y: ARENA_TOP - 0.02, z: w.z, h: 0.85, rot: 0.4 }
             : (() => { // sorte de rocher tirée au hasard parmi les quatre (rochers sans mousse d'Hervé, 18/12/2026)
               const rk = ROCHES[Math.floor(hash(x, y, 11) * ROCHES.length) % ROCHES.length], t = rocheTaille(rk, hash(x, y, 2), hash(x, y, 7), hash(x, y, 9), 1.25);
@@ -795,7 +795,7 @@ export class Arena3D {
   /** Au repos : trait à peine visible et courtes marques aux coins, claires sur les sols sombres ; lavis d'encre sous chaque obstacle. */
   private poserGrille(v: ArenaView3D) {
     const cells: { x: number; y: number }[] = []; for (let x = 0; x < v.w; x++) for (let y = 0; y < v.h; y++) cells.push({ x, y });
-    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = (v.terrain === 'bambou' && saisonOn() !== 'hiver') || wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
+    const B = this.bords(cells), wet = v.terrain === 'riziere', sombre = wet, col = sombre ? 0xe6dcc0 : 0x1c1a14, lift = wet ? 0.07 : 0.012, nom = sombre ? 'grille-claire' : 'grille';
     const T = 0.13 / AR_COIN, pt = (a: { x: number; z: number }, b: { x: number; z: number }, t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
     const marques = B.flatMap(({ a, b }) => [{ a, b: pt(a, b, T) }, { a: pt(a, b, 1 - T), b }]);
     [this.traits(nom, B, 0.02, col, sombre ? 0.13 : 0.16, lift, 2), this.traits(nom, marques, 0.034, col, sombre ? 0.5 : 0.62, lift, 2)].forEach(m => m && this.extra!.add(m));
@@ -806,7 +806,7 @@ export class Arena3D {
   private poserPortee(v: ArenaView3D) {
     this.markGroup.children.forEach(o => { if (o.name !== 'veil') (o as THREE.Mesh).geometry.dispose(); }); this.markGroup.clear(); // les traits sont refaits à chaque pion, les voiles partagés
     if (!v.reach.length) return;
-    const act = v.figs.find(f => f.active), lift = v.terrain === 'riziere' ? 0.075 : 0.02, voile = this.voile('portee', 0xf1d58a, v.terrain === 'bambou' ? 0.2 : 0.3);
+    const act = v.figs.find(f => f.active), lift = v.terrain === 'riziere' ? 0.075 : 0.02, voile = this.voile('portee', 0xf1d58a, 0.3);
     v.reach.forEach(c => { const w = arWorld(c.x, c.y, this.g), m = new THREE.Mesh(this.caseGeo(), voile); m.name = 'veil'; m.userData.cell = c.x + ',' + c.y; m.position.set(w.x, ARENA_TOP + lift, w.z); m.renderOrder = 3; this.markGroup.add(m); });
     const B = this.bords([...v.reach, ...(act ? [act] : [])]), tour = B.filter(b => b.n === 1);
     [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.085, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.045, 0xf3c64c, 1, lift + 0.01, 5)]
@@ -884,12 +884,14 @@ export class Arena3D {
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
-    if ((this.dirty || moving || idleTick) && this.visible) { this.renderer.render(this.scene, this.camera); this.frames++; if (this.mouse) this.refreshHover(); }
+    if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
     else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());
   }
-  renderNow() { this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { this.dessiner(); this.frames++; }
+  /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
+  private dessiner() { const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

@@ -46,7 +46,7 @@ test('cinq pins (Hervé, 19, 22 et 23/12/2026) : formes en volume, toutes sur le
   }
   // toutes les sortes apparaissent sur le plateau (sur quelques graines)
   S.setSize(5, 'allonge'); const seen = new Set<string>();
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 42, 2026]) { const terrain = S.makeTerrain(seed, true), l = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.map(p => p.k).filter(isPin); assert.ok(new Set(l).size <= 3, 'trop de sortes à dessiner'); l.forEach(k => seen.add(k)); }
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 42, 2026]) { const terrain = S.makeTerrain(seed, true), l = natureBoard({ cells: S.CELLS.slice(), terrain, zone: S.zoneOf, sx: 1.2, objets: true }).poses.filter(p => isPin(p.k) && terrain[p.front!] === 'colline').map(p => p.k); assert.ok(new Set(l).size <= 3, 'trop de sortes sur les collines'); l.forEach(k => seen.add(k)); }
   assert.strictEqual(seen.size, 5, 'les cinq pins : ' + [...seen]);
 }, 20000); // lit et décode trois gros fichiers : plus de 5 s sur une machine d'intégration chargée par les autres tests en parallèle
 
@@ -62,13 +62,14 @@ test('rochers sans mousse (Hervé, 18/12/2026) : dressé, dalle, petite falaise'
   for (const k of ROCHES) for (const a of [0, 1]) { const t = rocheTaille(k, a, 1, 1), w = t.h * size(k)[0] * t.sx; assert.ok(w > 0.3 && w < 2, k + ' emprise ' + w.toFixed(2)); }
 });
 
-for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond des collines et bambouseraies, loin du centre des cases`, () => {
+for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond des collines et des forêts, loin du centre des cases`, () => {
   S.setSize(5, 'allonge');
   const terrain = S.makeTerrain(seed, true), cells = S.CELLS.slice();
   const off = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2 }), on = natureBoard({ cells, terrain, zone: S.zoneOf, sx: 1.2, objets: true });
   assert.strictEqual(off.poses.length, 0, 'sans objets : tout dessiné par le code');
   const hills = cells.filter(c => terrain[c.q + ',' + c.r] === 'colline').length, bams = cells.filter(c => terrain[c.q + ',' + c.r] === 'bambou').length;
-  const pins = on.poses.filter(p => isPin(p.k)), rocks = on.poses.filter(p => isRoche(p.k));
+  // pins des collines ; ceux de la forêt (Hervé, 23/12/2026) ont leur propre test (foret.test.ts)
+  const pins = on.poses.filter(p => isPin(p.k) && terrain[p.front!] === 'colline'), rocks = on.poses.filter(p => isRoche(p.k));
   assert.ok(pins.length <= hills && (hills < 3 || pins.length >= 1), 'un pin sur la plupart des collines, pas toutes');
   assert.ok(rocks.length >= hills * 2, 'au moins deux amas de rochers par colline');
   // variété (remarque d'Hervé le 18/12/2026 : trop répétitif) : tailles et étirements différents
@@ -79,11 +80,11 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
   // pins plats (Hervé, 19/12/2026) : toujours face large vers la caméra (rotation proche de 0 ou d'un demi-tour), jamais par la tranche
   for (const p of pins.filter(p => !PINS_RONDS.includes(p.k as never))) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
-  assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 3, 'trois touffes par bambouseraie');
+  assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 2, 'deux touffes de bambous basses par forêt');
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];
     assert.ok(near.d > 0.5, `${p.k} trop près du centre d'une case (${near.d.toFixed(2)})`);
-    assert.ok(p.z < near.z, `${p.k} devant le pion (côté caméra)`);
+    assert.ok(p.z < near.z || (p.h < 0.25 && ['fougere', 'buisson'].includes(p.k)), `${p.k} devant le pion (côté caméra)`); // devant : plantes au ras du sol seulement
     const gy = on.height(p.x, p.z); assert.ok(p.y <= gy + 0.05 && p.y > gy - 0.1 - 0.35 * p.h, `${p.k} posé sur le sol (ou un peu enfoncé)`);
   }
 });

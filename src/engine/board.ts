@@ -86,7 +86,7 @@ export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: numbe
 };
 export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?: number; volleys: number }> = {
   plaine: { name: 'Plaine', cost: 1, volleys: 1 },
-  bambou: { name: 'Bambouseraie', cost: 2, volleys: 0 },
+  bambou: { name: 'Forêt', cost: 2, volleys: 0 },
   colline: { name: 'Colline', cost: 2, volleys: 2 },
   riziere: { name: 'Marais', cost: 1, costCav: 2, volleys: 2 }, // clé « riziere » gardée pour les sauvegardes ; nom affiché : Marais (Hervé). Cavalier : 2 points (le cheval s'embourbe, choix d'Hervé 13/12/2026)
 };

@@ -396,10 +396,10 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     await page.screenshot({ path: `shots/${vp.name}-3z-zoom.png` });
     await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.keyboard.press('Space'); await page.waitForTimeout(100);
     if (await page.evaluate(() => window.kenbu3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'PC : Espace ne remet pas la vue d\'ensemble');
-    // bambous et roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
+    // roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
     const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
       return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
-    if (!fr.n || fr.bad.length) note(vp.name, 'PC : bambous devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+    if (!fr.n || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
     // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
     const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
     await page.waitForTimeout(700);
@@ -477,9 +477,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
           if (await page.$('.atip')) note(vp.name, 'effets du terrain : ne se referment pas');
           // flèche de bonus sur la fiche (bonus prêté le temps d'une capture, puis rendu)
           const arrow = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), old = f.mods;
-            f.mods = { dmg: { v: 1, why: 'Bambouseraie' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet :is(.schips, .sst) em')].map(e => e.className + ':' + e.title);
+            f.mods = { dmg: { v: 1, why: 'Forêt' }, def: { v: -1, why: 'essai' } }; d.render(); const em = [...document.querySelectorAll('#asheet :is(.schips, .sst) em')].map(e => e.className + ':' + e.title);
             const h = document.getElementById('aturn').offsetHeight; f.mods = old; d.render(); return { em, h }; });
-          if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Bambouseraie')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
+          if (arrow.em.length !== 2 || !arrow.em[0].startsWith('dn') || !arrow.em[1].includes('Forêt')) note(vp.name, 'flèches de bonus/malus absentes de la fiche : ' + JSON.stringify(arrow));
           (panelH[vp.name] ||= new Set()).add(arrow.h);
         }
       }

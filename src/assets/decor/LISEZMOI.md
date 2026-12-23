@@ -24,3 +24,5 @@ Modèles du catalogue public de Meshy, licence CC0 affichée sur chaque fiche (v
 Allègement du 22/12/2026 (Colline à 12 ms sur le PC d'Hervé) : `pin`, `cedre`, `pinhaut`, `saule` ramenés à ≈ 20 000 facettes (`reduire.mjs`, écart de forme de 1 % au plus), sans carte de relief pour les pins.
 
 Ajout du soir (Hervé, 22/12/2026) : `roseaux` (6 000 facettes), `buisson` (9 000), `cerisier` (20 000), tirés des originaux par `lire.py`, `allege.mjs <nom> <facettes> p 0.3` puis `emballe.py`. Teintes des herbes et des buissons selon la saison : `PLANTES` dans `src/ui/saisons.ts`.
+
+Forêt (23/12/2026) : `souche2` (souche, « Old Tree Stump ») et `troncmousse` (tronc couché moussu, « Mossy Fallen Log »), 9 000 facettes chacun, tirés des originaux Meshy d'Hervé du 20/12/2026 ; pas du catalogue.

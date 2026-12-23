@@ -57,7 +57,7 @@ test('arène : décor du terrain autour et jamais sur les cases', () => {
   }
   const col = natureArena(ex, ez, 'colline', { style: 'sol' }).userData.poses as { k: any }[];
   assert.ok(col.filter(p => isRoche(p.k)).length >= 8 && col.some(p => isPin(p.k)), 'colline : rochers et pins autour (montagne)');
-  assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => p.k === 'bambou-loin').length >= 12, 'bambouseraie : forêt de bambous autour');
+  assert.ok((natureArena(ex, ez, 'bambou', { style: 'sol' }).userData.poses as { k: string }[]).filter(p => ['pin2', 'pin3', 'arbre'].includes(p.k)).length >= 12, 'forêt : arbres mêlés autour');
   assert.ok(natureArena(ex, ez, 'riziere', { style: 'sol' }).getObjectByName('roseaux'), 'marais : roseaux');
   const plaine = tufts(natureArena(ex, ez, 'plaine', { style: 'sol' }));
   assert.ok(plaine.length > 1000 && plaine.every(p => !inGrid(p, ex - 0.2, ez - 0.2)), 'plaine : herbes hautes autour, pas sur les cases');
@@ -65,11 +65,11 @@ test('arène : décor du terrain autour et jamais sur les cases', () => {
   // massifs Meshy d'Hervé (20/12/2026) : susuki en plaine et sur la colline, fougères en bambouseraie et sur la colline
   const kinds = (t: S.TerrainKey) => (natureArena(ex, ez, t, { style: 'sol' }).userData.poses as { k: string }[]).map(p => p.k);
   assert.ok(kinds('plaine').filter(k => k === 'susuki').length >= 8, 'plaine : touffes de susuki');
-  assert.ok(kinds('bambou').filter(k => k === 'fougere').length >= 8, 'bambouseraie : fougères');
+  assert.ok(kinds('bambou').filter(k => k === 'fougere').length >= 8, 'forêt : fougères');
   assert.ok(kinds('colline').includes('susuki') && kinds('colline').includes('fougere'), 'colline : susuki et fougères');
   // Hervé, 20/12/2026 : souches et troncs couchés sur la colline, rochers et troncs couchés dans la bambouseraie
   assert.ok(kinds('colline').filter(k => BOIS.includes(k as any)).length >= 3, 'colline : souches et troncs');
-  assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'bambouseraie : rochers et troncs');
+  assert.ok(kinds('bambou').filter(k => BOIS.includes(k as any)).length >= 2 && kinds('bambou').filter(k => isRoche(k as any)).length >= 3, 'forêt : rochers et troncs');
   // Hervé, 20/12/2026 : arène de plaine sans pins, avec troncs couchés et rochers
   assert.ok(!kinds('plaine').some(k => isPin(k as any)), 'plaine : encore des pins');
   assert.ok(kinds('plaine').filter(k => k === 'tronc').length >= 3 && kinds('plaine').filter(k => isRoche(k as any)).length >= 3, 'plaine : troncs et rochers');
@@ -94,7 +94,7 @@ test('sols de l\'arène : chaque version existe, la même pendant un combat, et 
   }
   // Hervé, 20/12/2026 : ses sols peints au style des objets, par défaut ; le sol du terrain domine toujours
   assert.ok(solVersion('colline', 'x').noms.every(n => n.startsWith('peint-')), 'sols peints par défaut');
-  for (const [t, main] of [['colline', 'peint-roche'], ['riziere', 'peint-vase'], ['bambou', 'peint-feuilles'], ['plaine', 'peint-prairie']] as const)
+  for (const [t, main] of [['colline', 'peint-roche'], ['riziere', 'peint-vase'], ['bambou', 'peint-mousse'], ['plaine', 'peint-prairie']] as const)
     assert.ok(SOL_PEINT[t].every(v => v[0] === main), t + ' : le sol du terrain domine');
 });
 
@@ -141,7 +141,7 @@ test('le plateau ne charge que ses objets (ni troncs ni plantes de l\'arène)', 
   for (const p of n.poses) assert.ok(OBJETS_PLATEAU.includes(p.k), 'objet du plateau non chargé : ' + p.k);
 });
 
-test('plateau : troncs, fougères et iris dans les bambous et le marais, à la taille de la case', async () => {
+test('plateau : troncs, fougères et iris dans la forêt et le marais, à la taille de la case', async () => {
   const { OBJETS_PLATEAU, FLORE_PLATEAU } = await import('../src/ui/objets3d');
   S.setSize(5, 'allonge');
   const terrain = S.makeTerrain(42, true);
@@ -165,13 +165,11 @@ test('plateau : texture de roche sur les collines seulement si on la donne', () 
   assert.ok(m!.geometry.index ? m!.geometry.index.count > 30 : m!.geometry.getAttribute('position').count > 30);
 });
 
-// v2 (feuilles grandes dans l'image) répétée 20 fois ; v3 (Hervé, 20/12/2026 au soir : feuilles deux fois plus petites dans l'image) : 15 suffit,
-// davantage les rendait invisibles (captures) ; toujours plus répétée que les autres sols
-test('sols peints d\'Hervé (20/12/2026) : feuilles de bambou plus petites que les autres sols', async () => {
+test('sols peints : même échelle pour tous, mousse de la forêt comprise (Hervé, 23/12/2026)', async () => {
   const { solRepeat } = await import('../src/ui/nature3d');
-  assert.ok(solRepeat('peint-feuilles') >= 15, 'feuilles de bambou trop grosses');
+  assert.equal(solRepeat('peint-mousse'), 13);
   assert.equal(solRepeat('peint-vase'), 13);
-  for (const f of ['peint-feuilles', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${f}.webp`) && existsSync(`src/assets/sols/${f}-relief.webp`), f);
+  for (const f of ['peint-mousse', 'peint-vase']) assert.ok(existsSync(`src/assets/sols/${f}.webp`) && existsSync(`src/assets/sols/${f}-relief.webp`), f);
 });
 
 // Hervé, 20/12/2026 au soir : nénuphars peints (image Gemini) à plat sur l'eau du marais, plateau et arène, jamais au centre d'une case
@@ -195,8 +193,8 @@ test('arène du marais : nénuphars peints autour de la grille, jamais dans la z
   assert.ok(pts.length >= 30, 'trop peu de nénuphars');
   for (const p of pts) assert.ok(!(Math.abs(p.x) < hx && Math.abs(p.z) < hz), 'nénuphar sur la grille (Hervé, 20/12/2026 : non)');
 });
-// Hervé, 20/12/2026 au soir : branches Meshy au sol, tige de bambou dans la bambouseraie, branche ramifiée sur la colline et dans la plaine
-test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche morte en colline et plaine, hors des cases', async () => {
+// Hervé, 20/12/2026 au soir : branches Meshy au sol, tige de bambou en forêt (avec des branches mortes, 23/12/2026), branche ramifiée sur la colline et dans la plaine
+test('branches au sol de l\'arène : bambou coupé en forêt, branche morte en colline et plaine, hors des cases', async () => {
   const { BRANCHE_LONG } = await import('../src/ui/objets3d');
   const { readFileSync } = await import('node:fs');
   for (const k of ['tige', 'branche'] as const) { const s = JSON.parse(readFileSync(`src/assets/objets/${k}.json`, 'utf8')).size as number[];
@@ -205,10 +203,10 @@ test('branches au sol de l\'arène : bambou coupé en bambouseraie, branche mort
   const poses = (t: any) => natureArena(ex, ez, t, { style: 'sol', sol: { couches: [tx(), tx(), tx()] } }).userData.poses as { k: string; x: number; z: number; h: number }[];
   const want: Record<string, string> = { bambou: 'tige', colline: 'branche', plaine: 'branche' };
   for (const [t, k] of Object.entries(want)) { const ps = poses(t), b = ps.filter(p => p.k === k);
-    assert.ok(b.length >= (t === 'bambou' ? 12 : 4), `${t} : trop peu de ${k}`);
+    assert.ok(b.length >= (t === 'bambou' ? 3 : 4), `${t} : trop peu de ${k}`);
     for (const p of b) { assert.ok(!inGrid(p, ex, ez), 'branche sur une case'); const len = p.h * BRANCHE_LONG[k as 'tige'];
       assert.ok(len > 0.5 && len < 1.5, 'longueur de branche ' + len.toFixed(2)); }
-    for (const other of ['tige', 'branche']) if (other !== k) assert.ok(!ps.some(p => p.k === other), `${t} : ${other} inattendue`); }
+    for (const other of ['tige', 'branche']) if (other !== k && t !== 'bambou') assert.ok(!ps.some(p => p.k === other), `${t} : ${other} inattendue`); }
   assert.ok(!poses('riziere').some(p => p.k === 'tige' || p.k === 'branche'), 'pas de branche au marais');
   assert.ok(poses('plaine').filter(p => p.k === 'souche').length >= 1, 'plaine : une ou deux souches (Hervé, 20/12/2026)');
   assert.ok(poses('colline').filter(p => p.k === 'tronc').length >= 5, 'colline : troncs couchés en plus (Hervé, 20/12/2026)');
