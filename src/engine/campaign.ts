@@ -4,7 +4,7 @@
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
 import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
-  TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, mirror, newGame, placeOn, rng, zoneOf,
+  TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
 } from './board';
 import { CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visages, type Identity } from './names';
@@ -197,15 +197,8 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   return out;
 }
 
-/** Terrain d'une bataille : celui du jeu, avec plus de collines (montagne), de forêts ou de marais (delta). */
-export function battleTerrain(g: Game, relief: Relief, seed: number) {
-  if (relief === 'plaine') return;
-  const kind: TerrainKey = relief === 'montagne' ? 'colline' : relief === 'foret' ? 'bambou' : 'riziere';
-  const rand = rng(seed * 331 + 17);
-  const half = CELLS.filter(cl => zoneOf(cl.q, cl.r) === -1 && g.terrain[key(cl.q, cl.r)] === 'plaine')
-    .filter(cl => { const m = mirror(cl.q, cl.r); return cl.r < 0 || (cl.r === 0 && cl.q < m.q); });
-  half.forEach(cl => { if (rand() < 0.3) { const m = mirror(cl.q, cl.r); g.terrain[key(cl.q, cl.r)] = kind; g.terrain[key(m.q, m.r)] = kind; } });
-}
+/** Pays d'une bataille : le terrain de la province domine sur le plateau et tout autour (« Un pays partout », Hervé, 23/12/2026). */
+export const PAYS_RELIEF: Record<Relief, TerrainKey> = { plaine: 'plaine', montagne: 'colline', foret: 'bambou', delta: 'riziere' };
 
 /** Choisit une province. Bataille : renvoie la partie prête à jouer (ton clan à gauche, camp 0). Village ou sanctuaire : on s'y arrête. */
 export function enter(c: Campaign, id: number): Game | null {
@@ -235,9 +228,8 @@ export function porteurs(c: Campaign): Map<number, number> {
 /** Partie de la bataille en cours (la même à chaque essai). */
 export function battle(c: Campaign): Game {
   const n = node(c, c.current!.node), seed = (c.seed * 101 + n.id * 7) >>> 0 || 1;
-  const g = newGame({ seed, terrain: true, shape: 'allonge' });
+  const g = newGame({ seed, terrain: true, shape: 'allonge', pays: PAYS_RELIEF[n.relief] });
   g.rules = { renfort: true };
-  battleTerrain(g, n.relief, seed);
   const rand = rng(seed * 3 + 1);
   const kitOf = porteurs(c);
   autoPlace(g, 0, c.clan.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid) })), rand);

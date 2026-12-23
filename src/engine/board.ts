@@ -51,6 +51,7 @@ export interface Game {
   winner: Player | -1 | null; draw: boolean; phase: 'setup' | 'placement' | 'play' | 'over'; log: string[];
   kanabo?: KanaboMode;
   shape?: BoardShape; // absent = 'hex' (anciennes sauvegardes)
+  pays?: TerrainKey; // terrain du pays où se livre la bataille (absent : anciennes sauvegardes)
   rules?: Variants;
   /** Pions tombés au combat, pour le bilan de fin de partie (absent des anciennes sauvegardes). */
   fallen?: { owner: Player; type: UnitType; name?: string }[];
@@ -146,7 +147,7 @@ function zoneLong(q: number, r: number): Player | -1 {
 export const zoneOf = (q: number, r: number): Player | -1 => (SHAPE === 'allonge' ? (inLong(q, r) ? zoneLong(q, r) : -1) : r >= R - 1 ? 0 : r <= -(R - 1) ? 1 : -1);
 export const neighbors = (q: number, r: number): Hex[] => DIRS.map(([dq, dr]) => ({ q: q + dq, r: r + dr })).filter(c => inBoard(c.q, c.r));
 
-export function makeTerrain(seed: number, enabled: boolean): Record<string, TerrainKey> {
+export function makeTerrain(seed: number, enabled: boolean, pays?: TerrainKey): Record<string, TerrainKey> {
   const t: Record<string, TerrainKey> = {};
   CELLS.forEach(c => { t[key(c.q, c.r)] = 'plaine'; });
   if (!enabled) return t;
@@ -162,8 +163,29 @@ export function makeTerrain(seed: number, enabled: boolean): Record<string, Terr
       t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k;
     }
   });
+  if (pays) donnerPays(t, pays, seed);
   return t;
 }
+/** Pays d'une bataille : le terrain qui domine sur le plateau et tout autour (choix « Un pays partout » d'Hervé, 23/12/2026 : le décor n'avait rien à voir avec le plateau). */
+export const PAYS: TerrainKey[] = ['plaine', 'colline', 'bambou', 'riziere'];
+/** Partie simple : pays tiré de la partie. En campagne, c'est le relief de la province. */
+export const paysPartie = (seed: number): TerrainKey => PAYS[Math.floor(rng(seed * 6151 + 29)() * PAYS.length)];
+/** Donne la majorité au terrain du pays, en masses réunies plutôt qu'en cases éparpillées ; toujours en miroir, jamais dans les zones de départ. Un pays de plaine perd une partie de ses autres terrains. */
+function donnerPays(t: Record<string, TerrainKey>, pays: TerrainKey, seed: number) {
+  const rand = rng(seed * 331 + 17), mettre = (c: Hex, k: TerrainKey) => { const m = mirror(c.q, c.r); t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k; };
+  const neutres = CELLS.filter(c => zoneOf(c.q, c.r) === -1), moitie = neutres.filter(c => { const m = mirror(c.q, c.r); return c.r < 0 || (c.r === 0 && c.q <= m.q); });
+  const autres = moitie.filter(c => t[key(c.q, c.r)] !== 'plaine' && t[key(c.q, c.r)] !== pays);
+  if (pays === 'plaine') { autres.forEach(c => { if (rand() < PAYS_PLAINE) mettre(c, 'plaine'); }); return; }
+  autres.forEach(c => { if (rand() < 0.65) mettre(c, pays); });
+  const compte = (k: TerrainKey) => neutres.filter(c => t[key(c.q, c.r)] === k).length, but = Math.round(neutres.length * PAYS_PART);
+  while (compte(pays) < but) { // de proche en proche : une case de plaine voisine du pays compte double, ou triple
+    const libres = moitie.filter(c => t[key(c.q, c.r)] === 'plaine').map(c => ({ c, n: (1 + Math.min(2, neutres.filter(o => t[key(o.q, o.r)] === pays && dist(o, c) === 1).length)) * rand() })).sort((a, b) => b.n - a.n);
+    if (!libres.length) break;
+    mettre(libres[0].c, pays);
+  }
+}
+/** Part des cases du milieu prises par le terrain du pays, et part des autres terrains qui s'effacent dans un pays de plaine. */
+export const PAYS_PART = 0.4, PAYS_PLAINE = 0.5;
 
 // ---------- pions ----------
 export function level(xp: number) { let l = 1; LEVELS.forEach((n, i) => { if (xp >= n) l = i + 1; }); return l; }
@@ -179,11 +201,12 @@ export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wound
 export const clanCost = (list: UnitType[]) => list.reduce((a, t) => a + TYPES[t].cost, 0);
 export const guarded = (u: Unit) => !u.leftZone && zoneOf(u.q, u.r) === u.owner;
 
-export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player; shape?: BoardShape } = {}): Game {
+export function newGame(opts: { seed?: number; size?: number; terrain?: boolean; first?: Player; shape?: BoardShape; pays?: TerrainKey } = {}): Game {
   const seed = opts.seed || 1;
   setSize(opts.size || 5, opts.shape);
+  const pays = opts.pays || paysPartie(seed);
   return {
-    size: SHAPE === 'allonge' ? 5 : R + 1, shape: SHAPE, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false),
+    size: SHAPE === 'allonge' ? 5 : R + 1, shape: SHAPE, seed, terrainOn: opts.terrain !== false, terrain: makeTerrain(seed, opts.terrain !== false, pays), pays: opts.terrain !== false ? pays : 'plaine',
     units: [], nextId: 1, turn: opts.first || 0, movesLeft: MOVES, turnCount: 0, calm: 0,
     winner: null, draw: false, phase: 'setup', log: [],
   };
