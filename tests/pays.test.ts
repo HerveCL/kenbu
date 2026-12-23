@@ -14,15 +14,21 @@ afterEach(() => setSaison('ete'));
 const SX = 1.2, AUTRES: S.TerrainKey[] = ['colline', 'bambou', 'riziere'];
 const nombre = (t: Record<string, S.TerrainKey>, k: S.TerrainKey) => Object.values(t).filter(x => x === k).length;
 
-test('plateau : le terrain du pays domine nettement, en miroir, hors des zones de départ, et il reste de la plaine pour passer', () => {
+test('plateau : le terrain du pays domine nettement, en miroir, hors des zones de départ, et un chemin de plaine serpente au milieu', () => {
+  const chemins = new Set<string>();
   for (const pays of S.PAYS) for (let seed = 1; seed <= 150; seed++) {
     const g = S.newGame({ seed, shape: 'allonge', pays }), t = g.terrain; assert.strictEqual(g.pays, pays);
     for (const c of S.CELLS) { assert.strictEqual(t[S.key(c.q, c.r)], t[S.key(S.mirror(c.q, c.r).q, S.mirror(c.q, c.r).r)], 'miroir'); if (S.zoneOf(c.q, c.r) !== -1) assert.strictEqual(t[S.key(c.q, c.r)], 'plaine'); }
     const neutres = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === -1).length, plaines = neutres - AUTRES.reduce((a, k) => a + nombre(t, k), 0);
     if (pays === 'plaine') { assert.ok(plaines >= neutres * 0.5, `plaine ${seed} : ${plaines}`); continue; }
     for (const k of AUTRES) if (k !== pays) assert.ok(nombre(t, pays) > nombre(t, k), `${pays} ${seed}`);
-    assert.ok(nombre(t, pays) >= neutres * S.PAYS_PART - 1); assert.ok(plaines >= 4, `${pays} ${seed} : ${plaines} cases de plaine`);
+    assert.ok(nombre(t, pays) >= neutres * S.PAYS_PART - 1, `${pays} ${seed} : trop peu de ce terrain`); assert.ok(plaines >= 4, `${pays} ${seed} : ${plaines} cases de plaine`);
+    // un seul chemin de plaine, large d'une case, qui serpente (Hervé, 23/12/2026 : une « autoroute de plaine » séparait toujours les biomes)
+    const chemin = S.CELLS.filter(c => S.zoneOf(c.q, c.r) === -1 && t[S.key(c.q, c.r)] === 'plaine'), nom = `${pays} ${seed}`; assert.ok(chemin.length <= 8, `${nom} : ${chemin.length} cases de plaine`);
+    const degres = chemin.map(c => chemin.filter(o => S.dist(o, c) === 1).length); assert.ok(degres.every(d => d <= 2) && degres.filter(d => d === 1).length === 2, nom + ' : chemin coupé, élargi ou à plusieurs branches');
+    assert.ok(new Set(chemin.map(c => c.r)).size >= 3, nom + ' : chemin tout droit'); chemins.add(chemin.map(c => S.key(c.q, c.r)).join(' '));
   }
+  assert.ok(chemins.size > 8, 'toujours le même chemin');
 });
 test('partie simple : pays fixe pour une partie, tous tirés ; sans terrains, plaine partout ; campagne : celui de la province', () => {
   const vus = new Set<string>(); for (let s = 1; s < 60; s++) { vus.add(S.paysPartie(s)); assert.deepStrictEqual(S.newGame({ seed: s, shape: 'allonge' }), S.newGame({ seed: s, shape: 'allonge' })); } assert.strictEqual(vus.size, 4);
