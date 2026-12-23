@@ -31,13 +31,20 @@ export type RocheNue = 'dresse' | 'dalle' | 'falaise';
 export const ROCHES_NUES: RocheNue[] = ['dresse', 'dalle', 'falaise'];
 /** Pins noueux sur rocher : le premier (16/12) et deux autres déposés par Hervé le 19/12/2026 (Japanese Black Pine, Pine Bonsai Volumetric).
  *  Tous assez plats (Meshy part d'une image de profil) : posés face large vers la caméra (PIN_ROT), jamais par la tranche (demande d'Hervé). */
-export type PinKey = 'pin' | 'pin2' | 'pin3';
-export const PINS: PinKey[] = ['pin', 'pin2', 'pin3'];
+export type PinKey = 'pin' | 'pin2' | 'pin3' | 'matsu' | 'pinroche';
+export const PINS: PinKey[] = ['pin', 'pin2', 'pin3', 'matsu', 'pinroche'];
+/** Matsu et pin sur rocher (Hervé, 23/12/2026) : bien épais, ils se posent dans tous les sens. */
+export const PINS_RONDS: PinKey[] = ['matsu', 'pinroche'];
+/** Trois sortes de pins par bataille sur les cinq, dont au moins un matsu ou un pin sur rocher : de la variété d'un combat à l'autre, sans rien à dessiner de plus. */
+export function pinsDe(graine: number): PinKey[] {
+  const n = Math.abs(Math.floor(graine)) % 12, neuf = PINS_RONDS[n % 2], reste = PINS.filter(k => k !== neuf), a = Math.floor(n / 2); // 6 paires parmi les 4 autres
+  const paires = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]]; return [neuf, ...paires[a].map(i => reste[i])];
+}
 export const isPin = (k: ObjetKey) => (PINS as ObjetKey[]).includes(k);
 /** Écart maximal (radians) entre la face large d'un pin et la caméra : au-delà, on verrait qu'il est plat. */
 export const PIN_ROT = 0.35;
 /** Hauteur relative de chaque pin, pour une largeur voisine (le pin parasol est 1,5 fois plus large que le premier). */
-export const PIN_H: Record<PinKey, number> = { pin: 1, pin2: 0.72, pin3: 0.9 };
+export const PIN_H: Record<PinKey, number> = { pin: 1, pin2: 0.72, pin3: 0.9, matsu: 0.95, pinroche: 0.95 };
 /** Toutes les sortes de rochers modélisés (amas moussu compris), mélangées sur les collines et dans l'arène. */
 export const ROCHES: ObjetKey[] = ['rochers', ...ROCHES_NUES];
 export const isRoche = (k: ObjetKey) => ROCHES.includes(k);

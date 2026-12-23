@@ -12,17 +12,19 @@ const url = (f: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + f
 
 /** Clarté médiane de la peinture de chaque pierre : toutes ramenées au même gris. */
 /** Sans carte de relief : sur les aiguilles fines des pins, elle ne se voyait pas et ralentissait l'image (Colline : 12 ms sur le PC d'Hervé, 22/12/2026). */
-const SANS_RELIEF = ['pin', 'cedre', 'pinhaut'];
+const SANS_RELIEF = ['pin', 'cedre', 'pinhaut', 'matsu', 'pinroche'];
 const PIERRE: Record<string, number> = { pierres: 0.425, dalle: 0.74, dresse: 0.502, falaise: 0.498, rochers: 0.489 };
 /** Peintures trop sombres (écorces) éclaircies. */
 const CLAIR: Record<string, number> = { arbre: 0.62, souche: 0.8 };
+/** Feuillages ramenés au vert sourd des autres pins (à l'origine, vert vif pour le matsu, vert clair pour le pin sur rocher). */
+const VERT: Record<string, string[]> = { matsu: ['.78', '.78', '.96'], pinroche: ['.68', '.66', '.62'] };
 /** Épaisseur de la neige : moins sur les herbes, et la dalle plate devenait toute blanche. */
 const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux: 0.4, dalle: 0.22 };
 
 /** Objet du jeu -> modèle détaillé. Les autres gardent leur modèle actuel. */
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
-  return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', souche: 'souche', tronc: 'tronc', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
+  return ({ pin: 'pin', pin2: 'cedre', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', tronc: 'tronc', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
     'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
@@ -53,6 +55,7 @@ function teintes(n: string) {
   a = mix(mix(vec3(l0), a, .6) * vec3(1.02, .99, .94), mix(vec3(l0), a, .7) * vec3(1.05, 1., .86), vert); a = pow(max(a, 0.), vec3(.8)) * mix(1.02, 1.12, vert);
   ${CLAIR[n] ? `a = pow(a, vec3(${CLAIR[n].toFixed(2)})) * vec3(.98, .93, .88);` : ''}
   ${PIERRE[n] ? `a = mix(vec3(dot(a, vec3(.33))), a, .4) * vec3(1., .985, .94); a = pow(max(a / ${(PIERRE[n] ** 0.8).toFixed(3)}, 0.), vec3(1.35)) * .40;` : ''}
+  ${VERT[n] ? `a = mix(a, a * vec3(${VERT[n].join(', ')}), vert);` : ''}
   ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
   ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;

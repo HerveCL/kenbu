@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { aLucioles, herbesDeSaison, NEIGE, poserSaison, pousse, saisonOn, saisonPartie, SAISONS, setSaison, solDeSaison, TERRES } from '../src/ui/saisons';
 import { feuillage, forme, modele } from '../src/ui/decorfin';
 import { bosquets, natureArena, natureBoard } from '../src/ui/nature3d';
-import { OBJETS, type Pose } from '../src/ui/objets3d';
+import { OBJETS, PINS, type Pose } from '../src/ui/objets3d';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
 
@@ -24,16 +24,16 @@ test('hiver : neige, sols enneigés, ni fougères ni iris ; chaque sol de saison
   setSaison('ete'); assert.strictEqual(NEIGE.value, 0);
 });
 
-test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 11 Mo', () => {
+test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 13 Mo', () => {
   const f = readdirSync('src/assets/decor'); assert.ok(!f.some(x => x.endsWith('.glb')));
-  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 11e6);
+  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 13e6); // 11 Mo avant le matsu et le pin sur rocher (Hervé, 23/12/2026) ; un combat ne charge que trois pins sur cinq
   for (const x of f.filter(x => x.endsWith('.json'))) {
     const n = x.slice(0, -5), g = forme(lire(n)); g.computeBoundingBox(); const b = g.boundingBox!;
     assert.ok(Math.abs(b.min.y) < 0.02 && Math.abs(b.max.y - 1) < 0.02, n); assert.ok(Math.abs(b.min.x + b.max.x) < 0.05 && Math.abs(b.min.z + b.max.z) < 0.05, n);
     assert.ok(f.includes(n.replace('-petit', '') + '.webp'), n + ' : peinture');
     assert.ok(g.index!.count / 3 < (n.endsWith('-petit') ? 3000 : 60000), n + ' : trop de facettes');
     // Colline à 12 ms sur le PC d'Hervé (22/12/2026) : les pins des coins comptaient 40 000 à 59 000 facettes, minuscules à l'écran
-    if (['pin', 'cedre', 'pinhaut', 'saule'].includes(n)) assert.ok(g.index!.count / 3 <= 25000, n + ' : trop lourd pour la Colline');
+    if (['pin', 'cedre', 'pinhaut', 'matsu', 'pinroche', 'saule'].includes(n)) assert.ok(g.index!.count / 3 <= 25000, n + ' : trop lourd pour la Colline');
   }
 });
 
@@ -46,7 +46,7 @@ test('arènes, en toute saison : arbres et pierres détaillés posés hors des c
   for (const s of SAISONS) for (const t of ['plaine', 'colline', 'bambou', 'riziere'] as const) {
     setSaison(s);
     const out = natureArena(6, 8, t, { style: 'sol' }), poses = out.userData.poses as Pose[];
-    for (const p of poses.filter(p => ['arbre', 'saule', 'pin', 'pin2', 'pin3'].includes(p.k) || p.k.endsWith('-petit'))) {
+    for (const p of poses.filter(p => ['arbre', 'saule', ...PINS as string[]].includes(p.k) || p.k.endsWith('-petit'))) {
       assert.ok(modele(p.k), p.k); assert.ok(Math.abs(p.x) > 3 || Math.abs(p.z) > 4, `${s} ${t} ${p.k} sur les cases`);
     }
     if (t === 'colline') assert.ok(poses.some(p => p.k.endsWith('-petit')));
