@@ -406,8 +406,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (await page.evaluate(() => window.kenbu3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'PC : Espace ne remet pas la vue d\'ensemble');
     // roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
     const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
-      return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
-    if (!fr.n || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+      return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length, marais: Object.values(d.game.terrain).filter(t => t === 'riziere').length }; });
+    // un pays de forêt peut n'avoir aucun marais (« Un pays partout », 23/12/2026) : roseaux s'il y a un marais, aucun sinon ; la partie « desktop » en a toujours un
+    if (!fr.n !== !fr.marais || (vp.name === 'desktop' && !fr.marais) || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
     // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
     const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
     await page.waitForTimeout(700);

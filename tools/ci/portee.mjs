@@ -15,7 +15,7 @@ const DECOR_ET_TEXTES = [
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 
 /** Essais d'écran, groupés pour durer à peu près autant (10 à 15 min chacun, mesuré le 23/12/2026 ; GitHub arrête
-    un morceau à 30 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
+    un morceau à 50 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
 const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
