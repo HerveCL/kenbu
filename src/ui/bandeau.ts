@@ -6,8 +6,8 @@ import type { Player } from '../engine/board';
 export const ANNULER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 4.2 9.8 9 14.6"/><path d="M4.6 9.8H14a5.4 5.4 0 0 1 0 10.8H9.5"/></svg>';
 export const AUTO = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 12 12 3 18.8Z"/><path d="M12 5.2 21 12 12 18.8Z"/></svg>';
 export const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4.4v14H6zM13.6 5H18v14h-4.4z"/></svg>';
-/** Kit de soin : petite boîte à remèdes (inrō) marquée d'une croix. */
-export const SOIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 1.5v4.5M5.5 6h13v14.5q-6.5 2-13 0Z"/><path d="M12 10v7M8.5 13.5h7" stroke-width="2.4"/></svg>';
+/** Kit de soin : gourde à remèdes (hyōtan) pleine, croix découpée (Hervé, 23/12/2026 : la boîte d'avant ressemblait à une dynamite). */
+export const SOIN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.8.5h2.4v2.6h-2.4z"/><path fill-rule="evenodd" d="M12 2.6c2.5 0 4.1 1.6 4.1 3.6 0 1.2-.5 2.1-1.2 2.8 3.2 1 5.4 3.6 5.4 7 0 4.4-3.5 7.4-8.3 7.4S3.7 20.4 3.7 16c0-3.4 2.2-6 5.4-7-.7-.7-1.2-1.6-1.2-2.8 0-2 1.6-3.6 4.1-3.6ZM10.6 11.6v3h-3v2.8h3v3h2.8v-3h3v-2.8h-3v-3Z"/></svg>';
 const COCHE = '<svg class="ck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#8f4536"/><path d="M6.4 12.6 10.4 16.6 17.8 8.2" fill="none" stroke="#f3ead2" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /** Infobulle d'un picto : titre, phrase, raccourci clavier. */

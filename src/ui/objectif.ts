@@ -17,14 +17,14 @@ const n = (k: number, w: string) => `${k} ${w}${k > 1 ? 's' : ''}`;
 /** Où en est l'objectif, en une phrase courte. */
 export function goalState(g: Game): string {
   const o = g.objective!;
-  if (o.kind === 'col') return holds(o, g.units) ? 'Le col est à toi : tiens bon' : '';
+  if (o.kind === 'col') return holds(o, g.units) ? 'Le col est à toi' : g.phase === 'placement' ? GOAL.col.short : '';
   const lord = g.units.find(u => u.owner === 0 && u.cid === o.lord), left = escortLeft(o, g.units);
   if (g.phase === 'placement' && !lord) return 'Place ton seigneur ★ à l\'avant';
   return left === null || !lord ? 'Ton seigneur est tombé : bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')} pour ${lord.name}`;
 }
-/** Rouleau de l'objectif : titre, consigne, tours tenus (ronds) ou distance qui reste. */
+/** Rouleau de l'objectif, réduit d'un tiers (Hervé, 23/12/2026) : titre, tours tenus (ronds), où on en est ; la consigne entière au survol. */
 export function goalScroll(g: Game, esc: (s: string) => string): string {
   const o = g.objective!, t = GOAL[o.kind];
   const dots = o.need ? `<div class="odots" role="img" aria-label="${o.done} sur ${o.need} tours tenus">${Array.from({ length: o.need }, (_, i) => `<i class="${i < o.done ? 'd' : ''}"></i>`).join('')}</div>` : '';
-  return `<span class="opap"></span><img src="${imgRouleau}" alt=""><div class="otx"><div class="ot">${t.name} <span>${t.kanji}</span></div><div class="os">${t.short}</div>${dots}<div class="oe">${esc(goalState(g))}</div></div>`;
+  return `<span class="opap"></span><img src="${imgRouleau}" alt=""><div class="otx"><div class="ot">${t.name} <span>${t.kanji}</span></div>${dots}<div class="oe">${esc(goalState(g))}</div></div><span class="btip" role="tooltip"><b>${t.name}</b>${t.long}</span>`;
 }

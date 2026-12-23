@@ -27,6 +27,7 @@ import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECOND
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
 import { coup, marcher, jouer } from './son';
+import { maintenant } from './horloge';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
@@ -109,14 +110,14 @@ export class Arena3D {
   private lastFrame = 0;
   /** Angle (radians) dont une figurine (face à +z) est tournée, pour les tests. */
   yawOf(id: number) { return this.figs.get(id)?.obj.getObjectByName('figurine')?.rotation.y ?? null; }
-  /** Heure (performance.now) où le dernier coup reçu ou la dernière chute finit. */
+  /** Heure de jeu (horloge.ts) où le dernier coup reçu ou la dernière chute finit. */
   private fxUntil = 0;
   /** Temps qu'il reste (ms) avant la fin des gestes en cours : l'adversaire attend avant d'enchaîner. */
-  fxLeft() { return Math.max(0, this.fxUntil - performance.now()); }
+  fxLeft() { return Math.max(0, this.fxUntil - maintenant()); }
   /** Pour les tests : centre d'une case dans le monde. */
   cellWorld(x: number, y: number) { return arWorld(x, y, this.g); }
   /** Temps qu'il reste aux marches en cours (ms). */
-  walkLeft() { let t = 0; const now = performance.now(); this.figs.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
+  walkLeft() { let t = 0; const now = maintenant(); this.figs.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
   private key = '';
   private g: ArGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -366,7 +367,7 @@ export class Arena3D {
   /** Vue changée par le joueur (bouton « Vue d'ensemble » à montrer) : la caméra automatique ne compte pas. */
   offView() { return (this.zoom > 1.01 && (this.manual || !!this.held || !this.auto)) || this.turned(); }
   /** Temps qu'il reste au glissement de la caméra (ms) : l'adversaire attend qu'elle soit posée. */
-  camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - performance.now()) : 0; }
+  camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - maintenant()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
   camState() { return { follows: this.follows, now: this.camNow, to: this.camTo, manual: this.manual, gliding: !!this.glide }; }
   /** Point du sol au milieu de la partie libre de l'écran (entre les boutons du haut et le bandeau). */
@@ -393,7 +394,7 @@ export class Arena3D {
     const to = camOn({ x: w.x - m.x + from.x, z: w.z - m.z + from.z }, from.zoom); // le milieu de la vue d'ensemble n'est pas tout à fait celui de l'arène : écart retiré, pour un vrai centrage
     this.held = { id, turn: this.last!.figs.find(o => o.active)?.id ?? null }; this.parked = null; this.camTo = to;
     if (this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) { this.glide = null; this.showCam(to); this.applyView(); return; }
-    this.camNow = from; this.glide = { from, t0: performance.now(), dur: camMs(from, to) * 0.7 }; this.request();
+    this.camNow = from; this.glide = { from, t0: maintenant(), dur: camMs(from, to) * 0.7 }; this.request();
   }
   /** La vue est-elle (ou va-t-elle) sur ce pion ? Non si le joueur l'a déplacée depuis. */
   isOn(id: number) { return this.held?.id === id; }
@@ -604,7 +605,7 @@ export class Arena3D {
   /** PV à montrer ailleurs (frise, fiche) : ceux d'avant le coup tant qu'il n'a pas porté (Hervé, 21/12/2026). */
   shownHp(key: string, id: number, hp: number) {
     if (key !== this.key || this.opts.fast()) return hp;
-    const now = performance.now(), e = this.figs.get(id);
+    const now = maintenant(), e = this.figs.get(id);
     if (e) return e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : hp < e.hp && this.prevActive ? e.hp : hp; // coup pas encore vu par l'arène : il sera montré à l'impact
     const d = this.dying.find(x => x.id === id); return d && d.fx.t0 > now && d.hp !== undefined ? d.hp : hp;
   }
@@ -681,7 +682,7 @@ export class Arena3D {
       this.prevActive = null; this.parked = null; this.fxUntil = 0;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const seen = new Set<number>(), now = performance.now();
+    const seen = new Set<number>(), now = maintenant();
     // un peu de vie (Hervé, 18/12/2026) : qui vient de frapper prend son élan, l'ennemi touché recule, celui qui tombe finit sa chute
     const hurt = v.figs.filter(f => { const e = this.figs.get(f.id); return e && f.hp < e.hp; }).map(f => f.id);
     const gone = [...this.figs.keys()].filter(id => !v.figs.some(f => f.id === id));
@@ -831,11 +832,12 @@ export class Arena3D {
     // et elles partaient toutes ensemble à l'image suivante (navigateur figé, partie complète bloquée sur GitHub le 21/12/2026)
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
-    const now = performance.now();
+    const now = maintenant();
     let moving = false;
     // respiration au repos sur PC (figurines), à cadence réduite ; rien quand le joueur demande moins de mouvements
     const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
+    const reel = performance.now(); // le vent et l'eau gardent leur rythme quand le combat automatique est accéléré
+    const breathe = this.big && !calm && this.visible, idleTick = breathe && reel - this.idleAt >= 1000 / IDLE_FPS;
     if (this.glide) { // caméra en route vers le pion qui joue
       const { from, t0, dur } = this.glide, k = (now - t0) / dur;
       if (k >= 1) { this.glide = null; this.showCam(this.camTo); this.applyView(); } else { moving = true; if (k > 0) { this.showCam(camAt(from, this.camTo, k)); this.applyView(); } }
@@ -894,7 +896,7 @@ export class Arena3D {
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
-    if (idleTick) { this.idleAt = now; E.WIND.uTime.value = now / 1000; if (this.eauFixe === null) EAU_TEMPS.value = now / 1000; } // herbes hautes au vent (arène de plaine)
+    if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000; } // herbes hautes au vent (arène de plaine)
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
