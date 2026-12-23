@@ -17,9 +17,8 @@ export interface ZoomPanView {
  *  rotation à deux doigts sur un écran tactile. Rotation limitée : certains pins sont plats, posés face à la caméra. */
 export const ORBIT_MAX = 35 * Math.PI / 180;
 export const TILT_MIN = 30 * Math.PI / 180, TILT_MAX = 80 * Math.PI / 180;
-/** Sur le plateau, la caméra descend plus bas et le regard se relève en même temps, jusqu'à l'horizon (Hervé, 23/12/2026). */
-export const TILT_BAS = 15 * Math.PI / 180, REGARD_HAUT = 7 * Math.PI / 180;
-export const regard = (elevation: number) => REGARD_HAUT * Math.max(0, Math.min(1, (TILT_MIN - elevation) / (TILT_MIN - TILT_BAS)));
+/** Sur le plateau, la caméra descend un peu plus bas (Hervé, 23/12/2026) : le lieu autour du champ se voit en entier, l'horizon jamais. */
+export const TILT_BAS = 25 * Math.PI / 180;
 export const ORBIT_KEY = 15 * Math.PI / 180;
 
 /** Direction caméra (du centre vers la caméra) tournée de `yaw` autour de la verticale et relevée de `tilt` (bornée). */

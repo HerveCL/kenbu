@@ -1,10 +1,10 @@
-/** Atelier des décors (demande d'Hervé, 23/12/2026) : voir chaque terrain, dans toutes les saisons, à toutes les heures et devant tous les décors
- *  de fond, sur le vrai plateau et dans les vraies arènes. Module d'administrateur : F9 l'ouvre et le ferme, rien dans le jeu ne l'annonce.
+/** Atelier des décors (demande d'Hervé, 23/12/2026) : voir chaque terrain, dans toutes les saisons, à toutes les heures et avec tous les lieux
+ *  autour, sur le vrai plateau et dans les vraies arènes. Module d'administrateur : F9 l'ouvre et le ferme, rien dans le jeu ne l'annonce.
  *  À retirer de la version Steam : construire avec VITE_ATELIER=non. La partie et les réglages enregistrés ne sont jamais touchés (`main.ts`). */
 import './essaiDecors.css';
 import { HEURES, HEURE_NOM, heureOn, setHeure, type Heure } from './heures';
 import { SAISONS, SAISON_NOM, saisonOn, setSaison, type Saison } from './saisons';
-import { FONDS, fondOn, setFond, type Fond } from './vallee';
+import { FONDS, fondOn, setFond, type Fond } from './lieux';
 import { avis, mesurer, type Vue } from './essaiHeures';
 import type { TerrainKey } from '../engine/board';
 
@@ -29,30 +29,30 @@ export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner *
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export function atelierDecors(acces: Acces) {
-  let lieu = LIEUX[0], seed = 42, horizon = false, tour = 0, defile = false;
+  let lieu = LIEUX[0], seed = 42, basse = false, tour = 0, defile = false;
   const el = document.createElement('div'); el.id = 'atelier'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Atelier des décors');
   const choix = (t: string, k: string, l: [string, string][]) => `<h2>${t}</h2><div class="g" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>`;
   const nom = (x: Lieu): [string, string] => [x.id, x.nom];
   el.innerHTML = `<div class="tete"><b>Atelier des décors</b><button class="lien" data-fait="reduire" aria-expanded="true">Réduire</button></div><div data-corps>
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
-${choix('Décor de fond', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de décor de fond dans les arènes.</p>
+${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p>
 ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
 <div class="gestes"><button class="lien" data-fait="tirage">Autre tirage</button><button class="lien" data-fait="defile">Tout faire défiler</button><button class="lien" data-fait="ouverture">Revoir l'ouverture</button><button class="lien" data-fait="cacher">Image seule</button><button class="lien" data-fait="mesure">Mesurer la fluidité</button><button class="lien" data-fait="quitter">Quitter l'atelier</button></div>
 <p data-dit role="status"></p></div>`;
   document.body.appendChild(el);
   const $ = (s: string) => el.querySelector(s) as HTMLElement, dire = (t: string) => { $('[data-dit]').textContent = t; };
   const marquer = () => {
-    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), fond: fondOn(), cam: horizon ? 'bas' : 'haut' };
+    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), fond: fondOn(), cam: basse ? 'bas' : 'haut' };
     for (const k in on) el.querySelectorAll<HTMLButtonElement>(`[data-${k}]`).forEach(b => { b.setAttribute('aria-pressed', String(b.dataset[k] === on[k])); if (k === 'fond') b.disabled = !!lieu.arene; });
     $('[data-note]').hidden = !lieu.arene; $('[data-fait=ouverture]').hidden = !!lieu.arene || fondOn() === 'aucun';
     $('[data-fait=defile]').textContent = defile ? 'Arrêter le défilement' : 'Tout faire défiler';
   };
   /** Attend que l'image demandée soit complète ; null si une autre a été demandée entre-temps. */
   const pret = async () => { const n = tour; for (let i = 0; i < 400; i++) { await attendre(100); if (n !== tour) return null; const v = acces.vue(); if (v && v.objets === 'ok') return v; } return null; };
-  const cadrer = (v: Camera) => { v.overview(); if (horizon) v.orbit(0, -2); };
+  const cadrer = (v: Camera) => { v.overview(); if (basse) v.orbit(0, -2); };
   const montrer = async () => {
-    const n = ++tour, s = saisonOn(), h = heureOn(); acces.montrer(lieu, seed); setSaison(s); setHeure(h); acces.dessiner(lieu); // une nouvelle partie tire sa saison et son heure : on garde celles de l'atelier
+    const n = ++tour, s = saisonOn(), h = heureOn(), f = fondOn(); acces.montrer(lieu, seed); setSaison(s); setHeure(h); setFond(f); acces.dessiner(lieu); // une nouvelle partie tire sa saison et son heure : on garde celles de l'atelier
     marquer(); dire('Préparation du décor…');
     const v = await pret(); if (n !== tour) return false; if (v) cadrer(v); dire(v ? '' : 'Le décor tarde à venir, recommence.'); return !!v;
   };
@@ -69,7 +69,7 @@ ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
   // image seule : un clic ou une touche ramène l'interface, sans rien faire d'autre dans le jeu
   const revenir = (e: Event) => { if (!document.body.classList.contains('atelier-nu') || (e as KeyboardEvent).key === 'F9') return; e.preventDefault(); e.stopPropagation(); if (e.type !== 'pointerdown') nu(false); };
   const EV = ['pointerdown', 'click', 'keydown'] as const; EV.forEach(n => window.addEventListener(n, revenir, true));
-  const fermer = () => { tour++; defile = false; nu(false); setFond('vallee'); EV.forEach(n => window.removeEventListener(n, revenir, true)); el.remove(); };
+  const fermer = () => { tour++; defile = false; nu(false); EV.forEach(n => window.removeEventListener(n, revenir, true)); el.remove(); };
   el.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); // Espace doit rester « Vue d'ensemble »
     const d = b.dataset; if (d.fait !== 'defile' && d.fait !== 'reduire' && d.fait !== 'cacher' && !d.heure) arreter();
@@ -77,11 +77,11 @@ ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
     else if (d.saison) { setSaison(d.saison as Saison); void montrer(); }
     else if (d.heure) { setHeure(d.heure as Heure); marquer(); }
     else if (d.fond) { setFond(d.fond as Fond); void montrer(); }
-    else if (d.cam) { horizon = d.cam === 'bas'; marquer(); const v = acces.vue(); if (v) cadrer(v); }
+    else if (d.cam) { basse = d.cam === 'bas'; marquer(); const v = acces.vue(); if (v) cadrer(v); }
     else if (d.fait === 'reduire') reduire();
     else if (d.fait === 'tirage') { seed = 1 + Math.floor(Math.random() * 99999); void montrer(); }
     else if (d.fait === 'defile') { if (defile) arreter(); else void defiler(); }
-    else if (d.fait === 'ouverture') { horizon = false; marquer(); acces.vue()?.ouvrir?.(); }
+    else if (d.fait === 'ouverture') { basse = false; marquer(); acces.vue()?.ouvrir?.(); }
     else if (d.fait === 'cacher') nu(true);
     else if (d.fait === 'quitter') acces.quitter();
     else if (d.fait === 'mesure') {

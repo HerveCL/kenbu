@@ -1,0 +1,50 @@
+import { afterEach, test } from 'vitest';
+import assert from 'node:assert';
+import * as THREE from 'three';
+import * as S from '../src/engine/board';
+import { natureBoard, vnoise } from '../src/ui/nature3d';
+import { abordsDe } from '../src/ui/abords';
+import { FONDS, LIEUX_BATAILLE, lieuPartie, lieuProvince, lireLieu } from '../src/ui/lieux';
+import { orbitDir, TILT_BAS } from '../src/ui/zoomPan';
+import { setSaison } from '../src/ui/saisons';
+import { toWorld } from '../src/ui/hexmath';
+
+afterEach(() => setSaison('ete'));
+const SX = 1.2;
+/** Grille plus grande qu'aujourd'hui (79 cases), pour les versions futures. */
+const grande: S.Hex[] = []; for (let r = -4; r <= 4; r++) for (let q = -5; q <= 5; q++) if (Math.abs(q + r) <= 5) grande.push({ q, r });
+const cadreDe = (cells: S.Hex[]) => { const l = cells.map(c => ({ x: toWorld(c.q, c.r).x * SX, z: toWorld(c.q, c.r).z })), xs = l.map(c => c.x), zs = l.map(c => c.z), a = Math.min(...xs), b = Math.max(...xs); return { l, cadre: { cx: (a + b) / 2, cz: (Math.min(...zs) + Math.max(...zs)) / 2, demi: (b - a) / 2, fond: Math.min(...zs), devant: Math.max(...zs) } }; };
+
+test('abords : aucune case ne bouge, ni chemin ni torrent sur les cases, même avec une grille plus grande', () => {
+  S.setSize(5, 'allonge');
+  for (const cells of [S.CELLS.slice(), grande]) for (const lieu of LIEUX_BATAILLE) {
+    const { l, cadre } = cadreDe(cells), a = abordsDe(lieu, cadre, vnoise);
+    for (const c of l) for (let k = 0; k < 13; k++) { // centre et tour de chaque case
+      const x = c.x + (k ? Math.cos(k * Math.PI / 6) * 0.95 : 0), z = c.z + (k ? Math.sin(k * Math.PI / 6) * 0.95 : 0), d = Math.min(...l.map(q => Math.hypot(x - q.x, z - q.z)));
+      assert.strictEqual(Math.abs(a.relief(x, z, d)), 0, `${lieu}, ${cells.length} cases`); assert.ok(a.riviere(x, z) > 1.2, `${lieu}, ${cells.length} cases : torrent sur une case en ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      if (d < 0.8) assert.ok(a.chemin(x, z) > 0.3, `${lieu}, ${cells.length} cases : chemin sur une case en ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+  }
+});
+test('abords : arbres et objets hors des cases, du chemin et du torrent, dans les quatre saisons ; rien sous un clic', () => {
+  S.setSize(5, 'allonge'); const cells = S.CELLS.slice(), { l, cadre } = cadreDe(cells), dans = (p: { x: number; z: number }) => Math.min(...l.map(c => Math.hypot(p.x - c.x, p.z - c.z))) < 1.2;
+  const poser = (lieu: (typeof LIEUX_BATAILLE)[number] | null) => natureBoard({ cells, terrain: S.makeTerrain(42, true), zone: S.zoneOf, sx: SX, objets: true, lieu });
+  const sans = poser(null); assert.ok(!sans.group.getObjectByName('abords'));
+  (['printemps', 'ete', 'automne', 'hiver'] as const).forEach((s, i) => {
+    const lieu = LIEUX_BATAILLE[i % LIEUX_BATAILLE.length]; setSaison(s); const n = poser(lieu), g = n.group.getObjectByName('abords')!, a = abordsDe(lieu, cadre, vnoise);
+    assert.ok(g, s); assert.ok(g.getObjectByName('batiments'));
+    assert.strictEqual(n.poses.filter(dans).length, sans.poses.filter(dans).length, s + ' : objets ajoutés sur les cases');
+    for (const p of n.poses.filter(p => ['pin3', 'cedre-jeune', 'arbre'].includes(p.k) && !dans(p))) { assert.ok(a.chemin(p.x, p.z) > 0.7 && a.riviere(p.x, p.z) > 1.3, `${lieu} : ${p.k} sur le chemin ou dans l'eau`); assert.ok(Number.isFinite(p.y)); }
+    const hits: THREE.Intersection[] = []; g.traverse(o => o.raycast(new THREE.Raycaster(new THREE.Vector3(0, 30, -8), new THREE.Vector3(0, -1, 0)), hits)); assert.strictEqual(hits.length, 0);
+    let f = 0; g.traverse(o => { const q = (o as THREE.Mesh).geometry; if (q) { f += (q.index ? q.index.count : q.attributes.position.count) / 3; for (const v of q.attributes.position.array) assert.ok(Number.isFinite(v)); } }); assert.ok(f < 40000, `${lieu} : ${f} facettes`);
+  });
+}, 60000);
+test('lieux : fixes pour une bataille, tous tirés, jamais deux fois le même de suite en campagne', () => {
+  assert.ok(FONDS.some(f => f.id === 'aucun')); const vus = new Set<string>();
+  for (let s = 1; s < 60; s++) { vus.add(lieuPartie(s)); assert.strictEqual(lieuPartie(s), lieuPartie(s)); for (let e = 1; e < 8; e++) { assert.ok(LIEUX_BATAILLE.includes(lieuProvince(s, e))); assert.notStrictEqual(lieuProvince(s, e), lieuProvince(s, e - 1)); } }
+  assert.strictEqual(vus.size, LIEUX_BATAILLE.length); assert.strictEqual(lireLieu('?lieu=hameau'), 'hameau'); assert.strictEqual(lireLieu('?lieu=lune'), null);
+});
+test('caméra au plus bas : l’horizon reste hors de l’image', () => {
+  const e = Math.asin(orbitDir({ x: 0, y: Math.sin(40 * Math.PI / 180), z: Math.cos(40 * Math.PI / 180) }, 0, -2, TILT_BAS).y);
+  assert.ok(Math.abs(e - TILT_BAS) < 1e-9); assert.ok(e - 15 * Math.PI / 180 > 5 * Math.PI / 180);
+});

@@ -10,7 +10,7 @@ page.on('pageerror', e => ok(false, 'erreur JS ' + e.message));
 const click = async s => { await page.waitForSelector(s + ':not([disabled])'); await page.click(s); };
 const A = s => click('#atelier ' + s), pret = () => page.waitForFunction(() => { const v = window.kenbuDebug.arena ? window.kenbuArena3d : window.kenbu3d; return v?.objets === 'ok' && document.querySelector('#atelier [data-dit]').textContent === ''; });
 const garde = () => page.evaluate(() => JSON.stringify([localStorage.getItem('kenbu.settings.v1'), Object.keys(localStorage).filter(k => /save/.test(k)).map(k => localStorage.getItem(k))]));
-const etat = () => page.evaluate(() => { const d = window.kenbuDebug; return { arene: d.arena?.c.terrain || null, saison: d.saison, bois: Object.values(d.game.terrain).filter(t => t === 'bambou').length, vallee: !!window.kenbu3d?.decor?.getObjectByName('vallee') }; });
+const etat = () => page.evaluate(() => { const d = window.kenbuDebug; return { arene: d.arena?.c.terrain || null, saison: d.saison, bois: Object.values(d.game.terrain).filter(t => t === 'bambou').length, lieu: window.kenbu3d?.decor?.getObjectByName('abords')?.userData.lieu }; });
 
 await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '3d', aiLevel: 'facile', autoDouble: false })); });
 await page.reload(); await page.evaluate(() => { window.kenbuFast = true; });
@@ -18,15 +18,15 @@ ok(!await page.$('#atelier'), 'jeu normal : pas d’atelier');
 if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
 await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d?.objets === 'ok'); await page.waitForTimeout(500);
 const avant = await garde(); ok(/"units"/.test(avant.replace(/\\/g, '')), 'une partie est sauvegardée avant d’ouvrir l’atelier');
-await page.keyboard.press('F9'); await page.waitForSelector('#atelier'); await pret(); let e = await etat(); ok(!e.arene && e.vallee, 'F9 : plateau et vallée');
+await page.keyboard.press('F9'); await page.waitForSelector('#atelier'); await pret(); let e = await etat(); ok(!e.arene && e.lieu, 'F9 : plateau et son lieu');
 for (const l of ['p-bambou', 'a-plaine', 'a-bambou', 'a-colline', 'a-riziere']) for (const s of l === 'p-bambou' ? ['hiver', 'automne'] : ['hiver']) {
   await A(`[data-lieu=${l}]`); await A(`[data-saison=${s}]`); await pret(); e = await etat();
   ok(e.saison === s && (l[0] === 'a' ? e.arene === l.slice(2) : !e.arene && e.bois > 15), `${l}, ${s}`);
 }
-ok(await page.isDisabled('#atelier [data-fond=vallee]') && await page.isVisible('#atelier [data-note]'), 'arène : décor de fond indisponible, raison écrite');
-await A('[data-lieu=p-melange]'); await A('[data-fond=aucun]'); await pret(); ok(!(await etat()).vallee, 'décor de fond : aucun');
-await A('[data-fond=vallee]'); await pret(); ok((await etat()).vallee, 'décor de fond : vallée');
-await A('[data-heure=nuit]'); await A('[data-cam=bas]'); ok(await page.evaluate(() => window.kenbu3d.camAngles().tilt < -0.4), 'caméra au plus bas');
+ok(await page.isDisabled('#atelier [data-fond=temple]') && await page.isVisible('#atelier [data-note]'), 'arène : lieu indisponible, raison écrite');
+await A('[data-lieu=p-melange]'); await A('[data-fond=aucun]'); await pret(); ok(!(await etat()).lieu, 'lieu : aucun');
+for (const l of ['temple', 'hameau', 'torrent']) { await A(`[data-fond=${l}]`); await pret(); ok((await etat()).lieu === l, 'lieu : ' + l); }
+await A('[data-heure=nuit]'); await A('[data-cam=bas]'); ok(await page.evaluate(() => window.kenbu3d.camAngles().tilt < -0.25), 'caméra au plus bas');
 const debord = await page.evaluate(() => { const r = document.querySelector('#atelier').getBoundingClientRect(); return { bas: r.bottom - document.querySelector('#actionbar').getBoundingClientRect().top, coupe: [...document.querySelectorAll('#atelier button')].filter(b => b.scrollWidth > b.clientWidth + 1).length }; });
 ok(debord.bas <= 0 && !debord.coupe, 'panneau au-dessus du bandeau, textes entiers ' + JSON.stringify(debord)); await page.screenshot({ path: 'shots/atelier-panneau.png' });
 await A('[data-fait=cacher]'); ok(!await page.isVisible('#atelier') && !await page.isVisible('#menu') && !await page.isVisible('#actionbar'), 'image seule'); await page.screenshot({ path: 'shots/atelier-image.png' });
