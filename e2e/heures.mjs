@@ -53,6 +53,11 @@ const calls = h => page.evaluate(h => { window.kenbuHeure(h); window.kenbu3d.ren
 await calls('nuit'); // premier passage : tout est posé avant de comparer
 const plus = -await calls('jour') + await calls('nuit'); ok(plus <= 5, 'plateau, version complète : la nuit ajoute ' + plus + ' appels de dessin (5 au plus)');
 const total = await calls('nuit'); ok(total <= 120, 'plateau, version complète : ' + total + ' appels de dessin la nuit (120 au plus)'); // gardé ici aussi : un changement de décor seul ne joue plus les parties complètes
+// même contrôle sur le plateau de la partie « difficile » de play.mjs (graine 7), plus chargé (23/12/2026 : le versant l'avait fait dépasser, 125, sans que cet essai le voie)
+await page.goto(base + '?notuto&seed=7'); await page.evaluate(() => { window.kenbuFast = true; localStorage.clear(); }); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew');
+for (const x of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${x}"]`); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok' && window.kenbu3d.objets === 'ok');
+const charge = await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [2, 5, 9][i]; }); d.render(); window.kenbu3d.renderNow(); return window.kenbu3d.renderer.info.render.calls; });
+ok(charge <= 120, 'plateau chargé, version complète : ' + charge + ' appels de dessin (120 au plus)');
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }
 console.log('heures : tout est bon'); process.exit(0);

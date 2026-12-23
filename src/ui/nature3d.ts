@@ -257,7 +257,7 @@ export function natureBoard(v: NatureBoardIn) {
     for (const [k, n, h0, dh] of l) for (let i = 0; i < n; i++, j++) {
       const a = Math.PI * (0.08 + 0.84 * (j + 0.5 + (r(ci, 180 + j) - 0.5) * 0.6) / places), rr = 0.6 + r(ci, 190 + j) * 0.2;
       const x = c.x + Math.cos(a) * rr * SX, z = c.z - Math.sin(a) * rr * 0.9, h = h0 + r(ci, 200 + j) * dh;
-      poses.push({ k, x, y: hf(x, z) - (COUCHES.includes(k) ? h * 0.2 : 0.02), z, h, rot: (COUCHES.includes(k) ? 0.3 : 0) + r(ci, 210 + j) * (COUCHES.includes(k) ? 0.8 : 6.28) });
+      poses.push({ k, x, y: hf(x, z) - (COUCHES.includes(k) ? h * 0.2 : 0.02), z, h, rot: (COUCHES.includes(k) ? 0.3 : 0) + r(ci, 210 + j) * (COUCHES.includes(k) ? 0.8 : 6.28), ...(k === 'fougere-petite' ? SANS_TRAIT : {}) }); // même petite fougère que le sous-bois : un seul dessin
     }
   };
   cells.forEach((c, ci) => {
@@ -355,14 +355,16 @@ export function natureBoard(v: NatureBoardIn) {
     const k = Math.round((a.x + b.x) * 50) + ',' + Math.round((a.z + b.z) * 50), e = edges.get(k);
     if (e) { e.n++; e.zones.push(zn); } else edges.set(k, { a, b, n: 1, zones: [zn] });
   } });
-  const grid = new Bag(), zbag = [new Bag(), new Bag()];
+  const grid = new Bag(), zones = new Bag(); // les deux zones de départ en un seul dessin
   edges.forEach(e => {
     drape(grid, e.a, e.b, 0.035, hf, 0.012, 0x1c1a14);
-    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zbag[p], e.a, e.b, 0.075, hf, 0.016, 0xffffff); }
+    for (const p of [0, 1] as const) { const inP = e.zones.filter(z => z === p).length; if (inP === 1 && (e.n === 1 || e.zones.some(z => z !== p))) drape(zones, e.a, e.b, 0.075, hf, 0.016, [0x9a3b2c, 0x3d5f8f][p]); }
   });
-  const gm = grid.mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), false);
+  // forceSinglePass : sinon three.js dessine deux fois tout ce qui est transparent et visible des deux côtés ; à plat sur le sol, une fois suffit
+  const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f });
+  const gm = grid.mesh(trait(0.34, -2), false), zm = zones.mesh(trait(0.85, -3), false);
   if (gm) { gm.renderOrder = 2; gm.name = 'grille'; out.add(gm); }
-  [0x9a3b2c, 0x3d5f8f].forEach((c, p) => { const m = zbag[p].mesh(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }), false); if (m) { m.renderOrder = 3; out.add(m); } });
+  if (zm) { zm.renderOrder = 3; zm.name = 'zones'; out.add(zm); }
 
   if (M) { // lanternes et torii (Hervé, 18/12/2026) : une lanterne au fond de 2 cases de plaine de chaque zone de départ ;
     // un seul torii, au fond du champ de bataille, au milieu, juste derrière les cases
