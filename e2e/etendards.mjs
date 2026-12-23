@@ -13,6 +13,8 @@ try {
   if (await page.isVisible('#aNew')) await click('#aNew');
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbu3d.figurines === 'ok');
+  // si l'adversaire commence, son pion marche : sur une machine lente, son fanion n'est plus là où on l'a mesuré
+  const calme = () => page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d.walkLeft() === 0); await calme();
   const f = await page.evaluate(() => { window.kenbu3d.renderNow(); return { f: window.kenbu3d.fanions3d(), n: window.kenbuDebug.game.units.length }; });
   ok(f.f.length === f.n && f.f.every(x => x.visible && x.echelle === 0.6), `un fanion par guerrier, figurines à moitié taille (${f.n})`);
 
