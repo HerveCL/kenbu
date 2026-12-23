@@ -6,7 +6,7 @@ import { bowRange, type ArenaState } from '../engine/arena';
 const pts = (n: number) => `${n} point${n > 1 ? 's' : ''}`;
 const COMBAT: Record<TerrainKey, string> = {
   plaine: 'aucun bonus.',
-  bambou: 'sabre court +1 Dégât, nodachi −1 Dégât.',
+  bambou: 'wakizashi +1 Dégât, nodachi −1 Dégât.',
   colline: 'défenseurs +1 Défense.',
   riziere: 'Mouvement −1 (kiba-musha −2), kiba-musha Initiative −2.',
 };
