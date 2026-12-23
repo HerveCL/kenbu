@@ -70,13 +70,13 @@ export function ouvrirGalerie(o: Galerie, origine?: string) {
     ouverte!.visage(+b.dataset.n); refus = ''; dessiner(); page!.querySelector<HTMLElement>('.vis.on')?.focus();
   });
   page.addEventListener('input', e => { const i = e.target as HTMLInputElement; if (i.matches('.nmin')) i.parentElement!.dataset.v = i.value; }); // la largeur suit le nom, le crayon reste contre lui
-  page.addEventListener('change', e => { if (!(e.target as Element).matches('.nmin')) return; garderNom(); setTimeout(() => { if (page) majNom(); }); });
+  page.addEventListener('change', e => { const i = e.target as HTMLInputElement; if (!i.matches('.nmin')) return; garderNom(); setTimeout(() => { if (page && i.isConnected) majNom(i); }); }); // page redessinée entre-temps : rien à refaire
   document.addEventListener('keydown', touche, true);
   document.body.append(page); dessiner(); page.querySelector<HTMLElement>('.vis.on')?.focus({ preventScroll: true });
 }
 /** Après un nom accepté ou refusé : le nom et la raison seulement, sans redessiner les boutons sous le clic en cours. */
-function majNom() {
-  const i = page!.querySelector<HTMLInputElement>('.nmin')!; i.value = i.parentElement!.dataset.v = ouverte!.lire().name;
+function majNom(i: HTMLInputElement) {
+  if (document.activeElement !== i) i.value = i.parentElement!.dataset.v = ouverte!.lire().name;
   const pied = page!.querySelector('.dpied')!; pied.querySelector('.manque')?.remove();
   if (refus) pied.insertAdjacentHTML('afterbegin', `<span class="manque" role="alert">${esc(refus)}</span>`);
 }

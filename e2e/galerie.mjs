@@ -38,8 +38,10 @@ async function tour(width, height) {
   const autre = async k => { await page.click(`#galerie .vis:not(.on,.pris) >> nth=${k}`); return on(); };
   const src = () => page.getAttribute('#galerie .un img', 'src'), avant = await src(), n1 = await autre(3); if (await grand() !== n1 || await src() === avant) dit('choix', 'le nom ou le portrait ne suit pas le visage');
   await page.fill('#galerie .nmin', 'Al'); await page.keyboard.press('Enter'); if (!/3 à 6 lettres/.test(await page.textContent('#galerie .manque')) || await grand() !== n1) dit('nom', 'nom trop court accepté ou sans raison');
+  // attentes du navigateur ralenties, comme sur un ordinateur chargé : l'ancien nom ne doit pas revenir pendant qu'on en tape un autre (GitHub, 23/12/2026)
+  await page.evaluate(() => { const vrai = window.setTimeout; window.setTimeout = (f, ms) => vrai.call(window, f, (ms || 0) + 600); window.rendreTemps = () => { window.setTimeout = vrai; }; });
   await page.fill('#galerie .nmin', 'hervé'); const n2 = await autre(6); if (await grand() !== 'Hervé' || n2 === n1) dit('nom', 'le nom du joueur est perdu en changeant de visage : ' + await grand());
-  await page.fill('#galerie .nmin', ''); await page.keyboard.press('Enter'); await page.waitForTimeout(50); if (await grand() !== n2) dit('nom', 'un nom vidé ne revient pas à celui du personnage');
+  await page.fill('#galerie .nmin', ''); await page.waitForTimeout(800); await page.evaluate(() => window.rendreTemps()); await page.keyboard.press('Enter'); await page.waitForTimeout(50); if (await grand() !== n2) dit('nom', 'un nom vidé ne revient pas à celui du personnage');
   await page.mouse.click(5, 5); await page.keyboard.press('Escape'); if (await page.$('#galerie') || await page.isVisible('#accueil')) dit('échap', 'ne ferme pas seulement la galerie');
   if (await nomDe(2) !== n2) dit('choix', 'le clan n\'a pas reçu le guerrier choisi');
   // un deuxième fantassin ne peut pas prendre le même visage
