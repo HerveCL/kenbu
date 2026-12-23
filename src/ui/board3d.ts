@@ -27,7 +27,7 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
+import { aPart, charger, fondArbre, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
@@ -37,7 +37,7 @@ import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
-import { volume, coupe, aEffacer, type Volume } from './cache3d';
+import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
@@ -184,7 +184,7 @@ export class Board3D {
   private anneaux = new Map<THREE.Material, THREE.InstancedMesh>();
   private frontsLot?: { decor: THREE.Object3D; sig: string; mesh: THREE.Mesh };
   /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
-  private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
+  private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number; fond?: THREE.InstancedMesh }[] = [];
   private sol: ((x: number, z: number) => number) | null = null;
   private but: Voile | null = null;
   private rocheTexs = new Map<string, THREE.Texture>();
@@ -548,16 +548,27 @@ export class Board3D {
     const pions = [...this.pawns.values()].map(e => this.reperes(e));
     let bouge = false;
     this.arbres.forEach(a => {
-      const but = aEffacer(Math.max(0, ...pions.map(p => this.partCachee(a, p))), a.op < 1) ? 0.22 : 1; if (a.op === but) return;
+      const but = aEffacer(Math.max(0, ...pions.map(p => this.partCachee(a, p))), a.op < 1) ? EFFACE : 1; if (a.op === but) return;
       if (a.op === 1) aPart(a.objs, true);
       a.op = vite || Math.abs(but - a.op) < 0.03 ? but : a.op + (but - a.op) * 0.15; bouge ||= a.op !== but;
       a.mats.forEach(m => { const t = a.op < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = a.op; m.depthWrite = a.op > 0.9; });
+      const plein = a.objs[0] as THREE.InstancedMesh; plein.renderOrder = a.op < 1 ? 7 : 0;
+      if (a.op < 1 && !a.fond) { a.fond = fondArbre(plein); plein.parent!.add(a.fond); }
+      if (a.fond) a.fond.visible = a.op < 1;
       if (a.op === 1) aPart(a.objs, false); else a.objs.forEach(o => { if (o.name === 'ink') o.visible = a.op > 0.9; });
     });
     return bouge;
   }
   /** Pour les tests : arbres effacés en ce moment, et leur nombre. */
   arbres3d() { return { effaces: this.arbres.filter(a => a.op < 1).length, total: this.arbres.length }; }
+  /** Pour les tests : ce qui reste visible des arbres effacés, de 0 (invisibles) à 1 (pleins), comparé pixel par pixel à l'écran. */
+  resteArbres() {
+    const L = this.arbres.filter(a => a.op < 1), cv = this.renderer.domElement, c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d', { willReadFrequently: true })!;
+    const photo = (vu: boolean, op: number) => { L.forEach(a => { a.objs[0].visible = vu; if (a.fond) a.fond.visible = vu; a.mats[0].opacity = op; }); this.renderer.render(this.scene, this.camera); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const sans = photo(false, 1), plein = photo(true, 1), efface = photo(true, EFFACE); let a = 0, b = 0;
+    for (let i = 0; i < sans.length; i++) { const d = Math.abs(plein[i] - sans[i]); if (i % 4 < 3 && d > 24) { a += Math.abs(efface[i] - sans[i]); b += d; } }
+    return { arbres: L.length, reste: b ? a / b : 0 };
+  }
   /** Pour les tests : chaque arbre (modèle, place, effacé ou non) et les points de chaque pion, pour refaire le calcul sur les vraies facettes. */
   regard3d() { return { cam: this.camera.position, arbres: this.arbres.map(a => ({ geo: (a.objs[0] as THREE.Mesh).geometry, inv: a.inv, efface: a.op < 1 })), pions: [...this.pawns.values()].map(e => this.reperes(e)) }; }
   /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */

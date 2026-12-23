@@ -242,6 +242,13 @@ const RIEN = new THREE.Matrix4().makeScale(0, 0, 0);
 export function aPart(objs: THREE.Object3D[], seul: boolean) {
   objs.forEach(o => { o.visible = seul; (o.userData.partage as Partage[] | undefined)?.forEach(p => p.lots.forEach(l => { l.setMatrixAt(p.i, seul ? RIEN : p.m); l.instanceMatrix.needsUpdate = true; })); });
 }
+/** Profondeur d'un arbre effacé, sans aucune couleur, dessinée juste avant lui : seule la feuille la plus proche se voit ensuite. Sans elle, les
+ *  dizaines de couches de feuilles transparentes s'ajoutaient et un arbre touffu restait presque plein (Hervé, 23/12/2026). */
+export function fondArbre(arbre: THREE.InstancedMesh) {
+  const mat = copieMat(arbre.material as THREE.Material); mat.colorWrite = false; mat.depthWrite = true; mat.transparent = true; mat.opacity = 1; // « transparent » : après tout le reste, juste avant l'arbre
+  const f = new THREE.InstancedMesh(arbre.geometry, mat, arbre.count); f.instanceMatrix = arbre.instanceMatrix; f.name = 'fond-arbre'; f.renderOrder = 6; f.castShadow = f.receiveShadow = false; f.raycast = () => {};
+  return f;
+}
 /** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Ceux qui peuvent cacher un pion (`front` : leur groupe) ont aussi
  *  une copie seule dans fronts, cachée : elle ne coûte rien tant qu'aucun pion n'est derrière (`aPart`). */
 export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) {
