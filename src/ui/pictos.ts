@@ -64,7 +64,7 @@ export function sealHtml(type: UnitType, owner: Player, size = 34, dim = false):
 }
 
 /** Rang des pions (choix d'Hervé le 14/12/2026 : chevrons militaires), pour les joueurs qui ne lisent pas les noms japonais :
- *  daimyō 3, kiba-musha 2, ashigaru 1 chevron (comme leur valeur en points et les lignes des pions 3D). */
+ *  daimyō 3, kiba-musha 2, ashigaru 1 chevron (autant que la renommée demandée). */
 export const RANK: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
 export function rankIcon(t: UnitType, px = 14): string {
   const n = RANK[t], y0 = (18 - (5 * (n - 1) + 6)) / 2 + 5.5;
@@ -72,9 +72,10 @@ export function rankIcon(t: UnitType, px = 14): string {
   return `<svg class="rank" width="${px}" height="${Math.round(px * 18 / 14)}" viewBox="0 0 14 18" role="img" aria-label="Rang ${n} sur 3"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter">${paths}</g></svg>`;
 }
 
-/** Bannière nobori : la taille du clan se compte en bannières (Hervé, 21/12/2026, au lieu de « points ») ; daimyō 3, kiba-musha 2, ashigaru 1. */
-export function banIcon(px = 14): string {
-  return `<svg class="ban" width="${Math.round(px * 10 / 18)}" height="${px}" viewBox="0 0 10 18" role="img" aria-label="Bannière"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 1v16"/><path d="M2 2.5h7"/></g><path d="M3 2.5h6v10.5l-3-1.8-3 1.8z" fill="currentColor" opacity=".85"/></svg>`;
+/** Renommée du clan (Hervé, 23/12/2026, à la place des « bannières ») : elle dit combien de troupes te suivent ;
+ *  chaque troupe en demande autant que ses chevrons (daimyō 3, kiba-musha 2, ashigaru 1). Son signe : un chevron seul, `px` de large. */
+export function chevIcon(px = 14): string {
+  return `<svg class="chev" width="${px}" height="${Math.round(px * 9 / 14)}" viewBox="0 0 14 9" role="img" aria-label="Renommée"><path d="M1.5 7 L7 2.4 L12.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>`;
 }
-/** « 1 bannière », « 3 bannières ». */
-export const bannieres = (n: number) => `${n} bannière${n > 1 ? 's' : ''}`;
+/** « 3 de renommée ». */
+export const renommee = (n: number) => `${n} de renommée`;

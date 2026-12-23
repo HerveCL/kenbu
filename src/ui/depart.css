@@ -26,16 +26,17 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .depart h3:has(.kamon){display:flex;align-items:center;gap:9px}
 .dtete{display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--filet)}
 .dban{display:flex;align-items:center;gap:14px;font-weight:700;font-size:22px;color:var(--sepia)}.dban small{font-size:15px;font-weight:400}
-.bans{display:inline-flex;gap:3px;color:var(--bengara)}.bans i{display:block;line-height:0}
-.bans .v{color:var(--sepia);opacity:.28}.bans .v path:last-child{fill:none;stroke:currentColor;stroke-width:1.2}
+.chevs{display:inline-flex;gap:5px;color:var(--bengara)}.chevs i{display:block;line-height:0}
+.chevs .v{color:var(--sepia);opacity:.28}
 .depart .rank{color:var(--bengara);margin:0}
 /* recruter : une seule ligne, toujours à la même place, même quand le clan est complet */
 .drec{display:flex;align-items:center;flex:none;height:50px;border-bottom:1px solid var(--filet)}
 .drec .rt{width:104px;font-size:15px;color:var(--sepia2)}
 .drec button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:42px;min-height:0;padding:0 6px;border:0;border-radius:0;background:none;box-shadow:none;font-weight:700}
+.drec .cout{font-size:17px}
 .drec button+button{border-left:1px solid var(--filet)}
 .drec button:hover:not(:disabled){background:#4a2c1812}
-.depart .drec button:disabled{opacity:.4;font-weight:700}.drec button:disabled :is(.rank,.bans){color:var(--sepia)}
+.depart .drec button:disabled{opacity:.4;font-weight:700}.drec button:disabled .rank{color:var(--sepia)}
 /* six places de taille fixe */
 .dgrille{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:4px 26px;align-items:center}
 .dpion{position:relative;display:flex;align-items:center;gap:14px;min-width:0}

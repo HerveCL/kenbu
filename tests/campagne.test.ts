@@ -197,7 +197,7 @@ test('carte : brouillard (traversées, choix ; château caché jusqu’à la der
   expect(C.visible(c)).toContain(but);
 });
 
-test('une campagne commencée avec 6 étapes se finit en 6 : château au bout, 8 bannières pour l\'assaut', () => {
+test('une campagne commencée avec 6 étapes se finit en 6 : château au bout, renommée de 8 pour l\'assaut', () => {
   const c = C.newCampaign({ seed: 7, clan: CLAN });
   // ancienne sauvegarde : le château juste après l'étape 5
   const castle = c.nodes.find(n => n.kind === 'chateau')!;
@@ -242,7 +242,7 @@ test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ;
   const c = C.newCampaign({ seed: 5, clan: CLAN }); c.nodes.forEach(n => delete n.goal);
   expect(C.enter(c, C.choices(c)[0].id)!.objective).toBeUndefined();
 });
-test('tenir le col : deux cases de montagne au milieu, un tour compté après celui de l\'ennemi, gagné au 6e même sans se suivre, ennemi +1 bannière', () => {
+test('tenir le col : deux cases de montagne au milieu, un tour compté après celui de l\'ennemi, gagné au 6e même sans se suivre, ennemi +1 de renommée', () => {
   const { c, g } = withGoal('col'), o = g.objective!, m = mineOf(g);
   expect(o.cells.map(k => g.terrain[k])).toEqual(['colline', 'colline']);
   expect(o.cells.map(k => { const [q, r] = k.split(',').map(Number), x = S.mirror(q, r); return S.key(x.q, x.r); }).sort()).toEqual(o.cells.slice().sort()); // à égale distance des deux camps

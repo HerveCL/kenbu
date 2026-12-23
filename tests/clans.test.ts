@@ -1,4 +1,4 @@
-// Caractère des clans ennemis (choix B d'Hervé le 22/12/2026) : leur armée et leur façon de jouer, sans bonus ni bannière de plus.
+// Caractère des clans ennemis (choix B d'Hervé le 22/12/2026) : leur armée et leur façon de jouer, sans bonus ni renommée de plus.
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/engine/arena';
 import * as S from '../src/engine/board';
@@ -23,7 +23,7 @@ describe('clans ennemis', () => {
     C.CLANS.forEach(k => expect(CARACTERES[k], k).toBeTruthy());
     (Object.keys(STYLE_TEXTE) as S.Style[]).forEach(s => expect(C.CLANS.filter(k => CARACTERES[k].style === s).length).toBe(4));
   });
-  it('armée : ses armes préférées dominent, mais pas de bannière en plus', () => {
+  it('armée : ses armes préférées dominent, mais pas de renommée en plus', () => {
     C.CLANS.forEach(k => {
       const l = armees(k), car = CARACTERES[k], pions = l.flatMap(x => x.e);
       l.forEach(x => expect(x.e.reduce((a, e) => a + S.TYPES[e.type].cost, 0)).toBe(C.enemyPoints(x.n)));
