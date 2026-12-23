@@ -24,4 +24,10 @@ describe('essais joués sur GitHub selon le changement', () => {
     const vues = JSON.parse(/const VUES = (\[[^\]]*\])/.exec(readFileSync('e2e/play.mjs', 'utf8'))![1].replaceAll("'", '"')) as string[];
     expect(M([]).flatMap(m => m.vues?.split(',') ?? []).sort()).toEqual([...vues].sort());
   });
+  it('les essais les plus longs sont répartis : aucun morceau près des 30 minutes où GitHub l’arrête (23/12/2026)', () => {
+    const ou = (essai: string) => M([]).find(m => m.essais.split(' ').includes(essai))!.nom;
+    expect(ou('gains.mjs')).not.toBe(ou('menu.mjs'));
+    expect(ou('campagne.mjs')).not.toBe(ou('gains.mjs'));
+    expect(M([]).every(m => !m.vues?.includes(','))).toBe(true);
+  });
 });

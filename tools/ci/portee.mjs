@@ -14,15 +14,16 @@ const DECOR_ET_TEXTES = [
 ];
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 
-/** Essais d'écran, groupés pour durer à peu près autant (9 à 10 min chacun, mesuré le 22/12/2026). Tout nouvel essai va dans le dernier groupe. */
+/** Essais d'écran, groupés pour durer à peu près autant (10 à 15 min chacun, mesuré le 23/12/2026 ; GitHub arrête
+    un morceau à 30 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
-const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs']];
+const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const ecrans = essais.filter(f => f.endsWith('.mjs') && !A_PART.includes(f)).sort();
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));
   const lots = [...GROUPES.map(g => g.filter(f => ecrans.includes(f))), reste].filter(g => g.length);
   const M = [{ nom: 'regles', essais: '' }, ...lots.map((g, i) => ({ nom: 'ecrans-' + (i + 1), essais: g.join(' ') }))];
-  if (parties(fichiers)) for (const v of ['desktop', 'plan2d,difficile', 'divers']) M.push({ nom: 'parties-' + v.split(',')[0], essais: 'play.mjs', vues: v });
+  if (parties(fichiers)) for (const v of ['desktop', 'plan2d', 'difficile', 'divers']) M.push({ nom: 'parties-' + v.split(',')[0], essais: 'play.mjs', vues: v });
   return M;
 }
 
