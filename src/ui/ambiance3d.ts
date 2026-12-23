@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { REGLAGES, heureOn, type Heure, type ReglageHeure } from './heures';
 import { aLucioles } from './saisons';
 import { WIND, rng } from './estampe3d';
+import { reglerAir } from './vallee';
 import { figLueur } from './figurines3d';
 
 export interface AmbianceScene { scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; rim: THREE.DirectionalLight }
@@ -47,7 +48,7 @@ export class Ambiance {
       hemi.color.set(R.ciel); hemi.groundColor.set(R.sol); hemi.intensity = R.ambiance * k;
       (scene.background as THREE.Color).set(R.fond); (scene.fog as THREE.Fog | null)?.color.set(R.fond);
     }
-    this.teinter(R);
+    reglerAir(h); this.teinter(R);
     this.vider();
     if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles && aLucioles()) this.poserLucioles(R.lucioles, lieu); }
   }
