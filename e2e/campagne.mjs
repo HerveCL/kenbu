@@ -203,13 +203,23 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
       // camp : tout tient sans faire défiler sur PC ; les armes d'une recrue ne se choisissent que si la recrue est possible
       const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
-        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length,
-          over: (() => { const sh2 = document.querySelector('.campagne .shop').getBoundingClientRect(); return [...document.querySelectorAll('.campagne .cols .row')].filter(r => r.getBoundingClientRect().right > sh2.left + 1).length; })() }; });
+        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length }; });
       if (!vp.mini && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
-      const ov = await page.evaluate(() => [...document.querySelectorAll('.campagne .cols .row:not(.hd)')].filter(r => { const i = r.querySelector('.arm img'), w = r.querySelector('.wds'); if (!i || !w) return false; const a = i.getBoundingClientRect(), b = w.getBoundingClientRect(); return a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1; }).length);
-      if (ov) note(vp.name, `camp : l'image de l'arme passe sur les blessures (${ov} ligne(s))`);
+      // gestes et prix alignés d'une ligne et d'une troupe à l'autre, rien qui se chevauche (Hervé, 23/12/2026)
+      await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; m[0].wounds = ['bras', 'cicatrice']; m[1].wounds = ['jambe', 'cotes']; d.goto('camp'); });
+      const al = await page.evaluate(() => { const g = e => e.getBoundingClientRect(), r = v => Math.round(v), T = [...document.querySelectorAll('.campement .ct:not(.libre)')], col = (sel, bord) => new Set(T.flatMap(t => [...t.querySelectorAll('.cl ' + sel)].map(e => r(g(t).right - g(e)[bord])))).size;
+        return { verbes: col('.cg u', 'left'), prix: col('.px', 'right'), mots: T.flatMap(t => [...t.querySelectorAll('.cl')]).filter(l => { const m = l.querySelector('.cm'), b = l.querySelector('.cg'); return m.scrollWidth > m.clientWidth + 1 || b && g(m).right > g(b).left + 1; }).map(l => l.textContent.slice(0, 20)),
+          prixCoupe: [...document.querySelectorAll('.campement .px')].filter(p => p.scrollWidth > p.clientWidth + 1).length, koku: /koku/.test(document.querySelector('.campement .tresor').textContent) && [...document.querySelectorAll('.campement .px')].every(p => !/koku/.test(p.textContent)) }; });
+      if (al.verbes !== 1 || al.prix !== 1) note(vp.name, 'camp : gestes ou prix mal alignés ' + JSON.stringify(al));
+      if (al.mots.length || al.prixCoupe) note(vp.name, 'camp : texte coupé ou sous un bouton ' + JSON.stringify(al));
+      if (!al.koku) note(vp.name, 'camp : le mot koku manque en haut, ou reste dans les prix');
+      // confier un kit : on voit son porteur, on le donne à une autre troupe
+      const porte = () => page.evaluate(() => [...document.querySelectorAll('.campement .ct:not(.libre)')].map(t => /Kit de soin/.test(t.textContent)));
+      await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.kits = 1; d.c.porteurs = []; d.goto('camp'); });
+      const kp = await porte(); await page.click('.campement [data-act=kitFrom]'); await noOverflow(page, vp.name, 'camp, kit à confier'); await page.screenshot({ path: `shots/${vp.name}-camp-confier.png` });
+      await page.click('.campement [data-act=giveKit] >> nth=0'); const kq = await porte();
+      if (!kp[0] || kp[1] || kq[0] || !kq[1]) note(vp.name, 'camp : le kit confié ne change pas de porteur ' + JSON.stringify([kp, kq]));
       if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
-      if (!vp.mini && cp.over) note(vp.name, `camp : ${cp.over} ligne(s) du clan passent sous « Recruter et s'équiper »`);
     }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }

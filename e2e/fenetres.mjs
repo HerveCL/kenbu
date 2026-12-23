@@ -61,7 +61,8 @@ async function tour(width, height) {
   await click('.campagne .go'); await verifie('arrivee', S, 1); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
   if (await page.evaluate(() => /Ōmi/.test(document.querySelector('.campagne svg')?.textContent || ''))) note('carte', 'le château d\'Ōmi est montré au départ (Hervé, 22/12/2026 : caché jusqu\'à la dernière marche)');
   // une défaite dont on se relève est une retraite : le bouton le dit (Hervé, 23/12/2026)
-  await page.evaluate(() => { window.kenbuDebug.campFinish(false, 0); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan-defaite', S, 1);
+  // graine fixe : le sort du seigneur tombé est tiré d'elle, on essaie jusqu'à ce qu'il en réchappe
+  await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c, s = c.seed; for (let k = 1; k < 40; k++) { c.seed = k; window.kenbuDebug.campFinish(false, 0); if (!document.querySelector('.campagne .grave')) break; } c.seed = s; }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan-defaite', S, 1);
   if ((await page.textContent('[data-act=accept]')).trim() !== 'Battre en retraite') note('bilan-defaite', 'le bouton ne dit pas que la campagne continue');
   await click('[data-act=retry]'); await page.waitForFunction(() => window.kenbuDebug.campBattle && !document.querySelector('[data-act=retry]')?.offsetParent);
   await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1);

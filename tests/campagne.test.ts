@@ -159,6 +159,25 @@ test('ennemis sans expérience aux 2 premières batailles, vétérans ensuite ; 
   }
 });
 
+test('kits de soin : on choisit qui les porte (Hervé, 23/12/2026)', () => {
+  const c = C.newCampaign({ seed: 4, clan: CLAN }), qui = () => [...C.porteurs(c).keys()], [lord, a, b] = [c.lord, ...c.clan.filter(m => m.cid !== c.lord).map(m => m.cid)];
+  c.kits = 1; expect(qui()).toEqual([lord]);
+  C.giveKit(c, lord, b); expect(qui()).toEqual([b]);
+  expect(() => C.giveKit(c, lord, a)).toThrow(); expect(() => C.giveKit(c, b, b)).toThrow();
+  // un kit acheté va au seigneur, sans toucher à celui qu'on a confié ; une recrue plus gradée ne prend pas le kit d'une autre
+  c.koku = 40; C.buyKit(c); expect(qui()).toEqual([b, lord]);
+  C.giveKit(c, lord, a); c.step = 7; C.recruit(c, 'soldat', 'katana'); expect(qui().sort()).toEqual([a, b].sort());
+  // au combat, ce sont bien eux qui les portent, et le kit d'un porteur tombé est perdu
+  c.step = 0; const g = C.enter(c, C.choices(c)[0].id)!;
+  expect(g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid).sort()).toEqual([a, b].sort());
+  g.units = g.units.filter(u => u.owner === 0 && u.cid !== b); g.winner = 0;
+  C.accept(c, C.outcome(c, g, [])); expect(c.kits).toBe(1); expect(qui()).toEqual([a]);
+  // le porteur renvoyé laisse son kit au clan
+  C.dismiss(c, a); expect(c.kits).toBe(1); expect(qui()).toEqual([lord]);
+  // ancienne sauvegarde, sans porteurs choisis : comme avant, le seigneur d'abord
+  delete c.porteurs; c.kits = 2; expect(qui()[0]).toBe(lord);
+});
+
 test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la place d\'attaquer, une seule fois ; les kits non utilisés restent au clan', () => {
   const mk = (id: number, owner: S.Player, extra: Partial<S.Unit> = {}) => ({ id, owner, type: 'cavalier', weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: true, attacking: false, moved: 0, ...extra } as S.Unit);
   const A1 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, { kit: 1 }), mk(2, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
