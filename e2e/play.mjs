@@ -52,7 +52,7 @@ if (joue('divers')) for (const v of [{ name: 'acc-1920', width: 1920, height: 10
   await page.click('#aHelp');
   if (await page.isHidden('#modal')) note(v.name, 'accueil : « Comment jouer » n\'ouvre pas l\'aide');
   await page.click('#tSkip');
-  if (await page.isHidden('#accueil')) note(v.name, 'accueil : « Passer » dans l\'aide ferme aussi l\'accueil');
+  if (await page.isHidden('#accueil')) note(v.name, 'accueil : « Fermer » dans l\'aide ferme aussi l\'accueil');
   await ctx.close();
 }
 
@@ -202,7 +202,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (effs !== 'double,push,range') note(vp.name, 'planche des armes : pictos des effets ' + effs + ' au lieu de double (nodachi), push (kanabō), range (arc)');
       const over = await page.evaluate(() => { const m = document.getElementById('modalBody'); return m.scrollWidth - m.clientWidth; });
       if (over > 0) note(vp.name, 'planche des armes : débordement horizontal');
-      const scroll = await page.evaluate(() => { const b = document.querySelector('#modalBody .tbody'); return b.scrollHeight - b.clientHeight; });
+      const scroll = await page.evaluate(() => { const b = document.querySelector('#modalBody .rarmes'); return b.scrollHeight - b.clientHeight; });
       if (scroll > 1) note(vp.name, 'planche des armes : barre de défilement (' + scroll + ' px de trop)');
       // illustrations des armes : 5 images chargées, sabres de longueurs différentes (wakizashi < katana < nodachi)
       await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img.wimg')].every(i => i.complete), null, { timeout: 5000 }).catch(() => {});
@@ -213,11 +213,11 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     await page.click('#tNext'); steps++; heights.add(await h());
   }
   if (heights.size !== 1) note(vp.name, 'fenêtres d\'aide de tailles différentes : ' + [...heights].join(', '));
-  if (steps !== 6) note(vp.name, 'tutoriel : ' + steps + ' pages au lieu de 6 (avec la planche des armes)');
+  if (steps !== 8) note(vp.name, 'tutoriel : ' + steps + ' chapitres au lieu de 8');
   if (vp.name === 'desktop') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
-  await page.click('#tDone');
+  await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
-  if (!(await page.isHidden('#accueil'))) note(vp.name, '« Jouer » à la fin du tutoriel ne ferme pas l\'écran d\'accueil');
+  if (!(await page.isHidden('#accueil'))) note(vp.name, 'fermer le tutoriel ramène à l\'écran d\'accueil au lieu de la composition du clan');
   if (!vp.v3d) await page.evaluate(() => localStorage.setItem('kenbu.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}'), viewMode: '2d' }))); // plan simple (réglé dans « Options »)
   await page.reload();
   if (await page.isHidden('#accueil')) note(vp.name, 'écran d\'accueil absent au lancement');
