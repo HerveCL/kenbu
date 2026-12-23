@@ -574,19 +574,6 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
               const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
               window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
             if (al && al.fo && (!al.seen.length || !al.faced.includes(al.id))) note(vp.name, 'arène : sur une machine lente, l\'attaquant ne se tourne pas vers sa cible ' + JSON.stringify(al)); }
-          // riposte mortelle avant la première image (GitHub, 23/12/2026) : l'attaquant abattu fait quand même face à sa cible
-          if (vp.v3d && !shot.aimMort) { shot.aimMort = true;
-            const am = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
-              const was = window.kenbuFast; window.kenbuFast = false; a.aimSeen = []; a.aimFaced = []; a.visible = false;
-              const fo = a.figs.get(me.id).obj.getObjectByName('figurine');
-              const figs = v.figs.map(f => ({ ...f, active: f.id === foe.id, hp: f.id === foe.id ? f.hp - 1 : f.hp }));
-              a.update({ ...v, figs }); // il frappe, la main passe à l'ennemi
-              const e = a.figs.get(me.id), f2 = e.obj.getObjectByName('figurine'); if (f2 && e.aim) f2.rotation.y = e.aim.yaw + Math.PI * 0.9;
-              a.update({ ...v, figs: figs.filter(f => f.id !== me.id) }); // riposte mortelle, sans image entre les deux
-              a.lastFrame = performance.now() - 2000; a.frame(); a.frame();
-              const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
-              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
-            if (am && am.fo && !am.faced.includes(am.id)) note(vp.name, 'arène : l\'attaquant abattu par la riposte ne fait pas face à sa cible ' + JSON.stringify(am)); }
           if (vp.v3d && !shot.walkA) { shot.walkA = true; // même chose dans l'arène
             const wk = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last, me = v && v.figs.find(f => f.active); if (!me) return null;
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
@@ -601,6 +588,20 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             // les images demandées pendant la marche d'essai (appels directs) ne doivent pas s'accumuler : elles partaient toutes ensemble et figeaient le navigateur (21/12/2026)
             const tq = Date.now(); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
             if (Date.now() - tq > 20000) note(vp.name, 'arène : navigateur figé après la marche (' + Math.round((Date.now() - tq) / 1000) + ' s pour deux images)'); }
+          // riposte mortelle avant la première image (GitHub, 23/12/2026) : l'attaquant abattu fait quand même face à sa cible
+          // (après l'essai de marche : juste avant lui, ses milliers d'images demandées d'un coup figeaient le navigateur 3 minutes)
+          if (vp.v3d && !shot.aimMort) { shot.aimMort = true;
+            const am = await page.evaluate(() => { const a = window.kenbuArena3d, v = a.last; const me = v && v.figs.find(f => f.active), foe = me && v.figs.find(f => f.owner !== me.owner && f.hp > 1); if (!foe) return null;
+              const was = window.kenbuFast; window.kenbuFast = false; a.aimSeen = []; a.aimFaced = []; a.visible = false;
+              const fo = a.figs.get(me.id).obj.getObjectByName('figurine');
+              const figs = v.figs.map(f => ({ ...f, active: f.id === foe.id, hp: f.id === foe.id ? f.hp - 1 : f.hp }));
+              a.update({ ...v, figs }); // il frappe, la main passe à l'ennemi
+              const e = a.figs.get(me.id), f2 = e.obj.getObjectByName('figurine'); if (f2 && e.aim) f2.rotation.y = e.aim.yaw + Math.PI * 0.9;
+              a.update({ ...v, figs: figs.filter(f => f.id !== me.id) }); // riposte mortelle, sans image entre les deux
+              a.lastFrame = performance.now() - 2000; a.frame(); a.frame();
+              const r = { seen: a.aimSeen.slice(), faced: a.aimFaced.slice(), id: me.id, fo: !!fo };
+              window.kenbuFast = true; a.update(v); a.fxUntil = 0; a.figs.forEach(x => { x.aim = x.fx = x.tween = undefined; }); window.kenbuFast = was; a.visible = true; a.request(); return r; });
+            if (am && am.fo && !am.faced.includes(am.id)) note(vp.name, 'arène : l\'attaquant abattu par la riposte ne fait pas face à sa cible ' + JSON.stringify(am)); }
           const anim = vp.v3d && !shot.anim;
           if (anim) await page.evaluate(() => { window.kenbuFast = false; window.kenbuArena3d.fxSeen = []; window.kenbuArena3d.fxGap = []; window.kenbuArena3d.fxGapNeed = []; window.kenbuArena3d.fxNeed = []; window.kenbuArena3d.aimSeen = []; window.kenbuArena3d.aimFaced = []; });
           const hp0 = anim ? await page.evaluate(id => window.kenbuDebug.arena.A.fighters.find(f => f.id === id).hp, a.id) : 0;
