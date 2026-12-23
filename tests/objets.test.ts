@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard } from '../src/ui/nature3d';
 import { toWorld } from '../src/ui/hexmath';
-import { OBJETS, PINS, PINS_RONDS, pinsDe, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked, type ObjetKey } from '../src/ui/objets3d';
+import { OBJETS, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, isPin, ROCHES, ROCHES_NUES, isRoche, rocheTaille, nearestInk, trim, toFloat, moussu, stoneOf, stoneTone, fromBaked, type Baked, type ObjetKey } from '../src/ui/objets3d';
 import { forme, modele } from '../src/ui/decorfin';
 import { INK } from '../src/ui/estampe3d';
 
@@ -46,7 +46,8 @@ test('cinq pins (Hervé, 19, 22 et 23/12/2026) : formes en volume, toutes sur le
   assert.ok(tirages.size >= 9, 'bois variés : ' + tirages.size);
   for (const k of PINS) { // décors détaillés (22/12/2026) : de vrais arbres en volume, à la place des trois pins plats
     const [w, , d] = detail(k).size; assert.ok(Math.min(w, d) / Math.max(w, d) > 0.45, k + ' : plat');
-    if (PINS_RONDS.includes(k)) assert.ok(Math.min(w, d) / Math.max(w, d) > 0.9, k + ' : posé dans tous les sens, il doit être aussi épais que large');
+    if (PINS_TOUS_SENS.includes(k)) assert.ok(Math.min(w, d) / Math.max(w, d) > 0.9, k + ' : posé dans tous les sens, il doit être aussi épais que large');
+    if (k === 'pinroche') assert.ok(Math.min(w, d) / Math.max(w, d) > 0.7, 'pinroche : presque aussi épais que large, même sans son rocher');
   }
   // toutes les sortes apparaissent sur le plateau (sur quelques graines)
   S.setSize(5, 'allonge'); const seen = new Set<string>();
@@ -83,7 +84,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
   if (rocks.length >= 4) assert.ok(new Set(rocks.map(p => p.k)).size >= 3, 'au moins trois sortes de rochers mêlées');
   if (pins.length > 1) assert.ok(new Set(pins.map(sig)).size === pins.length, 'chaque pin a sa forme');
   // pins plats (Hervé, 19/12/2026) : toujours face large vers la caméra (rotation proche de 0 ou d'un demi-tour), jamais par la tranche
-  for (const p of pins.filter(p => !PINS_RONDS.includes(p.k as never))) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
+  for (const p of pins.filter(p => !PINS_TOUS_SENS.includes(p.k as never))) { const a = ((p.rot % Math.PI) + Math.PI) % Math.PI, d = Math.min(a, Math.PI - a); assert.ok(d <= PIN_ROT + 1e-9, `pin ${p.k} vu par la tranche (${d.toFixed(2)} rad)`); }
   assert.strictEqual(on.poses.filter(p => p.k === 'bambou').length, bams * 2, 'deux touffes de bambous basses par forêt');
   for (const p of on.poses.filter(p => p.k !== 'torii' && p.k !== 'lanterne')) {
     const near = cells.map(c => { const w = toWorld(c.q, c.r); return { d: Math.hypot((p.x - w.x * 1.2) / 1.2, p.z - w.z), z: w.z }; }).sort((a, b) => a.d - b.d)[0];
@@ -91,6 +92,7 @@ for (const seed of [1, 42, 2026]) test(`objets (graine ${seed}) : posés au fond
     // devant : plantes au ras du sol, et (sous-bois choisi par Hervé, 23/12/2026) cailloux et branche couchée, encore plus bas, à la cheville des pions
     const ras = (p.h < 0.25 && ['fougere', 'fougere-petite', 'buisson'].includes(p.k)) || (p.h < 0.15 && ['pierres-petit', 'tronc'].includes(p.k));
     assert.ok(p.z < near.z || ras, `${p.k} devant le pion (côté caméra)`);
+    if (isRoche(p.k)) continue; // gros rochers des montagnes : ancrés sous toute leur emprise, règle plus stricte dans montagnes.test.ts
     const gy = on.height(p.x, p.z); assert.ok(p.y <= gy + 0.05 && p.y > gy - 0.1 - 0.35 * p.h, `${p.k} posé sur le sol (ou un peu enfoncé)`);
   }
 });

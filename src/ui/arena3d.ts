@@ -3,6 +3,7 @@
    pastille d'arme, barre de PV en crans, dégâts prévus (−N). Affichage seulement : les règles restent dans src/engine/arena.ts.
    Rendu seulement quand quelque chose change. */
 import { pousse, saisonOn, solDeSaison } from './saisons';
+import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
@@ -907,7 +908,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
+  private dessiner() { MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

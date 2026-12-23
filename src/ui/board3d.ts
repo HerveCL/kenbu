@@ -1,6 +1,7 @@
 /* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines en terrasses, marais en eau, bambouseraies schématiques,
    pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
    Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change. */
+import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -29,6 +30,7 @@ import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
 import { aPart, charger, fondArbre, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
+import rocheReliefUrl from '../assets/sols/peint-roche-relief.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
@@ -197,6 +199,11 @@ export class Board3D {
     if (!t) { t = new THREE.TextureLoader().load(u, () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(u, t); }
     return t;
   }
+  private reliefRoche() {
+    let t = this.rocheTexs.get('relief');
+    if (!t) { t = new THREE.TextureLoader().load(rocheReliefUrl, () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; this.rocheTexs.set('relief', t); }
+    return t;
+  }
   /** Sols de forêt des cases du plateau, chargés une fois. */
   private mousseTex(n: string) {
     let t = this.rocheTexs.get(n);
@@ -339,7 +346,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
@@ -779,7 +786,8 @@ export class Board3D {
     });
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
-      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, 0.55, 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
+      if (p) { // sur une montagne, cadre fin au bord du sommet : plus large, il coulait sur la marche de roche
+        const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
     this.taillerRonds();
     this.request();
@@ -788,7 +796,7 @@ export class Board3D {
    *  a, b : rayons (0 = case pleine). Null sans paysage : le plan simple garde ses marques plates. */
   private surSol(q: number, r: number, a: number, b: number, mat: THREE.Material, plus = 0) {
     if (!this.big || !this.sol) return null;
-    const c = this.w(q, r), eau = this.terrain[key(q, r)] === 'riziere', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + 0.02 + plus);
+    const c = this.w(q, r), t = this.terrain[key(q, r)], eau = t === 'riziere', mont = t === 'colline', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + (mont ? 0.035 : 0.02) + plus, mont); // marche de roche : voile plus fin, sinon elle le perce
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, mat); m.userData.sol = true; m.renderOrder = 2; return m;
   }
@@ -889,7 +897,7 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  renderNow() { reglerOmbre(); this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { reglerOmbre(); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

@@ -27,3 +27,8 @@ test('arbres : la perspective et la caméra tournée comptent', () => {
 test('arbres : effacé à partir du quart d\'un pion, sans clignoter, jamais pour rien', () => {
   assert.ok(aEffacer(CACHE.des, false) && !aEffacer(0.2, false) && aEffacer(0.2, true) && !aEffacer(0.05, true) && !aEffacer(0, false));
 });
+test('arbres : le jour entre deux branches laisse voir le pion (23/12/2026 : bouché, un pin s\'effaçait pour rien)', () => {
+  const P: number[] = [], I: number[] = []; for (const cote of [-1, 1]) { const n = P.length; boite(0.24, 0, 1, P, I); for (let i = n; i < P.length; i += 3) P[i] += cote * 0.26; } // deux branches, 4 % de vide au milieu
+  const v = volume(P, I), regard = (x: number) => coupe(v, { x, y: 0.5, z: -2 }, { x, y: 0.5, z: 2 });
+  assert.ok(!regard(0.001), 'vide bouché'); assert.ok(regard(0.1) && regard(-0.1), 'branches');
+});

@@ -14,8 +14,6 @@ const url = (f: string) => Object.entries(URLS).find(([k]) => k.endsWith('/' + f
 const PIERRE: Record<string, number> = { pierres: 0.425, dalle: 0.74, dresse: 0.502, falaise: 0.498, rochers: 0.489 };
 /** Peintures trop sombres (écorces) éclaircies. */
 const CLAIR: Record<string, number> = { arbre: 0.62, souche: 0.8 };
-/** Feuillage du pin sur rocher ramené au vert sourd des autres pins (à l'origine, vert clair). */
-const VERT: Record<string, string[]> = { pinroche: ['.68', '.66', '.62'] };
 /** Épaisseur de la neige : moins sur les herbes, et la dalle plate devenait toute blanche. */
 const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux: 0.4, dalle: 0.22 };
 
@@ -48,22 +46,36 @@ function image(f: string, couleur: boolean, retourne = false) {
   return images.get(f)!;
 }
 
+/** Pierres du plateau (montagnes) : même gris que le sol peint, et bas de chaque rocher fondu dans ce sol (hauteur du sol lue dans une image). */
+export const MONT = { on: { value: 0 }, sol: { value: null as THREE.Texture | null }, cadre: { value: new THREE.Vector4(0, 0, 1, 1) }, roche: { value: null as THREE.Texture | null }, ech: { value: new THREE.Vector2(1, 0) }, ton: { value: new THREE.Vector3(1, 1, 1) } };
+/** Rocher d'une montagne du plateau (Hervé, 23/12/2026 : trois pierres trop différentes, posées les unes sur les autres) : gris du sol,
+ *  un peu de mousse sur le dessus, et pied fondu dans la roche peinte du sol, avec une ombre de contact. */
+function pierreDuSol(n: string) {
+  const med = PIERRE[n]; if (!med) return '';
+  return `if (uMont > 0.) { vec3 b = pow(peint, vec3(1. / 2.2)); float lb = dot(b, vec3(.3, .59, .11));
+    float hs = texture2D(uSolH, (vOu.xz - uCadre.xy) / uCadre.zw).r, d = vOu.y - hs, gr = sin(vOu.x * 23. + vOu.z * 9.) * sin(vOu.z * 19. - vOu.x * 7.);
+    vec3 p = vec3(1., .982, .925) * clamp(.46 * pow(lb / ${med.toFixed(3)}, .85), 0., .72);
+    float ms = smoothstep(.72, .94, normalize(vHaut).y + gr * .16 + (lb - ${med.toFixed(3)}) * .3) * smoothstep(${n === 'dalle' ? '-.1, .9' : '-.7, .1'}, sin(vOu.x * 5.1 + vOu.z * 3.3) * sin(vOu.z * 6.3 - vOu.x * 2.7) + gr * .3); p = mix(p, vec3(.37, .385, .25) * (.6 + lb * .8), ms * .8);
+    p = mix(pow(texture2D(uRoche, vec2(vOu.x, vOu.z - hs * uEch.y) / uEch.x).rgb * uTon, vec3(1. / 2.2)), p, smoothstep(0., .11, d + gr * .025));
+    a = p * mix(.74, 1., smoothstep(-.01, .16, d)); }`;
+}
+
 /** Peinture ramenée aux teintes de l'estampe : tons assourdis, pierres au même gris. */
 function teintes(n: string) {
-  return `vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); float l0 = dot(a, vec3(.3, .59, .11)), vert = smoothstep(0., .08, a.g - max(a.r, a.b) * .97);
+  return `vec3 peint = diffuseColor.rgb; vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); float l0 = dot(a, vec3(.3, .59, .11)), vert = smoothstep(0., .08, a.g - max(a.r, a.b) * .97);
   a = mix(mix(vec3(l0), a, .6) * vec3(1.02, .99, .94), mix(vec3(l0), a, .7) * vec3(1.05, 1., .86), vert); a = pow(max(a, 0.), vec3(.8)) * mix(1.02, 1.12, vert);
   ${CLAIR[n] ? `a = pow(a, vec3(${CLAIR[n].toFixed(2)})) * vec3(.98, .93, .88);` : ''}
   ${PIERRE[n] ? `a = mix(vec3(dot(a, vec3(.33))), a, .4) * vec3(1., .985, .94); a = pow(max(a / ${(PIERRE[n] ** 0.8).toFixed(3)}, 0.), vec3(1.35)) * .40;` : ''}
   ${n === 'tronc' || n === 'troncmousse' ? 'a *= vec3(.98, .94, .82);' : ''}
-  ${VERT[n] ? `a = mix(a, a * vec3(${VERT[n].join(', ')}), vert);` : ''}
   ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
   ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
+  ${pierreDuSol(n)}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;
 }
 
 /** Pins refaits (Hervé, 23/12/2026 : de près, peinture floue, feuillage en paquets, tronc violet) : bois à la plume et bouquets d'aiguilles peints,
  *  les mêmes images pour tous ; la couleur vient de chaque sommet. Une seule matière par arbre. Préparation : tools/objets/catalogue/pins.py. */
-export const PINS_REFAITS = ['cedre', 'cedre-jeune', 'pinhaut', 'pin', 'matsu'];
+export const PINS_REFAITS = ['cedre', 'cedre-jeune', 'pinhaut', 'pin', 'matsu', 'pinroche'];
 async function chargerPin(n: string): Promise<Objet> {
   const [d, map, ecorce] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image('aiguilles.webp', true), image('ecorce.webp', false)]);
   if (ecorce) ecorce.wrapS = ecorce.wrapT = THREE.RepeatWrapping;
@@ -83,10 +95,12 @@ async function chargerPin(n: string): Promise<Objet> {
 const faits = new Map<string, Promise<Objet>>();
 export function chargerFin(n: string): Promise<Objet> {
   if (!faits.has(n)) faits.set(n, PINS_REFAITS.includes(n) ? chargerPin(n) : (async () => {
-    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), m === 'pinroche' ? null : image(m + '-relief.webp', false)]);
+    const m = n.replace('-petit', ''), [d, map, relief] = await Promise.all([fetch(url(n + '.json')!).then(r => r.json()) as Promise<Fichier>, image(m + '.webp', true), image(m + '-relief.webp', false)]);
     const geo = forme(d), mat = new THREE.MeshToonMaterial({ map, normalMap: relief, gradientMap: toonRamp(), side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1);
       if (m === 'herbes' || m === 'buisson') { sh.uniforms.uPlante = PLANTES[m]; sh.uniforms.uFleurs = PLANTES.fleurs; sh.fragmentShader = 'uniform vec3 uPlante; uniform float uFleurs;\n' + sh.fragmentShader; }
+      if (PIERRE[m]) { Object.assign(sh.uniforms, { uMont: MONT.on, uSolH: MONT.sol, uCadre: MONT.cadre, uRoche: MONT.roche, uEch: MONT.ech, uTon: MONT.ton });
+        sh.fragmentShader = 'uniform float uMont; uniform vec2 uEch; uniform sampler2D uSolH, uRoche; uniform vec4 uCadre; uniform vec3 uTon;\n' + sh.fragmentShader; }
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{' + teintes(m) + '}'); };
     mat.customProgramCacheKey = () => 'fin-' + m;
     const outline = new THREE.BufferGeometry();

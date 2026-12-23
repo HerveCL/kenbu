@@ -378,11 +378,14 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         // respiration au repos : le plateau se redessine tout seul (au moins 2 images sans rien toucher), sans dépasser ~30 images par seconde
         // (le rendu logiciel des machines de test en ligne peut mettre plus d'une seconde par image : on attend jusqu'à 15 s)
         await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(200);
-        const f0 = await page.evaluate(() => window.kenbu3d.frames), t0 = Date.now();
-        const alive = await page.waitForFunction(f => window.kenbu3d.frames - f >= 2, f0, { timeout: 15000 }).then(() => true, () => false);
+        // le chronomètre tourne dans la page : vu d'ici, la réponse d'un navigateur occupé à dessiner arrive plusieurs images en retard
+        // (23/12/2026 : 14,9 s pour deux images dessinées en 5,6 s ; l'essai échouait sur GitHub alors que le plateau respirait)
+        const vie = await page.evaluate(() => new Promise(fin => { const k = window.kenbu3d, f0 = k.frames, t0 = performance.now();
+          const t = setInterval(() => { const n = k.frames - f0, ms = Math.round(performance.now() - t0); if (n >= 2 || ms > 15000) { clearInterval(t); fin({ n, ms }); } }, 50); })), alive = vie.n >= 2 && vie.ms <= 15000;
+        console.log(vp.name, 'respiration au repos :', vie.n, 'images en', vie.ms, 'ms');
         const g0 = await page.evaluate(() => window.kenbu3d.frames); await page.waitForTimeout(1000);
         const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
-        if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (moins de 2 images en ' + Math.round((Date.now() - t0) / 1000) + ' s)');
+        if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (' + vie.n + ' image(s) en ' + Math.round(vie.ms / 1000) + ' s, au moins 2 attendues)');
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
         // daimyō et ashigaru animés (Meshy ; ashigaru du 18/12/2026, nouveaux daimyō du 19/12/2026) : chacun est une figurine animée, à l'attente
         const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
