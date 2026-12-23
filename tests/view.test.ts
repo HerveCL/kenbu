@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as S from '../src/engine/board';
-import { toWorld, toAxial, TOP, WATER_Y, markY, placeDuel, cacheParArbre } from '../src/ui/hexmath';
+import { toWorld, toAxial, TOP, WATER_Y, markY, placeDuel } from '../src/ui/hexmath';
 import { decide } from '../src/ui/pick';
 
 test('relief 3D : chaque case se retrouve depuis sa position, même en touchant près du bord', () => {
@@ -32,15 +32,6 @@ test('attaque : attaquant et défenseur face à face, chacun de son côté du bo
   }
   const [a, b] = [0, 1].map(k => placeDuel(true, D[0], k, 2)); // deux attaquants venus du même côté : côte à côte
   assert.ok(Math.hypot(a.dx - b.dx, a.dz - b.dz) > 0.5);
-});
-
-test('arbres : seuls ceux qui sont entre la caméra et le pion s\'effacent', () => {
-  const vue = { x: 0, z: 1 }, arbre = { x: 0, z: 0, h: 1.4, l: 0.8 };
-  assert.ok(cacheParArbre(arbre, { x: 0.2, z: -0.8 }, vue, 1.19), 'pion juste derrière');
-  assert.ok(!cacheParArbre(arbre, { x: 0, z: 0.7 }, vue, 1.19), 'pion devant l\'arbre (même case)');
-  assert.ok(!cacheParArbre(arbre, { x: 0, z: -2.2 }, vue, 1.19), 'pion trop loin derrière');
-  assert.ok(!cacheParArbre(arbre, { x: 1.5, z: -0.8 }, vue, 1.19), 'pion à côté');
-  assert.ok(cacheParArbre(arbre, { x: -0.8, z: 0 }, { x: 1, z: 0 }, 1.19), 'suit la caméra quand on la tourne');
 });
 
 function playing() {

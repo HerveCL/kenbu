@@ -28,13 +28,6 @@ export function placeDuel(attaque: boolean, cote: { x: number; z: number }, k = 
   const l = Math.hypot(cote.x, cote.z) || 1, a = attaque ? 0.58 : -0.13, b = (k - (m - 1) / 2) * 0.62;
   return { dx: cote.x * a - cote.z / l * b, dz: cote.z * a + cote.x / l * b };
 }
-/** Un arbre (pied en x, z, hauteur h) cache-t-il un pion ? Vrai si l'arbre est entre lui et la caméra et assez haut. `vue` : direction de
- *  la caméra au sol (vers elle), `pente` : tangente de son inclinaison. */
-export function cacheParArbre(arbre: { x: number; z: number; h: number; l: number }, pion: { x: number; z: number }, vue: { x: number; z: number }, pente: number) {
-  const dx = arbre.x - pion.x, dz = arbre.z - pion.z, devant = dx * vue.x + dz * vue.z, cote = Math.abs(dx * vue.z - dz * vue.x);
-  return devant > 0.1 && devant < arbre.h / pente + 0.1 && cote < arbre.l;
-}
-
 /** Hauteur des pions en bois : la même pour tous (choix d'Hervé), le rang se lit aux lignes. */
 export const PAWN_H = { roi: 1.05, cavalier: 1.05, soldat: 1.05 } as const;
 /** Rang marqué par des lignes laquées sur le corps du pion (choix d'Hervé) : roi 3, cavalier 2, soldat 1, comme leur valeur en points. */
