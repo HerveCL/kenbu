@@ -60,9 +60,11 @@ if (caches.length) note('caméra', 'pion ou cases dorées cachés quand le pion 
 // la case du pion qui joue respire (choix A d'Hervé, 23/12/2026) : lui seul, l'or bat ; fixe et plein si le joueur demande moins de mouvements ; rien une fois le combat fini
 { const tour = () => page.evaluate(() => ({ ...window.kenbuArena3d.tour(), actif: window.kenbuDebug.arena.A.active }));
   await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await page.evaluate(() => window.kenbuDebug.render()); // le mode rapide coupe les mouvements : on redessine une fois sorti de ce mode
-  const V = [], ampleur = () => Math.max(...V.map(v => v.or)) - Math.min(...V.map(v => v.or)); const t0 = Date.now(); while (Date.now() - t0 < 4000 || (ampleur() < 0.25 && Date.now() - t0 < 30000)) { /* machine lente : quelques images de plus */ V.push(await tour()); await page.waitForTimeout(60); }
+  const V = [], ampleur = () => Math.max(...V.map(v => v.or)) - Math.min(...V.map(v => v.or)); const t0 = Date.now(), images = () => new Set(V.map(v => v.or)).size;
+  // machine lente : on compte les images vraiment dessinées, pas les secondes (GitHub, 23/12/2026 : trop peu d'images en 30 s pour voir le battement)
+  while (Date.now() - t0 < 4000 || (ampleur() < 0.25 && images() < 12 && Date.now() - t0 < 120000)) { V.push(await tour()); await page.waitForTimeout(60); }
   const or = V.map(v => v.or); if (V.some(v => v.cases.length !== 1 || v.cases[0] !== v.actif)) note('tour', 'case qui respire absente, en double ou sous un autre pion ' + JSON.stringify(V[0]));
-  if (Math.max(...or) - Math.min(...or) < 0.25) note('tour', 'la case du pion qui joue ne respire pas ' + JSON.stringify([Math.min(...or), Math.max(...or)]));
+  if (Math.max(...or) - Math.min(...or) < 0.25) note('tour', 'la case du pion qui joue ne respire pas ' + JSON.stringify([Math.min(...or), Math.max(...or), images() + ' image(s)']));
   await page.emulateMedia({ reducedMotion: 'reduce' }); const f = []; for (let i = 0; i < 4; i++) { await page.evaluate(() => window.kenbuArena3d.renderNow()); f.push((await tour()).or); await page.waitForTimeout(200); }
   if (f.some(o => Math.abs(o - 0.65) > 0.001)) note('tour', 'la case bouge alors que le joueur demande moins de mouvements ' + f.join(' ')); await page.emulateMedia({ reducedMotion: 'no-preference' });
   const fin = await page.evaluate(() => { const d = window.kenbuDebug; d.arena.A = { ...d.arena.A, winner: 'att' }; d.render(); return window.kenbuArena3d.tour().cases; }); if (fin.length) note('tour', 'case encore allumée après le combat');
