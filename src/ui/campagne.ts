@@ -414,8 +414,10 @@ function drawBilan() {
       ${tag}<div class="ev"><span class="evt">${ev}</span>${gain ? ` <b>+${gain} XP</b>` : ''}</div>${up ? `<span class="up">${up}</span>` : ''}${W ? `<div class="wd2"><b>Blessure : ${esc(W.name.toLowerCase())}</b><span>${esc(capF(W.effect))}</span></div>` : ''}</div>`;
   }).join('');
   const end = o.lordDead ? `<p class="grave">Ton seigneur est tombé : la campagne s'achève.</p>` : !o.members.length ? `<p class="grave">Ton clan est anéanti : la campagne s'achève.</p>` : '';
-  const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">Accepter la défaite</button>`
-    : `<button class="btn main" data-act="accept">${o.lordDead || !o.members.length || n.kind === 'chateau' ? 'Voir la fin de la campagne' : 'Aller au camp'}</button>`;
+  // une bataille perdue est une retraite : le bouton dit que la campagne continue, sauf quand elle s'arrête là (Hervé, 23/12/2026)
+  const perdu = o.lordDead || !o.members.length || n.kind === 'chateau';
+  const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">${perdu ? 'Accepter la défaite' : 'Battre en retraite'}</button>`
+    : `<button class="btn main" data-act="accept">${perdu ? 'Voir la fin de la campagne' : o.won ? 'Aller au camp' : 'Battre en retraite'}</button>`;
   sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? (o.goal ? (n.goal === 'col' ? 'Le col est à toi, l\'ennemi se retire.' : 'Ton seigneur est passé.') : `Le clan ${esc(n.clan)} est vaincu.`) : `Le clan ${esc(n.clan)} tient la province.`} Étape ${n.step + 1} sur ${C.stepsOf(cc)}.${o.canRetry ? ' Mode Normal : tu peux recommencer cette bataille une fois, ton clan comme avant.' : ''}</p></div></div>
     <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
@@ -423,6 +425,7 @@ function drawBilan() {
 
 function drawCamp() {
   const cc = c!, village = cc.rest?.kind === 'village' && !cc.current, where = cc.path.length ? nodeOf(cc.path[cc.path.length - 1]).province : 'Mikawa';
+  const retraite = !cc.rest && cc.results[cc.path[cc.path.length - 1]] === 'defaite';
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = cap - pts;
   const rows = cc.clan.map(m => {
     const wd = m.wounds.map(w => `<span class="wd"><span>${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}</span></span>`).join('') || '<span class="none">Aucune blessure</span>';
@@ -449,7 +452,7 @@ function drawCamp() {
       ${ok ? `<div class="rw">${S.WEAPON_KEYS.map(k => `<button class="wc ${recruitWpn[t] === k ? 'on' : ''}" data-act="rwpn" data-type="${t}" data-wpn="${k}" title="${S.WEAPONS[k].name}">${weaponPicto(k, 18)}</button>`).join('')}<em>${S.WEAPONS[recruitWpn[t]].name}</em></div>` : ''}</div>
       <button class="btn" data-act="recruit" data-type="${t}" ${ok ? '' : 'disabled'}>Recruter <span class="p">${C.PRICES[t]} koku</span></button></div>`; };
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
+  sheet(`<div class="head"><h1>${village ? `Le village de ${esc(where)} <span class="kj">村</span>` : retraite ? `Retraite de ${esc(where)} <span class="kj">退</span>` : `Le camp de ${esc(where)} <span class="kj">陣</span>`}</h1><div class="koku"><span>Koku <b>${cc.koku}</b></span><span>Kits de soin <b>${cc.kits}</b> / ${C.MAX_KITS}</span></div></div>
     <div class="cols"><div class="clan"><h2>Ton clan <span class="rencount${pts >= cap ? ' full' : ''}">${chevIcon(18)}Renommée : <b>${pts} sur ${cap}</b></span></h2><div class="row hd"><span></span><span></span><span>Arme</span><span>Blessures</span><span>Soigner</span><span>Nouvelle arme</span><span>Promouvoir</span><span>Renvoyer</span></div>${rows}${freeRow}</div>
     <div class="shop"><h2>Recruter et s'équiper</h2>
       <p class="ptsinfo">${PTS_TXT(cap)}</p>
