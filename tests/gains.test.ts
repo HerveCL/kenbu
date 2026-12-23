@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest';
 vi.mock('../src/ui/gains.css', () => ({}));
 import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
-import { bonusNiveaux, gainsXp, jauge, kokuFinal, vie } from '../src/engine/gains';
+import * as A from '../src/engine/arena';
+import { caracteristiques, bonusNiveaux, gainsXp, jauge, kokuFinal, vie } from '../src/engine/gains';
 import { ecarter, texteXp } from '../src/ui/gains';
 
 const clan: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'katana' }, { type: 'soldat', weapon: 'yumi' }];
@@ -45,6 +46,20 @@ it('points de vie au camp : au maximum, avec ceux de l\'étoile, et ceux qu\'enl
   const m = { type: 'roi', weapon: 'katana', xp: 3 } as const;
   expect(vie(m)).toEqual({ pv: 16, perdus: 0 }); expect(vie({ ...m, xp: 1 })).toEqual({ pv: 14, perdus: 0 });
   expect(vie({ ...m, wounds: ['cotes', 'bras'] })).toEqual({ pv: 14, perdus: 2 }); expect(vie({ type: 'soldat', weapon: 'yumi', xp: 1, wounds: ['cotes', 'cotes'] })).toEqual({ pv: 2, perdus: 4 });
+});
+it('caractéristiques au camp : type, étoiles, arme et blessures, comme au combat ; comparaison avec une autre arme', () => {
+  const lire = (m: Parameters<typeof caracteristiques>[0], a?: S.WeaponKey) => caracteristiques(m, a).map(k => [k.v, k.base, k.arme, k.plaie].join());
+  expect(lire({ type: 'roi', weapon: 'katana', xp: 6, wounds: ['jambe', 'cotes'] })).toEqual(['4,4,0,0', '2,2,0,0', '3,0,3,0', '3,3,0,0', '2,2,1,-1']);
+  expect(lire({ type: 'cavalier', weapon: 'wakizashi', xp: 0, wounds: ['oeil'] })).toEqual(['2,2,0,0', '2,1,1,0', '2,0,2,0', '5,4,2,-1', '4,3,1,0']);
+  expect(lire({ type: 'roi', weapon: 'katana', xp: 6 }, 'nodachi')).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '2,3,-1,0', '1,2,-1,0']);
+  // jamais sous 1 pas : la blessure à la jambe n'enlève alors rien, le chiffre n'est pas rouge
+  expect(lire({ type: 'soldat', weapon: 'nodachi', xp: 0, wounds: ['jambe'] })[4]).toBe('1,2,-1,0');
+  // mêmes chiffres que ceux du combattant dans l'arène
+  for (const type of ['roi', 'cavalier', 'soldat'] as const) for (const weapon of S.WEAPON_KEYS) for (const wounds of [[], ['bras', 'jambe'], ['oeil', 'jambe']] as S.WoundKey[][]) {
+    const u = { id: 1, owner: 0, type, weapon, xp: 9, wounds, q: 0, r: 0, leftZone: true, name: 'A', portrait: 0 } as unknown as S.Unit, d = { ...u, id: 2, owner: 1 } as S.Unit;
+    const f = A.create({ q: 0, r: 0, terrain: 'plaine', att: [u], def: [d] }).fighters.find(x => x.id === 1)!;
+    expect(caracteristiques(u).map(k => k.v)).toEqual([f.s.att, f.s.def, f.s.dmg, f.s.init, f.move]);
+  }
 });
 it('camp : de la dernière bataille, seuls les koku gagnés restent affichés, jusqu\'à la marche suivante', () => {
   const { c, g, me, en, combat } = bataille(), avant = c.koku, xp = c.clan.map(m => m.xp);

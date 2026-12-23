@@ -36,5 +36,5 @@ export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria
 /** Expérience : étoiles gagnées et à gagner (3 au plus). */
 export const etoiles = (niveau: number, xp: number) => `<span class="bxp" title="Niveau ${niveau}, ${xp} XP">${'★'.repeat(niveau - 1)}<i>${'☆'.repeat(Math.max(0, 4 - niveau))}</i></span>`;
 /** Chiffres du pion : texte nu, valeur puis abréviation (ATT, DÉF, DÉG… : choix d'Hervé, 22/12/2026) ; le mot entier au survol. */
-const ABREGE: Record<string, string> = { Attaque: 'ATT', 'Défense': 'DÉF', 'Dégâts': 'DÉG', Initiative: 'INI', Mouvement: 'MVT' };
+export const ABREGE: Record<string, string> = { Attaque: 'ATT', 'Défense': 'DÉF', 'Dégâts': 'DÉG', Initiative: 'INI', Mouvement: 'MVT' };
 export const chiffres = (l: [string | number, string, string?][]) => `<span class="bst">${l.map(([v, n, plus]) => `<span class="sst" title="${n}"><b>${v}${plus || ''}</b><small>${ABREGE[n] || n}</small></span>`).join('')}</span>`;

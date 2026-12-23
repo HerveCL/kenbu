@@ -4,7 +4,8 @@
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';
 import './camp.css';
-import { bonusNiveaux, jauge, vie } from '../engine/gains';
+import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
+import { ABREGE } from './bandeau';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
 import { CARACTERES, STYLE_TEXTE } from '../engine/clans';
@@ -94,6 +95,7 @@ export function initCampaign(h: CampHost) {
   host = h;
   const el = root();
   el.addEventListener('click', onClick);
+  for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
 }
 export const active = () => !!c && !root().hidden;
@@ -435,6 +437,21 @@ const geste = (o: { act: string; data?: string; verbe: string; prix?: number; ti
 const CORBEILLE = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const WOUND_TAG: Record<S.WoundKey, string> = { bras: 'Bras −1 ATT', jambe: 'Jambe −1 MVT', cotes: 'Côtes −2 PV', oeil: 'Œil −1 INI', cicatrice: 'Cicatrice' };
 
+const signe = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
+/** Caractéristiques d'une troupe au camp (choix B d'Hervé, 23/12/2026) : le chiffre final seul, rouge si une blessure le baisse, détail au survol ; `essai` = l'arme sous la souris, avec ce qu'elle changerait. */
+function chiffresCamp(m: Member, essai?: WeaponKey): string {
+  const avant = caracteristiques(m), arme = S.WEAPONS[m.weapon].name.toLowerCase();
+  return caracteristiques(m, essai).map((k, i) => {
+    const d = k.v - avant[i].v, detail = k.nom === 'Dégâts' ? `Donnés par l'arme : ${arme}` : `${k.base} de base${k.arme ? `, ${signe(k.arme)} avec l'arme (${arme})` : ''}${k.plaie ? `, ${signe(k.plaie)} à cause d'une blessure` : ''}`;
+    return `<span class="ca${k.plaie ? ' bl' : ''}"><b>${k.v}${d ? `<i>${signe(d)}</i>` : ''}</b><small>${ABREGE[k.nom]}</small>${essai ? '' : `<span class="btip" role="tooltip"><b>${k.nom} ${k.v}</b>${detail}</span>`}</span>`;
+  }).join('');
+}
+/** La souris (ou le clavier) sur une autre arme montre ce qu'elle changerait, avant de payer. */
+function essayer(e: Event, sur: boolean) {
+  const b = (e.target as Element).closest<HTMLElement>('.wc[data-act=rearm]'), m = b && c?.clan.find(x => x.cid === +b.dataset.cid!), l = b?.closest('.ct')?.querySelector('.car');
+  if (m && l) l.innerHTML = chiffresCamp(m, sur && b!.dataset.wpn !== m.weapon ? b!.dataset.wpn as WeaponKey : undefined);
+}
+
 /** Camp : le clan en grands portraits sur toute la largeur, le recrutement en trois grandes cases dessous (maquette A choisie par Hervé, 23/12/2026). */
 function drawCamp() {
   const cc = c!, village = cc.rest?.kind === 'village' && !cc.current, where = cc.path.length ? nodeOf(cc.path[cc.path.length - 1]).province : 'Mikawa';
@@ -466,7 +483,7 @@ function drawCamp() {
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un daimyō', non: free < 1 ? 'Ta renommée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
     return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
-      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv)}</span>${pv}${avancee}${arme}${plaies}${promo}</div>
+      <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir daimyō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton seigneur' : S.TYPES[m.type].name}${etoilesCamp(lv)}</span>${pv}${avancee}<div class="car">${chiffresCamp(m)}</div>${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
