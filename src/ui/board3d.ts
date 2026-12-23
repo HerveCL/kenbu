@@ -1,6 +1,7 @@
 /* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines en terrasses, marais en eau, bambouseraies schématiques,
    pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
    Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change. */
+import { aspectAdverse, RANK_COL, TEAM } from './blason';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
@@ -54,12 +55,10 @@ import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
-const ZONE_TINT = [0x8f4536, 0x3e4d62];
-export const TEAM = ['#8F4536', '#3E4D62'];
+export { TEAM, RANK_COL };
 /** Part de la direction de la caméra ajoutée à celle de l'ennemi pour tourner les figurines (0 = de profil, 0,6 ≈ 30° vers la caméra). */
 export const FACE_CAM = 0.6;
 // lignes de rang : un ton plus vif que la couleur du clan pour ressortir sur le bois
-export const RANK_COL = ['#b3352a', '#3d5f8f'];
 /** Taille des figurines sur le plateau (Hervé, 23/12/2026 : deux fois plus petites, 1,2 avant) ; l'arène ne change pas. */
 export const PC_PAWN = 0.6;
 export const STAR_PX = 32;
@@ -301,7 +300,7 @@ export class Board3D {
       const { x, z } = this.w(c.q, c.r), t = v.terrain[key(c.q, c.r)];
       const z0 = v.zone(c.q, c.r);
       const col = new THREE.Color(TERRAIN_COL[t]).multiplyScalar(0.93 + hash(c.q, c.r) * 0.14);
-      if (z0 >= 0) col.lerp(new THREE.Color(ZONE_TINT[z0]), 0.22); // zones de départ teintées : lisibles d'un coup d'œil
+      if (z0 >= 0) col.lerp(new THREE.Color(TEAM[z0]), 0.22); // zones de départ teintées : lisibles d'un coup d'œil
       const add = (g: THREE.BufferGeometry, cc = col) => { g.translate(x, 0, z); tiles.push(paint(g, cc)); };
       if (t === 'colline') {
         add(prism(0.97, 0.3, 0));
@@ -332,7 +331,7 @@ export class Board3D {
       const wm = new THREE.Mesh(merge(water), new THREE.MeshStandardMaterial({ color: 0x8aa2a4, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.8 }));
       wm.receiveShadow = true; this.terrainGroup.add(wm);
     }
-    lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshStandardMaterial({ color: ZONE_TINT[i], roughness: 0.6 }))); });
+    lines.forEach((l, i) => { if (l.length) this.terrainGroup.add(new THREE.Mesh(merge(l), new THREE.MeshStandardMaterial({ color: TEAM[i], roughness: 0.6 }))); });
 
     // socle de bois sombre et table
     const R = v.radius;
@@ -646,9 +645,9 @@ export class Board3D {
       const h = 0.045 * H, y = f * H;
       return new THREE.CylinderGeometry(rAt(y + h / 2) + 0.012, rAt(y - h / 2) + 0.012, h, 28, 1, true).translate(0, y, 0);
     })));
-    const lac = this.got('lac' + p.owner, () => new THREE.MeshStandardMaterial({ color: RANK_COL[p.owner], roughness: 0.32, metalness: 0.05 }));
+    const lac = this.got('lac' + p.owner + aspectAdverse(), () => new THREE.MeshStandardMaterial({ color: RANK_COL[p.owner], roughness: 0.32, metalness: 0.05 }));
     const capGeo = this.got('cap', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2));
-    const capMat = this.got('capm' + p.type + p.owner, () => {
+    const capMat = this.got('capm' + p.type + p.owner + aspectAdverse(), () => {
       const tex = canvasTex(128, 128, c => { c.fillStyle = TEAM[p.owner]; c.beginPath(); c.arc(64, 64, 64, 0, 7); c.fill(); });
       const img = new Image();
       img.onload = () => { const c = (tex.image as HTMLCanvasElement).getContext('2d')!; c.clearRect(0, 0, 128, 128); c.drawImage(img, 0, 0, 128, 128); tex.needsUpdate = true; this.request(); };
@@ -773,7 +772,7 @@ export class Board3D {
     };
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
+      const sig = [p.type, p.owner, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = w.x + (du?.dx || 0), z = w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)

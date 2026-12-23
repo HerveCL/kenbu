@@ -5,15 +5,23 @@
  * Tant qu'un portrait manque, on affiche le sceau du rang dans le même cadre (rien ne bouge quand l'image arrive). */
 import type { Player, UnitType } from '../engine/board';
 import { dessin } from '../engine/personnages';
+import { SEIGNEURS_PAR } from '../engine/personnages';
+import { aspectAdverse, auChangement } from './blason';
 import { sealHtml } from './pictos';
 
 const FILES = import.meta.glob(['../assets/portraits/*.{webp,png,jpg}', '../assets/portraits-petits/*.{webp,png,jpg}'], { eager: true, import: 'default' }) as Record<string, string>;
-export const CLAN_FILE = ['hishi', 'mitsuboshi'];
+/** Nom du fichier d'un portrait, sans son dossier : les hommes du camp adverse portent les cordons du clan rencontré ; ses seigneurs sont à lui. */
+export function portraitFichier(owner: Player, type: UnitType, n: number): string {
+  const d = dessin(type, n);
+  if (d.type !== 'roi') return `${owner ? aspectAdverse() : 'hishi'}-${d.type}-${d.n + 1}`;
+  return `${owner ? ['mitsuboshi', 'kurogane', 'yukishiro'][Math.floor(d.n / SEIGNEURS_PAR)] : 'hishi'}-roi-${d.n % SEIGNEURS_PAR + 1}`;
+}
 
 /** Adresse de l'image du portrait, ou null s'il n'est pas encore dessiné. */
 export function portraitUrl(owner: Player, type: UnitType, n: number, buste = false): string | null {
-  const d = dessin(type, n), base = `../assets/portraits${buste ? '' : '-petits'}/${CLAN_FILE[owner]}-${d.type}-${d.n + 1}.`;
-  for (const ext of ['webp', 'png', 'jpg']) if (FILES[base + ext]) return FILES[base + ext];
+  const f = portraitFichier(owner, type, n);
+  for (const dossier of buste ? ['portraits', 'portraits-petits'] : ['portraits-petits']) // Kurogane et Yukishiro, toujours adverses, n'ont que le petit cadrage
+    for (const ext of ['webp', 'png', 'jpg']) { const u = FILES[`../assets/${dossier}/${f}.${ext}`]; if (u) return u; }
   return null;
 }
 
@@ -22,7 +30,8 @@ export function portraitUrl(owner: Player, type: UnitType, n: number, buste = fa
    (bug vu par Hervé le 19/12/2026 sur les portraits du clan adverse, qu'on ne voit qu'en partie). */
 const kept = new Map<string, HTMLImageElement>();
 /** Adresses sans doublon : un même dessin sert parfois aux deux clans (fantassin n° 19). */
-const petits = [...new Set(Object.entries(FILES).filter(([f]) => f.includes('-petits/')).map(([, u]) => u))], bustes = [...new Set(Object.values(FILES))].filter(u => !petits.includes(u));
+const RENFORT = /\/(kurogane|yukishiro)-/;
+const petits = [...new Set(Object.entries(FILES).filter(([f]) => f.includes('-petits/') && !RENFORT.test(f)).map(([, u]) => u))], bustes = [...new Set(Object.entries(FILES).filter(([f]) => !RENFORT.test(f)).map(([, u]) => u))].filter(u => !petits.includes(u));
 const MAX_TRIES = 4;
 /** Nombre de portraits chargés (pour les tests du navigateur). */
 export const portraitsLoaded = () => [...kept.values()].filter(i => i.complete && i.naturalWidth > 0).length;
@@ -35,6 +44,8 @@ function load(url: string, fini?: () => void, tries = 0) {
 }
 /** Les petits portraits (bandeaux) tout de suite ; les 60 grands bustes une fois la page prête, quelques-uns à la fois, pour ne pas ralentir le démarrage. */
 export function preloadPortraits() {
+  // portraits d'un clan rencontré en campagne : chargés quand sa bataille commence
+  auChangement(a => { Object.entries(FILES).forEach(([f, u]) => { if (f.includes(`/${a}-`) && RENFORT.test(f) && !kept.has(u)) load(u); }); });
   petits.forEach(u => load(u));
   const file = bustes.slice(), suivant = () => { const u = file.shift(); if (u) load(u, suivant); };
   const lancer = () => { for (let k = 0; k < 6; k++) suivant(); };

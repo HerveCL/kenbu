@@ -1,4 +1,5 @@
 /* Pictogrammes des pions (blanc sur la couleur du clan). Les kamon restent définis mais ne sont plus posés sur les pions (choix d'Hervé : ils brouillaient la lecture). */
+import { CLAN_NAME, SIGNE, TEAM } from './blason';
 import type { UnitType, Player } from '../engine/board';
 import { WEAPON_ICON } from './weaponArt';
 
@@ -26,8 +27,7 @@ export function kamon(t: Player, x: number, y: number, r: number, col: string): 
 /** Kamon en icône HTML, à la couleur du clan par défaut. */
 export const kamonIcon = (t: Player, px = 28, col = TEAM[t]) => `<svg class="kamon" width="${px}" height="${px}" viewBox="0 0 ${KAMON[t].s} ${KAMON[t].s}" role="img" aria-label="Kamon du ${CLAN_NAME[t]}"><path fill="${col}" fill-rule="evenodd" d="${KAMON[t].d}"/></svg>`;
 
-export const CLAN_NAME = ['Clan Hishi', 'Clan Mitsuboshi'];
-export const TEAM = ['#8F4536', '#3E4D62'];
+export { CLAN_NAME, TEAM } from './blason';
 
 /** Bonus de défense : petit écusson crème au trait d'encre, du même poids que les étoiles d'expérience,
  *  posé juste devant elles au-dessus du pion (choix A d'Hervé le 21/12/2026 : le bouclier devant le pion était trop gros et mal placé).
@@ -62,7 +62,7 @@ export function token(type: UnitType, owner: Player, r: number, opts: { dim?: bo
   const s = (r * 0.95) / 12; // pictogramme entièrement dans le rond
   return `<circle r="${r}" fill="${TEAM[owner]}" stroke="#14110e" stroke-width="1.4"${opts.dim ? ' opacity=".4"' : ''}/>`
     + `<circle r="${r - 2.2}" fill="none" stroke="#ffffff30" stroke-width="1"/>`
-    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="#F1E8D4" color="${TEAM[owner]}">${PICTO[type]}</g>`;
+    + `<g transform="translate(${-12 * s} ${-12 * s}) scale(${s})" fill="${SIGNE[owner]}" color="${TEAM[owner]}">${PICTO[type]}</g>`;
 }
 
 /** Petit pion en HTML (listes, fiches). */

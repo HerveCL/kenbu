@@ -26,6 +26,7 @@ for (const l of ['p-bambou', 'a-plaine', 'a-bambou', 'a-colline', 'a-riziere']) 
 ok(await page.isDisabled('#atelier [data-fond=temple]') && await page.isVisible('#atelier [data-note]'), 'arène : lieu indisponible, raison écrite');
 await A('[data-lieu=p-melange]'); await A('[data-fond=aucun]'); await pret(); ok(!(await etat()).lieu, 'lieu : aucun');
 for (const l of ['temple', 'hameau', 'torrent']) { await A(`[data-fond=${l}]`); await pret(); ok((await etat()).lieu === l, 'lieu : ' + l); }
+for (const c of ['Kurogane', 'Yukishiro', 'Mitsuboshi']) { await A(`[data-clan=${c}]`); await pret(); ok(await page.evaluate(c => window.kenbuDebug.game.clan === c && window.kenbuDebug.TEAM[1] === { Kurogane: '#35312f', Yukishiro: '#e4e4dc', Mitsuboshi: '#3E4D62' }[c], c), 'adversaire : ' + c); }
 await A('[data-heure=nuit]'); await A('[data-cam=bas]'); ok(await page.evaluate(() => window.kenbu3d.camAngles().tilt < -0.25), 'caméra au plus bas');
 const debord = await page.evaluate(() => { const r = document.querySelector('#atelier').getBoundingClientRect(); return { bas: r.bottom - document.querySelector('#actionbar').getBoundingClientRect().top, coupe: [...document.querySelectorAll('#atelier button')].filter(b => b.scrollWidth > b.clientWidth + 1).length }; });
 ok(debord.bas <= 0 && !debord.coupe, 'panneau au-dessus du bandeau, textes entiers ' + JSON.stringify(debord)); await page.screenshot({ path: 'shots/atelier-panneau.png' });

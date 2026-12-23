@@ -6,6 +6,7 @@
    (Hervé, 18/12/2026 : les 12 aplats de couleur étaient flous et les armures presque invisibles) ; ombrage 3 tons plus doux que le décor.
    Une figurine absente (pas encore modélisée) laisse le pion en bois ; le clan sans figurine prend celle de l'autre clan.
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
+import { auChangement, BLASONS, cerneDe } from './blason';
 import * as THREE from 'three';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK, toonRamp } from './estampe3d';
@@ -61,22 +62,44 @@ const eclairer = (m: THREE.MeshToonMaterial) => { m.emissive.set(0xffffff).multi
 /** Lumière propre des figurines (0 = aucune) : à la nuit tombée, elles restent lisibles sur le décor sombre (ambiance3d.ts). */
 export function figLueur(v: number) { if (v === lueur) return; lueur = v; figMats.forEach(eclairer); }
 /** Copie transparente d'une figurine (pion qui cache une case) : suit la même lumière, un peu moins effacée la nuit. */
-export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null) {
+export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null, adverse: Adverse = null) {
   // relief renforcé (×2) : l'ombrage en tons et la peinture de Meshy, déjà ombrée, l'effaçaient presque
   const m = new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
+  if (map && adverse) { m.userData.adverse = adverse; m.onBeforeCompile = sh => reteindre(sh, adverse); m.customProgramCacheKey = () => 'adverse-' + adverse; }
   figMats.push(m); if (lueur) eclairer(m); return m;
+}
+/** Figurines du camp adverse (dessinées pour Mitsuboshi) : les cordons et tissus bleus, puis les vêtements ocre, prennent les couleurs du clan
+ *  rencontré ; la robe claire des chevaux devient sombre ; peau, cuir et bois ne changent pas. Réglage commun : tout change d'un coup, sans refaire les figurines. */
+export type Adverse = 'homme' | 'cheval' | null;
+export const adverseDe = (cle: string): Adverse => (!cle.endsWith('-mitsuboshi') ? null : cle.startsWith('cheval') ? 'cheval' : 'homme');
+const ARMURE = { uPart: { value: 0 }, uCordons: { value: new THREE.Vector3() }, uToile: { value: new THREE.Vector3() }, uRobe: { value: new THREE.Vector3() }, uSombre: { value: 1 } };
+auChangement(a => { const c = BLASONS[a].armure; ARMURE.uPart.value = c ? 1 : 0; ARMURE.uSombre.value = c?.plateau ?? 1; if (c) { ARMURE.uCordons.value.set(...c.cordons); ARMURE.uToile.value.set(...c.toile); ARMURE.uRobe.value.set(...c.robe); } });
+interface Sh { uniforms: Record<string, unknown>; fragmentShader: string }
+function reteindre(sh: Sh, adverse: 'homme' | 'cheval') {
+  Object.assign(sh.uniforms, ARMURE);
+  sh.fragmentShader = 'uniform float uPart, uSombre; uniform vec3 uCordons, uToile, uRobe;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  if (uPart > 0.) { vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b)), l = dot(a, vec3(.3, .59, .11));
+  float bleu = smoothstep(.03, .13, (a.b - a.r) / max(mx, .01));
+  float ocre = ${adverse === 'homme' ? 'step(a.b, a.r) * smoothstep(.2, .32, (mx - mn) / max(mx, .01)) * smoothstep(.55, .68, (a.g - a.b) / max(a.r - a.b, .01))' : '0.'};
+  ${adverse === 'cheval' ? 'float robe = (1. - bleu) * (1. - smoothstep(.12, .3, (mx - mn) / max(mx, .01))) * smoothstep(.22, .45, l); a = mix(a, uRobe * (.25 + .95 * l), robe);' : ''}
+  a = mix(a, uCordons * (.42 + .95 * l), bleu); a = mix(a, uToile * (.3 + .95 * l), ocre);
+  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`).replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+  totalEmissiveRadiance *= mix(texture2D(emissiveMap, vEmissiveMapUv).rgb, diffuseColor.rgb, uPart);
+#endif`);
 }
 /** Figurines du plateau, deux fois plus petites (Hervé, 23/12/2026) : peinture plus claire, et parties sombres de l'armure tirées vers la
  *  couleur du clan, sinon les daimyō faisaient une tache noire. L'arène garde la peinture d'origine. */
-export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture | null, clan: Player | null) {
-  const m = figMaterial(map, relief); if (!map) return m;
+export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture | null, clan: Player | null, adverse: Adverse = null) {
+  const m = figMaterial(map, relief, adverse); if (!map) return m;
+  const avant = m.onBeforeCompile;
   const c = clan === null ? null : clan ? '.33, .43, .60' : '.66, .29, .22';
-  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  m.onBeforeCompile = (sh, r) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   { vec3 a = pow(diffuseColor.rgb, vec3(.72 / 2.2)); float l = dot(a, vec3(.3, .59, .11));
   a = mix(vec3(l), a, 1.18);
-  ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), .28 * (1. - smoothstep(.25, .55, l)));` : ''}
-  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`); };
-  m.customProgramCacheKey = () => 'plateau-' + clan; return m;
+  ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), ${adverse ? '(1. - uPart) * ' : ''}.28 * (1. - smoothstep(.25, .55, l)));` : ''}
+  ${adverse ? 'a *= uSombre;' : ''}
+  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`); if (adverse) avant.call(m, sh, r); };
+  m.customProgramCacheKey = () => 'plateau-' + clan + adverse; return m;
 }
 let cache: Promise<FigLib> | null = null;
 
@@ -99,10 +122,10 @@ function mergeByPos(g: THREE.BufferGeometry) {
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); return o;
 }
 
-export function prepareFig(d: BakedFig, map: THREE.Texture | null = null): Fig {
+export function prepareFig(d: BakedFig, map: THREE.Texture | null = null, cle = ''): Fig {
   const geo = d.uv ? fromBakedTex(d) : fromBaked(d), h = d.hands;
   return {
-    geo, ...(d.uv ? { mat: figMaterial(map) } : {}), outline: hull(geo, 0.006), size: new THREE.Vector3(...d.size),
+    geo, ...(d.uv ? { mat: figMaterial(map, null, adverseDe(cle)) } : {}), outline: hull(geo, 0.006), size: new THREE.Vector3(...d.size),
     hands: { r: new THREE.Vector3(...(h?.r || [-0.2, 0.45, 0])), l: new THREE.Vector3(...(h?.l || [0.2, 0.45, 0])) },
   };
 }
@@ -132,7 +155,7 @@ export function loadFigurines(): Promise<FigLib> {
       const tu = d.tex ? TEX_URLS[f.replace('.json', '.webp')] : null;
       const map = tu ? await new THREE.TextureLoader().loadAsync(tu) : null;
       if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
-      return [k, prepareFig(d, map)] as const;
+      return [k, prepareFig(d, map, k)] as const;
     }),
   ]).then(e => Object.fromEntries(e.filter(x => x) as [string, Fig][]));
   return cache;
@@ -264,13 +287,14 @@ function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** Anneau peint au sol : voile de la couleur du clan, bord franc. Plus de lignes de rang en dedans (Hervé, 21/12/2026 : peu lisibles, pas nécessaires). */
 export function groundRing(r: number, top: number) {
-  const k = String(top);
+  const k = String(top), bord = cerneDe(top), pale = bord === '#1c1613'; // anneau blanc cerné d'encre (neige), anneau noir cerné d'ocre (nuit)
   if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;
       const gr = c.createRadialGradient(C, C, R * 0.2, C, C, R);
       gr.addColorStop(0, 'rgba(20,16,12,.42)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); // ombre douce sous les pieds
       c.fillStyle = gr; c.beginPath(); c.arc(C, C, R, 0, 7); c.fill();
-      c.globalAlpha = 0.32; c.fillStyle = hex(top); c.beginPath(); c.arc(C, C, R * 0.9, 0, 7); c.fill();
+      c.globalAlpha = pale ? 0.5 : 0.32; c.fillStyle = pale ? '#1c1613' : hex(top); c.beginPath(); c.arc(C, C, R * 0.9, 0, 7); c.fill();
+      if (bord) { c.globalAlpha = 1; c.strokeStyle = bord; c.lineWidth = R * 0.24; c.beginPath(); c.arc(C, C, R * 0.88, 0, 7); c.stroke(); }
       c.globalAlpha = 1; c.strokeStyle = hex(top); c.lineWidth = R * 0.14; c.beginPath(); c.arc(C, C, R * 0.88, 0, 7); c.stroke();
     }) }));
   return new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get(k)!);

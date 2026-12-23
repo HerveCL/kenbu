@@ -129,6 +129,19 @@ test('réserve complète : un dessin pour chaque portrait des deux clans (64 en 
   }
 });
 
+test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre clan, et un petit portrait pour chaque homme', async () => {
+  const { readdirSync } = await import('node:fs'), files = readdirSync(new URL('../src/assets/portraits-petits/', import.meta.url));
+  for (const clan of ['Kurogane', 'Yukishiro']) {
+    assert.strictEqual(P.nbVisages(1, 'roi', clan), 3);
+    P.reserve(1, 'roi', clan).forEach(n => { assert.ok(P.portraitValide(1, 'roi', n) && !P.reserve(1, 'roi').includes(n)); assert.strictEqual(N.cleanName(P.personnage(1, 'roi', n).nom), P.personnage(1, 'roi', n).nom); });
+    for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) assert.ok(files.includes(`${clan.toLowerCase()}-${t}-${n}.webp`), `${clan}-${t}-${n}`);
+    for (let seed = 1; seed < 60; seed++) { const [u] = N.fillIdentities([{ owner: 1, type: 'roi' }] as N.Identity[], S.rng(seed), undefined, clan); assert.ok(P.reserve(1, 'roi', clan).includes(u.portrait!)); }
+  }
+  assert.strictEqual(P.nbVisages(1, 'roi', 'Hayate'), 4); assert.strictEqual(P.nbVisages(0, 'roi', 'Kurogane'), 4);
+  const tous = [0, 1].flatMap(o => [undefined, 'Kurogane', 'Yukishiro'].flatMap(c => P.reserve(o as S.Player, 'roi', c).map(n => P.personnage(o as S.Player, 'roi', n).nom)));
+  assert.strictEqual(new Set(tous).size, 14);
+});
+
 test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et la fiche', () => {
   const S2 = S;
   assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru']);

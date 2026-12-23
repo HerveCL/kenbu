@@ -1,4 +1,4 @@
-"""Portraits des personnages (Hervé, 23/12/2026) : 19 fantassins et 9 cavaliers communs à tous les clans, 4 seigneurs par clan.
+"""Portraits des personnages (Hervé, 23/12/2026) : 19 fantassins et 9 cavaliers communs à tous les clans, 4 seigneurs par clan (3 pour Kurogane et Yukishiro).
 
   python3 tools/portraits/personnages.py <dossier kenbu du projet> [dossier de sortie]
 
@@ -18,7 +18,9 @@ from scipy import ndimage as nd
 SRC = Path(sys.argv[1]) / 'personnages-2312/portraits-gemini'
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parents[2] / 'src/assets'
 N, GRAND, PETIT = 800, 640, 192
-CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98)}
+CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98), 'kurogane': (150, 105, 45), 'yukishiro': (214, 212, 202)}
+# clans toujours adverses : montrés dans les bandeaux seulement, donc sans le grand cadrage
+PETITS_SEULS = ('kurogane', 'yukishiro')
 # petit cadrage : côté du carré, en part de la hauteur du dessin
 SERRE = {'soldat': .84, 'cavalier': .82, 'roi': .84}
 
@@ -104,6 +106,7 @@ def ecrire(im, nom):
     t = np.where(m[y0 + int(h * .2):y0 + int(h * .45)])[1]; tete = (np.percentile(t, 2) + np.percentile(t, 98)) / 2
     c = int(h * SERRE[nom.split('-')[1]]); o = Image.new('RGB', (c, c), 'white'); o.paste(im, (-int(tete - c / 2), -int(y0 - c * .05)))
     for d, x, n, q in (('portraits', im, GRAND, 84), ('portraits-petits', o, PETIT, 88)):
+        if d == 'portraits' and nom.startswith(PETITS_SEULS): continue
         (OUT / d).mkdir(parents=True, exist_ok=True); x.resize((n, n), Image.LANCZOS).save(OUT / d / f'{nom}.webp', quality=q, method=6)
 
 
@@ -121,6 +124,8 @@ K[7] = planche('cavaliers-2', 3, 1)[0]
 cerf, croissant = (detoure(arr(Image.open(SRC.parents[1] / f'portraits/{f}.png').convert('RGB'))) for f in ('hishi-roi-2', 'mitsoboshi-roi-2'))
 hm, r = planche('seigneurs-hishi-mitsuboshi', 3, 2), planche('refait-seigneurs-hm', 3, 1)
 R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], r[0], hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2], croissant]}
+ky, k = planche('seigneurs-kurogane-yukishiro', 3, 2), planche('refait-seigneurs-k', 2, 1)
+R |= {'kurogane': [k[0], k[1], ky[2]], 'yukishiro': [planche('variante-seigneur-10', 1, 1)[0], ky[4], ky[5]]}
 
 SANS = {'soldat-15': [(.36, .8, .84, 1)], 'cavalier-1': [(.68, .86, .78, .93)]}  # lavis bleu du fer, à laisser tel quel
 for clan, col in CLANS.items():

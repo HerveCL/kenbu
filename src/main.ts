@@ -1,5 +1,6 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import { heurePartie, poserHeure } from './ui/heures';
+import { aspectAdverse, poserAdversaire } from './ui/blason';
 import { poserSaison, saisonOn, saisonPartie } from './ui/saisons';
 import { fondOn, lieuPartie, poserLieu } from './ui/lieux';
 import './style.css';
@@ -150,6 +151,8 @@ function resumeGame() {
   beginTurn();
 }
 
+/** ?adversaire=Kurogane|Yukishiro : clan affronté en partie simple, pour les essais et les captures. */
+const clanEssai = new URLSearchParams(location.search).get('adversaire') || undefined;
 function newGame(sd?: number) {
   if (atelier) { quitterAtelier(); return; } // fin d'une partie jouée dans l'atelier
   nouvellePartie();
@@ -227,7 +230,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
   if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
@@ -649,6 +652,7 @@ $('actionbar').addEventListener('click', e => { const b = (e.target as Element).
 $('menu').addEventListener('click', e => { e.stopPropagation(); ouvrirMenu(); });
 
 function render() {
+  poserAdversaire(campSetup ? undefined : g?.clan); // couleurs et emblème du clan affronté
   document.body.classList.toggle('inarena', !!arena); $('actionbar').classList.toggle('arena', !!arena);
   actionBar(); turnTag();
   const inPlay = !!g && g.phase === 'play';
@@ -689,7 +693,7 @@ $('panel').addEventListener('click', e => {
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
-  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.clan = clanEssai; g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
@@ -1087,9 +1091,9 @@ function ouvrirAtelier() {
   atelier = true; nouvellePartie(); $('modal').hidden = true; $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
   import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
     vue: () => (arena ? a3d : b3d),
-    montrer(l, sd) {
+    montrer(l, sd, adversaire) {
       nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; terrainOn = true; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
-      g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
+      g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape }); g.clan = adversaire; g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
       if (l.domine) g.terrain = M.dominer(g.terrain, l.domine, rand);
       for (const o of [0, 1] as const) S.autoPlace(g, o, (['roi', 'cavalier', 'soldat'] as const).map(type => ({ type, weapon: armes[Math.floor(rand() * armes.length)] })), rand);
       g.phase = 'play'; g.turn = 0;
