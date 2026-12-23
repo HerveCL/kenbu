@@ -2,7 +2,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
-import { pose, animPart, FX_MS } from '../src/ui/vie3d';
+import { pose, animPart, FX_MS, souffle, SOUFFLE_MS } from '../src/ui/vie3d';
 
 const fig = () => { const g = new THREE.Group(), c = new THREE.Group(); c.name = 'corps'; c.scale.setScalar(1.7); g.add(c); return { g, c: animPart(g)! }; };
 
@@ -40,4 +40,10 @@ test("arène : écart d'angle le plus court, pour se tourner vers la cible sans 
   assert.ok(Math.abs(angleDiff(0, Math.PI / 2) - Math.PI / 2) < 1e-9);
   assert.ok(Math.abs(angleDiff(3, -3) - (2 * Math.PI - 6)) < 1e-9, 'passe par le côté court');
   assert.ok(Math.abs(angleDiff(-Math.PI / 2, Math.PI / 2 + 4 * Math.PI)) <= Math.PI + 1e-9);
+});
+
+test('la case du pion qui joue respire lentement, sans saut (jamais un clignotement)', () => {
+  assert.ok(SOUFFLE_MS > 1000);
+  assert.ok(souffle(0) < 1e-9 && souffle(SOUFFLE_MS) < 1e-9 && Math.abs(souffle(SOUFFLE_MS / 2) - 1) < 1e-9);
+  for (let t = 0; t < SOUFFLE_MS; t += 1000 / 24) assert.ok(Math.abs(souffle(t + 1000 / 24) - souffle(t)) < 0.1);
 });

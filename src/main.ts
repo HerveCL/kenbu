@@ -926,8 +926,8 @@ function arenaParts() {
   let hint = '';
   if (mine) {
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
-    hint = !A.moved && tg.length ? 'Clique sur une case dorée pour te déplacer, ou sur un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
-      : !A.moved ? 'Clique sur une case dorée pour te déplacer, en ligne droite. Aucun ennemi à portée.'
+    hint = !A.moved && tg.length ? 'Clique sur une case de la zone claire pour te déplacer, ou sur un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
+      : !A.moved ? 'Clique sur une case de la zone claire pour te déplacer, en ligne droite. Aucun ennemi à portée.'
       : tg.length ? 'Clique sur un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
   }

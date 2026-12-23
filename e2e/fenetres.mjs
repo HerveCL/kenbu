@@ -40,7 +40,8 @@ async function tour(width, height) {
   const chapitre = () => page.evaluate(() => [...document.querySelectorAll('.rchap button')].findIndex(b => b.classList.contains('on')) + 1), regles = m => note('regles' + suf, m);
   for (let i = 1; i <= 8; i++) {
     if (await chapitre() !== i) regles(`chapitre ${await chapitre()} au lieu de ${i}`);
-    if (await page.$('#modalBody video') && !await page.waitForFunction(() => { const v = document.querySelector('#modalBody video'); return v && !v.paused && v.currentTime > .2; }, null, { timeout: 15000 }).catch(() => null)) regles('film arrêté au chapitre ' + i);
+    // premier film lancé pendant que le jeu démarre encore : plus de 15 s sur la plus lente des machines de GitHub (23/12/2026) ; un film vraiment arrêté échoue toujours
+    if (await page.$('#modalBody video') && !await page.waitForFunction(() => { const v = document.querySelector('#modalBody video'); return v && !v.paused && v.currentTime > .2; }, null, { timeout: process.env.CI ? 60000 : 15000 }).catch(() => null)) regles('film arrêté au chapitre ' + i + ' ' + JSON.stringify(await page.evaluate(() => { const v = document.querySelector('#modalBody video'); return v && { pause: v.paused, temps: v.currentTime, pret: v.readyState, reseau: v.networkState, cache: document.hidden }; })));
     await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img')].every(m => m.complete && m.naturalWidth)).catch(() => regles('image absente au chapitre ' + i));
     await page.waitForTimeout(350); await verifie('regles-' + i, '#modalBody', 0);
     const m = await page.evaluate(() => { const f = document.getElementById('modalBody').getBoundingClientRect(), z = document.querySelector('.rpage').getBoundingClientRect(), c = document.querySelector('.rchap').getBoundingClientRect();

@@ -10,6 +10,10 @@ export const FX_MS: Record<FxKind, number> = { frappe: 420, tir: 380, touche: 42
 /** Images par seconde de la respiration au repos : lente, inutile de tout redessiner 60 fois par seconde. */
 export const IDLE_FPS = 24;
 
+/** Respiration de la case du pion qui joue (Hervé, 23/12/2026) : 0 au plus sombre, 1 au plus clair, un battement lent toutes les 1,8 s. */
+export const SOUFFLE_MS = 1800;
+export const souffle = (ms: number) => 0.5 - 0.5 * Math.cos(ms * Math.PI * 2 / SOUFFLE_MS);
+
 export interface Fx { kind: FxKind; t0: number }
 
 /** Partie qui bouge : le corps de la figurine (sans l'anneau au sol), sinon le pion entier. */

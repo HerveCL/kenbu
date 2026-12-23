@@ -22,7 +22,7 @@ import { eauStyle, EAU_TEMPS } from './eau3d';
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
 import { charger, poser, peinture, ROCHES, rocheTaille } from './objets3d';
-import { pose, animPart, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
+import { pose, animPart, souffle, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
@@ -39,7 +39,7 @@ const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
-import { surHeure } from './heures';
+import { surHeure, heureOn } from './heures';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN } from './hexmath';
@@ -76,6 +76,8 @@ function drawLames(c: CanvasRenderingContext2D, owner: number, hp: number, max: 
 const DMG_H = 0.145;
 /** Taille des figurines dans l'arène par rapport au plateau (une case de l'arène est plus petite). */
 const ARENA_FIG = 0.8;
+/** Trait de la case du pion qui joue, au plus clair de sa respiration. */
+const CLAIR = new THREE.Color(0xfff0b0);
 
 export class Arena3D {
   readonly renderer: THREE.WebGLRenderer;
@@ -655,8 +657,12 @@ export class Arena3D {
     } else this.addMarks(g, f, top);
     { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
-    if (f.active) { // pion qui joue : toute sa case remplie d'or, sans cadre ni anneau (Hervé, 22/12/2026)
-      const m = new THREE.Mesh(this.caseGeo(), this.voile('actfill', 0xf0b93a, 0.34)); m.name = 'act'; m.position.y = 0.012; m.renderOrder = 3; g.add(m);
+    if (f.active) { // pion qui joue : « la case qui respire » (choix A d'Hervé, 23/12/2026), remplie d'or et cernée d'un trait clair doublé d'encre ; elle bat dans respirer()
+      // hors du plein jour, l'or passe au-dessus du voile de teinte (ambiance3d.ts, 1,5), sinon il s'éteint la nuit
+      ([['act', this.caseGeo(), 0xe89a10, 0.65, 0.004, heureOn() === 'jour' ? 0 : 1.6], ['act-encre', this.cadreGeo(0.86, 1.05), 0x1a120a, 0.95, 0.034, 6], ['act-trait', this.cadreGeo(0.895, 1.015), 0xfff0b0, 1, 0.038, 6]] as const).forEach(([nom, geo, color, opacity, y, ordre]) => {
+        const m = new THREE.Mesh(geo, this.got('mat' + nom, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 })));
+        m.name = nom; m.position.y = y; m.renderOrder = ordre; m.raycast = () => {}; g.add(m);
+      });
     }
     if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
     if (f.target) {
@@ -778,6 +784,16 @@ export class Arena3D {
   private caseGeo(k = 1) {
     return this.got('case' + k, () => new THREE.ShapeGeometry(new THREE.Shape(arCoins(k).map(p => new THREE.Vector2(p.x, -p.z)))).rotateX(-Math.PI / 2));
   }
+  /** Cadre d'une case, à plat, entre deux tailles (1 = le bord de la case). */
+  private cadreGeo(dedans: number, dehors: number) {
+    return this.got('cadre' + dedans + dehors, () => { const plan = (k: number) => arCoins(k).map(p => new THREE.Vector2(p.x, -p.z)), s = new THREE.Shape(plan(dehors)); s.holes.push(new THREE.Path(plan(dedans))); return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2); });
+  }
+  /** La case du pion qui joue bat lentement ; fixe et pleine quand le joueur demande moins de mouvements. */
+  private respirer() {
+    const calme = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches, k = calme ? 1 : souffle(performance.now());
+    const m = (nom: string) => this.cache.get('mat' + nom) as THREE.MeshBasicMaterial | undefined, or = m('act'), trait = m('act-trait');
+    if (or) or.opacity = 0.15 + 0.5 * k; if (trait) trait.color.set(0xe0a020).lerp(CLAIR, k);
+  }
   private voile(nom: string, color: number, opacity: number) {
     return this.got('voile' + nom + opacity, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
   }
@@ -810,7 +826,7 @@ export class Arena3D {
       v.obs.forEach((k, i) => { const [x, y] = k.split(',').map(Number), w = arWorld(x, y, this.g); m.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z)); });
       m.name = 'socle'; m.raycast = () => {}; m.renderOrder = 2; this.extra!.add(m); }
   }
-  /** Cases où le pion qui joue peut aller : voile clair, fins traits entre les cases, un seul contour d'or autour de la zone (sa case comprise). */
+  /** Cases où le pion qui joue peut aller : voile clair, fins traits entre les cases, un seul contour crème et fin autour de la zone (sa case comprise) : l'or est réservé à la case du pion qui joue (Hervé, 23/12/2026). */
   private poserPortee(v: ArenaView3D) {
     this.markGroup.children.forEach(o => { if (o.name !== 'veil') (o as THREE.Mesh).geometry.dispose(); }); this.markGroup.clear(); // les traits sont refaits à chaque pion, les voiles partagés
     if (!v.reach.length) return;
@@ -819,7 +835,7 @@ export class Arena3D {
     v.reach.forEach((c, i) => { const w = arWorld(c.x, c.y, this.g); veil.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift, w.z)); });
     veil.name = 'veil'; veil.userData.cells = v.reach.map(c => c.x + ',' + c.y); veil.raycast = () => {}; veil.renderOrder = 3; this.markGroup.add(veil);
     const B = this.bords([...v.reach, ...(act ? [act] : [])]), tour = B.filter(b => b.n === 1);
-    [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.085, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.045, 0xf3c64c, 1, lift + 0.01, 5)]
+    [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.06, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.034, 0xefe3bd, 0.95, lift + 0.01, 5)]
       .forEach(m => m && this.markGroup.add(m));
   }
   /** Pour les tests : zone de déplacement montrée (cases voilées) et transparence éventuelle des pions (aucune, Hervé, 22/12/2026). */
@@ -827,6 +843,9 @@ export class Arena3D {
     const n = (nom: string) => { const m = this.markGroup.children.find(o => o.name === nom) as THREE.Mesh | undefined; return m ? m.geometry.attributes.position.count : 0; };
     return { cases: this.markGroup.children.flatMap(o => o.name === 'veil' ? o.userData.cells as string[] : []), contour: n('contour'), autres: this.markGroup.children.filter(o => !['veil', 'entre', 'contour-encre', 'contour'].includes(o.name)).length };
   }
+
+  /** Pour les tests : pions dont la case respire, et force de l'or dessiné (0,15 à 0,65). */
+  tour() { return { cases: [...this.figs].filter(([, e]) => ['act', 'act-encre', 'act-trait'].every(n => e.obj.getObjectByName(n))).map(([id]) => id), or: (this.cache.get('matact') as THREE.MeshBasicMaterial | undefined)?.opacity ?? 0 }; }
 
   // ---------- rendu à la demande ----------
   private request() { this.dirty = true; if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
@@ -908,7 +927,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
+  private dessiner() { this.respirer(); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {
