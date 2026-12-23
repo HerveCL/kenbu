@@ -48,7 +48,9 @@ await page.screenshot({ path: 'shots/heures-panneau.png' });
 // la nuit est l'heure la plus chargée : elle doit rester proche du plein jour (le 22/12/2026, elle dépassait la limite d'appels de dessin de play.mjs) ; clan fixe, comme dans play.mjs, pour que le total ne varie pas
 await page.goto(base + '?notuto&saison=ete&seed=42&heure=nuit'); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew');
 for (const x of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${x}"]`); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok' && window.kenbu3d.objets === 'ok');
+await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d.walkLeft() === 0); // si l'adversaire commence, son pion bouge entre les deux mesures sur une machine lente
 const calls = h => page.evaluate(h => { window.kenbuHeure(h); window.kenbu3d.renderNow(); return window.kenbu3d.renderer.info.render.calls; }, h);
+await calls('nuit'); // premier passage : tout est posé avant de comparer
 const plus = -await calls('jour') + await calls('nuit'); ok(plus <= 5, 'plateau, version complète : la nuit ajoute ' + plus + ' appels de dessin (5 au plus)');
 const total = await calls('nuit'); ok(total <= 120, 'plateau, version complète : ' + total + ' appels de dessin la nuit (120 au plus)'); // gardé ici aussi : un changement de décor seul ne joue plus les parties complètes
 await browser.close(); stop();
