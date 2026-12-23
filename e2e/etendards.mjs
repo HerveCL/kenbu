@@ -55,6 +55,12 @@ try {
     b.visible = true; b.overview(); b.update(v); b.frame(); return r; });
   ok(arbre.total > 0 && arbre.seuls === 0 && arbre.effaces > 0 && arbre.manques === 0 && arbre.inutiles === 0, 'arbre transparent seulement s’il cache un pion ' + JSON.stringify(arbre));
 
+  // un arbre effacé laisse vraiment voir ce qu'il y a derrière, même très touffu (Hervé, 23/12/2026 : les couches de feuilles s'ajoutaient)
+  const reste = await page.evaluate(() => { const b = window.kenbu3d, v = b.last, r = []; b.orbit(0, 0);
+    for (const c of v.cells) { if (r.length === 4) break; b.visible = false; b.update({ ...v, pawns: [{ ...v.pawns[0], q: c.q, r: c.r, slot: 0, of: 1 }] }); b.frame(); b.visible = true; if (b.arbres3d().effaces) r.push(+b.resteArbres().reste.toFixed(2)); }
+    b.visible = true; b.overview(); b.update(v); b.frame(); return r; });
+  ok(reste.length > 1 && reste.every(x => x > 0.05 && x < 0.4), 'arbre touffu bien transparent (part encore visible) ' + JSON.stringify(reste));
+
   // marche : la toile part derrière ; un clic mène à l'arrivée
   const but = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; for (const u of g.units.filter(u => u.owner === 0)) for (const c of d.S.reachable(g, u).values()) if (!c.attack && c.cost > 1 && Math.abs(c.r - u.r) < 2) { const p = window.kenbu3d.tapUnit(u.id); if (p) return { id: u.id, q: c.q, r: c.r, p }; } return null; });
   if (await page.evaluate(() => window.kenbuDebug.selected) !== but.id) await page.mouse.click(but.p.x, but.p.y);

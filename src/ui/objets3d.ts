@@ -16,12 +16,13 @@ import { INK, toonRamp } from './estampe3d';
 export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'souche2' | 'troncmousse' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit';
 export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'bambou-loin' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
-export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'susuki' | Branche;
+/* fougere-petite : même fougère en quatre fois et demie moins de facettes, pour le sous-bois au ras du sol des cases de forêt */
+export type Flore = 'tronc' | 'souche' | 'flotte' | 'iris' | 'fougere' | 'fougere-petite' | 'susuki' | Branche;
 /** Branches posées au sol, déposées par Hervé le 20/12/2026 au soir (Meshy) : tige de bambou coupée (arène bambouseraie),
  *  branche morte ramifiée (arènes colline et plaine). Debout chez Meshy, couchées à plat à la préparation (COUCHE). */
 export type Branche = 'tige' | 'branche';
 export const BRANCHES: Branche[] = ['tige', 'branche'];
-export const FLORE: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
+export const FLORE: Flore[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'fougere-petite', 'susuki', ...BRANCHES];
 /** Objets couchés à plat à la préparation (tools/objets/bake.ts) : leur « hauteur » devient leur épaisseur. */
 export const COUCHE: ObjetKey[] = [...BRANCHES];
 /** Longueur d'une branche couchée pour 1 d'épaisseur (taille du fichier préparé, vérifiée par tests/objets.test.ts). */
@@ -62,7 +63,7 @@ export type Peinture = 'estampe';
 /** Petites pierres très légères (décors détaillés) : autour de l'arène de colline et sur les collines du plateau. */
 export const PETITES: ObjetKey[] = ['dresse-petit', 'falaise-petit', 'pierres-petit', 'rochers-petit', 'falaise-petit'];
 /** Objets Meshy d'Hervé préparés dans src/assets/objets ; pins, rochers, souche et tronc viennent des décors détaillés (decorfin.ts, 22/12/2026). */
-export const OBJETS: ObjetKey[] = ['bambou', 'bambou-loin', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'susuki', ...BRANCHES];
+export const OBJETS: ObjetKey[] = ['bambou', 'bambou-loin', 'lanterne', 'torii', 'flotte', 'iris', 'fougere', 'fougere-petite', 'susuki', ...BRANCHES];
 
 /** Objets modélisés, sauf ?objets=non (objets dessinés par le code, pour comparer). */
 export function peinture(): Peinture | null {
@@ -101,7 +102,7 @@ export function toFloat(src: THREE.BufferGeometry) {
 
 /** Épaisseur du contour (pour 1 de haut) : fine sur les feuilles, sinon elles se noient dans l'encre. */
 const LINE: Partial<Record<ObjetKey, number>> = { pin: 0.007, pin2: 0.007, pin3: 0.007, bambou: 0.003, rochers: 0.014, lanterne: 0.012, torii: 0.01, dresse: 0.012, dalle: 0.02, falaise: 0.012,
-  tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, susuki: 0.002, tige: 0.06, branche: 0.06 };
+  tronc: 0.01, souche: 0.012, flotte: 0.01, iris: 0.003, fougere: 0.003, 'fougere-petite': 0.003, susuki: 0.002, tige: 0.06, branche: 0.06 };
 
 const MOSS = [INK.moss, 0x7d8660, INK.pine, INK.pineTop, INK.leaf, INK.leaf2, INK.culm, INK.culmNode].map(c => new THREE.Color(c)), STONE = [INK.rockB, INK.rockA, INK.rockC, 0xa9a598].map(c => new THREE.Color(c));
 const isMoss = (p: THREE.Color) => MOSS.some(m => m.equals(p));
@@ -178,7 +179,7 @@ export function fromBaked(d: Baked) {
 export const FOUGERE_VIF = { hue: 0.25, sat: 1.6, light: 0.13 };
 const hsl = { h: 0, s: 0, l: 0 };
 export function raviver(key: ObjetKey, g: THREE.BufferGeometry) {
-  if (key !== 'fougere') return;
+  if (key !== 'fougere' && key !== 'fougere-petite') return;
   const c = g.getAttribute('color') as THREE.BufferAttribute, k = new THREE.Color();
   for (let i = 0; i < c.count; i++) {
     k.setRGB(c.getX(i), c.getY(i), c.getZ(i)).getHSL(hsl);
@@ -217,16 +218,16 @@ function loadObjets(keys: ObjetKey[]): Promise<Lib> {
 export async function charger(poses: Pose[]): Promise<Lib> {
   const keys = [...new Set(poses.map(p => p.k))], lib = {} as Lib;
   await Promise.all(keys.map(async k => { const m = modele(k); lib[k] = m ? { ...await chargerFin(m), sansTrait: sansContour(m) } : (await loadObjets([k]))[k]; }));
-  const f = lib.arbre && await matiereFeuilles(saisonOn()); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
+  const f = lib.arbre && await matiereFeuilles(saisonOn(), poses.some(p => p.vert)); if (f) lib.arbre.feuilles = { geo: feuillage(lib.arbre.geo), mat: f };
   return lib;
 }
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
 export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
-export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'roseaux', 'buisson'];
+export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'fougere-petite', 'roseaux', 'buisson'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
-export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
+export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** arbre à feuilles vertes même au printemps, sans fleurs (forêt) */ vert?: boolean; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
 const TON = new THREE.Color();
@@ -241,6 +242,13 @@ const RIEN = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Sort un groupe d'arbres du dessin commun pour l'effacer seul (`seul`), ou l'y remet. */
 export function aPart(objs: THREE.Object3D[], seul: boolean) {
   objs.forEach(o => { o.visible = seul; (o.userData.partage as Partage[] | undefined)?.forEach(p => p.lots.forEach(l => { l.setMatrixAt(p.i, seul ? RIEN : p.m); l.instanceMatrix.needsUpdate = true; })); });
+}
+/** Profondeur d'un arbre effacé, sans aucune couleur, dessinée juste avant lui : seule la feuille la plus proche se voit ensuite. Sans elle, les
+ *  dizaines de couches de feuilles transparentes s'ajoutaient et un arbre touffu restait presque plein (Hervé, 23/12/2026). */
+export function fondArbre(arbre: THREE.InstancedMesh) {
+  const mat = copieMat(arbre.material as THREE.Material); mat.colorWrite = false; mat.depthWrite = true; mat.transparent = true; mat.opacity = 1; // « transparent » : après tout le reste, juste avant l'arbre
+  const f = new THREE.InstancedMesh(arbre.geometry, mat, arbre.count); f.instanceMatrix = arbre.instanceMatrix; f.name = 'fond-arbre'; f.renderOrder = 6; f.castShadow = f.receiveShadow = false; f.raycast = () => {};
+  return f;
 }
 /** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Ceux qui peuvent cacher un pion (`front` : leur groupe) ont aussi
  *  une copie seule dans fronts, cachée : elle ne coûte rien tant qu'aucun pion n'est derrière (`aPart`). */
@@ -261,7 +269,7 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait || teintes) mesh.setColorAt(i, p.teinte ? TON.setRGB(...p.teinte) : TON.setScalar(sansTrait ? 0.5 : 1));
     });
     if (vent) { mesh.customDepthMaterial = ombre(k, vent); if (line) balancer(line.material as THREE.Material, vent); }
-    mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
+    mesh.castShadow = k !== 'fougere-petite'; /* trop basse pour que son ombre se voie */ mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
     if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = f.receiveShadow = true; if (vent) f.customDepthMaterial = ombre(k + '-feuilles', vent); f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }

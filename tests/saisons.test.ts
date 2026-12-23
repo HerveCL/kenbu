@@ -3,7 +3,7 @@ import { afterEach, test } from 'vitest';
 import assert from 'node:assert';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { aLucioles, herbesDeSaison, NEIGE, poserSaison, pousse, saisonOn, saisonPartie, SAISONS, setSaison, solDeSaison, TERRES } from '../src/ui/saisons';
-import { feuillage, forme, modele } from '../src/ui/decorfin';
+import { PINS_REFAITS, feuillage, forme, modele } from '../src/ui/decorfin';
 import { bosquets, natureArena, natureBoard } from '../src/ui/nature3d';
 import { OBJETS, PINS, type Pose } from '../src/ui/objets3d';
 import * as THREE from 'three';
@@ -30,7 +30,7 @@ test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur pei
   for (const x of f.filter(x => x.endsWith('.json'))) {
     const n = x.slice(0, -5), g = forme(lire(n)); g.computeBoundingBox(); const b = g.boundingBox!;
     assert.ok(Math.abs(b.min.y) < 0.02 && Math.abs(b.max.y - 1) < 0.02, n); assert.ok(Math.abs(b.min.x + b.max.x) < 0.05 && Math.abs(b.min.z + b.max.z) < 0.05, n);
-    assert.ok(f.includes(n.replace('-petit', '') + '.webp'), n + ' : peinture');
+    assert.ok(f.includes((PINS_REFAITS.includes(n) ? 'aiguilles' : n.replace('-petit', '')) + '.webp'), n + ' : peinture');
     assert.ok(g.index!.count / 3 < (n.endsWith('-petit') ? 3000 : 60000), n + ' : trop de facettes');
     // Colline à 12 ms sur le PC d'Hervé (22/12/2026) : les pins des coins comptaient 40 000 à 59 000 facettes, minuscules à l'écran
     if (['pin', 'cedre', 'pinhaut', 'matsu', 'pinroche', 'saule'].includes(n)) assert.ok(g.index!.count / 3 <= 25000, n + ' : trop lourd pour la Colline');
@@ -87,8 +87,8 @@ test('plateau : la prairie change de couleur à chaque saison, la neige est clai
     for (let i = 0; i < c.count; i += 7) { t += c.getX(i) + c.getY(i) + c.getZ(i); k += 3; } return { clair: t / k, poses: n.poses.filter(p => pousse(p.k)) }; };
   const vu = Object.fromEntries(SAISONS.map(s => { setSaison(s); const m = moyenne(); vus.add(m.clair.toFixed(4)); return [s, m]; }));
   assert.strictEqual(vus.size, 4); assert.ok(vu.hiver.clair > vu.ete.clair * 1.5, 'hiver : sol enneigé');
-  assert.ok(!vu.hiver.poses.some(p => p.k === 'iris' || p.k === 'fougere'));
-  const fixe = (l: Pose[]) => l.filter(p => p.k !== 'iris' && p.k !== 'fougere'); assert.deepStrictEqual(fixe(vu.hiver.poses), fixe(vu.ete.poses));
+  assert.ok(!vu.hiver.poses.some(p => p.k === 'iris' || p.k.startsWith('fougere')));
+  const fixe = (l: Pose[]) => l.filter(p => p.k !== 'iris' && !p.k.startsWith('fougere')); assert.deepStrictEqual(fixe(vu.hiver.poses), fixe(vu.ete.poses));
   assert.ok(!TERRES.ete, 'été : couleurs du jeu');
 }, 20000);
 

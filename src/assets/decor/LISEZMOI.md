@@ -26,3 +26,5 @@ Allègement du 22/12/2026 (Colline à 12 ms sur le PC d'Hervé) : `pin`, `cedre`
 Ajout du soir (Hervé, 22/12/2026) : `roseaux` (6 000 facettes), `buisson` (9 000), `cerisier` (20 000), tirés des originaux par `lire.py`, `allege.mjs <nom> <facettes> p 0.3` puis `emballe.py`. Teintes des herbes et des buissons selon la saison : `PLANTES` dans `src/ui/saisons.ts`.
 
 Forêt (23/12/2026) : `souche2` (souche, « Old Tree Stump ») et `troncmousse` (tronc couché moussu, « Mossy Fallen Log »), 9 000 facettes chacun, tirés des originaux Meshy d'Hervé du 20/12/2026 ; pas du catalogue.
+
+Pins refaits (Hervé, 23/12/2026 : de près, peinture floue, feuillage en paquets, tronc violet) : `cedre`, `pinhaut`, `pin` et `matsu` repartent des originaux (`lire.py` puis `pins.py`) : tronc et branches, cœur sombre du feuillage, puis bouquets d'aiguilles posés sur sa surface, couleur par sommet. Deux peintures communes dessinées par `aiguilles.py` : `aiguilles.webp` (bouquets, transparents) et `ecorce.webp`. 8 000 à 14 000 facettes au lieu de 20 000. `pinroche` garde son modèle d'origine.

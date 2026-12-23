@@ -6,7 +6,7 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield, SCEAU_ATTAQUE } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
@@ -27,7 +27,7 @@ import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import { pcLook, isBig, safeNdc, herbesOn, fondStyle } from './decor3d';
 import { natureBoard } from './nature3d';
 import { Backdrop } from './fond3d';
-import { aPart, charger, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
+import { aPart, charger, fondArbre, poser, peinture, FLORE_PLATEAU, type ObjetKey } from './objets3d';
 import rocheUrl from '../assets/sols/peint-roche.webp?url';
 import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
@@ -37,7 +37,7 @@ import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
-import { volume, coupe, aEffacer, type Volume } from './cache3d';
+import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
 import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
@@ -138,6 +138,7 @@ export function pawnProfile(H: number): [number, number][] {
 }
 
 // ---------- le plateau ----------
+const MOUSSES = import.meta.glob('../assets/sols/peint-mousse*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export class Board3D {
   readonly renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -186,7 +187,7 @@ export class Board3D {
   private anneaux = new Map<THREE.Material, THREE.InstancedMesh>();
   private frontsLot?: { decor: THREE.Object3D; sig: string; mesh: THREE.Mesh };
   /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
-  private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number }[] = [];
+  private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number; fond?: THREE.InstancedMesh }[] = [];
   private sol: ((x: number, z: number) => number) | null = null;
   private but: Voile | null = null;
   private rocheTexs = new Map<string, THREE.Texture>();
@@ -194,6 +195,12 @@ export class Board3D {
   private roche() {
     const u = solDeSaison('peint-roche') === 'peint-roche' ? rocheUrl : rocheHiverUrl; let t = this.rocheTexs.get(u);
     if (!t) { t = new THREE.TextureLoader().load(u, () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(u, t); }
+    return t;
+  }
+  /** Sols de forêt des cases du plateau, chargés une fois. */
+  private mousseTex(n: string) {
+    let t = this.rocheTexs.get(n);
+    if (!t) { t = new THREE.TextureLoader().load(MOUSSES[`../assets/sols/${n}.webp`], () => this.request()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; this.rocheTexs.set(n, t); }
     return t;
   }
   private nenTex: THREE.Texture | null = null;
@@ -332,7 +339,7 @@ export class Board3D {
     const look = pcLook();
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
-      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), nen: paint ? this.nen() : undefined });
+      const paint = peinture(), nat = natureBoard({ cells: v.cells, terrain: v.terrain, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), foret: { mousse: this.mousseTex(solDeSaison('peint-mousse')), aig: this.mousseTex('peint-mousse-automne') }, nen: paint ? this.nen() : undefined });
       this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
@@ -550,16 +557,27 @@ export class Board3D {
     const pions = [...this.pawns.values()].map(e => this.reperes(e));
     let bouge = false;
     this.arbres.forEach(a => {
-      const but = aEffacer(Math.max(0, ...pions.map(p => this.partCachee(a, p))), a.op < 1) ? 0.22 : 1; if (a.op === but) return;
+      const but = aEffacer(Math.max(0, ...pions.map(p => this.partCachee(a, p))), a.op < 1) ? EFFACE : 1; if (a.op === but) return;
       if (a.op === 1) aPart(a.objs, true);
       a.op = vite || Math.abs(but - a.op) < 0.03 ? but : a.op + (but - a.op) * 0.15; bouge ||= a.op !== but;
       a.mats.forEach(m => { const t = a.op < 1; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } m.opacity = a.op; m.depthWrite = a.op > 0.9; });
+      const plein = a.objs[0] as THREE.InstancedMesh; plein.renderOrder = a.op < 1 ? 7 : 0;
+      if (a.op < 1 && !a.fond) { a.fond = fondArbre(plein); plein.parent!.add(a.fond); }
+      if (a.fond) a.fond.visible = a.op < 1;
       if (a.op === 1) aPart(a.objs, false); else a.objs.forEach(o => { if (o.name === 'ink') o.visible = a.op > 0.9; });
     });
     return bouge;
   }
   /** Pour les tests : arbres effacés en ce moment, et leur nombre. */
   arbres3d() { return { effaces: this.arbres.filter(a => a.op < 1).length, total: this.arbres.length }; }
+  /** Pour les tests : ce qui reste visible des arbres effacés, de 0 (invisibles) à 1 (pleins), comparé pixel par pixel à l'écran. */
+  resteArbres() {
+    const L = this.arbres.filter(a => a.op < 1), cv = this.renderer.domElement, c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d', { willReadFrequently: true })!;
+    const photo = (vu: boolean, op: number) => { L.forEach(a => { a.objs[0].visible = vu; if (a.fond) a.fond.visible = vu; a.mats[0].opacity = op; }); this.renderer.render(this.scene, this.camera); x.drawImage(cv, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const sans = photo(false, 1), plein = photo(true, 1), efface = photo(true, EFFACE); let a = 0, b = 0;
+    for (let i = 0; i < sans.length; i++) { const d = Math.abs(plein[i] - sans[i]); if (i % 4 < 3 && d > 24) { a += Math.abs(efface[i] - sans[i]); b += d; } }
+    return { arbres: L.length, reste: b ? a / b : 0 };
+  }
   /** Pour les tests : chaque arbre (modèle, place, effacé ou non) et les points de chaque pion, pour refaire le calcul sur les vraies facettes. */
   regard3d() { return { cam: this.camera.position, arbres: this.arbres.map(a => ({ geo: (a.objs[0] as THREE.Mesh).geometry, inv: a.inv, efface: a.op < 1 })), pions: [...this.pawns.values()].map(e => this.reperes(e)) }; }
   /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */
@@ -739,15 +757,18 @@ export class Board3D {
     this.markGroup.clear();
     const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
     const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
+    // forêt : voile vert clair, sinon le doré rendait la mousse brune comme la vase du marais (Hervé, 23/12/2026)
+    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
+    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
       const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
       if (m.attack) {
         // contour fin de la case, encore visible, plus pâle, là où les herbes et les rochers le cachent
-        [false, true].forEach(cache => { const e = new THREE.Mesh(ringGeo(0.88, 0.94), rouge(cache)); e.position.set(w.x, y + 0.012, w.z); e.scale.x = this.sx; e.renderOrder = 4; this.markGroup.add(e); });
+        [false, true].forEach(cache => { const e = this.surSol(m.q, m.r, 0.88, 0.94, rouge(cache), 0.012) || new THREE.Mesh(ringGeo(0.88, 0.94), rouge(cache)); if (!e.userData.sol) { e.position.set(w.x, y + 0.012, w.z); e.scale.x = this.sx; } e.renderOrder = 4; this.markGroup.add(e); });
         const s = new THREE.Sprite(this.sceauMat()); s.position.set(w.x, y + 1.75, w.z); s.userData = { q: m.q, r: m.r, sceau: SCEAU_PX }; s.center.set(0.95, 0.5); /* à gauche de la hampe : le fanion et ses chevrons restent lisibles */ s.renderOrder = 10; this.markGroup.add(s);
       } else {
-        if (!m.spot) { const f = new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); f.position.set(w.x, y, w.z); f.scale.x = this.sx; this.markGroup.add(f); }
+        if (!m.spot) { const f = this.surSol(m.q, m.r, 0, 0.9, t === 'bambou' ? mousse : t === 'riziere' ? eau : gold) || new THREE.Mesh(this.got('fill', () => new THREE.ShapeGeometry(hexShape(0.9)).rotateX(-Math.PI / 2)), gold); if (!f.userData.sol) { f.position.set(w.x, y, w.z); f.scale.x = this.sx; } this.markGroup.add(f); }
         const s = new THREE.Sprite(this.spriteMat(m.spot ? 'dot' : (this.big ? 'n' : '') + m.cost)); s.position.set(w.x, y + 0.3, w.z); s.userData = { q: m.q, r: m.r, rond: m.spot ? 0.5 : 0.7, pas: !m.spot && this.big }; s.renderOrder = 10; this.markGroup.add(s);
       }
     });
@@ -758,10 +779,18 @@ export class Board3D {
     });
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
-      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const r = new THREE.Mesh(ringGeo(0.55, 0.88), this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 }))); r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; this.markGroup.add(r); }
+      if (p) { const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, 0.55, 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
     this.taillerRonds();
     this.request();
+  }
+  /** Voile ou contour d'une case, posé sur le relief du paysage : à plat, les bosses du sol le perçaient en plaques brunes (Hervé, 23/12/2026).
+   *  a, b : rayons (0 = case pleine). Null sans paysage : le plan simple garde ses marques plates. */
+  private surSol(q: number, r: number, a: number, b: number, mat: THREE.Material, plus = 0) {
+    if (!this.big || !this.sol) return null;
+    const c = this.w(q, r), eau = this.terrain[key(q, r)] === 'riziere', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + 0.02 + plus);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, mat); m.userData.sol = true; m.renderOrder = 2; return m;
   }
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
