@@ -66,7 +66,7 @@ export const CHAPITRES: Chapitre[] = [
     `Dépense <b>exactement ${S.MOVES} points</b> par tour, avec un ou plusieurs pions. <span class="rpas">${statPicto('move', 22).repeat(S.MOVES)}</span>`] },
   { nom: 'Les terrains', titre: 'Les terrains', intro: 'Chaque terrain coûte plus ou moins cher à traverser, et il change le combat qu\'on y livre.', corps: terrains },
   { nom: 'Le combat', titre: 'Combats', intro: 'À la fin du tour, chaque attaque se règle dans une arène.', film: 'combat', phrases: [
-    'Chacun joue à son tour, selon son Initiative. Le trait d\'or entoure les cases où ton pion peut aller.',
+    'Chacun joue à son tour, selon son Initiative. Sa case s\'allume en or ; le trait clair entoure les cases où il peut aller.',
     'Un chiffre rouge au-dessus d\'un ennemi : il est à portée. Ce chiffre dit combien de PV il perdra.',
     'Clique sur lui pour frapper.'] },
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
