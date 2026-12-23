@@ -101,6 +101,17 @@ await click('#aAuto');
   const a = await lit(); await click('#aVite'); const b = await lit(), p1 = await place('#aAuto');
   if (a.c !== 1 || a.on !== 'false' || b.c !== 2 || b.on !== 'true' || b.garde !== true || p0.x !== p1.x) note('auto', 'vitesse ×2 ' + JSON.stringify({ a, b, p0, p1 })); }
 await verifie('combat automatique', 0); await photo('arene-auto');
+// la pause répond même si le bandeau se redessine entre l'appui et le relâché (Hervé, 23/12/2026) ; « Reprendre la main » fait pareil
+for (const sel of ['#aAuto', '#aMain']) { const q = await page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+  await page.mouse.move(q.x, q.y); await page.mouse.down(); await page.evaluate(() => window.kenbuDebug.render()); await page.mouse.up();
+  if (await page.evaluate(() => window.kenbuDebug.arena.auto)) note('auto', `clic perdu sur ${sel}`); else await click('#aAuto'); }
+// elle reste entière à l'écran dans toutes les fenêtres, même quand la file a trois groupes (déjà joué, à venir, tombés)
+for (const width of [1100, 1269, 1270, 1290, 1366, 1650, 1280]) { await page.setViewportSize({ width, height: 800 });
+  const r = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, autres = A.fighters.filter(f => f.id !== A.active), pv = autres.map(f => f.hp), act = A.fighters.find(f => f.id === A.active), kit = [act.kit, act.hp]; let pire = 1e9, quoi = '';
+    act.kit = 1; act.hp = Math.max(1, act.hp - 1);
+    for (let morts = 0; morts <= 3; morts++) { autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés'; } }
+    autres.forEach((f, i) => { f.hp = pv[i]; }); [act.kit, act.hp] = kit; d.render(); return { pire, quoi }; });
+  if (r.pire < 10) note('auto', `pause hors de l'écran ou collée au bord en ${width} px : ${JSON.stringify(r)}`); }
 const etatCombat = () => { const A = window.kenbuDebug.arena.A; return A.active + '|' + A.round + '|' + A.fighters.map(f => [f.x, f.y, f.hp]).join(); };
 await page.evaluate(() => { window.kenbuFast = true; }); const etat0 = await page.evaluate(etatCombat);
 await page.waitForFunction(`(${etatCombat})() !== ${JSON.stringify(etat0)}`); // il avance tout seul
