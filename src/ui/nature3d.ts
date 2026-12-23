@@ -205,13 +205,18 @@ export function natureBoard(v: NatureBoardIn) {
         const cd = r(ci, 301) < 0.5 ? 1 : -1, front = c.q + ',' + c.r;
         const pt = (a: number, rr: number) => { const x = c.x + Math.cos(a * Math.PI) * rr * SX, z = c.z - Math.sin(a * Math.PI) * rr; return { x, z, y: hf(x, z) - 0.03 }; };
         poses.push({ front, k: 'pin3', ...pt(0.5 + cd * 0.24, 0.8), h: 1.7 + r(ci, 302) * 0.2, rot: r(ci, 303) * 6.28 }, { front, k: 'pin2', ...pt(0.5 - cd * 0.01, 0.84), h: 1.25 + r(ci, 304) * 0.2, rot: r(ci, 305) * 6.28 });
-        for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.25 + i * 0.2), 0.8 - i * 0.05), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
-        flore(ci, c, [['fougere', 2, 0.28, 0.1], [r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse', r(ci, 171) < 0.5 ? 1 : 0, 0.2, 0.05]]);
+        // quatre arbres au moins par case, de tailles différentes (Hervé, 23/12/2026) : un jeune cèdre et un petit pin sur les côtés, puis des pousses
+        // de cèdre au pied des arbres ; elles restent vertes sous la neige, quand les fougères ont disparu
+        poses.push({ front, k: 'cedre-jeune', ...pt(0.5 - cd * 0.42, 0.8), h: 0.85 + r(ci, 320) * 0.2, rot: r(ci, 321) * 6.28 }, { front, k: 'pin3', ...pt(0.5 + cd * 0.42, 0.84), h: 0.85 + r(ci, 322) * 0.25, rot: r(ci, 323) * 6.28 });
+        for (let i = 0; i < 3; i++) poses.push({ k: 'cedre-jeune', ...pt(0.5 + [cd * 0.13, -cd * 0.32, cd * 0.33][i] + (r(ci, 330 + i) - 0.5) * 0.06, 0.6 + r(ci, 333 + i) * 0.08), h: 0.24 + r(ci, 336 + i) * 0.16, rot: r(ci, 339 + i) * 6.28 });
+        for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.13 + i * 0.13), 0.84 - i * 0.04), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
+        // bois mort discret, de temps en temps : un tronc couché, une souche, ou rien
+        const bois = r(ci, 171); flore(ci, c, [['fougere', 2, 0.28, 0.1], [bois < 0.35 ? (r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse') : 'souche', bois < 0.7 ? 1 : 0, 0.17, 0.05]]);
         // sous-bois au ras du sol, sur le tour de la case ; le milieu reste libre pour les pions
-        const tour = (k: ObjetKey, n: number, g: number, r0: number, r1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) poses.push({ k, ...pt(r(ci, g + i) * 2, r0 + r(ci, g + 10 + i) * r1), h: h0 + r(ci, g + 20 + i) * h1, rot: r(ci, g + 30 + i) * 6.28 }); };
+        const tour = (k: ObjetKey, n: number, g: number, r0: number, r1: number, h0: number, h1: number) => { for (let i = 0; i < n; i++) poses.push({ k, ...pt(r(ci, g + i) * 2, r0 + r(ci, g + 10 + i) * r1), h: h0 + r(ci, g + 20 + i) * h1, rot: r(ci, g + 30 + i) * 6.28, ...(k === 'fougere-petite' ? SANS_TRAIT : {}) }); };
         tour('fougere-petite', 7, 400, 0.55, 0.33, 0.1, 0.09); tour('pierres-petit', 4, 440, 0.55, 0.3, 0.07, 0.07);
-        poses.push({ k: 'tronc', ...pt(1.2 + r(ci, 480) * 0.6, 0.62), h: 0.09, rot: 0.3 + r(ci, 481) * 0.8 });
-        [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28 }));
+        if (r(ci, 482) < 0.5) poses.push({ k: 'tronc', ...pt(1.2 + r(ci, 480) * 0.6, 0.62), h: 0.09, rot: 0.3 + r(ci, 481) * 0.8 });
+        [1.12, 1.88].forEach((a, i) => poses.push({ k: i ? 'buisson' : 'fougere-petite', ...pt(a, 0.8), h: 0.24, rot: r(ci, 310 + i) * 6.28, ...(i ? {} : SANS_TRAIT) }));
       } else for (let i = 0; i < 30; i++) { const a = r(ci, i) * 6.28, rr = 0.52 + r(ci, i + 50) * 0.42, x = c.x + Math.cos(a) * rr * SX, z = c.z + Math.sin(a) * rr;
         put(z, E.bambooCulm(x, hf(x, z), z, (1.0 + r(ci, i + 60) * 0.7) * (z > c.z + 0.15 ? 0.5 : 1), ci * 40 + i)); } // ?objets=non : tiges dessinées par le code
     } else if (c.t === 'riziere') {
@@ -421,6 +426,8 @@ export function bosquets(terrain: 'plaine' | 'colline', hx: number, hz: number, 
 
 /** Les petites touffes de bambous sont presque grises dans leur peinture : ramenées à un vert sourd, sinon elles paraissent mortes. */
 const VERT_BAMBOU = [0.66, 0.92, 0.42] as const;
+/** Petites fougères au ras du sol : sans contour à l'encre (invisible à cette taille, il doublait leur poids), peinture assombrie d'autant. */
+const SANS_TRAIT = { sansTrait: true, teinte: [0.72, 0.72, 0.72] } as const;
 /** Forêt mêlée autour de l'arène (choix A d'Hervé, 23/12/2026, à la place de la bambouseraie) : cèdres, grands pins et arbres à feuilles tirés du
  *  combat (ni cerisier ni saule, et aucun arbre en fleurs au printemps : Hervé, 23/12/2026), trois bosquets de bambous groupés (jamais mêlés un à un aux arbres : c'était confus), plantes basses devant et dans les coins.
  *  Jamais d'arbre sur les cases ni devant : ils cacheraient les pions. */

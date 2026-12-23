@@ -52,7 +52,7 @@ export function ombreArene(t: TerrainKey, s: Saison): [number, number] {
 export function reglerOmbre(force = 0, centre = 0) { OMBRE[0] = force; OMBRE[1] = WIND.uTime.value % 10000; OMBRE[2] = centre; }
 
 /** Souplesse au vent (part de la hauteur dont la cime se déplace). Pierres, souches et troncs couchés ne bougent pas. */
-export const SOUPLE: Record<string, number> = { pin: 0.014, pin2: 0.02, pin3: 0.02, matsu: 0.012, pinroche: 0.01, arbre: 0.018, saule: 0.022, cerisier: 0.018,
+export const SOUPLE: Record<string, number> = { pin: 0.014, pin2: 0.02, 'cedre-jeune': 0.022, pin3: 0.02, matsu: 0.012, pinroche: 0.01, arbre: 0.018, saule: 0.022, cerisier: 0.018,
   bambou: 0.035, 'bambou-loin': 0.035, buisson: 0.03, roseaux: 0.045, fougere: 0.03, 'fougere-petite': 0.03, iris: 0.03, susuki: 0.045, herbes: 0.045 };
 
 const BALANCE = `
