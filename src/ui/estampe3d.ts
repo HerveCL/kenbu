@@ -259,6 +259,9 @@ export const SECHE = [0xb8a565, 0xc6b072, 0xa6935a, 0xd0bb7c, 0x9f9a5e];
 export const VERTE = [0x5f6e3e, 0x6e7c48, 0x56643a, 0x7d8650];
 /** Heure du vent (secondes), partagée par toutes les herbes hautes : avancée par la boucle de rendu (PC, 24 images/s). */
 export const WIND = { uTime: { value: 0 } };
+/** Pions dans les herbes du plateau (x, z, rayon, force) : elles s'écartent sous leurs pas (Hervé, 23/12/2026). */
+export const PAS_MAX = 12;
+export const PAS = { value: Array.from({ length: PAS_MAX }, () => new THREE.Vector4()) };
 /** Herbes hautes au vent (demande d'Hervé le 20/12/2026, comme dans Wartales) : touffes de brins courbés, foncés au pied, clairs
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
@@ -280,8 +283,8 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
   }
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = WIND.uTime;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+    sh.uniforms.uTime = WIND.uTime; sh.uniforms.uPas = PAS;
+    sh.vertexShader = `uniform float uTime; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace('#include <project_vertex>', `
       vec4 mvPosition = vec4( transformed, 1.0 );
       #ifdef USE_INSTANCING
         mvPosition = instanceMatrix * mvPosition;
@@ -297,6 +300,9 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
       float flutter = sin( uTime * 4.3 + wp.x * 3.1 + wp.y * 2.3 ) * 0.25 + sin( uTime * 2.2 + wp.x * 1.7 - wp.y * 2.9 ) * 0.2;
       mvPosition.xz += vec2( 0.92, -0.38 ) * kh * ih * ( gust * 0.42 + flutter * 0.18 );
       mvPosition.y -= kh * ih * gust * 0.12;
+      vec2 ecart = vec2( 0.0 );
+      for ( int i = 0; i < ${PAS_MAX}; i ++ ) { if ( uPas[i].w > 0.0 ) { vec2 d = wp - uPas[i].xy; float l = length( d ); ecart += d / max( l, 0.02 ) * uPas[i].w * ( 1.0 - smoothstep( uPas[i].z * 0.5, uPas[i].z, l ) ); } }
+      mvPosition.xz += ecart * kh * ih * 0.8; mvPosition.y -= kh * ih * min( 1.0, length( ecart ) ) * 0.6;
       mvPosition = modelViewMatrix * mvPosition;
       gl_Position = projectionMatrix * mvPosition;`);
   };

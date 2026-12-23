@@ -9,6 +9,11 @@ export const TURN_STEPS = 0.5;
 /** Durée d'un pas d'une case à la suivante (ms). */
 export const STEP_MS = 560;
 
+/** Plateau : pas plus lent (Hervé, 23/12/2026 : avec des figurines deux fois plus petites, on aime les voir voyager). */
+export const PLATEAU_STEP_MS = 800;
+/** Plateau : petits pas rapides, pour que les pieds glissent moins sur ces cases, grandes pour eux. */
+export const PLATEAU_PAS = 2;
+
 export interface P3 { x: number; y: number; z: number }
 export interface Walk { pts: P3[]; t0: number; step: number }
 

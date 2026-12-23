@@ -66,6 +66,18 @@ export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | n
   const m = new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
   figMats.push(m); if (lueur) eclairer(m); return m;
 }
+/** Figurines du plateau, deux fois plus petites (Hervé, 23/12/2026) : peinture plus claire, et parties sombres de l'armure tirées vers la
+ *  couleur du clan, sinon les daimyō faisaient une tache noire. L'arène garde la peinture d'origine. */
+export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture | null, clan: Player | null) {
+  const m = figMaterial(map, relief); if (!map) return m;
+  const c = clan === null ? null : clan ? '.33, .43, .60' : '.66, .29, .22';
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 a = pow(diffuseColor.rgb, vec3(.72 / 2.2)); float l = dot(a, vec3(.3, .59, .11));
+  a = mix(vec3(l), a, 1.18);
+  ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), .28 * (1. - smoothstep(.25, .55, l)));` : ''}
+  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`); };
+  m.customProgramCacheKey = () => 'plateau-' + clan; return m;
+}
 let cache: Promise<FigLib> | null = null;
 
 /** Coque gonflée le long des normales (contour à l'encre, comme les objets du décor). */

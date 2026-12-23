@@ -224,12 +224,14 @@ export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'bambou', 'lanterne', 'torii
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
 export const FLORE_PLATEAU: (Flore | 'roseaux')[] = ['tronc', 'souche', 'flotte', 'iris', 'fougere', 'roseaux'];
 
-/** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = devant un pion (peut s'effacer). */
+/** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
 const SANS_TRAIT = new THREE.Color().setScalar(0.5);
-/** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Les objets « devant » une case vont dans fronts. */
+/** Copie d'une matière qui peut s'effacer seule (clone() perd les teintes ajoutées à la compilation). */
+function copieMat<M extends THREE.Material>(m: M) { const c = m.clone() as M; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; }
+/** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Les objets qui peuvent cacher un pion (`front` : leur groupe) vont dans fronts. */
 export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) {
   const out = new THREE.Group(); out.name = 'objets';
   const fronts = new Map<string, THREE.Object3D[]>();
@@ -238,10 +240,10 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets) 
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
   by.forEach((list, key) => {
     const [k, front, sansTrait] = key.split('|') as [ObjetKey, string, string], o = lib[k];
-    const mat = front ? (o.mat.clone() as THREE.MeshToonMaterial) : o.mat; if (front) mat.transparent = true;
+    const mat = front ? copieMat(o.mat) : o.mat;
     const mesh = new THREE.InstancedMesh(o.geo, mat, list.length);
     // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
-    const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide, transparent: !!front }), list.length) : null;
+    const line = contour && !sansTrait && !o.sansTrait ? new THREE.InstancedMesh(o.outline, new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }), list.length) : null;
     list.forEach((p, i) => {
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait) mesh.setColorAt(i, SANS_TRAIT);
     });
