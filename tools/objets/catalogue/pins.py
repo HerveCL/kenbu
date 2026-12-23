@@ -80,6 +80,7 @@ pos = np.concatenate([P[vb], pc, np.array(cp)]); nor = np.concatenate([N[vb], de
 col = np.concatenate([np.c_[colb, np.zeros(len(vb))], np.c_[colc, np.full(len(vc), 128)], np.c_[np.array(cc), np.full(len(cp), 255)]]).clip(0, 255).round().astype(np.uint8)
 idx = np.concatenate([ib, ic + len(vb), np.array(cx) + len(vb) + len(vc)]).astype(np.uint32)
 pos[:, 1] = np.maximum(pos[:, 1], 0); pos /= pos[:, 1].max()  # 1 de haut, bouquets compris
+pos[:, [0, 2]] -= ((pos.min(0) + pos.max(0)) / 2)[[0, 2]]  # centré, comme les autres modèles
 a, b = pos.min(0), pos.max(0); a[1] = 0; b[0] = max(b[0], -a[0]); a[0] = -b[0]; b[2] = max(b[2], -a[2]); a[2] = -b[2]; s = b - a
 E = lambda x: base64.b64encode(x.tobytes()).decode(); big = len(pos) > 65535
 json.dump({'v': 3, 'size': [round(float(x), 4) for x in s], 'big': bool(big), 'pos': E(np.round((pos - (a + b) / 2) / (s / 2) * 32767).clip(-32767, 32767).astype('<i2')), 'uv': E(np.round(uv * 65535).astype('<u2')),
