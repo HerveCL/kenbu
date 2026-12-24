@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import { existsSync } from 'node:fs';
-import { onde, voileEnMarche } from '../src/ui/etendards3d';
+import { onde, voileEnMarche, ETOILES, COUL_ETOILES } from '../src/ui/etendards3d';
 import { PLATEAU_STEP_MS, STEP_MS } from '../src/ui/marche';
 
 test('fanion : en marche, la toile part derrière le guerrier, comme une voile (Hervé, 23/12/2026)', () => {
@@ -29,3 +29,13 @@ test('étendards : une toile par clan et par rang, une écrue pour les objectifs
 });
 
 test('plateau : marche plus lente que dans l\'arène, dont le rythme ne change pas', () => assert.ok(PLATEAU_STEP_MS === 800 && STEP_MS === 560));
+
+test('étoiles de niveau : trois tiennent sur la toile, sous le dernier chevron et au-dessus de la bande de Yukishiro (Hervé, 24/12/2026)', () => {
+  const large = 2 * ETOILES.pas + 2 * ETOILES.rayon * Math.cos(Math.PI / 10);
+  assert.ok(large < 0.94, 'débordent de la toile : ' + large);
+  const v = (ETOILES.de + ETOILES.a) / 48, r = ETOILES.rayon / 3.7; // hauteur sur la toile, 0 en haut
+  assert.ok(v - r > 0.685 && v + r < 0.848, 'touchent un chevron ou la bande du bas');
+  assert.ok(ETOILES.rayon * 2 < (ETOILES.a - ETOILES.de) / 24 * 3.7, 'coupées par le bord de leur bande');
+  const lum = (h: string) => [1, 3, 5].reduce((a, i, k) => a + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0);
+  for (const [toile, c] of [['#8F4536', 0], ['#3E4D62', 0], ['#35312f', 0], ['#e4e4dc', 1]] as const) assert.ok(Math.abs(lum(toile) - lum(COUL_ETOILES[c])) > 90, 'illisibles en noir et blanc sur ' + toile);
+});

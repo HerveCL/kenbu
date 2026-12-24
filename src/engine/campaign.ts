@@ -408,7 +408,7 @@ export function sanctuary(c: Campaign, accept = true): string {
   const r = c.rest;
   if (!r || r.kind !== 'sanctuaire' || r.used) throw new Error('Pas de sanctuaire ici');
   r.used = true;
-  if (!accept) return 'Tu poursuis ta route.';
+  if (!accept) return ''; // rien à annoncer : l'écran revient à la carte
   if (r.event === 'offrande') { c.koku += OFFERING; return 'Les moines t\'offrent ' + OFFERING + ' koku.'; }
   if (r.event === 'rumeur') { c.scout = true; return 'Une rumeur te révèle l\'armée ennemie de la prochaine bataille et la route au-delà.'; }
   if (clanPoints(c) + cost('cavalier') > nextCap(c) || c.koku < RONIN_PRICE) { r.used = false; throw new Error('Pas de place ou pas assez de koku pour le rōnin'); }

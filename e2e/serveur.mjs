@@ -17,10 +17,19 @@ export async function serveur() {
   stop(); console.error('le serveur du jeu ne répond pas sur ' + base); process.exit(2);
 }
 
+/** Sur GitHub, une image 3D en version complète prend parfois plus d'une minute (24/12/2026) : attente minimale, la même pour tous les essais.
+    Chaque essai peut demander plus, jamais moins ; en local, son propre réglage reste. */
+const PATIENCE = 240000;
+const patient = o => { if (process.env.CI) { const regler = o.setDefaultTimeout.bind(o); o.setDefaultTimeout = t => regler(Math.max(t, PATIENCE)); regler(PATIENCE); } return o; };
+
 /** Navigateur pour les tests : WebGL sans carte graphique (rendu logiciel SwiftShader). */
-export function lancerChrome(chromium) {
+export async function lancerChrome(chromium) {
   const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bin/google-chrome' } : {};
-  return chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+  const nav = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+  const contexte = nav.newContext.bind(nav), page = nav.newPage.bind(nav);
+  nav.newContext = async o => { const c = patient(await contexte(o)), np = c.newPage.bind(c); c.newPage = async () => patient(await np()); return c; };
+  nav.newPage = async o => patient(await page(o));
+  return nav;
 }
 
 /** Version allégée (?leger, src/ui/leger.ts) par défaut en local ; version complète sur GitHub (CI) ou avec KENBU_COMPLET=1. */
