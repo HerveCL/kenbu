@@ -14,7 +14,8 @@ export const IDLE_FPS = 24;
 export const SOUFFLE_MS = 1800;
 export const souffle = (ms: number) => 0.5 - 0.5 * Math.cos(ms * Math.PI * 2 / SOUFFLE_MS);
 
-export interface Fx { kind: FxKind; t0: number }
+/** `lacher` : tir à l'arc, moment où la flèche quitte la corde (ms après t0). */
+export interface Fx { kind: FxKind; t0: number; lacher?: number }
 
 /** Partie qui bouge : le corps de la figurine (sans l'anneau au sol), sinon le pion entier. */
 export function animPart(obj: THREE.Object3D): THREE.Object3D | null {

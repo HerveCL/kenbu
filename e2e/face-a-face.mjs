@@ -46,6 +46,10 @@ async function duel(nom, { arme, moi, en, suivant, types = [] }) {
   if (r.et > 0.06) note(nom, 'la cible ne fait pas face à son adversaire ' + JSON.stringify(r));
   if (r.trop > 0.1) note(nom, 'la cible se tourne plus d\'une fois ' + JSON.stringify(r));
   if (!r.n || r.avance) note(nom, 'la case, la zone ou le bandeau du pion suivant arrive avant la fin de l\'attaque ' + JSON.stringify(r));
+  if (arme === 'yumi') { // la flèche part de la corde et touche au moment où le coup porte (Hervé, 24/12/2026)
+    const v = await page.evaluate(() => { const a = window.kenbuArena3d; return { vols: a.volSeen, coup: a.fxNeed[0], reste: !!a.scene.getObjectByName('vol') }; }), f = v.vols[v.vols.length - 1];
+    if (!f || !f.images || f.t1 - f.t0 > 300 || v.reste) note(nom, 'flèche absente, trop lente ou restée en l\'air ' + JSON.stringify(v));
+  } else if (await page.evaluate(() => window.kenbuArena3d.volSeen.length)) note(nom, 'une flèche sans arc');
   if (r.barres.length) note(nom, 'barre de PV cachée par son propre pion ' + r.barres.join(', '));
 }
 await duel('cote', { arme: 'katana', moi: [2, 4], en: [2, 3], suivant: 1, types: ['soldat'] });

@@ -107,7 +107,7 @@ async function campagne(s) {
   while (await page.evaluate(b => window.kenbuDebug.campDebug.c.step < b, but)) {
     if (await bataille(0)) await clic('[data-act=accept]');
     else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await clic('[data-act=sanctYes]');
-    else if (await page.isVisible('[data-act=sanctNo]')) await clic('[data-act=sanctNo]');
+    else if (await page.isVisible('[data-act=sanctNo]')) { await clic('[data-act=sanctNo]'); await carte(); continue; } // ramène droit à la carte
     await clic('[data-act=map]'); await carte();
   }
 }

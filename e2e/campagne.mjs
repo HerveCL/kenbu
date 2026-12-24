@@ -200,7 +200,11 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       await page.click('[data-act=accept]');
     }
     else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await page.click('[data-act=sanctYes]');
-    else if (await page.isVisible('[data-act=sanctNo]')) await page.click('[data-act=sanctNo]');
+    else if (await page.isVisible('[data-act=sanctNo]')) { // passer son chemin ramène droit à la carte, sans seconde fenêtre (Hervé, 24/12/2026)
+      await page.click('[data-act=sanctNo]'); await page.waitForSelector('.cmapcv[data-painted]');
+      if (await page.$('[data-act=map]')) note(vp.name, 'sanctuaire : une seconde fenêtre après avoir passé son chemin');
+      continue;
+    }
     if (i === 0) {
       await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
       // camp : tout tient sans faire défiler sur PC ; les armes d'une recrue ne se choisissent que si la recrue est possible

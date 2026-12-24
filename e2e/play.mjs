@@ -875,7 +875,7 @@ if (joue('divers')) { // PC à écran tactile : pincer à deux doigts zoome le p
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: true, deviceScaleFactor: 1 }), page = await ctx.newPage();
   page.on('pageerror', e => note('pincement', 'erreur JS ' + e.message));
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: process.env.CI ? 90000 : 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.frames > 1, null, { timeout: 30000 }).catch(() => {});
   const cdp = await ctx.newCDPSession(page);
@@ -933,7 +933,7 @@ if (joue('divers')) { // arène : pas de sol noir pendant que l'image du sol arr
   await page.route(/peint-[a-z]+(-relief)?[-.][^/]*webp/, async r => { asked.add(r.request().url().split('/').pop().replace(/-[^-]+\.webp$/, '')); await new Promise(() => {}); });
   // version allégée partout : on ne regarde que le sol, et la version complète dépassait parfois l'attente sur GitHub (22/12/2026)
   await page.goto(BASE + '?leger&notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
-  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: process.env.CI ? 90000 : 15000 }); await page.click(sel); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2500); // sols chargés d'avance pendant la partie sur le plateau
