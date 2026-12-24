@@ -279,7 +279,7 @@ export function natureBoard(v: NatureBoardIn) {
     const w = new THREE.Mesh(mergeGeometries(g, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp() })); w.name = 'eau'; w.receiveShadow = true; out.add(w); }
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
-  const hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [], voiles: [number, number, number][] = [];
+  const hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [];
   /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   /** Troncs, fougères, iris (Meshy, Hervé 20/12/2026) dans une case : petits (à l'échelle de la case), jamais au centre ni devant lui
@@ -350,7 +350,6 @@ export function natureBoard(v: NatureBoardIn) {
         const a = (i + r(ci, i + 70) * 0.7) * 2.09, rr = 0.46 + r(ci, i + 80) * 0.16;
         nen.push({ x: c.x + Math.cos(a) * rr * SX, y: WATER_Y + 0.006, z: c.z + Math.sin(a) * rr, d: 0.44 + r(ci, i + 90) * 0.16, rot: r(ci, i + 95) * 6.28, i: Math.floor(r(ci, i + 99) * 6) }); }
       else for (let i = 0; i < 4; i++) { const a = r(ci, i + 70) * 6.28, rr = 0.3 + r(ci, i + 80) * 0.35; hero.push(E.lilyPad(c.x + Math.cos(a) * rr * SX, WATER_Y + 0.004, c.z + Math.sin(a) * rr, 0.07 + r(ci, i + 90) * 0.05, ci * 9 + i)); }
-      voiles.push([c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z]);
     }
     if (fb.length) { const fm = E.planteEncre(E.fusion(fb), true); fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
@@ -375,11 +374,10 @@ export function natureBoard(v: NatureBoardIn) {
         nen.push({ x: c.x + Math.cos(a) * rr * SX, y: WATER_Y + 0.006, z: c.z + Math.sin(a) * rr, d: 0.42 + r(ci, 580 + j) * 0.2, rot: r(ci, 582 + j) * 6.28, i: Math.floor(r(ci, 584 + j) * 6) }); }
     }
   });
-  const brume = E.wisps(voiles, 3); if (brume) out.add(brume);
   if (pousse('iris') && nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
   if (hero.length || inked.length) { out.add(E.planteEncre(E.fusion([...hero, ...inked]))); }
   if (inked.length) out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.016)); // contour à l'encre des rochers et des pins
-  { // herbe en touffes (pas au centre des cases), brume au loin
+  { // herbe en touffes (pas au centre des cases)
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
     out.add(E.grass(6000, rr => { const x = minX + rr() * (maxX - minX), z = minZ + rr() * (maxZ - minZ), f = info(x, z);
       if (ab && (ab.chemin(x, z) < 0.5 || ab.riviere(x, z) < 1.2)) return null;
@@ -416,7 +414,6 @@ export function natureBoard(v: NatureBoardIn) {
       }, 31, herbesAbords(T?.herbes || E.SECHE), undefined, 5, 2);
       h.name = 'herbesAbords'; out.add(h);
     }
-    const fog = E.fogLayers(cx, cz, (Math.max(...xs) - Math.min(...xs)) / 2 + (ab ? 7.5 : 1.3), (Math.max(...zs) - Math.min(...zs)) / 2 + (ab ? 7.5 : 1.2), W, D, ab ? [1.6, 3.2] : v.fondu ? [0.5, 1.1] : [0.5, 1.1, 1.8], 3); out.add(fog); // avec le fond peint : brume plus légère, la peinture se voit
   }
 
   // filigrane des cases + contour des zones de départ, posés sur le sol
@@ -436,7 +433,7 @@ export function natureBoard(v: NatureBoardIn) {
       drape(zones, e.a, e.b, 0.075, surf, 0.016, new THREE.Color(ZONE[p]).getHex()); } }
   });
   // forceSinglePass : sinon three.js dessine deux fois tout ce qui est transparent et visible des deux côtés ; à plat sur le sol, une fois suffit
-  const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f });
+  const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f, fog: false }); // fog : jamais voilés par la brume
   const gm = grid.mesh(trait(0.34, -2), false), zm = zones.mesh(trait(0.85, -3), false);
   if (gm) { gm.renderOrder = 2; gm.name = 'grille'; out.add(gm); }
   if (zm) { zm.renderOrder = 3; zm.name = 'zones'; out.add(zm); }
@@ -796,11 +793,9 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       for (let k = 0; k < 7; k++) { const p = around(k + 1600 + v, 0.4, 2.6); if (!p) continue; const rk = ROCHES[(k + v) % ROCHES.length], t = rocheTaille(rk, R(k, 31), R(k, 32), R(k, 33), 0.7 + R(k, 34) * 0.6);
         poses.push({ k: rk, x: p.x, y: Y - 0.08 - R(k, 35) * 0.3 * t.h, z: p.z, h: t.h, rot: R(k + v, 36) * 6.28, sx: t.sx, sz: t.sz }); }
     }
-    if (themed) { const w = E.wisps([-4, 0, 4].map(x => [x, Y + 0.3, -hz - 1.2]), 40); if (w) out.add(w); }
   }
   if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), dedans = dEdge(x, z) < 0;
     if (dedans && vnoise(x * 1.3, z * 1.3, 5) < 0.62) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, dedans ? 0.5 : 1.2]; }, 5)); // herbe rase sur les cases, par plaques
-  if (!o.fondu) out.add(E.fogLayers(0, 0, hx + 1.0, hz + 1.0, S, S, [Y + 0.5, Y + 1.1]));
   out.userData.hf = hf; // hauteur du sol : la grille et la zone de déplacement (arena3d.ts) s'y posent
   return out;
 }

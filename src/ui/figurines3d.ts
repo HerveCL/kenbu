@@ -288,7 +288,7 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** Anneau peint au sol : voile de la couleur du clan, bord franc. Plus de lignes de rang en dedans (Hervé, 21/12/2026 : peu lisibles, pas nécessaires). */
 export function groundRing(r: number, top: number) {
   const k = String(top), bord = cerneDe(top), pale = bord === '#1c1613'; // anneau blanc cerné d'encre (neige), anneau noir cerné d'ocre (nuit)
-  if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
+  if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;
       const gr = c.createRadialGradient(C, C, R * 0.2, C, C, R);
       gr.addColorStop(0, 'rgba(20,16,12,.42)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); // ombre douce sous les pieds
@@ -300,13 +300,22 @@ export function groundRing(r: number, top: number) {
   return new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get(k)!);
 }
 const ringMats = new Map<string, THREE.Material>();
+/** Arène (Hervé, 24/12/2026 : le rond de clan ne servait à rien) : plus de couleur au sol, seulement une ombre d'encre douce qui pose les pieds. */
+export function ombrePieds(r: number) {
+  if (!ringMats.has('ombre')) ringMats.set('ombre', new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
+      const C = 128, R = 128 / 1.15, gr = c.createRadialGradient(C, C, R * 0.1, C, C, R * 0.95);
+      gr.addColorStop(0, 'rgba(20,16,12,.5)'); gr.addColorStop(0.55, 'rgba(20,16,12,.3)'); gr.addColorStop(1, 'rgba(20,16,12,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
+    }) }));
+  const m = new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get('ombre')!); m.userData.ombre = true; return m;
+}
 /** Figurine complète : anneau au sol (ou, avec ?socle=oui, socle laqué avec les lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
-export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle }) {
+export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'figurine';
   const r = opts.radius, style = opts.style || 'anneau';
   if (style === 'anneau') { // sans socle : la figurine pose les pieds dans l'herbe, sur l'anneau de son clan
-    const ring = groundRing(r, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
+    const ring = opts.sansRond ? ombrePieds(r) : groundRing(r, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
     ring.scale.z = Math.max(1, fig.size.z * FIG_H / 2 / r * 0.85); g.add(ring);
     const body = new THREE.Group(); body.name = 'corps';
     const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
