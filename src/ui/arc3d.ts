@@ -7,11 +7,11 @@ import { INK } from './estampe3d';
 
 /** Bouts de l'arc, où la corde est attachée (repère de l'arc). */
 export interface Bouts { haut: THREE.Vector3; bas: THREE.Vector3 }
-const CORDE = 0xe9e2cf, BAMBOU = 0xb89a63, PLUME = 0xefe8d6, FER = 0x3a3632;
+const CORDE = 0xe9e2cf, BAMBOU = 0x8a6d42, PLUME = 0xb5a684, SILLAGE = 0xa8946c, FER = 0x3a3632;
 /** Longueur de la flèche, pour une figurine de 1 de haut. */
 export const FLECHE = 0.52;
-/** En vol, la flèche est épaissie : à la vue d'ensemble, elle ne ferait qu'un pixel. */
-export const EN_VOL = 1.8;
+/** En vol, la flèche est à peine épaissie, pour rester visible à la vue d'ensemble (Hervé, 24/12/2026 : 1,8 était trop épais et trop clair). */
+export const EN_VOL = 1.1;
 
 /** Bois seul, sans la corde figée du modèle (arc Meshy debout, 1 de long, pommeau à y = 0) : la corde est un fil droit derrière le bois. */
 export function sansCorde(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -103,10 +103,10 @@ export function corder(g: THREE.Group, bois: THREE.Mesh[], b: Bouts): Corde {
 
 /** Durée du vol (ms) pour une distance en cases : un éclair, mais assez pour que l'œil suive. */
 export const volMs = (cases: number) => 90 + 25 * cases;
-/** Traînée derrière la flèche en vol : un trait de pinceau qui s'efface, cœur clair bordé d'encre pour se lire sur la neige comme la nuit. */
+/** Traînée derrière la flèche en vol : un trait de pinceau qui s'efface, cœur bambou bordé d'encre pour se lire sur la neige comme la nuit. */
 export function trainee(): THREE.Group {
   const o = new THREE.Group(); o.name = 'trainee';
-  ([[0.024, INK.line, 0.6, 4], [0.012, PLUME, 0.95, 5]] as const).forEach(([r, color, force, ordre]) => {
+  ([[0.013, INK.line, 0.6, 4], [0.0065, SILLAGE, 0.95, 5]] as const).forEach(([r, color, force, ordre]) => {
     const g = new THREE.CylinderGeometry(r, r * 0.15, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.5), p = g.attributes.position, c = new Float32Array(p.count * 4), k = new THREE.Color(color);
     for (let i = 0; i < p.count; i++) c.set([k.r, k.g, k.b, p.getZ(i) > -0.5 ? force : 0], i * 4);
     g.setAttribute('color', new THREE.BufferAttribute(c, 4));
