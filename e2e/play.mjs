@@ -442,7 +442,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -669,6 +669,17 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
       continue;
     }
+    // version complète, sans carte graphique : 30 à 60 s par image, plus de 50 min pour une longue partie (24/12/2026). Une fois le plateau, l'interface, la reprise
+    // et un combat entier vérifiés en version complète, la même partie se poursuit en version allégée, depuis sa sauvegarde, jusqu'à la victoire
+    if (!allege && vp.v3d && arenas && uiChecked && savedChecked && await page.evaluate(() => window.kenbuDebug.game.movesLeft === 3)) {
+      allege = true;
+      const etat = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.turnCount, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])])), avant = await etat();
+      await page.goto(BASE + '?leger&seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : '')); await page.evaluate(() => { window.kenbuFast = true; });
+      await page.click('#aResume'); await ready3d();
+      if (await etat() !== avant) note(vp.name, 'la partie poursuivie en version allégée ne correspond pas à la sauvegarde');
+      console.log(vp.name, 'suite de la partie en version allégée, au tour', st.turnCount);
+      continue;
+    }
     if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
       uiChecked = true;
       const bar = await page.evaluate(() => { const r = document.getElementById('actionbar').getBoundingClientRect(), b = document.getElementById('endTurn');
@@ -802,8 +813,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
-  await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
-  const txt = await page.textContent('.who', { timeout: 3000 }).catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
+  // délai normal de l'essai (90 s sur GitHub) : sans carte graphique, une image complète prend plus de 30 s et le clic attend une image
+  await page.click('#look').catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
+  const txt = await page.textContent('.who').catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
   if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (carte graphique qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur

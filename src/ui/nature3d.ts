@@ -326,7 +326,7 @@ export function natureBoard(v: NatureBoardIn) {
         // quatre arbres au moins par case, de tailles différentes (Hervé, 23/12/2026) : un jeune cèdre et un petit pin sur les côtés, puis des pousses
         // de cèdre au pied des arbres ; elles restent vertes sous la neige, quand les fougères ont disparu
         poses.push({ front, k: 'cedre-jeune', ...pt(0.5 - cd * 0.42, 0.8), h: 0.85 + r(ci, 320) * 0.2, rot: r(ci, 321) * 6.28 }, { front, k: 'pin3', ...pt(0.5 + cd * 0.42, 0.84), h: 0.85 + r(ci, 322) * 0.25, rot: r(ci, 323) * 6.28 });
-        for (let i = 0; i < 3; i++) poses.push({ k: 'cedre-jeune', ...pt(0.5 + [cd * 0.13, -cd * 0.32, cd * 0.33][i] + (r(ci, 330 + i) - 0.5) * 0.06, 0.6 + r(ci, 333 + i) * 0.08), h: 0.24 + r(ci, 336 + i) * 0.16, rot: r(ci, 339 + i) * 6.28 });
+        for (let i = 0; i < 3; i++) poses.push({ k: 'cedre-loin', /* pousses minuscules : la version légère suffit */ ...pt(0.5 + [cd * 0.13, -cd * 0.32, cd * 0.33][i] + (r(ci, 330 + i) - 0.5) * 0.06, 0.6 + r(ci, 333 + i) * 0.08), h: 0.24 + r(ci, 336 + i) * 0.16, rot: r(ci, 339 + i) * 6.28 });
         for (let i = 0; i < 2; i++) poses.push({ front, k: 'bambou', ...pt(0.5 - cd * (0.13 + i * 0.13), 0.84 - i * 0.04), h: 0.8 + r(ci, i + 306) * 0.15, rot: r(ci, i + 307) * 6.28, sansTrait: true, teinte: VERT_BAMBOU });
         // bois mort discret, de temps en temps : un tronc couché, une souche, ou rien
         const bois = r(ci, 171); flore(ci, c, [['fougere-petite', 2, 0.28, 0.1], [bois < 0.35 ? (r(ci, 172) < 0.5 ? 'tronc' : 'troncmousse') : 'souche', bois < 0.7 ? 1 : 0, 0.17, 0.05]]);
@@ -366,7 +366,7 @@ export function natureBoard(v: NatureBoardIn) {
         if (loinDesCases(x, z)) poses.push(assis({ k: pk, x, y: hf(x, z) - 0.12, z, h: (1 + r(ci, 93) * 0.6) * PIN_H[pk], rot: r(ci, 92) < 0.5 ? 0 : Math.PI, ...o })); }
     } else if (c.t === 'bambou') { const n = bas ? 3 : 4;
       for (let j = 0; j < n; j++) { const grand = !bas && j === 0;
-        poser(grand && !c.loin && r(ci, 520) < 0.4 ? 'pin3' : bas || c.loin || j > 1 ? 'cedre-loin' : 'cedre-jeune', (j + r(ci, 510 + j) * 0.7) * 6.28 / n, 0.3 + r(ci, 515 + j) * 0.55, bas ? 0.3 + r(ci, 525 + j) * 0.4 : grand ? 1.7 + r(ci, 530) * 0.7 : 0.8 + r(ci, 525 + j) * 0.8); }
+        poser(grand && !c.loin && r(ci, 520) < 0.25 ? 'pin3' : bas || c.loin || j > 0 ? 'cedre-loin' : 'cedre-jeune', (j + r(ci, 510 + j) * 0.7) * 6.28 / n, 0.3 + r(ci, 515 + j) * 0.55, bas ? 0.3 + r(ci, 525 + j) * 0.4 : grand ? 1.7 + r(ci, 530) * 0.7 : 0.8 + r(ci, 525 + j) * 0.8); }
       poser('fougere-petite', r(ci, 540) * 6.28, 0.5 + r(ci, 545) * 0.4, 0.14 + r(ci, 550) * 0.12, SANS_TRAIT);
     } else { // étang : iris, roseaux et joncs les pieds sur la vraie rive, nénuphars au large
       const rive = (a: number) => { for (let q = 0.4; q < 1.1; q += 0.06) if (hf(c.x + Math.cos(a) * SX * q, c.z + Math.sin(a) * q) > WATER_Y - 0.01) return q; return null; };
