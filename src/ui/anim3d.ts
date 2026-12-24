@@ -11,7 +11,7 @@ import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
-import { adverseDe, figMaterial, plateauMaterial, groundRing, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
+import { adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
 
 export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR';
 interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
@@ -212,10 +212,10 @@ export const MOUNTED_H = 1.2;
 /** Pas du cheval quand le cavalier se tourne sur place (début de son demi-tour Meshy, accéléré). */
 const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
-export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; /** sur le plateau : figurines plus petites, peinture éclaircie, pas plus courts */ plateau?: boolean }) {
+export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; /** sur le plateau : figurines plus petites, peinture éclaircie, pas plus courts */ plateau?: boolean; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
   const peint = (a: AnimFig, clan: Player | null) => (opts.plateau ? (a.matPlateau ??= plateauMaterial((a.mat as THREE.MeshToonMaterial).map, (a.mat as THREE.MeshToonMaterial).normalMap, clan, adverseDe(a.key))) : a.mat);
   const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
-  const ring = groundRing(opts.radius, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; g.add(ring);
+  const ring = opts.sansRond ? ombrePieds(opts.radius) : groundRing(opts.radius, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; g.add(ring);
   const body = new THREE.Group(); body.name = 'corps'; g.add(body);
   const hf = af.horse;
   // cavalier : le cheval est la figurine de base, le cavalier est assis sur sa selle et suit le dos du cheval
