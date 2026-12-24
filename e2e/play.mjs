@@ -177,15 +177,15 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       const xpBad = g.units.filter(u => { const lv = window.kenbuDebug.S.level(u.xp), m = xp.find(c => c.id === u.id);
         return !m || m.level !== lv || (lv > 1 && (!m.pt || m.pt.x < cv.left || m.pt.x > cv.right || m.pt.y < cv.top || m.pt.y > cv.bottom)); }).length;
       const xpUnits = g.units.filter(u => window.kenbuDebug.S.level(u.xp) > 1).length;
-      // étoiles d'expérience petites, juste au-dessus du fanion (Hervé, 23/12/2026)
-      const xpBig = xp.filter(m => m.fig && m.level > 1 && (m.lift > 0.2 || m.size > 0.26)).map(m => ({ id: m.id, lift: +m.lift.toFixed(2), size: +m.size.toFixed(2) }));
+      // étoiles de niveau petites, cousues sur la toile du fanion (Hervé, 24/12/2026)
+      const xpBig = xp.filter(m => m.fig && m.level > 1 && m.size > 0.1).map(m => ({ id: m.id, size: +m.size.toFixed(2) }));
       return { ...s, wrong, xpBad, xpBig, xpUnits, extra: cells.length - g.units.length, shown: document.getElementById('boardwrap').classList.contains('v3d') }; });
     if (!st) { note(vp.name, when + ' : relief 3D non chargé'); return; }
     if (!st.shown) note(vp.name, when + ' : relief 3D masqué');
     if (st.colors < 30) note(vp.name, when + ' : relief 3D presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions 3D mal placés (${st.wrong} faux, ${st.extra} en trop)`);
     if (st.xpBad) note(vp.name, when + ` : losanges d'expérience absents ou faux sur ${st.xpBad} pion(s) 3D`);
-    if (st.xpBig && st.xpBig.length) note(vp.name, when + ' : étoiles d\'expérience trop grosses ou trop hautes ' + JSON.stringify(st.xpBig));
+    if (st.xpBig && st.xpBig.length) note(vp.name, when + ' : étoiles d\'expérience trop grosses ' + JSON.stringify(st.xpBig));
     if (st.calls > 120) note(vp.name, when + ' : trop d\'appels de dessin (' + st.calls + ')');
     return st;
   };

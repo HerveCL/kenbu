@@ -107,7 +107,7 @@ test('bonus de défense (choix A d\'Hervé, 21/12/2026) : petit écusson devant 
   const sc = Number(/scale\(([\d.]+)\)/.exec(both)![1]) * 24, ty = Number(/translate\(([-\d.]+) ([-\d.]+)\)/.exec(both)![2]);
   assert.ok(sc <= 12, 'écusson trop grand : ' + sc);
   assert.ok(ty + sc <= -18, 'écusson pas au-dessus du pion');
-  assert.ok(SHIELD_W <= 2.4, 'trait plus épais que celui des étoiles');
+  assert.ok(SHIELD_W <= 1.5, 'trait trop épais (Hervé, 24/12/2026)');
   assert.ok(topMarks(18, 0, true).includes(SHIELD) && !topMarks(18, 0, true).includes('★'));
   assert.strictEqual(topMarks(18, 0, false), '');
 });
