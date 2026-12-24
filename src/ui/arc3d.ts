@@ -58,7 +58,7 @@ let brinGeo: THREE.BufferGeometry | null = null, flecheGeo: [THREE.BufferGeometr
 function brin() {
   if (brinGeo) return brinGeo;
   const pos: number[] = [], col: number[] = [];
-  ([[0.0016, CORDE, false], [0.0035, INK.line, true]] as const).forEach(([r, c, retourne]) => {
+  ([[0.0024, CORDE, false], [0.0052, INK.line, true]] as const).forEach(([r, c, retourne]) => {
     const a = new THREE.CylinderGeometry(r, r, 1, 5).translate(0, 0.5, 0).toNonIndexed().attributes.position, k = new THREE.Color(c);
     for (let t = 0; t < a.count; t += 3) for (const i of retourne ? [t, t + 2, t + 1] : [t, t + 1, t + 2]) { pos.push(a.getX(i), a.getY(i), a.getZ(i)); col.push(k.r, k.g, k.b); }
   });
