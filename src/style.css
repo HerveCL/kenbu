@@ -375,4 +375,5 @@ html[data-pc=N] .objectif .btip{left:16%;right:auto;top:82%;bottom:auto}html[dat
 @media(max-width:1099px),(max-height:599px){.petit-ecran{display:grid}}
 
 /* plateau : nom du terrain de la case où la souris s'arrête (survolCase.ts) ; mots seuls, cernés d'encre comme les nombres de pas */
-.casetip{position:fixed;z-index:5;pointer-events:none;color:#f3ead2;font:400 15px/1 Faustina,serif;white-space:nowrap;text-shadow:0 0 2px #171513,0 0 2px #171513,0 0 3px #171513,0 1px 4px #171513}.casetip[hidden]{display:none}
+.casetip{position:fixed;z-index:5;pointer-events:none;color:#f3ead2;font:400 15px/1 Faustina,serif;white-space:nowrap;text-shadow:0 0 2px #171513,0 0 2px #171513,0 0 3px #171513,0 1px 4px #171513}.casetip[hidden]{display:none}.casetip{text-align:center;line-height:1.15}.casetip b{font-weight:700}.casetip .alerte{color:#ff8f78}.casetip .alerte svg{vertical-align:-1px;margin-right:3px}
+.tls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin-top:6px}

@@ -244,6 +244,7 @@ test('aperçu des dégâts = PV réellement perdus, dans des centaines de combat
       const f = A.fighter(a, a.active);
       const acts = A.aiChoose(a);
       for (const act of acts) {
+        if (a.active !== f.id) break; // tombé en quittant un ennemi : son attaque n'a pas lieu
         if (act.type === 'attack') {
           const t = A.targets(a, f).find(x => x.id === act.id);
           const before = new Map(a.fighters.map(o => [o.id, Math.max(0, o.hp)]));

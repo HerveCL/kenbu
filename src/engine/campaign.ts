@@ -6,7 +6,7 @@ import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
   TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
 } from './board';
-import { CARACTERES } from './clans';
+import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
 import { cleVisage, PROMU, portraitValide } from './personnages';
 
@@ -204,7 +204,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   let pts = enemyPoints(n, steps);
   const out: ClanEntry[] = [], car = CARACTERES[n.clan!];
   const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
-  if (n.kind === 'chateau' || rand() < car.roi) { out.push({ type: 'roi', weapon: arme() }); pts -= 3; }
+  if (n.kind === 'chateau' || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
   while (pts > 0) {
     const type: UnitType = pts >= 2 && rand() < car.cavalier ? 'cavalier' : 'soldat';
     out.push({ type, weapon: arme() }); pts -= cost(type);

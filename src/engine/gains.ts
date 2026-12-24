@@ -2,10 +2,10 @@
 import * as S from './board';
 import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
 import * as C from './campaign';
-import { MOVE, WMOVE } from './arena';
+import { MOVE, mvtArme } from './arena';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
-export const LEVEL_GAIN = ['', '', '+2 PV', '+1 ATT', '+1 DÉF'];
+export const LEVEL_GAIN = ['', '', 'PV +2', 'ATT +1', 'DÉF +1'];
 /** Bonus gagnés en passant d'un niveau à un autre (parfois deux d'un coup), vide si le niveau n'a pas changé. */
 export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).join(', ');
 /** Avancée vers le niveau suivant, un segment par point : déjà là, à gagner. Null au dernier niveau. */
@@ -19,10 +19,10 @@ export function vie(m: Parameters<typeof S.stats>[0]): { pv: number; perdus: num
 export interface Carac { nom: 'Attaque' | 'Défense' | 'Dégâts' | 'Initiative' | 'Mouvement'; /** valeur au combat, hors terrain */ v: number; /** type et étoiles */ base: number; arme: number; /** ce que les blessures enlèvent vraiment */ plaie: number }
 /** Caractéristiques d'une troupe au camp avec son arme, ou avec une autre pour comparer. Les dégâts viennent tous de l'arme. */
 export function caracteristiques(m: Parameters<typeof S.stats>[0], arme: S.WeaponKey = m.weapon): Carac[] {
-  const W = S.WEAPONS[arme], s = S.stats({ ...m, weapon: arme }), sain = S.stats({ ...m, weapon: arme, wounds: [] });
-  const jambe = (m.wounds || []).filter(w => w === 'jambe').length, mvt = Math.max(1, MOVE[m.type] + WMOVE[arme]), mvtBlesse = Math.max(1, MOVE[m.type] + WMOVE[arme] - jambe);
+  const W = S.WEAPONS[arme], d = (v: number) => S.malus(m.type, arme, v), s = S.stats({ ...m, weapon: arme }), sain = S.stats({ ...m, weapon: arme, wounds: [] });
+  const jambe = (m.wounds || []).filter(w => w === 'jambe').length, wm = mvtArme(m.type, arme), mvt = Math.max(1, MOVE[m.type] + wm), mvtBlesse = Math.max(1, MOVE[m.type] + wm - jambe);
   const c = (nom: Carac['nom'], v: number, sans: number, bonus: number): Carac => ({ nom, v, base: sans - bonus, arme: bonus, plaie: v - sans });
-  return [c('Attaque', s.att, sain.att, 0), c('Défense', s.def, sain.def, W.defMod || 0), c('Dégâts', s.dmg, sain.dmg, W.dmg), c('Initiative', s.init, sain.init, W.init), c('Mouvement', mvtBlesse, mvt, WMOVE[arme])];
+  return [c('Attaque', s.att, sain.att, 0), c('Défense', s.def, sain.def, d(W.defMod || 0)), c('Dégâts', s.dmg, sain.dmg, sain.dmg), c('Initiative', s.init, sain.init, d(W.init)), c('Mouvement', mvtBlesse, mvt, wm)];
 }
 export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
 export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }

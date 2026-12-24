@@ -79,3 +79,4 @@
 #campagne .campement h2.shop{margin-top:8px}#campagne .campement .foot{margin-top:4px}
 }
 @media(max-width:1300px){.campement .cgrille,.campement .crec{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.campement .cm .mon{width:17px;height:17px;vertical-align:-3px;margin-left:3px}

@@ -254,7 +254,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   // légende : toucher un terrain affiche ses effets, retoucher les masque
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
-  if (!/Colline/.test(info) || !/Défense/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
+  if (!/Colline/.test(info) || !/DÉF \+1/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
   // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
   const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
   if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
@@ -329,7 +329,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const pl = await page.evaluate(() => { const box = document.querySelector('#actionbar.place') || document.querySelector('#panel .card.place'); if (!box) return null;
     const r = e => e && e.getBoundingClientRect(), bar = r(document.getElementById('actionbar')), lg = r(document.querySelector('.legend'));
     return { inBar: box.id === 'actionbar', panel: document.getElementById('panel').textContent.trim().length, q: box.querySelectorAll('.pq').length, done: box.querySelectorAll('.pq.done').length, next: box.querySelectorAll('.pq.next').length,
-      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /\+1 DÉF/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start') === (box.id !== 'actionbar'), // PC : le sceau « Commencer » n'apparaît que quand tous les pions sont placés
+      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /DÉF \+1/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start') === (box.id !== 'actionbar'), // PC : le sceau « Commencer » n'apparaît que quand tous les pions sont placés
       over: box.scrollWidth - box.clientWidth, legendHit: !!lg && lg.width > 0 && bar.width > 0 && box.id === 'actionbar' && lg.bottom > bar.top && lg.top < bar.bottom && lg.right > bar.left && lg.left < bar.right }; });
   if (!pl || pl.q !== 3 || pl.done !== 1 || pl.next !== 1 || !pl.rk || !pl.hint || !pl.btns || pl.over > 1) note(vp.name, 'fenêtre de placement incomplète : ' + JSON.stringify(pl));
   else if ((!pl.inBar || pl.panel || pl.legendHit)) note(vp.name, 'PC : placement pas dans le bandeau du bas, panneau encore là, ou terrains qui chevauchent : ' + JSON.stringify(pl));

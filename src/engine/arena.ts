@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 6×8, cases hexagonales (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
-import { rng, level, stats, guarded, WEAPONS, TERRAINS, unitLabel } from './board';
+import { rng, level, stats, guarded, malus, maitre, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
@@ -19,6 +19,8 @@ const MAX_ROUNDS = 25;
 export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2 };
 /** Mouvement d'arène donné par l'arme ; katana +1 (Hervé, 21/12/2026 : katana trop faible, rattrape mieux les archers). */
 export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 1, nodachi: -1, kanabo: 0, yumi: 0 };
+/** Mouvement donné par l'arme à cette troupe : le nodachi ne ralentit pas le kiba-musha (arme familière). */
+export const mvtArme = (type: UnitType, weapon: WeaponKey) => malus(type, weapon, WMOVE[weapon]);
 export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
 const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
@@ -30,6 +32,8 @@ export interface Fighter extends Pos {
   mods?: Mods;
   /** Niveau d'expérience (1 à 4), pour les étoiles au-dessus du pion ; déjà compté dans s. */
   level?: number;
+  /** Élan : directions des deux dernières cases, si elles étaient en ligne droite (charge du kiba-musha), pour ce tour seulement. */
+  elan?: number[][];
 }
 export type ModKey = 'att' | 'def' | 'dmg' | 'move' | 'init';
 export type Mods = Partial<Record<ModKey, { v: number; why: string }>>;
@@ -40,10 +44,18 @@ export interface ArenaState {
   ai?: Partial<Record<Player, AiLevel>>;
   /** Campagne : manière de se battre du clan ennemi (camp 1). */
   style?: Style;
+  /** Le pion actif a déjà utilisé un kit pendant ce tour. */
+  soigne?: boolean;
+  /** Avant le déplacement du pion actif, pour l'annuler : sa case et ses PV, avant les coups reçus en quittant un ennemi. */
+  depart?: Pos & { hp: number; coups: number };
+  /** Qui a été frappé en quittant ses ennemis au dernier déplacement, et par qui (pour l'image) ; effacé par l'action suivante. */
+  passage?: { id: number; par: number[] };
 }
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
- *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent. */
-export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean } }
+ *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent ;
+ *  why = ce qui change ce coup (charge, deux contre un, côte à côte), déjà compté dans dmg. */
+export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean }; why?: Why[] }
+export type Why = 'charge' | 'deux' | 'cote';
 export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'pass' };
 
 /** Nombre de cases entre deux cases. */
@@ -87,11 +99,12 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
       if (terrain === 'colline') { st.def += 1; add('def', 1, T); }
     }
     const leg = (u.wounds || []).filter(w => w === 'jambe').length, eye = (u.wounds || []).filter(w => w === 'oeil').length;
-    const mv = MOVE[u.type] + WMOVE[u.weapon] - leg - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
-    add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + WMOVE[u.weapon]), T);
+    if (maitre(u)) add('dmg', 1, 'arme du clan');
+    const mv = MOVE[u.type] + mvtArme(u.type, u.weapon) - leg - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
+    add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + mvtArme(u.type, u.weapon)), T);
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon];
-    return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: st.hp, max: st.hp, move: Math.max(1, mv),
+    return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: Math.max(1, st.hp - (u.perdu || 0)), max: st.hp, move: Math.max(1, mv),
       bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
@@ -111,7 +124,7 @@ export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(
 export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
 export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
 const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
-export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : A.terrain === 'colline' ? 5 : 4);
+export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : 4); // 4 aussi sur la colline (Hervé, 24/12/2026, au lieu de 5 : trop fort pour celui qui défend)
 /** Portée de l'arc de ce pion : celle du terrain, moins un œil blessé en campagne (au moins 2). */
 export const rangeOf = (A: ArenaState, f: Fighter) => Math.max(2, bowRange(A) + (f.rangeMod || 0));
 
@@ -121,6 +134,7 @@ function checkEnd(A: ArenaState) {
   return A.winner;
 }
 function nextActive(A: ArenaState) {
+  delete A.depart; delete A.soigne; A.fighters.forEach(f => { delete f.elan; });
   if (checkEnd(A)) { A.active = null; return; }
   for (;;) {
     A.idx++;
@@ -171,8 +185,45 @@ export function los(A: ArenaState, a: Pos, b: Pos) {
 }
 const dmgOf = (a: Fighter, t: Fighter, melee: boolean) => Math.max(1, ((a.bow && melee) ? 1 : a.s.dmg) + a.s.att - (a.pierce ? 0 : t.s.def));
 
-/** Cibles possibles depuis la position pos (par défaut la position actuelle). */
-export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
+// ---------- rôles et entraide (Hervé, 24/12/2026) ----------
+const libre = (A: ArenaState, f: Fighter, c: Pos) => (c.x === f.x && c.y === f.y) || !blocked(A, c.x, c.y);
+/** Élans possibles du kiba-musha : pour chaque case atteignable, les directions dans lesquelles il y arrive par deux cases en ligne droite,
+ *  au bout d'un plus court chemin (sans détour, pour que la marche montrée à l'écran soit bien celle de la charge). Aucun avec un arc ni au marais. */
+export function elans(A: ArenaState, f: Fighter): Map<string, number[][]> {
+  const out = new Map<string, number[][]>(); if (f.type !== 'cavalier' || f.bow || A.terrain === 'riziere') return out;
+  const m = reach(A, f);
+  m.forEach((c, k) => {
+    const a = ax(c), l = DIRS.filter(([dq, dr]) => {
+      const p1 = unax(a.q - dq, a.r - dr), p0 = unax(a.q - 2 * dq, a.r - 2 * dr);
+      if (!libre(A, f, p1) || !libre(A, f, p0)) return false;
+      const d = p0.x === f.x && p0.y === f.y ? 0 : m.get(ck(p0.x, p0.y))?.d; return d !== undefined && d + 2 === c.d;
+    });
+    if (l.length) out.set(k, l);
+  });
+  return out;
+}
+/** Les deux cases d'où part l'élan d'un cavalier déjà arrivé, pour montrer sa course. */
+export const course = (f: Fighter): Pos[] => { if (!f.elan?.length) return []; const a = ax(f), [dq, dr] = f.elan[0]; return [unax(a.q - 2 * dq, a.r - 2 * dr), unax(a.q - dq, a.r - dr)]; };
+/** La cible est-elle devant le cavalier arrivé en pos avec cet élan : tout droit, ou juste à côté ? */
+const devant = (pos: Pos, t: Pos, elan?: number[][]) => !!elan && dist(pos, t) === 1 && elan.some(([dq, dr]) => { const a = ax(pos); return dist(unax(a.q + dq, a.r + dr), t) <= 1; });
+/** Un allié de l'attaquant touche-t-il déjà la cible ? */
+const aDeux = (A: ArenaState, f: Fighter, t: Fighter) => alive(A, f.side).some(o => o.id !== f.id && dist(o, t) === 1);
+/** Ashigaru qui en touche un autre de son camp. */
+export const coteACote = (A: ArenaState, t: Fighter, pos: Pos = t) => t.type === 'soldat' && alive(A, t.side).some(o => o.id !== t.id && o.type === 'soldat' && dist(o, pos) === 1);
+/** Coup porté depuis pos : +1 à deux contre un (au contact), +1 en charge ; un ashigaru côte à côte a +1 en Défense, sauf à deux contre un. */
+function coup(A: ArenaState, f: Fighter, t: Fighter, melee: boolean, pos: Pos, elan?: number[][]): { dmg: number; why: Why[] } {
+  let dmg = dmgOf(f, t, melee); const why: Why[] = [], deux = aDeux(A, f, t);
+  if (melee && deux) { dmg++; why.push('deux'); }
+  else if (!deux && !f.pierce && dmg > 1 && coteACote(A, t)) { dmg--; why.push('cote'); }
+  if (melee && devant(pos, t, elan)) { dmg++; why.push('charge'); }
+  return { dmg, why };
+}
+/** Ennemis qui frappent f au passage s'il va de sa case à pos : ceux qu'il quitte, à l'Initiative égale ou plus forte que la sienne. */
+export const auPassage = (A: ArenaState, f: Fighter, pos: Pos) => alive(A).filter(e => e.side !== f.side && dist(e, f) === 1 && dist(e, pos) > 1 && e.s.init >= f.s.init).map(e => ({ id: e.id, dmg: dmgOf(e, f, true) }));
+
+/** Cibles possibles depuis la position pos (par défaut la position actuelle) ; `el` : élans déjà calculés, pour essayer beaucoup de cases. */
+export function targets(A: ArenaState, f: Fighter, pos: Pos = f, el?: Map<string, number[][]>): Target[] {
+  const elan = A.moved ? f.elan : pos.x === f.x && pos.y === f.y ? undefined : (el || elans(A, f)).get(ck(pos.x, pos.y));
   const out: Target[] = [];
   alive(A).filter(t => t.side !== f.side).forEach(t => {
     const d = dist(pos, t);
@@ -180,8 +231,8 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     if (d === 1) melee = true;
     else if (f.bow && d >= 2 && d <= rangeOf(A, f) && los(A, pos, t)) melee = false;
     else return;
-    const hit = dmgOf(f, t, melee);
-    const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee };
+    const { dmg: hit, why } = coup(A, f, t, melee, pos, elan);
+    const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee, ...(why.length ? { why } : {}) };
     // kanabō (règle B) : si la cible survit et ne peut pas reculer, elle perd 1 PV de plus
     if (f.push && A.kanabo === 'B' && hit < t.hp) {
       const { x: bx, y: by } = behind(pos, t);
@@ -191,7 +242,7 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f): Target[] {
     // nodachi : le coup au corps à corps touche aussi l'ennemi collé le plus blessé
     if (f.cleave && melee) {
       const second = cleaveSecond(A, f, t, pos);
-      if (second) { const d2 = dmgOf(f, second, true); tgt.also = { id: second.id, dmg: d2, kill: d2 >= second.hp }; }
+      if (second) { const d2 = coup(A, f, second, true, pos, elan).dmg; tgt.also = { id: second.id, dmg: d2, kill: d2 >= second.hp }; }
     }
     out.push(tgt);
   });
@@ -210,9 +261,17 @@ export function doMove(A: ArenaState, x: number, y: number) {
   const f = fighter(A, A.active);
   if (!f || A.moved) throw new Error('Déplacement impossible');
   if (!reach(A, f).has(ck(x, y))) throw new Error('Case inaccessible');
-  f.x = x; f.y = y; A.moved = true;
+  const elan = elans(A, f).get(ck(x, y)), coups = auPassage(A, f, { x, y });
+  A.depart = { x: f.x, y: f.y, hp: f.hp, coups: 0 }; delete A.passage; const par: number[] = [];
+  // quitter un ennemi aussi vif ou plus vif que soi : il frappe au passage
+  for (const c of coups) {
+    const e = fighter(A, c.id)!; f.hp -= c.dmg; A.depart.coups++; par.push(e.id); A.passage = { id: f.id, par };
+    A.log.push(cap(name(e)) + ' frappe ' + name(f) + ', qui s\'éloigne : ' + c.dmg + ' dégât' + (c.dmg > 1 ? 's' : '') + hpTxt(f) + '.');
+    if (f.hp <= 0) { e.kills++; nextActive(A); return; }
+  }
+  f.x = x; f.y = y; A.moved = true; if (elan) f.elan = elan;
 }
-export function undoMove(A: ArenaState, x: number, y: number) { const f = fighter(A, A.active)!; f.x = x; f.y = y; A.moved = false; }
+export function undoMove(A: ArenaState, x: number, y: number) { const f = fighter(A, A.active)!; f.x = x; f.y = y; if (A.depart) { f.hp = A.depart.hp; A.log.length -= A.depart.coups; } delete A.depart; delete A.passage; delete f.elan; A.moved = false; }
 
 export function doAttack(A: ArenaState, id: number) {
   const f = fighter(A, A.active)!, t = fighter(A, id)!;
@@ -223,8 +282,10 @@ export function doAttack(A: ArenaState, id: number) {
     const second = cleaveSecond(A, f, t, f);
     if (second) hits.push(second);
   }
-  const parts = hits.map(h => { const d = dmgOf(f, h, tg.melee); h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
-  const verb = !tg.melee ? ' tire à l\'arc sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
+  delete A.passage;
+  const degats = new Map(hits.map(h => [h.id, coup(A, f, h, tg.melee, f, f.elan).dmg])); // comptés avant de frapper : le premier coup ne change pas le second
+  const parts = hits.map(h => { const d = degats.get(h.id)!; h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
+  const verb = tg.why?.includes('charge') ? (hits.length > 1 ? ' charge et balaie ' : ' charge ') : !tg.melee ? ' tire à l\'arc sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
   A.log.push(cap(name(f)) + verb + parts.join(' et ') + '.');
   if (f.push && t.hp > 0) push(A, f, t);
   nextActive(A);
@@ -242,23 +303,24 @@ function push(A: ArenaState, f: Fighter, t: Fighter) {
     A.log.push(cap(name(t)) + ' heurte un obstacle : 1 dégât' + hpTxt(t) + '.');
   } else if (moved < recul) A.log.push(cap(name(t)) + ' est bloqué et ne recule pas plus.');
 }
-export function pass(A: ArenaState) { nextActive(A); }
+export function pass(A: ArenaState) { delete A.passage; nextActive(A); }
 
 // ---------- kit de soin (campagne, arène seulement : choix d'Hervé le 21/12/2026) ----------
 export const KIT_HEAL = 3;
 /** Alliés que le pion actif peut soigner : lui-même ou un allié collé, blessé, s'il porte un kit. */
 export function healTargets(A: ArenaState, f: Fighter): Fighter[] {
-  if (!f.kit) return [];
+  if (!f.kit || (A.soigne && f.id === A.active)) return [];
   return alive(A, f.side).filter(o => dist(o, f) <= 1 && o.hp < o.max);
 }
-/** Utilise un kit à la place d'attaquer : +3 PV (sans dépasser le maximum), puis le tour du pion se termine. */
+/** Utilise un kit : +3 PV (sans dépasser le maximum). Le pion garde son tour, il peut encore se déplacer et frapper ; un seul kit par tour
+ *  (remarque d'Hervé, 24/12/2026 : se soigner coûtait le tour, et on se faisait tuer juste après). */
 export function doHeal(A: ArenaState, id: number) {
   const f = fighter(A, A.active)!, t = healTargets(A, f).find(o => o.id === id);
   if (!t) throw new Error('Personne à soigner ici');
   const gain = Math.min(KIT_HEAL, t.max - t.hp);
-  t.hp += gain; f.kit = (f.kit || 1) - 1;
+  delete A.passage; t.hp += gain; f.kit = (f.kit || 1) - 1;
   A.log.push(cap(name(f)) + (t === f ? ' utilise un kit de soin' : ' soigne ' + name(t)) + ' : +' + gain + ' PV (' + t.hp + ' PV).');
-  nextActive(A);
+  A.soigne = true; delete A.depart; // un déplacement d'avant le soin ne s'annule plus
 }
 
 // ---------- IA de l'arène ----------
@@ -274,18 +336,20 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
   const style = f.owner === 1 ? A.style : undefined; // caractère du clan ennemi (campagne)
   const lord = style === 'chasse' ? foes.find(o => o.type === 'roi') : undefined;
   const weakest = lord || foes.slice().sort((a, b) => a.hp - b.hp)[0];
-  const easy = level === 'facile';
+  const easy = level === 'facile', el = elans(A, f);
   const rand = rng(((A.round + 1) * 7919 + (A.idx + 1) * 131 + f.id * 17) >>> 0);
   // facile : l'archer s'avance au contact au lieu de tirer de loin
   return cells.map(c => {
     let atk = 0, pick: Target | null = null;
-    targets(A, f, c).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0); if (sc > atk) { atk = sc; pick = t; } });
+    targets(A, f, c, el).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0); if (sc > atk) { atk = sc; pick = t; } });
     let danger = 0;
     foes.forEach(e => {
       if (pick && pick.kill && e.id === pick.id) return;
       const d = dist(e, c);
       if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) danger += dmgOf(e, f, !e.bow) * 0.35;
     });
+    const passage = auPassage(A, f, c).reduce((s, x) => s + x.dmg, 0); danger += passage >= f.hp ? 20 : passage; // quitter un ennemi se paie
+    if (coteACote(A, f, c)) danger *= 0.75;
     if (style === 'charge') danger *= 0.6;
     const nearest = Math.min(...foes.map(e => dist(e, c)));
     let pos = -0.4 * dist(weakest, c);
@@ -315,10 +379,10 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   if (!f) return [];
   const lv = level || A.ai?.[f.owner] || 'normal';
   const list = choices(A, f, lv).sort((a, b) => b.score - a.score);
-  // kit de soin : si aucun coup ne tue, on soigne l'allié collé le plus précieux tombé sous la moitié de ses PV
-  if (f.kit && !(list[0].pick && list[0].pick.kill)) {
+  // kit de soin : l'allié collé le plus précieux tombé sous la moitié de ses PV, avant d'agir
+  if (f.kit && !A.soigne) {
     const hurt = healTargets(A, f).filter(o => o.hp * 2 <= o.max).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.hp - b.hp))[0];
-    if (hurt) return [{ type: 'soin', id: hurt.id }];
+    if (hurt) { const B = cloneArena(A); doHeal(B, hurt.id); return [{ type: 'soin', id: hurt.id }, ...aiChoose(B, lv)]; }
   }
   if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
@@ -327,9 +391,9 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   let best = list[0], bestV = -Infinity;
   tries.forEach(ch => {
     const B = cloneArena(A); B.ai = { 0: 'normal', 1: 'normal' };
-    toActs(f, ch).forEach(a => apply(B, a));
+    jouer(B, toActs(f, ch));
     let guard = 0;
-    while (B.winner === null && guard++ < 400) aiChoose(B, 'normal').forEach(a => apply(B, a));
+    while (B.winner === null && guard++ < 400) jouer(B, aiChoose(B, 'normal'));
     const v = worth(B, f.side);
     if (v > bestV + 1e-9) { bestV = v; best = ch; }
   });
@@ -341,11 +405,13 @@ export function apply(A: ArenaState, act: Action) {
   else if (act.type === 'soin') doHeal(A, act.id);
   else pass(A);
 }
-export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === null && guard++ < 2000) aiChoose(A).forEach(a => apply(A, a)); return A; }
+/** Joue les actions d'un pion ; s'il tombe en quittant un ennemi, le reste n'a plus lieu. */
+export function jouer(A: ArenaState, acts: Action[]) { const id = A.active; for (const a of acts) { if (A.active !== id) return; apply(A, a); } }
+export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === null && guard++ < 2000) jouer(A, aiChoose(A)); return A; }
 export function result(A: ArenaState): CombatResult {
   const kills: Record<number, number> = {}; A.fighters.forEach(f => { kills[f.id] = f.kills; });
   const kits: Record<number, number> = {}; A.fighters.forEach(f => { if (f.kit !== undefined) kits[f.id] = f.kit; });
-  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), ...(Object.keys(kits).length ? { kits } : {}) };
+  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), perdus: Object.fromEntries(alive(A).map(f => [f.id, f.max - f.hp])), ...(Object.keys(kits).length ? { kits } : {}) };
 }
 /** Résolveur pour le plateau : l'IA joue les deux camps. */
 export function resolver(kanabo?: KanaboMode, seed?: number, ai?: Partial<Record<Player, AiLevel>>): Resolver {

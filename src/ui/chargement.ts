@@ -5,12 +5,15 @@ import estampe from '../assets/accueil/accueil-pc.webp';
 
 /** Une phrase par chargement ; `tests/chargement.test.ts` vérifie que les règles citées sont toujours vraies. */
 export const PHRASES = [
-  'Quitte ta zone de départ, et son bonus de défense est perdu.',
-  'À initiative égale, le défenseur frappe le premier.',
+  'Quitte ta zone de départ, et tu perds pour toujours ton bonus DÉF +1.',
+  'À INI égale, le défenseur frappe le premier.',
   'Les guerriers voisins d’un combat s’y joignent, trois par camp au plus.',
   'Un cavalier s’enlise dans le marais : le traverser lui coûte deux points.',
   'Avec un katana, un guerrier avance d’une case de plus dans l’arène.',
-  'Le wakizashi pare les coups : il donne 1 de Défense.',
+  'Le wakizashi pare les coups : DÉF +1.',
+  'À deux contre un, au contact, chaque coup fait DÉG +1.',
+  'Deux ashigaru côte à côte tiennent mieux : DÉF +1.',
+  'Quitter un ennemi aussi vif que toi, ou plus vif, te coûte un coup.',
   'L’arme d’un ennemi reste cachée tant que tu ne l’as pas combattu.',
 ];
 /** Le joueur n'est jamais bloqué : après 45 s en tout, ou 10 s sans rien recevoir, il entre ; les fanions et les ombres remplacent les figurines. */

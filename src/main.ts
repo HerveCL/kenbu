@@ -29,6 +29,7 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
+import { motArme, phraseClan, titreArme } from './ui/armeTexte';
 import { survolCase } from './ui/survolCase';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
@@ -204,8 +205,8 @@ function legendHtml() {
   const SHORT: Record<TerrainKey, string> = { plaine: 'Plaine', bambou: 'Forêt', colline: 'Colline', riziere: 'Marais' };
   $('legend').classList.toggle('open', legendOpen);
   return (['plaine', 'bambou', 'colline', 'riziere'] as TerrainKey[]).map(t => `<button class="lg ${terrInfo === t ? 'on' : ''}" data-terr="${t}" aria-expanded="${terrInfo === t}" title="${SHORT[t]} : clique pour voir les effets"><span class="tpic" style="color:var(--${t})">${terrainPicto(t, 17)}</span>${SHORT[t]}</button>`).join('')
-    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}Défense</span>`
-    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><br><b class="tl">Plateau</b> ${terrainPlateau(terrInfo)}<br><b class="tl">Combat</b> ${terrainCombat(terrInfo)}` : ''}</p>`;
+    + `<span><i style="border:3px solid var(--bengara);background:none"></i>Ta zone</span><span>${shieldIcon()}DÉF +1</span>`
+    + `<p class="tinfo">${terrInfo ? `<b>${TNAME[terrInfo]}</b><span class="tls"><b class="tl">Plateau</b><span>${terrainPlateau(terrInfo).join('<br>')}</span><b class="tl">Combat</b><span>${terrainCombat(terrInfo).join('<br>')}</span></span>` : ''}</p>`;
 }
 $('frise').addEventListener('click', e => {
   if (!arena || !(e.target as Element).closest('#aTerr')) return;
@@ -368,6 +369,22 @@ function zoneSurvol() {
   if (sig === zoneSig) return; zoneSig = sig;
   a3d.zoneAdverse(vu && { id: vu.id, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
 }
+const GOUTTE = '<svg viewBox="0 0 12 16" width="10" height="13" aria-hidden="true"><path fill="currentColor" d="M6 1C8 5 11 8 11 11a5 5 0 0 1-10 0C1 8 4 5 6 1z"/></svg>';
+/** Souris sur une case de la zone claire : ce qu'il en coûte de quitter ses ennemis, ou la charge possible depuis cette case. */
+let caseVue = '';
+function caseArene(x: number, y: number) {
+  const A = arena && !arena.done && !arena.A.winner && !busy ? arena.A : null, f = A && !A.moved ? Arena.fighter(A, A.active) : null, el = $('casetip');
+  const c = f && f.owner === 0 && a3d?.bigView() && !a3d.enMarche(f.id) ? a3d.caseSous(x, y) : null, ici = c && Arena.reach(A!, f!).has(c.x + ',' + c.y) ? c : null;
+  const coups = ici ? Arena.auPassage(A!, f!, ici) : [], pv = coups.reduce((s, k) => s + k.dmg, 0), charge = !!ici && Arena.targets(A!, f!, ici).some(t => t.why?.includes('charge'));
+  const mots = [...(pv ? [`<b class="alerte">${GOUTTE}−${Math.min(pv, f!.hp)} PV en partant${pv >= f!.hp ? ' †' : ''}</b>`] : []), ...(charge ? ['<b>charge possible</b>'] : [])];
+  const cle = mots.length ? ici!.x + ',' + ici!.y + mots.join() : '';
+  if (!cle) { if (caseVue) { el.hidden = true; caseVue = ''; } return; }
+  caseVue = cle; el.innerHTML = mots.join('<br>'); el.hidden = false;
+  const p = a3d!.cellScreen(ici!.x, ici!.y), w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, p.x - w / 2))) + 'px'; el.style.top = Math.round(Math.max(4, p.y - h - 6)) + 'px';
+}
+$('arena3d').addEventListener('pointermove', e => { if ((e as PointerEvent).pointerType === 'mouse' && !(e as PointerEvent).buttons) caseArene((e as PointerEvent).clientX, (e as PointerEvent).clientY); });
+['pointerdown', 'pointerleave', 'wheel'].forEach(n => $('arena3d').addEventListener(n, () => { if (caseVue) { $('casetip').hidden = true; caseVue = ''; } }, { passive: true }));
 function arenaTip(id: number | null, x: number, y: number) {
   survole = id; zoneSurvol();
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
@@ -395,7 +412,7 @@ function arenaPick(id: number | null, cell: { x: number; y: number } | null, nea
   const targets = mine ? Arena.targets(A, f!) : [];
   const attack = (tid: number) => { Arena.doAttack(A, tid); arena!.prev = null; arenaFocus = null; render(); arenaTick(); };
   if (id !== null && targets.some(x => x.id === id)) { attack(id); return; }
-  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); arenaFocus = null; render(); return; }
+  if (mine && cell && !A.moved && Arena.reach(A, f!).has(cell.x + ',' + cell.y)) { arena.prev = { x: f!.x, y: f!.y }; Arena.doMove(A, cell.x, cell.y); arenaFocus = null; render(); if (A.active !== f!.id) { arena.prev = null; arenaTick(); } return; } // tombé en quittant un ennemi : la main passe
   const onCell = cell ? targets.find(t => { const o = Arena.fighter(A, t.id); return !!o && o.x === cell.x && o.y === cell.y; }) : undefined;
   if (onCell) { attack(onCell.id); return; }
   // rien d'exact sous la souris, mais elle est dans la silhouette d'un pion (entre un bras et le corps, par exemple) : c'est lui, comme pour l'étiquette au survol
@@ -449,8 +466,8 @@ function departPage(o: { titre: string; gauche: string; cap: number; seigneur: b
   const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}${boutonVisage(`data-visage="${i}"`, c.name || T.name)}</span><div class="dinf">
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
       <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur</span>' : T.name}</span></div>
-    <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}">${weaponPicto(k, 24)}</button>`).join('')}</div>
-    <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}</div></div>
+    <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${titreArme({ type: c.type, weapon: k })}" aria-label="${titreArme({ type: c.type, weapon: k })}">${weaponPicto(k, 24)}</button>`).join('')}</div>
+    <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}<small title="${titreArme(c)}">${motArme(c) || '&nbsp;'}</small></div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
   const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : clan.length ? 'Place libre' : o.vide}</span></div>`).join('');
   const recruter = `<div class="drec"><span class="rt">${reste ? 'Recruter' : 'Clan complet'}</span>${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${n > reste ? `disabled title="${reste ? 'Ta renommée ne suffit pas' : 'Clan complet'}"` : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}">${rankIcon(t, 17)}<span>${S.TYPES[t].name}</span><b class="cout">${n}</b></button>`; }).join('')}</div>`;
@@ -540,7 +557,7 @@ function placeBar(bar: HTMLElement) {
   const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
   const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
   const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
-  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>+1 DÉF</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
+  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>DÉF +1</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
   const some = g.units.some(u => u.owner === 0);
   const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
   bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
@@ -594,9 +611,9 @@ function turnTag() {
 function selChip() {
   const u = sel ? g.units.find(x => x.id === sel) : null;
   if (!u) return `<span class="selchip empty">Clique sur un pion pour voir où il peut aller, ou sur un pion adverse pour l'examiner.</span><i class="bv"></i>${terrChip()}`;
-  const known = u.owner === 0 || u.revealed, t = g.terrain[S.key(u.q, u.r)], garde = S.guarded(u);
+  const known = u.owner === 0 || u.revealed || S.maitre(u), t = g.terrain[S.key(u.q, u.r)], garde = S.guarded(u);
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, t);
-  return `<span class="selchip p${u.owner}">${portraitHtml(u, 96)}${bidHtml(u, known ? S.WEAPONS[u.weapon].name : 'arme inconnue', st.hp, st.hp, 0, etoiles(S.level(u.xp), u.xp))}`
+  return `<span class="selchip p${u.owner}">${portraitHtml(u, 96)}${bidHtml(u, known ? S.WEAPONS[u.weapon].name : 'arme inconnue', S.pvDe({ ...u, weapon: known ? u.weapon : 'katana' }), st.hp, 0, etoiles(S.level(u.xp), u.xp), !!u.perdu)}`
     + chiffres([[st.att, 'Attaque'], [st.def, 'Défense', garde ? '<sup title="Bonus de défense : n\'a jamais quitté sa zone">+1</sup>' : ''], [known ? st.dmg : '?', 'Dégâts'], [known ? st.init : '?', 'Initiative']])
     + `</span><i class="bv"></i>${terrChip(t)}`;
 }
@@ -641,7 +658,7 @@ function arenaBand() {
   const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(f.name || S.TYPES[f.type].name)} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, loss.get(s.id) || 0, '', true)}`
     + chiffres(([['att', 'Attaque'], ['def', 'Défense'], ['dmg', 'Dégâts'], ['move', 'Mouvement']] as [Arena.ModKey, string][]).map(([k, n]) => [statVal(s, k), n, mod(k)])) + '</div>';
   const tile = (id: number) => { const x = Arena.fighter(A, id)!, h = Math.max(0, shp(x)), nom = `${esc(figLine(x))}${h ? '' : ', tombé'}`;
-    return `<button class="ftile p${x.owner} ${id === arenaFocus ? 'focus' : ''} ${h ? '' : 'dead'}" data-fig="${id}" aria-label="${nom}" title="${nom} · Initiative ${x.s.init}"><span class="frk">${portraitHtml(x, 66, !h)}${embleme(x.owner)}</span>${lames(x.owner, h, x.max, loss.get(id) || 0)}</button>`; };
+    return `<button class="ftile p${x.owner} ${id === arenaFocus ? 'focus' : ''} ${h ? '' : 'dead'}" data-fig="${id}" aria-label="${nom}" title="${nom} · INI ${x.s.init}"><span class="frk">${portraitHtml(x, 66, !h)}${embleme(x.owner)}</span>${lames(x.owner, h, x.max, loss.get(id) || 0)}</button>`; };
   const now = p.now.filter(id => id !== f?.id), part = (ids: number[], lab: string) => ids.length ? `<div class="fpart"><small>${lab}</small><div>${ids.map(tile).join('')}</div></div>` : '';
   const strip = `<div class="afrise" id="afrise"><div class="fstrip" id="fstrip">${over ? part([...new Set([...p.now, ...p.next])], 'Encore debout') : part(now, 'Ensuite') + part(p.later, `Tour ${Math.min(A.round + 1, 26)}`)}${part(p.dead, 'Tombés')}</div></div>`;
   const auto = over ? '' : view.auto ? picto('aAuto', PAUSE, 'Pause', 'Tu reprends la main.', '', 'run') : picto('aAuto', AUTO, 'Combat automatique', 'Ton clan se bat seul, tu peux mettre en pause.');
@@ -653,7 +670,7 @@ function arenaBand() {
   else {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.tg.length > 0);
     const undo = A.moved && view.prev ? picto('aUndo', ANNULER, 'Annuler le déplacement', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`, 'Retour arrière') : '';
-    const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, à la place d'attaquer. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
+    const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, sans perdre ton tour. Un par tour. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
     act = `<div class="bact"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
   }
   return `<div class="bin abar" id="aturn">${sheet}<i class="bv"></i>${strip}${act}</div>`;
@@ -665,7 +682,7 @@ function arenaButton(id: string) {
   else if (id === 'aHeal') {
     // kit de soin (campagne) : soigne l'allié collé le plus mal en point, lui-même compris
     const A = arena.A, f = Arena.fighter(A, A.active)!, t = Arena.healTargets(A, f).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
-    if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); arenaTick(); }
+    if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); } // il peut encore se déplacer et frapper
   }
   else if (id === 'aAuto' || id === 'aMain') {
     // Hervé, 22/12/2026 : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
@@ -812,9 +829,9 @@ document.addEventListener('pointerdown', e => { if ((e.target as Element).closes
 
 function startGame() {
   const rand = S.rng(seed * 31 + 7);
-  if (!campBattle) S.autoPlace(g, 1, S.randomClan(rand), rand); // campagne : l'armée ennemie est déjà en place
+  if (!campBattle) S.autoPlace(g, 1, S.randomClan(rand, g.clan), rand); // campagne : l'armée ennemie est déjà en place
   g.turn = rand() < 0.5 ? 0 : 1; g.phase = 'play';
-  addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
+  addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${phraseClan(g.clan)} ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
   beginTurn();
 }
 function beginTurn() {
@@ -915,7 +932,7 @@ function arenaTick() {
     if (arena?.A !== A) return; // combat remplacé entre-temps : ce tour de l'adversaire ne doit pas continuer dans le nouveau (« Déplacement impossible »)
     if (f.owner === 0 && !arena.auto) return arenaTick(); // pause : le joueur reprend ce pion là où il en est
     const a = acts.shift();
-    if (!a) return arenaTick();
+    if (!a || A.active !== f.id) return arenaTick(); // plus rien à faire, ou tombé en quittant un ennemi
     Arena.apply(A, a);
     if (A.winner) return arenaTick();
     render();
@@ -936,6 +953,8 @@ function endArena() {
 /** Plan simple : cases hexagonales de CS de haut ; les colonnes x impaires descendent d'une demi-case. */
 const CS = 50, CR = CS / Math.sqrt(3), acx = (x: number) => CR + x * CR * 1.5, acy = (x: number, y: number) => CS / 2 + y * CS + (x & 1 ? CS / 2 : 0);
 const caseAr = (x: number, y: number, k: number) => [0, 1, 2, 3, 4, 5].map(i => `${(acx(x) + Math.cos(i * Math.PI / 3) * CR * k).toFixed(1)},${(acy(x, y) + Math.sin(i * Math.PI / 3) * CR * k).toFixed(1)}`).join(' ');
+/** Ce qui change un coup, écrit au-dessus de son chiffre (déjà compté dedans). */
+const POURQUOI: Record<Arena.Why, string> = { charge: 'charge : DÉG +1', deux: 'deux contre un : DÉG +1', cote: 'côte à côte : DÉF +1' };
 function drawArena() {
   const view = arena!, A = view.A, svg = $('board'), AW = Arena.W, AH = Arena.H;
   svg.setAttribute('viewBox', `-4 -4 ${(acx(AW - 1) + CR + 8).toFixed(1)} ${AH * CS + CS / 2 + 8}`);
@@ -949,9 +968,9 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), passage: A.passage, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, target: t ? { dmg: t.dmg, kill: t.kill } : undefined }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), target: t ? { dmg: t.dmg, kill: t.kill, why: t.why?.map(w => POURQUOI[w]) } : undefined }; }) });
     return;
   }
   let h = PATTERNS;
@@ -991,7 +1010,7 @@ let arenaTerrOpen = false;
 function arenaTagHtml() {
   const A = arena!.A;
   return `<button class="atag" id="aTerr" aria-expanded="${arenaTerrOpen}" title="Clique pour voir les effets du terrain"><i style="background:var(--${A.terrain})"></i>${TNAME[A.terrain]}<b aria-hidden="true">i</b></button>`
-    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b> · <b class="tl">Combat</b> ${terrainCombat(A.terrain)}</p>` : '');
+    + (arenaTerrOpen ? `<p class="atip"><b>${TNAME[A.terrain]}</b><span class="tls"><b class="tl">Combat</b><span>${terrainCombat(A.terrain).join('<br>')}</span></span></p>` : '');
 }
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }
 /** Le joueur a-t-il gagné ce combat ? */
@@ -1000,7 +1019,7 @@ const gagneCombat = (A: Arena.ArenaState) => A.fighters.some(f => f.side === A.w
 const pionTenu = () => (arena && a3d && want3d() ? a3d.tenuId(arenaKey(arena.A)) : null);
 function arenaParts() {
   const view = arena!, A = view.A, over = !!(view.done || A.winner);
-  const f = over ? null : Arena.fighter(A, pionTenu() ?? A.active)!, mine = !!f && f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
+  const f = over ? null : Arena.fighter(A, pionTenu() ?? A.active)!, mine = !!f && f.owner === 0 && f.hp > 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
   // PV que chaque ennemi perdrait si tu l'attaques maintenant (hachurés dans sa barre)
   const loss = new Map<number, number>();
   tg.forEach(t => loss.set(t.id, Math.max(loss.get(t.id) || 0, t.dmg)));
@@ -1014,9 +1033,14 @@ function arenaParts() {
   if (mine) {
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
     hint = !A.moved && tg.length ? 'Clique sur une case de la zone claire pour te déplacer, ou sur un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
-      : !A.moved ? 'Clique sur une case de la zone claire pour te déplacer, en ligne droite. Aucun ennemi à portée.'
+      : !A.moved ? 'Clique sur une case de la zone claire pour te déplacer. Aucun ennemi à portée.'
       : tg.length ? 'Clique sur un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
+    if (!A.moved) { // quitter un ennemi plus vif, ou aussi vif, coûte un coup
+      const vifs = Arena.alive(A).filter(e => e.side !== f!.side && Arena.dist(e, f!) === 1 && e.s.init >= f!.s.init).map(e => esc(e.name || S.TYPES[e.type].name));
+      if (vifs.length) hint += ` Si tu t'éloignes de ${vifs.join(' et de ')}, ${vifs.length > 1 ? 'ils te frappent' : 'il te frappe'}.`;
+      else if (f!.type === 'cavalier' && !f!.bow && A.terrain !== 'riziere') hint += ' Deux cases en ligne droite avant de frapper : charge, DÉG +1.';
+    }
   }
   return { hint, over, f, mine, tg, loss, s, now: o.now, next: o.next, later, dead };
 }

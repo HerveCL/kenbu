@@ -17,7 +17,7 @@ function bataille(elite = false) {
 it('expérience : +1 par combat survécu, +1 par ennemi achevé, niveau annoncé, rien pour un pion tombé ; la partie ne change pas', () => {
   const { g, me, en, combat } = bataille(), avant = JSON.stringify(g);
   const res = { attWin: true, deadIds: [me[2].id, ...en.map(u => u.id)], kills: { [me[0].id]: 2, [me[2].id]: 1 }, log: [] };
-  expect(gainsXp(g, combat, res)).toEqual([{ id: me[0].id, xp: 3, niveau: 2, bonus: '+2 PV' }, { id: me[1].id, xp: 1 }]);
+  expect(gainsXp(g, combat, res)).toEqual([{ id: me[0].id, xp: 3, niveau: 2, bonus: 'PV +2' }, { id: me[1].id, xp: 1 }]);
   expect(JSON.stringify(g)).toBe(avant);
 });
 it('koku annoncés sur le champ de bataille = koku du bilan, camp retranché compris', () => {
@@ -37,19 +37,19 @@ it('étiquettes : jamais l\'une sur l\'autre, la plus basse ne bouge pas', () =>
   expect(l[1].y).toBe(110); expect(l[3].y).toBe(100);
   l.forEach((a, i) => l.slice(i + 1).forEach(b => expect(Math.abs(a.x - b.x) >= 100 || Math.abs(a.y - b.y) >= 30).toBe(true)));
 });
-it('texte d\'un guerrier', () => { expect(texteXp({ id: 1, xp: 1 })).toBe('+1 XP'); expect(texteXp({ id: 1, xp: 3, niveau: 2, bonus: '+2 PV' })).toMatch(/Niveau 2, \+2 PV.*★<\/i> \+2 PV/); });
+it('texte d\'un guerrier', () => { expect(texteXp({ id: 1, xp: 1 })).toBe('+1 XP'); expect(texteXp({ id: 1, xp: 3, niveau: 2, bonus: 'PV +2' })).toMatch(/Niveau 2, PV \+2.*★<\/i> PV \+2/); });
 it('jauge du camp : segments déjà gagnés et à gagner jusqu\'à la prochaine étoile, rien au dernier niveau', () => {
   expect(jauge(0)).toEqual({ fait: 0, reste: 2 }); expect(jauge(4)).toEqual({ fait: 2, reste: 1 }); expect(jauge(5)).toEqual({ fait: 0, reste: 4 }); expect(jauge(9)).toBeNull();
-  expect(bonusNiveaux(1, 3)).toBe('+2 PV, +1 ATT'); expect(bonusNiveaux(2, 2)).toBe('');
+  expect(bonusNiveaux(1, 3)).toBe('PV +2, ATT +1'); expect(bonusNiveaux(2, 2)).toBe('');
 });
 it('points de vie au camp : au maximum, avec ceux de l\'étoile, et ceux qu\'enlève une blessure', () => {
   const m = { type: 'roi', weapon: 'katana', xp: 3 } as const;
-  expect(vie(m)).toEqual({ pv: 16, perdus: 0 }); expect(vie({ ...m, xp: 1 })).toEqual({ pv: 14, perdus: 0 });
-  expect(vie({ ...m, wounds: ['cotes', 'bras'] })).toEqual({ pv: 14, perdus: 2 }); expect(vie({ type: 'soldat', weapon: 'yumi', xp: 1, wounds: ['cotes', 'cotes'] })).toEqual({ pv: 2, perdus: 4 });
+  expect(vie(m)).toEqual({ pv: 20, perdus: 0 }); expect(vie({ ...m, xp: 1 })).toEqual({ pv: 18, perdus: 0 });
+  expect(vie({ ...m, wounds: ['cotes', 'bras'] })).toEqual({ pv: 18, perdus: 2 }); expect(vie({ type: 'soldat', weapon: 'yumi', xp: 1, wounds: ['cotes', 'cotes'] })).toEqual({ pv: 3, perdus: 4 });
 });
 it('caractéristiques au camp : type, étoiles, arme et blessures, comme au combat ; comparaison avec une autre arme', () => {
   const lire = (m: Parameters<typeof caracteristiques>[0], a?: S.WeaponKey) => caracteristiques(m, a).map(k => [k.v, k.base, k.arme, k.plaie].join());
-  expect(lire({ type: 'roi', weapon: 'katana', xp: 6, wounds: ['jambe', 'cotes'] })).toEqual(['4,4,0,0', '2,2,0,0', '3,0,3,0', '3,3,0,0', '2,2,1,-1']);
+  expect(lire({ type: 'roi', weapon: 'katana', xp: 6, wounds: ['jambe', 'cotes'] })).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '3,3,0,0', '2,2,1,-1']); // katana du clan : +1 dégât pour le daimyō
   expect(lire({ type: 'cavalier', weapon: 'wakizashi', xp: 0, wounds: ['oeil'] })).toEqual(['2,2,0,0', '2,1,1,0', '2,0,2,0', '5,4,2,-1', '4,3,1,0']);
   expect(lire({ type: 'roi', weapon: 'katana', xp: 6 }, 'nodachi')).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '2,3,-1,0', '1,2,-1,0']);
   // jamais sous 1 pas : la blessure à la jambe n'enlève alors rien, le chiffre n'est pas rouge

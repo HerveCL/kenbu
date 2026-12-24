@@ -33,7 +33,7 @@ let v; const koku = t => +(t.match(/\+(\d+) koku/) || [])[1];
 // 1. dernier combat d'une bataille gagnée
 if (joue('victoire')) {
 await bataille(); await finir(true); v = await lire(); await page.screenshot({ path: 'shots/gains-victoire.png' });
-if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+4 XP ★ \+2 PV$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
+if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+4 XP ★ PV \+2$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
 if (v.L.filter(e => e.koku && e.dit === '+2').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
 if (v.hors.length || v.coupe) note('victoire', 'étiquette hors de l\'écran ou étendard coupé ' + JSON.stringify(v));
 const p0 = v.L[0].l; await page.evaluate(() => { const a = window.kenbuArena3d; a.orbit(0.3, 0); a.renderNow(); }); if (Math.abs((await lire()).L[0].l - p0) < 2) note('caméra', 'les gains ne suivent pas la caméra');
@@ -53,11 +53,11 @@ v = await camp(); if (v.koku !== `${bilan} gagnés à la bataille` || v.vert || 
 for (const [width, height] of [[1600, 900], [1920, 1080], [1366, 768]]) { await page.setViewportSize({ width, height }); await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; m[0].wounds = ['jambe', 'cotes']; m[1].wounds = ['jambe']; d.goto('camp'); }); await page.waitForTimeout(100); v = await camp(); if (v.vus.length) note('camp ' + width, 'textes qui se touchent : ' + v.vus.join(', ')); if (!/^true,2 /.test(v.pv) || v.lame !== 1) note('camp ' + width, 'PV perdus par la blessure aux côtes mal montrés ' + v.pv); await page.screenshot({ path: `shots/gains-camp-${width}.png` }); }
 // caractéristiques (choix B d'Hervé, 23/12/2026) : chiffre final, rouge si une blessure le baisse ; détail au survol ; une autre arme sous la souris montre ce qu'elle changerait, sans rien changer
 await page.setViewportSize({ width: 1600, height: 900 }); await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan[0]; Object.assign(m, { weapon: 'katana', xp: 1, wounds: ['jambe'] }); d.c.koku = 40; d.goto('camp'); });
-v = await camp(); if (!v.car.startsWith('3 2 3 3 2r / ')) note('caractéristiques', v.car);
+v = await camp(); if (!v.car.startsWith('3 2 4 3 2r / ')) note('caractéristiques', v.car);
 await page.hover('.ct .ca:nth-child(5)'); const bulle = await page.evaluate(() => { const e = document.querySelector('.ct .ca:nth-child(5) .btip'), r = e.getBoundingClientRect(), h = document.elementsFromPoint(r.left + 5, r.top + 5).length; return getComputedStyle(e).visibility + ' ' + (r.left > 0 && r.top > 0 && h > 0) + ' ' + e.textContent; });
 if (bulle !== "visible true Mouvement 22 de base, +1 avec l'arme (katana), −1 à cause d'une blessure") note('caractéristiques', 'détail au survol : ' + bulle); await page.screenshot({ path: 'shots/gains-camp-detail.png' });
-await page.click('.ct [data-act=arms]'); await page.hover('.ct .wc[data-wpn=nodachi]'); v = await camp(); if (!v.car.startsWith('3 2 4+1 2−1 1−1 / ')) note('caractéristiques', 'aperçu du nodachi : ' + v.car); await page.screenshot({ path: 'shots/gains-camp-arme.png' });
-await page.mouse.move(5, 5); v = await camp(); if (!v.car.startsWith('3 2 3 3 2r / ') || await page.evaluate(() => window.kenbuDebug.campDebug.c.clan[0].weapon !== 'katana')) note('caractéristiques', 'l\'aperçu reste ou change l\'arme : ' + v.car);
+await page.click('.ct [data-act=arms]'); await page.hover('.ct .wc[data-wpn=nodachi]'); v = await camp(); if (!v.car.startsWith('3 2 4 2−1 1−1 / ')) note('caractéristiques', 'aperçu du nodachi : ' + v.car); await page.screenshot({ path: 'shots/gains-camp-arme.png' });
+await page.mouse.move(5, 5); v = await camp(); if (!v.car.startsWith('3 2 4 3 2r / ') || await page.evaluate(() => window.kenbuDebug.campDebug.c.clan[0].weapon !== 'katana')) note('caractéristiques', 'l\'aperçu reste ou change l\'arme : ' + v.car);
 await page.click('.ct [data-act=arms]');
 // clan complet et blessé : tout tient à l'écran, sans défiler
 await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; while (m.length < 6) m.push({ ...m[2], cid: 90 + m.length, wounds: ['oeil', 'cotes'] }); m[0].wounds = ['jambe', 'cotes']; d.goto('camp'); });

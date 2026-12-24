@@ -59,11 +59,11 @@ const yawVers = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - a.x, b.
 const HP_DEVANT = 0.6;
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
-  active: boolean; focus: boolean; target?: { dmg: number; kill: boolean };
+  active: boolean; focus: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; target?: { dmg: number; kill: boolean; /** ce qui change ce coup : « charge +1 »… */ why?: string[] };
   /** Niveau d'expérience : une étoile par niveau gagné. */
   level?: number;
 }
-export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[] }
+export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] } }
 /** `id`, `cell` : pion et case exactement sous le doigt ; `near` : pion dont la silhouette est sous la souris quand `id` est vide. */
 export interface ArenaPick { id: number | null; cell: { x: number; y: number } | null; near?: number | null }
 
@@ -82,6 +82,8 @@ function drawLames(c: CanvasRenderingContext2D, owner: number, hp: number, max: 
 
 /** Hauteur du cadre des dégâts annoncés sur PC, en cases à la vue d'ensemble (0,25 avant ; ne grossit plus avec le zoom). */
 const DMG_H = 0.145;
+/** Hauteur d'une ligne de la raison d'un bonus, au-dessus du cadre des dégâts. */
+const WHY_H = 0.165, WHY_W = 420;
 /** Taille des figurines dans l'arène par rapport au plateau (une case de l'arène est plus petite). */
 const ARENA_FIG = 0.8;
 /** Trait de la case du pion qui joue, au plus clair de sa respiration. */
@@ -514,7 +516,8 @@ export class Arena3D {
     const h = MARK_H / this.zoom, low = this.allMarks ? h : 0; // sans repères, le cadre des dégâts descend
     this.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'), d = e.obj.getObjectByName('dmg'); if (!m || !e.f) return;
       // dégâts annoncés : petit cadre (Hervé, 21/12/2026), posé juste au-dessus de la ligne de repères
-      if (d) { const dh = DMG_H / this.zoom; d.scale.set(dh * 2, dh, 1); d.position.y = (m.userData.top as number) + 0.1 + low + dh / 2; }
+      if (d) { const dh = DMG_H / this.zoom; d.scale.set(dh * 2, dh, 1); d.position.y = (m.userData.top as number) + 0.1 + low + dh / 2;
+        const w = e.obj.getObjectByName('why') as THREE.Sprite | undefined; if (w) { const lh = WHY_H / this.zoom, n = w.userData.lignes as number; w.scale.set(lh * WHY_W / 44, lh * n, 1); w.position.y = d.position.y + dh / 2 + lh * n / 2 + 0.03 / this.zoom; } }
       m.visible = this.allMarks && id !== this.hover; m.scale.set(h * (m.userData.ratio as number), h, 1); m.position.y = (m.userData.top as number) + 0.07 + h / 2; });
   }
   /** Pour les tests : repères visibles (id → hauteur à l'écran, en points). */
@@ -717,12 +720,38 @@ export class Arena3D {
         c.fillStyle = '#fff'; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 48, 26);
       }));
       t.name = 'dmg'; t.userData.txt = txt; t.scale.set(0.5, 0.25, 1); t.position.set(0, top + 0.42, 0); t.renderOrder = 7.5; g.add(t);
+      const why = f.target.why;
+      if (why?.length) { // raison du bonus, juste au-dessus du chiffre : crème cerné d'encre, comme le nom des cases du plateau
+        const w = new THREE.Sprite(this.spriteTex('why' + why, WHY_W, 44 * why.length, c => {
+          c.font = '700 34px Faustina, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+          why.forEach((l, i) => { const y = 22 + i * 44; c.strokeStyle = '#171513'; c.lineWidth = 7; c.strokeText(l, WHY_W / 2, y); c.fillStyle = '#f3ead2'; c.fillText(l, WHY_W / 2, y); });
+        }));
+        w.name = 'why'; w.userData.txt = why.join(', '); w.userData.lignes = why.length; w.scale.set(1.45, 0.15 * why.length, 1); w.position.set(0, top + 0.62, 0); w.renderOrder = 7.6; w.raycast = () => {}; g.add(w);
+      }
     }
     g.traverse(o => { o.userData.id = f.id; });
     return g;
   }
 
   // ---------- mise à jour ----------
+  /** Le pion `qui` se tourne vers sa cible, puis fait son geste (à partir de `now`) ; renvoie l'attente jusqu'à l'impact. */
+  private frapper(qui: { id: number; weapon: WeaponKey }, cible: number, now: number): number {
+    const atk = this.figs.get(qui.id)!, tgt = this.figs.get(cible)!, kind: FxKind = qui.weapon === 'yumi' ? 'tir' : 'frappe', fo = atk.obj.getObjectByName('figurine');
+    // l'archer animé tire de profil, le bras de l'arc sur le côté : on tourne le corps pour que ce bras vise la cible (Hervé, 20/12/2026)
+    const d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z) - (kind === 'tir' ? (fo?.userData.shootYaw as number || 0) : 0);
+    const turn = (atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0) + (fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0); // il finit d'abord sa marche
+    atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
+    // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
+    const dur = fxDur(atk.obj, kind), hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
+    if (kind === 'tir') { // la flèche touche au moment où le coup porte : elle part donc un peu avant, selon la distance
+      const vol = volMs(Math.hypot(d.x, d.z)); atk.fx.lacher = hitDelay - turn - vol; this.finVol();
+      this.vol = { t0: now + hitDelay - vol, t1: now + hitDelay, de: qui.id, vers: tgt.to.clone(), type: tgt.f?.type || 'soldat' }; this.volSeen.push({ de: this.vol.de, t0: this.vol.t0, t1: this.vol.t1, images: 0 });
+    }
+    this.fxUntil = Math.max(this.fxUntil, now + turn + dur); // son geste entier compte, pas seulement l'impact
+    atk.aim = { yaw, until: now + (kind === 'tir' ? Math.max(hitDelay + 350, turn + dur) : hitDelay + 350) }; // l'archer garde la pose jusqu'au bout du geste
+    this.aimSeen.push({ id: qui.id, yaw, target: cible });
+    return hitDelay;
+  }
   update(v: ArenaView3D) {
     this.last = v;
     // nouveau combat : vue d'ensemble, et on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
@@ -742,23 +771,18 @@ export class Arena3D {
     const atk = this.prevActive && this.figs.get(this.prevActive.id), struck = [...hurt, ...gone].filter(id => atk && this.figs.get(id)?.owner !== atk.owner);
     // le défenseur ne réagit qu'une fois le geste de l'attaquant fini (Hervé, 19/12/2026 : la flèche touchait avant la fin du tir)
     // et l'attaquant se tourne d'abord vers sa cible (Hervé, 19/12/2026 : il frappait parfois de dos ou de profil)
-    let hitDelay = 0;
-    if (!fast && atk && struck.length && !fresh) {
-      const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', fo = atk.obj.getObjectByName('figurine');
-      // l'archer animé tire de profil, le bras de l'arc sur le côté : on tourne le corps pour que ce bras vise la cible (Hervé, 20/12/2026)
-      const tgt = this.figs.get(struck[0])!, d = tgt.to.clone().sub(atk.to), yaw = Math.atan2(d.x, d.z) - (kind === 'tir' ? (fo?.userData.shootYaw as number || 0) : 0);
-      const turn = (atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0) + (fo && Math.abs(angleDiff(fo.rotation.y, yaw)) > 0.15 ? TURN_MS : 0); // il finit d'abord sa marche
-      atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
-      // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
-      const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
-      if (kind === 'tir') { // la flèche touche au moment où le coup porte : elle part donc un peu avant, selon la distance
-        const vol = volMs(Math.hypot(d.x, d.z)); atk.fx.lacher = hitDelay - turn - vol; this.finVol();
-        this.vol = { t0: now + hitDelay - vol, t1: now + hitDelay, de: this.prevActive!.id, vers: tgt.to.clone(), type: tgt.f?.type || 'soldat' }; this.volSeen.push({ de: this.vol.de, t0: this.vol.t0, t1: this.vol.t1, images: 0 });
-      }
-      this.fxUntil = Math.max(this.fxUntil, now + turn + dur); // son geste entier compte, pas seulement l'impact
-      atk.aim = { yaw, until: now + (kind === 'tir' ? Math.max(hitDelay + 350, turn + dur) : hitDelay + 350) }; // l'archer garde la pose jusqu'au bout du geste
-      this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
+    const hitDelay = !fast && atk && struck.length && !fresh ? this.frapper(this.prevActive!, struck[0], now) : 0;
+    // quitter un ennemi (Hervé, 24/12/2026) : il frappe celui qui s'en va, qui ne se met en marche qu'après le coup
+    const fuit = v.passage && !fresh && [...hurt, ...gone].includes(v.passage.id) ? v.passage : null;
+    let retard = 0; // jusqu'au dernier de ces coups
+    if (fuit) {
+      const lui = this.figs.get(fuit.id)!, mort = gone.includes(fuit.id);
+      fuit.par.forEach((id, i) => { const e = this.figs.get(id); if (!e?.f) return;
+        const d = fast ? 0 : this.frapper({ id, weapon: e.f.weapon }, fuit.id, now + i * 250) + i * 250, tir = e.f.weapon === 'yumi', dernier = i === fuit.par.length - 1;
+        coup(e.f.weapon, true, fast ? 0 : d - fxDur(e.obj, tir ? 'tir' : 'frappe') * HIT_AT[tir ? 'tir' : 'frappe'], d, [{ type: lui.f?.type || 'soldat', mort: mort && dernier, recule: false }]);
+        e.faceNext = { yaw: yawVers(e.to, lui.to), t0: now }; retard = Math.max(retard, d); });
     }
+    const quand = (id: number) => (struck.includes(id) ? hitDelay : fuit?.id === id ? retard : 0); // le moment où ce pion est touché
     if (!fresh && atk && struck.length) { // face à face (Hervé, 23/12/2026) : la cible se tourne vers celui qui l'attaque, et tous deux restent ainsi après le coup
       const t0 = now + (!fast && atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0);
       atk.faceNext = { yaw: yawVers(atk.to, this.figs.get(struck[0])!.to), t0 };
@@ -766,7 +790,7 @@ export class Arena3D {
     }
     // la case du pion suivant ne s'allume qu'une fois l'attaque (ou la marche) du précédent finie
     const vrai = v.figs.find(f => f.active)?.id ?? null;
-    this.tenu = !fast && !fresh && this.montre !== null && this.montre !== vrai && now < this.finGestes(now) && v.figs.some(f => f.id === this.montre);
+    this.tenu = !fast && !fresh && this.montre !== null && this.montre !== vrai && now < this.finGestes(now) && (this.figs.has(this.montre) || this.dying.some(d => d.id === this.montre)); // même tombé en quittant un ennemi
     if (!this.tenu) this.montre = vrai;
     const figs = v.figs.map(f => (f.active === (f.id === this.montre) ? f : { ...f, active: !f.active }));
     if (!fresh && atk && struck.length) { // bruitages calés sur le geste et sur l'impact
@@ -778,12 +802,12 @@ export class Arena3D {
     }
     figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
+      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill + (f.target.why || '') : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       const w = arWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), cell: { x: f.x, y: f.y }, hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + (struck.includes(f.id) ? hitDelay : 0) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) { this.fxGap.push(e.fx.t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
+      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + quand(f.id) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) { this.fxGap.push(e.fx.t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       // les PV ne baissent qu'à l'impact, pas avant le geste de l'attaquant (Hervé, 21/12/2026)
       if (!fast && f.hp < e.hp && !fresh && e.fx && e.fx.t0 > now) e.hpAt = { t0: e.fx.t0, old: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp };
       if (fast || fresh) e.hpAt = undefined;
@@ -793,12 +817,15 @@ export class Arena3D {
       const moved = e.cell.x !== f.x || e.cell.y !== f.y;
       if (!fast && moved && struck.includes(f.id)) { e.tween = { from: e.obj.position.clone(), t0: now + hitDelay }; this.pushSeen.push({ id: f.id, delay: hitDelay }); }
       else if (!fast && moved) { // marche de case en case, tourné dans le sens de la marche (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
-        const obs = new Set(v.obs), cells = gridPath(e.cell, { x: f.x, y: f.y }, c => c.x + ',' + c.y,
+        const obs = new Set(v.obs), aller = (but: { x: number; y: number }) => gridPath(e!.cell, but, c => c.x + ',' + c.y,
           c => neighbors(c).filter(n => n.x >= 0 && n.y >= 0 && n.x < v.w && n.y < v.h),
           c => (obs.has(c.x + ',' + c.y) || v.figs.some(o => o.owner !== f.owner && o.x === c.x && o.y === c.y) ? Infinity : 1));
+        const cells = f.course?.length ? [...aller(f.course[0]), f.course[1], { x: f.x, y: f.y }] : aller(f); // charge : ses deux dernières cases en ligne droite
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = arWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, ARENA_TOP, w.z); }), to.clone()];
-        e.walk = { pts, t0: now, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
-        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS);
+        const pars = fuit?.id === f.id && retard ? retard + 260 : 0; // il encaisse le coup, puis s'éloigne
+        if (pars) this.passage = { par: fuit!.par, impact: now + retard, marche: now + pars };
+        e.walk = { pts, t0: now + pars, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
+        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS, pars);
       } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
       if (moved && !struck.includes(f.id)) { // fin de marche : tourné tout de suite vers l'ennemi collé à lui, sinon pose de repos
         const voisins = v.figs.filter(o => o.owner !== f.owner && dist(o, f) <= 1).map(o => { const w = arWorld(o.x, o.y, this.g); return Math.atan2(w.x - to.x, w.z - to.z); });
@@ -812,8 +839,8 @@ export class Arena3D {
       if (seen.has(id)) return;
       const e = this.figs.get(id)!; this.figs.delete(id);
       if (!fast && !fresh) { // tombé au combat : il finit sa chute, puis disparaît
-        const t0 = now + (struck.includes(id) ? hitDelay : 0);
-        e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || ((o.name === 'hp' || o.name === 'embleme') && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
+        const t0 = now + quand(id);
+        e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'why' || o.name === 'marques' || ((o.name === 'hp' || o.name === 'embleme') && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
         this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
@@ -921,6 +948,16 @@ export class Arena3D {
     const sombre = this.solSombre(); this.zoneGroup.add(this.lavis('veil-adverse', [...z.cases, z], sombre ? 0x9fb4cc : 0x14110d, sombre ? 0.28 : 0.22, this.last?.terrain === 'riziere' ? 0.085 : 0.03, 3.5));
   }
   /** Pion que celui qui joue peut frapper d'où il est. */
+  /** Pour les tests : raison du bonus écrite au-dessus de chaque cible ; dernier coup reçu en quittant un ennemi (instants de l'impact et du départ). */
+  raisons() { const o: Record<number, string> = {}; this.figs.forEach((e, id) => { const w = e.obj.getObjectByName('why'); if (w) o[id] = w.userData.txt; }); return o; }
+  private passage: { par: number[]; impact: number; marche: number } | null = null;
+  passageVu() { return this.passage; }
+  /** Case sous la souris, même derrière un pion. */
+  caseSous(x: number, y: number) {
+    this.scene.updateMatrixWorld(); const r = this.canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), this.camera);
+    const t = this.ray.intersectObject(this.proxy, false)[0]; return t ? arCell(t.point.x, t.point.z, this.g) : null;
+  }
   estCible(id: number) { return !!this.last?.figs.find(f => f.id === id)?.target; }
   /** Pion en train de marcher : sa zone n'est montrée qu'une fois arrivé. */
   enMarche(id: number) { return !!this.figs.get(id)?.walk; }
@@ -955,7 +992,8 @@ export class Arena3D {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
       let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
-      if (e.walk) {
+      if (e.walk && now < e.walk.t0) moving = true; // il attend le coup de l'ennemi qu'il quitte
+      else if (e.walk) {
         const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
         if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; }
@@ -1008,7 +1046,7 @@ export class Arena3D {
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (this.volerFleche(now)) moving = true;
     if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000; } // herbes hautes au vent (arène de plaine)
-    if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
+    if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.dying.forEach(d => d.obj.traverse(o => { if (o.name.startsWith('act')) o.visible = false; })); this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;

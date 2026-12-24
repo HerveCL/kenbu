@@ -1,5 +1,6 @@
 /* Kenbu – moteur de règles du plateau (sans affichage). Partagé par le jeu, les tests et l'IA. */
 import { fillIdentities, cleanName } from './names';
+import { ARME_CLAN } from './clans';
 
 export type Player = 0 | 1;
 export type UnitType = 'roi' | 'cavalier' | 'soldat';
@@ -24,6 +25,10 @@ export interface Unit extends Hex {
   wounds?: WoundKey[]; cid?: number;
   /** Campagne : kits de soin portés (utilisables dans l'arène seulement). */
   kit?: number;
+  /** PV pas encore récupérés depuis ses combats dans cette bataille (la moitié revient après chaque combat, tout à la fin de la bataille). */
+  perdu?: number;
+  /** Clan d'un pion ennemi, pour l'arme de son daimyō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
+  clan?: string;
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
@@ -64,7 +69,7 @@ export interface Game {
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
-export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[]; /** kits de soin restants par pion (arène) */ kits?: Record<number, number> }
+export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[]; /** kits de soin restants par pion (arène) */ kits?: Record<number, number>; /** PV perdus par pion encore debout (arène) */ perdus?: Record<number, number> }
 export interface CombatReport extends Hex {
   terrain: TerrainKey; attackers: Unit[]; defenders: Unit[]; attWin: boolean; log: string[]; dead: Unit[];
 }
@@ -75,10 +80,11 @@ let R = 4; // plateau de 5 cases de côté = rayon 4 (61 cases) ; 4 cases de cô
 export const MOVES = 3, MAX_ATT = 3, DRAW_TURNS = 30;
 // Chaque pion est une troupe menée par un chef (choix d'Hervé, 13/12/2026) : nom court en partie (boutons, arène, journal),
 // nom long là où il y a de la place (fiche du pion, aide, tutoriel). Les clés roi/cavalier/soldat restent pour les sauvegardes.
+// PV : 18, 12 et 7 (Hervé, 24/12/2026, au lieu de 14, 9 et 6) : un ashigaru sur quatre tombait d'un seul coup.
 export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; def: number; init: number; name: string; long: string; glyph: string }> = {
-  roi: { cost: 3, hp: 14, att: 3, def: 2, init: 3, name: 'Daimyō', long: 'Seigneur daimyō', glyph: '王' },
-  cavalier: { cost: 2, hp: 9, att: 2, def: 1, init: 4, name: 'Kiba-musha', long: 'Cavalier kiba-musha', glyph: '騎' },
-  soldat: { cost: 1, hp: 6, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
+  roi: { cost: 3, hp: 18, att: 3, def: 2, init: 3, name: 'Daimyō', long: 'Seigneur daimyō', glyph: '王' },
+  cavalier: { cost: 2, hp: 12, att: 2, def: 1, init: 4, name: 'Kiba-musha', long: 'Cavalier kiba-musha', glyph: '騎' },
+  soldat: { cost: 1, hp: 7, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
 };
 export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: number; cleave?: boolean; pierce?: boolean; bow?: boolean; defMod?: number; glyph: string }> = {
   wakizashi: { name: 'Wakizashi', dmg: 2, init: 2, defMod: 1, glyph: '短' }, // parade +1 DÉF (Hervé, 21/12/2026 : wakizashi trop faible)
@@ -93,13 +99,20 @@ export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?
   colline: { name: 'Colline', cost: 2, volleys: 2 },
   riziere: { name: 'Marais', cost: 1, costCav: 2, volleys: 2 }, // clé « riziere » gardée pour les sauvegardes ; nom affiché : Marais (Hervé). Cavalier : 2 points (le cheval s'embourbe, choix d'Hervé 13/12/2026)
 };
+/** L'arme familière d'une troupe perd son défaut (Hervé, 24/12/2026) : le kiba-musha au nodachi n'est plus ralenti, l'ashigaru à l'arc ne perd plus de défense. */
+export const FAMILIERE: Partial<Record<UnitType, WeaponKey>> = { cavalier: 'nodachi', soldat: 'yumi' };
+/** Un malus d'arme, effacé si l'arme est familière à cette troupe. */
+export const malus = (type: UnitType, weapon: WeaponKey, v: number) => (FAMILIERE[type] === weapon ? Math.max(0, v) : v);
+/** Arme du clan d'un pion : +1 dégât pour son daimyō seulement. */
+export const armeDuClan = (u: { owner?: Player; clan?: string }): WeaponKey => ARME_CLAN[u.owner === 1 ? u.clan || 'Mitsuboshi' : 'Hishi'] || ARME_CLAN.Mitsuboshi;
+export const maitre = (u: { type: UnitType; weapon: WeaponKey; owner?: Player; clan?: string }) => u.type === 'roi' && u.weapon === armeDuClan(u);
 /** Points de mouvement pour entrer sur une case de ce terrain (le cavalier peut payer plus, ex. marais). */
 export const moveCost = (t: TerrainKey, type: UnitType) => (type === 'cavalier' ? TERRAINS[t].costCav ?? TERRAINS[t].cost : TERRAINS[t].cost);
 export const WOUNDS: Record<WoundKey, { name: string; effect: string }> = {
-  bras: { name: 'Bras blessé', effect: '−1 ATT' },
-  jambe: { name: 'Jambe blessée', effect: '−1 déplacement dans l\'arène' },
-  cotes: { name: 'Côtes brisées', effect: '−2 PV maximum' },
-  oeil: { name: 'Œil blessé', effect: '−1 INI ; un archer perd 1 case de portée' },
+  bras: { name: 'Bras blessé', effect: 'ATT −1' },
+  jambe: { name: 'Jambe blessée', effect: 'MVT −1' },
+  cotes: { name: 'Côtes brisées', effect: 'PV −2' },
+  oeil: { name: 'Œil blessé', effect: 'INI −1 ; un archer perd 1 case de portée' },
   cicatrice: { name: 'Cicatrice', effect: 'aucun effet' },
 };
 export const WOUND_KEYS = Object.keys(WOUNDS) as WoundKey[];
@@ -213,15 +226,17 @@ export const PAYS_PART = 0.5, PAYS_PLAINE = 0.5;
 
 // ---------- pions ----------
 export function level(xp: number) { let l = 1; LEVELS.forEach((n, i) => { if (xp >= n) l = i + 1; }); return l; }
-export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wounds?: WoundKey[] }, terrain?: TerrainKey): Stats {
+export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wounds?: WoundKey[]; owner?: Player; clan?: string }, terrain?: TerrainKey): Stats {
   const T = TYPES[u.type], W = WEAPONS[u.weapon], lv = level(u.xp || 0);
-  const s = { hp: T.hp + (lv >= 2 ? 2 : 0), att: T.att + (lv >= 3 ? 1 : 0), def: T.def + (lv >= 4 ? 1 : 0) + (W.defMod || 0), init: T.init + W.init, dmg: W.dmg };
+  const s = { hp: T.hp + (lv >= 2 ? 2 : 0), att: T.att + (lv >= 3 ? 1 : 0), def: T.def + (lv >= 4 ? 1 : 0) + malus(u.type, u.weapon, W.defMod || 0), init: T.init + malus(u.type, u.weapon, W.init), dmg: W.dmg + (maitre(u) ? 1 : 0) };
   // blessures de campagne : bras −1 ATT, côtes −2 PV, œil −1 INI (au moins 1 PV et 0 ATT)
   s.att = Math.max(0, s.att - hurt(u, 'bras')); s.hp = Math.max(1, s.hp - 2 * hurt(u, 'cotes')); s.init -= hurt(u, 'oeil');
   if (terrain === 'bambou') { if (u.weapon === 'wakizashi') s.dmg += 1; if (u.weapon === 'nodachi') s.dmg -= 1; }
   if (terrain === 'riziere' && u.type === 'cavalier') s.init -= 2;
   return s;
 }
+/** PV d'un pion en ce moment : ceux de sa troupe, moins ceux qu'il n'a pas encore récupérés. */
+export const pvDe = (u: Parameters<typeof stats>[0] & { perdu?: number }) => Math.max(1, stats(u).hp - (u.perdu || 0));
 export const clanCost = (list: UnitType[]) => list.reduce((a, t) => a + TYPES[t].cost, 0);
 export const guarded = (u: Unit) => !u.leftZone && zoneOf(u.q, u.r) === u.owner;
 
@@ -239,6 +254,7 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (!inBoard(q, r) || (!ident.anywhere && zoneOf(q, r) !== owner)) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
+  if (owner === 1 && g.clan) u.clan = g.clan;
   if (ident.name) u.name = ident.name;
   if (ident.portrait !== undefined) u.portrait = ident.portrait;
   if (ident.xp) u.xp = ident.xp;
@@ -251,7 +267,8 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   return u;
 }
 /** Sauvegardes d'avant les noms : chaque pion reçoit un nom et un portrait, sans rien changer d'autre. */
-export function ensureIdentities(g: Game) { fillIdentities(g.units, rng(((g.seed || 1) * 7 + 3) >>> 0), undefined, g.clan); }
+/** Anciennes sauvegardes : nom, visage et clan de chaque pion. */
+export function ensureIdentities(g: Game) { if (g.clan) g.units.forEach(u => { if (u.owner === 1) u.clan ??= g.clan; }); fillIdentities(g.units, rng(((g.seed || 1) * 7 + 3) >>> 0), undefined, g.clan); }
 /** Renomme un pion (3 à 6 lettres, nom libre dans la partie). Renvoie le nom retenu, ou null si refusé. */
 export function renameUnit(g: Game, id: number, raw: string): string | null {
   const u = g.units.find(o => o.id === id), n = cleanName(raw);
@@ -277,10 +294,11 @@ export function placeOn(g: Game, owner: Player, clan: ClanEntry[], cells: Hex[])
   if (free.length < clan.length) throw new Error('Pas assez de cases pour ce clan');
   clan.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, anywhere: true }));
 }
-export function randomClan(rand: () => number): ClanEntry[] {
+/** Clan tiré au hasard ; avec un nom de clan, son daimyō porte l'arme du clan. */
+export function randomClan(rand: () => number, clan?: string): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
     ['cavalier', 'cavalier', 'cavalier'], ['cavalier', 'soldat', 'soldat', 'soldat', 'soldat'], ['roi', 'roi'], ['soldat', 'soldat', 'soldat', 'soldat', 'soldat', 'soldat']];
-  return combos[Math.floor(rand() * combos.length)].map(type => ({ type, weapon: WEAPON_KEYS[Math.floor(rand() * WEAPON_KEYS.length)] }));
+  return combos[Math.floor(rand() * combos.length)].map(type => ({ type, weapon: WEAPON_KEYS[Math.floor(rand() * WEAPON_KEYS.length)] })).map(e => (clan && e.type === 'roi' ? { ...e, weapon: ARME_CLAN[clan] || e.weapon } : e));
 }
 
 // ---------- déplacements ----------
@@ -343,7 +361,7 @@ export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainK
     const s = stats({ ...u, weapon: w }, terrain);
     if (side === 'def') { if (guarded(u)) s.def += 1; if (terrain === 'colline') s.def += 1; }
     if (opts.nombre) s.att += (side === 'att' ? attackers : defenders).length - 1;
-    return { u, side, s, hp: s.hp, bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, kills: 0 };
+    return { u, side, s, hp: Math.max(1, s.hp - (u.perdu || 0)), bow: !!W.bow, cleave: !!W.cleave, pierce: !!W.pierce, kills: 0 };
   };
   const F = attackers.map(u => mk(u, 'att')).concat(defenders.map(u => mk(u, 'def')));
   const log: string[] = [];
@@ -409,7 +427,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   const snap = (u: Unit): Unit => ({ ...u });
   const dead = new Set(res.deadIds);
   const report: CombatReport = { q: c.q, r: c.r, terrain: c.terrain, attackers: c.att.map(snap), defenders: c.def.map(snap), attWin: res.attWin, log: res.log || [], dead: [] };
-  all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; });
+  all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = Math.floor((res.perdus[u.id] || 0) / 2); if (!u.perdu) delete u.perdu; });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
   g.fallen = (g.fallen || []).concat(report.dead.map(u => ({ owner: u.owner, type: u.type, name: u.name })));
@@ -476,7 +494,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
   const me = g.turn, rand = rng((g.seed + g.turnCount * 101) >>> 0), W = AIW[level] || AIW.normal;
   const style = me === 1 ? g.style : undefined; // seul l'ennemi de la campagne a un caractère
   const threat = W.threat * (style === 'charge' ? 0.6 : 1), approach = W.approach * (style === 'charge' ? 1.6 : 1);
-  const guess = (u: Unit): WeaponKey => (u.owner === me || u.revealed ? u.weapon : 'katana'); // l'IA ne triche pas sur les armes cachées
+  const guess = (u: Unit): WeaponKey => (u.owner === me || u.revealed ? u.weapon : u.type === 'roi' ? armeDuClan(u) : 'katana'); // l'IA ne triche pas sur les armes cachées ; l'arme d'un clan est connue de tous
   /** Combats de fin de tour simulés pour le camp « who » : points gagnés ou perdus et pions restants. */
   function fights(units: Unit[], who: Player, s: Game) {
     let score = 0;
@@ -565,7 +583,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
     const mine = fights(n.units.map(u => ({ ...u })), me, n);
     n.units = n.units.filter(u => mine.units.some(o => o.id === u.id));
     if (!n.units.some(u => u.owner !== me)) { if (1000 + mine.score > bestScore) { bestScore = 1000 + mine.score; best = l; } return; }
-    n.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; if (u.owner !== me && !u.revealed) u.weapon = 'katana'; }); // pas de triche : arme supposée
+    n.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; if (u.owner !== me && !u.revealed) u.weapon = guess(u); }); // pas de triche : arme supposée
     n.turn = (1 - me) as Player; n.movesLeft = MOVES; n.turnCount++;
     aiPlan(n, 'normal').forEach(p => move(n, p.id, p.q, p.r));
     const reply = fights(n.units.map(u => ({ ...u })), n.turn, n);
