@@ -111,16 +111,6 @@ export function bambooCulm(x: number, y: number, z: number, h: number, seed: num
   return mergeGeometries(parts, false)!;
 }
 
-const ESSAI = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('roseaux');
-function reedAvant(x: number, y: number, z: number, h: number, seed: number) {
-  const r = rng(seed * 17 + 5), parts: G[] = [], n = 6 + Math.floor(r() * 5); // touffes plus fournies (Hervé, 18/12/2026 : plus de roseaux)
-  for (let i = 0; i < n; i++) {
-    const ox = (r() - 0.5) * 0.16, oz = (r() - 0.5) * 0.16, hh = h * (0.6 + r() * 0.5), bend = (r() - 0.5) * 0.5, a = r() * 6.28;
-    parts.push(solid(new THREE.ConeGeometry(0.02, hh, 3).scale(1, 1, 0.4).translate(0, hh / 2, 0).rotateZ(bend * 0.4).rotateY(a).translate(x + ox, y, z + oz), INK.reed, 0.8 + r() * 0.4));
-  }
-  if (r() > 0.45) { const hh = h * 1.05; parts.push(solid(new THREE.CylinderGeometry(0.005, 0.006, hh, 3).translate(x, y + hh / 2, z), INK.reed, 0.8), solid(new THREE.CylinderGeometry(0.022, 0.022, 0.1, 6).translate(x, y + hh - 0.05, z), INK.cattail)); }
-  return mergeGeometries(parts, false)!;
-}
 /** Tige ou feuille courbe, triangulaire et effilée, qui suit des points [x, y, z, rayon] ; teinte du pied à la pointe. */
 function brin(pts: number[][], bas: THREE.Color, haut: THREE.Color, cotes = 3): G {
   const pos: number[] = [], col: number[] = [], n = pts.length - 1, c = new THREE.Color();
@@ -138,9 +128,10 @@ function massette(x: number, y: number, z: number, L: number, R: number, pencheX
   const pose = (o: G) => o.rotateZ(-pencheX).rotateX(pencheZ).translate(x, y, z);
   return [solid(pose(g), INK.cattail, k), solid(pose(pic), INK.reed, 0.75)];
 }
+/** Part de la hauteur dont la cime d'un roseau se déplace au vent (comme `SOUPLE.roseaux` des touffes Meshy). */
+const REED_SOUPLE = 0.045;
 /** Roseaux (Hervé, 24/12/2026) : feuilles courbes de hauteurs variées, massettes arrondies, parfois une tige cassée. */
 export function reed(x: number, y: number, z: number, h: number, seed: number) {
-  if (ESSAI === 'avant') return reedAvant(x, y, z, h, seed);
   const r = rng(seed * 17 + 5), parts: G[] = [], n = 9 + Math.floor(r() * 5);
   const petite = r() < 0.28 ? 0.7 : 1, pied = new THREE.Color(0x6f7350), sec = new THREE.Color(INK.reed);
   const tige = (hh: number, a: number, courbe: number, ox: number, oz: number, q: number, fin: number, kk: number) => {
@@ -160,7 +151,14 @@ export function reed(x: number, y: number, z: number, h: number, seed: number) {
     const [tx, ty, tz] = p[6], L = 0.1 + r() * 0.05;
     parts.push(...massette(tx, ty - 0.01, tz, L, 0.0145 + r() * 0.004, Math.cos(a) * co * 1.6, Math.sin(a) * co * 1.6, 0.85 + r() * 0.35));
   }
-  return mergeGeometries(parts, false)!;
+  const g = mergeGeometries(parts, false)!, p = g.attributes.position, v = new Float32Array(p.count);
+  for (let i = 0; i < p.count; i++) { const t = Math.max(0, (p.getY(i) - y) / h); v[i] = t * t * h * REED_SOUPLE; } // le pied ne bouge pas
+  g.setAttribute('vent', new THREE.BufferAttribute(v, 1)); return g;
+}
+/** Réunit des objets dessinés par le code ; ceux qui ne bougent pas au vent reçoivent un balancement nul. */
+export function fusion(l: G[]) {
+  l.forEach(g => { if (!g.attributes.vent) g.setAttribute('vent', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); });
+  return mergeGeometries(l, false)!;
 }
 export function lilyPad(x: number, y: number, z: number, s: number, seed: number) {
   return solid(new THREE.CircleGeometry(s, 10, 0.4, 5.6).rotateX(-Math.PI / 2).rotateY(h2(seed, 3) * 6).translate(x, y, z), INK.pad, 0.8 + h2(seed, 4) * 0.4);
@@ -193,6 +191,21 @@ export function toonRamp() {
   ramp = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true; return ramp;
 }
 export const inkMat = (transparent = false) => matiereNeige(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), transparent }));
+/** Balancement au vent des objets réunis par `fusion` : la même vague que les touffes Meshy (`balancer` dans ombres3d.ts) ; immobile quand l'heure du vent n'avance pas. */
+function auVent<M extends THREE.Material>(m: M): M {
+  const avant = m.onBeforeCompile, cle = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, r) => { avant.call(m, sh, r); sh.uniforms.uVent = WIND.uTime;
+    sh.vertexShader = 'uniform float uVent;\nattribute float vent;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float ph = position.x * .9 - position.z * .5, bh = sin( uVent * 1.05 - ph ) * .6 + sin( uVent * .61 - ph * 1.7 ) * .4 + .2;
+    transformed.xz += ( vec2( .92, -.38 ) * bh + vec2( sin( uVent * 2.7 + position.x * 9. ), cos( uVent * 2.3 + position.z * 9. ) ) * .22 ) * vent; }`); };
+  m.customProgramCacheKey = () => cle + '|roseaux'; return m;
+}
+let ombreVent: THREE.MeshDepthMaterial | null = null;
+/** Objets réunis par `fusion`, posés dans le décor : ombre portée qui suit le vent. */
+export function planteEncre(g: G, transparent = false) {
+  const m = new THREE.Mesh(g, auVent(inkMat(transparent))); m.castShadow = m.receiveShadow = true;
+  m.customDepthMaterial = ombreVent ||= auVent(new THREE.MeshDepthMaterial()); return m;
+}
 
 /** Touffes d'herbe instanciées (un seul appel de dessin). place() renvoie [x, y, z, échelle] ou null. */
 export function grass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = INK.grass) {
