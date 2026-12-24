@@ -570,7 +570,7 @@ export class Board3D {
     const pleins: THREE.BufferGeometry[] = [];
     this.fronts.forEach((m, k) => { const mat = m.material as THREE.MeshStandardMaterial, on = occ.has(k); mat.opacity = on ? 0.25 : 1; mat.depthWrite = !on; m.castShadow = !on; m.visible = on; if (!on) pleins.push(m.geometry); });
     if (!this.decor || !this.fronts.size) return;
-    const mesh = new THREE.Mesh(pleins.length ? mergeGeometries(pleins, false)! : new THREE.BufferGeometry(), E.inkMat(true)); mesh.name = 'tiges'; mesh.castShadow = mesh.receiveShadow = true; mesh.visible = pleins.length > 0;
+    const mesh = E.planteEncre(pleins.length ? E.fusion(pleins) : new THREE.BufferGeometry(), true); mesh.name = 'tiges'; mesh.visible = pleins.length > 0;
     this.decor.add(mesh); this.frontsLot = { decor: this.decor, sig, mesh };
   }
   /** Arbres posés : chacun s'efface seul, d'après sa vraie forme (cache3d.ts). */
