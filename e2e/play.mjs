@@ -802,8 +802,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
-  await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
-  const txt = await page.textContent('.who', { timeout: 3000 }).catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
+  // délai normal de l'essai (90 s sur GitHub) : sans carte graphique, une image complète prend plus de 30 s et le clic attend une image
+  await page.click('#look').catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
+  const txt = await page.textContent('.who').catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
   if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (carte graphique qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur
