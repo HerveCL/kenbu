@@ -9,7 +9,8 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('pageerror', e => ok(false, 'erreur JS ' + e.message)); page.on('response', r => { if (r.status() >= 400 && r.url().startsWith(base)) ok(false, 'fichier manquant ' + r.url()); });
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 try {
-  await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  // partie avec forêts et montagnes : il faut des arbres pour les essais plus bas (peu : le calcul les essaie tous)
+  await page.goto(base + '?leger&notuto&seed=8'); await page.evaluate(() => { window.kenbuFast = true; });
   if (await page.isVisible('#aNew')) await click('#aNew');
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbu3d.figurines === 'ok');

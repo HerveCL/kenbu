@@ -1,4 +1,6 @@
 import { afterEach, test } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { forme } from '../src/ui/decorfin';
 import assert from 'node:assert';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
@@ -32,7 +34,7 @@ test('abords : arbres et objets hors des cases, du chemin et du torrent, dans le
   const sans = poser(null); assert.ok(!sans.group.getObjectByName('abords'));
   (['printemps', 'ete', 'automne', 'hiver'] as const).forEach((s, i) => {
     const lieu = LIEUX_BATAILLE[i % LIEUX_BATAILLE.length]; setSaison(s); const n = poser(lieu), g = n.group.getObjectByName('abords')!, a = abordsDe(lieu, cadre, vnoise);
-    assert.ok(g, s); assert.ok(g.getObjectByName('batiments'));
+    assert.ok(g, s); if (lieu === 'temple') { const t = n.poses.filter(p => p.k === 'temple'); assert.strictEqual(t.length, 1); /* temple de Meshy (Hervé, 23/12/2026) : près du champ, mais jamais sur une case */ assert.ok(Math.min(...l.map(c => Math.hypot(t[0].x - c.x, t[0].z - c.z))) > 2.9, 'temple sur une case'); assert.ok(t[0].z > cadre.fond - 3, 'temple hors de la vue habituelle'); } else assert.ok(g.getObjectByName('batiments'));
     assert.strictEqual(n.poses.filter(dans).length, sans.poses.filter(dans).length, s + ' : objets ajoutés sur les cases');
     for (const p of n.poses.filter(p => ['pin3', 'cedre-jeune', 'arbre'].includes(p.k) && !dans(p))) { assert.ok(a.chemin(p.x, p.z) > 0.7 && a.riviere(p.x, p.z) > 1.3, `${lieu} : ${p.k} sur le chemin ou dans l'eau`); assert.ok(Number.isFinite(p.y)); }
     const hits: THREE.Intersection[] = []; g.traverse(o => o.raycast(new THREE.Raycaster(new THREE.Vector3(0, 30, -8), new THREE.Vector3(0, -1, 0)), hits)); assert.strictEqual(hits.length, 0);
@@ -47,4 +49,11 @@ test('lieux : fixes pour une bataille, tous tirés, jamais deux fois le même de
 test('caméra au plus bas : l’horizon reste hors de l’image', () => {
   const e = Math.asin(orbitDir({ x: 0, y: Math.sin(40 * Math.PI / 180), z: Math.cos(40 * Math.PI / 180) }, 0, -2, TILT_BAS).y);
   assert.ok(Math.abs(e - TILT_BAS) < 1e-9); assert.ok(e - 15 * Math.PI / 180 > 5 * Math.PI / 180);
+});
+test('temple de Meshy : modèle léger et fin, la lumière des fenêtres tombe bien sur les fenêtres', () => {
+  const g = forme(JSON.parse(readFileSync('src/assets/decor/temple.json', 'utf8'))), p = g.attributes.position, n = g.attributes.normal; assert.ok(existsSync('src/assets/decor/temple.webp'));
+  const f = g.index!.count / 3; assert.ok(f > 40000 && f < 60000, f + ' facettes');
+  let devant = 0, cote = 0; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(x); if (y < 0.265 || y > 0.36) continue;
+    if (z > 0.2 && z < 0.3 && ax > 0.188 && ax < 0.312 && Math.abs(n.getX(i)) > 0.7) devant++; if (x > 0.3 && x < 0.37 && z > 0.113 && z < 0.232 && Math.abs(n.getZ(i)) > 0.7) cote++; } // flancs des barreaux
+  assert.ok(devant > 40 && cote > 20, `barreaux : ${devant} devant, ${cote} sur le côté`);
 });

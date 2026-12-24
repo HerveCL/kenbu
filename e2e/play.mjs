@@ -95,10 +95,19 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
   // la caméra de l'arène peut glisser vers un pion : viser pendant qu'elle bouge, c'est cliquer à côté (23/12/2026) ; on attend qu'elle soit posée
-  const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 20000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
+  // (jusqu'à 3 minutes : sans carte graphique, une seule image peut en prendre une)
+  const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 180000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
   const clickFig = id => vp.v3d ? posee().then(() => page.evaluate(id => window.kenbuArena3d.tapFighter(id), id)).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
   const clickACell = (x, y) => vp.v3d ? posee().then(() => page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y])).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
+  // retour au mode rapide après un geste joué à vitesse réelle : la main doit d'abord passer au pion suivant (case d'or, bandeau), une fois le geste fini.
+  // Une machine sans carte graphique met jusqu'à une minute par image (24/12/2026) : on attend l'image qui la fait passer,
+  // puis que la caméra ait fini de glisser vers ce pion (revenir au mode rapide avant la laissait en chemin) ; si elle ne passe jamais, l'essai échoue
+  const reprendreVite = async () => {
+    const passe = await page.waitForFunction(() => { const a = window.kenbuArena3d; return !window.kenbuDebug.arena || !a || (!a.tenu && !a.camState().gliding) ? (window.kenbuFast = true) : false; }, null, { timeout: 180000, polling: 100 }).then(() => true).catch(() => false);
+    if (!passe) { note(vp.name, 'arène : la main ne passe pas au pion suivant après la fin du geste'); await page.evaluate(() => { window.kenbuFast = true; }); }
+    await page.waitForTimeout(100); }; // l'écran se redessine juste après
   const checkArena3d = async when => {
+    if (await page.evaluate(() => !!window.kenbuArena3d && !!window.kenbuDebug.arena)) await posee(); // on juge la vue une fois la caméra arrivée, comme le joueur
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
@@ -406,8 +415,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (await page.evaluate(() => window.kenbu3d.zoomed() || !document.getElementById('overview').hidden)) note(vp.name, 'PC : Espace ne remet pas la vue d\'ensemble');
     // roseaux devant un pion : écartés (transparents) seulement dans les cases occupées
     const fr = await page.evaluate(() => { const d = window.kenbuDebug, b = window.kenbu3d, f = b.fronts3d(), occ = new Set(d.game.units.map(u => u.q + ',' + u.r));
-      return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length }; });
-    if (!fr.n || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
+      return { bad: f.all.filter(k => occ.has(k) !== f.faded.includes(k)), n: f.all.length, marais: Object.values(d.game.terrain).filter(t => t === 'riziere').length }; });
+    // un pays de forêt peut n'avoir aucun marais (« Un pays partout », 23/12/2026) : roseaux s'il y a un marais, aucun sinon ; la partie « desktop » en a toujours un
+    if (!fr.n !== !fr.marais || (vp.name === 'desktop' && !fr.marais) || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
     // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
     const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
     await page.waitForTimeout(700);
@@ -435,7 +445,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -638,7 +648,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
               const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
             if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
-            await page.evaluate(() => { window.kenbuFast = true; }); } }
+            await reprendreVite(); } }
         else await page.click('#aPass');
       }
       continue;
@@ -660,6 +670,17 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       await ready3d();
       const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
+      continue;
+    }
+    // version complète, sans carte graphique : 30 à 60 s par image, plus de 50 min pour une longue partie (24/12/2026). Une fois le plateau, l'interface, la reprise
+    // et un combat entier vérifiés en version complète, la même partie se poursuit en version allégée, depuis sa sauvegarde, jusqu'à la victoire
+    if (!allege && vp.v3d && arenas && uiChecked && savedChecked && await page.evaluate(() => window.kenbuDebug.game.movesLeft === 3)) {
+      allege = true;
+      const etat = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.turnCount, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])])), avant = await etat();
+      await page.goto(BASE + '?leger&seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : '')); await page.evaluate(() => { window.kenbuFast = true; });
+      await page.click('#aResume'); await ready3d();
+      if (await etat() !== avant) note(vp.name, 'la partie poursuivie en version allégée ne correspond pas à la sauvegarde');
+      console.log(vp.name, 'suite de la partie en version allégée, au tour', st.turnCount);
       continue;
     }
     if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
@@ -771,7 +792,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       await page.waitForFunction(() => { const d = window.kenbuDebug; return d.aiWaits.length > 0 || d.game.winner !== null || (d.arena && !d.arena.done && d.Arena.fighter(d.arena.A, d.arena.A.active).owner === 0); }, null, { timeout: 10000 }).catch(() => {});
       const w = await page.evaluate(() => window.kenbuDebug.aiWaits.slice());
       if (w.length) { pauseChecked = true; if (w[0] < 800) note(vp.name, 'adversaire : pas de temps d\'arrêt avant de jouer (' + Math.round(w[0]) + ' ms)'); }
-      await page.evaluate(() => { window.kenbuFast = true; });
+      await reprendreVite();
       continue;
     }
     await page.click('#endTurn');
@@ -795,8 +816,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (await page.$('#endTurn')) note(vp.name, 'bouton Fin du tour encore affiché après la fin de partie');
   if (fin.w === null) { console.log(errors.join('\n')); }
-  await page.click('#look', { timeout: 5000 }).catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
-  const txt = await page.textContent('.who', { timeout: 3000 }).catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
+  // délai normal de l'essai (90 s sur GitHub) : sans carte graphique, une image complète prend plus de 30 s et le clic attend une image
+  await page.click('#look').catch(() => note(vp.name, 'bouton « Voir le plateau » absent')); await page.screenshot({ path: `shots/${vp.name}-6-board-end.png`, fullPage: true });
+  const txt = await page.textContent('.who').catch(() => ''); if (!/Victoire|Défaite|nulle/.test(txt)) note(vp.name, 'statut faux en fin de partie (après « Voir le plateau ») : ' + txt);
   if (await page.evaluate(() => localStorage.getItem('kenbu.save.v1'))) note(vp.name, 'sauvegarde non effacée en fin de partie');
   await check3d('fin de partie');
   // la 3D tombe (carte graphique qui manque de mémoire) : le jeu doit repasser en plan 2D sans erreur
@@ -932,7 +954,8 @@ if (joue('divers')) { // jeu publié : page sous politique de sécurité stricte
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.route('**/*', async r => { const res = await r.fetch(); await r.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' data: blob:; connect-src 'self'" } }); });
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 15000 }); await page.click(sel); await page.waitForTimeout(150); };
+  // version complète dessinée sans carte graphique : plus d'une seconde par image sur GitHub, et Playwright attend plusieurs images avant chaque clic
+  const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 60000 }); await page.click(sel, { timeout: 60000 }); await page.waitForTimeout(150); };
   await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');

@@ -60,9 +60,10 @@ async function tour(width, height) {
   if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
   for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
-  await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]'); await click('[data-regle="terr:non"]');
+  await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]');
+  if (await page.$('[data-regle^="terr:"]') || /Plaine seulement/.test(await page.textContent('.dpage'))) note('partie' + suf, 'le choix des terrains est encore proposé (retiré par Hervé, 23/12/2026)');
   const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: [s.aiLevel, s.combatMode].join(), on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
-  if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Plaine seulement,Automatiques' || etat.t !== 1) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
+  if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Automatiques' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
   await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
   await click('#menu'); await click('#aOpt'); for (const o of ['son', 'affichage', 'raccourcis', 'langue', 'partie']) { await click(`[data-onglet=${o}]`); await verifie('options-' + o, '#modalBody', 1); }
   await click('[data-onglet=affichage]'); if (await page.textContent('#modal [data-regle^="vmode:"].on') !== 'Plan simple') note('options' + suf, 'vue du plateau mal montrée'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');

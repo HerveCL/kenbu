@@ -49,6 +49,11 @@ import { dist, neighbors } from '../engine/arena';
 import { drape, Bag } from './nature3d';
 import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM, drawStars } from './board3d';
 
+/** Angle d'une figurine (face à +z) posée en `a` qui regarde `b`. */
+const yawVers = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - a.x, b.z - a.z);
+/** Une figurine tournée vers le bas de l'écran tend son arme au-dessus de sa barre de PV : la barre passe devant ce qui la surplombe de moins
+    que cette distance (son propre pion), mais reste cachée par un pion posé sur la case de devant. */
+const HP_DEVANT = 0.6;
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
   active: boolean; focus: boolean; target?: { dmg: number; kill: boolean };
@@ -88,9 +93,9 @@ export class Arena3D {
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
   private proxy: THREE.Mesh;
-  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number } }>();
+  private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number; aim?: number }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number; aim?: number; aimT0?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -119,8 +124,14 @@ export class Arena3D {
   fxLeft() { return Math.max(0, this.fxUntil - maintenant()); }
   /** Pour les tests : centre d'une case dans le monde. */
   cellWorld(x: number, y: number) { return arWorld(x, y, this.g); }
+  /** Heure de jeu où finissent les gestes et les marches en cours. */
+  private finGestes(now: number) { return Math.max(this.fxUntil, now + this.walkLeft()); }
   /** Temps qu'il reste aux marches en cours (ms). */
   walkLeft() { let t = 0; const now = maintenant(); this.figs.forEach(e => { if (e.walk) t = Math.max(t, e.walk.t0 + walkMs(e.walk) - now); }); return Math.max(0, t); }
+  /** Pion dont la case respire : celui qui vient d'attaquer garde la lumière jusqu'au bout de ses gestes, le suivant ne s'allume qu'après (Hervé, 23/12/2026). */
+  private montre: number | null = null; private tenu = false;
+  /** Pion qui garde encore la main à l'écran, ou null : le bandeau le montre aussi. */
+  tenuId(key: string) { return this.tenu && key === this.key && !this.opts.fast() ? this.montre : null; }
   private key = '';
   private g: ArGrid = { w: 6, h: 8 };
   private raf = 0;
@@ -565,7 +576,12 @@ export class Arena3D {
   }
   private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, top = false) {
     // barre de PV : cachée par un pion posé devant elle, sauf pour le pion qui joue ou celui qu'on a touché, dont la barre passe par-dessus (choix d'Hervé, 15/12/2026)
-    return this.got('ft' + k + (top ? ':top' : ''), () => new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top }));
+    return this.got('ft' + k + (top ? ':top' : ''), () => {
+      const m = new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top });
+      if (!top) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 devant = projectionMatrix * vec4(mvPosition.xyz * (1.0 - ${HP_DEVANT.toFixed(2)} / length(mvPosition.xyz)), 1.0); gl_Position.z = devant.z / devant.w * gl_Position.w; }`); }; m.customProgramCacheKey = () => 'barre-pv'; }
+      return m;
+    });
   }
   private svgSprite(k: string, svg: string) {
     return this.got('sv' + k, () => {
@@ -688,7 +704,7 @@ export class Arena3D {
       this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
-      this.prevActive = null; this.parked = null; this.fxUntil = 0;
+      this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = maintenant();
@@ -707,8 +723,19 @@ export class Arena3D {
       atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
       // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
       const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
+      this.fxUntil = Math.max(this.fxUntil, now + turn + dur); // son geste entier compte, pas seulement l'impact
       atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
     }
+    if (!fresh && atk && struck.length) { // face à face (Hervé, 23/12/2026) : la cible se tourne vers celui qui l'attaque, et tous deux restent ainsi après le coup
+      const t0 = now + (!fast && atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0);
+      atk.faceNext = { yaw: yawVers(atk.to, this.figs.get(struck[0])!.to), t0 };
+      struck.forEach(id => { const e = this.figs.get(id)!; e.faceNext = { yaw: yawVers(e.to, atk.to), t0 }; });
+    }
+    // la case du pion suivant ne s'allume qu'une fois l'attaque (ou la marche) du précédent finie
+    const vrai = v.figs.find(f => f.active)?.id ?? null;
+    this.tenu = !fast && !fresh && this.montre !== null && this.montre !== vrai && now < this.finGestes(now) && v.figs.some(f => f.id === this.montre);
+    if (!this.tenu) this.montre = vrai;
+    const figs = v.figs.map(f => (f.active === (f.id === this.montre) ? f : { ...f, active: !f.active }));
     if (!fresh && atk && struck.length) { // bruitages calés sur le geste et sur l'impact
       const kind: FxKind = this.prevActive!.weapon === 'yumi' ? 'tir' : 'frappe', far = (id: number) => { return dist(this.figs.get(id)!.cell, atk.cell); };
       coup(this.prevActive!.weapon, far(struck[0]) <= 1, fast ? 0 : hitDelay - fxDur(atk.obj, kind) * HIT_AT[kind], hitDelay, struck.map(id => {
@@ -716,7 +743,7 @@ export class Arena3D {
         return { type: e.f?.type || 'soldat', mort: !n, recule: !!n && (n.x !== e.cell.x || n.y !== e.cell.y) };
       }));
     }
-    v.figs.forEach(f => {
+    figs.forEach(f => {
       seen.add(f.id);
       const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
       const w = arWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
@@ -740,6 +767,11 @@ export class Arena3D {
         e.walk = { pts, t0: now, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
         marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS);
       } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
+      if (moved && !struck.includes(f.id)) { // fin de marche : tourné tout de suite vers l'ennemi collé à lui, sinon pose de repos
+        const voisins = v.figs.filter(o => o.owner !== f.owner && dist(o, f) <= 1).map(o => { const w = arWorld(o.x, o.y, this.g); return Math.atan2(w.x - to.x, w.z - to.z); });
+        const cap = e.obj.getObjectByName('figurine')?.rotation.y ?? 0; e.faceNext = undefined;
+        e.face = voisins.length ? voisins.reduce((a, b) => (Math.abs(angleDiff(cap, b)) < Math.abs(angleDiff(cap, a)) ? b : a)) : undefined;
+      }
       e.cell = { x: f.x, y: f.y };
       e.to = to;
     });
@@ -750,7 +782,7 @@ export class Arena3D {
         const t0 = now + (struck.includes(id) ? hitDelay : 0);
         e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : undefined, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
@@ -770,7 +802,8 @@ export class Arena3D {
       // figurine animée aussi de profil : au repos, son sabre pointe devant elle et cachait sa barre de PV (nodachi, e2e du 18/12/2026)
       const long = ((o.getObjectByName('base') || o.getObjectByName('anneau'))?.scale.z || 1) > 1 || !!o.userData.animated;
       const e = this.figs.get(f.id)!, first = e.restYaw === undefined;
-      e.restYaw = long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
+      if (e.faceNext && (fast || e.faceNext.t0 <= now)) { e.face = e.faceNext.yaw; e.faceNext = undefined; }
+      e.restYaw = e.face !== undefined ? e.face : long ? (Math.abs(dx) > 0.01 ? Math.sign(dx) : f.owner === 0 ? 1 : -1) * Math.PI / 2 : Math.atan2(dx / l, dz / l + FACE_CAM);
       if (first || fast) { o.rotation.y = e.aim && !fast ? e.aim.yaw : e.restYaw; if (fast) e.aim = undefined; }
     });
 
@@ -880,7 +913,8 @@ export class Arena3D {
         if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
       }
       const fo = e.obj.getObjectByName('figurine');
-      if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pendant le coup, puis revient à sa pose
+      if (e.faceNext) { moving = true; if (now >= e.faceNext.t0) { e.face = e.restYaw = e.faceNext.yaw; e.faceNext = undefined; } } // l'attaquant est arrivé : on se fait face
+      if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pour le coup, puis reste face à elle
         // tourné vers sa cible ? vérifié avant d'abandonner la visée : sur une machine très lente (CI, 21/12/2026), une seule image
         // tourne le pion d'un coup et la suivante arrive plus de 2 s après, la visée était abandonnée avant d'être notée
         if (e.aim && !e.aim.faced && !heading && Math.abs(angleDiff(fo.rotation.y, e.aim.yaw)) < 0.05) { e.aim.faced = true; this.aimFaced.push(id); }
@@ -907,7 +941,7 @@ export class Arena3D {
     this.dying = this.dying.filter(d => {
       if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
       // l'attaquant abattu par la riposte avant d'avoir pu se tourner (machine lente, GitHub, 23/12/2026) finit de faire face à sa cible en tombant
-      const fo = d.aim !== undefined && d.obj.getObjectByName('figurine');
+      const fo = d.aim !== undefined && now >= (d.aimT0 || 0) && d.obj.getObjectByName('figurine');
       if (fo) {
         fo.rotation.y = turnToward(fo.rotation.y, d.aim!, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now)));
         if (Math.abs(angleDiff(fo.rotation.y, d.aim!)) < 0.05) { d.aim = undefined; this.aimFaced.push(d.id!); }
@@ -919,6 +953,7 @@ export class Arena3D {
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000; } // herbes hautes au vent (arène de plaine)
+    if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
@@ -975,7 +1010,8 @@ export class Arena3D {
       const hp = e.obj.getObjectByName('hp')!, hpVisible = [-0.3, 0, 0.3].every(dx => {
         const p = new THREE.Vector3(dx, 0, 0).applyMatrix4(hp.matrixWorld), dir = p.clone().sub(this.camera.position).normalize();
         this.ray.set(this.camera.position, dir); this.ray.camera = this.camera; // les sprites en ont besoin
-        const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)[0];
+        const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)
+          .filter((h, _, l) => h.object === hp || h.distance < (l.find(z => z.object === hp)?.distance ?? Infinity) - HP_DEVANT)[0]; // ce qui la surplombe de peu passe derrière elle (HP_DEVANT)
         if (hit && hit.object !== hp) { let o: THREE.Object3D | null = hit.object; const path: string[] = []; while (o && o !== e.obj) { if (o.name) path.push(o.name); o = o.parent; } hpBy = path.join('<') || 'pion'; }
         return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === !hp.userData.top;
       });

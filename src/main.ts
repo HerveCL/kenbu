@@ -96,7 +96,7 @@ interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } |
 let g: Game, clan: ClanEntry[] = [], placing: ClanEntry[] | null = null, sel: number | null = null, busy = false;
 /** Une ligne du journal, ou un combat : sa ligne de résultat et le détail de ses actions (journal commun plateau + arène, choix d'Hervé le 15/12/2026). */
 type LogItem = string | { h: string; l: string[] };
-let logMarks: number[] = [], history: Game[] = [], log: LogItem[] = [], seed = 1, terrainOn = true;
+let logMarks: number[] = [], history: Game[] = [], log: LogItem[] = [], seed = 1;
 // Décisions d'Hervé (déc. 2026) : kanabō B ; plateau allongé de 44 cases et renforts (12/12/2026), plus de réglage.
 const boardSize = 5, kanabo: KanaboMode = 'B';
 // Les anciennes parties sauvegardées (hexagone de 61 cases, sans renforts) se reprennent telles quelles.
@@ -124,11 +124,11 @@ const store = {
   set(k: string, v: string) { if (atelier) return; try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { if (atelier) return; try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ terrainOn, combatMode, viewMode, aiLevel, autoDouble })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ combatMode, viewMode, aiLevel, autoDouble })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
-    if (s) { if (typeof s.terrainOn === 'boolean') terrainOn = s.terrainOn; if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; if (typeof s.autoDouble === 'boolean') autoDouble = s.autoDouble; }
+    if (s) { if (s.combatMode === 'auto' || s.combatMode === 'arene') combatMode = s.combatMode; if (s.viewMode === '2d' || s.viewMode === '3d') viewMode = s.viewMode; if (S.AI_LEVELS.includes(s.aiLevel)) aiLevel = s.aiLevel; if (typeof s.autoDouble === 'boolean') autoDouble = s.autoDouble; }
   } catch { /* réglages par défaut */ }
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
@@ -144,7 +144,7 @@ function readSave(): Save | null {
 function resumeGame() {
   const s = readSave(); if (!s) return;
   nouvellePartie();
-  seed = s.seed; log = s.log; clan = s.clan; g = s.g; terrainOn = g.terrainOn; g.kanabo = kanabo;
+  seed = s.seed; log = s.log; clan = s.clan; g = s.g; g.kanabo = kanabo;
   S.ensureIdentities(g); // parties sauvegardées avant les noms
   S.useGame(g); arena = null; queue = []; placing = null; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); poserLieu(lieuPartie(seed));
   addLog('Partie reprise.');
@@ -157,7 +157,7 @@ function newGame(sd?: number) {
   if (atelier) { quitterAtelier(); return; } // fin d'une partie jouée dans l'atelier
   nouvellePartie();
   seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); poserLieu(lieuPartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
-  g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape });
+  g = S.newGame({ seed, size: boardSize, shape: boardShape });
   g.kanabo = kanabo; g.rules = { renfort };
   clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
   if (campBattle) { campBattle = false; loadSettings(); }
@@ -230,7 +230,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
   if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
@@ -416,7 +416,6 @@ function partiePage(pts: number) {
   return departPage({ titre: 'Nouvelle partie', cap: 6, seigneur: false, vide: 'Choisis tes troupes : ta renommée est de 6.', manque: clan.length && reste > 0 ? `Il te reste ${renommee(reste)} à employer.` : '',
     gauche: `<p>Une bataille contre un clan rival. Il ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
       <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
-      <h3>Terrains</h3>${choix('Terrains', [{ attr: 'data-regle="terr:oui"', on: terrainOn, t: 'Variés' }, { attr: 'data-regle="terr:non"', on: !terrainOn, t: 'Plaine seulement' }])}
       <h3>Combats</h3>${choixCombat()}`,
     pied: `<button id="campBack">Retour</button><button id="randClan">Clan au hasard</button><button id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button>` });
 }
@@ -663,7 +662,7 @@ function render() {
   if (arena) { // frise, étiquette et panneau d'abord : l'arène en relief se cadre entre eux
     $('panel').innerHTML = ''; // tout est dans le bandeau du bas (arenaBand)
     fr.innerHTML = arenaTagHtml(); fr.hidden = false;
-    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); drawArena(); finDeCombat(); // après le dessin : l'arène sait alors combien dure le dernier geste
+    $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); { const t = pionTenu(); drawArena(); if (pionTenu() !== t) actionBar(); } finDeCombat(); // après le dessin : l'arène sait alors combien dure le dernier geste
     const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = '';
     return; }
   fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false;
@@ -693,12 +692,12 @@ $('panel').addEventListener('click', e => {
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
-  else if (b.id === 'toPlace') { g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.clan = clanEssai; g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai; g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
 });
-/** Change un réglage : vue du plateau, combats, adversaire, terrains. */
+/** Change un réglage : vue du plateau, combats, adversaire. */
 function regler(id: string, v: string) {
   if (id === 'vmode') { viewMode = v as ViewMode; render(); }
   else if (id === 'cmode') combatMode = v as CombatMode;
@@ -709,7 +708,6 @@ function regler(id: string, v: string) {
   else if (id === 'vitesse') reglerCommandes({ vitesse: v as Vitesse });
   else if (id === 'plein') plein(v === 'oui');
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) aiLevel = v as S.AiLevel;
-  else if (id === 'terr') { terrainOn = v === 'oui'; g = S.newGame({ seed, terrain: terrainOn, size: boardSize, shape: boardShape }); g.kanabo = kanabo; g.rules = { renfort }; render(); }
 }
 // lignes de choix : fenêtre « Nouvelle partie » et Réglages
 document.addEventListener('click', e => {
@@ -830,7 +828,12 @@ function arenaTick() {
   const A = arena.A;
   if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first) arenaWon(A); return; }
   const f = Arena.fighter(A, A.active)!;
-  if (f.owner === 0 && !arena.auto) { busy = false; render(); jouer('A21', { dans: gestLeft() + 150 }); return; }
+  if (f.owner === 0 && !arena.auto) {
+    // le pion précédent finit son attaque avant que la main passe : case, zone et cibles ne s'affichent qu'après (Hervé, 23/12/2026)
+    const reste = wait(gestLeft());
+    if (reste > 0) { busy = true; render(); plusTard(() => { if (arena?.A === A) arenaTick(); }, reste + 30); return; }
+    busy = false; render(); jouer('A21', { dans: 150 }); return;
+  }
   busy = true; render();
   const acts = Arena.aiChoose(A), waited = aiWaitFrom();
   let first = true;
@@ -846,7 +849,7 @@ function arenaTick() {
     // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
     plusTard(run, wait(a.type === 'move' ? Math.max(450, gestLeft() + 150) : Math.max(650, gestLeft() + 250)));
   };
-  plusTard(run, wait(Math.max(arena.auto ? AI_PAUSE / 2 : AI_PAUSE, gestLeft() + 250, camWait())));
+  plusTard(run, wait(Math.max(arena.auto ? AI_PAUSE / 2 : AI_PAUSE, gestLeft() + (arena.auto ? 300 : 600), camWait())));
 }
 function endArena() {
   if (!arena) return;
@@ -920,15 +923,17 @@ function arenaTagHtml() {
 function statVal(o: Arena.Fighter, k: Arena.ModKey) { return k === 'move' ? o.move : o.s[k]; }
 /** Le joueur a-t-il gagné ce combat ? */
 const gagneCombat = (A: Arena.ArenaState) => A.fighters.some(f => f.side === A.winner && f.owner === 0);
+/** Pion qui finit son attaque : il garde la main à l'écran (case et bandeau) jusqu'au bout de son geste. */
+const pionTenu = () => (arena && a3d && want3d() ? a3d.tenuId(arenaKey(arena.A)) : null);
 function arenaParts() {
   const view = arena!, A = view.A, over = !!(view.done || A.winner);
-  const f = over ? null : Arena.fighter(A, A.active)!, mine = !!f && f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
+  const f = over ? null : Arena.fighter(A, pionTenu() ?? A.active)!, mine = !!f && f.owner === 0 && !busy, tg = mine ? Arena.targets(A, f!) : [];
   // PV que chaque ennemi perdrait si tu l'attaques maintenant (hachurés dans sa barre)
   const loss = new Map<number, number>();
   tg.forEach(t => loss.set(t.id, Math.max(loss.get(t.id) || 0, t.dmg)));
   // ordre de jeu : chaque combattant une seule fois ; ceux qui ont déjà joué passent au tour suivant
   const o = Arena.turnOrder(A), seen = new Set(o.now);
-  const later = o.next.filter(id => !seen.has(id)), dead = A.fighters.filter(x => x.hp <= 0).map(x => x.id);
+  const later = o.next.filter(id => !seen.has(id) && id !== f?.id), dead = A.fighters.filter(x => x.hp <= 0).map(x => x.id);
   // fiche : le pion touché (frise ou arène), sinon celui qui joue, sinon (fin) le premier encore debout
   const s = Arena.fighter(A, arenaFocus ?? -1) || f || Arena.alive(A)[0] || A.fighters[0];
   // phrase d'aide, au survol des signes du bandeau
@@ -1092,9 +1097,8 @@ function ouvrirAtelier() {
   import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
     vue: () => (arena ? a3d : b3d),
     montrer(l, sd, adversaire) {
-      nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; terrainOn = true; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
-      g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape }); g.clan = adversaire; g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
-      if (l.domine) g.terrain = M.dominer(g.terrain, l.domine, rand);
+      nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
+      g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape, pays: l.domine }); g.clan = adversaire; g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
       for (const o of [0, 1] as const) S.autoPlace(g, o, (['roi', 'cavalier', 'soldat'] as const).map(type => ({ type, weapon: armes[Math.floor(rand() * armes.length)] })), rand);
       g.phase = 'play'; g.turn = 0;
     },
@@ -1104,7 +1108,7 @@ function ouvrirAtelier() {
 }
 function quitterAtelier() {
   if (!atelier || atelier === true) return;
-  atelier.fermer(); atelier = null; terrainOn = true; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
+  atelier.fermer(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
 }
 document.addEventListener('keydown', e => { if (e.key !== 'F9' || e.repeat) return; e.preventDefault(); if (atelier) quitterAtelier(); else ouvrirAtelier(); });
 newGame(+(qs.get('seed') || 0) || undefined);
@@ -1112,7 +1116,7 @@ newGame(+(qs.get('seed') || 0) || undefined);
 initCampaign({
   playBattle(gg, entries, ai, heure, saison, lieu) {
     nouvellePartie(); campBattle = true; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai;
-    seed = gg.seed; g = gg; g.kanabo = kanabo; terrainOn = true; S.useGame(g);
+    seed = gg.seed; g = gg; g.kanabo = kanabo; S.useGame(g);
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },

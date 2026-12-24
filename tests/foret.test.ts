@@ -43,7 +43,7 @@ test('forêt du plateau : quatre arbres au moins, de tailles différentes (Herv�
     assert.ok(l.every(p => p.z < z - (p.k === 'bambou' || p.h < 1.15 ? 0.1 : 0.3)), 'grand arbre pas au fond de la case, petit arbre ou bambou devant');
     const h = l.filter(p => p.k !== 'bambou').map(p => p.h).sort((a, b) => a - b); assert.ok(h[3] > h[0] * 1.5, 'arbres tous de la même taille'); }
   // sous la neige, les fougères disparaissent : les pousses de cèdre restent, trois par case
-  assert.strictEqual(n.poses.filter(p => p.k === 'cedre-jeune' && !p.front && p.h < 0.45).length, cases.length * 3);
+  assert.strictEqual(n.poses.filter(p => p.k === 'cedre-loin' && !p.front && p.h < 0.45 && Math.min(...cases.map(c => Math.hypot(p.x - toWorld(c.q, c.r).x * 1.2, p.z - toWorld(c.q, c.r).z))) < 1).length, cases.length * 3);
   const bois = (k: string) => n.poses.filter(p => p.k === k).length; assert.ok(cases.length < 4 || bois('tronc') + bois('troncmousse') < cases.length * 1.5, 'bois mort sur toutes les cases : il doit rester discret');
   assert.ok(!n.poses.some(p => p.k === 'arbre'), 'un arbre large cache le pion de la case derrière');
 });
@@ -76,8 +76,8 @@ test('voile des cases où aller : suit le relief, rien du sol ne le perce (Herv�
 test('pins refaits : bois, cœur et bouquets d\'aiguilles, assez fournis et sans excès de facettes', () => {
   for (const n of PINS_REFAITS) { const d = JSON.parse(readFileSync(`src/assets/decor/${n}.json`, 'utf8')), g = forme(d), t = g.attributes.teinte, sortes = [0, 0, 0];
     assert.strictEqual(t.count, g.attributes.position.count); for (let i = 0; i < t.count; i++) sortes[Math.round(t.getW(i) * 2)]++;
-    const petit = n === 'cedre-jeune'; // jeune arbre, posé en nombre : trois fois plus léger
-    assert.ok(petit ? sortes[0] > 400 && sortes[1] > 100 && sortes[2] > 3000 : sortes[0] > 800 && sortes[1] > 300 && sortes[2] > 4000, `${n} : ${sortes}`); assert.ok(g.index!.count / 3 < (petit ? 5000 : 16000), n);
+    const loin = n === 'cedre-loin', petit = n === 'cedre-jeune'; // jeune arbre, posé en nombre : trois fois plus léger ; arbre du dehors : huit fois
+    assert.ok(loin ? sortes[0] > 100 && sortes[1] > 40 && sortes[2] > 1200 : petit ? sortes[0] > 400 && sortes[1] > 100 && sortes[2] > 3000 : sortes[0] > 800 && sortes[1] > 300 && sortes[2] > 4000, `${n} : ${sortes}`); assert.ok(g.index!.count / 3 < (loin ? 2000 : petit ? 5000 : 16000), n);
     let r = 0, b = 0, v = 0; for (let i = 0; i < t.count; i++) if (t.getW(i) < 0.25) { r += t.getX(i); v += t.getY(i); b += t.getZ(i); } assert.ok(r > v && v > b, `${n} : écorce brune, pas violette`); }
   for (const f of ['aiguilles', 'ecorce']) assert.ok(existsSync(`src/assets/decor/${f}.webp`));
 });

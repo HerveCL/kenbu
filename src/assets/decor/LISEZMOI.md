@@ -30,3 +30,7 @@ Forêt (23/12/2026) : `souche2` (souche, « Old Tree Stump ») et `troncmousse` 
 Pins refaits (Hervé, 23/12/2026 : de près, peinture floue, feuillage en paquets, tronc violet) : `cedre`, `pinhaut`, `pin` et `matsu` repartent des originaux (`lire.py` puis `pins.py`) : tronc et branches, cœur sombre du feuillage, puis bouquets d'aiguilles posés sur sa surface, couleur par sommet. Deux peintures communes dessinées par `aiguilles.py` : `aiguilles.webp` (bouquets, transparents) et `ecorce.webp`. 8 000 à 14 000 facettes au lieu de 20 000. `pinroche` aussi, sans son rocher (Hervé, 23/12/2026 : trop différent des nôtres) : seul l'arbre reste, coupé sous ses racines.
 
 Jeune cèdre (Hervé, 23/12/2026 : des arbres plus petits sur les cases de forêt) : `cedre-jeune`, tiré de `cedre` par `tools/objets/catalogue/jeune.mjs` (4 246 facettes au lieu de 14 070).
+
+Arbres du dehors (« Un pays partout », 23/12/2026) : `cedre-loin`, tiré de `cedre` par `node tools/objets/catalogue/jeune.mjs cedre cedre-loin 8 2.4 260` (1 717 facettes), pour les bois hors de la grille, loin ou tout petits.
+
+Temple (24/12/2026) : `temple`, modèle Meshy d'Hervé (`kenbu/objets-3d/lieux/temple.glb`, 6,9 millions de facettes), 50 000 facettes, peinture 2048 px : `lire.py`, `allege.mjs t 50000 p 0.5 -50` puis `emballe.py`. Même recette pour les prochains bâtiments.
