@@ -99,6 +99,13 @@ async function tour(width, height) {
   if (!/^Retraite de/.test(await page.textContent(S + ' h1'))) note('camp-retraite', 'le titre ne parle pas de retraite');
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
   await va('arrivee-objectif', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
+  // l'homme qui mène l'armée d'en face (Hervé, 24/12/2026) : son grand portrait, sa vie, et le combat en quatre lignes ; avec ou sans seigneur, au camp retranché, au château
+  for (const [nom, clan, kind] of [['arrivee-kurogane', 'Kurogane', 'elite'], ['arrivee-yukishiro', 'Yukishiro', 'bataille'], ['arrivee-sans-seigneur', 'Shiranami', 'bataille'], ['arrivee-chateau', 'Kurogane', 'chateau']]) {
+    await va(nom, `(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.step === 2); Object.assign(n, { kind: '${kind}', clan: '${clan}' }); delete n.goal; for (c.seed = 1; c.seed < 99; c.seed++) { d.goto('arrivee'); if (/à la tête du clan/.test(document.querySelector('.arr .titre').textContent) === ('${nom}' === 'arrivee-sans-seigneur')) break; } })()`, 1);
+    const a = await page.evaluate(async () => { const i = document.querySelector('.arr .apor img'); await i?.decode().catch(() => {}); return { grand: i?.naturalWidth, vie: document.querySelector('.arr .recit').textContent.length, titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
+    if (!(a.grand >= 600) || a.vie < 150 || a.lignes !== 4 || !a.titre.includes(clan) || /tête/.test(a.titre) !== (nom === 'arrivee-sans-seigneur')) note(nom + suf, 'présentation du chef ' + JSON.stringify(a));
+    await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
+  }
   await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);
   await ctx.close();
 }

@@ -369,3 +369,20 @@ test('une campagne complète se joue jusqu\'au bout', () => {
     Object.entries(byGoal).filter(([k]) => k.startsWith(ai + ' ')).forEach(([k, s]) => out(`  ${k} : ${s.n} batailles, gagnées ${Math.round(100 * s.won / s.n)} %, objectif rempli ${Math.round(100 * s.met / s.n)} %, ${(s.turns / s.n).toFixed(1)} tours`));
   }
 }, 3600000);
+
+test('le chef de l\'armée ennemie (Hervé, 24/12/2026) : il a un visage et une vie, la fenêtre d\'arrivée montre la bonne armée, et aucun chef ne revient dans la même campagne', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    let c = C.newCampaign({ seed, clan: CLAN }); const vus: string[] = [];
+    while (c.status === 'en_cours') {
+      const l = C.choices(c), n = l.find(x => C.isFight(x.kind)) || l[0], g = C.enter(c, n.id)!; if (!g) continue; // halte : aucune bataille au bout de cette route
+      const armee = C.armeeEnnemie(c, n), m = C.chef(armee), corps = (l: { type: string; portrait?: number; name?: string }[]) => l.map(u => [u.type, u.portrait, u.name].join()).sort();
+      expect(corps(armee)).toEqual(corps(g.units.filter(u => u.owner === 1)));
+      expect(m.type === 'roi' || armee.every(e => e.type !== 'roi')).toBe(true); expect(personnage(1, m.type, m.portrait!).histoire.length).toBeGreaterThan(149);
+      const cles = armee.filter(e => e === m || e.type === 'roi').map(e => cleVisage(1, e.type, e.portrait!)); cles.forEach(k => expect(vus, `graine ${seed}, étape ${n.step}`).not.toContain(k)); vus.push(...cles);
+      // le second essai d'une bataille perdue retrouve la même armée
+      expect(corps(C.battle(c).units.filter(u => u.owner === 1))).toEqual(corps(armee));
+      g.winner = 0; C.accept(c, C.outcome(c, g, [])); c = JSON.parse(JSON.stringify(c));
+    }
+    expect(vus.length).toBeGreaterThan(3);
+  }
+});

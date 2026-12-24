@@ -60,7 +60,7 @@ async function noOverflow(page, name, what) {
   // marche sur la première province : fenêtre d'arrivée, puis placement de ton clan, armée ennemie déjà en place
   await page.click('.campagne .go');
   await page.waitForSelector('[data-act=arrive]');
-  if (!/Arrivée en/.test(await page.textContent('.campagne .arr h1'))) note(name, 'pas de fenêtre d\'arrivée');
+  if (!/Bataille en Mikawa/.test(await page.textContent('.campagne .arr .lieu'))) note(name, 'pas de fenêtre d\'arrivée');
   await page.screenshot({ path: 'shots/campagne-jouee-1b-arrivee.png' });
   await noOverflow(page, name, 'arrivée');
   await page.click('[data-act=arrive]');
