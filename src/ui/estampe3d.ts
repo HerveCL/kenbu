@@ -258,42 +258,6 @@ export function groundMat(repeatX: number, repeatZ: number) {
   return new THREE.MeshToonMaterial({ vertexColors: true, map: t, gradientMap: toonRamp() });
 }
 
-/** Nappes de brume : plans transparents bruités, vides au-dessus du champ de bataille (ellipse rx × rz autour de cx, cz).
- *  Un seul dessin pour toutes les nappes : leurs images côte à côte dans une même toile, de la plus basse à la plus haute. */
-export function fogLayers(cx: number, cz: number, rx: number, rz: number, W: number, D: number, ys: number[], seed = 3) {
-  const out = new THREE.Group(); out.name = 'fog';
-  const S = 256, N = ys.length, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !N) return out;
-  cv.width = S * N; const plans: G[] = [];
-  ys.forEach((y, li) => {
-    const id = c.createImageData(S, S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const wx = cx + (i / S - 0.5) * W, wz = cz + (j / S - 0.5) * D, e = Math.hypot((wx - cx) / rx, (wz - cz) / rz);
-      const f = vn(wx * 0.35 + li * 7, wz * 0.5, seed + li) * 0.6 + vn(wx * 1.1, wz * 1.3, seed + 9 + li) * 0.4;
-      const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = smooth(0.95 + li * 0.08, 1.5 + li * 0.15, e) * smooth(0.3, 0.75, f) * 0.85 * 255;
-    }
-    c.putImageData(id, li * S, 0);
-    const g = new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2).translate(cx, y, cz), uv = g.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setX(k, (li + 0.01 + uv.getX(k) * 0.98) / N); // un peu en retrait : la nappe voisine ne déborde pas
-    plans.push(g);
-  });
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
-  const m = new THREE.Mesh(mergeGeometries(plans, false)!, new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
-  m.renderOrder = 5; m.raycast = () => {}; out.add(m);
-  return out;
-}
-/** Voiles de brume posés sur les cases de marais : un seul dessin pour tous, retournés d'une case à l'autre pour varier. */
-export function wisps(at: [number, number, number][], seed: number) {
-  const S = 128, cv = canvas(S), c = cv?.getContext('2d'); if (!cv || !c || !at.length) return null;
-  const id = c.createImageData(S, S);
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const e = Math.hypot((i / S - 0.5) * 2, (j / S - 0.5) * 2.6), a = (1 - smooth(0.3, 1, e)) * smooth(0.25, 0.8, vn(i / 18, j / 14, seed)) * 0.3; const k = (j * S + i) * 4; id.data[k] = id.data[k + 1] = id.data[k + 2] = 255; id.data[k + 3] = a * 255; }
-  c.putImageData(id, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const g = mergeGeometries(at.map(([x, y, z], i) => { const p = new THREE.PlaneGeometry(2.2, 1.6), uv = p.attributes.uv;
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, i & 1 ? 1 - uv.getX(k) : uv.getX(k), i & 2 ? 1 - uv.getY(k) : uv.getY(k));
-    return p.rotateX(-Math.PI / 2).translate(x, y, z); }), false)!;
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, color: INK.fog, transparent: true, depthWrite: false }));
-  m.renderOrder = 4; m.raycast = () => {}; m.name = 'brume'; return m;
-}
-
 /** Lumière de l'estampe (grand écran) ou lumière d'origine (tant que le paysage n'est pas prêt). */
 export interface LightSet { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; renderer: THREE.WebGLRenderer; base: { sun: number; sunI: number; hs: number; hg: number; hi: number; exp: number } }
 export function lightSet(renderer: THREE.WebGLRenderer, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight): LightSet {

@@ -8,7 +8,7 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield, SCEAU_ATTAQUE } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { dansContour, outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
@@ -41,6 +41,7 @@ import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { reglerOmbre } from './ombres3d';
+import { reglerBrume } from './brume3d';
 import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
@@ -155,6 +156,7 @@ export class Board3D {
   private pawnGroup = new THREE.Group();
   private fanionsLot = lotFanions(() => this.request());
   private markGroup = new THREE.Group();
+  private survolGroup = new THREE.Group(); // case que la souris montre (survolCase.ts)
   private goalGroup = new THREE.Group(); private goalSig = '';
   private proxies: THREE.Mesh[] = [];
   private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; de?: Hex; fan: Voile; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean; vire?: boolean }>();
@@ -263,7 +265,7 @@ export class Board3D {
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
-    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.goalGroup);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.survolGroup, this.goalGroup);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
     surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
@@ -502,7 +504,7 @@ export class Board3D {
     const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
     if (!this.cells.length) return;
     const xs = this.cells.map(c => this.w(c.q, c.r).x), zs = this.cells.map(c => this.w(c.q, c.r).z);
-    this.amb.appliquer(this.big, { lanternes: this.lanternes, ex: Math.max(...xs) - Math.min(...xs), ez: Math.max(...zs) - Math.min(...zs) });
+    this.amb.appliquer(this.big, { lanternes: this.lanternes, ex: Math.max(...xs) - Math.min(...xs), ez: Math.max(...zs) - Math.min(...zs), cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2, sol: WATER_Y + 0.03 });
   }
   private wantStretch(shape: string) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -672,7 +674,7 @@ export class Board3D {
     const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
     if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const ns = p.level - 1, n = ns + (withShield ? 1 : 0);
-      const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
+      const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(32 * n, 32, c => {
         if (withShield) { // petit bouclier plein, même trait que les étoiles
           c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore();
         }
@@ -731,10 +733,10 @@ export class Board3D {
         const g = new THREE.BoxGeometry(len + 0.05, 0.03, 0.07); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate((a.x + b.x) / 2, y + 0.03, (a.y + b.y) / 2); edges.push(g);
       });
     });
-    const fm = new THREE.Mesh(merge(fills), this.got('goalf', () => new THREE.MeshBasicMaterial({ color: 0xb3352a, transparent: true, opacity: 0.26, depthWrite: false })));
+    const fm = new THREE.Mesh(merge(fills), this.got('goalf', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xb3352a, transparent: true, opacity: 0.26, depthWrite: false })));
     // le contour se devine à travers les hautes herbes : dessiné une 2e fois, pâle, sans tenir compte de ce qui est devant
-    const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ color: 0xc3362b })));
-    const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
+    const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b })));
+    const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
     this.goalGroup.add(fm, em, eb);
     // étendard au fond de la case du milieu de la liste
     const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1);
@@ -801,11 +803,11 @@ export class Board3D {
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
-    const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
-    const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
+    const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
+    const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
     // forêt : voile vert clair, sinon le doré rendait la mousse brune comme la vase du marais (Hervé, 23/12/2026)
-    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
-    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
+    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
+    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
       const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
@@ -826,7 +828,7 @@ export class Board3D {
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
       if (p) { // sur une montagne, cadre fin au bord du sommet : plus large, il coulait sur la marche de roche
-        const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
+        const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
     this.taillerRonds();
     this.request();
@@ -838,6 +840,22 @@ export class Board3D {
     const c = this.w(q, r), t = this.terrain[key(q, r)], eau = t === 'riziere', mont = t === 'colline', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + (mont ? 0.035 : 0.02) + plus, mont); // marche de roche : voile plus fin, sinon elle le perce
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, mat); m.userData.sol = true; m.renderOrder = 2; return m;
+  }
+  /** Case sous la souris arrêtée : un trait crème très fin, l'or restant au pion choisi. Renvoie le milieu de son bord du haut, à l'écran. */
+  montrerCase(c: Hex | null) {
+    this.survolGroup.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); this.survolGroup.clear(); this.request();
+    if (!c) return null;
+    const t = this.terrain[key(c.q, c.r)] || 'plaine', w = this.w(c.q, c.r), y = markY(t);
+    const mat = this.got('survolm', () => new THREE.MeshBasicMaterial({ color: 0xf3ead2, transparent: true, opacity: 0.7, depthWrite: false, depthTest: false }));
+    const m = this.surSol(c.q, c.r, 0.9, 0.935, mat, 0.014) || new THREE.Mesh(new THREE.RingGeometry(0.9, 0.935, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), mat);
+    if (!m.userData.sol) { m.position.set(w.x, y + 0.014, w.z); m.scale.x = this.sx; } m.renderOrder = 4; this.survolGroup.add(m);
+    return this.toScreen(new THREE.Vector3(w.x, y, w.z - 0.98));
+  }
+  /** Le point de l'écran est-il dans le contour de cette case (un peu de marge au bord) ? */
+  dansCase(c: Hex, clientX: number, clientY: number) {
+    const w = this.w(c.q, c.r), y = markY(this.terrain[key(c.q, c.r)] || 'plaine');
+    const p = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 3; return this.toScreen(new THREE.Vector3(w.x + Math.cos(a) * 1.03 * this.sx, y, w.z - Math.sin(a) * 1.03)); });
+    return dansContour(p, clientX, clientY);
   }
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
@@ -936,7 +954,7 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  renderNow() { reglerOmbre(); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

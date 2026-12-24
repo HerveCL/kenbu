@@ -372,3 +372,6 @@ html[data-pc=N] .objectif .btip{left:16%;right:auto;top:82%;bottom:auto}html[dat
 .petit-ecran{display:none;position:fixed;inset:0;z-index:50;place-items:center;padding:24px;background:url(./assets/campagne/papier.webp) center/cover #e9e1cd;color:#4a2c18;font:400 17px/1.45 Faustina,serif;text-align:center}
 .petit-ecran p{margin:0;max-width:420px}.petit-ecran b{display:block;margin-bottom:8px;font:700 22px/1.2 Faustina,serif}
 @media(max-width:1099px),(max-height:599px){.petit-ecran{display:grid}}
+
+/* plateau : nom du terrain de la case où la souris s'arrête (survolCase.ts) ; mots seuls, cernés d'encre comme les nombres de pas */
+.casetip{position:fixed;z-index:5;pointer-events:none;color:#f3ead2;font:400 15px/1 Faustina,serif;white-space:nowrap;text-shadow:0 0 2px #171513,0 0 2px #171513,0 0 3px #171513,0 1px 4px #171513}.casetip[hidden]{display:none}
