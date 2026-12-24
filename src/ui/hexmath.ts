@@ -78,9 +78,5 @@ export function arCell(wx: number, wz: number, g: ArGrid): { x: number; y: numbe
   const c = arWorld(best.x, best.y, g), dx = Math.abs(wx - c.x), dz = Math.abs(wz - c.z); // dans l'hexagone le plus proche ?
   return dx <= AR_CASE / 2 + 1e-9 && dx / 2 + dz * Math.sqrt(3) / 2 <= AR_CASE / 2 + 1e-9 ? best : null;
 }
-/** Coupe chaque trait en deux tirets réguliers, le vide tombant sur ses bouts et en son milieu. */
-export function tirets(L: { a: { x: number; z: number }; b: { x: number; z: number } }[]) {
-  return L.flatMap(({ a, b }) => { const p = (t: number) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }); return [[0.08, 0.42], [0.58, 0.92]].map(([s, e]) => ({ a: p(s), b: p(e) })); });
-}
 /** Sol de l'arène et taille des pions dans l'arène (cases plus petites que sur le plateau). */
 export const ARENA_TOP = 0.16, ARENA_PAWN = 0.74;

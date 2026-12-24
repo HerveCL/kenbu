@@ -317,7 +317,7 @@ function zoneSurvol() {
   const vu = A && f && f.owner === 1 && f.hp > 0 && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
   const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (o.hp > 0 ? o.x + ',' + o.y : '-'))].join() : '';
   if (sig === zoneSig) return; zoneSig = sig;
-  a3d.zoneAdverse(vu && { id: vu.id, owner: vu.owner, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
+  a3d.zoneAdverse(vu && { id: vu.id, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
 }
 function arenaTip(id: number | null, x: number, y: number) {
   survole = id; zoneSurvol();

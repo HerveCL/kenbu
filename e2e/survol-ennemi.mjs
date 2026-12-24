@@ -30,7 +30,7 @@ for (const terrain of terrains) {
   await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}-avant.png` });
   await page.mouse.move(p.foe.x, p.foe.y); await page.waitForTimeout(150);
   let z = await zone();
-  if (!z || z.id !== p.foe.id || !z.tirets || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
+  if (!z || z.id !== p.foe.id || z.traits || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
   if (await cam() !== avant) note(terrain, 'la caméra a bougé');
   await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}.png` });
   // les pions bougent pendant qu'on regarde : la zone suit
