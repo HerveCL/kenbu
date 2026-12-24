@@ -1,4 +1,4 @@
-/* Nom du terrain d'une case du plateau (choix A d'Hervé, 24/12/2026) : la souris s'arrête, le nom apparaît ; elle repart ou clique, il s'efface.
+/* Nom du terrain d'une case du plateau (choix A d'Hervé, 24/12/2026) : la souris s'arrête, le nom apparaît et reste tant qu'elle bouge dans la case ; elle en sort ou clique, il s'efface.
    Le clic garde son seul rôle : choisir ou déplacer un pion. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -11,7 +11,7 @@ const page = await (await browser.newContext({ viewport: { width: 1366, height: 
 page.on('pageerror', e => ok(false, 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 const NOMS = { plaine: 'Plaine', bambou: 'Forêt', colline: 'Colline', riziere: 'Marais' }, visible = () => page.isVisible('#casetip');
-const arrete = async p => { await page.mouse.move(p.x + 3, p.y); await page.mouse.move(p.x, p.y); await page.waitForSelector('#casetip:not([hidden])'); };
+const arrete = async p => { await page.mouse.move(700, 5); await page.mouse.move(p.x + 3, p.y); await page.mouse.move(p.x, p.y); await page.waitForSelector('#casetip:not([hidden])'); };
 const lit = () => page.evaluate(() => { const e = document.querySelector('#casetip'), r = e.getBoundingClientRect(), s = getComputedStyle(e); return { t: e.textContent, x: r.x + r.width / 2, bas: r.bottom, gauche: r.x, haut: r.y, droite: r.right, px: parseFloat(s.fontSize), police: s.fontFamily }; });
 try {
   await page.goto(base + '?notuto&seed=8' + (process.env.COMPLET ? '' : '&leger')); await page.evaluate(() => { window.kenbuFast = true; });
@@ -24,7 +24,13 @@ try {
   await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d.walkLeft() === 0);
   const l = await cases(); ok(l.length >= 3, `${l.length} terrains différents sur ce plateau`);
   for (const c of l) { await arrete(c); const e = await lit(), m = await page.evaluate(c => window.kenbu3d.screenOf(c.q, c.r), c);
-    ok(e.t === NOMS[c.t] && Math.abs(e.x - m.x) < 12 && e.bas < m.y && e.haut > 0 && e.gauche > 0 && e.droite < 1366, `${NOMS[c.t]} : écrit au-dessus de sa case`); ok(e.px >= 15 && /Faustina/.test(e.police), 'taille et police du jeu'); }
+    ok(e.t === NOMS[c.t] && Math.abs(e.x - m.x) < 12 && e.bas < m.y && e.haut > 0 && e.gauche > 0 && e.droite < 1366, `${NOMS[c.t]} : écrit au-dessus de sa case`); ok(e.px >= 15 && /Faustina/.test(e.police), 'taille et police du jeu');
+    // la souris bouge dans la case, presque jusqu'aux bords : le nom ne s'efface jamais, même un instant (Hervé, 24/12/2026 : il clignotait, surtout sur la colline)
+    const pts = await page.evaluate(c => { const b = window.kenbu3d, p = [], o = b.screenOf(c.q, c.r), v = b.cells.filter(k => Math.max(Math.abs(k.q - c.q), Math.abs(k.r - c.r), Math.abs(k.q + k.r - c.q - c.r)) === 1).map(k => b.screenOf(k.q, k.r)), rx = Math.max(...v.map(k => Math.abs(k.x - o.x))) / 2;
+      for (let i = 0; i <= 24; i++) { const a = i * Math.PI / 12, k = 0.2 + 0.6 * (i / 24); p.push({ x: o.x + Math.cos(a) * rx * k, y: o.y + Math.sin(a) * rx * k * 0.55 }); }
+      window.eff = 0; window.obs?.disconnect(); (window.obs = new MutationObserver(() => window.eff++)).observe(document.querySelector('#casetip'), { attributes: true, attributeFilter: ['hidden'] }); return p; }, c);
+    for (const p of pts) { await page.mouse.move(p.x, p.y); await page.mouse.move(p.x + 1, p.y + 1); }
+    ok(await visible() && await page.evaluate(() => window.eff) === 0, `${NOMS[c.t]} : le nom reste quand la souris bouge dans la case`); }
   await page.screenshot({ path: 'shots/terrain-case.png' });
   await page.mouse.move(l[0].x, l[0].y); ok(!(await visible()), 'la souris repart : le nom s’efface');
   // la souris qui traverse le plateau sans s'arrêter n'affiche rien

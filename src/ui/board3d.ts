@@ -8,7 +8,7 @@ import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, drawShield, SCEAU_ATTAQUE } from './pictos';
-import { outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
+import { dansContour, outline as outline0, toWorld, TOP, WATER_Y, markY, voileCase, placeDuel, PAWN_H, PAWN_W, RANK_LINES, rankLineY, SQ3 } from './hexmath';
 
 /** Inclinaison de la caméra en degrés, la même pour le plateau et l'arène (choix d'Hervé le 15/12/2026). */
 export const CAM_TILT = 50;
@@ -849,6 +849,12 @@ export class Board3D {
     const m = this.surSol(c.q, c.r, 0.9, 0.935, mat, 0.014) || new THREE.Mesh(new THREE.RingGeometry(0.9, 0.935, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), mat);
     if (!m.userData.sol) { m.position.set(w.x, y + 0.014, w.z); m.scale.x = this.sx; } m.renderOrder = 4; this.survolGroup.add(m);
     return this.toScreen(new THREE.Vector3(w.x, y, w.z - 0.98));
+  }
+  /** Le point de l'écran est-il dans le contour de cette case (un peu de marge au bord) ? */
+  dansCase(c: Hex, clientX: number, clientY: number) {
+    const w = this.w(c.q, c.r), y = markY(this.terrain[key(c.q, c.r)] || 'plaine');
+    const p = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 2 + i * Math.PI / 3; return this.toScreen(new THREE.Vector3(w.x + Math.cos(a) * 1.03 * this.sx, y, w.z - Math.sin(a) * 1.03)); });
+    return dansContour(p, clientX, clientY);
   }
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */

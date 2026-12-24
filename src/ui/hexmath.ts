@@ -28,6 +28,13 @@ export function voileCase(cx: number, cz: number, sx: number, a: number, b: numb
   for (let i = 0; i < R; i++) for (let j = 0; j < T; j++) { const p = i * T + j, q = i * T + (j + 1) % T; idx.push(p, p + T, q, q, p + T, q + T); }
   return { pos, idx };
 }
+/** Le point (x, y) est-il à l'intérieur de ce contour à l'écran (polygone bombé, dans un sens ou dans l'autre) ? */
+export function dansContour(p: { x: number; y: number }[], x: number, y: number) {
+  let sens = 0;
+  for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], k = (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
+    if (k && sens && k * sens < 0) return false; if (k) sens = k; }
+  return true;
+}
 export const markY = (t: TerrainKey) => Math.max(TOP[t], WATER_Y) + 0.012;
 
 /** Attaque en cours : l'attaquant s'arrête au bord de la case, face au défenseur, chacun de son côté de la limite ; personne n'est réduit
