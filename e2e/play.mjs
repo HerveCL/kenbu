@@ -597,7 +597,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
               const D = window.kenbuDebug.Arena, pas = D.neighbors(me).map(n => ({ n, loin: D.behind(me, n) })).find(({ n, loin }) => free(n.x, n.y) && free(loin.x, loin.y)); if (!pas) return null; // deux pas tout droit
               const was = window.kenbuFast; window.kenbuFast = false; a.visible = false; a.walkSeen = []; a.walkFaced = [];
-              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, ...pas.loin } : f) });
+              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, course: undefined, ...pas.loin } : f) }); // marche inventée : sans la charge qu'il vient peut-être de faire
               const e = a.figs.get(me.id), wa = window.kenbuArena3d.cellWorld(pas.n.x, pas.n.y), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
               while (performance.now() - t0 < 1500) { a.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
               const r = { seen: a.walkSeen.slice(), faced: a.walkFaced.slice(), mid, fig, id: me.id };
