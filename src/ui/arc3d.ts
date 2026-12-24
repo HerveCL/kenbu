@@ -54,11 +54,11 @@ let mats: { brin: THREE.Material; encre: THREE.Material; fleche: THREE.Material 
 const M = () => (mats ??= { brin: new THREE.MeshBasicMaterial({ vertexColors: true }), encre: new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }), fleche: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) });
 let brinGeo: THREE.BufferGeometry | null = null, flecheGeo: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
 
-/** Un brin de corde, 1 de long le long de +y : fil clair, et coque d'encre retournée (vue de l'intérieur seulement) en guise de contour. */
+/** Un brin de corde, 1 de long le long de +y : fil clair, et coque d'encre retournée (vue de l'intérieur seulement) en guise de contour ; deux fois plus fine qu'au premier essai (Hervé, 24/12/2026). */
 function brin() {
   if (brinGeo) return brinGeo;
   const pos: number[] = [], col: number[] = [];
-  ([[0.0032, CORDE, false], [0.007, INK.line, true]] as const).forEach(([r, c, retourne]) => {
+  ([[0.0016, CORDE, false], [0.0035, INK.line, true]] as const).forEach(([r, c, retourne]) => {
     const a = new THREE.CylinderGeometry(r, r, 1, 5).translate(0, 0.5, 0).toNonIndexed().attributes.position, k = new THREE.Color(c);
     for (let t = 0; t < a.count; t += 3) for (const i of retourne ? [t, t + 2, t + 1] : [t, t + 1, t + 2]) { pos.push(a.getX(i), a.getY(i), a.getZ(i)); col.push(k.r, k.g, k.b); }
   });
