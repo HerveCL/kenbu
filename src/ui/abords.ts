@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as E from './estampe3d';
 import { saisonOn } from './saisons';
+import { coursDuTorrent, pierresDuTorrent, torrent, type TorrentIn } from './torrent3d';
 import type { Lieu } from './lieux';
 import type { ObjetKey, Pose } from './objets3d';
 import type { TerrainKey } from '../engine/board';
@@ -70,7 +71,7 @@ const meule = () => [uvs(new THREE.ConeGeometry(0.3, 0.62, 12, 4).translate(0, 0
 
 /** Hauteur du bout du tablier dans le modèle du pont (1 de haut). */
 export const PONT_BOUT = 0.56;
-export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: number) => number) {
+export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: number) => number, bruit: (x: number, z: number, k?: number) => number, peintures: TorrentIn = {}) {
   const eau = a.eau, out = new THREE.Group(); out.name = 'abords'; out.userData.lieu = lieu; const obj: G[] = [], poses: Pose[] = [], S = saisonOn(), hiver = S === 'hiver', r = E.rng(77);
   const loin = (x: number) => ecarter([[x, 0]], b.demi)[0][0]; // comme les terrasses et les chemins, si la grille est plus large
   const pos = (gs: G[], x: number, z: number, rot: number, s: number) => { const X = loin(x) + b.cx, Z = z + b.fond, y = hf(X, Z) - 0.03; gs.forEach(g => obj.push(g.scale(s, s, s).rotateY(rot).translate(X, y, Z))); };
@@ -87,19 +88,10 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
   } else {
     { const X = loin(-8.75) + b.cx, Z = -3.2 + b.fond, h = 1.62, rot = -0.33, bout = (d: number) => hf(X + Math.cos(rot) * d, Z - Math.sin(rot) * d); // pont de Meshy (Hervé, 24/12/2026) : tablier au ras des deux berges, pieds dans l'eau
       poses.push({ k: 'pont', x: X, y: Math.max(bout(-1.6), bout(1.6)) + 0.04 - PONT_BOUT * h, z: Z, h, rot, sz: 0.78 }); }
-    lant(-6.2, -3.7); for (let i = 0; i < 46; i++) { const [ex, ez] = eau[Math.floor(r() * eau.length)], an = r() * 6.28, d = 0.75 + r() * 0.75, X = ex + Math.cos(an) * d + b.cx, Z = ez + Math.sin(an) * d + b.fond; if (a.chemin(X, Z) < 0.8 || Math.abs(X - b.cx) < b.demi + 1 && Z > b.fond - 1.4) continue; const h = 0.25 + r() * r() * 0.85; poses.push({ k: h > 0.6 ? 'dresse' : r() < 0.5 ? 'rochers' : 'rochers-petit', x: X, y: hf(X, Z) - h * 0.25, z: Z, h, rot: r() * 6.28 }); }
-    const P: number[] = [], U: number[] = [], ix: number[] = [], L = 8; let long = 0;
-    eau.forEach(([ex, ez], i) => { const n = eau[Math.min(eau.length - 1, i + 1)], p = eau[Math.max(0, i - 1)], dx = n[0] - p[0], dz = n[1] - p[1], l = Math.hypot(dx, dz) || 1, y = hf(ex + b.cx, ez + b.fond) + 0.24; long += l / 2;
-      for (let j = 0; j <= L; j++) { const w = (j / L - 0.5) * 2.6; P.push(ex - dz / l * w + b.cx, y, ez + dx / l * w + b.fond); U.push(j / L, long); if (i && j) { const q = i * (L + 1) + j; ix.push(q - L - 2, q - 1, q - L - 1, q - L - 1, q - 1, q); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(ix); g.computeVertexNormals();
-    const eauMat = new THREE.MeshToonMaterial({ color: 0x587271, gradientMap: E.toonRamp(), side: THREE.DoubleSide, transparent: true, opacity: 0.92, forceSinglePass: true });
-    eauMat.onBeforeCompile = sh => { // filets d'écume qui descendent avec le courant
-      sh.uniforms.uTime = E.WIND.uTime; sh.vertexShader = 'varying vec2 vEau;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vEau = uv;');
-      sh.fragmentShader = 'varying vec2 vEau; uniform float uTime;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-        { float t = uTime * .9, u = vEau.x * 11. + sin(vEau.y * 1.3) * .8, w = vEau.y * 1.9 - t;
-          float f = sin(u * 3.1 + sin(w * .9) * 1.6) * (.6 + .4 * sin(w * 1.3 + u * .6)) * (.75 + .25 * sin(w * 4.7 - u * 1.9)), r = sin(u * 2.3 + w * .35) * sin(w * .8);
-          diffuseColor.rgb *= 1. + .16 * r; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.52, .6, .57), smoothstep(.62, .95, f) * .5 + smoothstep(.34, .5, abs(vEau.x - .5) + .03 * sin(w * 3.)) * .45); }`); };
-    eauMat.customProgramCacheKey = () => 'kenbu-torrent'; const m = new THREE.Mesh(g, eauMat); m.name = 'torrent'; m.receiveShadow = true; out.add(m);
+    lant(-6.2, -3.7); const cours = coursDuTorrent(eau.map(([x, z]) => [x + b.cx, z + b.fond]), hf), horsPont = (X: number, Z: number) => a.chemin(X, Z) > 0.95, { poses: pierres, obs } = pierresDuTorrent(cours, hf, horsPont, r); poses.push(...pierres);
+    { const X = loin(-8.75) + b.cx, Z = -3.2 + b.fond; for (const u of [-1, 1]) for (const v of [-0.5, 0, 0.5]) { const x = X + Math.cos(-0.33) * u - Math.sin(0.33) * v, z = Z + Math.sin(0.33) * u + Math.cos(0.33) * v; let m = 9, s = 0, w = 0; cours.pts.forEach((p, i) => { const d = Math.hypot(x - p.x, z - p.z); if (d < m) { m = d; s = i * cours.S; w = (z - p.z) * cours.dir[i][0] - (x - p.x) * cours.dir[i][1]; } }); obs.push({ s, w, r: 0.09 }); } } // l'eau contourne aussi les poteaux du pont
+    for (let i = 0; i < 46; i++) { const [ex, ez] = eau[Math.floor(r() * eau.length)], an = r() * 6.28, d = 1.05 + r() * 0.6, X = ex + Math.cos(an) * d + b.cx, Z = ez + Math.sin(an) * d + b.fond; if (a.chemin(X, Z) < 0.95 || a.riviere(X, Z) < 0.8 || Math.abs(X - b.cx) < b.demi + 1 && Z > b.fond - 1.4) continue; const h = 0.22 + r() * r() * 0.7; poses.push({ k: h > 0.6 ? 'dresse' : r() < 0.5 ? 'rochers' : 'rochers-petit', x: X, y: hf(X, Z) - h * 0.25, z: Z, h, rot: r() * 6.28 }); }
+    out.add(torrent(cours, obs, hf, bruit, { ...peintures, hiver }));
   }
   if (obj.length) { obj.forEach(g => { if (!g.attributes.normal) g.computeVertexNormals(); }); const g = mergeGeometries(obj, false)!, mat = new THREE.MeshToonMaterial({ map: image(), vertexColors: true, gradientMap: E.toonRamp(), side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => { if (hiver) { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vH = normal.y;'); sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.84), smoothstep(.3,.6,vH));'); } };
