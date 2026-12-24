@@ -55,6 +55,21 @@ describe('bruitages', () => {
     for (let i = 0; i < 20; i++) marcher(['plaine'], 'soldat', 560);
     vus.slice(1).forEach((v, i) => expect(v.f).not.toBe(vus[i].f));
   });
+  it('impacts et morts variés (Hervé, 24/12/2026) : plusieurs sons par bruitage, jamais deux fois de suite le même, calés sur l\'impact', () => {
+    for (const k of ['A8', 'A9', 'A10', 'A14', 'A15', 'A16', 'A17'] as const) expect(SONS[k].length, k).toBeGreaterThan(1);
+    for (const w of ['katana', 'kanabo', 'yumi'] as const) for (const type of ['soldat', 'cavalier'] as const) {
+      const joues = new Map<string, string[]>(); // assez de coups pour que chaque variante sorte, sans dépendre de la chance
+      for (let i = 0; i < 600; i++) {
+        vus.length = 0; coup(w, w !== 'yumi', 200, 1200, [{ type, mort: i % 2 === 0, recule: true }]);
+        vus.forEach(v => joues.set(v.k, [...joues.get(v.k) || [], v.f]));
+        quand(IMPACT[w]).forEach(v => expect(v.dans + v.pic, v.f).toBe(1200));
+      }
+      for (const k of [IMPACT[w], 'A14', type === 'cavalier' ? 'A17' : 'A15', 'A16'] as const) {
+        const l = joues.get(k)!; expect(new Set(l).size, k).toBe(SONS[k].length); l.slice(1).forEach((f, i) => expect(f, k).not.toBe(l[i]));
+      }
+    }
+  });
+  it('aucun bruitage pour les renforts (retiré par Hervé, 24/12/2026)', () => { expect(Object.keys(SONS)).not.toContain('P4'); });
   it('écran trop petit et mode rapide des tests : aucun son', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false })); marcher(['plaine'], 'soldat', 560); expect(vus).toHaveLength(0);
     vi.stubGlobal('matchMedia', () => ({ matches: true })); vi.stubGlobal('window', { kenbuFast: true }); marcher(['plaine'], 'soldat', 560); expect(vus).toHaveLength(0);

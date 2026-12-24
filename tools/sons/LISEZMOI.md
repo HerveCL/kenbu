@@ -4,6 +4,7 @@ Sons choisis par Hervé sur la page « Écoute des bruitages Kenbu » (https://c
 licence CC0 vérifiée sur la page de chaque son (`licences.csv` : titre, auteur, adresse). Règle d'Hervé (21/12/2026) : gratuits et libres de droit seulement.
 
 - `recette.txt` : pour chaque bruitage, le son et l'extrait gardé (Hervé : les sons d'origine étaient trop longs).
+  Plusieurs lignes pour un même bruitage = variantes tirées au hasard (impacts et morts, choisies par Hervé le 24/12/2026).
 - `couper.py <dossier des originaux>` : coupe, met tout au même niveau et écrit la bande `src/assets/sons/bruitages.mp3` avec `src/ui/sons.json`.
   Originaux : `kenbu/sons/originaux-freesound/` dans le dossier du projet. Il faut `ffmpeg` et `numpy`.
 - Force de chaque son dans le jeu : `FORCE` dans `src/ui/son.ts`.
