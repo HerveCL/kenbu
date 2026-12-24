@@ -35,7 +35,7 @@ jobs:
         include: ${{ fromJSON(needs.portee.outputs.morceaux) }}
     name: ${{ matrix.nom }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50 # parties commencées en version complète : jusqu'à 40 min sans carte graphique depuis « Un pays partout » (30 ne suffisait plus, 23/12/2026)
+    timeout-minutes: 80 # parties commencées en version complète : 44 min sans carte graphique le 24/12/2026, plus parfois 15 min pour installer le navigateur (50 ne suffisait plus)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
