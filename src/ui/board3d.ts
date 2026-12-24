@@ -41,6 +41,7 @@ import rocheHiverUrl from '../assets/sols/peint-roche-hiver.webp?url';
 import nenUrl from '../assets/sols/nenuphars.webp?url';
 import { pose, animPart, IDLE_FPS } from './vie3d';
 import { reglerOmbre } from './ombres3d';
+import { reglerBrume } from './brume3d';
 import { marcher } from './son';
 import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
@@ -502,7 +503,7 @@ export class Board3D {
     const rp = this.turn(8, 10); this.rim.position.set(rp.x, 5, rp.z);
     if (!this.cells.length) return;
     const xs = this.cells.map(c => this.w(c.q, c.r).x), zs = this.cells.map(c => this.w(c.q, c.r).z);
-    this.amb.appliquer(this.big, { lanternes: this.lanternes, ex: Math.max(...xs) - Math.min(...xs), ez: Math.max(...zs) - Math.min(...zs) });
+    this.amb.appliquer(this.big, { lanternes: this.lanternes, ex: Math.max(...xs) - Math.min(...xs), ez: Math.max(...zs) - Math.min(...zs), cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2, sol: WATER_Y + 0.03 });
   }
   private wantStretch(shape: string) {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -672,7 +673,7 @@ export class Board3D {
     const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
     if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
       const ns = p.level - 1, n = ns + (withShield ? 1 : 0);
-      const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ map: canvasTex(32 * n, 32, c => {
+      const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(32 * n, 32, c => {
         if (withShield) { // petit bouclier plein, même trait que les étoiles
           c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore();
         }
@@ -731,10 +732,10 @@ export class Board3D {
         const g = new THREE.BoxGeometry(len + 0.05, 0.03, 0.07); g.rotateY(-Math.atan2(b.y - a.y, b.x - a.x)); g.translate((a.x + b.x) / 2, y + 0.03, (a.y + b.y) / 2); edges.push(g);
       });
     });
-    const fm = new THREE.Mesh(merge(fills), this.got('goalf', () => new THREE.MeshBasicMaterial({ color: 0xb3352a, transparent: true, opacity: 0.26, depthWrite: false })));
+    const fm = new THREE.Mesh(merge(fills), this.got('goalf', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xb3352a, transparent: true, opacity: 0.26, depthWrite: false })));
     // le contour se devine à travers les hautes herbes : dessiné une 2e fois, pâle, sans tenir compte de ce qui est devant
-    const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ color: 0xc3362b })));
-    const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
+    const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b })));
+    const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
     this.goalGroup.add(fm, em, eb);
     // étendard au fond de la case du milieu de la liste
     const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1);
@@ -801,11 +802,11 @@ export class Board3D {
 
     this.markGroup.children.forEach(o => { if ((o as THREE.Mesh).geometry && !(o instanceof THREE.Sprite)) (o as THREE.Mesh).geometry.dispose(); });
     this.markGroup.clear();
-    const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
-    const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
+    const gold = this.got('goldm', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xe3c468, transparent: true, opacity: 0.32, depthWrite: false }));
+    const rouge = (cache: boolean) => this.got('redm' + cache, () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b, transparent: true, opacity: cache ? 0.45 : 0.95, depthWrite: false, depthTest: !cache }));
     // forêt : voile vert clair, sinon le doré rendait la mousse brune comme la vase du marais (Hervé, 23/12/2026)
-    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
-    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
+    const mousse = this.got('moussem', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xbfd06a, transparent: true, opacity: 0.26, depthWrite: false }));
+    const eau = this.got('eaum', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xd3e2dc, transparent: true, opacity: 0.2, depthWrite: false })); // marais : l'eau reste bleue
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2));
     v.marks.forEach(m => {
       const t = this.terrain[key(m.q, m.r)] || 'plaine', w = this.w(m.q, m.r), y = markY(t);
@@ -826,7 +827,7 @@ export class Board3D {
     if (v.sel !== null) {
       const p = v.pawns.find(x => x.id === v.sel);
       if (p) { // sur une montagne, cadre fin au bord du sommet : plus large, il coulait sur la marche de roche
-        const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
+        const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
     this.taillerRonds();
     this.request();
@@ -936,7 +937,7 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  renderNow() { reglerOmbre(); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

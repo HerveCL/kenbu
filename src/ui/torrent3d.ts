@@ -2,6 +2,7 @@
    dans les ressauts, contourne chaque pierre (vague de tête, traîne d'écume derrière) et laisse voir les galets du lit près des rives.
    Le courant se lit dans une petite carte calculée une fois (écume et contournement autour des pierres) : rien n'est simulé pendant la partie. */
 import * as THREE from 'three';
+import { BRUME, BRUME_GLSL } from './brume3d';
 import * as E from './estampe3d';
 import { EAU_TEMPS } from './eau3d';
 import { EMPRISE, type ObjetKey, type Pose } from './objets3d';
@@ -85,6 +86,7 @@ varying vec4 vFlot; varying vec2 vSens; varying vec3 vWorld;
 #include <lights_pars_begin>
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
+${BRUME_GLSL}
 float hasard(vec2 p) { p = mod(p, 64.0); return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hasard(i), hasard(i + vec2(1.0, 0.0)), f.x), mix(hasard(i + vec2(0.0, 1.0)), hasard(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -119,6 +121,7 @@ void main() {
   gl_FragColor = vec4(col, clamp(a + eclat * 0.4, 0.0, 0.97) * smoothstep(0.0, 1.2, s) * smoothstep(0.0, 1.2, uLong - s));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uBrume[1].rgb, brumeVue(vWorld, cameraPosition));
 }`;
 
 /** Ruban posé le long du cours ; `som` écrit un sommet. */
@@ -141,7 +144,7 @@ export function torrent(c: Cours, obs: Obstacle[], hf: (x: number, z: number) =>
     P.push(x, h, z); A.push(i * c.S, w, h - sol[q++], c.pente[k]); D.push(c.dir[i][0], c.dir[i][1]); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aFlot', F(A, 4)); g.setAttribute('aSens', F(D, 2)); g.setIndex(I);
   const m = new THREE.ShaderMaterial({ name: 'torrent', lights: true, transparent: true, depthWrite: false, vertexShader: VS, fragmentShader: FS, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-    color: { value: null }, uCourant: { value: carteDuCourant(c.long, obs) }, uVagues: { value: o.vagues || null }, uTemps: EAU_TEMPS, uLong: { value: c.long }, uHiver: { value: o.hiver ? 1 : 0 },
+    color: { value: null }, uCourant: { value: carteDuCourant(c.long, obs) }, uVagues: { value: o.vagues || null }, uTemps: EAU_TEMPS, uBrume: { value: BRUME }, uLong: { value: c.long }, uHiver: { value: o.hiver ? 1 : 0 },
     uSoleil: { value: (o.soleil || new THREE.Vector3(-0.55, 0.62, -0.56)).clone().normalize() }, uSoleilCol: { value: new THREE.Color(0xfff1dc) }, uCielBas: { value: new THREE.Color(0x6f7b78) }, uCielHaut: { value: new THREE.Color(0x4a585d) }, uTeinte: { value: new THREE.Color(0xffffff) } } }); // les cinq dernières : heure de la journée (ambiance3d.ts)
   const e = new THREE.Mesh(g, m); e.name = 'eau'; e.receiveShadow = true; e.renderOrder = -1; out.add(e); return out;
 }

@@ -288,7 +288,7 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 /** Anneau peint au sol : voile de la couleur du clan, bord franc. Plus de lignes de rang en dedans (Hervé, 21/12/2026 : peu lisibles, pas nécessaires). */
 export function groundRing(r: number, top: number) {
   const k = String(top), bord = cerneDe(top), pale = bord === '#1c1613'; // anneau blanc cerné d'encre (neige), anneau noir cerné d'ocre (nuit)
-  if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
+  if (!ringMats.has(k)) ringMats.set(k, new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: tex(256, 256, c => {
       const C = 128, R = 128 / 1.15;
       const gr = c.createRadialGradient(C, C, R * 0.2, C, C, R);
       gr.addColorStop(0, 'rgba(20,16,12,.42)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); // ombre douce sous les pieds

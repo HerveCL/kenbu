@@ -436,7 +436,7 @@ export function natureBoard(v: NatureBoardIn) {
       drape(zones, e.a, e.b, 0.075, surf, 0.016, new THREE.Color(ZONE[p]).getHex()); } }
   });
   // forceSinglePass : sinon three.js dessine deux fois tout ce qui est transparent et visible des deux côtés ; à plat sur le sol, une fois suffit
-  const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f });
+  const trait = (opacity: number, f: number) => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: f, fog: false }); // fog : jamais voilés par la brume
   const gm = grid.mesh(trait(0.34, -2), false), zm = zones.mesh(trait(0.85, -3), false);
   if (gm) { gm.renderOrder = 2; gm.name = 'grille'; out.add(gm); }
   if (zm) { zm.renderOrder = 3; zm.name = 'zones'; out.add(zm); }
