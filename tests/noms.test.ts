@@ -122,9 +122,9 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
   const files = readdirSync(new URL('../src/assets/portraits/', import.meta.url)).filter(f => !f.startsWith('.'));
   assert.ok(files.length >= 2);
   files.forEach(f => {
-    const m = /^(hishi|mitsuboshi)-(soldat|cavalier|roi)-(\d+)\.(webp|png|jpg)$/.exec(f);
+    const m = /^(hishi|mitsuboshi|kurogane|yukishiro)-(soldat|cavalier|roi)-(\d+)\.(webp|png|jpg)$/.exec(f);
     assert.ok(m, 'nom de portrait inattendu : ' + f);
-    assert.ok(+m![3] >= 1 && +m![3] <= P.nbVisages(m![1] === 'hishi' ? 0 : 1, m![2] as S.UnitType), 'numéro hors réserve : ' + f);
+    assert.ok(+m![3] >= 1 && +m![3] <= P.nbVisages(m![1] === 'hishi' ? 0 : 1, m![2] as S.UnitType, m![1][0].toUpperCase() + m![1].slice(1)), 'numéro hors réserve : ' + f);
   });
 });
 
@@ -137,12 +137,12 @@ test('réserve complète : un dessin pour chaque portrait des deux clans (64 en 
   }
 });
 
-test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre clan, et un petit portrait pour chaque homme', async () => {
-  const { readdirSync } = await import('node:fs'), files = readdirSync(new URL('../src/assets/portraits-petits/', import.meta.url));
+test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre clan, et les deux portraits de chaque homme (le grand : la fenêtre d\'arrivée)', async () => {
+  const { readdirSync } = await import('node:fs'), dossiers = ['portraits', 'portraits-petits'].map(d => readdirSync(new URL(`../src/assets/${d}/`, import.meta.url)));
   for (const clan of ['Kurogane', 'Yukishiro']) {
     assert.strictEqual(P.nbVisages(1, 'roi', clan), 3);
     P.reserve(1, 'roi', clan).forEach(n => { assert.ok(P.portraitValide(1, 'roi', n) && !P.reserve(1, 'roi').includes(n)); assert.strictEqual(N.cleanName(P.personnage(1, 'roi', n).nom), P.personnage(1, 'roi', n).nom); });
-    for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) assert.ok(files.includes(`${clan.toLowerCase()}-${t}-${n}.webp`), `${clan}-${t}-${n}`);
+    for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) dossiers.forEach(files => assert.ok(files.includes(`${clan.toLowerCase()}-${t}-${n}.webp`), `${clan}-${t}-${n}`));
     for (let seed = 1; seed < 60; seed++) { const [u] = N.fillIdentities([{ owner: 1, type: 'roi' }] as N.Identity[], S.rng(seed), undefined, clan); assert.ok(P.reserve(1, 'roi', clan).includes(u.portrait!)); }
   }
   assert.strictEqual(P.nbVisages(1, 'roi', 'Hayate'), 4); assert.strictEqual(P.nbVisages(0, 'roi', 'Kurogane'), 4);

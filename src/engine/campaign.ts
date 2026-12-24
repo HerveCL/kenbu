@@ -7,7 +7,7 @@ import {
   TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
 } from './board';
 import { CARACTERES } from './clans';
-import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visages, type Identity } from './names';
+import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
 import { cleVisage, PROMU, portraitValide } from './personnages';
 
 export const STEPS = 8;
@@ -74,6 +74,8 @@ export interface Campaign {
   scout?: boolean;
   /** Koku de la dernière bataille, rappelés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, le rappel s'efface dès qu'il change. */
   gains?: { koku: number; apres: number };
+  /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
+  chefs?: Record<number, string[]>;
   /** Traces de la campagne sur la carte : résultat de chaque province traversée. */
   results: Record<number, 'victoire' | 'defaite' | 'halte'>;
   log: string[];
@@ -240,11 +242,20 @@ export function battle(c: Campaign): Game {
 
 /** Les deux cases du col : le milieu du plateau, en montagne (Hervé, 21/12/2026) : qui tient le col s'y défend mieux. */
 export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
+/** Armée ennemie d'une province, avec ses noms et ses visages : ni ceux du clan, ni ceux de ses morts, ni un chef rencontré ailleurs.
+ *  Tirage à part, pour ne rien changer au reste de la bataille ; toujours le même pour une même province. */
+export function armeeEnnemie(c: Campaign, n: MapNode): (ClanEntry & Identity)[] {
+  const armee = enemyClan(c, n).map(e => ({ ...e, owner: 1 as const })), evites = visages(c.memorial);
+  Object.entries(c.chefs || {}).forEach(([id, l]) => { if (+id !== n.id) l.forEach(k => evites.add(k)); });
+  fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), evites, n.clan);
+  return armee;
+}
+/** Celui qui mène une armée : son daimyō, sinon l'homme de plus haut rang ; à égalité, le premier. */
+export const chef = <T extends { type: UnitType }>(armee: T[]): T => armee.reduce((a, b) => (cost(b.type) > cost(a.type) ? b : a));
 /** Pose l'armée ennemie et l'objectif de la bataille. */
 function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
-  // les visages ennemis ne sont ni ceux du clan ni ceux de ses morts ; tirage à part, pour ne rien changer au reste de la bataille
-  const armee = enemyClan(c, n).map(e => ({ ...e, owner: 1 as const })), goal = n.goal;
-  fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), visages(c.memorial), n.clan);
+  const armee = armeeEnnemie(c, n), goal = n.goal, meneur = chef(armee);
+  (c.chefs ||= {})[n.id] = armee.filter(e => e === meneur || e.type === 'roi').map(e => visageDe(e)!);
   const foes: ClanEntry[] = armee;
   g.style = CARACTERES[n.clan!].style; g.clan = n.clan;
   if (!goal) { autoPlace(g, 1, foes, rand); return; }

@@ -1,7 +1,7 @@
 /* Noms et portraits des pions (demande d'Hervé, déc. 2026) : chaque pion est un personnage (visage, nom, histoire : personnages.ts),
  * dont le joueur peut changer le nom (3 à 6 lettres). Aucun affichage ici : seulement le tirage et les contrôles. */
 import type { Player, UnitType } from './board';
-import { cleVisage, personnage, portraitValide, reserve } from './personnages';
+import { cleVisage, personnage, portraitValide, PROMU, reserve } from './personnages';
 
 /** Prénoms japonais de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé. */
 export const NAMES = [
@@ -36,6 +36,11 @@ export function pickName(taken: string[], rand: () => number): string {
 export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, rand: () => number, evites: Set<string> = new Set(), clan?: string): number {
   const all = reserve(owner, type, clan), libres = all.filter(i => !pris.has(cleVisage(owner, type, i)));
   const neufs = libres.filter(i => !evites.has(cleVisage(owner, type, i)));
+  // plus aucun seigneur nouveau pour l'ennemi : un kiba-musha promu mène l'armée, plutôt qu'un mort qui revient (Hervé, 24/12/2026)
+  if (owner === 1 && type === 'roi' && !neufs.length && evites.size) {
+    const promus = reserve(owner, 'cavalier').filter(i => { const k = cleVisage(owner, 'cavalier', i); return !pris.has(k) && !evites.has(k); });
+    if (promus.length) return PROMU + promus[Math.floor(rand() * promus.length)];
+  }
   const pool = neufs.length ? neufs : libres.length ? libres : all;
   return pool[Math.floor(rand() * pool.length)];
 }

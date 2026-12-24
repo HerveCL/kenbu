@@ -8,7 +8,7 @@ const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou
 const campagne = async (taille, opts = {}) => {
   const page = await nav.newPage({ viewport: taille, ...opts }); page.setDefaultTimeout(process.env.CI ? 120000 : 30000); page.on('pageerror', e => note('erreur', e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
-  await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.clock.install(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`);
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); return page;
 };
@@ -24,12 +24,14 @@ const essai = async taille => {
   if (!/Jour 1 · Printemps/.test(await page.textContent('.cart'))) note(nom, 'date du départ absente du rouleau');
   // clic sur Mikawa : la bataille, sans marche même hors du mode rapide
   await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.hit');
-  if (await ecran() !== 'arrivee' || !/Mikawa/.test(await page.textContent('.arr h1'))) note(nom, 'un clic sur Mikawa ne lance pas la bataille');
+  if (await ecran() !== 'arrivee' || !/Mikawa/.test(await page.textContent('.arr .lieu'))) note(nom, 'un clic sur Mikawa ne lance pas la bataille');
   for (const k of [2, 4, 7]) { // été, automne, dernière marche sur le château
     await etape(page, k); const a = await lire(page), but = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return c.nodes.find(n => n.step === c.step).id; });
     if (await page.locator('.cart .sais .dots i.d').count() !== k) note(nom, `étape ${k + 1} : les points du rouleau ne suivent pas`);
-    await page.click('.campagne .go'); const vus = [];
-    for (let i = 0; i < 40; i++) { const r = await lire(page); if (!r.jour) { if (await ecran() === 'arrivee') break; } else { vus.push(r); if (i === 9) await page.screenshot({ path: `shots/marche-${taille.width}-${k}.png` }); } await page.waitForTimeout(170); }
+    // l'horloge de la page avance au pas de l'essai : sur une machine très lente (GitHub, 24/12/2026), la marche passait en deux ou trois images
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)); await page.evaluate(() => document.querySelector('.campagne .go').click()); const vus = [];
+    for (let i = 0; i < 40; i++) { const r = await lire(page); if (!r.jour) { if (await ecran() === 'arrivee') break; } else { vus.push(r); if (i === 9) await page.screenshot({ path: `shots/marche-${taille.width}-${k}.png` }); } await page.clock.runFor(170); }
+    await page.clock.resume();
     const jours = vus.map(v => v.jour), fin = vus.at(-1);
     if (vus.length < 6 || new Set(jours).size < 5) note(nom, `étape ${k + 1} : les jours ne défilent pas ${jours}`);
     if (jours.some((j, i) => i && j < jours[i - 1])) note(nom, `étape ${k + 1} : les jours reculent ${jours}`);
@@ -48,8 +50,8 @@ const essai = async taille => {
 };
 const calme = async () => { const page = await campagne({ width: 1366, height: 768 }, { reducedMotion: 'reduce' }); await etape(page, 2); await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.campagne .go');
   if (await page.locator('.jours').count() || await page.evaluate(() => window.kenbuDebug.campDebug.screen) !== 'arrivee') note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
-// ensemble en local ; l'un après l'autre sur GitHub, dont la machine ne suivait pas trois pages à la fois (22/12/2026)
+// l'un après l'autre : trois pages à la fois, c'était trop pour GitHub (22/12/2026), et parfois en local (24/12/2026)
 const essais = [() => essai({ width: 1920, height: 1080 }), () => essai({ width: 1366, height: 768 }), calme];
-if (process.env.CI) for (const f of essais) await f(); else await Promise.all(essais.map(f => f()));
+for (const f of essais) await f();
 console.log(bugs.length ? `${bugs.length} problème(s)` : '✓ carte vivante : étendard, bataille d\'un clic, marche, jours et saisons');
 process.exit(bugs.length ? 1 : 0);

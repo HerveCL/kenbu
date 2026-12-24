@@ -20,7 +20,7 @@ export function portraitFichier(owner: Player, type: UnitType, n: number): strin
 /** Adresse de l'image du portrait, ou null s'il n'est pas encore dessiné. */
 export function portraitUrl(owner: Player, type: UnitType, n: number, buste = false): string | null {
   const f = portraitFichier(owner, type, n);
-  for (const dossier of buste ? ['portraits', 'portraits-petits'] : ['portraits-petits']) // Kurogane et Yukishiro, toujours adverses, n'ont que le petit cadrage
+  for (const dossier of buste ? ['portraits', 'portraits-petits'] : ['portraits-petits'])
     for (const ext of ['webp', 'png', 'jpg']) { const u = FILES[`../assets/${dossier}/${f}.${ext}`]; if (u) return u; }
   return null;
 }
@@ -44,8 +44,8 @@ function load(url: string, fini?: () => void, tries = 0) {
 }
 /** Les petits portraits (bandeaux) tout de suite ; les 60 grands bustes une fois la page prête, quelques-uns à la fois, pour ne pas ralentir le démarrage. */
 export function preloadPortraits() {
-  // portraits d'un clan rencontré en campagne : chargés quand sa bataille commence
-  auChangement(a => { Object.entries(FILES).forEach(([f, u]) => { if (f.includes(`/${a}-`) && RENFORT.test(f) && !kept.has(u)) load(u); }); });
+  // petits portraits d'un clan rencontré en campagne : chargés quand sa bataille commence (le grand buste de son chef l'est par la fenêtre d'arrivée)
+  auChangement(a => { Object.entries(FILES).forEach(([f, u]) => { if (f.includes(`-petits/${a}-`) && RENFORT.test(f) && !kept.has(u)) load(u); }); });
   petits.forEach(u => load(u));
   const file = bustes.slice(), suivant = () => { const u = file.shift(); if (u) load(u, suivant); };
   const lancer = () => { for (let k = 0; k < 6; k++) suivant(); };
