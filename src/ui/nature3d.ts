@@ -765,6 +765,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     const reeds: G[] = [], rr = (k: number) => h2(k, 7, 31), nOut = themed ? (peinture() ? 110 : 200) : 110, spread = themed ? 2.4 : 1.3;
     for (let i = 0; i < nOut; i++) { const side = i % 4, t = rr(i) * 2 - 1, out_ = 0.25 + rr(i + 200) * spread;
       const x = side < 2 ? t * (hx + 0.6) : (side === 2 ? -1 : 1) * (hx + out_), z = side < 2 ? (side ? -1 : 1) * (hz + out_) : t * (hz + 0.6);
+      if (new URLSearchParams(location.search).get('roseaux') === 'meshy') { poses.push({ k: 'roseaux', x, y: Math.max(hf(x, z), Y - 0.08), z, h: (0.5 + rr(i + 400) * 0.45) * (side === 0 ? 0.6 : 1), rot: rr(i + 500) * 6.28 }); if (i) continue; }
       reeds.push(E.reed(x, Math.max(hf(x, z), Y - 0.06), z, (0.45 + rr(i + 400) * 0.4) * (side === 0 ? 0.6 : 1), 900 + i)); }
     if (themed && o.nen) { // nénuphars peints d'Hervé (20/12/2026) : massifs autour de la grille, jamais dans la zone quadrillée
       const nen: E.Nenuphar[] = [];
