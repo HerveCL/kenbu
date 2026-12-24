@@ -20,7 +20,7 @@ await click('#randClan'); await attend(['B1|B2|B6'], 'boutons');
 const p = await page.evaluate(() => window.kenbuDebug.sonPret());
 if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navigateur muet ' + JSON.stringify(p));
 
-await click('#toPlace'); // la grande page « Nouvelle partie » couvre le menu (Hervé, 22/12/2026) : réglages depuis le placement
+await click('#toPlace'); // la grande page « Bataille rapide » couvre le menu (Hervé, 22/12/2026) : réglages depuis le placement
 // réglage du volume, gardé après rechargement (la partie simple est sauvegardée)
 await vider(); await click('#menu'); await attend(['B1|B5'], 'bouton ordinaire'); await vider(); await click('#aOpt'); await attend(['B1|B5'], 'réglages'); await page.fill('#modal #volsons', '40');
 if (await page.textContent('#modal #volsonsTxt') !== '40 %') note('volume', 'affichage faux');

@@ -46,6 +46,7 @@ import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, 
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
 import { cadence, reglerCadence } from './ui/horloge';
+import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
@@ -118,6 +119,8 @@ let viewMode: ViewMode = '3d', b3d: Board3D | null = null, a3d: Arena3D | null =
 let queue: Combat[] = [], reports: CombatReport[] = [], turnWho: Player = 0, tutoStep = 0;
 /** Campagne (choix d'Hervé le 21/12/2026) : composition d'un clan de campagne, bataille en cours et ses combats (pour le bilan). */
 let campSetup = false, campBattle = false, campReports: CombatReport[] = [], campMode: 'normal' | 'honneur' = 'normal';
+/** La page de composition ouverte est celle des « Trois provinces » (Hervé, 24/12/2026). */
+let conquete = false;
 
 /** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
 let atelier: { fermer(): void } | true | null = null, decorNo = 0;
@@ -155,13 +158,15 @@ function resumeGame() {
   beginTurn();
 }
 
-/** ?adversaire=Kurogane|Yukishiro : clan affronté en partie simple, pour les essais et les captures. */
+/** Bataille rapide : l'adversaire est tiré de la partie, comme le pays, la saison et l'heure (Hervé, 24/12/2026). */
+const clanPartie = (sd: number) => { const r = S.rng(sd * 7919 + 9); r(); r(); return Camp.CONQUETE[Math.floor(r() * Camp.CONQUETE.length)].clan; };
+/** ?adversaire=Kurogane|Yukishiro|Mitsuboshi : clan affronté en bataille rapide, pour les essais et les captures. */
 const clanEssai = new URLSearchParams(location.search).get('adversaire') || undefined;
 function newGame(sd?: number) {
   if (atelier) { quitterAtelier(); return; } // fin d'une partie jouée dans l'atelier
   nouvellePartie();
   seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); poserLieu(lieuPartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
-  g = S.newGame({ seed, size: boardSize, shape: boardShape });
+  g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed);
   g.kanabo = kanabo; g.rules = { renfort };
   clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
   if (campBattle) { campBattle = false; loadSettings(); }
@@ -404,7 +409,7 @@ function examine(id: number) {
 }
 
 // ---------- panneau ----------
-/** « Nouvelle partie » choisi sur l'écran d'accueil : on ne repropose pas de reprendre la partie (Hervé, 21/12/2026 : doublon). */
+/** « Bataille rapide » choisi sur l'écran d'accueil : on ne repropose pas de reprendre la partie (Hervé, 21/12/2026 : doublon). */
 let newChosen = false;
 /** Noms et portraits du clan en cours de composition (tirés au hasard, sans doublon). */
 let nameMsg = '';
@@ -457,6 +462,13 @@ function departPage(o: { titre: string; gauche: string; cap: number; seigneur: b
     <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}${o.pied}</div></div></div>`;
 }
 function campSetupPage(pts: number) {
+  if (conquete) { const lord = clan.some(c => c.type === 'roi');
+    return departPage({ titre: 'Les trois provinces', cap: Camp.capFor(0), seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la conquête.' : '',
+      gauche: `<p>Ton clan tient Mikawa. Prends les trois provinces voisines, dans l'ordre que tu veux. Chaque terre prise te donne son riz après chaque victoire. Si ton seigneur meurt, la conquête s'achève.</p>
+        <img class="dchat" src="${imgVillage}" alt="">
+        <h3>Tes adversaires</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>`,
+      pied: `<button id="campBack">Retour</button><button id="toCamp" ${lord && pts <= Camp.capFor(0) ? '' : 'disabled'}>Partir à la conquête</button>` });
+  }
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
   return departPage({ titre: 'Nouvelle campagne', cap, seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la campagne.' : '',
@@ -466,19 +478,19 @@ function campSetupPage(pts: number) {
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });
 }
-/** « Nouvelle partie » : la même page que la campagne (style commun des fenêtres, Hervé, 22/12/2026). */
+/** « Bataille rapide » (« Nouvelle partie » avant le 24/12/2026) : la même page que la campagne (style commun des fenêtres, Hervé, 22/12/2026). */
 function partiePage(pts: number) {
   const s = newChosen ? null : readSave(), reste = 6 - pts;
   const reprise = s ? `<div class="dreprise"><h3>Partie en cours</h3><p>Tour ${Math.floor(s.g.turnCount / 2) + 1}, sauvegardée le ${new Date(s.date).toLocaleDateString('fr-FR')}.</p><button id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div>` : '';
-  return departPage({ titre: 'Nouvelle partie', cap: 6, seigneur: false, vide: 'Choisis tes troupes : ta renommée est de 6.', manque: clan.length && reste > 0 ? `Il te reste ${renommee(reste)} à employer.` : '',
-    gauche: `<p>Une bataille contre un clan rival. Il ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
-      <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
+  return departPage({ titre: 'Bataille rapide', cap: 6, seigneur: false, vide: 'Choisis tes troupes : ta renommée est de 6.', manque: clan.length && reste > 0 ? `Il te reste ${renommee(reste)} à employer.` : '',
+    gauche: `<p>Une seule bataille : le clan rival, le terrain, la saison et l'heure sont tirés au hasard. L'adversaire ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
+      <h3>Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
       <h3>Combats</h3>${choixCombat()}`,
     pied: `<button id="campBack">Retour</button><button id="randClan">Clan au hasard</button><button id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button>` });
 }
 const CAMP_MODE = { normal: 'Une bataille perdue peut être recommencée une fois.', honneur: 'Aucun retour en arrière : chaque défaite compte.' };
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
-/** Une phrase par niveau, sous les tuiles de la fenêtre « Nouvelle partie » (aucun niveau ne triche). */
+/** Une phrase par niveau, sous les tuiles de la fenêtre « Bataille rapide » (aucun niveau ne triche). */
 const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voit mal les menaces : pour découvrir le jeu.', normal: 'Joue juste, sans tricher : une partie équilibrée.', difficile: 'Prévoit ta réponse et calcule la fin des combats, sans tricher.' };
 const volTxt = () => (volumeSons() ? volumeSons() + ' %' : 'Coupés');
 const choixCombat = () => choix('Combats', [{ attr: 'data-regle="cmode:arene"', on: combatMode === 'arene', t: 'Dans l\'arène' }, { attr: 'data-regle="cmode:auto"', on: combatMode === 'auto', t: 'Automatiques' }]);
@@ -539,7 +551,7 @@ function playPanel() {
   // pendant que la fenêtre de fin est ouverte, pas de carte « Victoire / Défaite » en double derrière
   const end = g.winner === null || finPlateau || !$('modal').hidden ? '' : `<div class="card"><div class="status"><span class="who p${g.winner === 1 ? 1 : 0}">${g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite'}</span></div>
     <p class="muted" style="margin:6px 0 0">Partie terminée au tour ${turnNo()}.</p>
-    <div class="btns"><button class="primary" id="restart">Nouvelle partie</button></div></div>`;
+    <div class="btns"><button class="primary" id="restart">Bataille rapide</button></div></div>`;
   return end;
 }
 /** Journal commun au plateau et à l'arène, dans l'ordre (la dernière action en bas, surlignée) ; chaque combat est regroupé sous sa ligne « Combat (…) ». */
@@ -712,7 +724,7 @@ $('menu').addEventListener('click', e => { e.stopPropagation(); ouvrirMenu(); })
 
 function render() {
   effacerCase();
-  poserAdversaire(campSetup ? undefined : g?.clan); // couleurs et emblème du clan affronté
+  poserAdversaire(campSetup || g?.phase === 'setup' ? undefined : g?.clan); // couleurs et emblème du clan affronté
   document.body.classList.toggle('inarena', !!arena); $('actionbar').classList.toggle('arena', !!arena);
   actionBar(); turnTag();
   const inPlay = !!g && g.phase === 'play';
@@ -746,14 +758,14 @@ $('panel').addEventListener('click', e => {
   // difficulté choisie sur l'écran de démarrage, bien en vue (Hervé, 21/12/2026) ; aussi dans les Réglages du menu
   if (d.lvl && S.AI_LEVELS.includes(d.lvl as S.AiLevel)) { aiLevel = d.lvl as S.AiLevel; saveSettings(); render(); return; }
   if (d.cmode) { campMode = d.cmode as 'normal' | 'honneur'; render(); return; }
-  if (b.id === 'toCamp') { campSetup = false; startCampaign(clan.map(c => ({ ...c })), campMode, aiLevel); return; }
+  if (b.id === 'toCamp') { campSetup = false; startCampaign(clan.map(c => ({ ...c })), conquete ? 'normal' : campMode, aiLevel, conquete ? 'provinces' : undefined); return; }
   if (b.id === 'campBack') { campSetup = false; clan = []; render(); showAccueil(); return; }
   if (d.visage) { choisirVisage(+d.visage); return; }
   if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
-  else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai; g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
@@ -770,7 +782,7 @@ function regler(id: string, v: string) {
   else if (id === 'plein') plein(v === 'oui');
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) aiLevel = v as S.AiLevel;
 }
-// lignes de choix : fenêtre « Nouvelle partie » et Réglages
+// lignes de choix : fenêtre « Bataille rapide » et Réglages
 document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('.dopt button'); if (!b || !(b.dataset.regle || b.closest('#modal'))) return;
   if (b.dataset.regle) { const [id, v] = b.dataset.regle.split(':'); regler(id, v); } else regler('ailevel', b.dataset.lvl || '');
@@ -1030,7 +1042,7 @@ function showReports(list: CombatReport[], who: Player) {
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
     const art = g.draw ? '' : `<img class="endart" src="${g.winner === 0 ? imgVictoire : imgDefaite}" alt="" width="560" height="560" decoding="async">`;
     h += `<div class="fight end">${art}<h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
-      <div class="btns"><button class="primary" id="again">Nouvelle partie</button><button id="look">Voir le plateau</button></div>`;
+      <div class="btns"><button class="primary" id="again">Nouvelle bataille</button><button id="look">Voir le plateau</button></div>`;
   } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
@@ -1067,8 +1079,9 @@ function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   const pions = (x: Game) => x.phase === 'placement' ? 'placement des pions' : `tour ${Math.floor(x.turnCount / 2) + 1}, ${[0, 1].map(o => x.units.filter(u => u.owner === o).length).join(' pions contre ')}`;
   if (menuEnJeu) l.push(b('aBack', campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', arena ? 'combat en cours' : pions(g)));
   else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
-  if (cs && !(menuEnJeu && campBattle)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
-  l.push(b('aNew', 'Nouvelle partie'), b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
+  if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
+  const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
+  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
   l.push(b('aQuit', 'Quitter'));
   return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
 }
@@ -1077,7 +1090,7 @@ function quitter() {
   if (pc()) { pc()!.quitter(); return; }
   window.close(); // marche seulement si le jeu a été ouvert dans sa propre fenêtre
   $('modalBody').className = 'card';
-  $('modalBody').innerHTML = `<h2>Quitter le jeu</h2><p>${readSave() || readCampaign() ? 'Ta progression est enregistrée. Une partie en cours reprend au début du tour.' : 'Rien à enregistrer pour l\'instant.'}</p><p>Tu peux fermer cette page.</p><div class="btns"><button class="primary" id="setDone">Retour au menu</button></div>`;
+  $('modalBody').innerHTML = `<h2>Quitter le jeu</h2><p>${readSave() || readCampaign() || readCampaign('provinces') ? 'Ta progression est enregistrée. Une partie en cours reprend au début du tour.' : 'Rien à enregistrer pour l\'instant.'}</p><p>Tu peux fermer cette page.</p><div class="btns"><button class="primary" id="setDone">Retour au menu</button></div>`;
   $('modal').hidden = false;
 }
 /** Le casque rouge ou Échap, en pleine partie. */
@@ -1100,7 +1113,8 @@ $('accueil').addEventListener('click', e => {
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
   if (b.id === 'aCampResume') { resumeCampaign(); return; }
-  campSetup = b.id === 'aCamp';
+  if (b.id === 'aProv' && readCampaign('provinces')) { resumeCampaign('provinces'); return; }
+  conquete = b.id === 'aProv'; campSetup = conquete || b.id === 'aCamp';
   if (campSetup) { newGame(); preloadCampaign(); }
   newChosen = true; render();
   if (!store.get(TUTO_KEY)) showTuto(0);
@@ -1126,12 +1140,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 
 window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
   /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
-  campFinish(won: boolean, fallen = 0, xp = 0) {
+  campFinish(won: boolean, fallen = 0, xp = 0, indemnes = false) {
     if (!campBattle) return false;
     if (placing && placing.length) { S.autoPlace(g, 0, placing); placing = []; }
     const mine = g.units.filter(u => u.owner === 0).sort((x, y) => S.TYPES[x.type].cost - S.TYPES[y.type].cost);
     const gone = new Set(won ? mine.slice(0, fallen).map(u => u.id) : mine.map(u => u.id));
-    g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
+    if (!indemnes) g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
@@ -1182,6 +1196,7 @@ initCampaign({
     hideAccueil(); $('modal').hidden = true; render();
   },
   home(note) { showAccueil(note); },
+  recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
 if (qs.get('essai') === 'decors') ouvrirAtelier();

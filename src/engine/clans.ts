@@ -4,7 +4,8 @@
 import type { Style, WeaponKey } from './board';
 
 export interface Caractere {
-  style: Style;
+  /** absente : il joue sans manière particulière */
+  style?: Style;
   /** chance qu'un daimyō mène l'armée (toujours au château), et chance de prendre un cavalier quand il reste 2 de renommée */
   roi: number; cavalier: number;
   /** armes préférées : portées par sept pions sur dix, les autres au hasard */
@@ -13,6 +14,8 @@ export interface Caractere {
   texte: string;
 }
 export const CARACTERES: Record<string, Caractere> = {
+  // le clan rival des parties simples : aucune manière particulière
+  Mitsuboshi: { roi: 0.5, cavalier: 0.4, armes: ['katana', 'yumi', 'wakizashi', 'nodachi', 'kanabo'], texte: 'a des troupes et des armes de toute sorte' },
   // ils chargent
   Hayate: { style: 'charge', roi: 0.4, cavalier: 0.95, armes: ['katana', 'wakizashi'], texte: 'vient surtout à cheval, le sabre à la main' },
   Shiranami: { style: 'charge', roi: 0.3, cavalier: 0.1, armes: ['katana', 'wakizashi'], texte: 'lance une foule de fantassins armés de sabres' },
