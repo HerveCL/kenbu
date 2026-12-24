@@ -95,16 +95,19 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     : page.evaluate(([q, r]) => { document.querySelector(`polygon[data-q="${q}"][data-r="${r}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, [q, r]);
   // arène : en relief, clics à l'écran sur le dessin ; en 2D, les éléments SVG
   // la caméra de l'arène peut glisser vers un pion : viser pendant qu'elle bouge, c'est cliquer à côté (23/12/2026) ; on attend qu'elle soit posée
-  const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 20000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
+  // (jusqu'à 3 minutes : sans carte graphique, une seule image peut en prendre une)
+  const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 180000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
   const clickFig = id => vp.v3d ? posee().then(() => page.evaluate(id => window.kenbuArena3d.tapFighter(id), id)).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
   const clickACell = (x, y) => vp.v3d ? posee().then(() => page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y])).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
   // retour au mode rapide après un geste joué à vitesse réelle : la main doit d'abord passer au pion suivant (case d'or, bandeau), une fois le geste fini.
-  // Une machine sans carte graphique met jusqu'à une minute par image (24/12/2026) : on attend l'image qui la fait passer ; si elle ne passe jamais, l'essai échoue
+  // Une machine sans carte graphique met jusqu'à une minute par image (24/12/2026) : on attend l'image qui la fait passer,
+  // puis que la caméra ait fini de glisser vers ce pion (revenir au mode rapide avant la laissait en chemin) ; si elle ne passe jamais, l'essai échoue
   const reprendreVite = async () => {
-    const passe = await page.waitForFunction(() => { const a = window.kenbuArena3d; return !window.kenbuDebug.arena || !a || !a.tenu ? (window.kenbuFast = true) : false; }, null, { timeout: 180000, polling: 100 }).then(() => true).catch(() => false);
+    const passe = await page.waitForFunction(() => { const a = window.kenbuArena3d; return !window.kenbuDebug.arena || !a || (!a.tenu && !a.camState().gliding) ? (window.kenbuFast = true) : false; }, null, { timeout: 180000, polling: 100 }).then(() => true).catch(() => false);
     if (!passe) { note(vp.name, 'arène : la main ne passe pas au pion suivant après la fin du geste'); await page.evaluate(() => { window.kenbuFast = true; }); }
     await page.waitForTimeout(100); }; // l'écran se redessine juste après
   const checkArena3d = async when => {
+    if (await page.evaluate(() => !!window.kenbuArena3d && !!window.kenbuDebug.arena)) await posee(); // on juge la vue une fois la caméra arrivée, comme le joueur
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
