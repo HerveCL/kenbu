@@ -28,7 +28,7 @@ try {
   const touche = await page.evaluate(L => L.map(v => { const [h, d, b] = v.coins, P = []; for (let i = 1; i < 8; i++) for (const k of [0.25, 0.5, 0.75]) P.push(window.kenbu3d.pick(h.x + (d.x - h.x) * k + (b.x - d.x) * i / 8, h.y + (d.y - h.y) * k + (b.y - d.y) * i / 8).unitId);
     return { part: P.filter(id => id === v.id).length / P.length, vide: P.filter(id => id === null).length / P.length }; }), vue);
   ok(touche.every(t => t.part > 0.2 && t.vide < 0.2), 'clic sur la toile = clic sur le pion ' + JSON.stringify(touche.map(t => [+t.part.toFixed(2), +t.vide.toFixed(2)])));
-  const calls = await page.evaluate(() => { const g = window.kenbu3d.scene.getObjectByName('fanions'); return g.children.length; }); ok(calls === 2, 'tous les fanions dessinés en deux fois');
+  const calls = await page.evaluate(() => { const g = window.kenbu3d.scene.getObjectByName('fanions'); return g.children.map(o => o.name).sort().join(); }); ok(calls === 'etoiles,hampes,toiles', 'tous les fanions dessinés en trois fois, quel que soit leur nombre (hampes, toiles, étoiles)');
   const mien = vue.find((v, i) => v.moi && touche[i].part > 0.9) || vue.find(v => v.moi); await page.mouse.click(mien.c.x, mien.c.y); ok(await page.evaluate(() => window.kenbuDebug.selected) === mien.id, 'pion choisi par son fanion');
 
   // attaque : personne n'est réduit, face à face de part et d'autre du bord

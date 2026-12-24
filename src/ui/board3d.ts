@@ -48,7 +48,7 @@ import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
-import { fanion, etendardObjectif, FANION, lotFanions, type Voile } from './etendards3d';
+import { fanion, etendardObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
 import { pousse, solDeSaison } from './saisons';
@@ -67,11 +67,12 @@ export const STAR_PX = 32;
 export function drawStars(c: CanvasRenderingContext2D, n: number, from = 0) {
   for (let i = 0; i < n; i++) {
     const x = STAR_PX * (i + from + 0.5); c.beginPath(); for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, rr = j % 2 ? 5.6 : 13.5; c.lineTo(x + rr * Math.cos(a), 17 + rr * Math.sin(a)); } c.closePath();
-    c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+    c.fillStyle = '#e8c15a'; c.fill(); c.strokeStyle = '#14110e'; c.lineWidth = 1.8; c.lineJoin = 'round'; c.stroke();
   }
 }
-/** Étoiles d'expérience et écusson de défense : taille d'une étoile et hauteur au-dessus du fanion (Hervé, 23/12/2026 : près de l'étendard, lisibles). */
-export const XP_STAR = { s: 0.24, dy: 0.15 };
+/** Écusson de défense : taille et hauteur au-dessus du fanion, un tiers plus petit et trait plus fin (Hervé, 24/12/2026) ; les étoiles sont cousues sur la toile
+ *  (`ETOILES` dans etendards3d.ts). Pion en bois du plan simple : écusson et étoiles en ligne au-dessus de lui, comme avant. */
+export const ECUSSON = { s: 0.17, dy: 0.1 }, XP_BOIS = 0.2;
 /** Cases étirées en largeur sur grand écran (PC). */
 export const PC_STRETCH = 1.2;
 
@@ -674,21 +675,18 @@ export class Board3D {
       g.add(m1, m2, m3);
     }
     // fanion dans le dos (Hervé, 23/12/2026) ; posé et penché avec le corps par suivreDos
-    const fan = fanion(p.owner, p.type, p.id * 1.3), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
+    const fan = fanion(p.owner, p.type, p.id * 1.3, p.level - 1), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
     fan.objet.traverse(o => { o.userData.fanion = true; }); dos.add(fan.objet); dos.scale.setScalar(1 / PC_PAWN); dos.position.y = H * 0.62; g.add(dos);
-    const withShield = p.guard; // bonus de défense : petit écusson juste devant les étoiles (choix A d'Hervé, 21/12/2026)
-    if (p.level > 1 || withShield) { // expérience (et A : bouclier à côté des étoiles) : petites étoiles dorées au-dessus du pion, toujours face au joueur (comme les ★ du plan 2D ; Hervé préfère les étoiles aux losanges)
-      const ns = p.level - 1, n = ns + (withShield ? 1 : 0);
-      const xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(32 * n, 32, c => {
-        if (withShield) { // petit bouclier plein, même trait que les étoiles
-          c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore();
-        }
+    const withShield = p.guard, ns = this.big ? 0 : p.level - 1, n = ns + (withShield ? 1 : 0); // sur PC, le niveau se lit sur la toile du fanion (choix C d'Hervé, 24/12/2026)
+    if (n) {
+      const K = 4, xs = new THREE.Sprite(this.got('xp' + ns + (withShield ? 'b' : ''), () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(32 * K * n, 32 * K, c => {
+        c.scale(K, K);
+        if (withShield) { c.save(); c.translate(16, 16); c.scale(1.25, 1.25); c.translate(-12, -12.3); drawShield(c); c.restore(); }
         drawStars(c, ns, withShield ? 1 : 0);
       }), transparent: true, depthWrite: false })));
-      xs.name = ns > 0 ? 'xp' : 'garde'; xs.userData.level = p.level; xs.userData.guard = withShield;
-      const XS = XP_STAR; // juste au-dessus du fanion (grand écran), sinon du pion en bois
-      xs.scale.set(XS.s * n, XS.s, 1);
-      if (this.big) { xs.position.set(fan.largeur * 0.6, FANION.hampe + XS.dy, 0); xs.userData.base = [XS.s * n, XS.s]; fan.objet.add(xs); } else { xs.position.set(0, H + 0.3, 0); g.add(xs); }
+      xs.name = ns > 0 ? 'xp' : 'garde'; xs.userData.level = p.level; xs.userData.guard = withShield; xs.renderOrder = 4; // devant les traits de zone et de case, qui le barraient
+      if (this.big) { xs.scale.setScalar(ECUSSON.s); xs.position.set(fan.largeur * 0.6, FANION.hampe + ECUSSON.dy, 0); xs.userData.base = ECUSSON.s; fan.objet.add(xs); }
+      else { xs.scale.set(XP_BOIS * n, XP_BOIS, 1); xs.position.set(0, H + 0.3, 0); g.add(xs); }
     }
     g.traverse(o => { o.userData.id = p.id; });
     return { obj: g, h: H, fan };
@@ -865,7 +863,7 @@ export class Board3D {
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
   private taillerRonds() {
-    this.pawns.forEach(e => { const xs = e.obj.getObjectByName('xp') || e.obj.getObjectByName('garde'), b = xs?.userData.base as number[] | undefined; if (xs && b) { const k = 1 / Math.sqrt(this.zoom); xs.scale.set(b[0] * k, b[1] * k, 1); } });
+    this.pawns.forEach(e => { const x = e.obj.getObjectByName('garde'), b = x?.userData.base as number | undefined; if (x && b) x.scale.setScalar(b / this.zoom); }); // écusson : même taille à l'écran de près
     this.markGroup.children.forEach(o => { const u = o.userData; if (u.sceau) o.scale.setScalar(u.sceau / this.pixels(o, 1)); if (u.rond) o.scale.setScalar(u.pas ? 32 / this.pixels(o, 1) : u.rond / (this.big ? this.zoom : 1)); });
   }
   /** Hauteur à l'écran, en pixels, d'un objet haut de `h` à cet endroit. */
@@ -1030,8 +1028,12 @@ export class Board3D {
   /** Pour les tests : cases des pions dessinés. */
   /** Pour les tests : niveau affiché par les étoiles d'expérience de chaque pion (1 = aucune étoile) et position à l'écran. */
   xpShown() {
-    return [...this.pawns.entries()].map(([id, e]) => { const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null };
-      const v = new THREE.Vector3(); xs.getWorldPosition(v); return { id, level: xs.userData.level as number, pt: this.toScreen(v), lift: xs.position.y - (this.big ? FANION.hampe : e.h), size: xs.scale.y, fig: !!e.obj.getObjectByName('figurine') }; });
+    return [...this.pawns.entries()].map(([id, e]) => { const v = new THREE.Vector3(), fig = !!e.obj.getObjectByName('figurine');
+      if (this.big) { if (!e.fan.etoiles) return { id, level: 1, pt: null }; // milieu de la rangée d'étoiles, sur la toile
+        const P = e.fan.toile.geometry.attributes.position, larg = P.count / 25; v.fromBufferAttribute(P, Math.round((ETOILES.de + ETOILES.a) / 2) * larg + (larg >> 1)); e.fan.toile.updateWorldMatrix(true, false);
+        return { id, level: e.fan.etoiles + 1, pt: this.toScreen(e.fan.toile.localToWorld(v)), size: e.fan.largeur * ETOILES.rayon * 2, fig }; }
+      const xs = e.obj.getObjectByName('xp'); if (!xs) return { id, level: 1, pt: null }; xs.getWorldPosition(v);
+      return { id, level: xs.userData.level as number, pt: this.toScreen(v), size: xs.scale.y, fig }; });
   }
   pawnCells() { return [...this.pawns.entries()].map(([id, e]) => ({ id, ...e.to })); }
   /** Pour les tests : nombre de couleurs différentes à l'écran (un écran noir ou vide en a très peu). */

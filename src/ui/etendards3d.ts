@@ -9,7 +9,7 @@ import { toonRamp } from './estampe3d';
 import { rendu } from './leger';
 import { angleDiff } from './marche';
 import { RANK_LINES } from './hexmath';
-import { auChangement } from './blason';
+import { auChangement, estPale } from './blason';
 import { TEAM } from './pictos';
 
 const URLS = import.meta.glob('../assets/etendards/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -35,6 +35,11 @@ export function onde(u: number, v: number, t: number, w: number, elan = 0): [num
   ];
 }
 
+/** Étoiles de niveau cousues sur la toile, sous les chevrons (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
+ *  toile qui les portent (entre le dernier chevron et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
+export const ETOILES = { de: 17, a: 20, rayon: 0.155, pas: 0.3 };
+/** Or sur les toiles colorées, encre sur la toile blanche, où l'or se perdrait. */
+export const COUL_ETOILES = ['#efc65c', '#2a2b30'];
 const cache = new Map<string, unknown>();
 const got = <T,>(k: string, f: () => T): T => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k) as T; };
 /** Toile éclairée par la scène, plus un peu de lumière propre : à contre-jour, les signes doivent rester lisibles. */
@@ -71,6 +76,19 @@ function toileObjectif(kanji: string, pret: () => void) {
   });
 }
 
+/** 0 à 3 étoiles côte à côte, une ligne en or et une à l'encre : une seule image pour tous les fanions. */
+function matEtoiles() {
+  return got('etoiles', () => {
+    const L = 256, H = Math.round(L * (ETOILES.a - ETOILES.de) / NY / RATIO), cv = document.createElement('canvas'); cv.width = L * 4; cv.height = H * 2;
+    const c = cv.getContext('2d')!;
+    COUL_ETOILES.forEach((col, l) => { c.fillStyle = col; for (let n = 1; n < 4; n++) for (let i = 0; i < n; i++) {
+      const x = L * (n + 0.5 + (i - (n - 1) / 2) * ETOILES.pas), y = H * (l + 0.5) + L * 0.01; c.beginPath();
+      for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = L * ETOILES.rayon * (j % 2 ? 0.46 : 1); c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); c.fill();
+    } });
+    const map = regler(new THREE.CanvasTexture(cv)), m = matToile(map, 0.34); m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; return m;
+  });
+}
+
 /** Hampe de bambou à nœuds, traverse, liens ; `dos` : étui de bois et cordes qui la tiennent au dos du guerrier. */
 function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
   const w = toile * RATIO, r = ht * 0.0075, top = ht * 0.975, jeu = w * 0.12, L: THREE.BufferGeometry[] = [];
@@ -93,7 +111,7 @@ function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
   return mergeGeometries(L, false)!;
 }
 
-export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; haut: number; largeur: number; libere(): void }
+export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; /** étoiles de niveau, 0 à 3 */ etoiles: number; haut: number; largeur: number; libere(): void }
 const NX = 8, NY = 24;
 /** Invisible, mais touché par le clic : la hampe et la toile de chaque fanion, dessinées ensemble par `lotFanions`. */
 const fantome = () => got('fantome', () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
@@ -113,7 +131,7 @@ function etendard(mat: THREE.Material | null, ht: number, toile: number, dos: bo
   };
   onduler();
   return {
-    objet: g, toile: m, col: 0, haut: ht, largeur: w, angle: () => ang,
+    objet: g, toile: m, col: 0, etoiles: 0, haut: ht, largeur: w, angle: () => ang,
     avance(dt, cap) {
       dt = Math.min(0.05, dt); elan += ((cap === null ? 0 : 1) - elan) * Math.min(1, dt * 5); t += dt * (1 + 0.9 * elan);
       // ressort amorti : la toile prend le vent, dépasse un peu, puis se cale, comme une voile qui vire
@@ -125,7 +143,7 @@ function etendard(mat: THREE.Material | null, ht: number, toile: number, dos: bo
   };
 }
 /** Fanion porté dans le dos par un guerrier du plateau. */
-export const fanion = (owner: Player, type: UnitType, graine: number): Voile => Object.assign(etendard(null, FANION.hampe, FANION.toile, true, graine), { col: colonne(owner, type) });
+export const fanion = (owner: Player, type: UnitType, graine: number, etoiles = 0): Voile => Object.assign(etendard(null, FANION.hampe, FANION.toile, true, graine), { col: colonne(owner, type), etoiles });
 const matBois = () => got('bois', () => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }));
 /** Hampe et son trait d'encre en une seule forme (trait : même forme un peu plus grosse, retournée). */
 function hampeEncree() {
@@ -136,18 +154,23 @@ function hampeEncree() {
   const e = new THREE.Color(0x1c1613), c = t.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, e.r, e.g, e.b);
   return mergeGeometries([b, t], false)!;
 }
-/** Tous les fanions des guerriers en deux dessins (hampes, toiles) au lieu de cinq par pion ; `placer` suit chaque fanion avant chaque image. */
+/** Tous les fanions des guerriers en trois dessins (hampes, toiles, étoiles) au lieu de cinq par pion ; `placer` suit chaque fanion avant chaque image. */
 export function lotFanions(pret: () => void, max = 24) {
   const N = (NX + 1) * (NY + 1), groupe = new THREE.Group(); groupe.name = 'fanions';
   const bois = new THREE.InstancedMesh(hampeEncree(), matBois(), max), geo = new THREE.BufferGeometry(), modele = new THREE.PlaneGeometry(1, 1, NX, NY).index!;
   const pos = new THREE.BufferAttribute(new Float32Array(max * N * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(max * N * 3), 3), uv = new THREE.BufferAttribute(new Float32Array(max * N * 2), 2), index: number[] = [];
   for (let k = 0; k < max; k++) for (let i = 0; i < modele.count; i++) index.push(k * N + modele.getX(i));
   geo.setIndex(index); geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('uv', uv);
+  // étoiles : mêmes points que la toile, donc mêmes plis et même vent, sur ses seules rangées du bas
+  const geoE = new THREE.BufferGeometry(), uvE = new THREE.BufferAttribute(new Float32Array(max * N * 2), 2), { de, a: fin } = ETOILES, indexE: number[] = [], parE = (fin - de) * NX * 6;
+  for (let k = 0; k < max; k++) for (let i = de * NX * 6; i < fin * NX * 6; i++) indexE.push(k * N + modele.getX(i));
+  geoE.setIndex(indexE); geoE.setAttribute('position', pos); geoE.setAttribute('normal', nor); geoE.setAttribute('uv', uvE);
+  const etoiles = new THREE.Mesh(geoE, matEtoiles()); etoiles.name = 'etoiles'; etoiles.renderOrder = 3; etoiles.frustumCulled = false; etoiles.raycast = () => {}; groupe.add(etoiles);
   const toiles = new THREE.Mesh(geo, toilesClans(pret)), v = new THREE.Vector3(), nm = new THREE.Matrix3();
   for (const m of [bois, toiles]) { m.castShadow = true; m.frustumCulled = false; m.raycast = () => {}; groupe.add(m); }
   bois.name = 'hampes'; toiles.name = 'toiles';
   return { groupe, placer(fans: Voile[]) {
-    const n = Math.min(max, fans.length); groupe.visible = n > 0; bois.count = n; geo.setDrawRange(0, n * modele.count);
+    const n = Math.min(max, fans.length); groupe.visible = n > 0; bois.count = n; geo.setDrawRange(0, n * modele.count); geoE.setDrawRange(0, n * parE); etoiles.visible = fans.some(f => f.etoiles > 0);
     for (let k = 0; k < n; k++) {
       const f = fans[k], m = f.toile, P = m.geometry.attributes.position, Q = m.geometry.attributes.normal, U = m.geometry.attributes.uv;
       f.objet.updateWorldMatrix(true, true); bois.setMatrixAt(k, f.objet.matrixWorld); nm.getNormalMatrix(m.matrixWorld);
@@ -155,9 +178,10 @@ export function lotFanions(pret: () => void, max = 24) {
         v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.setXYZ(k * N + i, v.x, v.y, v.z);
         v.fromBufferAttribute(Q, i).applyNormalMatrix(nm); nor.setXYZ(k * N + i, v.x, v.y, v.z);
         uv.setXY(k * N + i, (f.col + 0.01 + 0.98 * U.getX(i)) / COLS, U.getY(i)); // un cheveu en dedans : la toile voisine ne déborde pas
+        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col > 2 && estPale(1) ? 1 : 0)) / 2);
       }
     }
-    bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = true;
+    bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = uvE.needsUpdate = true;
   } };
 }
 /** Étendard planté sur une case d'objectif. */

@@ -24,7 +24,7 @@ const image = (svg: string, col: string) => new Promise<HTMLImageElement>(r => {
 /** Chevrons à la couleur du clan, version claire (design system : bengara et aigo sur fond sombre). */
 /** Dessine les repères en ligne, cernés d'encre comme l'écusson de défense et les étoiles. */
 export async function drawMarks(c: CanvasRenderingContext2D, ms: Mark[], stars: (c: CanvasRenderingContext2D, n: number) => void) {
-  const S = MARK_PX, e = 5;
+  const S = MARK_PX, e = 3;
   const imgs = await Promise.all(ms.map(m => (m.k === 'etoiles' ? null : Promise.all([SHIELD_LINE, m.k === 'rang' ? CLAIR[m.owner] : SHIELD_FILL].map(col => image(m.k === 'rang' ? chevrons(m.type) : arme(m.weapon), col))))));
   let x = S * 0.1;
   ms.forEach((m, i) => {
