@@ -321,9 +321,9 @@ const objectif = async ([kind, [width, height]]) => {
   }
   await ctx.close();
 };
-// ensemble en version allégée ; l'un après l'autre en version complète : quatre plateaux en relief à la fois étouffaient la machine de GitHub (22/12/2026)
+// l'un après l'autre : quatre plateaux en relief à la fois étouffent la machine de GitHub (22/12/2026), et depuis le 24/12/2026 la version allégée aussi
 const essais = ['col', 'escorte'].flatMap(k => [[1920, 1080], [1366, 768]].map(t => [k, t]));
-if (LEGER) await Promise.all(essais.map(objectif)); else for (const e of essais) await objectif(e);
+for (const e of essais) await objectif(e);
 
 await browser.close(); stop();
 console.log(`campagne : ${((Date.now() - t0) / 1000).toFixed(0)} s, ${errors.length ? errors.length + ' erreur(s)' : 'aucune erreur'}`);
