@@ -31,9 +31,9 @@ export { CLAN_NAME, TEAM } from './blason';
 
 /** Bonus de défense : petit écusson crème au trait d'encre, du même poids que les étoiles d'expérience,
  *  posé juste devant elles au-dessus du pion (choix A d'Hervé le 21/12/2026 : le bouclier devant le pion était trop gros et mal placé).
- *  Boîte de 24×24 ; même dessin en 3D, en 2D et dans la légende. */
+ *  Trait affiné le 24/12/2026 (Hervé : contour noir trop épais). Boîte de 24×24 ; même dessin en 3D, en 2D et dans la légende. */
 export const SHIELD = 'M5.5 3.5 H18.5 V11 Q18.5 17.5 12 21 Q5.5 17.5 5.5 11 Z';
-export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e', SHIELD_W = 2.2;
+export const SHIELD_FILL = '#E3D7BC', SHIELD_LINE = '#14110e', SHIELD_W = 1.4;
 export function shield(x: number, y: number, size: number): string {
   const k = size / 24;
   return `<g class="shield" transform="translate(${x - size / 2} ${y - size / 2}) scale(${k})"><path d="${SHIELD}" fill="${SHIELD_FILL}" stroke="${SHIELD_LINE}" stroke-width="${SHIELD_W}" stroke-linejoin="round"/></g>`;
