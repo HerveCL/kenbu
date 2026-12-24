@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as E from './estampe3d';
 import { saisonOn } from './saisons';
-import { FENETRES } from './decorfin';
 import type { Lieu } from './lieux';
 import type { ObjetKey, Pose } from './objets3d';
 import type { TerrainKey } from '../engine/board';
@@ -18,12 +17,12 @@ type P2 = [number, number];
 const CHEMIN: Record<Lieu, P2[][]> = {
   temple: [[[0, -0.4], [0, -1.7], [0.3, -2.8], [1.8, -3.6], [3.8, -3.5], [5.8, -2.5], [7.2, -1.4], [8.2, -0.5]], [[1.4, -3.7], [-1.6, -4.5], [-5, -4.6], [-8.5, -3.6], [-11.5, -1], [-13, 3], [-16, 8], [-19, 14]], [[-5, -4.6], [-8, -6.8], [-9, -10], [-13, -14], [-14, -20]]],
   hameau: [[[0, -0.4], [0, -1.7], [0.6, -3.2], [1.6, -4], [5, -4.4], [9, -4.6], [12, -2.6], [13.4, 1], [15.5, 5], [19, 10]], [[1.6, -4], [-2, -4.3], [-6, -4.2], [-10, -4.6], [-15, -4], [-26, -6]], [[1.9, -4.1], [2.6, -6.4], [3.4, -9.5], [3, -13], [5, -20]]],
-  torrent: [[[0, -0.4], [0, -1.7], [1, -3.2], [3.6, -4.6], [7, -5.4], [10, -7.4], [11, -10], [14, -13]], [[1.4, -3.5], [-3, -4], [-6.4, -4.8], [-9.6, -5.2], [-14, -4.2], [-22, -5]]],
+  torrent: [[[0, -0.4], [0, -1.7], [1, -3.2], [3.6, -4.6], [7, -5.4], [10, -7.4], [11, -10], [14, -13]], [[1.4, -3.5], [-3, -3.6], [-5.4, -2.95], [-7.1, -2.65], [-8.75, -3.2], [-10.4, -3.75], [-14, -4.2], [-22, -5]]],
 };
-const EAU: P2[] = [[-3, -15], [-4.4, -11.5], [-6.6, -9], [-7.6, -6.8], [-7.8, -4.8], [-9.6, -2.4], [-11.6, 0], [-12, 3], [-14, 6], [-13.5, 10], [-16, 14]];
+const EAU: P2[] = [[-3, -15], [-4.4, -11.5], [-6.6, -9], [-7.6, -6.8], [-8.2, -4.8], [-8.9, -2.8], [-11.2, -0.2], [-12, 3], [-14, 6], [-13.5, 10], [-16, 14]];
 const TERRASSE: Record<Lieu, [number, number, number, number, number][]> = { // x, z, hauteur, demi-largeur, demi-profondeur
   temple: [[9.1, -2.1, 0.4, 2.5, 2.4]],
-  hameau: [[-3.9, -6.3, 0.5, 2.2, 1.15], [5.6, -6.6, 0.6, 2.3, 1.2], [0.4, -8.4, 0.95, 1.9, 1.1], [10.6, -6.9, 0.8, 1.8, 1.1]],
+  hameau: [[-3.9, -6.3, 0.5, 2.5, 1.7], [5.6, -6.6, 0.6, 2.5, 1.7], [0.4, -8.8, 0.95, 2.3, 1.8], [10.6, -6.9, 0.8, 2.3, 1.8], [9.5, -1.9, 0.4, 2.3, 2]],
   torrent: [],
 };
 const dseg = (x: number, z: number, l: P2[]) => { let m = 99; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))); m = Math.min(m, Math.hypot(x - ax - ux * t, z - az - uz * t)); } return m; };
@@ -49,45 +48,28 @@ export function abordsDe(lieu: Lieu, b: Cadre, bruit: (x: number, z: number, k?:
     const r = riviere(X, Z); if (r < 3) h = h * ad(0.6, 3, r) + (h * 0.55 - 0.42) * (1 - ad(0.6, 3, r)) - 0.25 * (1 - ad(0.3, 1, r));
     return h * ad(1.15, 3, dmin);
   };
-  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05); };
+  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05 + 0.2 * m); };
   return { chemin, riviere, relief, libre, chemins, eau };
 }
 export type Abords = ReturnType<typeof abordsDe>;
 
-// ---------- matières des bâtiments : chaume, bois, enduit, tuiles, pierre, dans une même image ----------
+// ---------- matières des meules et des clôtures : chaume et bois, dans une même image ----------
 let atlas: THREE.Texture | null = null;
 function image() {
-  if (atlas || typeof document === 'undefined') return atlas; const S = 512, cv = document.createElement('canvas'); cv.width = S * 3; cv.height = S * 2; const c = cv.getContext('2d')!, r = E.rng(5);
-  const tuile = (i: number, base: string, f: () => void) => { c.save(); c.translate(i % 3 * S, Math.floor(i / 3) * S); c.beginPath(); c.rect(0, 0, S, S); c.clip(); c.fillStyle = base; c.fillRect(0, 0, S, S); f(); c.restore(); };
+  if (atlas || typeof document === 'undefined') return atlas; const S = 512, cv = document.createElement('canvas'); cv.width = S * 2; cv.height = S; const c = cv.getContext('2d')!, r = E.rng(5);
+  const tuile = (i: number, base: string, f: () => void) => { c.save(); c.translate(i * S, 0); c.beginPath(); c.rect(0, 0, S, S); c.clip(); c.fillStyle = base; c.fillRect(0, 0, S, S); f(); c.restore(); };
   const taches = (n: number, col: string, m: number) => { for (let i = 0; i < n; i++) { const x = r() * S, y = r() * S, q = m * (0.4 + r()); const g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - q, y - q, 2 * q, 2 * q); } };
   tuile(0, '#8f7c55', () => { for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(48,38,22,${0.1 + k % 2 * 0.07})`; c.fillRect(0, S - k * 60 - 12, S, 14); } for (let i = 0; i < 9000; i++) { const x = r() * S, y = r() * S, l = 14 + r() * 34, v = r(); c.strokeStyle = v < 0.45 ? 'rgba(58,46,28,.38)' : v < 0.8 ? 'rgba(198,176,124,.4)' : 'rgba(120,112,70,.35)'; c.lineWidth = 0.8 + r() * 1.5; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 7, y + l); c.stroke(); } taches(16, 'rgba(92,104,58,.5)', 90); });
   tuile(1, '#6d523c', () => { for (let k = 0; k < 9; k++) { c.fillStyle = `rgba(${r() < 0.5 ? '30,20,12' : '170,140,105'},${r() * 0.2})`; c.fillRect(k * 57, 0, 57, S); c.fillStyle = 'rgba(25,17,12,.8)'; c.fillRect(k * 57, 0, 3.5, S); } for (let i = 0; i < 1500; i++) { const x = r() * S, y = r() * S; c.strokeStyle = r() < 0.6 ? 'rgba(35,24,16,.3)' : 'rgba(180,150,115,.2)'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 3, y + 30 + r() * 70); c.stroke(); } });
-  tuile(2, '#c9bd9f', () => { taches(40, 'rgba(120,98,66,.22)', 110); taches(20, 'rgba(240,232,208,.3)', 90); const g = c.createLinearGradient(0, S * 0.6, 0, S); g.addColorStop(0, 'rgba(80,62,40,0)'); g.addColorStop(1, 'rgba(80,62,40,.5)'); c.fillStyle = g; c.fillRect(0, 0, S, S); });
-  tuile(3, '#565b5e', () => { for (let j = 0; j < 14; j++) for (let i = 0; i < 20; i++) { const x = i * 25.6, y = j * 36.6, g = c.createLinearGradient(x, 0, x + 25.6, 0), k = 0.82 + r() * 0.36; g.addColorStop(0, '#24282b'); g.addColorStop(0.45, `rgb(${112 * k},${117 * k},${117 * k})`); g.addColorStop(1, '#33383b'); c.fillStyle = g; c.fillRect(x, y, 25.6, 36.6); c.fillStyle = 'rgba(18,20,22,.75)'; c.fillRect(x, y + 32, 25.6, 4.6); } taches(9, 'rgba(96,104,66,.45)', 80); });
-  tuile(4, '#8a877d', () => { for (let j = 0; j < 6; j++) { let x = -r() * 60; while (x < S) { const w = 60 + r() * 70, k = 0.8 + r() * 0.35; c.fillStyle = `rgb(${138 * k},${135 * k},${124 * k})`; c.fillRect(x + 3, j * 85.3 + 3, w - 6, 79); x += w; } } taches(30, 'rgba(70,76,48,.35)', 60); });
-  tuile(5, '#d8cdb0', () => { taches(14, 'rgba(120,96,60,.25)', 120); c.fillStyle = '#4a3828'; for (let k = 0; k <= 4; k++) c.fillRect(k * 124, 0, 14, S); for (let k = 0; k <= 5; k++) c.fillRect(0, k * 99, S, 12); });
   atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; return atlas;
 }
-const M = { chaume: 0, bois: 1, enduit: 2, tuile: 3, pierre: 4, papier: 5 };
-const uvs = (g: G, m: number, k = 1) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (m % 3 + 0.01 + u.getX(i) * 0.98) / 3, 1 - (Math.floor(m / 3) + 0.01 + (1 - u.getY(i)) * 0.98) / 2); const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(k), 3)); return g.index ? g.toNonIndexed() : g; };
+const M = { chaume: 0, bois: 1 };
+const uvs = (g: G, m: number, k = 1) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (m + 0.01 + u.getX(i) * 0.98) / 2, 0.01 + u.getY(i) * 0.98); const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(k), 3)); return g.index ? g.toNonIndexed() : g; };
 const bloc = (l: number, h: number, p: number, x: number, y: number, z: number, m: number, k = 1) => uvs(new THREE.BoxGeometry(l, h, p).translate(x, y, z), m, k);
-/** Toit à quatre pans courbe : débord, pente galbée, coins relevés, épaisseur au bord. */
-function toit(l: number, p: number, h: number, faite: number, ep: number, galbe: number, coin: number, m: number) {
-  const N = 9, K = 10, po: number[] = [], uv: number[] = [], ix: number[] = [];
-  for (let c = 0; c < 4; c++) { const o = po.length / 3, w = c % 2 ? p : l, q = c % 2 ? l : p, fw = c % 2 ? 0.03 : faite, fq = c % 2 ? faite : 0.03;
-    for (let j = -1; j <= N; j++) { const t = Math.max(0, j) / N; for (let i = 0; i <= K; i++) { const s = i / K * 2 - 1, a = s * (w + (fw - w) * t) / 2, d = (q + (fq - q) * t) / 2, y = h * Math.pow(t, galbe) + coin * Math.pow(Math.abs(s), 4) * (1 - t) ** 3 - (j < 0 ? ep : 0), ca = Math.cos(c * Math.PI / 2), sa = Math.sin(c * Math.PI / 2), dd = d - (j < 0 ? ep * 0.5 : 0);
-      po.push(a * ca + dd * sa, y, -a * sa + dd * ca); uv.push(0.5 + a / Math.max(l, p) * 0.98, Math.max(0, t * 0.96 + 0.03 - (j < 0 ? 0.03 : 0))); } }
-    for (let j = 0; j <= N; j++) for (let i = 0; i < K; i++) { const u = o + j * (K + 1) + i, v = u + K + 1; ix.push(u, u + 1, v, u + 1, v + 1, v); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(po, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); return uvs(g, m);
-}
-function ferme(i: number): G[] {
-  const l = [2.1, 1.7, 1.9, 1.5][i % 4], o: G[] = [bloc(l + 0.16, 0.12, 1.36, 0, 0.03, 0, M.pierre), bloc(l, 0.72, 1.1, 0, 0.42, 0, M.enduit), bloc(l + 0.02, 0.26, 1.12, 0, 0.2, 0, M.bois, 0.85), bloc(l * 0.82, 0.06, 0.32, -0.05, 0.16, 0.7, M.bois, 1.25)];
-  for (let k = 0; k <= 4; k++) for (const z of [-0.56, 0.56]) o.push(bloc(0.07, 0.75, 0.07, (k / 4 - 0.5) * l, 0.43, z, M.bois, 0.7));
-  o.push(bloc(0.42, 0.52, 0.05, -l * 0.12, 0.42, 0.56, M.bois, 0.5), bloc(0.4, 0.3, 0.05, l * 0.3, 0.5, 0.56, M.papier));
-  o.push(toit(l + 0.75, 1.9, 1.15, l * 0.55, 0.17, 0.92, 0.02, M.chaume).translate(0, 0.86, 0), bloc(l * 0.6, 0.12, 0.2, 0, 2.02, 0, M.chaume, 0.6)); for (let k = 0; k < 4; k++) for (const s of [-1, 1]) o.push(uvs(new THREE.BoxGeometry(0.045, 0.42, 0.045).rotateX(s * 0.6).translate((k / 3 - 0.5) * l * 0.5, 2.04, s * 0.05), M.bois, 0.8)); return o;
-}
 const meule = () => [uvs(new THREE.ConeGeometry(0.3, 0.62, 12, 4).translate(0, 0.31, 0), M.chaume, 1.2), bloc(0.04, 0.85, 0.04, 0, 0.42, 0, M.bois)];
 
+/** Hauteur du bout du tablier dans le modèle du pont (1 de haut). */
+export const PONT_BOUT = 0.56;
 export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: number) => number) {
   const eau = a.eau, out = new THREE.Group(); out.name = 'abords'; out.userData.lieu = lieu; const obj: G[] = [], poses: Pose[] = [], S = saisonOn(), hiver = S === 'hiver', r = E.rng(77);
   const loin = (x: number) => ecarter([[x, 0]], b.demi)[0][0]; // comme les terrasses et les chemins, si la grille est plus large
@@ -98,13 +80,14 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
     { const X = loin(9.1) + b.cx, Z = -2.1 + b.fond; poses.push({ k: 'temple', x: X, y: hf(X, Z) - 0.03, z: Z, h: 2.6, rot: -0.5 }); }
     [[-1.1, -2.6], [2.6, -4.4], [6.6, -2.9], [9.8, 0.3], [-5.6, -5.4]].forEach(p => lant(p[0], p[1]));
   } else if (lieu === 'hameau') {
-    [[-4, -6.4, 0.2], [5.6, -6.7, -0.18], [0.4, -8.6, 0.08], [10.7, -7, -0.45]].forEach(([x, z, t], i) => pos(ferme(i), x, z, t, 1.05));
+    // fermes de Meshy (Hervé, 24/12/2026) : le même modèle, tourné et étiré autrement pour qu'elles ne se ressemblent pas ; la dernière est au bord droit du champ, visible sans toucher à la caméra
+    ([[-4, -6.4, 0.22, 1.95, 1], [5.6, -6.7, -0.2, 1.85, 1.06], [0.4, -8.9, 1.25, 1.8, 0.92], [10.7, -7, -0.75, 1.75, 0.95], [9.5, -1.9, -0.42, 1.9, 1]] as const).forEach(([x, z, rot, h, sx], i) => { const X = loin(x) + b.cx, Z = z + b.fond; poses.push({ k: 'ferme', x: X, y: hf(X, Z) - 0.03, z: Z, h, rot, sx, teinte: ([[1, 1, 1], [1.06, 1.02, 0.94], [0.92, 0.94, 0.96], [1.02, 1, 0.98], [1, 1, 1]] as const)[i] }); });
     [[-1.4, -5.8], [-0.8, -6.3], [7.9, -5.9]].forEach(([x, z]) => pos(meule(), x, z, 0, 1.1));
     cloture([[-7.4, -5], [-6.5, -5.1], [-5.6, -5.1], [-4.7, -5]]); cloture([[6.6, -5.2], [7.5, -5.3], [8.4, -5.3], [9.3, -5.2]]); lant(1.4, -3.2, 0.7);
   } else {
-    const [x, z] = ecarter([[-7.75, -4.95]], b.demi)[0]; const X = x + b.cx, Z = z + b.fond, y = Math.max(hf(X - 1.6, Z), hf(X + 1.6, Z)); // pont de bois
-    for (let i = 0; i < 17; i++) { const t = i / 16 - 0.5; obj.push(bloc(0.19, 0.06, 0.95, X + t * 3.4, y + 0.1 + (1 - 4 * t * t) * 0.32, Z, M.bois, 1.05 + (i % 3) * 0.12)); if (i % 4 === 0) for (const s of [-1, 1]) obj.push(bloc(0.07, 0.5, 0.07, X + t * 3.4, y + 0.32 + (1 - 4 * t * t) * 0.32, Z + s * 0.46, M.bois, 0.9)); if (i < 16) for (const s of [-1, 1]) obj.push(bloc(0.24, 0.05, 0.05, X + t * 3.4 + 0.1, y + 0.55 + (1 - 4 * t * t) * 0.32, Z + s * 0.46, M.bois, 1)); }
-    lant(-5.4, -4.2); for (let i = 0; i < 46; i++) { const [ex, ez] = eau[Math.floor(r() * eau.length)], an = r() * 6.28, d = 0.75 + r() * 0.75, X = ex + Math.cos(an) * d + b.cx, Z = ez + Math.sin(an) * d + b.fond; if (a.chemin(X, Z) < 0.8 || Math.abs(X - b.cx) < b.demi + 1 && Z > b.fond - 1.4) continue; const h = 0.25 + r() * r() * 0.85; poses.push({ k: h > 0.6 ? 'dresse' : r() < 0.5 ? 'rochers' : 'rochers-petit', x: X, y: hf(X, Z) - h * 0.25, z: Z, h, rot: r() * 6.28 }); }
+    { const X = loin(-8.75) + b.cx, Z = -3.2 + b.fond, h = 1.62, rot = -0.33, bout = (d: number) => hf(X + Math.cos(rot) * d, Z - Math.sin(rot) * d); // pont de Meshy (Hervé, 24/12/2026) : tablier au ras des deux berges, pieds dans l'eau
+      poses.push({ k: 'pont', x: X, y: Math.max(bout(-1.6), bout(1.6)) + 0.04 - PONT_BOUT * h, z: Z, h, rot, sz: 0.78 }); }
+    lant(-6.2, -3.7); for (let i = 0; i < 46; i++) { const [ex, ez] = eau[Math.floor(r() * eau.length)], an = r() * 6.28, d = 0.75 + r() * 0.75, X = ex + Math.cos(an) * d + b.cx, Z = ez + Math.sin(an) * d + b.fond; if (a.chemin(X, Z) < 0.8 || Math.abs(X - b.cx) < b.demi + 1 && Z > b.fond - 1.4) continue; const h = 0.25 + r() * r() * 0.85; poses.push({ k: h > 0.6 ? 'dresse' : r() < 0.5 ? 'rochers' : 'rochers-petit', x: X, y: hf(X, Z) - h * 0.25, z: Z, h, rot: r() * 6.28 }); }
     const P: number[] = [], U: number[] = [], ix: number[] = [], L = 8; let long = 0;
     eau.forEach(([ex, ez], i) => { const n = eau[Math.min(eau.length - 1, i + 1)], p = eau[Math.max(0, i - 1)], dx = n[0] - p[0], dz = n[1] - p[1], l = Math.hypot(dx, dz) || 1, y = hf(ex + b.cx, ez + b.fond) + 0.24; long += l / 2;
       for (let j = 0; j <= L; j++) { const w = (j / L - 0.5) * 2.6; P.push(ex - dz / l * w + b.cx, y, ez + dx / l * w + b.fond); U.push(j / L, long); if (i && j) { const q = i * (L + 1) + j; ix.push(q - L - 2, q - 1, q - L - 1, q - L - 1, q - 1, q); } } });
@@ -119,10 +102,9 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
     eauMat.customProgramCacheKey = () => 'kenbu-torrent'; const m = new THREE.Mesh(g, eauMat); m.name = 'torrent'; m.receiveShadow = true; out.add(m);
   }
   if (obj.length) { obj.forEach(g => { if (!g.attributes.normal) g.computeVertexNormals(); }); const g = mergeGeometries(obj, false)!, mat = new THREE.MeshToonMaterial({ map: image(), vertexColors: true, gradientMap: E.toonRamp(), side: THREE.DoubleSide });
-    mat.onBeforeCompile = sh => { sh.uniforms.uFenetres = FENETRES; sh.fragmentShader = 'uniform float uFenetres;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (vMapUv.x > .667 && vMapUv.y < .5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.5, .72, .2) * uFenetres;');
-      if (hiver) { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vH = normal.y;'); sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.84), smoothstep(.3,.6,vH));'); } };
+    mat.onBeforeCompile = sh => { if (hiver) { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vH = normal.y;'); sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.84), smoothstep(.3,.6,vH));'); } };
     mat.customProgramCacheKey = () => 'kenbu-abords' + hiver;
-    const me = new THREE.Mesh(g, mat); me.name = 'batiments'; me.castShadow = me.receiveShadow = true; out.add(me, E.inkOutline(g, 0.014)); }
+    const me = new THREE.Mesh(g, mat); me.name = 'clotures'; me.castShadow = me.receiveShadow = true; out.add(me, E.inkOutline(g, 0.014)); }
   out.traverse(o => { o.raycast = () => {}; }); return { group: out, poses };
 }
 

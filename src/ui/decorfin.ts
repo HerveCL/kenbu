@@ -21,7 +21,7 @@ const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
   return ({ pin: 'pin', pin2: 'cedre', 'cedre-jeune': 'cedre-jeune', 'cedre-loin': 'cedre-loin', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', souche2: 'souche2', tronc: 'tronc', troncmousse: 'troncmousse', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
-    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', temple: 'temple', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
+    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', temple: 'temple', ferme: 'ferme', pont: 'pont', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
 interface Fichier { v: 2 | 3; /** couleur par sommet, puis sorte (0 bois, 128 cœur du feuillage, 255 bouquet) : pins refaits */ col?: string; size: [number, number, number]; big: boolean; pos: string; uv: string; nor: string; idx: string }
@@ -62,10 +62,15 @@ function pierreDuSol(n: string) {
 
 /** Fenêtres éclairées de l'intérieur au crépuscule et la nuit (0 à 1, réglé par `ambiance3d.ts`). */
 export const FENETRES = { value: 0 };
-/** Temple de Meshy (Hervé, 23/12/2026) : lumière entre les barreaux des fenêtres et dans les claires-voies de la porte (places lues sur le modèle, 1 de haut). */
-const LUEUR = `{ vec3 v = vLieu; float ax = abs(v.x), devant = step(.2, v.z) * step(v.z, .3), cote = step(.3, v.x) * step(v.x, .37);
-  float f = devant * (step(.188, ax) * step(ax, .312) * step(.265, v.y) * step(v.y, .36) + step(ax, .13) * step(.275, v.y) * step(v.y, .337)) + cote * step(.113, v.z) * step(v.z, .232) * step(.265, v.y) * step(v.y, .36);
+/** Temple et ferme de Meshy (Hervé, 23 et 24/12/2026) : lumière entre les barreaux des fenêtres et dans les claires-voies des portes (places lues sur le modèle, 1 de haut). */
+const LUMIERE = (f: string) => `{ vec3 v = vLieu; float ax = abs(v.x); ${f}
   totalEmissiveRadiance += vec3(1., .46, .13) * uFenetres * min(f, 1.) * smoothstep(.12, .015, dot(texture2D(map, vMapUv).rgb, vec3(.3, .59, .11))); }`;
+const LUEUR: Record<string, string> = {
+  temple: LUMIERE(`float devant = step(.2, v.z) * step(v.z, .3), cote = step(.3, v.x) * step(v.x, .37),
+  f = devant * (step(.188, ax) * step(ax, .312) * step(.265, v.y) * step(v.y, .36) + step(ax, .13) * step(.275, v.y) * step(v.y, .337)) + cote * step(.113, v.z) * step(v.z, .232) * step(.265, v.y) * step(v.y, .36);`),
+  ferme: LUMIERE(`float mur = step(.28, abs(v.z)) * step(abs(v.z), .43), cote = step(.54, ax) * step(ax, .65),
+  f = mur * (step(.272, v.x) * step(v.x, .4) * step(.18, v.y) * step(v.y, .29) + step(-.356, v.x) * step(v.x, -.25) * step(.22, v.y) * step(v.y, .285)) + cote * step(-.025, v.z) * step(v.z, .14) * step(.18, v.y) * step(v.y, .285);`),
+};
 
 /** Peinture ramenée aux teintes de l'estampe : tons assourdis, pierres au même gris. */
 function teintes(n: string) {
@@ -76,7 +81,8 @@ function teintes(n: string) {
   ${n === 'tronc' || n === 'troncmousse' ? 'a *= vec3(.98, .94, .82);' : ''}
   ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
   ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
-  ${n === 'temple' ? 'a = mix(vec3(dot(a, vec3(.3, .59, .11))), a, 1.3) * .86;' : ''}
+  ${n === 'pont' ? 'a = pow(mix(vec3(dot(a, vec3(.3, .59, .11))), a, .85), vec3(.8)) * 1.02;' : ''}
+  ${n === 'temple' || n === 'ferme' ? 'a = mix(vec3(dot(a, vec3(.3, .59, .11))), a, 1.3) * .86;' : ''}
   ${pierreDuSol(n)}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;
 }
@@ -107,8 +113,8 @@ export function chargerFin(n: string): Promise<Objet> {
     const geo = forme(d), mat = new THREE.MeshToonMaterial({ map, normalMap: relief, gradientMap: toonRamp(), side: THREE.DoubleSide });
     mat.onBeforeCompile = sh => { enneiger(sh as never, NEIGE_PART[m] ?? 1);
       if (m === 'herbes' || m === 'buisson') { sh.uniforms.uPlante = PLANTES[m]; sh.uniforms.uFleurs = PLANTES.fleurs; sh.fragmentShader = 'uniform vec3 uPlante; uniform float uFleurs;\n' + sh.fragmentShader; }
-      if (m === 'temple') { sh.uniforms.uFenetres = FENETRES; sh.vertexShader = 'varying vec3 vLieu;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLieu = position;');
-        sh.fragmentShader = 'uniform float uFenetres; varying vec3 vLieu;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LUEUR); }
+      if (LUEUR[m]) { sh.uniforms.uFenetres = FENETRES; sh.vertexShader = 'varying vec3 vLieu;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLieu = position;');
+        sh.fragmentShader = 'uniform float uFenetres; varying vec3 vLieu;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + LUEUR[m]); }
       if (PIERRE[m]) { Object.assign(sh.uniforms, { uMont: MONT.on, uSolH: MONT.sol, uCadre: MONT.cadre, uRoche: MONT.roche, uEch: MONT.ech, uTon: MONT.ton });
         sh.fragmentShader = 'uniform float uMont; uniform vec2 uEch; uniform sampler2D uSolH, uRoche; uniform vec4 uCadre; uniform vec3 uTon;\n' + sh.fragmentShader; }
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{' + teintes(m) + '}'); };

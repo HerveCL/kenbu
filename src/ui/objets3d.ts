@@ -13,7 +13,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, toonRamp } from './estampe3d';
 
 /** Décors détaillés seulement (decorfin.ts) : arbre à feuilles, saule, pierres, petites pierres très légères. */
-export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'souche2' | 'troncmousse' | 'cedre-jeune' | 'cedre-loin' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit' | 'temple';
+export type DecorFin = 'arbre' | 'saule' | 'cerisier' | 'roseaux' | 'buisson' | 'herbes' | 'souche2' | 'troncmousse' | 'cedre-jeune' | 'cedre-loin' | 'pierres' | 'pierres-petit' | 'dresse-petit' | 'falaise-petit' | 'rochers-petit' | 'temple' | 'ferme' | 'pont';
 export type ObjetKey = PinKey | DecorFin | 'rochers' | 'bambou' | 'bambou-loin' | 'lanterne' | 'torii' | RocheNue | Flore;
 /** Troncs et massifs de végétation déposés par Hervé le 20/12/2026 (Meshy) : tronc couché, souche, bois flotté, iris, fougères, susuki. */
 /* fougere-petite : même fougère en quatre fois et demie moins de facettes, pour le sous-bois au ras du sol des cases de forêt */
@@ -224,7 +224,7 @@ export async function charger(poses: Pose[]): Promise<Lib> {
   return lib;
 }
 /** Objets du plateau, chargés d'abord (tout sauf les troncs et les plantes). */
-export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'cedre-jeune', 'cedre-loin', 'bambou', 'lanterne', 'torii', 'temple', ...ROCHES, ...PETITES];
+export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'cedre-jeune', 'cedre-loin', 'bambou', 'lanterne', 'torii', 'temple', 'ferme', 'pont', ...ROCHES, ...PETITES];
 /** Troncs et plantes du plateau (Hervé, 20/12/2026 : bambouseraies et marais), chargés après la première image du plateau. */
 export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'fougere-petite', 'roseaux', 'buisson'];
 

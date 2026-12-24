@@ -24,9 +24,9 @@ test('hiver : neige, sols enneigés, ni fougères ni iris ; chaque sol de saison
   setSaison('ete'); assert.strictEqual(NEIGE.value, 0);
 });
 
-test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 14 Mo', () => {
+test('modèles détaillés : 1 de haut, posés à y = 0, centrés, avec leur peinture, et le dossier reste sous 17 Mo', () => {
   const f = readdirSync('src/assets/decor'); assert.ok(!f.some(x => x.endsWith('.glb')));
-  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 14e6); // 11 Mo avant le matsu et le pin sur rocher, 12,9 avant la 2e souche et le tronc moussu de la forêt (Hervé, 23/12/2026) ; un combat ne charge que trois pins sur cinq
+  assert.ok(f.reduce((t, x) => t + statSync('src/assets/decor/' + x).size, 0) < 17e6); // 15,9 Mo avec la ferme et le pont de Meshy (24/12/2026), chacun chargé seulement au hameau ou au torrent ; 11 Mo avant le matsu et le pin sur rocher, 12,9 avant la 2e souche et le tronc moussu de la forêt (Hervé, 23/12/2026) ; un combat ne charge que trois pins sur cinq
   for (const x of f.filter(x => x.endsWith('.json'))) {
     const n = x.slice(0, -5), g = forme(lire(n)); g.computeBoundingBox(); const b = g.boundingBox!;
     assert.ok(Math.abs(b.min.y) < 0.02 && Math.abs(b.max.y - 1) < 0.02, n); assert.ok(Math.abs(b.min.x + b.max.x) < 0.05 && Math.abs(b.min.z + b.max.z) < 0.05, n);

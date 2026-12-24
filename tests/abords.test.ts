@@ -5,7 +5,7 @@ import assert from 'node:assert';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard, vnoise } from '../src/ui/nature3d';
-import { abordsDe } from '../src/ui/abords';
+import { abordsDe, PONT_BOUT } from '../src/ui/abords';
 import { FONDS, LIEUX_BATAILLE, lieuPartie, lieuProvince, lireLieu } from '../src/ui/lieux';
 import { orbitDir, TILT_BAS } from '../src/ui/zoomPan';
 import { setSaison } from '../src/ui/saisons';
@@ -34,7 +34,10 @@ test('abords : arbres et objets hors des cases, du chemin et du torrent, dans le
   const sans = poser(null); assert.ok(!sans.group.getObjectByName('abords'));
   (['printemps', 'ete', 'automne', 'hiver'] as const).forEach((s, i) => {
     const lieu = LIEUX_BATAILLE[i % LIEUX_BATAILLE.length]; setSaison(s); const n = poser(lieu), g = n.group.getObjectByName('abords')!, a = abordsDe(lieu, cadre, vnoise);
-    assert.ok(g, s); if (lieu === 'temple') { const t = n.poses.filter(p => p.k === 'temple'); assert.strictEqual(t.length, 1); /* temple de Meshy (Hervé, 23/12/2026) : près du champ, mais jamais sur une case */ assert.ok(Math.min(...l.map(c => Math.hypot(t[0].x - c.x, t[0].z - c.z))) > 2.9, 'temple sur une case'); assert.ok(t[0].z > cadre.fond - 3, 'temple hors de la vue habituelle'); } else assert.ok(g.getObjectByName('batiments'));
+    assert.ok(g, s); if (lieu === 'temple') { const t = n.poses.filter(p => p.k === 'temple'); assert.strictEqual(t.length, 1); /* temple de Meshy (Hervé, 23/12/2026) : près du champ, mais jamais sur une case */ assert.ok(Math.min(...l.map(c => Math.hypot(t[0].x - c.x, t[0].z - c.z))) > 2.9, 'temple sur une case'); assert.ok(t[0].z > cadre.fond - 3, 'temple hors de la vue habituelle'); }
+    if (lieu === 'hameau') { const t = n.poses.filter(p => p.k === 'ferme'), d = t.map(f => Math.min(...l.map(c => Math.hypot(f.x - c.x, f.z - c.z)))); assert.strictEqual(t.length, 5); assert.ok(Math.min(...d) > 2.9, 'ferme sur une case'); assert.ok(t.some(f => f.z > cadre.fond - 3), 'aucune ferme dans la vue habituelle'); assert.ok(t.every(f => a.chemin(f.x, f.z) > 1.1), 'ferme sur le chemin'); assert.ok(g.getObjectByName('clotures')); }
+    if (lieu === 'torrent') { const [t, ...reste] = n.poses.filter(p => p.k === 'pont'); assert.ok(t && !reste.length); assert.ok(a.riviere(t.x, t.z) < 0.5 && a.chemin(t.x, t.z) < 0.5, 'le pont ne passe pas du chemin au chemin par-dessus l\'eau'); assert.ok(t.z > cadre.fond - 4, 'pont hors de la vue habituelle');
+      for (const s of [-1.6, 1.6]) { const x = t.x + Math.cos(t.rot) * s, z = t.z - Math.sin(t.rot) * s, sol = a.relief(x, z, Math.min(...l.map(c => Math.hypot(x - c.x, z - c.z)))), bout = t.y + PONT_BOUT * t.h; assert.ok(a.chemin(x, z) < 0.6, 'le pont ne tombe pas sur le chemin'); assert.ok(bout > sol - 0.05 && bout < sol + 0.45, `bout du pont à ${(bout - sol).toFixed(2)} du sol`); } }
     assert.strictEqual(n.poses.filter(dans).length, sans.poses.filter(dans).length, s + ' : objets ajoutés sur les cases');
     for (const p of n.poses.filter(p => ['pin3', 'cedre-jeune', 'arbre'].includes(p.k) && !dans(p))) { assert.ok(a.chemin(p.x, p.z) > 0.7 && a.riviere(p.x, p.z) > 1.3, `${lieu} : ${p.k} sur le chemin ou dans l'eau`); assert.ok(Number.isFinite(p.y)); }
     const hits: THREE.Intersection[] = []; g.traverse(o => o.raycast(new THREE.Raycaster(new THREE.Vector3(0, 30, -8), new THREE.Vector3(0, -1, 0)), hits)); assert.strictEqual(hits.length, 0);
@@ -56,4 +59,13 @@ test('temple de Meshy : modèle léger et fin, la lumière des fenêtres tombe b
   let devant = 0, cote = 0; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(x); if (y < 0.265 || y > 0.36) continue;
     if (z > 0.2 && z < 0.3 && ax > 0.188 && ax < 0.312 && Math.abs(n.getX(i)) > 0.7) devant++; if (x > 0.3 && x < 0.37 && z > 0.113 && z < 0.232 && Math.abs(n.getZ(i)) > 0.7) cote++; } // flancs des barreaux
   assert.ok(devant > 40 && cote > 20, `barreaux : ${devant} devant, ${cote} sur le côté`);
+});
+test('ferme et pont de Meshy : modèles légers et fins, lumière sur les fenêtres de la ferme, tablier du pont à sa place', () => {
+  const lire = (n: string) => { assert.ok(existsSync(`src/assets/decor/${n}.webp`)); return forme(JSON.parse(readFileSync(`src/assets/decor/${n}.json`, 'utf8'))); }, F = lire('ferme'), P = lire('pont');
+  assert.ok(F.index!.count / 3 > 30000 && F.index!.count / 3 < 45000); assert.ok(P.index!.count / 3 > 12000 && P.index!.count / 3 < 20000);
+  const p = F.attributes.position, n = F.attributes.normal; let devant = 0, cote = 0; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (y < 0.18 || y > 0.29) continue;
+    if (z > 0.28 && z < 0.43 && x > 0.28 && x < 0.39 && Math.abs(n.getX(i)) > 0.7) devant++; if (x > 0.54 && x < 0.65 && z > -0.015 && z < 0.13 && Math.abs(n.getZ(i)) > 0.7) cote++; }
+  assert.ok(devant > 20 && cote > 10, `barreaux : ${devant} devant, ${cote} sur le côté`);
+  const q = P.attributes.position; let m = -1e9, haut = 0; for (let i = 0; i < q.count; i++) m = Math.max(m, q.getX(i)); for (let i = 0; i < q.count; i++) if (q.getX(i) > m - 0.03 && Math.abs(q.getZ(i)) < 0.3) haut = Math.max(haut, q.getY(i));
+  assert.ok(Math.abs(haut - PONT_BOUT) < 0.05, 'bout du tablier à ' + haut.toFixed(3));
 });
