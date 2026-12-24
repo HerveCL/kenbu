@@ -18,7 +18,7 @@ export interface ReglageHeure {
   contre: number; contreForce: number;
   /** Lumière propre des figurines : elles restent lisibles quand le décor s'assombrit. */
   figurines: number;
-  /** Fond, nappes de brume (couleur, opacité × ; 0 = aucune, comme en plein jour et au crépuscule : Hervé, 22/12/2026)
+  /** Fond, brume au ras du sol (brume3d.ts : couleur, épaisseur × ; 0 = aucune, comme en plein jour et au crépuscule : Hervé, 22/12/2026)
    *  et distance à laquelle le sol se perd dans la couleur du fond (×). */
   fond: number; brume: number; brumeForce: number; brumeLoin: number;
   /** Teinte de l'image, du côté du soleil au côté opposé (multipliée ; blanc = aucune). */
@@ -37,7 +37,7 @@ export interface ReglageHeure {
 
 export const REGLAGES: Record<Heure, ReglageHeure> = {
   aube: { soleil: 0xffc6a6, force: 2.9, cap: 165, hauteur: 21, ombre: 0.75, ciel: 0xc3cdee, sol: 0x7a6f8c, ambiance: 1.7, contre: 0xb9c4e6, contreForce: 0.6, figurines: 0.06,
-    fond: 0xc9bdca, brume: 0xf3dfdf, brumeForce: 1.3, brumeLoin: 0.62, teinte: ['#ffeee4', '#cfd6f2'], eau: 0xe6dfe6, cielBas: 0xd8b9ae, cielHaut: 0x8f96ab, eclats: 0xffdcc0 },
+    fond: 0xc9bdca, brume: 0xf3dfdf, brumeForce: 1, brumeLoin: 0.62, teinte: ['#ffeee4', '#cfd6f2'], eau: 0xe6dfe6, cielBas: 0xd8b9ae, cielHaut: 0x8f96ab, eclats: 0xffdcc0 },
   // plein jour : exactement la lumière validée du jeu (INK dans estampe3d.ts) ; cap et hauteur ne servent pas (voir ambiance3d.ts)
   jour: { soleil: 0xfff3e2, force: 2.7, cap: 143, hauteur: 29, ombre: 1, ciel: 0xeee8da, sol: 0x6e6450, ambiance: 1.35, contre: 0x7f95c0, contreForce: 0.45, figurines: 0,
     fond: 0xcfc6b0, brume: 0xefe9dc, brumeForce: 0, brumeLoin: 1, teinte: ['#ffffff', '#ffffff'], eau: 0xffffff, cielBas: 0x6f7b78, cielHaut: 0x4a585d, eclats: 0xfff1dc },
@@ -45,7 +45,7 @@ export const REGLAGES: Record<Heure, ReglageHeure> = {
     fond: 0xa98585, brume: 0xecb79c, brumeForce: 0, brumeLoin: 0.95, teinte: ['#fff0dc', '#c6b8d2'], eau: 0xe0b9a4, cielBas: 0xe0895a, cielHaut: 0x6a5a78, eclats: 0xffb070,
     lanternes: true, sombre: { bambou: 1.1, riziere: 1.2 } },
   nuit: { soleil: 0xa9c2f2, force: 1.45, cap: 55, hauteur: 42, ombre: 0.85, ciel: 0x6f86b8, sol: 0x343a54, ambiance: 0.95, contre: 0xaac0f0, contreForce: 0.55, figurines: 0.2,
-    fond: 0x1f2738, brume: 0x5c6c8e, brumeForce: 0.55, brumeLoin: 0.95, teinte: ['#e8eeff', '#8f9bc4'], eau: 0x54658c, cielBas: 0x5b6f9a, cielHaut: 0x1c2740, eclats: 0xcfdcff,
+    fond: 0x1f2738, brume: 0x5c6c8e, brumeForce: 0.8, brumeLoin: 0.95, teinte: ['#e8eeff', '#8f9bc4'], eau: 0x54658c, cielBas: 0x5b6f9a, cielHaut: 0x1c2740, eclats: 0xcfdcff,
     lucioles: { couleur: 0xe6ee8a, n: 42, taille: 0.09 }, lanternes: true, sombre: { bambou: 1.75, riziere: 1.75 }, grille: 26 },
 };
 

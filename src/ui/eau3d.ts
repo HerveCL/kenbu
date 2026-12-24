@@ -99,12 +99,6 @@ export function eauVivante(geo: THREE.BufferGeometry, Y: number, style: 'A' | 'B
     const px = Math.min(1600, Math.round((window.innerWidth || 1280) * (window.devicePixelRatio || 1) * 0.5));
     w = new Reflector(geo, { shader: SHADER, textureWidth: px, textureHeight: Math.round(px * 0.6), clipBias: 0.003, multisample: 0 });
     (w.material as THREE.ShaderMaterial).uniforms.uMiroir.value = 1;
-    // la brume posée au-dessus de l'eau ne se reflète pas (vue d'en dessous, elle blanchissait tout le reflet)
-    const avant = w.onBeforeRender.bind(w), cache: THREE.Object3D[] = [];
-    w.onBeforeRender = (r, scene, cam, g, mat, grp) => {
-      cache.length = 0; scene.traverseVisible(o => { if (o.name === 'brume' || o.name === 'fog') cache.push(o); });
-      cache.forEach(o => { o.visible = false; }); avant(r, scene, cam, g, mat, grp); cache.forEach(o => { o.visible = true; });
-    };
   } else {
     const u = THREE.UniformsUtils.clone(SHADER.uniforms); u.uTemps = EAU_TEMPS; u.textureMatrix.value = new THREE.Matrix4();
     w = new THREE.Mesh(geo, new THREE.ShaderMaterial({ name: SHADER.name, uniforms: u, vertexShader: VS, fragmentShader: FS, lights: true }));
