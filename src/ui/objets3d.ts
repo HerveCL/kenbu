@@ -229,6 +229,8 @@ export const OBJETS_PLATEAU: ObjetKey[] = [...PINS, 'cedre-jeune', 'cedre-loin',
 export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = ['tronc', 'troncmousse', 'souche', 'flotte', 'iris', 'fougere', 'fougere-petite', 'roseaux', 'buisson'];
 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
+/** Demi-largeurs de chaque rocher pour 1 de haut. */
+export const EMPRISE: Partial<Record<ObjetKey, [number, number]>> = { rochers: [0.75, 0.5], dresse: [0.23, 0.2], dalle: [2.1, 1.45], falaise: [0.8, 0.6] };
 export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; front?: string; /** arbre à feuilles vertes même au printemps, sans fleurs (forêt) */ vert?: boolean; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** au loin, derrière le champ : hors de la zone des ombres, dessin à part sans ombre portée */ loin?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */

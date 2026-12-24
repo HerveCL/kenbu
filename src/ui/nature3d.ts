@@ -9,7 +9,7 @@ import type { Hex, Player, TerrainKey } from '../engine/board';
 import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
-import { isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
+import { EMPRISE, isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
 import { abordsDe, construire, planter } from './abords';
 import type { Lieu } from './lieux';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
@@ -139,8 +139,6 @@ const ROCHE_TON = [0.66, 0.66, 0.66] as const, ROCHE_ECH = 3.4;
 const ROCHE_PENTE = 0.8;
 /** Partie de chaque rocher enfouie sous le point le plus bas de son emprise : il sort du sol au lieu d'y être posé. */
 const ENFOUI: Partial<Record<ObjetKey, number>> = { rochers: 0.14, dresse: 0.25, dalle: 0.1, falaise: 0.06 };
-/** Demi-largeurs de chaque rocher pour 1 de haut. */
-export const EMPRISE: Partial<Record<ObjetKey, [number, number]>> = { rochers: [0.75, 0.5], dresse: [0.23, 0.2], dalle: [2.1, 1.45], falaise: [0.8, 0.6] };
 /** Profil d'une montagne, du sommet (1) à la plaine (0) : plateau où se tiennent les pions, marche de roche franche, replat, puis talus.
  *  Deux montagnes voisines sont reliées par une épaule de roche plus basse que les sommets (« Massif relié », Hervé, 23/12/2026 au soir). */
 export function profilMontagne(d: number, x: number, z: number) {
@@ -354,7 +352,7 @@ export function natureBoard(v: NatureBoardIn) {
       else for (let i = 0; i < 4; i++) { const a = r(ci, i + 70) * 6.28, rr = 0.3 + r(ci, i + 80) * 0.35; hero.push(E.lilyPad(c.x + Math.cos(a) * rr * SX, WATER_Y + 0.004, c.z + Math.sin(a) * rr, 0.07 + r(ci, i + 90) * 0.05, ci * 9 + i)); }
       voiles.push([c.x, WATER_Y + 0.12 + r(ci, 5) * 0.1, c.z]);
     }
-    if (fb.length) { const fm = new THREE.Mesh(mergeGeometries(fb, false)!, E.inkMat(true)); fm.castShadow = fm.receiveShadow = true; fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
+    if (fb.length) { const fm = E.planteEncre(E.fusion(fb), true); fronts.set(c.q + ',' + c.r, fm); out.add(fm); }
   });
   hors.forEach((c, i) => { // dehors : les mêmes objets que sur les cases, moins nombreux ; tout reste bas devant le champ, pour ne rien cacher
     const ci = 900 + i, bas = c.devant, o: Partial<Pose> = c.loin && c.t === 'bambou' ? { loin: true } : {};
@@ -379,7 +377,7 @@ export function natureBoard(v: NatureBoardIn) {
   });
   const brume = E.wisps(voiles, 3); if (brume) out.add(brume);
   if (pousse('iris') && nen.length && v.nen) out.add(E.nenuphars(nen, v.nen));
-  if (hero.length || inked.length) { const hm = new THREE.Mesh(mergeGeometries([...hero, ...inked], false)!, E.inkMat()); hm.castShadow = hm.receiveShadow = true; out.add(hm); }
+  if (hero.length || inked.length) { out.add(E.planteEncre(E.fusion([...hero, ...inked]))); }
   if (inked.length) out.add(E.inkOutline(mergeGeometries(inked, false)!, 0.016)); // contour à l'encre des rochers et des pins
   { // herbe en touffes (pas au centre des cases), brume au loin
     const minX = Math.min(...xs) - 4, maxX = Math.max(...xs) + 4, minZ = Math.min(...zs) - 3, maxZ = Math.max(...zs) + 3;
@@ -449,7 +447,7 @@ export function natureBoard(v: NatureBoardIn) {
       const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
       [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
     }
-    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf); out.add(c.group); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise }, paysDe(v.terrain, v.pays))); }
+    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf, vnoise, { galets: v.roche, vagues: v.marais?.vagues, soleil: v.marais?.soleil }); out.add(c.group); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise }, paysDe(v.terrain, v.pays))); }
     const back = Math.min(...zs) - 1.7; poses.push({ k: 'torii', x: cx, y: hf(cx, back) - 0.05, z: back, h: 1.5, rot: 0 });
   }
   // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)
@@ -772,7 +770,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       // aucun nénuphar sur la grille (Hervé, 20/12/2026) : seulement dans l'eau autour
       if (pousse('iris')) out.add(E.nenuphars(nen, o.nen));
     } else if (themed) for (let i = 0; i < 40; i++) { const p = around(i + 1200, 0.3, 2.2); if (p) reeds.push(E.lilyPad(p.x, Y - 0.01, p.z, 0.07 + rr(i) * 0.06, i)); }
-    const m = new THREE.Mesh(mergeGeometries(reeds, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; m.name = 'roseaux'; out.add(m);
+    const m = E.planteEncre(E.fusion(reeds)); m.name = 'roseaux'; out.add(m);
     if (themed) { // eau du marais avec troncs, rochers et végétation (Hervé, 20/12/2026) : troncs tombés à moitié noyés, souches, rochers dans l'eau
       const logs: G[] = [], v = o.sol?.variante || 0, meshy = !!peinture();
       if (meshy) { // troncs Meshy d'Hervé (20/12/2026) : tronc couché, bois flotté, souche, à moitié dans l'eau ; iris au bord de l'eau
