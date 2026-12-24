@@ -21,8 +21,6 @@ export interface BoardView {
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
   /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
   goal?: { cells: Hex[]; kanji: string };
-  /** Case regardée par le joueur (son terrain est écrit dans le bandeau). */
-  tuile?: Hex | null;
 }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
@@ -157,6 +155,7 @@ export class Board3D {
   private pawnGroup = new THREE.Group();
   private fanionsLot = lotFanions(() => this.request());
   private markGroup = new THREE.Group();
+  private survolGroup = new THREE.Group(); // case que la souris montre (survolCase.ts)
   private goalGroup = new THREE.Group(); private goalSig = '';
   private proxies: THREE.Mesh[] = [];
   private pawns = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; h: number; cell: Hex; de?: Hex; fan: Voile; walk?: Walk & { dest: string; turn: boolean }; rest?: number; wasWalking?: boolean; vire?: boolean }>();
@@ -265,7 +264,7 @@ export class Board3D {
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(hemi); this.ink = E.lightSet(this.renderer, this.sun, hemi);
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
-    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.goalGroup);
+    this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.survolGroup, this.goalGroup);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
     surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
@@ -830,12 +829,6 @@ export class Board3D {
       if (p) { // sur une montagne, cadre fin au bord du sommet : plus large, il coulait sur la marche de roche
         const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
-    // case regardée : trait crème doublé d'encre, lisible sur la neige comme sur la mousse ; l'or reste au pion choisi
-    if (v.tuile) { const { q, r } = v.tuile, t = this.terrain[key(q, r)] || 'plaine', w = this.w(q, r);
-      ([['tuileE', 0x1d1a17, 0.8, 0.95, 0.012], ['tuileC', 0xf3ead2, 0.84, 0.91, 0.02]] as const).forEach(([nom, color, a, b, plus], i) => {
-        const mat = this.got(nom, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }));
-        const m = this.surSol(q, r, a, b, mat, plus) || new THREE.Mesh(ringGeo(a, b), mat); if (!m.userData.sol) { m.position.set(w.x, markY(t) + plus, w.z); m.scale.x = this.sx; }
-        m.name = 'tuile'; m.renderOrder = 4 + i; this.markGroup.add(m); }); }
     this.taillerRonds();
     this.request();
   }
@@ -846,6 +839,16 @@ export class Board3D {
     const c = this.w(q, r), t = this.terrain[key(q, r)], eau = t === 'riziere', mont = t === 'colline', { pos, idx } = voileCase(c.x, c.z, this.sx, a, b, (x, z) => (eau ? Math.max(this.sol!(x, z), WATER_Y) : this.sol!(x, z)) + (mont ? 0.035 : 0.02) + plus, mont); // marche de roche : voile plus fin, sinon elle le perce
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const m = new THREE.Mesh(g, mat); m.userData.sol = true; m.renderOrder = 2; return m;
+  }
+  /** Case sous la souris arrêtée : un trait crème très fin, l'or restant au pion choisi. Renvoie le milieu de son bord du haut, à l'écran. */
+  montrerCase(c: Hex | null) {
+    this.survolGroup.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); this.survolGroup.clear(); this.request();
+    if (!c) return null;
+    const t = this.terrain[key(c.q, c.r)] || 'plaine', w = this.w(c.q, c.r), y = markY(t);
+    const mat = this.got('survolm', () => new THREE.MeshBasicMaterial({ color: 0xf3ead2, transparent: true, opacity: 0.7, depthWrite: false, depthTest: false }));
+    const m = this.surSol(c.q, c.r, 0.9, 0.935, mat, 0.014) || new THREE.Mesh(new THREE.RingGeometry(0.9, 0.935, 6, 1, Math.PI / 2).rotateX(-Math.PI / 2), mat);
+    if (!m.userData.sol) { m.position.set(w.x, y + 0.014, w.z); m.scale.x = this.sx; } m.renderOrder = 4; this.survolGroup.add(m);
+    return this.toScreen(new THREE.Vector3(w.x, y, w.z - 0.98));
   }
   /** Repères des cases où aller : même taille à l'écran quel que soit le zoom (Hervé, 22/12/2026 : énormes quand on s'approche).
    *  Nombre de pas : en pixels, à la taille des textes du bandeau (22 px, soit la moitié de la hauteur de l'image avec sa marge). */
