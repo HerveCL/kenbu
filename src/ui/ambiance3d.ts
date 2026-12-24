@@ -11,7 +11,7 @@ import type { ChampBrume } from './brume3d';
 
 export interface AmbianceScene { scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; rim: THREE.DirectionalLight }
 /** Ce qui change avec le terrain affiché : lanternes posées (haut de la lanterne) et étendue du champ. */
-export interface AmbianceLieu { lanternes: { x: number; y: number; z: number; h: number }[]; ex: number; ez: number; /** milieu du champ et hauteur du sol plat, pour la brume */ cx?: number; cz?: number; sol?: number; /** part de sol gardée claire au-delà du champ (×) : une arène a des coins, la brume les laisse libres */ marge?: number; /** hauteur minimale du soleil (degrés) : le sol peint de l'arène s'éteint sous une lumière trop rasante */ hauteurMin?: number; terrain?: string }
+export interface AmbianceLieu { lanternes: { x: number; y: number; z: number; h: number }[]; ex: number; ez: number; /** milieu du champ et hauteur du sol plat, pour la brume */ cx?: number; cz?: number; sol?: number; /** hauteur de la brume (×) */ haut?: number; /** part de sol gardée claire au-delà du champ (×) : une arène a des coins, la brume les laisse libres */ marge?: number; /** hauteur minimale du soleil (degrés) : le sol peint de l'arène s'éteint sous une lumière trop rasante */ hauteurMin?: number; terrain?: string }
 
 /** Direction de la lumière (du sol vers le soleil), à partir de son cap et de sa hauteur en degrés. */
 export function versSoleil(cap: number, hauteur: number) {
@@ -51,7 +51,7 @@ export class Ambiance {
       hemi.color.set(R.ciel); hemi.groundColor.set(R.sol); hemi.intensity = R.ambiance * k;
       (scene.background as THREE.Color).set(R.fond); (scene.fog as THREE.Fog | null)?.color.set(R.fond);
     }
-    this.brume = h && R.brumeForce > 0 ? { y: lieu.sol || 0, x: lieu.cx || 0, z: lieu.cz || 0, rx: (lieu.ex / 2 + 1) * (lieu.marge || 1), rz: (lieu.ez / 2 + 1) * (lieu.marge || 1), couleur: R.brume, force: R.brumeForce } : null;
+    this.brume = h && R.brumeForce > 0 ? { y: lieu.sol || 0, x: lieu.cx || 0, z: lieu.cz || 0, rx: (lieu.ex / 2 + 1) * (lieu.marge || 1), rz: (lieu.ez / 2 + 1) * (lieu.marge || 1), couleur: R.brume, force: R.brumeForce, haut: lieu.haut } : null;
     FENETRES.value = R.lanternes ? (h === 'nuit' ? 1 : 0.6) : 0; this.teinter(R);
     this.vider();
     if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles && aLucioles()) this.poserLucioles(R.lucioles, lieu); }
