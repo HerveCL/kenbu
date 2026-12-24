@@ -33,9 +33,9 @@ const kept = new Map<string, HTMLImageElement>();
 const RENFORT = /\/(kurogane|yukishiro)-/;
 const petits = [...new Set(Object.entries(FILES).filter(([f]) => f.includes('-petits/') && !RENFORT.test(f)).map(([, u]) => u))], bustes = [...new Set(Object.entries(FILES).filter(([f]) => !RENFORT.test(f)).map(([, u]) => u))].filter(u => !petits.includes(u));
 const MAX_TRIES = 4;
-/** Nombre de portraits chargés (pour les tests du navigateur). */
+/** Nombre de portraits chargés, et attendus : ceux du lancement et ceux du clan rival rencontré (pour les tests du navigateur). */
 export const portraitsLoaded = () => [...kept.values()].filter(i => i.complete && i.naturalWidth > 0).length;
-export const portraitCount = () => petits.length + bustes.length;
+export const portraitCount = () => new Set([...petits, ...bustes, ...kept.keys()]).size;
 function load(url: string, fini?: () => void, tries = 0) {
   const i = new Image();
   i.onerror = () => { if (tries + 1 < MAX_TRIES) setTimeout(() => load(url, fini, tries + 1), 300 * (tries + 1)); else fini?.(); };
