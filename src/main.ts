@@ -178,15 +178,16 @@ function want3d() { return viewMode === '3d' && !b3dFailed; }
 /** Charge le relief 3D à part (Three.js) : l'écran d'accueil s'affiche tout de suite en 2D, puis passe en relief. */
 function ensure3d() {
   if (b3d || b3dLoading || !want3d()) return;
-  b3dLoading = true;
+  b3dLoading = true; $('boardwrap').classList.add('en-route'); // l'ancien plan 2D et ses jetons ne se montrent pas en attendant (Hervé, 24/12/2026)
+  const arrive = () => { b3dLoading = false; $('boardwrap').classList.remove('en-route'); };
   // plateau et arène en relief arrivent ensemble (même bibliothèque) ; si l'un perd la 3D, les deux repassent en 2D
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
     a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onDraw: placerGains });
-    window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
-  }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
+    window.kenbu3d = b3d; window.kenbuArena3d = a3d; arrive(); render();
+  }).catch(() => { b3dFailed = true; arrive(); render(); });
 }
 // Effets des terrains, affichés en touchant la légende (sans menu de plus) : ligne Plateau + ligne Combat.
 let terrInfo: TerrainKey | null = null;

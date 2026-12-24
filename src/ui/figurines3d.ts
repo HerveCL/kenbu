@@ -8,6 +8,7 @@
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
 import { auChangement, BLASONS, cerneDe } from './blason';
 import * as THREE from 'three';
+import { insister, jsonDe } from './charger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK, toonRamp } from './estampe3d';
 import { fromBaked, type Baked } from './objets3d';
@@ -147,13 +148,13 @@ export function loadFigurines(): Promise<FigLib> {
   if (!cache) cache = Promise.all([
     ...Object.entries(ARME_URLS).map(async ([f, url]) => {
       const w = f.split('/').pop()!.replace('.json', '') as WeaponKey;
-      armesMeshy[w] = prepareArme(w, await (await fetch(url)).json() as Baked); geoCache.delete('w' + w); geoCache.delete('wo' + w);
+      armesMeshy[w] = prepareArme(w, await jsonDe<Baked>(url)); geoCache.delete('w' + w); geoCache.delete('wo' + w);
       return null;
     }),
     ...Object.entries(URLS).map(async ([f, url]) => {
-      const k = f.split('/').pop()!.replace('.json', ''), d = await (await fetch(url)).json() as BakedFig;
+      const k = f.split('/').pop()!.replace('.json', ''), d = await jsonDe<BakedFig>(url);
       const tu = d.tex ? TEX_URLS[f.replace('.json', '.webp')] : null;
-      const map = tu ? await new THREE.TextureLoader().loadAsync(tu) : null;
+      const map = tu ? await insister(() => new THREE.TextureLoader().loadAsync(tu)) : null;
       if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
       return [k, prepareFig(d, map, k)] as const;
     }),
@@ -308,6 +309,13 @@ export function ombrePieds(r: number) {
       c.fillStyle = gr; c.fillRect(0, 0, 256, 256);
     }) }));
   const m = new THREE.Mesh(cached('ring' + r, () => new THREE.PlaneGeometry(r * 2.3, r * 2.3).rotateX(-Math.PI / 2)), ringMats.get('ombre')!); m.userData.ombre = true; return m;
+}
+/** Pion dont la figurine n'est pas encore arrivée : seulement son anneau (ou son ombre) au sol, jamais l'ancien pion en bois (Hervé, 24/12/2026).
+ *  Le « corps » vide reçoit les mouvements du pion sans rien montrer. */
+export function pionEnAttente(r: number, top: number, sansRond = false) {
+  const g = new THREE.Group(); g.name = 'attente';
+  const sol = sansRond ? ombrePieds(r) : groundRing(r, top); sol.name = 'anneau'; sol.position.y = 0.006;
+  const corps = new THREE.Group(); corps.name = 'corps'; g.add(sol, corps); return g;
 }
 /** Figurine complète : anneau au sol (ou, avec ?socle=oui, socle laqué avec les lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
 export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
