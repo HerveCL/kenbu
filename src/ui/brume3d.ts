@@ -60,5 +60,5 @@ export interface ChampBrume { /** sol plat */ y: number; x: number; z: number; r
 export function reglerBrume(c?: ChampBrume | null) {
   const r = NAPPES; if (!c || !(c.force > 0)) { BRUME[0] = 0; return; }
   const k = c.couleur;
-  BRUME.set([r.force * c.force, WIND.uTime.value % 100000, c.y, r.haut * (c.haut || 1), (k >> 16) / 255, (k >> 8 & 255) / 255, (k & 255) / 255, r.champ, c.x, c.z, c.rx, c.rz, r.taille, r.trouees, 0, r.vent]);
+  BRUME.set([r.force * c.force, WIND.uTime.value % 100000, c.y, r.haut * (c.haut || 1), (k >> 16) / 255, (k >> 8 & 255) / 255, (k & 255) / 255, r.champ / (c.haut || 1), c.x, c.z, c.rx, c.rz, r.taille, r.trouees, 0, r.vent]);
 }
