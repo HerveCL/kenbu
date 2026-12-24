@@ -19,7 +19,7 @@ export const ouiNon = (label: string, regle: string, oui: boolean, aide = '') =>
 
 const touches = (l: [string, string[]][]) => l.map(([t, k]) => `<div class="orac"><span>${t}</span><span class="ok">${k.map(x => `<kbd>${x}</kbd>`).join('')}</span></div>`).join('');
 /** Raccourcis : `gauche` et `droite` sont les lettres écrites sur le clavier du joueur (A et E en français, Q et E ailleurs). */
-export const raccourcis = (gauche: string, droite: string) => `<div class="orc"><div><h3>Partie</h3>${touches([['Finir le tour', ['Entrée']], ['Annuler un déplacement', ['Retour arrière']], ['Repères de tous les pions', ['Alt']], ['Menu principal, retour au jeu', ['Échap']]])}</div>
+export const raccourcis = (gauche: string, droite: string) => `<div class="orc"><div><h3>Partie</h3>${touches([['Finir le tour', ['Entrée']], ['Annuler un déplacement', ['Retour arrière']], ['Repères de tous les pions', ['Alt']], ['Où un adversaire peut aller', ['Souris sur lui']], ['Menu principal, retour au jeu', ['Échap']]])}</div>
   <div><h3>Caméra</h3>${touches([['Vue d\'ensemble', ['Espace']], ['Tourner', [gauche, droite]], ['Tourner et incliner', ['Clic droit + glisser']], ['Incliner', ['Ctrl + molette']], ['Zoomer', ['Molette']], ['Déplacer la vue', ['Glisser']]])}</div></div>`;
 
 export const pageOptions = (o: Onglet, contenu: string, fermer: string) => `<h2>Options <span class="kj" aria-hidden="true">設</span></h2>

@@ -1,0 +1,58 @@
+/* Zone de mouvement d'un adversaire au survol (Hervé, 24/12/2026) : souris sur sa figurine ou sur son portrait, sans clic, la caméra ne bouge pas ;
+   exactement les cases des règles ; rien sur ses propres pions, ni hors du pion, ni une fois le combat fini. */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome, LEGER } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
+const { base, stop } = await serveur(), browser = await lancerChrome(chromium), T = process.env.CI ? 120000 : 60000;
+const page = await (await browser.newContext({ viewport: { width: 1600, height: 900 } })).newPage(); page.setDefaultTimeout(T);
+page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
+const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
+const [terrains, heure] = [(process.env.TERRAINS || 'plaine').split(','), process.env.HEURE || 'jour'];
+await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=' + heure + (process.env.Q || '')); await page.evaluate(() => { window.kenbuFast = true; });
+await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
+const zone = () => page.evaluate(() => { const a = window.kenbuArena3d; a.renderNow(); return a.zoneMontree(); });
+const cam = () => page.evaluate(() => JSON.stringify(window.kenbuArena3d.camState().now));
+const vide = async () => { await page.mouse.move(800, 6); await page.waitForTimeout(80); };
+
+for (const terrain of terrains) {
+  await page.evaluate(t => window.kenbuDebug.arenaTest(t), terrain);
+  await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d; return a.figurines === 'ok' && a.objets !== 'charge' && a.solsLoaded >= 2 && !A.winner && d.Arena.fighter(A, A.active).owner === 0; });
+  // un ennemi avancé au milieu, gêné par un pion d'Hervé collé à lui
+  const p = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, foe = A.fighters.find(f => f.owner === 1), moi = A.fighters.find(f => f.owner === 0 && f.id !== A.active) || A.fighters.find(f => f.owner === 0);
+    A.obs.delete('2,3'); A.obs.delete('2,4'); foe.x = 2; foe.y = 3; moi.x = 2; moi.y = 4; d.render(); a.overview(); a.renderNow();
+    const sur = f => { const h = a.headScreen(f.id), c = a.cellScreen(f.x, f.y); return { id: f.id, x: h.x * 0.6 + c.x * 0.4, y: h.y * 0.6 + c.y * 0.4 }; };
+    return { foe: sur(foe), moi: sur(moi), cases: [...d.Arena.reach(A, foe).keys()].sort() }; });
+  await vide(); if (await zone()) note(terrain, 'zone montrée sans survol');
+  const avant = await cam();
+  await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}-avant.png` });
+  await page.mouse.move(p.foe.x, p.foe.y); await page.waitForTimeout(150);
+  let z = await zone();
+  if (!z || z.id !== p.foe.id || z.traits || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
+  if (await cam() !== avant) note(terrain, 'la caméra a bougé');
+  await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}.png` });
+  // les pions bougent pendant qu'on regarde : la zone suit
+  const n = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, id), m = f.move; f.move = 1; d.render(); window.kenbuArena3d.renderNow(); const n = window.kenbuArena3d.zoneMontree()?.cases.length, w = d.Arena.reach(A, f).size; f.move = m; d.render(); return { n, w }; }, p.foe.id);
+  if (n.n !== n.w) note(terrain, 'zone pas remise à jour ' + JSON.stringify(n));
+  await page.mouse.move(p.moi.x, p.moi.y); await page.waitForTimeout(100); z = await zone(); if (z && z.id === p.moi.id) note(terrain, 'zone montrée sur ton propre pion');
+  await vide(); if (await zone()) note(terrain, 'zone encore là hors du pion');
+  // portrait de la file
+  const tuile = `#afrise .ftile.p1[data-fig="${p.foe.id}"]`; await page.hover(tuile); z = await zone();
+  if (z?.id !== p.foe.id || await cam() !== avant) note(terrain, 'portrait survolé : zone absente ou caméra déplacée');
+  if (await page.evaluate(() => window.kenbuDebug.arenaFocus) !== null) note(terrain, 'le survol choisit le pion');
+  await vide(); if (await zone()) note(terrain, 'zone encore là hors du portrait');
+  // cible à portée (Hervé, 24/12/2026) : viser pour frapper ne montre pas la zone ; le portrait la montre toujours
+  const c = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, f = d.Arena.fighter(A, A.active), foe = d.Arena.fighter(A, id), autre = A.fighters.find(o => o.x === 2 && o.y === 4);
+    if (autre !== f) [f.x, f.y, autre.x, autre.y] = [autre.x, autre.y, f.x, f.y]; d.render(); a.renderNow(); const h = a.headScreen(id), q = a.cellScreen(foe.x, foe.y);
+    return { cible: d.Arena.targets(A, f).some(t => t.id === id), x: h.x * 0.6 + q.x * 0.4, y: h.y * 0.6 + q.y * 0.4 }; }, p.foe.id);
+  await page.mouse.move(c.x, c.y); await page.waitForTimeout(100); if (!c.cible || await zone()) note(terrain, 'zone montrée sur une cible à portée ' + JSON.stringify(c));
+  if (!(await page.isVisible('#figtip'))) note(terrain, 'souris hors de la cible');
+  await page.hover(tuile); if (!(await zone())) note(terrain, 'portrait d\'une cible : zone absente'); await vide();
+}
+// combat fini, souris toujours sur le pion : plus rien
+await page.hover('#afrise .ftile.p1'); if (!(await zone())) note('fin', 'zone absente avant la fin');
+await page.evaluate(() => { const d = window.kenbuDebug; d.arena.A = { ...d.arena.A, winner: 'att' }; d.render(); }); if (await zone()) note('fin', 'zone encore là après le combat');
+await browser.close(); stop();
+console.log(errors.length ? 'ERREURS:\n' + errors.join('\n') : 'AUCUNE ERREUR'); process.exit(errors.length ? 1 : 0);
