@@ -95,6 +95,7 @@ export class Arena3D {
   private decor = new THREE.Group();
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
+  private zoneGroup = new THREE.Group();
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
@@ -195,8 +196,8 @@ export class Arena3D {
   frames = 0;
   /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue), 1 = toute la case. */
   goldSizes() {
-    const out: number[] = [], voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return; if (n === 'veil') (o as THREE.Mesh).geometry.computeBoundingBox();
-      const s = (n === 'veil' ? (o as THREE.Mesh).geometry.boundingBox! : new THREE.Box3().setFromObject(o)).getSize(new THREE.Vector3()); // voiles : toutes les cases ont la même forme
+    const out: number[] = [], voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return;
+      const s = (n === 'veil' ? new THREE.Box3().setFromArray((o as THREE.Mesh).geometry.attributes.position.array.slice(0, 54)) : new THREE.Box3().setFromObject(o)).getSize(new THREE.Vector3()); // lavis : sa première case (6 facettes), toutes ont la même forme
       out.push(Math.min(s.x / AR_CASE, s.z / (2 * AR_COIN)), Math.max(s.x / AR_CASE, s.z / (2 * AR_COIN))); };
     this.markGroup.children.forEach(o => voir(o, 'veil')); this.figGroup.traverse(o => voir(o, 'act'));
     return out;
@@ -226,7 +227,7 @@ export class Arena3D {
     this.scene.fog = new THREE.Fog(0xcfc6b0, 1e5, 2e5); // jamais de brouillard au loin ici : il ne sert qu'à la brume au ras du sol (brume3d.ts)
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
     surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
-    this.scene.add(this.decor, this.figGroup, this.markGroup, this.camera);
+    this.scene.add(this.decor, this.figGroup, this.markGroup, this.zoneGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.position.y = ARENA_TOP; this.proxy.updateMatrixWorld();
@@ -887,22 +888,42 @@ export class Arena3D {
       v.obs.forEach((k, i) => { const [x, y] = k.split(',').map(Number), w = arWorld(x, y, this.g); m.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z)); });
       m.name = 'socle'; m.raycast = () => {}; m.renderOrder = 2; this.extra!.add(m); }
   }
-  /** Cases où le pion qui joue peut aller : voile clair, fins traits entre les cases, un seul contour crème et fin autour de la zone (sa case comprise) : l'or est réservé à la case du pion qui joue (Hervé, 23/12/2026). */
-  private poserPortee(v: ArenaView3D) {
-    this.markGroup.children.forEach(o => { if (o.name !== 'veil') (o as THREE.Mesh).geometry.dispose(); }); this.markGroup.clear(); // les traits sont refaits à chaque pion, les voiles partagés
-    if (!v.reach.length) return;
-    const act = v.figs.find(f => f.active), lift = v.terrain === 'riziere' ? 0.075 : 0.02, voile = this.voile('portee', 0xf1d58a, 0.3);
-    const veil = new THREE.InstancedMesh(this.caseGeo(), voile, v.reach.length), pose = new THREE.Matrix4(); // un seul dessin pour toutes les cases
-    v.reach.forEach((c, i) => { const w = arWorld(c.x, c.y, this.g); veil.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift, w.z)); });
-    veil.name = 'veil'; veil.userData.cells = v.reach.map(c => c.x + ',' + c.y); veil.raycast = () => {}; veil.renderOrder = 3; this.markGroup.add(veil);
-    const B = this.bords([...v.reach, ...(act ? [act] : [])]), tour = B.filter(b => b.n === 1);
-    [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.06, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.034, 0xefe3bd, 0.95, lift + 0.01, 5)]
-      .forEach(m => m && this.markGroup.add(m));
+  /** Lavis posé d'un seul tenant sur des cases, sans trait ni séparation (choix A « Deux lavis » d'Hervé, 24/12/2026 : zones trop colorées, contours trop marqués). */
+  private lavis(nom: string, cells: { x: number; y: number }[], color: number, opacity: number, lift: number, order: number) {
+    const pos: number[] = [], coins = arCoins();
+    cells.forEach(q => { const w = arWorld(q.x, q.y, this.g); coins.forEach((p, i) => { const n = coins[(i + 1) % 6]; pos.push(w.x, ARENA_TOP + lift, w.z, w.x + p.x, ARENA_TOP + lift, w.z + p.z, w.x + n.x, ARENA_TOP + lift, w.z + n.z); }); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    const mat = this.voile(nom, color, opacity); mat.side = THREE.DoubleSide;
+    const m = new THREE.Mesh(geo, mat); m.name = nom; m.raycast = () => {}; m.renderOrder = order; return m;
   }
+  /** Sol sombre : la nuit, ou l'eau du marais. */
+  private solSombre() { return heureOn() === 'nuit' || this.last?.terrain === 'riziere'; }
+  private vider(g: THREE.Group) { g.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); g.clear(); }
+  /** Cases où le pion qui joue peut aller : lavis clair, sa case comprise ; l'or est réservé à la case du pion qui joue (Hervé, 23/12/2026). */
+  private poserPortee(v: ArenaView3D) {
+    this.vider(this.markGroup); if (!v.reach.length) return;
+    const act = v.figs.find(f => f.active), force = this.solSombre() ? 0.25 : saisonOn() === 'hiver' ? 0.44 : 0.3; // plus fort sur la neige, déjà claire
+    const m = this.lavis('veil', [...v.reach, ...(act ? [act] : [])], 0xf6e3ad, force, v.terrain === 'riziere' ? 0.075 : 0.02, 3);
+    m.userData.cells = v.reach.map(c => c.x + ',' + c.y); this.markGroup.add(m);
+  }
+  private zoneAdv: { id: number; cases: { x: number; y: number }[] } | null = null;
+  /** Où un adversaire survolé peut aller (Hervé, 24/12/2026) : lavis d'encre, sombre quand la zone du pion qui joue est claire (gris-bleu pâle sur un sol sombre, où l'encre ne se verrait pas) :
+   *  de jour, on les distingue même en noir et blanc. La caméra ne bouge pas. `null` : plus rien. */
+  zoneAdverse(z: { id: number; x: number; y: number; cases: { x: number; y: number }[] } | null) {
+    if (!z && !this.zoneAdv) return;
+    this.vider(this.zoneGroup); this.request();
+    this.zoneAdv = z && { id: z.id, cases: z.cases }; if (!z) return;
+    const sombre = this.solSombre(); this.zoneGroup.add(this.lavis('veil-adverse', [...z.cases, z], sombre ? 0x9fb4cc : 0x14110d, sombre ? 0.28 : 0.22, this.last?.terrain === 'riziere' ? 0.085 : 0.03, 3.5));
+  }
+  /** Pion que celui qui joue peut frapper d'où il est. */
+  estCible(id: number) { return !!this.last?.figs.find(f => f.id === id)?.target; }
+  /** Pion en train de marcher : sa zone n'est montrée qu'une fois arrivé. */
+  enMarche(id: number) { return !!this.figs.get(id)?.walk; }
+  /** Pour les tests : adversaire dont la zone est montrée. */
+  zoneMontree() { return this.zoneAdv && { id: this.zoneAdv.id, cases: this.zoneAdv.cases.map(c => c.x + ',' + c.y), traits: this.zoneGroup.children.length - 1 }; }
   /** Pour les tests : zone de déplacement montrée (cases voilées) et transparence éventuelle des pions (aucune, Hervé, 22/12/2026). */
   zone() {
-    const n = (nom: string) => { const m = this.markGroup.children.find(o => o.name === nom) as THREE.Mesh | undefined; return m ? m.geometry.attributes.position.count : 0; };
-    return { cases: this.markGroup.children.flatMap(o => o.name === 'veil' ? o.userData.cells as string[] : []), contour: n('contour'), autres: this.markGroup.children.filter(o => !['veil', 'entre', 'contour-encre', 'contour'].includes(o.name)).length };
+    return { cases: this.markGroup.children.flatMap(o => o.name === 'veil' ? o.userData.cells as string[] : []), autres: this.markGroup.children.filter(o => o.name !== 'veil').length };
   }
 
   /** Pour les tests : pions dont la case respire, et force de l'or dessiné (0,15 à 0,65). */
