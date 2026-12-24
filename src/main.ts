@@ -791,7 +791,7 @@ function nextArena() {
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style }), prev: null, done: false }; suivreCadence();
-  if (atelier) { /* l'atelier change d'arène sans cesse : pas de gong à chaque fois */ } else jouer('A20'); if (c.att.concat(c.def).some(u => u.q !== c.q || u.r !== c.r)) jouer('P4', { dans: 700 }); // des renforts accourent
+  if (atelier) { /* l'atelier change d'arène sans cesse : pas de gong à chaque fois */ } else jouer('A20');
   busy = false; render(); arenaTick();
 }
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
