@@ -43,6 +43,13 @@ for (const terrain of terrains) {
   if (z?.id !== p.foe.id || await cam() !== avant) note(terrain, 'portrait survolé : zone absente ou caméra déplacée');
   if (await page.evaluate(() => window.kenbuDebug.arenaFocus) !== null) note(terrain, 'le survol choisit le pion');
   await vide(); if (await zone()) note(terrain, 'zone encore là hors du portrait');
+  // cible à portée (Hervé, 24/12/2026) : viser pour frapper ne montre pas la zone ; le portrait la montre toujours
+  const c = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, f = d.Arena.fighter(A, A.active), foe = d.Arena.fighter(A, id), autre = A.fighters.find(o => o.x === 2 && o.y === 4);
+    if (autre !== f) [f.x, f.y, autre.x, autre.y] = [autre.x, autre.y, f.x, f.y]; d.render(); a.renderNow(); const h = a.headScreen(id), q = a.cellScreen(foe.x, foe.y);
+    return { cible: d.Arena.targets(A, f).some(t => t.id === id), x: h.x * 0.6 + q.x * 0.4, y: h.y * 0.6 + q.y * 0.4 }; }, p.foe.id);
+  await page.mouse.move(c.x, c.y); await page.waitForTimeout(100); if (!c.cible || await zone()) note(terrain, 'zone montrée sur une cible à portée ' + JSON.stringify(c));
+  if (!(await page.isVisible('#figtip'))) note(terrain, 'souris hors de la cible');
+  await page.hover(tuile); if (!(await zone())) note(terrain, 'portrait d\'une cible : zone absente'); await vide();
 }
 // combat fini, souris toujours sur le pion : plus rien
 await page.hover('#afrise .ftile.p1'); if (!(await zone())) note('fin', 'zone absente avant la fin');

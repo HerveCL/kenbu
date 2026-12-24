@@ -888,6 +888,8 @@ export class Arena3D {
     [this.traits('adverse-encre', tour, 0.085, 0x1a150c, 0.7, lift + 0.012, 5.2), this.traits('adverse', tour, 0.05, col, 1, lift + 0.018, 5.4)].forEach(m => m && this.zoneGroup.add(m));
     this.zoneGroup.children.forEach(o => { o.raycast = () => {}; });
   }
+  /** Pion que celui qui joue peut frapper d'où il est. */
+  estCible(id: number) { return !!this.last?.figs.find(f => f.id === id)?.target; }
   /** Pion en train de marcher : sa zone n'est montrée qu'une fois arrivé. */
   enMarche(id: number) { return !!this.figs.get(id)?.walk; }
   /** Pour les tests : adversaire dont la zone est montrée. */

@@ -281,7 +281,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
 // ---------- batailles à objectif sur PC, en relief : rouleau, étendard, cases marquées, progression, bilan ----------
 const objectif = async ([kind, [width, height]]) => {
   const name = `objectif-${kind}-${width}`, ctx = await browser.newContext({ viewport: { width, height } });
-  ctx.setDefaultTimeout(60000);
+  ctx.setDefaultTimeout(process.env.CI ? 120000 : 60000);
   const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.goto(Q + 'seed=4'); await page.evaluate(() => { window.kenbuFast = true; });

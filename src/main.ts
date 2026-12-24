@@ -308,12 +308,13 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
 let tipSig = '';
 /** Zone de mouvement d'un adversaire, en filigrane, tant que la souris est sur sa figurine ou sur son portrait (Hervé, 24/12/2026 : il fallait
- *  cliquer sur lui, et la caméra partait). Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
+ *  cliquer sur lui, et la caméra partait). Pas sur la figurine d'une cible à portée : là, on vise pour frapper (son portrait la montre toujours). Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
 let survole: number | null = null, portraitSurvole: number | null = null, zoneSig = '';
 function zoneSurvol() {
   if (!a3d) return;
   const A = arena && !arena.done && !arena.A.winner ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
-  const vu = A && f && f.owner === 1 && f.hp > 0 && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
+  const vise = portraitSurvole === null && id !== null && a3d.estCible(id);
+  const vu = A && f && f.owner === 1 && f.hp > 0 && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
   const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (o.hp > 0 ? o.x + ',' + o.y : '-'))].join() : '';
   if (sig === zoneSig) return; zoneSig = sig;
   a3d.zoneAdverse(vu && { id: vu.id, owner: vu.owner, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
