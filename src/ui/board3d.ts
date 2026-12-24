@@ -521,7 +521,7 @@ export class Board3D {
     const nat = big, bg = new THREE.Color(nat ? E.INK.bg : TH().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); (this.scene.fog as THREE.Fog).color.copy(bg); this.renderer.setClearColor(bg);
     const ch = big !== this.big; this.big = big; if (big && this.attente) { const f = this.attente; this.attente = null; f(); } this.placeLights();
-    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : en attendant, les pions n'ont pas de corps (enRoute)
+    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });

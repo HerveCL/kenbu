@@ -537,7 +537,7 @@ export class Arena3D {
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big; if (big) this.poserObjets(); this.sun.position.set(-9, 11, -7);
     const { ex, ez } = arSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, hauteurMin: 32, terrain: v?.terrain });
-    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : en attendant, les pions n'ont pas de corps (enRoute)
+    if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
