@@ -420,8 +420,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (!fr.n !== !fr.marais || (vp.name === 'desktop' && !fr.marais) || fr.bad.length) note(vp.name, 'PC : roseaux du marais devant les pions pas écartés comme il faut ' + JSON.stringify(fr));
     // herbes hautes au vent sur les plaines (Hervé, 20/12/2026 ; fond peint mis de côté) : le vent avance tout seul, sans action du joueur
     const w0 = await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); return { ...window.kenbu3d.wind3d(), fond: window.kenbu3d.fond3d() }; });
-    await page.waitForTimeout(700);
-    const w1 = await page.evaluate(() => window.kenbu3d.wind3d());
+    // on attend l'image suivante, chronométrée dans la page, et non 0,7 s : une machine de GitHub peut mettre 54 s à dessiner une image
+    // (24/12/2026, échec alors que le vent soufflait) ; un vent arrêté n'avance jamais et échoue toujours
+    const w1 = await page.evaluate(t => new Promise(fin => { const d0 = performance.now(), i = setInterval(() => { const w = window.kenbu3d.wind3d(); if (w.t > t || performance.now() - d0 > 60000) { clearInterval(i); fin(w); } }, 50); }), w0.t);
     await page.evaluate(() => { window.kenbuFast = true; });
     if (w0.tufts < 3000) note(vp.name, 'PC : herbes hautes absentes ou trop rares (' + w0.tufts + ' touffes)');
     if (!(w1.t > w0.t)) note(vp.name, 'PC : les herbes hautes ne bougent pas avec le vent');

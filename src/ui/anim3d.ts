@@ -6,7 +6,7 @@
    hit (coup reçu), death (chute, reste à terre). ?anim=non : figurines fixes, pour comparer. */
 import { cadence, maintenant } from './horloge';
 import * as THREE from 'three';
-import { insister, jsonDe } from './charger';
+import { attendu, insister, jsonDe, nomFichier, recu } from './charger';
 import { legerOn } from './leger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
@@ -135,14 +135,16 @@ const URLS = import.meta.glob('../assets/figurines-anim/*.json', { eager: true, 
 const TEX_URLS = import.meta.glob('../assets/figurines-anim/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 let cache: Promise<AnimLib> | null = null;
 export function loadAnimFigs(): Promise<AnimLib> {
-  const tex = async (u: string | undefined, color: boolean) => {
+  const tex = async (f: string, color: boolean) => {
+    const u = TEX_URLS[f]; if (u) attendu(nomFichier(f));
     const t = u ? await insister(() => new THREE.TextureLoader().loadAsync(u)) : null;
-    if (t) { t.flipY = false; if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; }
+    if (t) { recu(nomFichier(f)); t.flipY = false; if (color) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; }
     return t;
   };
+  if (!cache) for (const f of Object.values(animFiles(Object.keys(URLS), hdOn()))) for (const n of [f, f.replace('.json', '.webp'), f.replace('.json', '-relief.webp')]) if (n === f || TEX_URLS[n]) attendu(nomFichier(n)); // tout annoncer d'abord : le total ne grandit pas en route
   if (!cache) cache = Promise.all(Object.entries(animFiles(Object.keys(URLS), hdOn())).map(async ([k, f]) => {
-    const d = await jsonDe<BakedAnim>(URLS[f]);
-    const [map, relief] = await Promise.all([tex(TEX_URLS[f.replace('.json', '.webp')], true), tex(TEX_URLS[f.replace('.json', '-relief.webp')], false)]);
+    const d = await jsonDe<BakedAnim>(URLS[f], nomFichier(f));
+    const [map, relief] = await Promise.all([tex(f.replace('.json', '.webp'), true), tex(f.replace('.json', '-relief.webp'), false)]);
     return [k, prepareAnim(k, d, map, relief)] as const;
   })).then(e => pairHorses(Object.fromEntries(e)));
   return cache;

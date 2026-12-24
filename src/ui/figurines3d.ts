@@ -8,7 +8,7 @@
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
 import { auChangement, BLASONS, cerneDe } from './blason';
 import * as THREE from 'three';
-import { insister, jsonDe } from './charger';
+import { attendu, insister, jsonDe, nomFichier } from './charger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK, toonRamp } from './estampe3d';
 import { fromBaked, type Baked } from './objets3d';
@@ -145,6 +145,7 @@ export function armesChargees() { return Object.keys(armesMeshy) as WeaponKey[];
 
 /** Charge les figurines disponibles, et les armes modélisées, une seule fois. */
 export function loadFigurines(): Promise<FigLib> {
+  if (!cache) Object.keys(URLS).forEach(f => attendu(nomFichier(f))); // leurs images, petites, ne sont pas comptées
   if (!cache) cache = Promise.all([
     ...Object.entries(ARME_URLS).map(async ([f, url]) => {
       const w = f.split('/').pop()!.replace('.json', '') as WeaponKey;
@@ -152,7 +153,7 @@ export function loadFigurines(): Promise<FigLib> {
       return null;
     }),
     ...Object.entries(URLS).map(async ([f, url]) => {
-      const k = f.split('/').pop()!.replace('.json', ''), d = await jsonDe<BakedFig>(url);
+      const k = f.split('/').pop()!.replace('.json', ''), d = await jsonDe<BakedFig>(url, nomFichier(f));
       const tu = d.tex ? TEX_URLS[f.replace('.json', '.webp')] : null;
       const map = tu ? await insister(() => new THREE.TextureLoader().loadAsync(tu)) : null;
       if (map) { map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
