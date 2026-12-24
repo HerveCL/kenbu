@@ -7,6 +7,9 @@ import './style.css';
 import './ui/depart.css';
 import './ui/bandeau.css';
 import './ui/fenetres.css';
+import './ui/chargement.css';
+import { chargement, enChargement } from './ui/chargement';
+import { avancement } from './ui/charger';
 import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
@@ -177,6 +180,7 @@ const PATTERNS = `<defs>
 function want3d() { return viewMode === '3d' && !b3dFailed; }
 /** Charge le relief 3D à part (Three.js) : l'écran d'accueil s'affiche tout de suite en 2D, puis passe en relief. */
 function ensure3d() {
+  $('boardwrap').classList.toggle('en-route', !b3d && want3d()); // l'ancien plan 2D et ses jetons ne se montrent pas en attendant le relief (Hervé, 24/12/2026)
   if (b3d || b3dLoading || !want3d()) return;
   b3dLoading = true;
   // plateau et arène en relief arrivent ensemble (même bibliothèque) ; si l'un perd la 3D, les deux repassent en 2D
@@ -213,9 +217,22 @@ function reachNow() {
   if (sel && g.phase === 'play' && !busy) { const u = g.units.find(x => x.id === sel); if (u) return S.reachable(g, u); }
   return new Map<string, S.Dest>();
 }
-let viewTurn = -1, ouverte: S.Game | null = null;
+let viewTurn = -1, ouverte: S.Game | null = null, chargee = false;
+/** Plateau posé, figurines comprises : l'écran de chargement n'a plus lieu d'être. */
+const plateauPret = () => !want3d() || (!!b3d && b3d.frames > 0 && b3d.figurines !== 'charge' && b3d.objets !== 'charge');
+/** Écran de chargement (Hervé, 24/12/2026) : avant la première bataille seulement, et seulement si quelque chose manque encore. */
+function attendreBataille() {
+  if (chargee || enChargement() || window.kenbuFast || atelier || g.phase === 'setup' || !$('accueil').hidden || !$('campagne').hidden) return;
+  if (plateauPret()) { chargee = true; return; }
+  let images = -1; // une fois tout reçu, on attend encore deux images dessinées : la première est longue à préparer
+  chargement({
+    part: () => (b3d ? 0.05 + 0.85 * avancement() + (b3d.objets !== 'charge' ? 0.1 : 0) : 0),
+    pret: () => { if (!plateauPret()) return false; if (!b3d || !want3d()) return true; if (images < 0) images = b3d.frames; b3d.poke(); return b3d.frames >= images + 2; },
+    jouable: () => !want3d() || !!b3d,
+  }, () => { chargee = true; render(); });
+}
 function drawBoard() {
-  ensure3d();
+  ensure3d(); attendreBataille();
   const use = !!b3d && want3d();
   $('boardwrap').classList.toggle('v3d', use);
   if (b3d) b3d.setVisible(use);
@@ -232,7 +249,7 @@ function drawBoard() {
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
   b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
-  if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
+  if (g.phase === 'placement' && ouverte !== g && !enChargement()) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
 const cellOf = (k: string): S.Hex => { const [q, r] = k.split(',').map(Number); return { q, r }; };

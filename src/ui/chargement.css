@@ -1,0 +1,7 @@
+/* Écran de chargement avant la première bataille : l'estampe de l'accueil se peint sur le papier de la campagne. Sous l'accueil (7) et les fenêtres (8). */
+.chargement{position:fixed;inset:0;z-index:6;overflow:hidden;background:url(../assets/campagne/papier.webp) center/cover #efe6d2;transition:opacity .6s ease-out}
+.chargement.fini{opacity:0;pointer-events:none}
+.chargement :is(canvas,img){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply}
+.chargement img{-webkit-mask:linear-gradient(#000 80%,#0000 90%);mask:linear-gradient(#000 80%,#0000 90%)}
+.chargement p{position:absolute;left:24px;right:24px;bottom:7vh;margin:0;text-align:center;font:700 22px/1.3 Faustina,serif;color:#4a2c18;text-wrap:balance}
+@media(max-height:720px){.chargement p{bottom:4.5vh}}

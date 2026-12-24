@@ -15,7 +15,10 @@ await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=' + 
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
 const zone = () => page.evaluate(() => { const a = window.kenbuArena3d; a.renderNow(); return a.zoneMontree(); });
 const cam = () => page.evaluate(() => JSON.stringify(window.kenbuArena3d.camState().now));
-const vide = async () => { await page.mouse.move(800, 6); await page.waitForTimeout(80); };
+// sur une machine lente (GitHub, version complète), la souris n'est prise en compte qu'au dessin suivant, parfois plusieurs secondes après :
+// attendre ce qui doit arriver, au lieu d'un délai fixe ; si rien n'arrive, la vérification qui suit le signale
+const attendre = (f, arg) => page.waitForFunction(f, arg, { polling: 100, timeout: process.env.CI ? 60000 : 10000 }).catch(() => {});
+const vide = async () => { await page.mouse.move(800, 6); await attendre(() => !window.kenbuArena3d.zoneMontree() && document.getElementById('figtip').hidden); };
 
 for (const terrain of terrains) {
   await page.evaluate(t => window.kenbuDebug.arenaTest(t), terrain);
@@ -28,7 +31,7 @@ for (const terrain of terrains) {
   await vide(); if (await zone()) note(terrain, 'zone montrée sans survol');
   const avant = await cam();
   await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}-avant.png` });
-  await page.mouse.move(p.foe.x, p.foe.y); await page.waitForTimeout(150);
+  await page.mouse.move(p.foe.x, p.foe.y); await attendre(id => window.kenbuArena3d.zoneMontree()?.id === id, p.foe.id);
   let z = await zone();
   if (!z || z.id !== p.foe.id || z.traits || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
   if (await cam() !== avant) note(terrain, 'la caméra a bougé');
@@ -36,7 +39,7 @@ for (const terrain of terrains) {
   // les pions bougent pendant qu'on regarde : la zone suit
   const n = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, id), m = f.move; f.move = 1; d.render(); window.kenbuArena3d.renderNow(); const n = window.kenbuArena3d.zoneMontree()?.cases.length, w = d.Arena.reach(A, f).size; f.move = m; d.render(); return { n, w }; }, p.foe.id);
   if (n.n !== n.w) note(terrain, 'zone pas remise à jour ' + JSON.stringify(n));
-  await page.mouse.move(p.moi.x, p.moi.y); await page.waitForTimeout(100); z = await zone(); if (z && z.id === p.moi.id) note(terrain, 'zone montrée sur ton propre pion');
+  await page.mouse.move(p.moi.x, p.moi.y); await attendre(() => !window.kenbuArena3d.zoneMontree()); z = await zone(); if (z && z.id === p.moi.id) note(terrain, 'zone montrée sur ton propre pion');
   await vide(); if (await zone()) note(terrain, 'zone encore là hors du pion');
   // portrait de la file
   const tuile = `#afrise .ftile.p1[data-fig="${p.foe.id}"]`; await page.hover(tuile); z = await zone();
@@ -47,7 +50,7 @@ for (const terrain of terrains) {
   const c = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, f = d.Arena.fighter(A, A.active), foe = d.Arena.fighter(A, id), autre = A.fighters.find(o => o.x === 2 && o.y === 4);
     if (autre !== f) [f.x, f.y, autre.x, autre.y] = [autre.x, autre.y, f.x, f.y]; d.render(); a.renderNow(); const h = a.headScreen(id), q = a.cellScreen(foe.x, foe.y);
     return { cible: d.Arena.targets(A, f).some(t => t.id === id), x: h.x * 0.6 + q.x * 0.4, y: h.y * 0.6 + q.y * 0.4 }; }, p.foe.id);
-  await page.mouse.move(c.x, c.y); await page.waitForTimeout(100); if (!c.cible || await zone()) note(terrain, 'zone montrée sur une cible à portée ' + JSON.stringify(c));
+  await page.mouse.move(c.x, c.y); await attendre(() => !document.getElementById('figtip').hidden); if (!c.cible || await zone()) note(terrain, 'zone montrée sur une cible à portée ' + JSON.stringify(c));
   if (!(await page.isVisible('#figtip'))) note(terrain, 'souris hors de la cible');
   await page.hover(tuile); if (!(await zone())) note(terrain, 'portrait d\'une cible : zone absente'); await vide();
 }

@@ -40,7 +40,7 @@ export { TURN_MS, angleDiff };
 export const HIT_AT: Record<'frappe' | 'tir', number> = { frappe: 0.6, tir: 0.7 };
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
 const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
-import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
 import type { Pose } from './objets3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure, heureOn } from './heures';
@@ -490,7 +490,7 @@ export class Arena3D {
   // ---------- survol à la souris (PC) : étiquette du pion ----------
   private mouse: { x: number; y: number } | null = null; private hover: number | null = null; private allMarks = false;
   /** Haut de la tête d'un pion, en hauteur dans l'arène (cavalier plus haut). */
-  private topOf(f: { type: UnitType; owner: Player }) { return this.figFor(f) ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
+  private topOf(f: { type: UnitType; owner: Player }) { return this.figFor(f) || this.enRoute() ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
   /** Pion sous la souris, le plus proche de la caméra : son contour à l'écran suffit (chercher dans les facettes des figurines fines serait trop lent). */
   private hovered(): number | null { return this.mouse && this.big ? this.outlineAt(this.mouse.x, this.mouse.y) : null; }
   private outlineAt(x: number, y: number): number | null {
@@ -555,6 +555,10 @@ export class Arena3D {
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
   private figFor(f: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, f.type, f.owner) : null; }
+  /** Figurine en route : le pion attend sans corps, au lieu de montrer l'ancien pion en bois. */
+  private enRoute() { return this.big && this.figurines === 'charge'; }
+  /** Pour les tests : pions en bois montrés en ce moment (aucun sur PC, même pendant le chargement). */
+  bois3d() { return [...this.figs.values()].filter(e => e.obj.getObjectByName('bois')).length; }
   private animLib: AnimLib | null = null;
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
   private animFor(f: { type: UnitType; owner: Player }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner) : null; }
@@ -616,7 +620,7 @@ export class Arena3D {
     // barre de PV en crans ; les crans que l'attaque enlèverait sont en rouge
     const loss = f.target && hp === f.hp ? f.target.dmg : 0;
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
-    const lam = !!this.figFor(f), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; un pion en bois garde ses crans
+    const lam = !!this.figFor(f) || this.enRoute(), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; un pion en bois garde ses crans
     const geo = lam ? this.got('hpl', () => new THREE.PlaneGeometry(0.88, 0.125).rotateX(-Math.PI / 2)) : this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2));
     const mat = lam ? this.flatTex(`hl${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
@@ -658,8 +662,8 @@ export class Arena3D {
   /** Pour les tests : barres de PV montrées (id → PV). */
   barsHp() { const m: Record<number, number> = {}; this.figs.forEach((e, id) => { const hb = e.obj.getObjectByName('hp'); m[id] = hb?.userData.hp ?? e.hp; }); return m; }
   private figObj(f: ArenaFig) {
-    const fig = this.figFor(f);
-    const H = fig ? FIG_H * ARENA_FIG : PAWN_H[f.type];
+    const fig = this.figFor(f), enRoute = !fig && this.enRoute();
+    const H = fig || enRoute ? FIG_H * ARENA_FIG : PAWN_H[f.type];
     const g = new THREE.Group(), body = new THREE.Group();
     body.scale.set(ARENA_PAWN, 1, ARENA_PAWN);
     if (f.active) body.position.y = 0.08; // le pion qui joue est un peu soulevé : l'anneau doré se voit dessous
@@ -687,14 +691,15 @@ export class Arena3D {
       const fo = { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle(), sansRond: true };
       const af = this.animFor(f), fg = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'ombre reste au sol, sous la barre de PV
-    } else { body.add(m1, m2, m3); g.add(body); }
+    } else if (enRoute) g.add(pionEnAttente(0.3 * PAWN_W * ARENA_PAWN, 0, true));
+    else { m1.name = 'bois'; body.add(m1, m2, m3); g.add(body); }
 
     const top = this.topOf(f);
-    if (!fig) { // pions en bois (rang sans figurine) : pastille d'arme (même picto que partout ailleurs)
+    if (!fig && !enRoute) { // pions en bois (rang sans figurine) : pastille d'arme (même picto que partout ailleurs)
       const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
       ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
     } else this.addMarks(g, f, top);
-    { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); if (fig) g.add(this.emblemeMesh(f)); }
+    { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); if (fig || enRoute) g.add(this.emblemeMesh(f)); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { // pion qui joue : « la case qui respire » (choix A d'Hervé, 23/12/2026), remplie d'or et cernée d'un trait clair doublé d'encre ; elle bat dans respirer()
       // hors du plein jour, l'or passe au-dessus du voile de teinte (ambiance3d.ts, 1,5), sinon il s'éteint la nuit
@@ -773,7 +778,7 @@ export class Arena3D {
     }
     figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : ''].join();
+      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, f.target ? f.target.dmg + '' + f.target.kill : '', this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       const w = arWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }

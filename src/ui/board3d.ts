@@ -47,7 +47,7 @@ import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
-import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, FIG_H, type FigLib } from './figurines3d';
+import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
 import { fanion, etendardObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
@@ -532,6 +532,10 @@ export class Board3D {
   }
   /** Figurine à montrer pour ce pion (PC seulement), ou null : pion en bois. */
   private figFor(p: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, p.type, p.owner) : null; }
+  /** Figurine en route : le pion attend sans corps, au lieu de montrer l'ancien pion en bois. */
+  private enRoute() { return this.big && this.figurines === 'charge'; }
+  /** Pour les tests : pions en bois montrés en ce moment (aucun sur PC, même pendant le chargement). */
+  bois3d() { return [...this.pawns.values()].filter(e => e.obj.getObjectByName('bois')).length; }
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
   private animFor(p: { type: UnitType; owner: Player }) { return this.big && this.figLib ? pickAnim(this.animLib, p.type, p.owner) : null; }
   /** Angle qui tourne une figurine (face à +z) vers la zone adverse, un peu vers la caméra. */
@@ -632,8 +636,8 @@ export class Board3D {
   /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */
   finirMarche() { let oui = false; this.pawns.forEach(e => { if (e.walk?.turn) { oui = true; e.walk.t0 = -1e9; } }); if (oui) this.request(); return oui; }
   private pawnObj(p: PawnView) {
-    const fig = this.figFor(p);
-    const H = fig ? FIG_H : PAWN_H[p.type];
+    const fig = this.figFor(p), enRoute = !fig && this.enRoute();
+    const H = fig || enRoute ? FIG_H : PAWN_H[p.type];
     const body = this.got('body' + p.type, () => {
       const prof = pawnProfile(H).map(([r, y]) => new THREE.Vector2(r, y));
       return new THREE.LatheGeometry(prof, 22);
@@ -663,10 +667,11 @@ export class Board3D {
       const fo = { type: p.type, owner: p.owner, weapon: p.weapon, radius: 0.36 * PAWN_W, plateau: true, lines: RANK_LINES[p.type], lacquer: new THREE.Color(RANK_COL[p.owner]).getHex(), top: new THREE.Color(TEAM[p.owner]).getHex(), wood: woodMat, style: socleStyle() };
       const af = socleStyle() === 'anneau' ? this.animFor(p) : null, f = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       f.rotation.y = this.faceYaw(p.owner); g.add(f);
-    } else {
+    } else if (enRoute) g.add(pionEnAttente(0.36 * PAWN_W, new THREE.Color(TEAM[p.owner]).getHex()));
+    else {
       const m1 = new THREE.Mesh(body, woodMat), m2 = new THREE.Mesh(band, lac), m3 = new THREE.Mesh(capGeo, capMat);
       m3.position.y = H + 0.003; m3.rotation.y = this.yaw; // picto du dessus lisible depuis la caméra
-      m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
+      m1.name = 'bois'; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
       g.add(m1, m2, m3);
     }
     // fanion dans le dos (Hervé, 23/12/2026) ; posé et penché avec le corps par suivreDos
@@ -773,12 +778,12 @@ export class Board3D {
     };
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : ''].join();
+      const sig = [p.type, p.owner, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = w.x + (du?.dx || 0), z = w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
-      const to = new THREE.Vector3(x, (du?.dx || du?.dz ? this.auSol(x, z, TOP[t]) : TOP[t]) + (v.sel === p.id && !this.figFor(p) ? 0.12 : 0), z);
-      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e.fan.libere(); e = { ...e, obj: fresh.obj, fan: fresh.fan, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
+      const to = new THREE.Vector3(x, (du?.dx || du?.dz ? this.auSol(x, z, TOP[t]) : TOP[t]) + (v.sel === p.id && !this.figFor(p) && !this.enRoute() ? 0.12 : 0), z);
+      if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e.fan.libere(); e = { ...e, obj: fresh.obj, h: fresh.h, fan: fresh.fan, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, fan: n.fan, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       e.obj.scale.setScalar(this.big ? PC_PAWN : 1);
       e.rest = du?.regard ?? this.faceYaw(p.owner);
