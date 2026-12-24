@@ -135,12 +135,12 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if ((!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
     { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
-    // zone de déplacement (Hervé, 22/12/2026) : exactement les cases atteignables, un contour d'or, plus de pastille ; aucun pion transparent, même caméra tournée
+    // zone de déplacement (Hervé, 22/12/2026) : exactement les cases atteignables, un seul lavis, ni contour ni pastille (choix d'Hervé, 24/12/2026) ; aucun pion transparent, même caméra tournée
     { const z = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, D = window.kenbuDebug.Arena, A = ar.A, f = A.winner || ar.done ? null : D.fighter(A, A.active), v = a.last, z = a.zone();
         const mine = f && f.owner === 0 && !A.moved && !!document.querySelector('#aPass:not([disabled])'), voulu = mine ? [...D.reach(A, f).keys()].sort() : null;
         let pales = 0; for (const [yaw, t] of [[0, 0], [0.6, 0], [-0.6, -0.3]]) { a.orbit(yaw, t); a.figs.forEach(e => e.obj.children[0].traverse(o => { if (o.isMesh && o.visible && o.material.transparent && o.material.opacity < 0.5 && !['hp', 'act', 'anneau', 'ombre'].includes(o.name)) pales++; })); a.overview(); }
-        return { vu: z.cases.slice().sort(), voulu, contour: z.contour, autres: z.autres, montre: v.reach.length, pales }; });
-      if (z.autres || z.vu.length !== z.montre || (z.voulu && z.voulu.join() !== z.vu.join()) || (z.montre > 0) !== (z.contour > 0)) note(vp.name, when + ' : zone de déplacement fausse ' + JSON.stringify(z));
+        return { vu: z.cases.slice().sort(), voulu, autres: z.autres, montre: v.reach.length, pales }; });
+      if (z.autres || z.vu.length !== z.montre || (z.voulu && z.voulu.join() !== z.vu.join())) note(vp.name, when + ' : zone de déplacement fausse ' + JSON.stringify(z));
       if (z.pales) note(vp.name, when + ' : ' + z.pales + ' morceau(x) de pion transparent(s) (Hervé, 22/12/2026 : plus de pions transparents)'); }
     { const tl = await page.evaluate(() => ({ a: window.kenbuArena3d.camTilt(), b: window.kenbu3d?.camTilt?.() }));
       if (tl.b == null || Math.abs(tl.b - (vp.name === 'desktop' ? 40 : tl.b)) > 1 || Math.abs(tl.a - 50) > 1) note(vp.name, when + ' : caméra de l\'arène pas à 50° ou du plateau pas à 40° (choix d\'Hervé) ' + JSON.stringify(tl)); }

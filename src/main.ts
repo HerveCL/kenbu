@@ -184,7 +184,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onDraw: placerGains });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onDraw: () => { placerGains(); zoneSurvol(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -334,7 +334,20 @@ const effacerCase = survolCase([$('board3d'), $('board')], e => {
 
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
 let tipSig = '';
+/** Zone de mouvement d'un adversaire, en filigrane, tant que la souris est sur sa figurine ou sur son portrait (Hervé, 24/12/2026 : il fallait
+ *  cliquer sur lui, et la caméra partait). Pas sur la figurine d'une cible à portée : là, on vise pour frapper (son portrait la montre toujours). Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
+let survole: number | null = null, portraitSurvole: number | null = null, zoneSig = '';
+function zoneSurvol() {
+  if (!a3d) return;
+  const A = arena && !arena.done && !arena.A.winner ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
+  const vise = portraitSurvole === null && id !== null && a3d.estCible(id);
+  const vu = A && f && f.owner === 1 && f.hp > 0 && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
+  const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (o.hp > 0 ? o.x + ',' + o.y : '-'))].join() : '';
+  if (sig === zoneSig) return; zoneSig = sig;
+  a3d.zoneAdverse(vu && { id: vu.id, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
+}
 function arenaTip(id: number | null, x: number, y: number) {
+  survole = id; zoneSurvol();
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
   el.hidden = !f; if (!f) { tipSig = ''; return; }
   const st = (f.level || 1) - 1, abr = SABRES[f.weapon], sig = [f.id, f.weapon, st].join();
@@ -674,6 +687,9 @@ $('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 // PC : la frise de l'arène est dans le bandeau du bas ; toucher un portrait montre sa fiche juste à côté
 $('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig], #asheet button[data-fig]'); if (!b || !arena) return; const id = +b.dataset.fig!;
   if (b.closest('#asheet') && id !== arena.A.active && !arena.done && !arena.A.winner) { arenaFocus = null; render(); } else examine(id); }); // grand portrait : ramène toujours au pion qui joue, absent de la file
+// survoler un portrait montre la zone de cet adversaire, comme survoler sa figurine
+$('actionbar').addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' ? (e.target as Element).closest<HTMLElement>('#afrise button[data-fig], #asheet button[data-fig]') : null; portraitSurvole = arena && b ? +b.dataset.fig! : null; zoneSurvol(); });
+$('actionbar').addEventListener('pointerleave', () => { portraitSurvole = null; zoneSurvol(); });
 // le casque ouvre le menu principal
 $('menu').addEventListener('click', e => { e.stopPropagation(); ouvrirMenu(); });
 
