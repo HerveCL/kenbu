@@ -64,6 +64,14 @@ test('figurine : socle avec les lignes de rang (?socle=oui), arme en main seulem
   for (const n of [1, 2, 3]) { let k = 0; buildFigure(fig, { ...base, lines: n }).traverse(o => { if (o.name === 'rang') k++; }); assert.strictEqual(k, n, 'lignes de rang'); }
 });
 
+test("arène : plus de rond de clan sous les figurines, une ombre douce commune aux deux camps (Hervé, 24/12/2026)", () => {
+  const fig = load('soldat-mitsuboshi'), wood = new THREE.MeshStandardMaterial();
+  const sol = (top: number, sansRond?: boolean) => buildFigure(fig, { type: 'soldat', owner: 1, radius: 0.4, lacquer: 0x3d5f8f, top, wood, lines: 1, sansRond }).getObjectByName('anneau') as THREE.Mesh;
+  assert.ok(sol(0x3E4D62, true).userData.ombre && !sol(0x3E4D62).userData.ombre, 'le plateau garde son anneau, pas l\'arène');
+  assert.strictEqual(sol(0x3E4D62, true).material, sol(0x8F4536, true).material);
+  assert.notStrictEqual(sol(0x3E4D62).material, sol(0x8F4536).material);
+});
+
 test("figurine sans socle (choix d'Hervé le 18/12/2026) : pieds dans l'herbe sur l'anneau du clan, le même pour tous les rangs, ovale sous le cavalier", () => {
   const fig = load('soldat-mitsuboshi'), wood = new THREE.MeshStandardMaterial();
   const base = { type: 'soldat' as const, owner: 1 as const, radius: 0.4, lacquer: 0x3d5f8f, top: 0x3E4D62, wood };

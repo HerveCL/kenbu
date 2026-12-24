@@ -4,6 +4,7 @@
    Rendu seulement quand quelque chose change. */
 import { pousse, saisonOn, solDeSaison } from './saisons';
 import { aspectAdverse, estPale, CLAIR as CLAIR_CLAN } from './blason';
+import { embleme } from './bandeau';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
@@ -551,6 +552,8 @@ export class Arena3D {
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
   private animFor(f: { type: UnitType; owner: Player }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner) : null; }
   /** Pour les tests : figurines posées (id, arme tenue). */
+  /** Pour les tests : pion → emblème de clan (visible, camp, sous la barre de PV), et rond de couleur encore là ou non (retiré le 24/12/2026). */
+  emblemes() { return [...this.figs].map(([id, e]) => { const m = e.obj.getObjectByName('embleme') as THREE.Mesh | undefined, a = e.obj.getObjectByName('anneau'), hp = e.obj.getObjectByName('hp')!, c = m && ((m.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement).getContext('2d')!.getImageData(64, 6, 1, 1).data; return { id, owner: e.owner, rond: !!a && !a.userData.ombre, sous: !!m?.visible && m.position.z > hp.position.z, peint: c ? '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('') : null }; }); }
   figures3d() { return [...this.figs].filter(([, e]) => e.obj.getObjectByName('figurine')).map(([id, e]) => ({ id, weapon: (e.obj.getObjectByName('arme')?.userData.weapon as WeaponKey | undefined) || null, socle: !!e.obj.getObjectByName('socle'), anneau: !!e.obj.getObjectByName('anneau'), anim: (e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined)?.now() || null })); }
   /** Pour les tests : grand écran avec décor actif. */
   bigView() { return this.big; }
@@ -599,7 +602,7 @@ export class Arena3D {
     const s = new THREE.Sprite(this.got('mq' + aspectAdverse() + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
       drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars).then(() => { t.needsUpdate = true; this.request(); });
       return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }));
-    s.name = 'marques'; s.renderOrder = 5; Object.assign(s.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1, ratio: marksWidth(ms) / MARK_PX, top }); g.add(s); // taille et visibilité : refreshMarks
+    s.name = 'marques'; s.renderOrder = 7.2; Object.assign(s.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1, ratio: marksWidth(ms) / MARK_PX, top }); g.add(s); // taille et visibilité : refreshMarks
   }
   /** Barre de PV (PV montrés : ceux d'avant le coup tant que le coup n'a pas porté, Hervé 21/12/2026). */
   private hpMesh(f: ArenaFig, hp: number) {
@@ -614,8 +617,20 @@ export class Arena3D {
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? CLAIR_CLAN[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
     }, top);
     const hb = new THREE.Mesh(geo, mat);
-    hb.name = 'hp'; hb.position.set(0, 0.016, 0.432); hb.renderOrder = f.active || f.focus ? 7 : 1; hb.userData.top = f.active || f.focus;
+    hb.name = 'hp'; hb.position.set(0, 0.016, lam ? 0.4 : 0.432); // figurine : un peu plus haut, l'emblème du clan tient dessous
+    hb.renderOrder = top ? 7 : heureOn() === 'jour' ? 1 : 1.6; // hors du plein jour, au-dessus du voile de teinte (1,5) : la barre porte la couleur du clan, elle s'éteignait la nuit
+    hb.userData.top = f.active || f.focus;
     return hb;
+  }
+  /** Emblème du clan (Hervé, 24/12/2026, choix B2 : à la place du rond de couleur) : tout petit, sous la barre de PV, dans la pointe de la case.
+   *  Même dessin que sur les portraits de la file ; par-dessus les traits de la zone, sous les étiquettes, caché par les pions comme la barre. */
+  private emblemeMesh(f: ArenaFig) {
+    const top = !!(f.active || f.focus), mat = this.flatTex('emb' + f.owner + aspectAdverse(), 128, 128, () => {}, top) as THREE.MeshBasicMaterial;
+    if (!mat.userData.svg) { mat.userData.svg = true; const img = new Image();
+      img.onload = () => { (mat.map!.image as HTMLCanvasElement).getContext('2d')!.drawImage(img, 0, 0, 128, 128); mat.map!.needsUpdate = true; this.request(); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(embleme(f.owner).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" ')); }
+    const m = new THREE.Mesh(this.got('embg', () => new THREE.PlaneGeometry(0.13, 0.15).rotateX(-Math.PI / 2)), mat); // un peu étiré : rond une fois vu de biais
+    m.name = 'embleme'; m.position.set(0, 0.022, 0.535); m.renderOrder = 6.5; m.raycast = () => {}; return m;
   }
   /** Remplace la barre de PV d'un pion (PV montrés). */
   private setBar(obj: THREE.Object3D, f: ArenaFig, hp: number) {
@@ -662,9 +677,9 @@ export class Arena3D {
     const m3 = new THREE.Mesh(this.got('capg', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2)), capMat);
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
-      const fo = { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle() };
+      const fo = { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle(), sansRond: true };
       const af = this.animFor(f), fg = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
-      fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'anneau reste au sol, sous la barre de PV
+      fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'ombre reste au sol, sous la barre de PV
     } else { body.add(m1, m2, m3); g.add(body); }
 
     const top = this.topOf(f);
@@ -672,7 +687,7 @@ export class Arena3D {
       const ws = new THREE.Sprite(this.svgSprite('w' + f.weapon, `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#E3D7BC" stroke="#1c1916" stroke-width="2.5"/><g style="color:#2A2623">${weaponPicto(f.weapon, 52).replace('<svg ', '<svg x="6" y="6" ')}</g></svg>`));
       ws.name = 'wpn'; ws.userData.weapon = f.weapon; ws.scale.setScalar(0.36); ws.position.set(-0.3, H + 0.2, 0); ws.renderOrder = 5; g.add(ws);
     } else this.addMarks(g, f, top);
-    { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); }
+    { const hb = this.hpMesh(f, f.hp); hb.userData.hp = f.hp; g.add(hb); if (fig) g.add(this.emblemeMesh(f)); }
     const ringGeo = (a: number, b: number) => this.got('ring' + a + b, () => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
     if (f.active) { // pion qui joue : « la case qui respire » (choix A d'Hervé, 23/12/2026), remplie d'or et cernée d'un trait clair doublé d'encre ; elle bat dans respirer()
       // hors du plein jour, l'or passe au-dessus du voile de teinte (ambiance3d.ts, 1,5), sinon il s'éteint la nuit
@@ -689,7 +704,7 @@ export class Arena3D {
         c.fillStyle = '#D2392B'; c.fillRect(2, 2, 92, 44); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(2, 2, 92, 44);
         c.fillStyle = '#fff'; c.font = '700 30px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 48, 26);
       }));
-      t.name = 'dmg'; t.userData.txt = txt; t.scale.set(0.5, 0.25, 1); t.position.set(0, top + 0.42, 0); t.renderOrder = 6; g.add(t);
+      t.name = 'dmg'; t.userData.txt = txt; t.scale.set(0.5, 0.25, 1); t.position.set(0, top + 0.42, 0); t.renderOrder = 7.5; g.add(t);
     }
     g.traverse(o => { o.userData.id = f.id; });
     return g;
@@ -781,7 +796,7 @@ export class Arena3D {
       const e = this.figs.get(id)!; this.figs.delete(id);
       if (!fast && !fresh) { // tombé au combat : il finit sa chute, puis disparaît
         const t0 = now + (struck.includes(id) ? hitDelay : 0);
-        e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || (o.name === 'hp' && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
+        e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'marques' || ((o.name === 'hp' || o.name === 'embleme') && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
         this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
@@ -960,7 +975,7 @@ export class Arena3D {
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });
     this.dying = this.dying.filter(d => {
-      if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
+      if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; const em = d.obj.getObjectByName('embleme'); if (em) em.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
       // l'attaquant abattu par la riposte avant d'avoir pu se tourner (machine lente, GitHub, 23/12/2026) finit de faire face à sa cible en tombant
       const fo = d.aim !== undefined && now >= (d.aimT0 || 0) && d.obj.getObjectByName('figurine');
       if (fo) {
