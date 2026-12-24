@@ -54,7 +54,7 @@ let mats: { brin: THREE.Material; encre: THREE.Material; fleche: THREE.Material 
 const M = () => (mats ??= { brin: new THREE.MeshBasicMaterial({ vertexColors: true }), encre: new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }), fleche: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) });
 let brinGeo: THREE.BufferGeometry | null = null, flecheGeo: [THREE.BufferGeometry, THREE.BufferGeometry] | null = null;
 
-/** Un brin de corde, 1 de long le long de +y : fil clair, et coque d'encre retournée (vue de l'intérieur seulement) en guise de contour ; deux fois plus fine qu'au premier essai (Hervé, 24/12/2026). */
+/** Un brin de corde, 1 de long le long de +y : fil clair, et coque d'encre retournée (vue de l'intérieur seulement) en guise de contour  ; un quart plus fine qu'au premier essai : à la moitié, on ne la voyait plus assez (Hervé, 24/12/2026). */
 function brin() {
   if (brinGeo) return brinGeo;
   const pos: number[] = [], col: number[] = [];
