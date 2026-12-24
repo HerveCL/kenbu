@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { arWorld, arCell, arSize, arCoins } from '../src/ui/hexmath';
+import { arWorld, arCell, arSize, arCoins, tirets } from '../src/ui/hexmath';
 import { dist } from '../src/engine/arena';
 
 const G = { w: 6, h: 8 };
@@ -21,5 +21,11 @@ describe('arène en relief : cases hexagonales ↔ positions', () => {
   });
   it('hors de l\'arène : aucune case, même dans les creux du bord', () => {
     const { ex, ez } = arSize(G); for (const [x, z] of [[-ex / 2 - 0.1, 0], [ex / 2 + 0.1, 0], [0, -ez / 2 - 0.1], [0, ez / 2 + 0.1], [-ex / 2 + 0.05, -2.5]]) expect(arCell(x, z, G)).toBeNull();
+  });
+});
+describe('zone d\'un adversaire survolé : contour en tirets', () => {
+  it('deux tirets par bord, égaux, séparés aussi au coin des cases', () => {
+    const [p, q] = tirets([{ a: { x: 0, z: 0 }, b: { x: 1, z: 2 } }]);
+    expect(p.b.x - p.a.x).toBeCloseTo(q.b.x - q.a.x); expect(q.a.x - p.b.x).toBeCloseTo(p.a.x + (1 - q.b.x)); expect(p.a.x).toBeGreaterThan(0); expect(q.b.z).toBeCloseTo(1.84);
   });
 });

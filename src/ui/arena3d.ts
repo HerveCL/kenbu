@@ -43,7 +43,7 @@ import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure, heureOn } from './heures';
 import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN } from './hexmath';
+import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN, tirets } from './hexmath';
 import type { ArGrid } from './hexmath';
 import { dist, neighbors } from '../engine/arena';
 import { drape, Bag } from './nature3d';
@@ -92,6 +92,7 @@ export class Arena3D {
   private decor = new THREE.Group();
   private figGroup = new THREE.Group();
   private markGroup = new THREE.Group();
+  private zoneGroup = new THREE.Group();
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
@@ -218,7 +219,7 @@ export class Arena3D {
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
     surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
-    this.scene.add(this.decor, this.figGroup, this.markGroup, this.camera);
+    this.scene.add(this.decor, this.figGroup, this.markGroup, this.zoneGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
     this.proxy = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
     this.proxy.position.y = ARENA_TOP; this.proxy.updateMatrixWorld();
@@ -871,6 +872,26 @@ export class Arena3D {
     [this.traits('entre', B.filter(b => b.n > 1), 0.022, 0x2a2010, 0.45, lift + 0.004, 4), this.traits('contour-encre', tour, 0.06, 0x1a150c, 0.75, lift + 0.004, 4), this.traits('contour', tour, 0.034, 0xefe3bd, 0.95, lift + 0.01, 5)]
       .forEach(m => m && this.markGroup.add(m));
   }
+  private zoneAdv: { id: number; cases: { x: number; y: number }[] } | null = null;
+  /** Où un adversaire survolé peut aller (Hervé, 24/12/2026) : filigrane à la couleur de son clan, cerné de tirets pour ne jamais se confondre,
+   *  même en noir et blanc, avec la zone claire du pion qui joue. La caméra ne bouge pas. `null` : plus rien. */
+  zoneAdverse(z: { id: number; owner: Player; x: number; y: number; cases: { x: number; y: number }[] } | null) {
+    if (!z && !this.zoneAdv) return;
+    this.zoneGroup.children.forEach(o => { if (o.name !== 'veil-adverse') (o as THREE.Mesh).geometry.dispose(); }); this.zoneGroup.clear(); this.request();
+    this.zoneAdv = z && { id: z.id, cases: z.cases }; if (!z) return;
+    const col = new THREE.Color(CLAIR_CLAN[z.owner]).getHex(), lift = this.last?.terrain === 'riziere' ? 0.085 : 0.03, cases = [...z.cases, z], pose = new THREE.Matrix4();
+    const voile = this.voile('adverse', col, 0.2); voile.color.set(col); // le clan d'en face peut changer d'une bataille à l'autre
+    const veil = new THREE.InstancedMesh(this.caseGeo(), voile, cases.length);
+    cases.forEach((c, i) => { const w = arWorld(c.x, c.y, this.g); veil.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift, w.z)); });
+    veil.name = 'veil-adverse'; veil.renderOrder = 3.5; this.zoneGroup.add(veil);
+    const tour = tirets(this.bords(cases).filter(b => b.n === 1));
+    [this.traits('adverse-encre', tour, 0.085, 0x1a150c, 0.7, lift + 0.012, 5.2), this.traits('adverse', tour, 0.05, col, 1, lift + 0.018, 5.4)].forEach(m => m && this.zoneGroup.add(m));
+    this.zoneGroup.children.forEach(o => { o.raycast = () => {}; });
+  }
+  /** Pion en train de marcher : sa zone n'est montrée qu'une fois arrivé. */
+  enMarche(id: number) { return !!this.figs.get(id)?.walk; }
+  /** Pour les tests : adversaire dont la zone est montrée. */
+  zoneMontree() { return this.zoneAdv && { id: this.zoneAdv.id, cases: this.zoneAdv.cases.map(c => c.x + ',' + c.y), tirets: this.zoneGroup.children.some(o => o.name === 'adverse') }; }
   /** Pour les tests : zone de déplacement montrée (cases voilées) et transparence éventuelle des pions (aucune, Hervé, 22/12/2026). */
   zone() {
     const n = (nom: string) => { const m = this.markGroup.children.find(o => o.name === nom) as THREE.Mesh | undefined; return m ? m.geometry.attributes.position.count : 0; };
