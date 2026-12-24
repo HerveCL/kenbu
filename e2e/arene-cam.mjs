@@ -39,6 +39,11 @@ const mq = await page.evaluate(() => { const o = {}; window.kenbuArena3d.figs.fo
 if (mq.faux.length || mq.rond) note('repères', 'chevrons ou arme absents, ou rond blanc encore là ' + JSON.stringify(mq));
 if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pions : ' + r.etoiles.join(', ') + ', total ' + r.total);
 
+// 3 bis. petit emblème du clan sous chaque barre de PV, à la couleur de son camp ; plus de rond de couleur au sol (Hervé, 24/12/2026)
+await page.waitForFunction(() => window.kenbuArena3d.emblemes().every(e => e.peint !== '#000000')).catch(() => {});
+const em = await page.evaluate(() => { const T = window.kenbuDebug.TEAM.map(c => c.toLowerCase()), l = window.kenbuArena3d.emblemes(); return { n: l.length, faux: l.filter(e => e.rond || !e.sous || e.peint !== T[e.owner]) }; });
+if (!em.n || em.faux.length) note('emblème', 'rond de clan encore là, ou emblème absent, mal placé ou d\'une autre couleur ' + JSON.stringify(em));
+
 // 4. caméra : sans réglage, elle montre le pion qui joue ; la molette la rend au joueur ; Espace revient à toute l'arène
 await page.keyboard.press(' '); await page.waitForTimeout(150); let c = await cam(); const coin = c.corner;
 if (c.zoomed || c.ov) note('caméra', 'Espace ne montre pas toute l\'arène ' + JSON.stringify(c));
