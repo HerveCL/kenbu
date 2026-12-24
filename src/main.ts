@@ -26,6 +26,7 @@ import { pickTheme, THEME_KEY } from './ui/theme';
   if (new URLSearchParams(location.search).get('theme')) try { localStorage.setItem(THEME_KEY, k); } catch { /* navigation privée */ }
 }
 import { terrainPlateau, terrainCombat } from './ui/terrainText';
+import { survolCase } from './ui/survolCase';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
@@ -304,6 +305,32 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
     if (a.attack) jouer('P3', { dans: boardWalkLeft() });
   } else if (a.kind === 'select') { sel = a.id; if (a.id !== null) jouer('P1'); render(); }
 }
+
+/** Plateau : la souris arrêtée sur une case dit son terrain (survolCase.ts) ; sur un pion, celui de la case où il se tient. */
+/** Case du plateau sous la souris (relief ou plan 2D) ; un pion compte pour sa case. */
+function caseSous(e: PointerEvent): S.Hex | null {
+  if (b3d && e.target === $('board3d')) { const k = b3d.pick(e.clientX, e.clientY), u = g!.units.find(x => x.id === k.unitId); return k.mark || (u ? { q: u.q, r: u.r } : k.cell); }
+  const t = e.target as Element, u = g!.units.find(x => x.id === +(t.closest<SVGElement>('.unit')?.dataset.id ?? -1)), h = t.closest<SVGElement>('.hex');
+  return u ? { q: u.q, r: u.r } : h ? { q: +h.dataset.q!, r: +h.dataset.r! } : null;
+}
+let caseLue: S.Hex | null = null; // case dont le nom est affiché
+const effacerCase = survolCase([$('board3d'), $('board')], e => {
+  if (arena || !g || (g.phase !== 'play' && g.phase !== 'placement')) return null;
+  const c = caseSous(e), t = c && g.terrain[S.key(c.q, c.r)]; if (!c || !t) return null;
+  let p: { x: number; y: number } | null;
+  if (b3d && e.target === $('board3d')) p = b3d.montrerCase(c);
+  else { const b = $('board').querySelector(`.hex[data-q="${c.q}"][data-r="${c.r}"]`)!.getBoundingClientRect(); p = { x: b.x + b.width / 2, y: b.y + b.height * 0.2 }; }
+  if (!p) return null;
+  caseLue = c; return { ...p, nom: TNAME[t] };
+}, e => { // le contour dessiné d'abord : un fanion voisin ou un rocher qui passe devant ne fait pas clignoter le nom
+  if (!caseLue || !g) return false;
+  if (b3d && e.target === $('board3d') && b3d.dansCase(caseLue, e.clientX, e.clientY)) return true;
+  const c = caseSous(e); return !!c && c.q === caseLue.q && c.r === caseLue.r;
+}, o => {
+  const el = $('casetip'); el.hidden = !o; if (!o) { b3d?.montrerCase(null); return; }
+  el.textContent = o.nom; const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, o.x - w / 2))) + 'px'; el.style.top = Math.round(Math.max(4, o.y - h)) + 'px';
+});
 
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
 let tipSig = '';
@@ -667,6 +694,7 @@ $('actionbar').addEventListener('pointerleave', () => { portraitSurvole = null; 
 $('menu').addEventListener('click', e => { e.stopPropagation(); ouvrirMenu(); });
 
 function render() {
+  effacerCase();
   poserAdversaire(campSetup ? undefined : g?.clan); // couleurs et emblème du clan affronté
   document.body.classList.toggle('inarena', !!arena); $('actionbar').classList.toggle('arena', !!arena);
   actionBar(); turnTag();
