@@ -10,6 +10,7 @@ import { legerOn } from './leger';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
+import type { Corde } from './arc3d';
 import { adverseDe, figMaterial, plateauMaterial, groundRing, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
 
 export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR';
@@ -24,7 +25,7 @@ export interface AnimFig { shootYaw?: number; horse?: AnimFig; key: string; geo:
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
-export const ROLE_SECONDS: Partial<Record<AnimRole, number>> = { attack: 1.1, shoot: 1.3, hit: 0.7, death: 1.5 };
+export const ROLE_SECONDS: Partial<Record<AnimRole, number>> = { attack: 1.1, shoot: 1.5, hit: 0.7, death: 1.5 };
 /** Prise de l'arme dans la main (repère de l'os de la main, Mixamo) : axe qui va de l'auriculaire à l'index (la lame en sort),
  *  point de prise au creux du poing. Mesuré sur le daimyō Hishi (doigts complets). */
 export const GRIP = {
@@ -35,8 +36,16 @@ export const GRIP = {
 /** Sabre du cavalier au repos, dans le repère du corps : pointe devant (+z) et relevée. */
 export const RIDER_BLADE = new THREE.Vector3(0, 0.5, 1).normalize();
 
-/** Arc pendant le tir : debout, penché vers l'avant de la figurine (+z). */
-export const BOW_UP = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0.2).normalize());
+/** Tir à l'arc (Hervé, 24/12/2026 : voir la corde se tendre) : le geste Mixamo prend une flèche dans le dos, l'encoche, tire la corde et s'arrête
+ *  corde tendue. Part du geste (0 à 1) où la main droite saisit la corde, et où l'on voit la flèche ; il commence un peu après le début, main déjà partie. */
+export const TIR = { debut: 0.12, fleche: 0.42, corde: 0.6, /** parts du temps avant le départ de la flèche : la corde commence à se tendre, puis elle est tendue à fond */ tendre: 0.42, tendu: 0.82 };
+/** Avancement du geste de tir `ms` après son début, la flèche partant à `lacher` : la flèche est encochée, la corde se tend sans hâte,
+ *  reste tendue un instant, puis l'archer garde la pose. */
+export function gesteTir(ms: number, lacher: number) {
+  const t = Math.min(1, Math.max(0, ms / lacher)), a = TIR.tendre, b = TIR.tendu;
+  if (t < a) return TIR.debut + (TIR.corde - TIR.debut) * t / a;
+  const u = Math.min(1, (t - a) / (b - a)); return TIR.corde + (1 - TIR.corde) * (1 - (1 - u) ** 2);
+}
 
 export function animOn() {
   if (typeof location === 'undefined') return true;
@@ -55,16 +64,16 @@ function outlineMat(w: number) {
 }
 
 /** Direction du tir dans le repère de la figurine (angle autour de la verticale, 0 = devant, +z) : au tir à l'arc (Mixamo),
- *  le corps se met de profil et le bras de l'arc part sur le côté. On la mesure une fois, au milieu du geste, de l'épaule
- *  gauche à la main gauche (Hervé, 20/12/2026 : l'archer ne tirait pas vers sa cible). */
+ *  le corps se met de profil et le bras de l'arc part sur le côté. On la mesure une fois, corde tendue, de la main
+ *  droite à la main gauche : c'est la ligne de la flèche (Hervé, 20/12/2026 : l'archer ne tirait pas vers sa cible). */
 export function shootYaw(af: AnimFig) {
   if (af.shootYaw !== undefined) return af.shootYaw;
   const clip = af.clips.shoot; if (!clip) return (af.shootYaw = 0);
   const root = new THREE.Group(), bones = af.data.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
   af.data.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : root).add(bones[i]));
-  const mixer = new THREE.AnimationMixer(root), a = mixer.clipAction(clip); a.play(); mixer.setTime(clip.duration * 0.6);
+  const mixer = new THREE.AnimationMixer(root), a = mixer.clipAction(clip); a.play(); mixer.setTime(clip.duration * 0.999);
   root.updateMatrixWorld(true);
-  const sh = bones.find(b => b.name === 'LeftArm' || b.name === 'LeftShoulder'), hd = bones.find(b => b.name === 'LeftHand');
+  const sh = bones.find(b => b.name === 'RightHand'), hd = bones.find(b => b.name === 'LeftHand');
   if (!sh || !hd) return (af.shootYaw = 0);
   const d = hd.getWorldPosition(new THREE.Vector3()).sub(sh.getWorldPosition(new THREE.Vector3()));
   return (af.shootYaw = Math.hypot(d.x, d.z) > 1e-4 ? Math.atan2(d.x, d.z) : 0);
@@ -164,7 +173,7 @@ export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { r
 export interface AnimCtl {
   mixer: THREE.AnimationMixer; role: AnimRole; once: AnimRole | null; started: number;
   /** Lance un geste (une fois) ; la figurine revient ensuite à l'attente (ou à la marche), sauf la mort. */
-  play(role: AnimRole, delayMs?: number): void;
+  play(role: AnimRole, delayMs?: number, /** tir : moment où la flèche part, en ms après le début du geste */ lacherMs?: number): void;
   /** Marche ou attente, selon que le pion se déplace. */
   loop(role: 'idle' | 'walk'): void;
   /** Avance l'animation jusqu'à l'instant `now` (ms) ; vrai tant qu'un geste est en cours. */
@@ -225,7 +234,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   body.scale.setScalar(FIG_H * (hf ? MOUNTED_H : 1) / total);
   const { bones, mixer, act } = rig(af, riderBox, peint(af, opts.owner));
   if (opts.plateau) { [act('walk'), horse?.act('walk')].forEach(a => { if (a) a.timeScale = PLATEAU_PAS; }); g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
-  let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion } | null = null;
+  let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
     const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
     if (hand) {
@@ -240,13 +249,16 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inHand.normalize());
       }
       w.scale.setScalar(af.H * (opts.type === 'cavalier' && !hf ? RIDER_SCALE : 1) / unit); hand.add(w);
-      if (side === 'l') bow = { w, hand, grip: w.quaternion.clone() };
+      if (side === 'l') bow = { w, hand, grip: w.quaternion.clone(), corde: w.userData.corde as Corde, droite: bones.find(b => b.name === 'RightHand'), paume: GRIP.r.at.clone().divideScalar(unit) };
     }
   }
-  /** Pendant le tir, l'arc se redresse (debout, un peu penché vers l'avant) quelle que soit l'orientation du poing :
+  /** Pendant le tir, l'arc se redresse, face à la cible, quelle que soit l'orientation du poing :
    *  chez les ashigaru, le poing tendu tenait l'arc à plat. Suit le poids du geste de tir (fondu d'entrée et de sortie). */
+  const BOW_UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), shootYaw(af));
+  let tir: { t0: number; lacher: number; dur: number; clip: number } | null = null;
   const bowUpright = () => {
     if (!bow) return;
+    if (!tir && (bow.corde.pli || bow.corde.fleche.visible)) { bow.corde.tirer(null); bow.corde.fleche.visible = false; } // tir fini ou interrompu
     const sa = af.clips.shoot ? mixer.existingAction(af.clips.shoot) : null, k = sa && sa.isRunning() ? sa.getEffectiveWeight() : 0;
     if (k <= 0) { bow.w.quaternion.copy(bow.grip); return; }
     body.updateMatrixWorld(true);
@@ -254,6 +266,23 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     const rel = qb.invert().multiply(qh); // main dans le repère du corps
     const up = rel.invert().multiply(BOW_UP); // arc debout, exprimé dans le repère de la main
     bow.w.quaternion.copy(bow.grip).slerp(up, Math.min(1, k));
+  };
+  /** La corde suit la main droite, la flèche posée dessus ; lâchée, elle claque et tremble un instant. */
+  const tendre = () => {
+    if (!bow || !tir || !bow.droite) return;
+    const ms = (mixer.time - tir.t0) * 1000, co = bow.corde, c = gesteTir(ms, tir.lacher);
+    if (ms < 0) return;
+    bow.w.updateWorldMatrix(true, true);
+    const main = bow.w.worldToLocal(bow.droite.localToWorld(bow.paume.clone())), z0 = co.bouts.haut.z;
+    if (ms < tir.lacher) {
+      const k = Math.min(1, Math.max(0, (c - TIR.corde + 0.04) / 0.08)); // la main saisit la corde sans à-coup
+      if (k > 0) { co.tirer(null); const m = co.milieu.clone().lerp(main, k); m.z = Math.min(m.z, z0); co.tirer(m); } else co.tirer(null);
+      const f = co.fleche; f.visible = c >= TIR.fleche;
+      if (f.visible) { f.position.copy(k > 0.5 ? co.milieu : main); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0.03, 0.04).sub(f.position).normalize()); }
+    } else {
+      co.fleche.visible = false; const d = ms - tir.lacher; co.tirer(null);
+      if (d < 260) { const m = co.milieu.clone(); m.z += 0.05 * Math.sin(d / 14) * (1 - d / 260); co.tirer(m); }
+    }
   };
   // le cheval marche ou attend ; il fait quelques pas quand le cavalier se tourne sur place
   let hRole: 'idle' | 'walk' = 'idle', hTurn: THREE.AnimationAction | null = null, dying: THREE.AnimationAction | null = null;
@@ -281,7 +310,8 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       hTurn = a; ctl.turnEnd = horse.mixer.time + a.getClip().duration * HORSE_TURN.part / HORSE_TURN.speed;
     },
     turnEnd: 0,
-    play(r, delayMs = 0) {
+    play(r, delayMs = 0, lacherMs) {
+      if (r !== 'shoot') tir = null;
       if (!af.clips[r] && r === 'shoot') r = 'attack'; // pas de tir chez ce daimyō : un coup
       if (r === 'death' && horse && horse.act('death')) { // le cheval tombe (Hervé, 21/12/2026) et emporte son cavalier, qui reprend sa pose assise
         const hd = horse.act('death')!, d = hd.getClip().duration, want = ROLE_SECONDS.death || d;
@@ -297,10 +327,15 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       ctl.once = r; ctl.started = maintenant();
       const dur = a.getClip().duration, want = ROLE_SECONDS[r] || dur;
       a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur / want;
+      if (r === 'shoot') { tir = { t0: mixer.time + delayMs / 1000, lacher: lacherMs ?? want * 600, dur: want, clip: dur }; a.time = TIR.debut * dur; a.timeScale = 1e-4; } // son rythme est réglé dans update()
       a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur && cur !== a) cur.fadeOut(0.12 + delayMs / 1000);
     },
     update(now) {
       const dt = ctl.last ? Math.min(0.1 * cadence(), (now - ctl.last) / 1000) : 0; ctl.last = now;
+      if (tir) { // rythme du tir : gesteTir ; corde tendue, la fin du geste est tenue jusqu'au bout de sa durée
+        const a = act('shoot')!, ms = (mixer.time + dt - tir.t0) * 1000;
+        if (ms >= tir.dur * 1000) { a.time = tir.clip; a.timeScale = 1; tir = null; } else if (ms > 0) a.time = Math.min(0.999, gesteTir(ms, tir.lacher)) * tir.clip;
+      }
       mixer.update(dt);
       let turning = false;
       if (horse) {
@@ -310,7 +345,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
           else turning = true;
         }
       }
-      bowUpright();
+      bowUpright(); tendre();
       if (ctl.once && ctl.once !== 'death') {
         const a = act(ctl.once)!;
         if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }

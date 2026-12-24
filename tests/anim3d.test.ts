@@ -67,12 +67,15 @@ test("tir à l'arc : l'arc se redresse pendant le geste (le poing tendu des ashi
   }
 });
 
-test("archer animé : le bras de l'arc tire sur le côté du corps, mesuré pour viser la cible (Hervé, 20/12/2026)", async () => {
+test("archer animé : tourné de l'angle mesuré, la flèche de la corde tendue vise la cible (Hervé, 20 et 24/12/2026)", async () => {
   const { shootYaw } = await import('../src/ui/anim3d');
-  for (const f of pieds) {
-    const a = load(f), y = shootYaw(a);
-    assert.ok(y > 0.8 && y < 1.6, f + ' : angle du bras de l\'arc ' + y);
-    assert.strictEqual(buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }).userData.shootYaw, y);
+  for (const f of [...pieds, ...files.filter(f => f.startsWith('cavalier-'))]) {
+    const a = load(f), y = shootYaw(a), g = buildAnimFigure(a, { ...opts, type: f.split('-')[0] as 'roi', weapon: 'yumi' }), ctl = g.userData.anim as AnimCtl;
+    assert.strictEqual(g.userData.shootYaw, y);
+    g.rotation.y = -y; // la cible est droit devant, vers +z
+    let t = 1000; ctl.update(t); ctl.play('shoot', 0, 900); for (; t < 1880; t += 20) ctl.update(t);
+    g.updateMatrixWorld(true); const fl = g.getObjectByName('fleche')!, d = new THREE.Vector3(0, 0, 1).transformDirection(fl.matrixWorld);
+    assert.ok(fl.visible, f + ' : pas de flèche sur la corde'); assert.ok(d.z > 0.97, f + ' : la flèche ne vise pas la cible ' + d.toArray().map(v => v.toFixed(2)));
   }
 });
 

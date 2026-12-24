@@ -152,9 +152,10 @@ export function marcher(cases: TerrainKey[], type: UnitType, step: number) {
   });
 }
 export interface Touche { type: UnitType; mort: boolean; recule: boolean }
-/** Un coup dans l'arène : geste de l'arme, puis réaction de ceux qui le reçoivent, calée sur l'impact (`impact` ms). */
-export function coup(arme: WeaponKey, contact: boolean, debut: number, impact: number, touches: Touche[]) {
-  if (arme === 'yumi' && !contact) { if (impact - debut > 500) jouer('A5', { dans: debut }); jouer('A6', { dans: impact - 90, surPic: true }); }
+/** Un coup dans l'arène : geste de l'arme, puis réaction de ceux qui le reçoivent, calée sur l'impact (`impact` ms).
+ *  `tir` : moments où la corde se tend et où la flèche part, pour que le bruit suive l'image. */
+export function coup(arme: WeaponKey, contact: boolean, debut: number, impact: number, touches: Touche[], tir = { tendre: debut, lacher: impact - 90 }) {
+  if (arme === 'yumi' && !contact) { if (impact - debut > 500) jouer('A5', { dans: tir.tendre }); jouer('A6', { dans: tir.lacher, surPic: true }); }
   else { const k = arme === 'yumi' ? 'A7' : COUP[arme]; jouer(k, { dans: impact - (k === 'A7' ? 0 : 60), surPic: true }); }
   touches.forEach((t, i) => {
     const d = impact + i * 110;

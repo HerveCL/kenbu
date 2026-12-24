@@ -24,11 +24,12 @@ const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query:
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
 import { charger, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, souffle, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
-import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECONDS, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, ROLE_SECONDS, TIR, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
 import { coup, marcher, jouer } from './son';
+import { fleche, trainee, volMs, FLECHE, EN_VOL } from './arc3d';
 import { maintenant } from './horloge';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
@@ -99,6 +100,10 @@ export class Arena3D {
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
+  /** Flèche tirée (Hervé, 24/12/2026) : elle part de la corde à `t0` et touche à `t1`, au moment exact où le coup porte. */
+  private vol: { t0: number; t1: number; de: number; vers: THREE.Vector3; type: UnitType; depart?: THREE.Vector3; obj?: THREE.Group } | null = null;
+  /** Pour les tests : flèches parties (tireur, départ et impact en ms de jeu, images où on l'a vue voler). */
+  volSeen: { de: number; t0: number; t1: number; images: number }[] = [];
   /** Pour les tests : mouvements de vie lancés (élan, tir, coup reçu, chute), dans l'ordre. */
   fxSeen: string[] = [];
   /** Retard du coup reçu ou de la chute sur l'élan de l'attaquant (ms), pour les tests. */
@@ -704,7 +709,7 @@ export class Arena3D {
       this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
-      this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false;
+      this.finVol(); this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = maintenant();
@@ -723,8 +728,13 @@ export class Arena3D {
       atk.fx = { kind, t0: now + turn }; this.fxSeen.push(kind);
       // le coup porte vers la fin du geste, pas après (Hervé, 20/12/2026 : l'impact venait un peu trop tard)
       const dur = fxDur(atk.obj, kind); hitDelay = turn + dur * HIT_AT[kind]; this.fxNeed.push({ delay: hitDelay, dur, turn });
+      if (kind === 'tir') { // la flèche touche au moment où le coup porte : elle part donc un peu avant, selon la distance
+        const vol = volMs(Math.hypot(d.x, d.z)); atk.fx.lacher = hitDelay - turn - vol; this.finVol();
+        this.vol = { t0: now + hitDelay - vol, t1: now + hitDelay, de: this.prevActive!.id, vers: tgt.to.clone(), type: tgt.f?.type || 'soldat' }; this.volSeen.push({ de: this.vol.de, t0: this.vol.t0, t1: this.vol.t1, images: 0 });
+      }
       this.fxUntil = Math.max(this.fxUntil, now + turn + dur); // son geste entier compte, pas seulement l'impact
-      atk.aim = { yaw, until: now + hitDelay + 350 }; this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
+      atk.aim = { yaw, until: now + (kind === 'tir' ? Math.max(hitDelay + 350, turn + dur) : hitDelay + 350) }; // l'archer garde la pose jusqu'au bout du geste
+      this.aimSeen.push({ id: this.prevActive!.id, yaw, target: struck[0] });
     }
     if (!fresh && atk && struck.length) { // face à face (Hervé, 23/12/2026) : la cible se tourne vers celui qui l'attaque, et tous deux restent ainsi après le coup
       const t0 = now + (!fast && atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0);
@@ -741,7 +751,7 @@ export class Arena3D {
       coup(this.prevActive!.weapon, far(struck[0]) <= 1, fast ? 0 : hitDelay - fxDur(atk.obj, kind) * HIT_AT[kind], hitDelay, struck.map(id => {
         const e = this.figs.get(id)!, n = v.figs.find(f => f.id === id);
         return { type: e.f?.type || 'soldat', mort: !n, recule: !!n && (n.x !== e.cell.x || n.y !== e.cell.y) };
-      }));
+      }), this.vol && !fast ? { tendre: this.vol.t0 - now - atk.fx!.lacher! * (1 - TIR.tendre), lacher: this.vol.t0 - now } : undefined);
     }
     figs.forEach(f => {
       seen.add(f.id);
@@ -785,6 +795,7 @@ export class Arena3D {
         this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
+    if (fast) this.finVol();
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
     // frise et fiche montrent les PV d'avant le coup en attendant l'arène : sans coup en attente, elles se remettent à jour tout de suite
     if (!fast && (hurt.length || gone.length) && !fresh && ![...this.figs.values()].some(e => e.hpAt) && !this.dying.some(d => d.fx.t0 > now)) this.opts.onImpact?.();
@@ -931,7 +942,7 @@ export class Arena3D {
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
-        if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now)); }
+        if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now), e.fx.lacher); }
         ctl.loop(walk !== null ? 'walk' : 'idle');
         if (turnDir) ctl.turn(turnDir);
         if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
@@ -952,6 +963,7 @@ export class Arena3D {
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
+    if (this.volerFleche(now)) moving = true;
     if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000; } // herbes hautes au vent (arène de plaine)
     if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
@@ -959,6 +971,33 @@ export class Arena3D {
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
     else if (breathe && (this.figs.size || !!this.extra?.getObjectByName('herbesHautes') || !!this.extra?.getObjectByName('eau')?.userData.eau)) this.raf = requestAnimationFrame(() => this.frame());
+  }
+  /** La flèche en l'air : un trait rapide, de la corde au corps de la cible ; vrai tant qu'elle vole ou va partir. */
+  private volerFleche(now: number) {
+    const v = this.vol; if (!v) return false;
+    if (now >= v.t1) { this.finVol(); this.dirty = true; return false; }
+    if (now < v.t0) return true;
+    if (!v.obj) {
+      const tireur = this.figs.get(v.de)?.obj || this.dying.find(d => d.id === v.de)?.obj, corde = tireur?.getObjectByName('fleche');
+      v.obj = new THREE.Group(); v.obj.name = 'vol'; v.obj.add(fleche(), trainee()); v.depart = new THREE.Vector3(); let k = FIG_H * ARENA_FIG;
+      if (tireur) { // d'où elle était posée sur la corde ; pion sans squelette : à hauteur d'épaule
+        tireur.updateMatrixWorld(true);
+        if (corde && ctlOf(tireur)) { corde.getWorldPosition(v.depart); k = corde.getWorldScale(new THREE.Vector3()).x; } else v.depart.copy(tireur.position).y += FIG_H * ARENA_FIG * 0.7;
+      }
+      v.obj.children[0].scale.set(k * EN_VOL, k * EN_VOL, k); this.scene.add(v.obj);
+    }
+    // elle s'arrête au corps de la cible, un peu avant son milieu
+    const a = v.depart!, b = v.vers.clone(); b.y += FIG_H * ARENA_FIG * (v.type === 'cavalier' ? 0.8 : 0.6);
+    const dir = b.clone().sub(a), k = v.obj.children[0].scale.z, long = Math.max(0.05, dir.length() - FLECHE * k - 0.1); dir.normalize();
+    const u = (now - v.t0) / (v.t1 - v.t0), fait = long * u;
+    v.obj.position.copy(a).addScaledVector(dir, fait); v.obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+    v.obj.children[1].scale.set(k, k, Math.max(0.01, Math.min(fait, 1.4))); // la traînée ne remonte jamais plus loin que la corde
+    this.volSeen[this.volSeen.length - 1].images++;
+    return true;
+  }
+  private finVol() {
+    if (this.vol?.obj) { this.scene.remove(this.vol.obj); this.vol.obj.children[1].children.forEach(o => { const t = o as THREE.Mesh; t.geometry.dispose(); (t.material as THREE.Material).dispose(); }); }
+    this.vol = null;
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */

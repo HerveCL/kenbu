@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK, toonRamp } from './estampe3d';
 import { fromBaked, type Baked } from './objets3d';
+import { corder, sansCorde, souple, type Bouts } from './arc3d';
 
 /** Figurine préparée : en plus du format des objets, la position des deux mains (figurine de 1 de haut, face à +z). */
 export interface BakedFig extends Baked {
@@ -137,7 +138,7 @@ const armesMeshy: Partial<Record<WeaponKey, THREE.BufferGeometry>> = {};
 export const WEAPON_GRIP: Record<WeaponKey, number> = { wakizashi: 0.15, katana: 0.13, nodachi: 0.13, kanabo: 0.13, yumi: 0.36 };
 /** Arme Meshy prête à tenir : à sa longueur de jeu, la main (point de prise) à l'origine. */
 export function prepareArme(w: WeaponKey, d: Baked) {
-  const g = fromBaked(d), L = WEAPON_3D_LEN[w];
+  const g = w === 'yumi' ? sansCorde(fromBaked(d)) : fromBaked(d), L = WEAPON_3D_LEN[w]; // la corde de l'arc est refaite à part (arc3d.ts)
   g.scale(L * WEAPON_THIN, L, L * WEAPON_THIN); g.translate(0, -WEAPON_GRIP[w] * L, 0); return g;
 }
 export function armesChargees() { return Object.keys(armesMeshy) as WeaponKey[]; }
@@ -174,7 +175,7 @@ export const WEAPON_3D_LEN: Record<WeaponKey, number> = { wakizashi: 0.4, katana
 /** Épaisseur des armes Meshy par rapport à leurs proportions d'origine (Meshy épaissit les objets longs). */
 export const WEAPON_THIN = 0.75;
 const M = (c: number) => new THREE.Color(c);
-const STEEL = M(0xd8d6cc), STEEL_D = M(0x9c9a92), HANDLE = M(0x2b2724), TSUBA = M(0x5a4a3c), WOOD = M(0x6b5240), WOOD_L = M(0x8c6c4f), IRON = M(0x3a3632), STRING = M(0xe9e2cf);
+const STEEL = M(0xd8d6cc), STEEL_D = M(0x9c9a92), HANDLE = M(0x2b2724), TSUBA = M(0x5a4a3c), WOOD = M(0x6b5240), WOOD_L = M(0x8c6c4f), IRON = M(0x3a3632);
 
 /** Pièce colorée : chaque sommet reçoit la couleur (aplats, comme les objets du décor). */
 function part(g: THREE.BufferGeometry, c: THREE.Color) {
@@ -225,13 +226,12 @@ function kanabo(len: number) {
   }
   return joinParts(parts);
 }
-/** Yumi : grand arc asymétrique (prise au tiers bas), corde claire ; la main tient la prise à y = 0. */
+/** Yumi : grand arc asymétrique (prise au tiers bas) ; la main tient la prise à y = 0. La corde est posée à part (arc3d.ts). */
 function yumi(len: number) {
   const N = 16, pts: THREE.Vector3[] = [], lo = -len / 3, hi = len * 2 / 3;
   for (let i = 0; i <= N; i++) { const t = i / N, y = lo + t * len, u = (y - (lo + hi) / 2) / (len / 2); pts.push(new THREE.Vector3(0, y, 0.11 * (1 - u * u) + 0.02 * Math.sin(u * 3))); }
   const limb = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.011, 5);
-  const str = new THREE.CylinderGeometry(0.003, 0.003, len * 0.995, 3).translate(0, (lo + hi) / 2, pts[0].z);
-  return joinParts([part(limb, WOOD_L), part(str, STRING), part(new THREE.CylinderGeometry(0.016, 0.016, 0.07, 8).translate(0, 0, 0.11 * (1 - (((lo + hi) / 2 - 0) / (len / 2)) ** 2)), HANDLE)]);
+  return joinParts([part(limb, WOOD_L), part(new THREE.CylinderGeometry(0.016, 0.016, 0.07, 8).translate(0, 0, 0.11 * (1 - (((lo + hi) / 2 - 0) / (len / 2)) ** 2)), HANDLE)]);
 }
 export function weaponGeo(w: WeaponKey) {
   const L = WEAPON_3D_LEN[w];
@@ -249,6 +249,13 @@ const cached = (k: string, make: () => THREE.BufferGeometry) => { if (!geoCache.
 
 /** Le cavalier n'occupe que le haut de sa figurine (le cheval compte dans la hauteur) : ses armes sont réduites d'autant. */
 export const RIDER_SCALE = 0.75;
+/** Bouts de l'arc, là où s'attache la corde : le haut et le bas du bois. */
+function boutsDe(g: THREE.BufferGeometry): Bouts {
+  if (g.userData.bouts) return g.userData.bouts as Bouts;
+  const p = g.attributes.position; let hi = -Infinity, lo = Infinity; for (let i = 0; i < p.count; i++) { hi = Math.max(hi, p.getY(i)); lo = Math.min(lo, p.getY(i)); }
+  const at = (y0: number, y1: number) => { const v = new THREE.Vector3(); let n = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) >= y0 && p.getY(i) <= y1) { v.x += p.getX(i); v.y += p.getY(i); v.z += p.getZ(i); n++; } return v.divideScalar(n || 1); };
+  const L = hi - lo; return (g.userData.bouts = { haut: at(hi - L * 0.045, hi), bas: at(lo, lo + L * 0.045) });
+}
 /** Arme en main, prête à poser dans le repère de la figurine (1 de haut, face à +z).
  *  Sabres et kanabō : tenus à droite, pointés droit devant, perpendiculaires au corps (demande d'Hervé le 18/12/2026).
  *  Yumi : tenu à gauche, debout devant lui. */
@@ -257,7 +264,9 @@ export function weaponMesh(w: WeaponKey) {
   const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'arme'; g.userData.weapon = w;
   const geo = cached('w' + w, () => armesMeshy[w] || weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.004));
-  g.add(new THREE.Mesh(ol, line), new THREE.Mesh(geo, toon));
+  if (w === 'yumi') { const b = boutsDe(geo); [geo, ol].forEach(x => { if (!x.morphAttributes.position) souple(x, b); }); }
+  const bois = [new THREE.Mesh(ol, line), new THREE.Mesh(geo, toon)]; g.add(...bois);
+  if (w === 'yumi') g.userData.corde = corder(g, bois, boutsDe(geo));
   return g;
 }
 export function weaponInHand(fig: Fig, w: WeaponKey) {
