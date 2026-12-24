@@ -438,9 +438,9 @@ export class Board3D {
   ouvrir() {
     this.finOuverture?.(); this.aOuvrir = !this.abords; // dessin pas encore à sa taille : au premier cadrage (applyView)
     if (this.aOuvrir || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const bas = TILT_BAS - Math.asin(this.view.dir.y), temple = this.decor?.getObjectByName('abords')?.userData.lieu === 'temple', fond = this.turn(temple ? 1.35 : 0, -1), // le temple est au bord droit du champ
+    const bas = TILT_BAS - Math.asin(this.view.dir.y), lieu = this.decor?.getObjectByName('abords')?.userData.lieu, cote = lieu === 'temple' ? 1 : lieu === 'torrent' ? -1 : 0, fond = this.turn(1.35 * cote, -1), // le temple est au bord droit du champ, le pont au bord gauche
       demande = performance.now();
-    const pose = (k: number) => { const r = 1 - k * k * (3 - 2 * k); this.tiltOff = bas * r; this.orbYaw = (temple ? 0.3 : -0.2) * r; this.zoom = 1 + 0.55 * r; this.pan.set(fond.x * 3.4 * r, 0, fond.z * 3.4 * r); this.applyView(); };
+    const pose = (k: number) => { const r = 1 - k * k * (3 - 2 * k); this.tiltOff = bas * r; this.orbYaw = (cote ? 0.3 * cote : -0.2) * r; this.zoom = 1 + 0.55 * r; this.pan.set(fond.x * 3.4 * r, 0, fond.z * 3.4 * r); this.applyView(); };
     let part = false, ms = 0, avant = 0, vue = 0, limite = Infinity;
     const fin = () => { cancelAnimationFrame(vue); ['pointerdown', 'wheel', 'keydown'].forEach(n => window.removeEventListener(n, passer, true)); this.finOuverture = null; this.tiltOff = this.orbYaw = 0; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); };
     const passer = (e: Event) => { if (e.target === this.canvas) { e.stopPropagation(); if (e.type === 'pointerdown') this.dragged = true; } fin(); }; // ce clic-là ne choisit aucune case
