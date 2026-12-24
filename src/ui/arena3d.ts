@@ -19,6 +19,7 @@ import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor
 import { natureArena, obstacleForet, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
 import { ombreArene, reglerOmbre } from './ombres3d';
+import { reglerBrume } from './brume3d';
 import { eauStyle, EAU_TEMPS } from './eau3d';
 /** Sols photographiés (Poly Haven, CC0 ; voir src/assets/sols/LISEZMOI.md) : couleur « nom.webp », relief « nom-relief.webp ». */
 const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -217,6 +218,7 @@ export class Arena3D {
     this.scene.add(this.sun, this.sun.target, hemi);
     this.ink = E.lightSet(this.renderer, this.sun, hemi);
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
+    this.scene.fog = new THREE.Fog(0xcfc6b0, 1e5, 2e5); // jamais de brouillard au loin ici : il ne sert qu'à la brume au ras du sol (brume3d.ts)
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
     surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
     this.scene.add(this.decor, this.figGroup, this.markGroup, this.camera);
@@ -536,7 +538,7 @@ export class Arena3D {
     const bg = new THREE.Color(big ? E.INK.bg : currentTheme().bg3d); E.applyInkLight(this.ink, big);
     (this.scene.background as THREE.Color).copy(bg); this.renderer.setClearColor(bg);
     this.big = big; if (big) this.poserObjets(); this.sun.position.set(-9, 11, -7);
-    const { ex, ez } = arSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, hauteurMin: 32, terrain: v?.terrain });
+    const { ex, ez } = arSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, sol: ARENA_TOP, marge: 1.18, haut: v?.terrain === 'colline' ? 2.6 : 1, /* les pentes montent autour de la grille : une brume basse passait dessous */ hauteurMin: 32, terrain: v?.terrain });
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
       Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
@@ -575,12 +577,12 @@ export class Arena3D {
 
   // ---------- pions ----------
   private spriteTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
-    return this.got('st' + k, () => new THREE.SpriteMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
+    return this.got('st' + k, () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
   }
   private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, top = false) {
     // barre de PV : cachée par un pion posé devant elle, sauf pour le pion qui joue ou celui qu'on a touché, dont la barre passe par-dessus (choix d'Hervé, 15/12/2026)
     return this.got('ft' + k + (top ? ':top' : ''), () => {
-      const m = new THREE.MeshBasicMaterial({ map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top });
+      const m = new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top });
       if (!top) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 devant = projectionMatrix * vec4(mvPosition.xyz * (1.0 - ${HP_DEVANT.toFixed(2)} / length(mvPosition.xyz)), 1.0); gl_Position.z = devant.z / devant.w * gl_Position.w; }`); }; m.customProgramCacheKey = () => 'barre-pv'; }
       return m;
@@ -592,7 +594,7 @@ export class Arena3D {
       const img = new Image();
       img.onload = () => { (tex.image as HTMLCanvasElement).getContext('2d')!.drawImage(img, 0, 0, 64, 64); tex.needsUpdate = true; this.request(); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+      return new THREE.SpriteMaterial({ fog: false, map: tex, transparent: true, depthWrite: false });
     });
   }
   /** Repères de la figurine (Hervé, 21/12/2026) : chevrons de rang, arme, étoiles d'expérience, à la place du rond blanc (voir marques3d.ts). */
@@ -600,7 +602,7 @@ export class Arena3D {
     const ns = (f.level || 1) - 1, ms: Mark[] = [{ k: 'rang', type: f.type, owner: f.owner }, { k: 'arme', weapon: f.weapon }, ...(ns > 0 ? [{ k: 'etoiles' as const, n: ns }] : [])];
     const s = new THREE.Sprite(this.got('mq' + aspectAdverse() + JSON.stringify(ms), () => { const t = canvasTex(marksWidth(ms), MARK_PX, () => {});
       drawMarks((t.image as HTMLCanvasElement).getContext('2d')!, ms, drawStars).then(() => { t.needsUpdate = true; this.request(); });
-      return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }));
+      return new THREE.SpriteMaterial({ fog: false, map: t, transparent: true, depthWrite: false }); }));
     s.name = 'marques'; s.renderOrder = 7.2; Object.assign(s.userData, { weapon: f.weapon, rank: RANK[f.type], level: f.level || 1, ratio: marksWidth(ms) / MARK_PX, top }); g.add(s); // taille et visibilité : refreshMarks
   }
   /** Barre de PV (PV montrés : ceux d'avant le coup tant que le coup n'a pas porté, Hervé 21/12/2026). */
@@ -691,11 +693,11 @@ export class Arena3D {
     if (f.active) { // pion qui joue : « la case qui respire » (choix A d'Hervé, 23/12/2026), remplie d'or et cernée d'un trait clair doublé d'encre ; elle bat dans respirer()
       // hors du plein jour, l'or passe au-dessus du voile de teinte (ambiance3d.ts, 1,5), sinon il s'éteint la nuit
       ([['act', this.caseGeo(), 0xe89a10, 0.65, 0.004, heureOn() === 'jour' ? 0 : 1.6], ['act-encre', this.cadreGeo(0.86, 1.05), 0x1a120a, 0.95, 0.034, 6], ['act-trait', this.cadreGeo(0.895, 1.015), 0xfff0b0, 1, 0.038, 6]] as const).forEach(([nom, geo, color, opacity, y, ordre]) => {
-        const m = new THREE.Mesh(geo, this.got('mat' + nom, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 })));
+        const m = new THREE.Mesh(geo, this.got('mat' + nom, () => new THREE.MeshBasicMaterial({ fog: false, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 })));
         m.name = nom; m.position.y = y; m.renderOrder = ordre; m.raycast = () => {}; g.add(m);
       });
     }
-    if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
+    if (f.focus && !f.active) { const r = new THREE.Mesh(ringGeo(0.4, 0.47), this.got('cream', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xf1e8d4 }))); r.position.y = 0.012; g.add(r); }
     if (f.target) {
       // pas d'anneau rouge sous la cible (Hervé, 15/12/2026) : l'étiquette « −N » et les crans rouges de la barre de PV suffisent
       const txt = '−' + f.target.dmg + (f.target.kill ? '†' : '');
@@ -843,7 +845,7 @@ export class Arena3D {
     if (or) or.opacity = 0.15 + 0.5 * k; if (trait) trait.color.set(0xe0a020).lerp(CLAIR, k);
   }
   private voile(nom: string, color: number, opacity: number) {
-    return this.got('voile' + nom + opacity, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+    return this.got('voile' + nom + opacity, () => new THREE.MeshBasicMaterial({ fog: false, color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
   }
   /** Bords d'un groupe de cases, chacun une seule fois ; `n` = 2 entre deux cases du groupe, 1 sur son pourtour. */
   private bords(cells: { x: number; y: number }[]) {
@@ -858,7 +860,7 @@ export class Arena3D {
   private traits(nom: string, L: { a: { x: number; z: number }; b: { x: number; z: number } }[], width: number, color: number, opacity: number, lift: number, order: number) {
     const hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP), bag = new Bag();
     L.forEach(l => drape(bag, l.a, l.b, width, hf, lift, color));
-    const m = bag.mesh(this.got('trait' + nom + opacity, () => new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), false);
+    const m = bag.mesh(this.got('trait' + nom + opacity, () => new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), false);
     if (m) { m.name = nom; m.renderOrder = order; m.receiveShadow = false; }
     return m;
   }
@@ -977,7 +979,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { this.respirer(); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
+  private dessiner() { this.respirer(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

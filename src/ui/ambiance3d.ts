@@ -7,10 +7,11 @@ import { aLucioles } from './saisons';
 import { WIND, rng } from './estampe3d';
 import { FENETRES } from './decorfin';
 import { figLueur } from './figurines3d';
+import type { ChampBrume } from './brume3d';
 
 export interface AmbianceScene { scene: THREE.Scene; camera: THREE.PerspectiveCamera; sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; rim: THREE.DirectionalLight }
 /** Ce qui change avec le terrain affiché : lanternes posées (haut de la lanterne) et étendue du champ. */
-export interface AmbianceLieu { lanternes: { x: number; y: number; z: number; h: number }[]; ex: number; ez: number; /** hauteur minimale du soleil (degrés) : le sol peint de l'arène s'éteint sous une lumière trop rasante */ hauteurMin?: number; terrain?: string }
+export interface AmbianceLieu { lanternes: { x: number; y: number; z: number; h: number }[]; ex: number; ez: number; /** milieu du champ et hauteur du sol plat, pour la brume */ cx?: number; cz?: number; sol?: number; /** hauteur de la brume (×) */ haut?: number; /** part de sol gardée claire au-delà du champ (×) : une arène a des coins, la brume les laisse libres */ marge?: number; /** hauteur minimale du soleil (degrés) : le sol peint de l'arène s'éteint sous une lumière trop rasante */ hauteurMin?: number; terrain?: string }
 
 /** Direction de la lumière (du sol vers le soleil), à partir de son cap et de sa hauteur en degrés. */
 export function versSoleil(cap: number, hauteur: number) {
@@ -29,6 +30,8 @@ export class Ambiance {
   private halo: THREE.Texture | null = null;
   /** Heure affichée en ce moment (null : lumière habituelle), pour les tests. */
   active: Heure | null = null;
+  /** Brume à dessiner (brume3d.ts), null s'il n'y en a pas à cette heure. */
+  brume: ChampBrume | null = null;
   constructor(private s: AmbianceScene) { this.groupe.name = 'ambiance'; s.scene.add(this.groupe); }
 
   /** Distance de la brume du plateau (×). */
@@ -48,16 +51,16 @@ export class Ambiance {
       hemi.color.set(R.ciel); hemi.groundColor.set(R.sol); hemi.intensity = R.ambiance * k;
       (scene.background as THREE.Color).set(R.fond); (scene.fog as THREE.Fog | null)?.color.set(R.fond);
     }
+    this.brume = h && R.brumeForce > 0 ? { y: lieu.sol || 0, x: lieu.cx || 0, z: lieu.cz || 0, rx: (lieu.ex / 2 + 1) * (lieu.marge || 1), rz: (lieu.ez / 2 + 1) * (lieu.marge || 1), couleur: R.brume, force: R.brumeForce, haut: lieu.haut } : null;
     FENETRES.value = R.lanternes ? (h === 'nuit' ? 1 : 0.6) : 0; this.teinter(R);
     this.vider();
     if (h && h !== 'jour') { this.poserVoile(R); if (R.lanternes) this.allumer(lieu, h === 'nuit' ? 1 : 0.6); if (R.lucioles && aLucioles()) this.poserLucioles(R.lucioles, lieu); }
   }
 
-  /** Brumes et eau : matières sans lumière, à teinter à la main. */
+  /** Grille et eau : matières sans lumière, à teinter à la main. */
   private teinter(R: ReglageHeure) {
     this.s.scene.traverse(o => {
       const m = (o as THREE.Mesh).material as (THREE.MeshBasicMaterial & THREE.ShaderMaterial) | undefined; if (!m) return;
-      if (o.name === 'brume' || o.parent?.name === 'fog') { m.userData.op ??= m.opacity; m.color.set(R.brume); m.opacity = Math.min(1, m.userData.op * R.brumeForce); o.visible = R.brumeForce > 0; }
       if (o.name === 'grille') m.color.setScalar(1 + (R.grille || 0)); // encre sombre le jour, trait pâle la nuit
       if (o.name === 'eau' && m.uniforms?.uTeinte) {
         m.uniforms.uTeinte.value.set(R.eau); m.uniforms.uCielBas.value.set(R.cielBas); m.uniforms.uCielHaut.value.set(R.cielHaut); m.uniforms.uSoleilCol.value.set(R.eclats);
@@ -66,7 +69,6 @@ export class Ambiance {
     });
   }
 
-  private brumes() { let n = 0; this.s.scene.traverse(o => { if (o.visible && (o.name === 'brume' || o.parent?.name === 'fog')) n++; }); return n; }
 
   private vider() {
     this.groupe.children.forEach(o => { const p = o as THREE.Points; if (p.isPoints) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } });
@@ -129,5 +131,5 @@ export class Ambiance {
 
   /** Pour les tests : ce qui est posé dans la scène. */
   etat() { const n = (f: (o: THREE.Object3D) => boolean) => this.groupe.children.filter(f).length;
-    return { heure: this.active, lanternes: n(o => (o as THREE.PointLight).isPointLight), lucioles: n(o => o.name === 'lucioles'), brume: this.brumes(), voile: !!this.voile, soleil: this.s.sun.position.clone().normalize().toArray() }; }
+    return { heure: this.active, lanternes: n(o => (o as THREE.PointLight).isPointLight), lucioles: n(o => o.name === 'lucioles'), brume: this.brume ? 1 : 0, voile: !!this.voile, soleil: this.s.sun.position.clone().normalize().toArray() }; }
 }
