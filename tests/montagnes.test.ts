@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { toWorld, voileCase } from '../src/ui/hexmath';
-import { EMPRISE, natureBoard, profilMontagne } from '../src/ui/nature3d';
+import { natureBoard, profilMontagne } from '../src/ui/nature3d';
+import { EMPRISE } from '../src/ui/objets3d';
 import { forme, MONT } from '../src/ui/decorfin';
 import { isRoche } from '../src/ui/objets3d';
 
