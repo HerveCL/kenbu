@@ -27,6 +27,8 @@ html[data-pc=N] .bin :is(.selchip>.portrait,.bvis>.portrait){width:76px!importan
 /* pion : nom, rang, arme, vie en lames, chiffres nus */
 html[data-pc=N] .bin .selchip,html[data-pc=N] .bin .asheet{position:relative;display:flex;align-items:center;flex:none;margin:0;padding:0;background:none;border:0;box-shadow:none;color:var(--t);font-size:15px;line-height:1.25;opacity:1}
 html[data-pc=N] .bin .selchip.empty{color:var(--d);white-space:normal;max-width:620px}
+/* case regardée : son terrain, en grand */
+html[data-pc=N] .bin .selchip.tuile{gap:14px;margin-left:12px}html[data-pc=N] .bin .selchip.tuile b{font:700 32px/1 Faustina,serif}
 html[data-pc=N] .bin .bid{flex:none;width:292px;margin-left:16px;display:block}
 html[data-pc=N] .bin .bnm{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;white-space:nowrap}
 html[data-pc=N] .bin .bnm .who{font:700 22px/1.1 Faustina,serif;color:var(--t);flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis}

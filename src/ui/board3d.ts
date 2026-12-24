@@ -21,6 +21,8 @@ export interface BoardView {
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
   /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
   goal?: { cells: Hex[]; kanji: string };
+  /** Case regardée par le joueur (son terrain est écrit dans le bandeau). */
+  tuile?: Hex | null;
 }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
 
@@ -828,6 +830,12 @@ export class Board3D {
       if (p) { // sur une montagne, cadre fin au bord du sommet : plus large, il coulait sur la marche de roche
         const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r); const selm = this.got('selm', () => new THREE.MeshBasicMaterial({ color: 0xe3c468 })), r = this.surSol(p.q, p.r, t === 'colline' ? 0.54 : 0.55, t === 'colline' ? 0.63 : 0.88, selm, 0.002) || new THREE.Mesh(ringGeo(0.55, 0.88), selm); if (!r.userData.sol) { r.position.set(w.x, markY(t) + 0.002, w.z); r.scale.x = this.sx; } this.markGroup.add(r); }
     }
+    // case regardée : trait crème doublé d'encre, lisible sur la neige comme sur la mousse ; l'or reste au pion choisi
+    if (v.tuile) { const { q, r } = v.tuile, t = this.terrain[key(q, r)] || 'plaine', w = this.w(q, r);
+      ([['tuileE', 0x1d1a17, 0.8, 0.95, 0.012], ['tuileC', 0xf3ead2, 0.84, 0.91, 0.02]] as const).forEach(([nom, color, a, b, plus], i) => {
+        const mat = this.got(nom, () => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false }));
+        const m = this.surSol(q, r, a, b, mat, plus) || new THREE.Mesh(ringGeo(a, b), mat); if (!m.userData.sol) { m.position.set(w.x, markY(t) + plus, w.z); m.scale.x = this.sx; }
+        m.name = 'tuile'; m.renderOrder = 4 + i; this.markGroup.add(m); }); }
     this.taillerRonds();
     this.request();
   }

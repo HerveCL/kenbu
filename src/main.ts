@@ -202,6 +202,14 @@ $('frise').addEventListener('click', e => {
   arenaTerrOpen = !arenaTerrOpen; render();
 });
 let legendOpen = false;
+/** Case du plateau que le joueur regarde (Hervé, 24/12/2026) : son terrain s'écrit dans le bandeau. Elle s'oublie dès qu'un pion est choisi, que la partie change ou que le tour passe. */
+let regard: { q: number; r: number; jeu: S.Game; quand: string } | null = null;
+const instant = () => g.phase + g.turnCount;
+const tuile = () => regard && sel === null && !arena && regard.jeu === g && regard.quand === instant() ? regard : null;
+function regarder(c: S.Hex | null) {
+  const t = tuile(); regard = c && !(t && t.q === c.q && t.r === c.r) ? { q: c.q, r: c.r, jeu: g, quand: instant() } : null; // un second clic sur la même case l'oublie
+  if (regard && legendOpen) terrInfo = g.terrain[S.key(regard.q, regard.r)];
+}
 $('legend').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
   const t = b.dataset.terr as TerrainKey;
@@ -230,7 +238,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, tuile: tuile(), ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
   if (g.phase === 'placement' && ouverte !== g) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
@@ -260,6 +268,8 @@ function drawBoard2D() {
     if (d.attack) h += `<circle class="atk" cx="${p.x}" cy="${p.y}" r="${SZ - 5}"/>`;
     else h += `<circle class="reach" cx="${p.x}" cy="${p.y}" r="10"/><text class="cost" x="${p.x}" y="${p.y}">${d.cost}</text>`;
   });
+  const vue = tuile();
+  if (vue) { const p = px(vue); h += [['#1d1a17', 5], ['#f3ead2', 2.5]].map(([c, w]) => `<polygon class="regard" points="${hexPts(p.x, p.y, SZ - 4)}" fill="none" stroke="${c}" stroke-width="${w}" pointer-events="none"/>`).join(''); }
   const groups: Record<string, Unit[]> = {};
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   Object.values(groups).forEach(list => list.forEach((u, i) => {
@@ -290,7 +300,8 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
   if (busy || arena) return;
   const a = decide(g, sel, unitId, cell);
   if (a.kind === 'place') {
-    if (placing && placing.length) {
+    // une case où l'on ne peut rien poser : on dit son terrain
+    if (!placing?.length || S.zoneOf(a.q, a.r) !== 0 || S.unitsAt(g, a.q, a.r).length) { regarder(a); render(); } else {
       try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, a.q, a.r, { name: placing[0].name, portrait: placing[0].portrait, xp: placing[0].xp, wounds: placing[0].wounds, cid: placing[0].cid, kit: placing[0].kit }); placing.shift(); } catch { /* case invalide : on ignore */ }
       render();
     }
@@ -302,7 +313,7 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
     if (a.attack || g.movesLeft === 0) sel = null;
     render();
     if (a.attack) jouer('P3', { dans: boardWalkLeft() });
-  } else if (a.kind === 'select') { sel = a.id; if (a.id !== null) jouer('P1'); render(); }
+  } else if (a.kind === 'select') { sel = a.id; if (a.id !== null) { regard = null; jouer('P1'); } else regarder(cell); render(); }
 }
 
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
@@ -467,14 +478,14 @@ function plein(oui: boolean) {
 document.addEventListener('fullscreenchange', () => { if (!$('modal').hidden && onglet === 'affichage' && $('modalBody').classList.contains('opts')) showOptions(); });
 /** Placement : file du clan (placés, prochain, suivants), consigne courte et boutons, dans le bandeau du bas (maquette B choisie par Hervé le 15/12/2026). */
 function placeBar(bar: HTMLElement) {
-  const next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
+  const vue = tuile(), next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
   const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
   const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
   const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
   const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>+1 DÉF</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
   const some = g.units.some(u => u.owner === 0);
   const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
-  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
+  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip(vue && g.terrain[S.key(vue.q, vue.r)])}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
 }
 
 function playPanel() {
@@ -524,7 +535,9 @@ function turnTag() {
 /** PC : pion sélectionné, à gauche du bandeau (portrait, nom, vie en lames, chiffres nus), puis la chip du terrain où il se trouve. */
 function selChip() {
   const u = sel ? g.units.find(x => x.id === sel) : null;
-  if (!u) return `<span class="selchip empty">Clique sur un pion pour voir où il peut aller, ou sur un pion adverse pour l'examiner.</span><i class="bv"></i>${terrChip()}`;
+  const vue = tuile(), tv = vue && g.terrain[S.key(vue.q, vue.r)];
+  if (tv) return `<span class="selchip tuile">${terrainPicto(tv, 44)}<b>${TNAME[tv]}</b></span><i class="bv"></i>${terrChip(tv, 'Voir ses effets')}`;
+  if (!u) return `<span class="selchip empty">Clique sur un pion pour voir où il peut aller, ou sur un pion adverse pour l'examiner. Clique sur une case pour connaître son terrain.</span><i class="bv"></i>${terrChip()}`;
   const known = u.owner === 0 || u.revealed, t = g.terrain[S.key(u.q, u.r)], garde = S.guarded(u);
   const st = S.stats({ ...u, weapon: known ? u.weapon : 'katana' }, t);
   return `<span class="selchip p${u.owner}">${portraitHtml(u, 96)}${bidHtml(u, known ? S.WEAPONS[u.weapon].name : 'arme inconnue', st.hp, st.hp, 0, etoiles(S.level(u.xp), u.xp))}`
@@ -536,8 +549,8 @@ function bidHtml(u: { owner: Player; type: S.UnitType; name?: string }, arme: st
   return `<span class="bid"><span class="bnm"><b class="who">${esc(u.name || S.TYPES[u.type].name)}</b><span class="bty">${rankIcon(u.type, 17)}<span>${S.TYPES[u.type].name}, ${esc(arme.toLowerCase())}</span></span>${plus}</span><span class="bpv">${lames(u.owner, hp, max, loss)}<b title="Points de vie">${hp > 0 ? hp + (total ? `<small>/${max}</small>` : '') : 'tombé'}</b></span></span>`;
 }
 /** Chip du terrain : l'ouvrir montre les effets des quatre terrains. */
-function terrChip(t?: TerrainKey) {
-  return `<button id="terrChip" class="bchip" data-t="${t || ''}" aria-expanded="${legendOpen}" title="Effets des terrains">${t ? terrainPicto(t, 20) + TNAME[t] : 'Terrains'}</button>`;
+function terrChip(t?: TerrainKey | null, mot?: string) {
+  return `<button id="terrChip" class="bchip" data-t="${t || ''}" aria-expanded="${legendOpen}" title="Effets des terrains">${mot || (t ? terrainPicto(t, 20) + TNAME[t] : 'Terrains')}</button>`;
 }
 /** PC, plateau : les sandales à dépenser, puis à la même place que « Terminer » de l'arène le sceau « Finir le tour ». */
 function boardAct(mine: boolean, can: boolean, note: string) {
