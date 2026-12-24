@@ -10,6 +10,8 @@ export interface Bouts { haut: THREE.Vector3; bas: THREE.Vector3 }
 const CORDE = 0xe9e2cf, BAMBOU = 0x8a6d42, PLUME = 0xb5a684, SILLAGE = 0xa8946c, FER = 0x3a3632;
 /** Longueur de la flèche, pour une figurine de 1 de haut. */
 export const FLECHE = 0.52;
+/** Finesse de la flèche et de sa traînée : un quart de moins que le premier affinage (Hervé, 24/12/2026). */
+const FINESSE = 0.75;
 /** En vol, la flèche est à peine épaissie, pour rester visible à la vue d'ensemble (Hervé, 24/12/2026 : 1,8 était trop épais et trop clair). */
 export const EN_VOL = 1.1;
 
@@ -75,6 +77,7 @@ export function fleche(): THREE.Group {
     for (let i = 0; i < 3; i++) { const s = new THREE.Shape([[0, 0.02], [0.03, 0.03], [0.03, 0.11], [0, 0.14]].map(([y, z]) => new THREE.Vector2(z, y))); ajoute(new THREE.ShapeGeometry(s).rotateY(-Math.PI / 2).rotateZ(i * Math.PI * 2 / 3), PLUME); }
     const g = new THREE.BufferGeometry(), e = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); e.setAttribute('position', new THREE.Float32BufferAttribute(ink, 3));
+    [g, e].forEach(x => x.scale(FINESSE, FINESSE, 1));
     flecheGeo = [g, e];
   }
   const o = new THREE.Group(); o.name = 'fleche'; o.add(new THREE.Mesh(flecheGeo[1], M().encre), new THREE.Mesh(flecheGeo[0], M().fleche)); o.children.forEach(m => { m.raycast = () => {}; }); return o;
@@ -107,7 +110,7 @@ export const volMs = (cases: number) => 90 + 25 * cases;
 export function trainee(): THREE.Group {
   const o = new THREE.Group(); o.name = 'trainee';
   ([[0.013, INK.line, 0.6, 4], [0.0065, SILLAGE, 0.95, 5]] as const).forEach(([r, color, force, ordre]) => {
-    const g = new THREE.CylinderGeometry(r, r * 0.15, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.5), p = g.attributes.position, c = new Float32Array(p.count * 4), k = new THREE.Color(color);
+    const g = new THREE.CylinderGeometry(r * FINESSE, r * FINESSE * 0.15, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, -0.5), p = g.attributes.position, c = new Float32Array(p.count * 4), k = new THREE.Color(color);
     for (let i = 0; i < p.count; i++) c.set([k.r, k.g, k.b, p.getZ(i) > -0.5 ? force : 0], i * 4);
     g.setAttribute('color', new THREE.BufferAttribute(c, 4));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); m.raycast = () => {}; m.renderOrder = ordre; o.add(m);
