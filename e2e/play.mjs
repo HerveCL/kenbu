@@ -98,6 +98,12 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const posee = () => page.waitForFunction(() => !window.kenbuArena3d.camState().gliding, null, { timeout: 20000 }).catch(() => note(vp.name, 'arène : la caméra ne se pose pas'));
   const clickFig = id => vp.v3d ? posee().then(() => page.evaluate(id => window.kenbuArena3d.tapFighter(id), id)).then(at) : page.click(`.afig[data-id="${id}"]`, { force: true }).then(() => true);
   const clickACell = (x, y) => vp.v3d ? posee().then(() => page.evaluate(([x, y]) => window.kenbuArena3d.tapCell(x, y), [x, y])).then(at) : page.click(`.acell[data-x="${x}"][data-y="${y}"]`, { force: true }).then(() => true);
+  // retour au mode rapide après un geste joué à vitesse réelle : la main doit d'abord passer au pion suivant (case d'or, bandeau), une fois le geste fini.
+  // Une machine sans carte graphique met jusqu'à une minute par image (24/12/2026) : on attend l'image qui la fait passer ; si elle ne passe jamais, l'essai échoue
+  const reprendreVite = async () => {
+    const passe = await page.waitForFunction(() => { const a = window.kenbuArena3d; return !window.kenbuDebug.arena || !a || !a.tenu ? (window.kenbuFast = true) : false; }, null, { timeout: 180000, polling: 100 }).then(() => true).catch(() => false);
+    if (!passe) { note(vp.name, 'arène : la main ne passe pas au pion suivant après la fin du geste'); await page.evaluate(() => { window.kenbuFast = true; }); }
+    await page.waitForTimeout(100); }; // l'écran se redessine juste après
   const checkArena3d = async when => {
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
@@ -639,7 +645,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             const late2 = await page.evaluate(id => { const A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === id), b = window.kenbuArena3d.barsHp()[id];
               const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
             if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
-            await page.evaluate(() => { window.kenbuFast = true; }); } }
+            await reprendreVite(); } }
         else await page.click('#aPass');
       }
       continue;
@@ -772,7 +778,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       await page.waitForFunction(() => { const d = window.kenbuDebug; return d.aiWaits.length > 0 || d.game.winner !== null || (d.arena && !d.arena.done && d.Arena.fighter(d.arena.A, d.arena.A.active).owner === 0); }, null, { timeout: 10000 }).catch(() => {});
       const w = await page.evaluate(() => window.kenbuDebug.aiWaits.slice());
       if (w.length) { pauseChecked = true; if (w[0] < 800) note(vp.name, 'adversaire : pas de temps d\'arrêt avant de jouer (' + Math.round(w[0]) + ' ms)'); }
-      await page.evaluate(() => { window.kenbuFast = true; });
+      await reprendreVite();
       continue;
     }
     await page.click('#endTurn');
