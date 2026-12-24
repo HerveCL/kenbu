@@ -624,7 +624,8 @@ function onClick(e: Event) {
     case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => C.buyKit(cc), 'C13'); return;
     case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
-    case 'sanctNo': act(() => { sanctMsg = C.sanctuary(cc, false); }); return;
+    // passer son chemin ramène droit à la carte : rien à annoncer, donc pas de seconde fenêtre (Hervé, 24/12/2026)
+    case 'sanctNo': C.sanctuary(cc, false); jouer('C1'); screen = 'carte'; save(); show(); return;
     case 'end': store.del(CAMP_KEY); c = null; root().hidden = true; host.home(); return;
   }
 }
