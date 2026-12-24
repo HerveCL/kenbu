@@ -11,8 +11,8 @@ for l in (ici / 'recette.txt').read_text().splitlines():
     if not l.strip() or l[0] == '#': continue
     k, sid, ext = [x.strip() for x in l.split('|')]
     b = subprocess.run(['ffmpeg', '-v', 'error', '-i', src / f'{sid}.mp3', '-af', 'highpass=f=35', '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-    tout = np.frombuffer(b, np.float32); liste[k] = []
-    for i, e in enumerate(ext.split()):
+    tout = np.frombuffer(b, np.float32); liste.setdefault(k, [])
+    for e in ext.split():
         d, f = map(float, e.split('-')); a = tout[int(d * R):int(f * R)].copy()
         fort = np.where(np.abs(a) > np.abs(a).max() * 10 ** (-38 / 20))[0]  # silences du début et de la fin
         a = a[max(0, fort[0] - 100):fort[-1] + 200]
@@ -20,7 +20,7 @@ for l in (ici / 'recette.txt').read_text().splitlines():
         q = min(len(a), int(.4 * R)); c = np.concatenate([[0], np.cumsum(a.astype(np.float64) ** 2)])
         a *= 10 ** (-17 / 20) / (np.sqrt((c[q:] - c[:-q]).max() / int(.4 * R)) + 1e-9)
         a *= min(1, .89 / np.abs(a).max())
-        h = R // 100; env = np.sqrt((a[:len(a) // h * h].reshape(-1, h) ** 2).mean(1)); nom = f'{k}-{i + 1}'
+        h = R // 100; env = np.sqrt((a[:len(a) // h * h].reshape(-1, h) ** 2).mean(1)); nom = f'{k}-{len(liste[k]) + 1}'
         liste[k].append({'f': nom, 't': round(place / R * 1000), 'd': round(len(a) / R * 1000), 'pic': int(env.argmax()) * 10})
         bande += [a.astype(np.float32), blanc]; place += len(a) + len(blanc)
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(R), '-ac', '1', '-i', '-', '-b:a', '112k', out / 'bruitages.mp3'], input=np.concatenate(bande).tobytes(), check=True)

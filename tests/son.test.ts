@@ -55,6 +55,7 @@ describe('bruitages', () => {
     for (let i = 0; i < 20; i++) marcher(['plaine'], 'soldat', 560);
     vus.slice(1).forEach((v, i) => expect(v.f).not.toBe(vus[i].f));
   });
+  it('aucun bruitage pour les renforts (retiré par Hervé, 24/12/2026)', () => { expect(Object.keys(SONS)).not.toContain('P4'); });
   it('écran trop petit et mode rapide des tests : aucun son', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false })); marcher(['plaine'], 'soldat', 560); expect(vus).toHaveLength(0);
     vi.stubGlobal('matchMedia', () => ({ matches: true })); vi.stubGlobal('window', { kenbuFast: true }); marcher(['plaine'], 'soldat', 560); expect(vus).toHaveLength(0);

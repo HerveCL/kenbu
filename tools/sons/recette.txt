@@ -1,4 +1,4 @@
-# bruitage | identifiant Freesound | extraits « début-fin » en secondes (plusieurs = variantes tirées au hasard)
+# bruitage | identifiant Freesound | extraits « début-fin » en secondes (plusieurs = variantes tirées au hasard ; plusieurs lignes pour un même bruitage = variantes de sons différents)
 A1 | 352719 | 0-0.45
 A2 | 263595 | 0-0.28 0.85-1.15 1.35-1.7
 A3 | 215160 | 0-0.32 1.22-1.55 1.75-2.09
@@ -30,7 +30,6 @@ D5 | 159498 | 0.9-1.5 1.5-2.1 2.1-2.7
 D7 | 384890 | 0-0.51
 P1 | 407481 | 0-0.2
 P3 | 471147 | 0-0.9
-P4 | 583261 | 0-2.6
 P5 | 170803 | 0-1.2
 P6 | 201570 | 0-1.6
 P7 | 175672 | 0.2-2.4
