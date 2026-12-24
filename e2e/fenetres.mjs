@@ -99,6 +99,14 @@ async function tour(width, height) {
   await va('camp-retraite', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.results[c.path[c.path.length - 1]] = 'defaite'; d.goto('camp'); }, 1);
   if (!/^Retraite de/.test(await page.textContent(S + ' h1'))) note('camp-retraite', 'le titre ne parle pas de retraite');
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
+  // refuser ce que propose un sanctuaire ramène droit à la carte ; accepter montre le résultat (Hervé, 24/12/2026 : la seconde fenêtre « Tu poursuis ta route » faisait doublon)
+  for (const event of ['ronin', 'offrande', 'rumeur']) for (const oui of [false, true]) {
+    await page.evaluate(event => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = c.clan.filter(m => m.cid === c.lord); c.koku = 20; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event }; d.goto('sanctuaire'); }, event);
+    await page.click(`.campagne [data-act=${oui ? 'sanctYes' : 'sanctNo'}]`);
+    const r = await page.evaluate(() => { const d = window.kenbuDebug.campDebug; return { ecran: d.screen, fait: d.c.rest.used, koku: d.c.koku, dit: document.querySelector('.campagne .said')?.textContent || '' }; });
+    if (!r.fait || (oui ? r.ecran !== 'sanctuaire' || !r.dit : r.ecran !== 'carte' || r.koku !== 20)) note('sanctuaire' + suf, `${event}, ${oui ? 'accepté' : 'refusé'} : ${JSON.stringify(r)}`);
+    if (event === 'ronin' && !oui) { await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-sanctuaire-refus${suf}.png` }); }
+  }
   await va('arrivee-objectif', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
   // l'homme qui mène l'armée d'en face (Hervé, 24/12/2026) : son grand portrait, sa vie, et le combat en quatre lignes ; avec ou sans seigneur, au camp retranché, au château
   for (const [nom, clan, kind] of [['arrivee-kurogane', 'Kurogane', 'elite'], ['arrivee-yukishiro', 'Yukishiro', 'bataille'], ['arrivee-sans-seigneur', 'Shiranami', 'bataille'], ['arrivee-chateau', 'Kurogane', 'chateau']]) {
