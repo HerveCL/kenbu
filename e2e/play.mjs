@@ -12,9 +12,9 @@ const { base: BASE, stop: stopServer } = await serveur();
 const Q = BASE + (LEGER ? '?leger&' : '?');
 console.log(LEGER ? 'Version allégée (?leger) ; « npm run e2e:complet » pour la version complète' : 'Version complète du jeu');
 const browser = await lancerChrome(chromium);
-// Sur GitHub, la 3D tourne en WebGL logiciel sur une machine lente : les captures et les clics y prennent parfois plus de 30 s.
+// Sur GitHub, la 3D tourne en WebGL logiciel sur une machine lente : les captures et les clics y prennent parfois plus de 30 s, et plus de 90 s sur les machines les plus lentes (24/12/2026).
 const _newContext = browser.newContext.bind(browser);
-browser.newContext = async (o) => { const c = await _newContext(o); c.setDefaultTimeout(process.env.CI ? 90000 : 30000); return c; };
+browser.newContext = async (o) => { const c = await _newContext(o); c.setDefaultTimeout(process.env.CI ? 240000 : 30000); return c; };
 const errors = [];
 // E2E_VUES=desktop,divers : seulement ces morceaux (GitHub les joue en même temps, tools/ci/portee.mjs) ; « divers » = accueil et petits essais à part
 const VUES = ['desktop', 'plan2d', 'difficile', 'divers'], choix = process.env.E2E_VUES ? process.env.E2E_VUES.split(',') : VUES;
