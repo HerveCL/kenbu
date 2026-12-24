@@ -11,6 +11,7 @@ import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
 import { EMPRISE, isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
 import { abordsDe, construire, planter } from './abords';
+import { herbesLointaines, ombreLointaine, planterLointain } from './lointain';
 import type { Lieu } from './lieux';
 import { herbesDeSaison, pousse, saisonOn, solForet, TERRES } from './saisons';
 import { cerne, ZONE } from './blason';
@@ -524,7 +525,7 @@ function eauMarais(ex: number, ez: number, big: number, Y: number, dEdge: (x: nu
 }
 /** Même nappe (couleurs, bords, profondeur), dessinée par l'eau vivante d'eau3d.ts : plan non tourné, z du monde = −y. */
 function eauMaraisVive(ex: number, ez: number, big: number, Y: number, dEdge: (x: number, z: number) => number, vive: NonNullable<NatureArenaOpts['eau']>) {
-  const geo = new THREE.PlaneGeometry(ex * big * 2.2, ez * big * 2.2, 110, 80);
+  const geo = new THREE.PlaneGeometry(ex * big * 2.2, ez * big * 2.2, big > 2 ? 170 : 110, big > 2 ? 130 : 80);
   const pos = geo.attributes.position, ca = new Float32Array(pos.count * 4), pr = new Float32Array(pos.count), sh = new THREE.Color(0x5d6f6c), deep = new THREE.Color(0x2c3f43), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = -pos.getY(i), a = Math.atan2(z / ez, x / ex), k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3;
@@ -630,11 +631,14 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   const R = (i: number, k: number) => h2(i, k, 31);
   /** distance au bord de la grille (négative dedans) */
   const dEdge = (x: number, z: number) => Math.max(Math.abs(x) - hx, Math.abs(z) - hz);
+  /** Le pays continue au-delà des abords, jusqu'au bord de l'image (Hervé, 24/12/2026 ; lointain.ts). */
+  const loin = themed && !o.fondu && !!peinture();
   const hf = (x: number, z: number) => {
     const d = dEdge(x, z);
     let h = Y + (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.03 * smooth(-0.3, 0.2, d);
     if (wet) h -= 0.05;
     h += smooth(0.5, 6, d) * (vnoise(x * 0.2, z * 0.2, 4) * 1.2 - 0.3);
+    if (loin && wet) h += smooth(2, 5, d) * ((vnoise(x * 0.55, z * 0.55, 84) - 0.5) * 0.9 - 0.12); // un marécage, pas un lac : mares et bancs de terre jusqu'au loin
     if (terrain === 'colline') h += themed ? smooth(0.35, 2.6, d) * (0.5 + vnoise(x * 0.6, z * 0.6, 8) * 2.2) : smooth(0.8, 4, d) * vnoise(x * 0.5, z * 0.5, 8) * 1.4; // la montagne monte autour
     if (themed && wet) h -= smooth(0.2, 1.2, d) * 0.12; // l'eau s'étend autour
     return h;
@@ -644,7 +648,9 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   }[terrain];
   const base = themed ? C[0] : { plaine: COL.meadow, bambou: COL.bambooFloor, colline: COL.rock, riziere: COL.mud }[terrain];
   const fade = (x: number, z: number) => o.fondu ? 1 - smooth(2.4, 4.2, dEdge(x, z) + (vnoise(x * 0.7, z * 0.7, 71) - 0.5) * 1.2) : 1;
-  const S = 40, geo = new THREE.PlaneGeometry(S, S, 220, 220); geo.rotateX(-Math.PI / 2);
+  const dehors = { hf, dEdge, bruit: vnoise, eau: wet ? Y : undefined }, auLoin = loin ? planterLointain(terrain, hx, hz, o.sol?.variante || 0, dehors) : [], ombre = ombreLointaine(auLoin);
+  const S = loin ? 48 : 40, geo = new THREE.PlaneGeometry(S, S, S * 5.5, S * 5.5); geo.rotateX(-Math.PI / 2);
+  if (loin) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.5 + (u.getX(i) - 0.5) * S / 40, 0.5 + (u.getY(i) - 0.5) * S / 40); } // plus grand (écran très large, caméra au plus bas), même peinture à la même échelle
   const CS = o.fondu ? 4 : 3, pos = geo.attributes.position, ca = new Float32Array(pos.count * CS), tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = hf(x, z); pos.setY(i, h);
@@ -652,8 +658,9 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     if (themed && o.sol) { // sol photographié : la couleur ne fait que le nuancer (plaques plus sombres ou plus claires, bords assombris)
       const v0 = 0.82 + vnoise(x * 0.9, z * 0.9, 6) * 0.3;
       tmp.setRGB(v0, v0, v0);
-      if (terrain === 'colline') tmp.multiply(new THREE.Color(1, 1, 1).lerp(new THREE.Color(0.78, 0.86, 0.66), smooth(0.45, 0.8, vnoise(x * 0.7, z * 0.7, 12)) * smooth(0.4, 1.6, d))); // mousse sur les pentes
+      if (terrain === 'colline') tmp.multiply(new THREE.Color(1, 1, 1).lerp(saisonOn() === 'hiver' ? new THREE.Color(1.12, 1.16, 1.22) : new THREE.Color(0.78, 0.86, 0.66), smooth(0.45, 0.8, vnoise(x * 0.7, z * 0.7, 12)) * smooth(0.4, 1.6, d))); // mousse sur les pentes, neige en hiver
       tmp.multiplyScalar(1 - smooth(0.5, 4, d) * 0.25);
+      if (loin && wet) { const s = saisonOn(), t = smooth(-0.02, 0.16, h - Y + (vnoise(x * 2.2, z * 2.2, 85) - 0.5) * 0.12) * smooth(1.8, 3, d); tmp.multiply(new THREE.Color(1, 1, 1).lerp(s === 'hiver' ? new THREE.Color(2.5, 2.7, 3.0) : s === 'automne' ? new THREE.Color(1.15, 1.0, 0.62) : new THREE.Color(0.82, 1.12, 0.5), t)); } // bancs de terre verdis en haut, vase nue et mouillée au bord
     } else if (themed) {
       tmp.copy(C[0]).lerp(C[1], vnoise(x * 1.3, z * 1.3, 6));
       if (terrain === 'colline') tmp.lerp(COL.wild, smooth(0.3, 0.9, vnoise(x * 0.9, z * 0.9, 12)) * smooth(0.6, 2, d) * 0.5); // un peu d'herbe rase sur les pentes
@@ -662,7 +669,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       else tmp.lerp(COL.mud, smooth(-0.5, 1, d));
     } else tmp.copy(base).lerp(terrain === 'colline' ? COL.rock2 : COL.meadow2, vnoise(x, z, 6) * 0.5).lerp(COL.wild, smooth(0, 3, d) * 0.6);
     if (!(themed && o.sol)) E.inkGround(tmp);
-    const k = 0.92 + vnoise(x * 4, z * 4, 9) * 0.16; ca[i * CS] = tmp.r * k; ca[i * CS + 1] = tmp.g * k; ca[i * CS + 2] = tmp.b * k;
+    const k = (0.92 + vnoise(x * 4, z * 4, 9) * 0.16) * ombre(x, z); ca[i * CS] = tmp.r * k; ca[i * CS + 1] = tmp.g * k; ca[i * CS + 2] = tmp.b * k;
     if (CS === 4) ca[i * 4 + 3] = fade(x, z);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(ca, CS)); geo.computeVertexNormals();
@@ -677,7 +684,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (CS === 4) { (g.material as THREE.Material).transparent = true; g.renderOrder = -1; }
   if (wet) { // nappe d'eau aux bords irréguliers (pas une ellipse) ; plus grande autour de l'arène du marais
     const sh = new THREE.Shape(), big = themed ? 1.55 : 0.82; for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = big + (vnoise(Math.cos(a) * 1.6 + 5, Math.sin(a) * 1.6 + 5, 65) - 0.5) * 0.3, px = Math.cos(a) * ex * k, pz = Math.sin(a) * ez * k; i ? sh.lineTo(px, pz) : sh.moveTo(px, pz); }
-    if (themed && o.sol) out.add(eauMarais(ex, ez, big, Y, dEdge, o.eau)); else {
+    if (themed && o.sol) out.add(eauMarais(ex, ez, loin ? 2.7 : big, Y, dEdge, o.eau)); else {
     const w = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2).rotateX(-Math.PI / 2).translate(0, Y + 0.005, 0), new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp(), transparent: true, opacity: o.sol ? 0.42 : themed ? 0.72 : 0.6 })); w.receiveShadow = true; out.add(w); } }
 
   // décor autour de l'arène, propre au terrain (Hervé, 20/12/2026 : « on doit se croire dans une montagne »)
@@ -796,6 +803,10 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   }
   if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), dedans = dEdge(x, z) < 0;
     if (dedans && vnoise(x * 1.3, z * 1.3, 5) < 0.62) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, dedans ? 0.5 : 1.2]; }, 5)); // herbe rase sur les cases, par plaques
+  if (loin) { // au-delà : le même pays, sans coupure
+    poses.push(...auLoin);
+    if (terrain !== 'plaine' || o.herbes !== false) out.add(herbesLointaines(terrain, hx, hz, terrain === 'plaine' ? herbesDeSaison(E.SECHE) : terrain === 'colline' ? herbesDeSaison([...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)]) : herbesDeSaison(E.VERTE), dehors));
+  }
   out.userData.hf = hf; // hauteur du sol : la grille et la zone de déplacement (arena3d.ts) s'y posent
   return out;
 }

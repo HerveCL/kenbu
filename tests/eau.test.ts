@@ -28,15 +28,17 @@ test('eau vivante : nappe animée, ombres reçues, claire sur les cases et sombr
   assert.ok(Math.abs(w.rotation.x + Math.PI / 2) < 1e-6, 'nappe couchée à plat');
   // profondeur : 0 au centre de la grille (on voit la vase et les pions), 1 au large ; opacité nulle au bord de la nappe
   const g = w.geometry, pos = g.attributes.position, pr = g.attributes.aProf, ea = g.attributes.aEau;
+  g.computeBoundingBox(); const bx = g.boundingBox!.max.x, bz = g.boundingBox!.max.y; // la nappe va jusqu'au bord de l'image depuis le 24/12/2026
   let centre = -1, large = -1, bord = 0;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = -pos.getY(i);
     if (Math.abs(x) < 1 && Math.abs(z) < 1) centre = Math.max(centre, pr.getX(i));
     if (Math.abs(x) > ex / 2 + 2 && Math.abs(z) < 1) large = Math.max(large, pr.getX(i));
-    if (Math.hypot(x / ex, z / ez) > 1.75) bord = Math.max(bord, ea.getW(i));
+    if (Math.abs(x) > bx - 0.01 || Math.abs(z) > bz - 0.01) bord = Math.max(bord, ea.getW(i));
   }
   assert.ok(centre >= 0 && centre < 0.05, 'eau calme et claire sur les cases ' + centre);
   assert.ok(large > 0.9, 'eau profonde au large ' + large);
+  assert.ok(bx > ex / 2 + 14, 'l\'eau doit continuer au loin ' + bx);
   assert.ok(bord < 0.01, 'bord de la nappe pas effacé ' + bord);
 });
 
