@@ -121,6 +121,9 @@ async function tour(width, height) {
   for (const [nom, clan, kind] of [['arrivee-kurogane', 'Kurogane', 'elite'], ['arrivee-yukishiro', 'Yukishiro', 'bataille'], ['arrivee-sans-seigneur', 'Shiranami', 'bataille'], ['arrivee-chateau', 'Kurogane', 'chateau']]) {
     await va(nom, `(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.step === 2); Object.assign(n, { kind: '${kind}', clan: '${clan}' }); delete n.goal; for (c.seed = 1; c.seed < 99; c.seed++) { d.goto('arrivee'); if (/à la tête du clan/.test(document.querySelector('.arr .titre').textContent) === ('${nom}' === 'arrivee-sans-seigneur')) break; } })()`, 1);
     const a = await page.evaluate(async () => { const i = document.querySelector('.arr .apor img'); await i?.decode().catch(() => {}); return { grand: i?.naturalWidth, vie: document.querySelector('.arr .recit').textContent.length, titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
+    // la vie la plus longue permise (330 signes, tests/noms.test.ts) tient aussi, quel que soit le chef tiré
+    const depasse = await page.evaluate(() => { const p = document.querySelector('.arr .recit'), av = p.textContent, f = document.querySelector('.campagne .sheet'); p.textContent = (av + ' ' + av).slice(0, 330); const d = f.scrollHeight - f.clientHeight, bas = f.getBoundingClientRect().bottom - innerHeight; p.textContent = av; return Math.max(d, bas); });
+    if (depasse > 1) note(nom + suf, `une vie longue dépasse de ${Math.round(depasse)} px`);
     if (!(a.grand >= 600) || a.vie < 150 || a.lignes !== 4 || !a.titre.includes(clan) || /tête/.test(a.titre) !== (nom === 'arrivee-sans-seigneur')) note(nom + suf, 'présentation du chef ' + JSON.stringify(a));
     await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
   }

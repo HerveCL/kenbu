@@ -21,7 +21,8 @@ test('personnages : chacun a un nom à lui (3 à 6 lettres) et une courte vie, s
   const hommes = new Map(TOUS.map(x => [P.cleVisage(x.o, x.t, x.n), P.personnage(x.o, x.t, x.n)]));
   assert.strictEqual(hommes.size, 19 + 9 + 4 + 4);
   assert.strictEqual(new Set([...hommes.values()].map(p => p.nom)).size, hommes.size, 'deux personnages ont le même nom');
-  hommes.forEach(p => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length >= 150 && p.histoire.length <= 270, p.nom + ' : ' + p.histoire.length); assert.ok(!p.histoire.includes(p.nom), p.nom); });
+  // vies des soldats réécrites par Hervé (25/12/2026), un peu plus longues ; e2e/galerie.mjs et fenetres.mjs vérifient qu'elles tiennent à l'écran
+  hommes.forEach((p, cle) => { assert.strictEqual(N.cleanName(p.nom), p.nom); assert.ok(p.histoire.length >= 150 && p.histoire.length <= (cle.startsWith('roi') ? 270 : 330), p.nom + ' : ' + p.histoire.length); assert.ok(!p.histoire.includes(p.nom), p.nom); });
 });
 
 test('seigneurs de Kurogane et de Yukishiro : une vie chacun, aux mêmes règles, et un nom que personne d\'autre ne porte', () => {
