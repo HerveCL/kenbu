@@ -87,16 +87,13 @@ function drawLames(c: CanvasRenderingContext2D, owner: number, hp: number, max: 
   }
 }
 
-/** Trait de pinceau de la charge, de gauche à droite : poils secs au départ, corps plein, pointe à l'arrivée. */
-function coupDePinceau(c: CanvasRenderingContext2D) {
-  const W = 1024, H = 128, m = H / 2, bord = (x: number) => (x < 800 ? 6 + 26 * Math.sqrt(x / 800) : x < 836 ? 32 + 26 * (x - 800) / 36 : 58 * (1 - (x - 836) / (W - 836)));
-  const trace = (k: number) => { c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, m - bord(x) * k - 2 * Math.sin(x * 0.031)); for (let x = W; x >= 0; x -= 8) c.lineTo(x, m + bord(x) * k + 2 * Math.sin(x * 0.043 + 1)); c.closePath(); };
-  c.fillStyle = '#f3ead2'; trace(1.06); c.fill(); c.fillStyle = '#8f4536'; trace(0.9); c.fill();
-  // poils secs : de fines traînées sans encre, plus nombreuses au départ
-  c.globalCompositeOperation = 'destination-out'; c.lineCap = 'round';
-  for (let i = 0; i < 46; i++) { const r = (n: number) => { const v = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-    const x = 760 * r(1) ** 1.8, l = 60 + 220 * r(2), y = m + (r(3) - 0.5) * 1.7 * bord(Math.min(780, x + l / 2)); c.globalAlpha = 0.35 + 0.5 * r(4); c.lineWidth = 1 + 2.4 * r(5); c.beginPath(); c.moveTo(x, y); c.lineTo(Math.min(800, x + l), y + 3 * (r(6) - 0.5)); c.stroke(); }
-  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+/** Trait de la charge, de gauche à droite : très fin, cerné d'un peu d'encre, petite pointe à l'arrivée. */
+function traitDeCharge(c: CanvasRenderingContext2D) {
+  const W = 1024, H = 64, m = H / 2, P = 930, bord = (x: number) => (x < P ? 2 + 7 * (x / P) ** 0.7 : x < P + 6 ? 20 : 20 * (1 - (x - P - 6) / (W - P - 6)));
+  const trace = (plus: number) => { c.beginPath(); for (let x = 0; x <= W; x += 6) c.lineTo(x, m - bord(x) - plus); for (let x = W; x >= 0; x -= 6) c.lineTo(x, m + bord(x) + plus); c.closePath(); };
+  c.fillStyle = '#171513b0'; trace(4); c.fill(); c.fillStyle = '#d9674a'; trace(0); c.fill();
+  // il naît de rien : le départ s'efface
+  const g = c.createLinearGradient(0, 0, 420, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = g; c.fillRect(0, 0, 420, H); c.globalCompositeOperation = 'source-over';
 }
 
 /** Hauteur du cadre des dégâts annoncés sur PC, en cases à la vue d'ensemble (0,25 avant ; ne grossit plus avec le zoom). */
@@ -636,7 +633,8 @@ export class Arena3D {
   }
   /** Pictos à montrer au-dessus d'un pion : son bonus s'il est côte à côte, et ce que change le coup visé (la charge, deux contre un). */
   private bonusDe(f: ArenaFig): BonusPicto[] {
-    const why = this.visee?.touches.find(t => t.id === f.id)?.why || [];
+    const vus = this.visee?.touches.find(t => t.id === f.id)?.why || [];
+    const why = this.visee?.de ? vus.filter(k => k !== 'deux') : vus; // deux contre un : seulement quand les deux guerriers touchent vraiment l'ennemi, pas avant d'avoir avancé (Hervé, 25/12/2026)
     const garde = f.garde && (!this.visee?.touches.some(t => t.id === f.id) || why.includes('garde')); // le coup visé passe à travers : son picto s'efface
     return [...(garde ? ['garde' as const] : []), ...(f.cote && !why.includes('deux') ? ['cote' as const] : []), ...(['deux', 'charge'] as const).filter(k => why.includes(k))]; // à deux contre un, il ne protège plus
   }
@@ -787,35 +785,35 @@ export class Arena3D {
     this.refreshMarks(); this.refreshHover(); this.request();
   }
   private rebarrer(obj: THREE.Object3D, f: ArenaFig) { const b = obj.getObjectByName('hp'); if (b) this.setBar(obj, f, b.userData.hp as number); }
-  /** Chemin en points clairs cernés d'encre, case d'arrivée cernée ; la charge est un grand coup de pinceau qui part de son élan et va jusqu'à l'ennemi. */
+  /** Case d'arrivée cernée et chemin en points clairs cernés d'encre ; la charge est un trait fin qui part de son élan et va jusqu'à l'ennemi (Hervé, 25/12/2026 : le grand coup de pinceau était trop gros). */
   private poserChemin(z: Visee3D, de: { x: number; y: number }) {
     const v = this.last!, act = v.figs.find(f => f.active), but = this.figs.get(z.id)!.to; if (!act) return;
     const y = ARENA_TOP + (v.terrain === 'riziere' ? 0.09 : 0.036), P = (c: { x: number; y: number }) => { const w = arWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, y, w.z); };
-    const cells = this.trajet(v, act, de, act.owner, z.elan).map(P), arrivee = cells[cells.length - 1], pas = z.elan.length ? cells.slice(0, -2) : cells;
+    const cells = this.trajet(v, act, de, act.owner, z.elan).map(P), arrivee = cells[cells.length - 1];
     [['encre', 0.9, 1.04, 0x1a120a, 0.8, 0], ['trait', 0.93, 1.0, 0xf6e8c4, 1, 0.003]].forEach(([nom, a, b, color, opacity, dy]) => {
       const m = new THREE.Mesh(this.cadreGeo(a as number, b as number), this.voile('arrivee' + nom, color as number, opacity as number)); m.position.copy(arrivee); m.position.y += dy as number; m.renderOrder = 5; this.viseeGroup.add(m); });
-    // points réguliers le long du chemin, sauf sous les pieds du pion et au milieu de la case d'arrivée
-    const pts: THREE.Vector3[] = [], L = pas.slice(1).map((b, i) => ({ a: pas[i], b, l: pas[i].distanceTo(b) })), total = L.reduce((s, x) => s + x.l, 0);
-    for (let d = 0.55; d < total - (z.elan.length ? 0.02 : 0.4); d += 0.15) { let r = d; const s = L.find(x => (r <= x.l ? true : (r -= x.l, false)))!; pts.push(s.a.clone().lerp(s.b, r / s.l)); }
-    if (pts.length) [[0.045, 0x1a120a, 0], [0.028, 0xf6e8c4, 0.003]].forEach(([r, color, dy]) => {
+    // points réguliers le long du chemin, sauf sous les pieds du pion et au milieu de la case d'arrivée ; aucun pour un seul pas (un point isolé ne disait rien : Hervé, 25/12/2026), ni pour une charge, dont le trait suffit
+    const pts: THREE.Vector3[] = [], L = cells.slice(1).map((b, i) => ({ a: cells[i], b, l: cells[i].distanceTo(b) })), total = L.reduce((s, x) => s + x.l, 0);
+    for (let d = 0.55; d < total - 0.4; d += 0.15) { let r = d; const s = L.find(x => (r <= x.l ? true : (r -= x.l, false)))!; pts.push(s.a.clone().lerp(s.b, r / s.l)); }
+    if (pts.length > 2 && !z.elan.length) [[0.045, 0x1a120a, 0], [0.028, 0xf6e8c4, 0.003]].forEach(([r, color, dy]) => {
       const m = new THREE.InstancedMesh(this.got('point' + r, () => new THREE.CircleGeometry(r, 14).rotateX(-Math.PI / 2)), this.voile('point' + r, color, 0.95), pts.length), pose = new THREE.Matrix4();
       pts.forEach((p, i) => m.setMatrixAt(i, pose.makeTranslation(p.x, p.y + dy, p.z))); m.renderOrder = 5; this.viseeGroup.add(m); });
     if (z.elan.length) { const m = this.pinceau([cells[cells.length - 3], arrivee, but.clone().setY(y)]); m.name = 'charge'; m.renderOrder = 5.2; this.viseeGroup.add(m); }
     this.viseeGroup.children.forEach(o => { o.raycast = () => {}; });
   }
-  /** Coup de pinceau bengara à plat : fin au départ, il s'élargit et finit en pointe au pied de l'ennemi. */
+  /** Trait de charge à plat : très fin, il naît de rien et finit en petite pointe au pied de l'ennemi. */
   private pinceau([a, b, c]: THREE.Vector3[]) {
     const droit = b.clone().sub(a).normalize(), vire = c.clone().sub(b).normalize(), p0 = a.clone().addScaledVector(droit, 0.1), p1 = b.clone().addScaledVector(droit, -0.25), p2 = b.clone().addScaledVector(vire, b.distanceTo(c) - 0.36);
     const ligne = new THREE.CurvePath<THREE.Vector3>(); ligne.add(new THREE.LineCurve3(p0, p1)); ligne.add(new THREE.QuadraticBezierCurve3(p1, b.clone(), p2));
     const N = 48, pos: number[] = [], uv: number[] = [], idx: number[] = [], haut = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i <= N; i++) { const t = i / N, p = ligne.getPointAt(t), cote = ligne.getTangentAt(t).cross(haut).normalize().multiplyScalar(0.21);
+    for (let i = 0; i <= N; i++) { const t = i / N, p = ligne.getPointAt(t), cote = ligne.getTangentAt(t).cross(haut).normalize().multiplyScalar(0.065);
       pos.push(p.x - cote.x, p.y + 0.004, p.z - cote.z, p.x + cote.x, p.y + 0.004, p.z + cote.z); uv.push(t, 0, t, 1); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, this.got('pinceau', () => new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(1024, 128, coupDePinceau), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })));
+    const m = new THREE.Mesh(geo, this.got('pinceau', () => new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(1024, 64, traitDeCharge), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })));
     m.userData.jetable = true; return m;
   }
   /** Pour les tests : ce qui est montré de l'ennemi visé. */
-  viseeMontree() { return this.visee && { ...this.visee, charge: !!this.viseeGroup.getObjectByName('charge'), traces: this.viseeGroup.children.length }; }
+  viseeMontree() { return this.visee && { ...this.visee, points: this.viseeGroup.children.filter(o => (o as THREE.InstancedMesh).isInstancedMesh).reduce((n, o) => Math.max(n, (o as THREE.InstancedMesh).count), 0), charge: !!this.viseeGroup.getObjectByName('charge'), traces: this.viseeGroup.children.length }; }
 
   // ---------- mise à jour ----------
   /** Le pion `qui` se tourne vers sa cible, puis fait son geste (à partir de `now`) ; renvoie l'attente jusqu'à l'impact. */

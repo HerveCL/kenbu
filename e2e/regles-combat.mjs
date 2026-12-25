@@ -43,6 +43,10 @@ await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 5, 7]], [['soldat', '
 v = await vu(); if (v.pictos !== '951:cote 952:cote') note('côte à côte', 'pictos au repos : ' + v.pictos);
 await vise(951); v = await vu(); if (v.v?.why.join() !== 'cote' || v.pictos !== '951:cote 952:cote') note('côte à côte', JSON.stringify(v)); await photo('cote');
 
+// remarques d'Hervé, 25/12/2026 : pas de « deux contre un » tant que le pion n'est pas lui-même au contact, ni de point isolé pour un seul pas
+await scene([['roi', 'katana', 2, 6], ['soldat', 'katana', 2, 3]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
+await vise(951); v = await vu(); if (!v.v?.de || !v.v.why.includes('deux') || v.pictos || v.v.points) note('avancer puis frapper', JSON.stringify(v)); await photo('un-pas');
+
 // 2. charge : annoncée au sol dès qu'on vise ; un seul clic et le cavalier avance puis frappe. Le côté où est la souris choisit d'où part le coup
 await scene([['cavalier', 'katana', 2, 6], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]);
 await vise(951, -18, 12); const autre = (await vu()).v; let p = await vise(951); v = await vu(); await photo('charge');
