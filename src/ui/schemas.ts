@@ -1,0 +1,97 @@
+/* Kenbu – schémas des bonus de combat (choix d'Hervé, 25/12/2026 : « B et C ensemble » ; « les schémas sont très parlants, plus que des longues phrases »).
+   Quatre règles, un petit dessin en hexagones pour chacune, le même partout : en grand dans le chapitre « Les bonus » des règles du jeu, où il joue la règle,
+   et en petit dans l'arène, sur un papier, la première fois que la règle compte. Dessin SVG, sans image. */
+import * as Arena from '../engine/arena';
+import { SHIELD } from './pictos';
+
+export type Bonus = 'charge' | 'deux' | 'cote' | 'quitter';
+/** Nom, effet et phrase de chaque règle : les mêmes mots dans les règles du jeu et dans l'arène. */
+export const BONUS: Record<Bonus, { nom: string; effet: string; phrase: string; alt: string }> = {
+  charge: { nom: 'La charge', effet: 'DÉG +1', phrase: 'Un kiba-musha avance de deux cases en ligne droite, puis frappe.', alt: 'Un cavalier avance de deux cases en ligne droite, puis frappe l\'ennemi devant lui.' },
+  deux: { nom: 'Deux contre un', effet: 'DÉG +1', phrase: 'Frappe au contact un ennemi qu\'un de tes hommes touche déjà.', alt: 'Deux guerriers touchent le même ennemi.' },
+  cote: { nom: 'Côte à côte', effet: 'DÉF +1', phrase: 'Deux ashigaru voisins se protègent, sauf à deux contre un.', alt: 'Deux ashigaru sur des cases voisines ont chacun un bouclier.' },
+  quitter: { nom: 'Quitter un ennemi', effet: 'Un coup reçu', phrase: 'Si son INI est égale ou plus forte, il te frappe quand tu t\'éloignes.', alt: 'Un guerrier s\'éloigne d\'un ennemi, qui le frappe.' },
+};
+export const ORDRE = ['charge', 'deux', 'cote', 'quitter'] as const satisfies readonly Bonus[];
+
+/** Règles qui comptent maintenant pour le pion `f`, la plus pressante d'abord : un coup à craindre, puis un bonus à prendre, puis ce qui change le coup annoncé. */
+export function bonusEnJeu(A: Arena.ArenaState, f: Arena.Fighter): Bonus[] {
+  const out: Bonus[] = [], ici = Arena.targets(A, f), dit = (w: Arena.Why) => ici.some(t => t.why?.includes(w));
+  const zone = A.moved ? [] : [...Arena.reach(A, f).values()];
+  if (zone.some(c => Arena.auPassage(A, f, c).length)) out.push('quitter');
+  const el = zone.length ? Arena.elans(A, f) : null;
+  if (dit('charge') || (el?.size && zone.some(c => Arena.targets(A, f, c, el).some(t => t.why?.includes('charge'))))) out.push('charge');
+  if (dit('deux')) out.push('deux');
+  if (dit('cote') || (f.type === 'soldat' && Arena.coteACote(A, f))) out.push('cote');
+  return out;
+}
+
+// ---------- dessin ----------
+type P = [number, number];
+/** Rayon d'une case ; trois rangées de 5, 4 et 5 cases, pointe en haut comme dans l'arène vue de côté. */
+const R = 30, LARG = R * Math.sqrt(3), L = 266, H = 156;
+const centre = (c: number, r: number): P => [LARG * (c + (r & 1) / 2) + LARG / 2 + 3, 45 * r + R + 3];
+const n1 = (n: number) => n.toFixed(1);
+const RANGEES = [5, 4, 5];
+const COIN = [0, 1, 2, 3, 4, 5].map(i => Math.PI / 3 * i + Math.PI / 6);
+const grille = (allumees: string[]) => RANGEES.map((n, r) => Array.from({ length: n }, (_, c) => { const [x, y] = centre(c, r);
+  return `<polygon class="h${allumees.includes(c + ',' + r) ? ' on' : ''}" points="${COIN.map(a => n1(x + R * Math.cos(a)) + ',' + n1(y + R * Math.sin(a))).join(' ')}"/>`; }).join('')).join('');
+const pion = ([x, y]: P, moi: boolean, chevrons: 1 | 2) => `<g class="${moi ? 'moi' : 'eux'}" transform="translate(${n1(x)} ${n1(y)})"><circle r="14.5"/>${Array.from({ length: chevrons }, (_, i) => `<path d="M-5.5 ${n1(2 - (chevrons - 1) * 2.7 + i * 5.4)}l5.5-4.4l5.5 4.4"/>`).join('')}</g>`;
+/** Flèche de `a` vers `b`, en laissant `da` et `db` libres aux deux bouts. */
+function fleche(a: P, b: P, genre: '' | 'coup' | 'eux' | 'pointille' = '', da = 16, db = 17): string {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < da + db + 4) return '';
+  const u = (b[0] - a[0]) / l, v = (b[1] - a[1]) / l, x = b[0] - u * db, y = b[1] - v * db;
+  return `<g class="fl ${genre}"><path d="M${n1(a[0] + u * da)} ${n1(a[1] + v * da)}L${n1(x - u * 7)} ${n1(y - v * 7)}"/><polygon points="${n1(x)},${n1(y)} ${n1(x - u * 11 - v * 7)},${n1(y - v * 11 + u * 7)} ${n1(x - u * 11 + v * 7)},${n1(y - v * 11 - u * 7)}"/></g>`;
+}
+const bouclier = ([x, y]: P) => `<path class="ecu" transform="translate(${n1(x + 3)} ${n1(y - 27)})" d="${SHIELD}"/>`;
+const mot = ([x, y]: P, t: string, force: number, genre = '') => (force > 0 ? `<text class="${genre}" x="${n1(x)}" y="${n1(y)}" opacity="${force.toFixed(2)}">${t.replace(/ /g, '\u00a0')}</text>` : '');
+
+const borne = (x: number) => Math.max(0, Math.min(1, x)), doux = (x: number) => { x = borne(x); return x * x * (3 - 2 * x); };
+const entre = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** Élan vers la cible, puis retour. */
+const elan = (a: P, b: P, t: number) => entre(a, b, 0.2 * Math.sin(Math.PI * borne(t)));
+
+/** Durée d'une scène, en secondes. */
+export const DUREE = 4.2;
+/** La règle jouée, à l'instant `t` (secondes). */
+const SCENE: Record<Bonus, (t: number) => string> = {
+  charge(t) {
+    const a = centre(0, 0), b = centre(0, 1), c = centre(2, 1), x = centre(3, 1), m = t < 1.1 ? entre(a, b, doux((t - 0.5) / 0.5)) : entre(b, c, doux((t - 1.1) / 0.9));
+    return grille(t > 1.1 ? ['1,1', '2,1'] : []) + (t > 1.1 ? fleche(b, m, '', 4, 17) : '') + pion(x, false, 1) + pion(elan(m, x, (t - 2.2) / 0.4), true, 2) + mot([x[0], x[1] - 26], BONUS.charge.effet, doux((t - 2.35) / 0.2));
+  },
+  deux(t) {
+    const x = centre(2, 1), y = centre(1, 1), m = entre(centre(4, 0), centre(3, 0), doux((t - 0.6) / 0.7));
+    return grille(['2,1']) + pion(y, true, 1) + pion(x, false, 2) + pion(elan(m, x, (t - 1.7) / 0.4), true, 2) + mot([x[0], x[1] + 30], BONUS.deux.effet, doux((t - 1.85) / 0.2));
+  },
+  cote(t) {
+    const y = centre(1, 1), b = centre(1, 2), x = centre(2, 1), m = entre(centre(0, 2), b, doux((t - 0.6) / 0.7)), ok = t > 1.3;
+    return grille(ok ? ['1,1', '1,2'] : []) + pion(m, true, 1) + pion(y, true, 1) + pion(elan(x, y, (t - 2.1) / 0.4), false, 2)
+      + (ok ? bouclier(y) + bouclier(m) + mot([centre(0, 1)[0] + 4, y[1] - 4], BONUS.cote.effet, doux((t - 1.35) / 0.2), 'def') : '');
+  },
+  quitter(t) {
+    const a = centre(2, 1), c = centre(0, 1), x = centre(3, 1), debut = entre(a, c, 0.18), m = t < 1.6 ? entre(a, debut, doux((t - 0.6) / 0.4)) : entre(debut, c, doux((t - 1.6) / 0.9));
+    return grille([]) + (t > 0.6 ? fleche(m, c, 'pointille', 17, 4) : '') + pion(elan(x, a, (t - 1) / 0.4), false, 2) + pion(m, true, 1) + mot([m[0], m[1] - 26], '−2 PV', doux((t - 1.15) / 0.2) * (1 - doux((t - 3.3) / 0.4)));
+  },
+};
+/** La même règle en une seule image, avec des flèches. */
+const FIXE: Record<Bonus, () => string> = {
+  charge: () => grille(['1,1', '2,1']) + fleche(centre(0, 0), centre(0, 1), 'pointille', 16, 5) + fleche(centre(0, 1), centre(2, 1), '', 4, 2) + pion(centre(0, 0), true, 2) + pion(centre(3, 1), false, 1),
+  deux: () => grille(['2,1']) + fleche(centre(1, 1), centre(2, 1)) + fleche(centre(3, 0), centre(2, 1)) + pion(centre(1, 1), true, 1) + pion(centre(3, 0), true, 2) + pion(centre(2, 1), false, 2),
+  cote: () => grille(['1,1', '1,2']) + fleche(centre(3, 1), centre(1, 1), 'eux') + pion(centre(1, 1), true, 1) + pion(centre(1, 2), true, 1) + pion(centre(3, 1), false, 2) + bouclier(centre(1, 1)) + bouclier(centre(1, 2)),
+  quitter: () => grille([]) + fleche(centre(2, 1), centre(0, 1), '', 16, 4) + fleche(centre(3, 1), centre(2, 1), 'coup') + pion(centre(2, 1), true, 1) + pion(centre(3, 1), false, 2),
+};
+export const dessin = (b: Bonus, t: number | null) => `<svg class="sch" viewBox="0 0 ${L} ${H}" role="img" aria-label="${BONUS[b].alt}">${t === null ? FIXE[b]() : SCENE[b](t)}</svg>`;
+
+/** Joue une ou plusieurs règles à la suite dans `el` ; `change` dit laquelle commence. Après `tours` passages, l'image fixe reste. S'arrête tout seul quand `el` quitte la page. */
+export function jouerSchema(el: HTMLElement, quoi: readonly Bonus[], change?: (b: Bonus) => void, tours = Infinity) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { change?.(quoi[0]); el.innerHTML = dessin(quoi[0], null); return; }
+  const jeton = el.dataset.joue = String(Math.random()); let debut = 0, vu = -1;
+  const image = (now: number) => {
+    if (!el.isConnected || el.dataset.joue !== jeton) return;
+    debut ||= now; const s = (now - debut) / 1000, n = Math.floor(s / DUREE), b = quoi[n % quoi.length];
+    if (n >= tours * quoi.length) { el.innerHTML = dessin(b, null); return; }
+    if (n !== vu) { vu = n; change?.(b); }
+    el.innerHTML = dessin(b, s % DUREE); requestAnimationFrame(image);
+  };
+  el.innerHTML = dessin(quoi[0], 0); requestAnimationFrame(image);
+}

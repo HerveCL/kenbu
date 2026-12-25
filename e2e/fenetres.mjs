@@ -36,9 +36,9 @@ async function tour(width, height) {
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
   await click('#aNew');
-  // règles du jeu (Hervé, 23/12/2026) : 8 chapitres sans sceau, une flèche de chaque côté, le clavier, les noms des chapitres ; les films tournent
+  // règles du jeu (Hervé, 23/12/2026) : 9 chapitres sans sceau, une flèche de chaque côté, le clavier, les noms des chapitres ; les films tournent
   const chapitre = () => page.evaluate(() => [...document.querySelectorAll('.rchap button')].findIndex(b => b.classList.contains('on')) + 1), regles = m => note('regles' + suf, m);
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 9; i++) {
     if (await chapitre() !== i) regles(`chapitre ${await chapitre()} au lieu de ${i}`);
     // premier film lancé pendant que le jeu démarre encore : plus de 15 s sur la plus lente des machines de GitHub (23/12/2026) ; un film vraiment arrêté échoue toujours
     if (await page.$('#modalBody video') && !await page.waitForFunction(() => { const v = document.querySelector('#modalBody video'); return v && !v.paused && v.currentTime > .2; }, null, { timeout: process.env.CI ? 60000 : 15000 }).catch(() => null)) regles('film arrêté au chapitre ' + i + ' ' + JSON.stringify(await page.evaluate(() => { const v = document.querySelector('#modalBody video'); return v && { pause: v.paused, temps: v.currentTime, pret: v.readyState, reseau: v.networkState, cache: document.hidden }; })));
@@ -48,11 +48,17 @@ async function tour(width, height) {
       const bas = Math.max(...[...document.querySelectorAll('.rpage *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom));
       const fl = [...document.querySelectorAll('.rfl')].map(b => { const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return b.contains(document.elementFromPoint(x, y)) && (x < f.left || x > f.right); });
       return { trop: Math.round(bas - c.top), fl: fl.join(), fermer: document.querySelector('.rfermer').getBoundingClientRect().bottom > z.top + 6 }; });
-    if (m.trop > 0) regles(`chapitre ${i} : le contenu passe ${m.trop} px sous les noms des chapitres`); if (m.fl !== (i === 1 || i === 8 ? 'true' : 'true,true')) regles(`chapitre ${i} : flèches ${m.fl}`);
+    if (m.trop > 0) regles(`chapitre ${i} : le contenu passe ${m.trop} px sous les noms des chapitres`); if (m.fl !== (i === 1 || i === 9 ? 'true' : 'true,true')) regles(`chapitre ${i} : flèches ${m.fl}`);
     if (m.fermer) regles('« Fermer » touche la page');
-    if (i < 8) await (i % 2 ? page.click('#tNext') : page.keyboard.press('ArrowRight'));
+    if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
+      const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
+      const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
+      for (const b of ['quitter', 'cote', 'deux', 'charge']) { await page.click(`[data-bonus=${b}]`); await page.waitForTimeout(60); if (await allumee() !== b) regles(`clic sur « ${b} » : ligne allumée ${await allumee()}`); }
+      if (!await page.isVisible('#modal')) regles('un clic sur une règle ferme la page');
+    }
+    if (i < 9) await (i % 2 ? page.click('#tNext') : page.keyboard.press('ArrowRight'));
   }
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 7) regles('flèches du clavier : chapitre ' + await chapitre());
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 8) regles('flèches du clavier : chapitre ' + await chapitre());
   await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
   await verifie('partie-vide', '.dpage', 0);

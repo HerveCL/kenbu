@@ -66,6 +66,26 @@ await page.waitForFunction(id => window.kenbuArena3d.tour().cases.join() === Str
 await scene([['roi', 'katana', 2, 3, { hp: 5, kit: 1 }], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
 await click('#aHeal'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
 
+// 5. papier « au bon moment » (Hervé, 25/12/2026) : la règle s'explique la première fois qu'elle compte, une seule fois, sans gêner un clic
+const papier = () => page.evaluate(() => { const p = document.getElementById('papier'); return p.hidden ? '' : p.querySelector('h3').textContent; });
+const attend = async (nom, m) => { await page.waitForFunction(n => !document.getElementById('papier').hidden && document.querySelector('#papier h3').textContent === n, nom, { timeout: 15000 }).catch(async () => note('papier', `${m} : « ${await papier()} » au lieu de « ${nom} »`)); };
+const oublier = () => page.evaluate(() => localStorage.removeItem('kenbu.bonus.v1')), vues = () => page.evaluate(() => localStorage.getItem('kenbu.bonus.v1') || '');
+const montre = async (moi, lui) => { await scene(moi, lui); await page.evaluate(() => window.kenbuDebug.render()); }; // la scène est posée en mode rapide, où aucun papier ne sort
+const cavalier = [[['cavalier', 'katana', 2, 6], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]];
+await oublier(); await montre(...cavalier); await attend('La charge', 'charge possible');
+const boite = await page.evaluate(() => { const p = document.getElementById('papier').getBoundingClientRect(), b = document.getElementById('actionbar').getBoundingClientRect(), l = document.querySelector('#papier button').getBoundingClientRect();
+  return { bas: Math.round(b.top - p.bottom), haut: p.top, coupe: [...document.querySelectorAll('#papier *')].some(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth), dessous: document.elementFromPoint(p.left + 20, p.top + 20).closest('#papier') === null, lien: document.elementFromPoint(l.left + 5, l.top + l.height / 2)?.closest('#papier button') !== null }; });
+if (boite.bas < 4 || boite.haut < 0 || boite.coupe || !boite.dessous || !boite.lien) note('papier', 'mal posé, ou il arrête les clics ' + JSON.stringify(boite)); await photo('papier');
+p = await souris(2, 3); await page.mouse.click(p.x, p.y); if (await papier()) note('papier', 'reste après un clic'); if ((await etat()).y !== 3) note('papier', 'le clic qui l\'efface ne déplace pas le pion');
+await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0 && window.kenbuArena3d.fxLeft() === 0); await page.waitForTimeout(300); if (await papier()) note('papier', 'un second papier dans le même tour');
+// effacé trop vite pour être lu : il revient ; lu : plus jamais, et une autre règle prend sa place
+await oublier(); await montre(...cavalier); await attend('La charge', 'deuxième scène'); await page.mouse.click(800, 5); if (await vues()) note('papier', 'compté comme lu en un instant : ' + await vues());
+await montre(...cavalier); await attend('La charge', 'effacé trop vite'); await page.waitForTimeout(1600); await page.mouse.click(800, 5); if (await vues() !== 'charge') note('papier', 'lu, mais noté « ' + await vues() + ' »');
+await montre(...cavalier); await page.waitForTimeout(900); if (await papier()) note('papier', 'revient après avoir été lu');
+await montre([['soldat', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 5, 0]]); await attend('Quitter un ennemi', 'ennemi collé');
+await page.click('#papier button'); if (await page.textContent('.rchap .on') !== 'Les bonus' || await papier()) note('papier', 'le lien n\'ouvre pas « Les bonus »'); await page.click('#tSkip');
+if (!/quitter/.test(await vues())) note('papier', 'lien suivi, mais pas noté lu');
+
 await browser.close(); stop();
 if (errors.length) { console.log(errors.length + ' erreur(s)'); process.exit(1); }
 console.log('✓ règles de combat à l\'écran');

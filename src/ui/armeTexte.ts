@@ -8,7 +8,7 @@ export const motArme = (u: Porteur) => (maitre(u) ? 'arme du clan' : FAMILIERE[u
 const SANS: Record<UnitType, string> = { roi: '', cavalier: 'MVT et INI jamais réduits', soldat: 'DÉF jamais réduite' };
 /** Infobulle d'une arme : son nom, et ce que ce guerrier y gagne. */
 export const titreArme = (u: Porteur) => WEAPONS[u.weapon].name + (maitre(u) ? ' : arme du clan, DÉG +1 pour un daimyō' : FAMILIERE[u.type] === u.weapon ? ' : arme familière, ' + SANS[u.type] : '');
-const LE: Record<WeaponKey, string> = { wakizashi: 'le wakizashi', katana: 'le katana', nodachi: 'le nodachi', kanabo: 'le kanabō', yumi: 'l\'arc' };
+export const LE: Record<WeaponKey, string> = { wakizashi: 'le wakizashi', katana: 'le katana', nodachi: 'le nodachi', kanabo: 'le kanabō', yumi: 'l\'arc' };
 /** « le nodachi » : l'arme d'un clan ennemi. */
 export const armeDe = (clan?: string) => LE[ARME_CLAN[clan || 'Mitsuboshi'] || armeDuClan({ owner: 1 })];
 export const phraseClan = (clan?: string) => `Son daimyō manie ${armeDe(clan)} : DÉG +1.`;

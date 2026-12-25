@@ -221,7 +221,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     await page.click('#tNext'); steps++; heights.add(await h());
   }
   if (heights.size !== 1) note(vp.name, 'fenêtres d\'aide de tailles différentes : ' + [...heights].join(', '));
-  if (steps !== 8) note(vp.name, 'tutoriel : ' + steps + ' chapitres au lieu de 8');
+  if (steps !== 9) note(vp.name, 'tutoriel : ' + steps + ' chapitres au lieu de 9');
   if (vp.name === 'desktop') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
   await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');

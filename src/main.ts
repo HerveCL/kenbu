@@ -36,7 +36,8 @@ import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, 
 import { etendard } from './ui/etendard';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
-import { reglesHtml, lancerFilm } from './ui/regles';
+import { reglesHtml, lancerFilm, CH_BONUS } from './ui/regles';
+import { BONUS, bonusEnJeu, jouerSchema, type Bonus } from './ui/schemas';
 import accueilPc from './assets/accueil/accueil-pc.webp';
 import imgBataille from './assets/campagne/bataille.webp';
 import titreKenbu from './assets/accueil/titre-kenbu.svg';
@@ -385,6 +386,34 @@ function caseArene(x: number, y: number) {
 }
 $('arena3d').addEventListener('pointermove', e => { if ((e as PointerEvent).pointerType === 'mouse' && !(e as PointerEvent).buttons) caseArene((e as PointerEvent).clientX, (e as PointerEvent).clientY); });
 ['pointerdown', 'pointerleave', 'wheel'].forEach(n => $('arena3d').addEventListener(n, () => { if (caseVue) { $('casetip').hidden = true; caseVue = ''; } }, { passive: true }));
+// ---------- papier « au bon moment » ----------
+/** Règle de combat expliquée par un petit papier et son schéma, la première fois qu'elle compte pour un pion du joueur (choix d'Hervé, 25/12/2026).
+    Une seule fois par règle, une seule par tour de pion ; le clic suivant l'efface, et il ne bloque aucune case. */
+const BONUS_KEY = 'kenbu.bonus.v1', LU = 1500;
+let papier: { regle: Bonus; pion: number; t0: number } | null = null, papierTour = '', papierAttente = 0;
+const reglesVues = () => (store.get(BONUS_KEY) || '').split(',');
+function poserPapier() {
+  clearTimeout(papierAttente);
+  const v = arena, f = v && !v.done && !v.A.winner && !v.auto && !busy ? Arena.fighter(v.A, v.A.active) : null;
+  if (papier && papier.pion !== f?.id) retirerPapier();
+  if (!v || !f || f.owner !== 0 || papier || atelier || window.kenbuFast || !$('modal').hidden || !$('accueil').hidden) return;
+  const reste = Math.max(gestLeft(), camWait(), pionTenu() !== null ? 100 : 0); if (reste) { papierAttente = window.setTimeout(poserPapier, reste + 100); return; }
+  const tour = [arenaNo, v.A.round, f.id].join(); if (tour === papierTour) return;
+  const vues = reglesVues(), regle = bonusEnJeu(v.A, f).find(b => !vues.includes(b)); if (!regle) return;
+  papierTour = tour; papier = { regle, pion: f.id, t0: performance.now() };
+  const el = $('papier'), b = BONUS[regle];
+  el.innerHTML = `<div class="dessin"></div><div><h3>${b.nom}</h3><b>${b.effet.replace(' +', '\u00a0+')}</b><p>${b.phrase}</p><button>Toutes les règles</button></div>`;
+  el.hidden = false; el.style.bottom = Math.round(innerHeight - $('actionbar').getBoundingClientRect().top + 14) + 'px';
+  jouerSchema(el.querySelector<HTMLElement>('.dessin')!, [regle], undefined, 2);
+}
+/** Efface le papier ; s'il n'est resté qu'un instant, le joueur n'a pas pu le lire : il reviendra à un autre tour. */
+function retirerPapier(lu = false) {
+  clearTimeout(papierAttente); if (!papier) return;
+  if (lu || performance.now() - papier.t0 >= LU) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), papier.regle].join());
+  papier = null; $('papier').hidden = true; $('papier').innerHTML = '';
+}
+document.addEventListener('pointerdown', e => { if (papier && !(e.target as Element).closest('#papier button')) retirerPapier(); }, { capture: true });
+$('papier').addEventListener('click', e => { if ((e.target as Element).closest('button')) { retirerPapier(true); showTuto(CH_BONUS); } });
 function arenaTip(id: number | null, x: number, y: number) {
   survole = id; zoneSurvol();
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
@@ -753,9 +782,9 @@ function render() {
     $('panel').innerHTML = ''; // tout est dans le bandeau du bas (arenaBand)
     fr.innerHTML = arenaTagHtml(); fr.hidden = false;
     $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); { const t = pionTenu(); drawArena(); if (pionTenu() !== t) actionBar(); } finDeCombat(); // après le dessin : l'arène sait alors combien dure le dernier geste
-    const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = '';
+    const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = ''; poserPapier();
     return; }
-  fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false;
+  fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false; retirerPapier();
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   // panneau avant le plateau : le relief se cadre autour (le placement passe dans le bandeau du bas, sans panneau)
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? '' : playPanel();
@@ -1025,7 +1054,7 @@ function arenaParts() {
   tg.forEach(t => loss.set(t.id, Math.max(loss.get(t.id) || 0, t.dmg)));
   // ordre de jeu : chaque combattant une seule fois ; ceux qui ont déjà joué passent au tour suivant
   const o = Arena.turnOrder(A), seen = new Set(o.now);
-  const later = o.next.filter(id => !seen.has(id) && id !== f?.id), dead = A.fighters.filter(x => x.hp <= 0).map(x => x.id);
+  const later = o.next.filter(id => !seen.has(id) && id !== f?.id), dead = A.fighters.filter(x => x.hp <= 0 && x.id !== f?.id).map(x => x.id); // tombé en partant : encore dans la fiche, pas deux fois
   // fiche : le pion touché (frise ou arène), sinon celui qui joue, sinon (fin) le premier encore debout
   const s = Arena.fighter(A, arenaFocus ?? -1) || f || Arena.alive(A)[0] || A.fighters[0];
   // phrase d'aide, au survol des signes du bandeau
@@ -1147,6 +1176,7 @@ $('modal').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
+  if (b.dataset.bonus) return; // schéma rejoué par la page des règles
   if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
   if (b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }

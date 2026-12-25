@@ -12,7 +12,9 @@ import { terrainPlateau, terrainCombat } from './terrainText';
 import { weaponImg } from './weaponImages';
 import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './effetPictos';
 import { portraitHtml } from './portraits';
+import { LE } from './armeTexte';
 import { chiffres } from './bandeau';
+import { BONUS, ORDRE, jouerSchema, type Bonus } from './schemas';
 import REPERES from '../assets/regles/films.json';
 import carte from '../assets/regles/carte.webp';
 
@@ -29,6 +31,7 @@ const ARME: Record<S.WeaponKey, string> = {
   kanabo: 'Ignore la DÉF et repousse d\'une case<br>Cible bloquée : 1 PV de plus perdu',
   yumi: `Tire à 2–${portee('plaine')} cases (${portee('bambou')} en forêt)<br>Au contact : DÉG 1`,
 };
+const familieres = () => (['cavalier', 'soldat'] as const).map(t => `${LE[S.FAMILIERE[t]!]} pour un ${S.TYPES[t].name.toLowerCase()}`).join(', ');
 const TROUPE: Record<S.UnitType, string> = {
   roi: 'Le seigneur et sa garde : la troupe la plus solide.',
   cavalier: 'Une poignée de samouraïs à cheval : rapides, mais gênés par les marais.',
@@ -38,7 +41,8 @@ const TROUPE: Record<S.UnitType, string> = {
 function armes(): string {
   const effet = (k: S.WeaponKey) => { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}">${effetPicto(e, 20)}</span>` : ''; };
   return `<div class="rarmes"><div class="wrow rtete"><span></span><span></span><span>${statPicto('dmg', 20)}DÉG</span><span>${statPicto('init', 20)}INI</span><span>${statPicto('move', 20)}MVT</span><span>${statPicto('def', 20)}DÉF</span></div>
-    ${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k]; return `<div class="wrow"><span class="rimg">${weaponImg(k, w.name, 'wimg')}</span><div><b>${w.name}</b><span>${effet(k)}${lie(ARME[k])}</span></div><i>${w.dmg}</i><i>${sgn(w.init)}</i><i>${sgn(Arena.WMOVE[k])}</i><i>${sgn(w.defMod || 0)}</i></div>`; }).join('')}</div>`;
+    ${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k]; return `<div class="wrow"><span class="rimg">${weaponImg(k, w.name, 'wimg')}</span><div><b>${w.name}</b><span>${effet(k)}${lie(ARME[k])}</span></div><i>${w.dmg}</i><i>${sgn(w.init)}</i><i>${sgn(Arena.WMOVE[k])}</i><i>${sgn(w.defMod || 0)}</i></div>`; }).join('')}</div>
+    <p class="rnote"><b>Arme familière :</b> ${familieres()} ; elle perd son défaut.<br><b>Arme du clan :</b> ${LE[S.armeDuClan({ owner: 0 })]} pour un daimyō Hishi ; ${lie('DÉG +1')}.</p>`;
 }
 /** Les six abréviations (Hervé, 24/12/2026) : le mot entier est écrit ici seulement ; partout ailleurs, l'abréviation puis le chiffre, « DÉG +1 ». */
 const LEGENDE = `<p class="rleg">${([['hp', 'PV', 'points de vie'], ['att', 'ATT', 'attaque'], ['def', 'DÉF', 'défense'], ['dmg', 'DÉG', 'dégâts de l\'arme'], ['init', 'INI', 'initiative'], ['move', 'MVT', 'mouvement']] as const).map(([k, a, n]) => `<span>${statPicto(k, 18)}<b>${a}</b> ${n}</span>`).join('')}</p>`;
@@ -51,7 +55,7 @@ function clan(): string {
 const lie = (t: string) => t.replace(/ (?=[−+]?\d)/g, '\u00a0'); // un chiffre ne passe jamais seul à la ligne
 const terrains = () => `<div class="rquatre">${(['plaine', 'bambou', 'colline', 'riziere'] as const).map(t => `<div><img src="${fichier(`terrain-${t}.webp`)}" alt=""><h3>${terrainPicto(t, 24)}${S.TERRAINS[t].name}</h3><p><b>Plateau</b><span>${terrainPlateau(t).map(lie).join('<br>')}</span></p><p><b>Combat</b><span>${terrainCombat(t).map(lie).join('<br>')}</span></p></div>`).join('')}</div>`;
 
-interface Chapitre { nom: string; titre: string; intro?: string; film?: Film; image?: string; phrases?: string[]; corps?: () => string }
+interface Chapitre { nom: string; titre: string; intro?: string; film?: Film; image?: string; phrases?: string[]; corps?: () => string; /** quatre règles jouées par un schéma */ schemas?: true }
 export const CHAPITRES: Chapitre[] = [
   { nom: 'Le but', titre: 'Deux clans, un vainqueur', intro: 'Élimine tout le clan adverse.', film: 'but', phrases: [
     'Ton clan est en rouge, celui de l\'adversaire en bleu.',
@@ -69,9 +73,10 @@ export const CHAPITRES: Chapitre[] = [
     `Dépense <b>exactement ${S.MOVES} points</b> par tour, avec un ou plusieurs pions. <span class="rpas">${statPicto('move', 22).repeat(S.MOVES)}</span>`] },
   { nom: 'Les terrains', titre: 'Les terrains', intro: 'Chaque terrain coûte plus ou moins cher à traverser, et il change le combat qu\'on y livre.', corps: terrains },
   { nom: 'Le combat', titre: 'Combats', intro: 'À la fin du tour, chaque attaque se règle dans une arène.', film: 'combat', phrases: [
-    'Chacun joue à son tour, selon son INI. Sa case s\'allume en or ; le trait clair entoure les cases où il peut aller.',
+    'Chacun joue à son tour, selon son INI. Sa case s\'allume en or ; la zone claire montre où il peut aller.',
     'Un chiffre rouge au-dessus d\'un ennemi : il est à portée. Ce chiffre dit combien de PV il perdra.',
-    'Clique sur lui pour frapper.'] },
+    'Clique sur lui pour frapper. Après le combat, la moitié des PV perdus revient.'] },
+  { nom: 'Les bonus', titre: 'Bien se battre, c\'est bien se placer', schemas: true },
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
     'Tes pions gardent leur expérience, leurs armes et leurs blessures d\'une bataille à l\'autre.',
     'Entre deux batailles, le camp te permet de soigner, de recruter et de t\'équiper, contre des koku.',
@@ -84,16 +89,25 @@ const fleche = (id: keyof typeof FLECHE, mot: string) => `<button id="${id}" cla
 export function reglesHtml(i: number): string {
   const c = CHAPITRES[i], intro = c.intro ? `<p class="rintro">${c.intro}</p>` : '', titre = `<h2>${c.titre}</h2>${intro}`;
   const scene = c.film ? `<div class="rfilm" style="background-image:url('${fichier(c.film + '-debut.webp')}')"><video data-film="${c.film}" src="${fichier(c.film + '.webm')}" muted loop playsinline preload="auto" aria-hidden="true"></video></div>` : `<div class="rfilm"><img src="${c.image}" alt=""></div>`;
+  const bonus = () => `<div class="rpage"><div class="rschema"></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b>${BONUS[b].nom}<i>${lie(BONUS[b].effet)}</i></b><span>${lie(BONUS[b].phrase)}</span></button></li>`).join('')}</ol></div></div>`;
   return `<button id="tSkip" class="rfermer">Fermer</button>
-    ${c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol></div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
+    ${c.schemas ? bonus() : c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol></div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
     <nav class="rchap" aria-label="Chapitres">${CHAPITRES.map((x, k) => `<button data-chapitre="${k}"${k === i ? ' class="on" aria-current="page"' : ''}>${x.nom}</button>`).join('')}</nav>
     ${i > 0 ? fleche('tPrev', 'Chapitre précédent') : ''}${i < CHAPITRES.length - 1 ? fleche('tNext', 'Chapitre suivant') : ''}`;
 }
+/** Numéro du chapitre « Les bonus », ouvert depuis l'arène. */
+export const CH_BONUS = CHAPITRES.findIndex(c => c.schemas);
 let avance: HTMLImageElement[] | null = null;
 /** Lance le film du chapitre affiché et allume la phrase qui va avec ; image fixe et phrases toutes nettes si le joueur demande moins de mouvements. */
 export function lancerFilm(el: HTMLElement) {
   // premières images chargées d'avance : posées derrière le film, elles évitent une page vide le temps qu'il démarre
   avance ??= (Object.keys(REPERES) as Film[]).map(f => { const i = new Image(); i.src = fichier(f + '-debut.webp'); return i; });
+  const s = el.querySelector<HTMLElement>('.rschema');
+  if (s) { // les quatre règles à la suite ; un clic sur l'une la rejoue en boucle
+    const allume = (b: Bonus) => el.querySelectorAll<HTMLElement>('li[data-regle]').forEach(l => { const on = l.dataset.regle === b; l.classList.toggle('on', on); l.firstElementChild!.setAttribute('aria-pressed', String(on)); });
+    el.querySelectorAll<HTMLElement>('button[data-bonus]').forEach(b => b.addEventListener('click', () => jouerSchema(s, [b.dataset.bonus as Bonus], allume)));
+    jouerSchema(s, ORDRE, allume); return;
+  }
   const v = el.querySelector<HTMLVideoElement>('video[data-film]'); if (!v) return;
   const f = v.dataset.film as Film, ol = el.querySelector('ol')!, li = [...ol.children];
   const fixe = () => { v.outerHTML = `<img src="${fichier(f + '.webp')}" alt="">`; ol.classList.remove('suit'); };
