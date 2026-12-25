@@ -464,7 +464,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A), pc = !!document.getElementById('afrise'); // PC : le pion qui joue est le grand portrait à gauche, la file montre les suivants
-          const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
+          const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.replie && f.id !== A.active).map(f => f.id), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
           const tiles = [...document.querySelectorAll('#fstrip .ftile')], sh = document.getElementById('asheet'), hint = document.getElementById('ahint');
           return { active: A.active, n: A.fighters.length, order: (pc ? [A.active] : []).concat(tiles.map(e => +e.dataset.fig)).join(), want: want.join(), now: pc ? A.active : document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig, pc,
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: !!hint && hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint?.textContent,

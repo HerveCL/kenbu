@@ -18,9 +18,9 @@ export async function serveur() {
 }
 
 /** Sur GitHub, une image 3D en version complète prend parfois plus d'une minute (24/12/2026) : attente minimale, la même pour tous les essais.
-    Chaque essai peut demander plus, jamais moins ; en local, son propre réglage reste. */
+    Chaque essai peut demander plus, jamais moins. En local aussi depuis le 25/12/2026 : sans carte graphique, le premier clic de l'accueil prend parfois une minute. */
 const PATIENCE = 240000;
-const patient = o => { if (process.env.CI) { const regler = o.setDefaultTimeout.bind(o); o.setDefaultTimeout = t => regler(Math.max(t, PATIENCE)); regler(PATIENCE); } return o; };
+const patient = o => { const regler = o.setDefaultTimeout.bind(o); o.setDefaultTimeout = t => regler(Math.max(t, PATIENCE)); regler(PATIENCE); return o; };
 
 /** Navigateur pour les tests : WebGL sans carte graphique (rendu logiciel SwiftShader). */
 export async function lancerChrome(chromium) {
