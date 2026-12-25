@@ -443,7 +443,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -647,6 +647,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
               const tile = document.querySelector(`#afrise .ftile[data-fig="${id}"]`); return { hp: f.hp, bar: b, on: tile ? tile.querySelectorAll('.hpbar i.on, .hpbar i.lose').length : -1 }; }, a.id);
             if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
             await reprendreVite(); } }
+        else if (a.type === 'garde') { await page.click('#aGarde'); gardes++; } // la garde se joue avec son bouton : « Terminer » à la place laissait le pion sans défense (GitHub, 25/12/2026)
         else await page.click('#aPass');
       }
       continue;
@@ -797,7 +798,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (!pauseChecked) note(vp.name, 'temps d\'arrêt de l\'adversaire jamais mesuré');
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
-  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| sauvegarde testée', savedChecked);
+  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');
   if (fin.w === null) note(vp.name, 'partie non terminée');
   if (!savedChecked) note(vp.name, 'sauvegarde non testée');
