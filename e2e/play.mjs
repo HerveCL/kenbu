@@ -106,7 +106,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const checkArena3d = async when => {
     if (await page.evaluate(() => !!window.kenbuArena3d && !!window.kenbuDebug.arena)) await posee(); // on juge la vue une fois la caméra arrivée, comme le joueur
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
-      const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
+      const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0 && !f.replie), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || (!m.topIn && (m.active || !a.zoomed())); }).length;
       const vz = a.viseeMontree(), dmgBad = alive.filter(o => { const t = vz?.touches.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
@@ -127,7 +127,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
-      else { const fb = await page.evaluate(() => { const a = window.kenbuDebug.arena.A, F = window.kenbuArena3d.figures3d(); return a.fighters.filter(o => o.hp > 0 && o.type === 'soldat').filter(o => { const m = F.find(x => x.id === o.id); return !m || m.weapon !== o.weapon; }).map(o => o.id); });
+      else { const fb = await page.evaluate(() => { const a = window.kenbuDebug.arena.A, F = window.kenbuArena3d.figures3d(); return a.fighters.filter(o => o.hp > 0 && !o.replie && o.type === 'soldat').filter(o => { const m = F.find(x => x.id === o.id); return !m || m.weapon !== o.weapon; }).map(o => o.id); });
         if (fb.length) note(vp.name, when + ' : PC, ashigaru de l\'arène sans figurine ou sans son arme ' + JSON.stringify(fb)); } }
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if ((!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
