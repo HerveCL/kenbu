@@ -23,4 +23,4 @@
 :is(.dpor,.cpor):has(>.bvisage:hover)::before{filter:brightness(.8) saturate(1.3)}
 @media(max-width:1279px){.gal{column-gap:6px}}
 @media(max-height:820px){#galerie .recit{font-size:17px}}
-@media(max-height:700px){#galerie .un>.dpor{--c:min(100%,33vh)}#galerie .drang{margin:2px 0 8px}#galerie .recit{line-height:1.28}}
+@media(max-height:700px){#galerie .un>.dpor{--c:min(100%,26vh)}#galerie .drang{margin:2px 0 8px}#galerie .recit{line-height:1.28}}
