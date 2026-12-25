@@ -359,12 +359,14 @@ const effacerCase = survolCase([$('board3d'), $('board')], e => {
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
 let tipSig = '';
 /** Zone de mouvement d'un adversaire, en filigrane, tant que la souris est sur sa figurine ou sur son portrait (Hervé, 24/12/2026 : il fallait
- *  cliquer sur lui, et la caméra partait). Pas sur la figurine d'une cible à portée : là, on vise pour frapper (son portrait la montre toujours). Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
-let survole: number | null = null, portraitSurvole: number | null = null, zoneSig = '';
+ *  cliquer sur lui, et la caméra partait). Sur la figurine d'une cible à portée, on vise pour frapper : la zone
+ *  n'y vient que si la souris s'y arrête (Hervé, 25/12/2026 : de deux ashigaru côte à côte, l'un ne montrait jamais la sienne) ; son portrait la montre tout de suite. Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
+const ARRET_CIBLE = 700; // ms
+let survole: number | null = null, survoleT0 = 0, arretCible = 0, portraitSurvole: number | null = null, zoneSig = '';
 function zoneSurvol() {
   if (!a3d) return;
   const A = arena && !arena.done && !arena.A.winner ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
-  const vise = portraitSurvole === null && id !== null && a3d.estCible(id);
+  const vise = portraitSurvole === null && id !== null && a3d.estCible(id) && performance.now() - survoleT0 < ARRET_CIBLE;
   const vu = A && f && f.owner === 1 && f.hp > 0 && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
   const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (o.hp > 0 ? o.x + ',' + o.y : '-'))].join() : '';
   if (sig === zoneSig) return; zoneSig = sig;
@@ -415,6 +417,7 @@ function retirerPapier(lu = false) {
 document.addEventListener('pointerdown', e => { if (papier && !(e.target as Element).closest('#papier button')) retirerPapier(); }, { capture: true });
 $('papier').addEventListener('click', e => { if ((e.target as Element).closest('button')) { retirerPapier(true); showTuto(CH_BONUS); } });
 function arenaTip(id: number | null, x: number, y: number) {
+  if (id !== survole) { survoleT0 = performance.now(); clearTimeout(arretCible); if (id !== null) arretCible = window.setTimeout(zoneSurvol, ARRET_CIBLE + 10); }
   survole = id; zoneSurvol();
   const el = $('figtip'), f = arena && id !== null ? Arena.fighter(arena.A, id) : null;
   el.hidden = !f; if (!f) { tipSig = ''; return; }

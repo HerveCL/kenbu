@@ -57,6 +57,9 @@ const yawVers = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - a.x, b.
 /** Une figurine tournée vers le bas de l'écran tend son arme au-dessus de sa barre de PV : la barre passe devant ce qui la surplombe de moins
     que cette distance (son propre pion), mais reste cachée par un pion posé sur la case de devant. */
 const HP_DEVANT = 0.6;
+/** Un cheval vu de dos avance sa croupe bien plus loin au-dessus de la barre (mesuré : 0,85 à 1,07 selon la case ; GitHub, 25/12/2026). */
+const HP_DEVANT_CHEVAL = 1.1;
+const devantDe = (f: { type: UnitType }) => (f.type === 'cavalier' ? HP_DEVANT_CHEVAL : HP_DEVANT);
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
   active: boolean; focus: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; target?: { dmg: number; kill: boolean; /** ce qui change ce coup : « charge +1 »… */ why?: string[] };
@@ -592,12 +595,12 @@ export class Arena3D {
   private spriteTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
     return this.got('st' + k, () => new THREE.SpriteMaterial({ fog: false, map: canvasTex(w, h, draw), transparent: true, depthWrite: false }));
   }
-  private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, top = false) {
+  private flatTex(k: string, w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, top = false, devant = HP_DEVANT) {
     // barre de PV : cachée par un pion posé devant elle, sauf pour le pion qui joue ou celui qu'on a touché, dont la barre passe par-dessus (choix d'Hervé, 15/12/2026)
-    return this.got('ft' + k + (top ? ':top' : ''), () => {
+    return this.got('ft' + k + (top ? ':top' : ':' + devant), () => {
       const m = new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(w, h, draw), transparent: true, depthWrite: false, depthTest: !top });
       if (!top) { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-        { vec4 devant = projectionMatrix * vec4(mvPosition.xyz * (1.0 - ${HP_DEVANT.toFixed(2)} / length(mvPosition.xyz)), 1.0); gl_Position.z = devant.z / devant.w * gl_Position.w; }`); }; m.customProgramCacheKey = () => 'barre-pv'; }
+        { vec4 devant = projectionMatrix * vec4(mvPosition.xyz * (1.0 - ${devant.toFixed(2)} / length(mvPosition.xyz)), 1.0); gl_Position.z = devant.z / devant.w * gl_Position.w; }`); }; m.customProgramCacheKey = () => 'barre-pv' + devant; }
       return m;
     });
   }
@@ -625,21 +628,21 @@ export class Arena3D {
     // posée à plat sur le bord bas de la case, devant le pion : elle ne cache plus le picto du dessus (demande d'Hervé)
     const lam = !!this.figFor(f) || this.enRoute(), top = !!(f.active || f.focus); // PC : lames d'armure, comme dans les bandeaux (Hervé, 22/12/2026) ; un pion en bois garde ses crans
     const geo = lam ? this.got('hpl', () => new THREE.PlaneGeometry(0.88, 0.125).rotateX(-Math.PI / 2)) : this.got('hpg', () => new THREE.PlaneGeometry(0.84, 0.085).rotateX(-Math.PI / 2));
-    const mat = lam ? this.flatTex(`hl${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top) : this.flatTex(`hp${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 200, 28, c => {
+    const mat = lam ? this.flatTex(`hl${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 440, 62, c => drawLames(c, f.owner, hp, f.max, loss), top, devantDe(f)) : this.flatTex(`hp${f.owner}${aspectAdverse()}:${hp}/${f.max}-${loss}`, 200, 28, c => {
       c.fillStyle = '#000000aa'; c.fillRect(0, 0, 200, 28);
       const w = 196 / f.max;
       for (let i = 0; i < f.max; i++) { c.fillStyle = i < hp - loss ? CLAIR_CLAN[f.owner] : i < hp ? '#e0473a' : '#3a3a3a'; c.fillRect(2 + i * w + 1, 3, Math.max(1, w - 2), 22); }
-    }, top);
+    }, top, devantDe(f));
     const hb = new THREE.Mesh(geo, mat);
     hb.name = 'hp'; hb.position.set(0, 0.016, lam ? 0.4 : 0.432); // figurine : un peu plus haut, l'emblème du clan tient dessous
     hb.renderOrder = top ? 7 : heureOn() === 'jour' ? 1 : 1.6; // hors du plein jour, au-dessus du voile de teinte (1,5) : la barre porte la couleur du clan, elle s'éteignait la nuit
-    hb.userData.top = f.active || f.focus;
+    hb.userData.top = f.active || f.focus; hb.userData.devant = devantDe(f);
     return hb;
   }
   /** Emblème du clan (Hervé, 24/12/2026, choix B2 : à la place du rond de couleur) : tout petit, sous la barre de PV, dans la pointe de la case.
    *  Même dessin que sur les portraits de la file ; par-dessus les traits de la zone, sous les étiquettes, caché par les pions comme la barre. */
   private emblemeMesh(f: ArenaFig) {
-    const top = !!(f.active || f.focus), mat = this.flatTex('emb' + f.owner + aspectAdverse(), 128, 128, () => {}, top) as THREE.MeshBasicMaterial;
+    const top = !!(f.active || f.focus), mat = this.flatTex('emb' + f.owner + aspectAdverse(), 128, 128, () => {}, top, devantDe(f)) as THREE.MeshBasicMaterial;
     if (!mat.userData.svg) { mat.userData.svg = true; const img = new Image();
       img.onload = () => { (mat.map!.image as HTMLCanvasElement).getContext('2d')!.drawImage(img, 0, 0, 128, 128); mat.map!.needsUpdate = true; this.request(); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(embleme(f.owner).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" ')); }
@@ -1131,7 +1134,7 @@ export class Arena3D {
         const p = new THREE.Vector3(dx, 0, 0).applyMatrix4(hp.matrixWorld), dir = p.clone().sub(this.camera.position).normalize();
         this.ray.set(this.camera.position, dir); this.ray.camera = this.camera; // les sprites en ont besoin
         const hit = this.ray.intersectObjects(this.figGroup.children, true).filter(h => !(h.object instanceof THREE.Sprite) && h.object.userData.id === id)
-          .filter((h, _, l) => h.object === hp || h.distance < (l.find(z => z.object === hp)?.distance ?? Infinity) - HP_DEVANT)[0]; // ce qui la surplombe de peu passe derrière elle (HP_DEVANT)
+          .filter((h, _, l) => h.object === hp || h.distance < (l.find(z => z.object === hp)?.distance ?? Infinity) - hp.userData.devant)[0]; // ce qui la surplombe de peu passe derrière elle (HP_DEVANT)
         if (hit && hit.object !== hp) { let o: THREE.Object3D | null = hit.object; const path: string[] = []; while (o && o !== e.obj) { if (o.name) path.push(o.name); o = o.parent; } hpBy = path.join('<') || 'pion'; }
         return !!hit && hit.object === hp && (hp as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.depthTest === !hp.userData.top;
       });
