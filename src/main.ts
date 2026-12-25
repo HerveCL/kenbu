@@ -717,9 +717,12 @@ function boardAct(mine: boolean, can: boolean, note: string) {
   const undo = history.length ? picto('undo', ANNULER, 'Annuler le déplacement', 'Ton dernier pion déplacé revient sur ses pas.', 'Retour arrière') : '';
   // trois places fixes (Hervé, 23/12/2026 : « Annuler » bougeait d'un clic à l'autre) : sandales ou combats à venir, « Annuler », puis le texte ou le sceau
   const places = (g1: string, g3: string) => `<div class="bact btour"><span class="bt1">${g1}</span><span class="bt2">${undo}</span><span class="bt3">${g3}</span></div>`;
-  if (can) return places(`<span class="bpas droite">${g.movesLeft ? '<b>Plus aucun pas possible</b>' : ''}${note ? `<span>${note}</span>` : ''}</span>`, sceau('endTurn', 'Finir le tour'));
   const pas = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 34)}</i>`).join('');
-  return places(`<span class="dots" role="img" aria-label="Points de déplacement restants : ${g.movesLeft}">${pas}</span>`, `<span class="bpas"><span>${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à dépenser</span>${note ? `<span>${note}</span>` : ''}</span>`);
+  const dots = `<span class="dots" role="img" aria-label="Points de déplacement restants : ${g.movesLeft}">${pas}</span>`;
+  // tenir le col : on peut finir sans tout dépenser ; les sandales restent à côté du sceau tant qu'il y a des pas à faire
+  if (can && g.movesLeft && S.canMoveAny(g)) return places(`<span class="blibre">${dots}${note ? `<span class="bpas"><span>${note}</span></span>` : ''}</span>`, sceau('endTurn', 'Finir le tour'));
+  if (can) return places(`<span class="bpas droite">${g.movesLeft ? '<b>Plus aucun pas possible</b>' : ''}${note ? `<span>${note}</span>` : ''}</span>`, sceau('endTurn', 'Finir le tour'));
+  return places(dots, `<span class="bpas"><span>${g.movesLeft} point${g.movesLeft > 1 ? 's' : ''} à dépenser</span>${note ? `<span>${note}</span>` : ''}</span>`);
 }
 function actionBar() {
   const bar = $('actionbar');

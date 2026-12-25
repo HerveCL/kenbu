@@ -304,7 +304,7 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi'] : ['Place ton seigneur à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi', 'Une seule case suffit'] : ['Place ton seigneur à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
       const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
       const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
@@ -317,6 +317,18 @@ const objectif = async ([kind, [width, height]]) => {
   if (kind === 'col' && (await page.$$('#objectif .odots i.d')).length !== 3) note(name, 'rouleau : tours tenus mal comptés');
   await page.evaluate(() => { const d = window.kenbuDebug; d.game.turn = 0; });
   await page.screenshot({ path: `shots/${name}.png` });
+  if (kind === 'col') { // on finit le tour sans bouger : sandales et sceau ensemble ; puis seul survivant, une case suffit (Hervé, 25/12/2026)
+    await page.evaluate(() => { const g = window.kenbuDebug.game; g.phase = 'play'; g.turn = 0; g.movesLeft = 3; window.kenbuDebug.render(); });
+    const b = await page.evaluate(() => { const r = e => document.querySelector(e)?.getBoundingClientRect(), d = r('#actionbar .dots'), s = r('#endTurn'); return { on: document.querySelectorAll('#actionbar .dots i.step.on').length, ok: !!d && !!s && d.right < s.left && d.bottom <= innerHeight }; });
+    if (b.on !== 3 || !b.ok) note(name, 'finir le tour sans bouger : bandeau ' + JSON.stringify(b));
+    await page.screenshot({ path: `shots/${name}-libre.png` });
+    await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, o = g.objective, u = g.units.find(x => x.owner === 0); g.units = g.units.filter(x => x.owner === 1 || x === u); [u.q, u.r] = [-3, 0]; d.render(); });
+    if (!/Une seule case suffit/.test(await page.textContent('#objectif .oe'))) note(name, 'rouleau : seul survivant pas annoncé');
+    await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, u = g.units.find(x => x.owner === 0); [u.q, u.r] = g.objective.cells[0].split(',').map(Number); d.render(); });
+    if (!/Le col est à toi/.test(await page.textContent('#objectif .oe'))) note(name, 'rouleau : une case ne suffit pas au dernier guerrier');
+    await page.screenshot({ path: `shots/${name}-seul.png` });
+    await page.click('#endTurn'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 1 || window.kenbuDebug.game.turnCount > 0);
+  }
   if (kind === 'escorte') { // fin du tour : le seigneur est au bord, la bataille est gagnée
     await page.evaluate(() => { const g = window.kenbuDebug.game; g.phase = 'play'; g.turn = 0; g.movesLeft = 0; window.kenbuDebug.render(); });
     await page.click('#endTurn'); await page.click('#bFin'); await page.waitForSelector('[data-act=accept]');

@@ -42,30 +42,30 @@ const CLANS_ADVERSES = ['Mitsuboshi', 'Kurogane', 'Yukishiro'];
 /** Seigneurs : chacun appartient à un seul clan (Hishi, puis les clans adverses). */
 const SEIGNEURS: Record<Player, Personnage[]> = {
   0: [
-    { nom: 'Satoru', histoire: 'Adopté à douze ans par un seigneur sans fils, il a appris par cœur les ancêtres d\'une maison qui n\'était pas la sienne. À vingt ans, il en a défendu la porte contre ses propres cousins. Une fois l\'an, il rend visite à sa première mère. Il s\'annonce comme un invité.' },
-    { nom: 'Kohei', histoire: 'Il a pris part à vingt sièges et en a conduit neuf. Il tient le registre des veuves et vérifie que le riz leur est livré. Levé avant ses hommes, il copie chaque matin une page de sutra. Après une bataille, il en copie davantage.' },
-    { nom: 'Makoto', histoire: 'Cadet, il était promis au temple. Il y a passé neuf ans à balayer et à lire les classiques chinois. Ses deux aînés sont morts la même semaine, et on est venu le chercher. À sa première bataille, ses cheveux n\'avaient pas repoussé. Il a gardé le sourire des moines.' },
-    { nom: 'Hisao', histoire: 'Le matin de son premier combat, un cerf a traversé les rangs sans fuir. Il y a vu un messager du sanctuaire de Kasuga et en porte les bois. Douze hommes l\'entouraient ce jour-là. Il est le dernier. Il n\'a plus jamais chassé.' },
+    { nom: 'Satoru', histoire: 'Adopté à douze ans par un seigneur sans fils, il a dû apprendre par cœur les ancêtres de sa nouvelle famille. À vingt ans, il a défendu leur château contre ses propres cousins. Une fois l\'an, il rend visite à sa première mère. Il se fait annoncer comme un invité.' },
+    { nom: 'Kohei', histoire: 'Il a participé à vingt sièges et en a dirigé neuf. Il tient lui-même la liste des veuves du clan et vérifie qu\'elles reçoivent leur riz. Chaque matin, avant le réveil du camp, il recopie une page de prières. Après une bataille, il en recopie davantage.' },
+    { nom: 'Makoto', histoire: 'Fils cadet, il devait devenir moine et a passé neuf ans dans un temple. Ses deux aînés sont morts la même semaine, et on est venu le chercher. À sa première bataille, ses cheveux n\'avaient pas encore repoussé. Il a gardé du temple son calme et son sourire.' },
+    { nom: 'Hisao', histoire: 'Le matin de son premier combat, un cerf a traversé les rangs sans avoir peur. Il y a vu un bon présage, car c\'est l\'animal sacré du sanctuaire de Kasuga. Il en porte les bois et n\'a plus jamais chassé. Des douze hommes qui l\'entouraient ce jour-là, il est le dernier.' },
   ],
   1: [
-    { nom: 'Takeo', histoire: 'Avant une campagne, il parcourt le terrain habillé en marchand, et un commis compte les pas. En Kaga, un vieux passeur lui a montré un gué, puis offert le thé. L\'armée est passée par là. Il a fait rebâtir le village et n\'y est pas retourné.' },
-    { nom: 'Osamu', histoire: 'Il s\'est rasé le crâne à cinquante ans, comme on entre en religion, et a gardé le commandement. Il rend la justice le matin, si bas que les plaideurs retiennent leur souffle. Un jour, il a condamné l\'un de ses fils. Le greffier a demandé le nom. Il l\'a répété.' },
-    { nom: 'Tadao', histoire: 'À neuf ans, il a vu son père s\'ouvrir le ventre pour que la garnison ait la vie sauve. Le vainqueur a tenu parole. L\'éventail de son casque est celui de ce jour-là, refait en fer. Il respecte une trêve à l\'heure près.' },
-    { nom: 'Naoto', histoire: 'Voué à Marishiten, la déesse qu\'on ne peut ni voir ni saisir, il fait marcher ses troupes de nuit, les mors enveloppés de linge. Une fois, deux de ses colonnes se sont battues entre elles jusqu\'au jour. Il a élevé un autel à cet endroit. Il y porte l\'encens lui-même.' },
+    { nom: 'Takeo', histoire: 'Avant une campagne, il va voir le terrain lui-même, déguisé en marchand. En Kaga, un vieux passeur lui a montré un gué et offert le thé. L\'armée est passée par là, et le village a été détruit. Il l\'a fait rebâtir. Il n\'y est pas retourné.' },
+    { nom: 'Osamu', histoire: 'À cinquante ans, il s\'est rasé le crâne comme un moine, mais il a gardé le commandement. Il rend la justice le matin, d\'une voix si basse que tout le monde se tait pour l\'entendre. Un jour, il a condamné l\'un de ses fils. Le greffier a cru mal entendre. Il a répété le nom.' },
+    { nom: 'Tadao', histoire: 'Il avait neuf ans quand son père a donné sa vie pour que la garnison de son château soit épargnée. Le vainqueur a tenu parole, et il ne l\'a pas oublié. L\'éventail de son casque rappelle celui de son père. Il respecte une trêve à l\'heure près.' },
+    { nom: 'Naoto', histoire: 'Il prie Marishiten, une déesse qu\'on ne peut ni voir ni saisir, et fait marcher ses troupes de nuit, les mors enveloppés de linge. Une fois, dans le noir, deux de ses colonnes se sont battues entre elles jusqu\'au matin. Il a élevé un autel à cet endroit. Il y porte l\'encens lui-même.' },
   ],
 };
 
 /** Seigneurs de Kurogane et de Yukishiro (vies approuvées par Hervé le 24/12/2026), rencontrés en campagne seulement. */
 const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
   [
-    { nom: 'Iwao', histoire: 'Son château a tenu onze mois de siège. Il pesait lui-même le riz de chaque foyer, le sien compris, et a fait exécuter un intendant pour deux mesures cachées. Il mange beaucoup depuis. Il ne laisse jamais un grain au fond du bol.' },
-    { nom: 'Genba', histoire: 'Il a pris trois forteresses sans un assaut, en promettant la vie sauve à ceux qui ouvriraient. Il a tenu parole deux fois. Il reçoit les messagers avec le sourire, les fait bien nourrir et retient le nom de leurs enfants.' },
-    { nom: 'Tsuneo', histoire: 'Il est entré dans une tour en feu pour sauver les registres du clan. Il en est ressorti sans voix, le bas du visage brûlé. Il commande au tambour, et ses hommes connaissent neuf batteries. Au printemps, il mène lui-même les bœufs du premier labour.' },
+    { nom: 'Iwao', histoire: 'Son château a tenu onze mois de siège. Il pesait lui-même la ration de riz de chaque famille, y compris la sienne, et a fait exécuter un intendant qui en avait caché. Depuis, il mange beaucoup et ne laisse jamais un grain au fond du bol.' },
+    { nom: 'Genba', histoire: 'Il a pris trois forteresses sans combattre, en promettant la vie sauve à ceux qui ouvriraient les portes. Il a tenu parole deux fois. Il reçoit les messagers avec le sourire, les nourrit bien et retient le nom de leurs enfants.' },
+    { nom: 'Tsuneo', histoire: 'Il est entré dans une tour en feu pour sauver les registres du clan. Il en est ressorti brûlé au visage et sans voix. Il donne maintenant ses ordres au tambour, et ses hommes connaissent ses neuf signaux. Au printemps, il mène lui-même les bœufs du premier labour.' },
   ],
   [
-    { nom: 'Yukio', histoire: 'Il a chassé le lièvre en raquettes avant de savoir lire. Un hiver, il a conduit par les crêtes quatre cents hommes que l\'ennemi croyait bloqués par la neige. Trente et un ont gelé. Chaque année, la première nuit de neige, il dort dehors.' },
-    { nom: 'Fuyuki', histoire: 'Il a succédé à son père à seize ans. Le conseil attendait qu\'il se taise. Il a demandé les comptes des greniers : il en manquait un tiers. Deux conseillers sont partis dans la nuit. Il a gardé leurs fils auprès de lui et leur apprend à compter.' },
-    { nom: 'Hajime', histoire: 'Il dresse ses faucons lui-même et les relâche au bout de trois hivers. Son frère servait un autre maître, sur l\'autre rive du fleuve. Ils se sont envoyé des oiseaux pendant dix ans. Le dernier est revenu seul, le lendemain de la bataille.' },
+    { nom: 'Yukio', histoire: 'Il chassait le lièvre en raquettes avant de savoir lire. Un hiver, il a fait passer quatre cents hommes par les crêtes, alors que l\'ennemi les croyait bloqués par la neige. Trente et un sont morts gelés. Chaque année, à la première neige, il dort dehors.' },
+    { nom: 'Fuyuki', histoire: 'Il a succédé à son père à seize ans, et ses conseillers pensaient diriger à sa place. Il a demandé les comptes des greniers : il manquait un tiers du riz. Deux conseillers se sont enfuis dans la nuit. Il a gardé leurs fils auprès de lui et leur apprend à compter.' },
+    { nom: 'Hajime', histoire: 'Il dresse lui-même ses faucons et les relâche au bout de trois hivers. Son frère servait le clan d\'en face, de l\'autre côté du fleuve. Pendant dix ans, ils se sont envoyé des oiseaux. Le dernier est revenu seul, le lendemain de la bataille.' },
   ],
 ];
 SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));

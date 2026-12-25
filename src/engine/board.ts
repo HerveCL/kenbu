@@ -349,7 +349,9 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
   if (dest.attack) u.attacking = true;
   return dest;
 }
-export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || !canMoveAny(g));
+/** Tenir le col : dans cette bataille, personne n'est obligé de dépenser ses points (Hervé, 25/12/2026 : il fallait sortir du col et y revenir). Les deux camps. */
+export const pasLibres = (g: Game) => g.objective?.kind === 'col';
+export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || pasLibres(g) || !canMoveAny(g));
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
 /** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le daimyō ennemi Ren » (sans nom : « ton kiba-musha »). */
@@ -460,8 +462,13 @@ export function resolveCombats(g: Game, resolver: Resolver = simResult): CombatR
   g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   return reports;
 }
-/** Le camp 0 tient-il toutes les cases de l'objectif (seul dessus) ? */
-export const holds = (o: Objective, units: Unit[]) => o.cells.every(k => { const here = units.filter(u => key(u.q, u.r) === k); return here.length > 0 && here.every(u => u.owner === 0); });
+/** Cases du col à occuper : toutes, ou une seule quand il ne reste qu'un guerrier au camp 0 (Hervé, 25/12/2026 : seul, il ne pouvait plus gagner par le col). */
+export const aTenir = (o: Objective, units: Unit[]) => Math.min(o.cells.length, units.filter(u => u.owner === 0).length);
+/** Le camp 0 tient-il l'objectif : assez de cases occupées, et aucun ennemi sur les autres ? */
+export const holds = (o: Objective, units: Unit[]) => {
+  const sur = (p: Player) => o.cells.filter(k => units.some(u => u.owner === p && key(u.q, u.r) === k)).length, n = aTenir(o, units);
+  return n > 0 && sur(1) === 0 && sur(0) >= n;
+};
 /** Cases qui restent au seigneur escorté jusqu'au bord opposé ; null s'il est tombé (il faut alors battre l'ennemi). */
 export function escortLeft(o: Objective, units: Unit[]): number | null {
   const lord = units.find(u => u.owner === 0 && u.cid === o.lord); if (!lord) return null;
@@ -576,6 +583,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
     const f = fights(s.units.map(u => ({ ...u })), me, s);
     return f.score + position(f.units, s) + rand() * W.noise;
   }
+  const libres = pasLibres(g); // l'IA aussi peut s'arrêter avant d'avoir tout dépensé, ou ne pas bouger
   const leaves: { plan: PlanStep[]; score: number; used: number; s: Game }[] = [];
   const seen = new Set<string>();
   function search(s: Game, plan: PlanStep[]) {
@@ -585,13 +593,14 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
     s.units.filter(u => u.owner === me && !u.attacking).forEach(u => {
       reachable(s, u).forEach(d => { if (d.attack || dist(d, u) === 1 || d.cost === s.movesLeft) opts.push({ id: u.id, q: d.q, r: d.r, cost: d.cost }); });
     });
-    if (!opts.length || s.movesLeft === 0) { leaves.push({ plan, score: evaluate(s), used: MOVES - s.movesLeft, s }); return; }
+    if (libres || !opts.length || s.movesLeft === 0) leaves.push({ plan, score: evaluate(s), used: MOVES - s.movesLeft, s });
+    if (s.movesLeft === 0) return;
     opts.forEach(o => { const n = clone(s); move(n, o.id, o.q, o.r); search(n, plan.concat([o])); });
   }
   search(clone(g), []);
   if (!leaves.length) return [];
   const maxUsed = Math.max(...leaves.map(l => l.used));
-  const full = leaves.filter(l => l.used === maxUsed).sort((a, b) => b.score - a.score);
+  const full = leaves.filter(l => libres || l.used === maxUsed).sort((a, b) => b.score - a.score);
   if (level !== 'difficile' || full.length < 2) return full[0].plan;
   // difficile : pour les meilleurs plans, on joue la réponse de l'adversaire (IA normale, armes cachées devinées) et on garde le plan qui tient le mieux
   let best = full[0], bestScore = -Infinity;
