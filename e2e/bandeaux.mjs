@@ -78,7 +78,7 @@ await page.keyboard.press('Space'); await page.waitForTimeout(150);
 { const y = await page.evaluate(() => { const c = [0, 7].flatMap(x => [0, 5].map(y => window.kenbuArena3d.cellScreen(y, x)?.y ?? 0)); return { bas: Math.max(...c), H: innerHeight, bar: document.getElementById('actionbar').getBoundingClientRect().top }; }); if (y.bas > y.bar - 0.05 * y.H) note('arène', 'dernière rangée sous l\'encre ' + JSON.stringify(y)); }
 await photo('arene-ensemble');
 const signes = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .steps .sg')].map(e => e.className.replace('sg ', '')).join());
-const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.targets(A, f).length > 0; });
+const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.assauts(A, f).size > 0; });
 if (s0 !== (but0 ? 'on,on' : 'on,wait') || (await page.$('#aUndo'))) note('arène', 'signes au départ : ' + s0);
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.arena.prev = { x: f.x, y: f.y }; d.Arena.doMove(A, c.x, c.y); f.kit = 1; f.hp -= 1; d.render(); });
 /** Pictos des signes : ils ne mordent jamais sur leur mot (Hervé, 23/12/2026). */

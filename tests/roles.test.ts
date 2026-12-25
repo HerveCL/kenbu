@@ -113,3 +113,33 @@ describe('armes', () => {
   });
   it('portée de l\'arc : 4 partout, sauf 2 en forêt', () => { expect((['plaine', 'colline', 'riziere', 'bambou'] as const).map(terrain => A.bowRange({ terrain } as A.ArenaState))).toEqual([4, 4, 4, 2]); });
 });
+
+describe('picto « côte à côte »', () => {
+  it('montré tant que le bonus compte : perdu au loin, ou quand deux ennemis touchent l\'ashigaru', () => {
+    const eux: P[] = [['soldat', 'katana', 2, 4], ['soldat', 'katana', 1, 4]], a = scene([['roi', 'katana', 2, 3]], eux);
+    expect([11, 12].map(i => A.coteActif(a, A.fighter(a, i)!))).toEqual([true, true]); expect(A.coteActif(a, A.fighter(a, 1)!)).toBe(false);
+    const deux = scene([['roi', 'katana', 2, 3], ['roi', 'katana', 2, 5]], eux); expect(A.coteActif(deux, A.fighter(deux, 11)!)).toBe(false);
+    const loin = scene([['roi', 'katana', 2, 3]], [eux[0], ['soldat', 'katana', 5, 7]]); expect(A.coteActif(loin, A.fighter(loin, 11)!)).toBe(false);
+  });
+});
+
+describe('attaquer en un seul geste (Hervé, 25/12/2026)', () => {
+  const coups = (a: A.ArenaState) => A.assauts(a, A.fighter(a, a.active)!);
+  it('ennemi à portée : frappé sur place ; plus loin : les cases d\'où on l\'atteint ; trop loin : rien', () => {
+    const a = scene([['roi', 'katana', 2, 3]], [['roi', 'katana', 2, 4], ['roi', 'katana', 2, 1], ['roi', 'katana', 5, 7]]), m = coups(a);
+    expect(m.get(11)).toMatchObject([{ x: 2, y: 3, va: false, prix: 0 }]); expect(m.has(13)).toBe(false);
+    const l = m.get(12)!; expect(l.length).toBeGreaterThan(1); l.forEach(c => { expect(c.va).toBe(true); expect(A.dist(c, { x: 2, y: 1 })).toBe(1); expect(A.reach(a, A.fighter(a, 1)!).has(c.x + ',' + c.y)).toBe(true); });
+  });
+  it('les dégâts annoncés sont ceux qu\'il reçoit, charge comprise, et la charge passe d\'abord', () => {
+    const neuf = () => scene([['cavalier', 'katana', 2, 6]], [['roi', 'katana', 2, 2]]); expect(coups(neuf()).get(11)![0].t.why).toEqual(['charge']);
+    coups(neuf()).get(11)!.forEach(c => { const a = neuf(); A.doMove(a, c.x, c.y); A.doAttack(a, 11); expect(A.fighter(a, 11)!.hp, c.x + ',' + c.y).toBe(18 - c.t.dmg); });
+  });
+  it('après un déplacement, seulement ce qui est à portée ; un archer n\'a qu\'une case', () => {
+    const a = scene([['roi', 'katana', 2, 6]], [['roi', 'katana', 2, 3]]); expect(coups(a).has(11)).toBe(true); A.doMove(a, 2, 7); expect(coups(a).size).toBe(0);
+    const arc = coups(scene([['roi', 'yumi', 2, 7]], [['roi', 'katana', 2, 1]])).get(11)!; expect(arc).toHaveLength(1); expect(arc[0]).toMatchObject({ va: true, t: { melee: false } });
+  });
+  it('le prix pour quitter un ennemi est compté, et on n\'est jamais envoyé à la mort', () => {
+    const mk = () => scene([['soldat', 'katana', 2, 3]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 2, 0]]), a = mk(), l = coups(a).get(12)!; l.forEach(c => { const b = mk(); A.doMove(b, c.x, c.y); expect(7 - A.fighter(b, 1)!.hp).toBe(c.prix); });
+    expect(l.some(c => c.prix > 0)).toBe(true); const b = mk(); A.fighter(b, 1)!.hp = 1; (coups(b).get(12) || []).forEach(c => expect(c.prix).toBe(0));
+  });
+});

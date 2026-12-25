@@ -6,7 +6,7 @@ import './regles.css';
 import * as S from '../engine/board';
 import * as Arena from '../engine/arena';
 import type { ArenaState } from '../engine/arena';
-import { chevIcon, rankIcon, renommee, shieldIcon } from './pictos';
+import { bonusIcon, chevIcon, rankIcon, renommee, shieldIcon } from './pictos';
 import { statPicto, terrainPicto } from './statPictos';
 import { terrainPlateau, terrainCombat } from './terrainText';
 import { weaponImg } from './weaponImages';
@@ -74,8 +74,8 @@ export const CHAPITRES: Chapitre[] = [
   { nom: 'Les terrains', titre: 'Les terrains', intro: 'Chaque terrain coûte plus ou moins cher à traverser, et il change le combat qu\'on y livre.', corps: terrains },
   { nom: 'Le combat', titre: 'Combats', intro: 'À la fin du tour, chaque attaque se règle dans une arène.', film: 'combat', phrases: [
     'Chacun joue à son tour, selon son INI. Sa case s\'allume en or ; la zone claire montre où il peut aller.',
-    'Un chiffre rouge au-dessus d\'un ennemi : il est à portée. Ce chiffre dit combien de PV il perdra.',
-    'Clique sur lui pour frapper. Après le combat, la moitié des PV perdus revient.'] },
+    'Pointe un ennemi : si une épée apparaît, tu peux l\'attaquer. Le chiffre rouge dit combien de PV il perdra.',
+    'Un clic : ton pion avance et frappe. Après le combat, la moitié des PV perdus revient.'] },
   { nom: 'Les bonus', titre: 'Bien se battre, c\'est bien se placer', schemas: true },
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
     'Tes pions gardent leur expérience, leurs armes et leurs blessures d\'une bataille à l\'autre.',
@@ -89,7 +89,7 @@ const fleche = (id: keyof typeof FLECHE, mot: string) => `<button id="${id}" cla
 export function reglesHtml(i: number): string {
   const c = CHAPITRES[i], intro = c.intro ? `<p class="rintro">${c.intro}</p>` : '', titre = `<h2>${c.titre}</h2>${intro}`;
   const scene = c.film ? `<div class="rfilm" style="background-image:url('${fichier(c.film + '-debut.webp')}')"><video data-film="${c.film}" src="${fichier(c.film + '.webm')}" muted loop playsinline preload="auto" aria-hidden="true"></video></div>` : `<div class="rfilm"><img src="${c.image}" alt=""></div>`;
-  const bonus = () => `<div class="rpage"><div class="rschema"></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b>${BONUS[b].nom}<i>${lie(BONUS[b].effet)}</i></b><span>${lie(BONUS[b].phrase)}</span></button></li>`).join('')}</ol></div></div>`;
+  const bonus = () => `<div class="rpage"><div class="rschema"></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b><span>${BONUS[b].nom}${b === 'quitter' ? '' : bonusIcon(b, 26)}</span><i>${lie(BONUS[b].effet)}</i></b><span>${lie(BONUS[b].phrase)}</span></button></li>`).join('')}</ol></div></div>`;
   return `<button id="tSkip" class="rfermer">Fermer</button>
     ${c.schemas ? bonus() : c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol></div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
     <nav class="rchap" aria-label="Chapitres">${CHAPITRES.map((x, k) => `<button data-chapitre="${k}"${k === i ? ' class="on" aria-current="page"' : ''}>${x.nom}</button>`).join('')}</nav>

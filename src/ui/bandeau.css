@@ -42,7 +42,7 @@ html[data-pc=N] .bin .sst em{position:absolute;margin:6px 0 0 2px;font-style:nor
 /* vie : lames d'armure */
 html[data-pc=N] .bin .hpbar{--c:var(--toi);display:flex;gap:3px;width:216px;height:13px;margin:0}html[data-pc=N] .bin .hpbar.fine{gap:2px}html[data-pc=N] .bin .hpbar.p1{--c:var(--lui)}
 html[data-pc=N] .bin .hpbar i,html[data-pc=N] .bin .hpbar.p0 i,html[data-pc=N] .bin .hpbar.p1 i{flex:1;background:var(--c);opacity:.22;box-shadow:none;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}
-html[data-pc=N] .bin .hpbar i.on{opacity:1}html[data-pc=N] .bin .hpbar i.lose{opacity:1;background:#e0473a}
+html[data-pc=N] .bin .hpbar i.on{opacity:1}
 html[data-pc=N] .bin .sico{color:inherit}
 /* consulter : chip arrondie à contour fin */
 html[data-pc=N] .bchip,html[data-pc=N] #legend.open .lg,html[data-pc=N] .atag{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:0;height:32px;padding:0 14px 0 11px;border-radius:16px;background:none;box-shadow:inset 0 0 0 1px #cdc2abaa;color:var(--t);font:400 17px/1 Faustina,serif;white-space:nowrap;-webkit-backdrop-filter:none;backdrop-filter:none}

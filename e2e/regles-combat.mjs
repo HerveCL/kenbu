@@ -1,4 +1,4 @@
-/* Règles de combat de l'étape 1 (Hervé, 24/12/2026) montrées à l'écran dans l'arène : raison d'un bonus au-dessus du chiffre (charge, deux contre un, côte à côte),
+/* Règles de combat de l'étape 1 (Hervé, 24/12/2026) montrées à l'écran dans l'arène : viser un ennemi (Hervé, 25/12/2026 : sabre à la place de la flèche, dégâts, direction de la charge au sol), attaquer en un seul geste,
    prix à payer pour quitter un ennemi annoncé sur la case, coup reçu avant de s'éloigner, « Annuler » qui rend les PV, kit de soin qui ne prend plus le tour. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -23,29 +23,51 @@ const scene = async (moi, lui) => {
     A.active = 901; A.idx = A.order.indexOf(901); A.moved = false; d.arena.A = A; d.arena.prev = null; d.arena.auto = false; d.render(); window.kenbuArena3d.dessiner = () => {}; window.kenbuArena3d.overview(); window.kenbuArena3d.renderNow(); }, [moi, lui]);
   await page.waitForSelector('#aPass:not([disabled])'); await page.evaluate(() => { window.kenbuFast = false; });
 };
-const raisons = () => page.evaluate(() => window.kenbuArena3d.raisons());
+/** Milieu de la figurine d'un pion ; `vise` y amène la souris, sans cliquer. */
+const corps = id => page.evaluate(id => { const a = window.kenbuArena3d, f = window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, id), p = a.cellScreen(f.x, f.y), h = a.headScreen(id); return { x: (p.x + h.x) / 2, y: (p.y + h.y) / 2 }; }, id);
+const vise = async (id, dx = 0, dy = 0) => { const q = await corps(id); await page.mouse.move(800, 6); await page.mouse.move(q.x + dx, q.y + dy); return q; };
+const vu = () => page.evaluate(() => { const a = window.kenbuArena3d; return { v: a.viseeMontree(), dmg: a.shown().figs.filter(f => f.dmg).map(f => f.id), pictos: a.shown().figs.filter(f => f.bonus.length).map(f => f.id + ':' + f.bonus.join('+')).sort().join(' '), sabre: getComputedStyle(document.getElementById('arena3d')).cursor.startsWith('url') }; });
 const etat = () => page.evaluate(() => { const A = window.kenbuDebug.arena.A, f = window.kenbuDebug.Arena.fighter(A, 901); return { x: f.x, y: f.y, hp: f.hp, active: A.active, moved: A.moved, kit: f.kit }; });
 const souris = async (x, y) => { const p = await page.evaluate(([x, y]) => window.kenbuArena3d.cellScreen(x, y), [x, y]); await page.mouse.move(p.x + 3, p.y); await page.mouse.move(p.x, p.y); return p; };
 // rien n'est dessiné pendant les gestes (une machine sans carte graphique y passerait des minutes) : seulement au moment de la photo
 const photo = async nom => { await page.evaluate(() => { const a = window.kenbuArena3d; delete a.dessiner; a.renderNow(); a.dessiner = () => {}; }); await page.screenshot({ path: `shots/regles-combat-${nom}.png` }); };
 
-// 1. deux contre un, et ashigaru côte à côte
-await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 2, 5]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
-let r = await raisons(); if (r[951] !== 'deux contre un : DÉG +1') note('deux contre un', JSON.stringify(r)); await photo('deux');
+// 1. viser un ennemi : rien au repos ; la souris devient un sabre et montre les dégâts
+await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 2, 5]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 7]]);
+let v = await vu(); if (v.dmg.length || v.v || v.sabre || v.pictos) note('viser', 'quelque chose est montré au repos ' + JSON.stringify(v)); await photo('repos');
+await vise(951); v = await vu(); if (!v.sabre || v.dmg.join() !== '951' || v.v?.why.join() !== 'deux' || v.v.de || v.pictos !== '951:deux') note('deux contre un', JSON.stringify(v)); await photo('deux');
+await vise(902); v = await vu(); if (v.sabre || v.v || v.dmg.length) note('viser', 'un allié est visé, ou l\'ennemi l\'est encore ' + JSON.stringify(v));
+await vise(952); v = await vu(); if (v.sabre || v.v) note('viser', 'ennemi trop loin, mais visé ' + JSON.stringify(v));
 await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 5, 7]], [['soldat', 'katana', 2, 4], ['soldat', 'katana', 1, 4]]);
-r = await raisons(); if (r[951] !== 'côte à côte : DÉF +1') note('côte à côte', JSON.stringify(r)); await photo('cote');
+// (images d'Hervé, 25/12/2026) côte à côte : son picto reste au-dessus des deux ashigaru, visés ou non
+v = await vu(); if (v.pictos !== '951:cote 952:cote') note('côte à côte', 'pictos au repos : ' + v.pictos);
+await vise(951); v = await vu(); if (v.v?.why.join() !== 'cote' || v.pictos !== '951:cote 952:cote') note('côte à côte', JSON.stringify(v)); await photo('cote');
 
-// 2. charge : annoncée sur la case, puis comptée sur la cible
+// 2. charge : annoncée au sol dès qu'on vise ; un seul clic et le cavalier avance puis frappe. Le côté où est la souris choisit d'où part le coup
 await scene([['cavalier', 'katana', 2, 6], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]);
-let p = await souris(2, 3); await page.waitForFunction(() => !document.getElementById('casetip').hidden).catch(() => note('charge', 'pas annoncée sur la case'));
-if (!(await page.textContent('#casetip')).includes('charge possible')) note('charge', await page.textContent('#casetip')); await photo('charge-case');
-await page.mouse.click(p.x, p.y); await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0); r = await raisons(); if (r[951] !== 'charge : DÉG +1') note('charge', JSON.stringify(r)); await photo('charge');
+await vise(951, -18, 12); const autre = (await vu()).v; let p = await vise(951); v = await vu(); await photo('charge');
+if (!v.sabre || v.pictos !== '951:charge' || !v.v?.charge || v.v.elan.length !== 2 || !v.v.de) note('charge', JSON.stringify(v)); if (!autre?.de || autre.de.x + ',' + autre.de.y === v.v?.de.x + ',' + v.v?.de.y) note('viser', 'le côté de la souris ne change pas la case ' + JSON.stringify({ autre, v: v.v }));
+await page.mouse.click(p.x, p.y); let e = await etat(), pv = await page.evaluate(() => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 951).hp);
+if (e.x !== v.v.de.x || e.y !== v.v.de.y || pv !== 18 - v.v.touches[0].dmg) note('un seul geste', JSON.stringify({ e, pv, v }));
+if ((await vu()).sabre) note('un seul geste', 'le sabre reste après le clic'); await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0 && window.kenbuArena3d.fxLeft() === 0); await photo('charge-apres');
+// un archer tire de loin : une flèche, sans marche
+await scene([['roi', 'yumi', 2, 6], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]);
+await vise(951); v = await vu(); if (!v.sabre || v.v?.de || v.v?.touches[0].melee) note('arc', JSON.stringify(v));
+// quitter un ennemi pour en frapper un autre : le prix est annoncé sur la case, et le coup reçu passe avant le sien
+await scene([['soldat', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 4, 2]]);
+p = await vise(952); v = await vu(); if (!v.v?.de || !/−\d+ PV en partant/.test(await page.textContent('#casetip')) || await page.evaluate(() => document.getElementById('casetip').hidden)) note('viser en partant', JSON.stringify(v)); await photo('viser-quitte');
+const a0 = await etat(); await page.mouse.click(p.x, p.y); if ((await etat()).hp >= a0.hp) note('viser en partant', 'rien reçu en partant');
+await page.waitForFunction(m => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 952).hp === 7 - m, v.v?.touches[0].dmg, { timeout: 20000 }).catch(() => note('viser en partant', 'il ne frappe pas après sa marche'));
+// au doigt : le premier toucher montre, le second frappe
+await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 5], ['soldat', 'katana', 5, 0]]);
+const doigt = async () => { const q = await corps(951); await page.evaluate(q => document.getElementById('arena3d').dispatchEvent(new PointerEvent('click', { clientX: q.x, clientY: q.y, pointerType: 'touch', bubbles: true })), q); return page.evaluate(() => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 951).hp); };
+await page.mouse.move(800, 6); const p1 = await doigt(); v = await vu(); const p2 = await doigt(); if (p1 !== 18 || v.dmg.join() !== '951' || p2 >= 18) note('doigt', JSON.stringify({ p1, p2, v }));
 
 // 3. quitter un ennemi : prix annoncé, coup reçu avant de s'éloigner, « Annuler » rend tout
 await scene([['soldat', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 5, 0]]);
 p = await souris(2, 1); await page.waitForFunction(() => !document.getElementById('casetip').hidden).catch(() => note('quitter', 'prix pas annoncé'));
 const dit = await page.textContent('#casetip'), prix = +(/−(\d+) PV en partant/.exec(dit)?.[1] || 0); if (!prix) note('quitter', 'texte : ' + dit); await photo('quitter-case');
-const avant = await etat(); await page.mouse.click(p.x, p.y); let e = await etat();
+const avant = await etat(); await page.mouse.click(p.x, p.y); e = await etat();
 if (e.hp !== avant.hp - prix || !e.moved) note('quitter', 'PV ou case faux ' + JSON.stringify({ avant, e, prix }));
 const g = await page.evaluate(() => window.kenbuArena3d.passageVu()); if (!g || !(g.marche > g.impact) || g.par.join() !== '951') note('quitter', 'il doit recevoir le coup avant de marcher ' + JSON.stringify(g));
 await page.waitForTimeout(500); await photo('quitter-coup');
@@ -64,7 +86,7 @@ await page.waitForFunction(id => window.kenbuArena3d.tour().cases.join() === Str
 
 // 4. kit de soin : le tour continue
 await scene([['roi', 'katana', 2, 3, { hp: 5, kit: 1 }], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
-await click('#aHeal'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
+await click('#aHeal'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); const r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
 
 // 5. papier « au bon moment » (Hervé, 25/12/2026) : la règle s'explique la première fois qu'elle compte, une seule fois, sans gêner un clic
 const papier = () => page.evaluate(() => { const p = document.getElementById('papier'); return p.hidden ? '' : p.querySelector('h3').textContent; });

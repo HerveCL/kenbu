@@ -210,6 +210,8 @@ const devant = (pos: Pos, t: Pos, elan?: number[][]) => !!elan && dist(pos, t) =
 const aDeux = (A: ArenaState, f: Fighter, t: Fighter) => alive(A, f.side).some(o => o.id !== f.id && dist(o, t) === 1);
 /** Ashigaru qui en touche un autre de son camp. */
 export const coteACote = (A: ArenaState, t: Fighter, pos: Pos = t) => t.type === 'soldat' && alive(A, t.side).some(o => o.id !== t.id && o.type === 'soldat' && dist(o, pos) === 1);
+/** Bonus « côte à côte » en vigueur : perdu dès que deux ennemis touchent l'ashigaru, car il est alors à deux contre un. */
+export const coteActif = (A: ArenaState, t: Fighter) => coteACote(A, t) && alive(A).filter(o => o.side !== t.side && dist(o, t) === 1).length < 2;
 /** Coup porté depuis pos : +1 à deux contre un (au contact), +1 en charge ; un ashigaru côte à côte a +1 en Défense, sauf à deux contre un. */
 function coup(A: ArenaState, f: Fighter, t: Fighter, melee: boolean, pos: Pos, elan?: number[][]): { dmg: number; why: Why[] } {
   let dmg = dmgOf(f, t, melee); const why: Why[] = [], deux = aDeux(A, f, t);
@@ -250,6 +252,24 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f, el?: Map<string
 }
 const cleaveSecond = (A: ArenaState, f: Fighter, t: Fighter, pos: Pos) =>
   alive(A).filter(o => o.side !== f.side && o.id !== t.id && dist(pos, o) === 1).sort((a, b) => a.hp - b.hp)[0];
+
+/** Un coup possible en un seul geste : la case d'où il part (`va` : il faut d'abord y aller), la cible, et les PV perdus en quittant ses ennemis. */
+export interface Assaut { x: number; y: number; va: boolean; t: Target; prix: number }
+/** Tout ce que le pion peut attaquer en un seul geste, avancer puis frapper (Hervé, 25/12/2026) : par ennemi, les cases d'où il peut le frapper, la meilleure d'abord.
+ *  Un ennemi déjà à portée est frappé sur place ; un archer n'a qu'une case, la plus proche d'où il tire ; jamais une case où il tomberait en route. */
+export function assauts(A: ArenaState, f: Fighter): Map<number, Assaut[]> {
+  const out = new Map<number, Assaut[]>(targets(A, f).map(t => [t.id, [{ x: f.x, y: f.y, va: false, t, prix: 0 }]]));
+  if (A.moved) return out;
+  const el = elans(A, f), loin = new Map<number, (Assaut & { d: number })[]>();
+  reach(A, f).forEach(c => {
+    const prix = auPassage(A, f, c).reduce((s, k) => s + k.dmg, 0); if (prix >= f.hp) return;
+    targets(A, f, c, el).forEach(t => { if (!out.has(t.id)) loin.set(t.id, [...(loin.get(t.id) || []), { x: c.x, y: c.y, va: true, t, prix, d: c.d }]); });
+  });
+  const vaut = (a: Assaut) => (a.t.kill ? 100 : 0) + a.t.dmg + (a.t.also?.dmg || 0) - a.prix;
+  loin.forEach((l, id) => { l.sort((a, b) => vaut(b) - vaut(a) || a.d - b.d); const tir = l.find(a => !a.t.melee);
+    out.set(id, (tir ? [tir] : l).map(({ d: _, ...a }) => a)); });
+  return out;
+}
 
 // journal lisible (demande d'Hervé) : « ton cavalier » / « le roi ennemi » plutôt que attaquant / défenseur
 // avec les noms (déc. 2026) : « ton cavalier Kenji », « le roi ennemi Ren »

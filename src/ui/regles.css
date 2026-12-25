@@ -55,6 +55,7 @@
 .regles .bonus li{padding:0}
 .modal .regles .bonus button{display:block;width:100%;padding:12px 0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:400 17px/1.35 Faustina,serif;text-align:left;white-space:normal}
 .modal .regles .bonus button:hover{color:#4a2c18}
+.bonp{flex:none;vertical-align:-5px;margin-left:10px;color:#4a2c18}
 .regles .bonus b{display:flex;justify-content:space-between;gap:12px;font-size:22px;line-height:1.25}.regles .bonus i{font-style:normal;white-space:nowrap}.regles .bonus .on i{color:#8f4536}.regles .bonus span{display:block}
 .modal .regles .rarmes+.rnote{margin-top:0;padding-top:10px}
 /* le même schéma en petit dans l'arène, la première fois que la règle compte : seul « Toutes les règles » arrête un clic */

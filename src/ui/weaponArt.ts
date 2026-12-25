@@ -30,3 +30,16 @@ export function weaponPicto(k: WeaponKey, px = 22, cls = 'wpic'): string {
 
 /** Longueur affichée de chaque illustration, en part de la plus longue : les trois sabres viennent d'un même dessin à l'échelle. */
 export const WEAPON_LEN: Record<WeaponKey, number> = { wakizashi: 0.51, katana: 0.75, nodachi: 1, kanabo: 0.72, yumi: 1 };
+
+// ---------- pointeurs de la souris (Hervé, 25/12/2026) : sur un ennemi qu'on peut attaquer, un petit sabre, ou une flèche si on tire ----------
+/** Dessins couchés, pointe à droite, tournés ensuite pour que la pointe soit en haut à gauche, là où l'on clique, comme la flèche habituelle. */
+const POINTEURS = {
+  sabre: { x: 17, y: -4.4, d: '<rect x="-18" y="-2.3" width="11" height="4.6" rx="1.6" fill="#8f4536"/><path d="M-4.6 -2.1Q7 -2.6 17 -4.4Q14.6 .4 8 1.6Q2 2.4 -4.6 2.3Z" fill="#fbf4e2"/><rect x="-7.4" y="-5" width="3" height="10" rx="1.2" fill="#d9c79c"/>' },
+  fleche: { x: 17, y: 0, d: '<path d="M-13 -1.1H9V1.1H-13Z" fill="#d9c79c"/><path d="M-18 -4.4H-10L-6.6 0L-10 4.4H-18L-14.6 0Z" fill="#8f4536"/><path d="M17 0L7.4 -4.6L9.4 0L7.4 4.6Z" fill="#fbf4e2"/>' },
+};
+export type Pointeur = keyof typeof POINTEURS;
+export function curseurArme(k: Pointeur): string {
+  const p = POINTEURS[k], c = Math.SQRT1_2, tx = -(p.x + p.y) * c, ty = (p.y - p.x) * c, m = 2.5; // la pointe, une fois le dessin tourné et retourné
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="${(tx - m).toFixed(2)} ${(ty - m).toFixed(2)} 32 32"><g transform="scale(-1 1) rotate(-45)" stroke="#171513" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">${p.d}</g></svg>`, h = Math.round(m * 40 / 32);
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${h} ${h}, crosshair`;
+}
