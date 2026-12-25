@@ -44,6 +44,7 @@ import titreKenbu from './assets/accueil/titre-kenbu.svg';
 import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
 import { boutonVisage, ouvrirGalerie } from './ui/galerie';
+import { ouvrirClans } from './ui/clans';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
@@ -1209,7 +1210,7 @@ function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
   if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
   const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
-  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
+  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
   l.push(b('aQuit', 'Quitter'));
   return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
 }
@@ -1234,6 +1235,7 @@ document.addEventListener('keydown', e => {
 });
 $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
+  if (b.id === 'aClans') { ouvrirClans('#aClans'); return; }
   if (b.id === 'aHelp') { showTuto(0); return; }
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
