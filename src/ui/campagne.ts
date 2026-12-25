@@ -430,7 +430,7 @@ function drawBilan() {
     + (o.recolte ? line(C.prises(cc).length ? 'Récolte de tes provinces' : `Récolte ${de(n.province)}`, `+${o.recolte} koku`) : '')
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
     + line('Trésor du clan', `${cc.koku} → <em>${cc.koku + o.koku}</em> koku`, 'tot')
-    + line('Kits de soin', `${Math.min(C.MAX_KITS, o.kits)} / ${C.MAX_KITS}`, 'kits')
+    + line('Kits de soin', o.kits < C.KITS_START && !fini ? `${o.kits} → ${C.KITS_START}` : String(Math.min(C.MAX_KITS, o.kits)), 'kits')
     + (cap1 > cap0 && !fini ? line(o.won ? 'Ta renommée grandit' : 'Ta renommée', `${cap0} → ${cap1}`, 'kits ren') : '');
   const cards = o.before.map(b => {
     const after = o.members.find(m => m.cid === b.cid), dead = !after, wnd = o.wounded.find(w => w.name === b.name);
@@ -517,14 +517,14 @@ function drawCamp() {
     return `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' ? 0 : 4, S.TYPES[t].name)}<div class="cinf"><span class="cn">${S.TYPES[t].name}</span><span class="cr">${rankIcon(t, 13)}${renommee(S.TYPES[t].cost)}</span>
       ${ok ? armes(t, w, k => `data-act="rwpn" data-type="${t}" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[w].name}</span>` : room ? `<span class="cr">${manque}</span>` : ''}</div>
       ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: room ? manque : 'Ta renommée ne suffit pas.' })}</div>`; };
-  const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Deux kits de soin au plus.' : pauvre(C.PRICES.kit);
+  const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
     <h2><span class="cclan">${kamonIcon(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Renommée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${libres}</div>
     <h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta renommée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
     <div class="crec">${recrue('soldat')}${recrue('cavalier')}
-      <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits} sur ${C.MAX_KITS}</span></div>
+      <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus</span></div>
       ${geste({ act: 'kit', verbe: 'Acheter', prix: C.PRICES.kit, titre: 'Acheter un kit', non: kitNon })}</div></div>
     <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`);
 }

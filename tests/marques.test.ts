@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, test, expect } from 'vitest';
 import { WEAPON_KEYS } from '../src/engine/board';
 import { SABRES, etiquetteHtml, type Etiquette } from '../src/ui/etiquettes';
 
@@ -20,4 +20,9 @@ describe('repères des figurines', () => {
   it('un seul rectangle quand il n\'y a qu\'une chose à dire, aucun sinon', () => {
     expect(rects({ ...base, etat: ['cote'] })).toHaveLength(1); expect(rects({ ...base, coup: { pictos: [], texte: '−2†' } })).toHaveLength(1); expect(etiquetteHtml(base)).toBe('');
   });
+});
+
+test('kit de soin : « +3 PV » dans le même petit rectangle noir, au-dessus de celui qu\'on soigne', () => {
+  const h = etiquetteHtml({ id: 1, x: 0, y: 0, qui: null, etat: [], coup: null, soin: 3 });
+  expect(h).toContain('+3 PV'); expect(h).toContain('figtip'); expect(etiquetteHtml({ id: 1, x: 0, y: 0, qui: null, etat: [], coup: null })).toBe('');
 });

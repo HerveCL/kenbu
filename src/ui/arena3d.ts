@@ -533,10 +533,14 @@ export class Arena3D {
   etiquettes(): Etiquette[] {
     return [...this.figs].flatMap(([id, e]): Etiquette[] => { const f = e.f; if (!f || !this.visible) return [];
       const qui = this.allMarks || id === this.hover ? { type: f.type, owner: f.owner, weapon: f.weapon, etoiles: (f.level || 1) - 1 } : null, { etat, effet } = this.bonusDe(f);
-      if (!qui && !etat.length && !f.target) return [];
+      const soin = this.soins.get(id);
+      if (!qui && !etat.length && !f.target && !soin) return [];
       const s = this.toScreen(e.obj.position.clone().add(new THREE.Vector3(0, this.topOf(f) + (this.animFor(f)?.horse ? 0.12 : 0.06), 0)));
-      return [{ id, x: s.x, y: s.y, qui, etat, coup: f.target ? { pictos: effet, texte: texteDegats(f.target) } : null }]; });
+      return [{ id, x: s.x, y: s.y, qui, etat, coup: f.target ? { pictos: effet, texte: texteDegats(f.target) } : null, soin }]; });
   }
+  private soins = new Map<number, number>();
+  /** Kit de soin : « +3 PV » au-dessus de celui qu'on soigne, le temps de le lire. */
+  soigner(id: number, pv: number) { this.soins.set(id, pv); this.request(); setTimeout(() => { this.soins.delete(id); this.request(); }, 1500); }
   private zp = { dragged: false };
   private get dragged() { return this.zp.dragged; }
   private set dragged(v: boolean) { this.zp.dragged = v; }

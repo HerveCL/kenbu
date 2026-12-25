@@ -23,9 +23,9 @@ export interface Unit extends Hex {
   name?: string; portrait?: number; // nom (3 à 6 lettres) et numéro de portrait ; absents dans les sauvegardes d'avant déc. 2026
   /** Campagne : blessures permanentes et numéro du pion dans le clan de campagne (absents hors campagne). */
   wounds?: WoundKey[]; cid?: number;
-  /** Campagne : kits de soin portés (utilisables dans l'arène seulement). */
+  /** Kits de soin portés (utilisables dans l'arène seulement). */
   kit?: number;
-  /** PV pas encore récupérés depuis ses combats dans cette bataille (la moitié revient après chaque combat, tout à la fin de la bataille). */
+  /** PV perdus dans les combats de cette bataille : ils ne reviennent qu'à la fin de la bataille (Hervé, 25/12/2026), sauf avec un kit de soin. */
   perdu?: number;
   /** Clan d'un pion ennemi, pour l'arme de son daimyō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
   clan?: string;
@@ -277,6 +277,12 @@ export function renameUnit(g: Game, id: number, raw: string): string | null {
   if (!u || !n || g.units.some(o => o !== u && o.name && o.name.toLowerCase() === n.toLowerCase())) return null;
   u.name = n; return n;
 }
+/** Kits de soin de la bataille rapide : deux par clan, les mêmes pour les deux camps, portés par les hommes les plus précieux (25/12/2026 : les PV perdus ne reviennent plus entre deux combats). */
+export const KITS_RAPIDE = 2;
+export function avecKits(clan: ClanEntry[]): ClanEntry[] {
+  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 }, rang = clan.map((_, i) => i).sort((a, b) => (VAL[clan[b].type] - VAL[clan[a].type]) || (a - b));
+  return clan.map((e, i) => { const { kit: _, ...x } = e, n = Array.from({ length: KITS_RAPIDE }, (_, k) => rang[k % rang.length]).filter(j => j === i).length; return n ? { ...x, kit: n } : x; });
+}
 export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () => number) {
   // place dans la zone de départ, rangée avant d'abord
   const front = owner === 0 ? R - 1 : -(R - 1);
@@ -445,7 +451,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   const snap = (u: Unit): Unit => ({ ...u });
   const dead = new Set(res.deadIds), replies = all.filter(u => res.replies?.includes(u.id) && !dead.has(u.id));
   const report: CombatReport = { q: c.q, r: c.r, terrain: c.terrain, attackers: c.att.map(snap), defenders: c.def.map(snap), attWin: res.attWin, log: res.log || [], dead: [] };
-  all.forEach(u => { u.revealed = true; if (!dead.has(u.id) && !replies.includes(u)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = Math.floor((res.perdus[u.id] || 0) / 2); if (!u.perdu) delete u.perdu; });
+  all.forEach(u => { u.revealed = true; if (!dead.has(u.id) && !replies.includes(u)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = res.perdus[u.id] || 0; if (!u.perdu) delete u.perdu; });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
   replies.forEach(u => { g.replis = [...(g.replis || []), u.owner]; if (u.q === c.q && u.r === c.r && c.att.includes(u) !== res.attWin) reculer(g, c, u); });

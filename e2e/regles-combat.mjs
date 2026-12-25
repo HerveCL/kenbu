@@ -90,7 +90,7 @@ await page.waitForFunction(id => window.kenbuArena3d.tour().cases.join() === Str
 
 // 4. kit de soin : le tour continue
 await scene([['roi', 'katana', 2, 3, { hp: 5, kit: 1 }], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
-await click('#aHeal'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); const r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
+await click('#aHeal'); if (!await page.waitForFunction(() => /\+3 PV/.test(document.querySelector('[data-fig="901"]')?.textContent || ''), null, { timeout: 5000 }).catch(() => null)) note('kit', 'pas de « +3 PV » au-dessus du guerrier soigné'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); const r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
 
 // 4 bis. se mettre en garde (Hervé, 25/12/2026) : bouton du bandeau, picto au-dessus du pion, coup divisé par deux, riposte annoncée puis jouée après le coup
 const pvDe = id => page.evaluate(id => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, id).hp, id);

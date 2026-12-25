@@ -15,13 +15,15 @@ export interface Etiquette {
   qui: { type: UnitType; owner: Player; weapon: WeaponKey; etoiles: number } | null;
   etat: BonusPicto[];
   coup: { pictos: BonusPicto[]; texte: string } | null;
+  /** PV que vient de rendre un kit de soin, montrés un instant */
+  soin?: number;
 }
 const picto = (k: BonusPicto) => bonusIcon(k, 14);
 /** Les deux rectangles d'un guerrier. */
 export function etiquetteHtml(e: Etiquette): string {
   const q = e.qui, abr = q && SABRES[q.weapon];
   const gauche = (q ? `${rankIcon(q.type, 9)}<span class="arme" title="${WEAPONS[q.weapon].name}">${weaponPicto(q.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${q.etoiles ? `<span class="st" aria-label="${q.etoiles} étoile${q.etoiles > 1 ? 's' : ''}">${'★'.repeat(q.etoiles)}</span>` : ''}` : '') + e.etat.map(picto).join('');
-  return (gauche ? `<span class="figtip${q ? ' qui' : ''}${q?.owner ? ' p1' : ''}">${gauche}</span>` : '') + (e.coup ? `<span class="figtip coup">${e.coup.pictos.map(picto).join('')}<b>${e.coup.texte}</b></span>` : '');
+  return (gauche ? `<span class="figtip${q ? ' qui' : ''}${q?.owner ? ' p1' : ''}">${gauche}</span>` : '') + (e.coup ? `<span class="figtip coup">${e.coup.pictos.map(picto).join('')}<b>${e.coup.texte}</b></span>` : '') + (e.soin ? `<span class="figtip coup soigne"><b>+${e.soin} PV</b></span>` : '');
 }
 const posees = new Map<number, { el: HTMLElement; html: string }>();
 /** Appelé à chaque dessin de l'arène : les étiquettes suivent la caméra et les pions, sans jamais sortir de l'écran. */

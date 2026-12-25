@@ -71,7 +71,7 @@ describe('après le combat, sur le plateau', () => {
   it('case perdue : il revient d\'où il attaquait, sans expérience ; une seule fois par bataille', () => {
     const { g, venu } = partie(), c = S.combatsPending(g)[0]; expect(S.replisOuverts(g, c).length).toBe(2);
     S.applyCombat(g, c, res()); const u = g.units.find(x => x.owner === 0)!;
-    expect(u).toMatchObject({ q: venu.q, r: venu.r, xp: 0, perdu: 2 }); expect(g.units.find(x => x.owner === 1)!.xp).toBe(1); expect(g.replis).toEqual([0]);
+    expect(u).toMatchObject({ q: venu.q, r: venu.r, xp: 0, perdu: 5 }); expect(g.units.find(x => x.owner === 1)!.xp).toBe(1); expect(g.replis).toEqual([0]);
     expect(S.replisOuverts(g, { ...c, q: 0, r: 0 })).toEqual([g.units.find(x => x.owner === 1)!.id]);
   });
   it('case gardée par les siens : il reste avec eux', () => { const { g } = partie(); S.applyCombat(g, S.combatsPending(g)[0], res({ attWin: true })); expect(g.units.find(x => x.owner === 0)).toMatchObject({ q: 0, r: 0 }); });
