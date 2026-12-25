@@ -80,7 +80,8 @@ await photo('arene-ensemble');
 const signes = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .steps .sg')].map(e => e.className.replace('sg ', '')).join());
 const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.assauts(A, f).size > 0; });
 if (s0 !== (but0 ? 'on,on' : 'on,wait') || (await page.$('#aUndo'))) note('arène', 'signes au départ : ' + s0);
-await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.arena.prev = { x: f.x, y: f.y }; d.Arena.doMove(A, c.x, c.y); f.kit = 1; f.hp -= 1; d.render(); });
+// l'adversaire a pu jouer d'abord et venir au contact : on ne part pas en recevant un coup, le pion pourrait en mourir et passer la main
+await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), l = [...d.Arena.reach(A, f).values()], c = l.find(c => !d.Arena.auPassage(A, f, c).length) || l[0]; f.hp = 99; d.arena.prev = { x: f.x, y: f.y }; d.Arena.doMove(A, c.x, c.y); f.kit = 1; f.hp = f.max - 1; d.render(); });
 /** Pictos des signes : ils ne mordent jamais sur leur mot (Hervé, 23/12/2026). */
 const mord = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .sg')].filter(e => { const g = document.createRange(); g.selectNodeContents(e.querySelector('small')); return Math.max(...[...e.querySelectorAll('.g > svg *')].map(x => x.getBoundingClientRect().bottom)) > g.getBoundingClientRect().top + 1; }).map(e => e.textContent));
 { const m = await mord(); if (m.length) note('arène', 'picto qui mord sur son mot : ' + m.join(', ')); }
