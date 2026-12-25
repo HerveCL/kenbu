@@ -46,11 +46,15 @@ for (const terrain of terrains) {
   if (z?.id !== p.foe.id || await cam() !== avant) note(terrain, 'portrait survolé : zone absente ou caméra déplacée');
   if (await page.evaluate(() => window.kenbuDebug.arenaFocus) !== null) note(terrain, 'le survol choisit le pion');
   await vide(); if (await zone()) note(terrain, 'zone encore là hors du portrait');
-  // cible à portée (Hervé, 24/12/2026) : viser pour frapper ne montre pas la zone ; le portrait la montre toujours
+  // cible à portée (Hervé, 24 et 25/12/2026) : viser pour frapper ne montre pas la zone tout de suite, mais elle vient si la souris s'arrête ; le portrait la montre toujours
   const c = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, f = d.Arena.fighter(A, A.active), foe = d.Arena.fighter(A, id), autre = A.fighters.find(o => o.x === 2 && o.y === 4);
     if (autre !== f) [f.x, f.y, autre.x, autre.y] = [autre.x, autre.y, f.x, f.y]; d.render(); a.renderNow(); const h = a.headScreen(id), q = a.cellScreen(foe.x, foe.y);
     return { cible: d.Arena.targets(A, f).some(t => t.id === id), x: h.x * 0.6 + q.x * 0.4, y: h.y * 0.6 + q.y * 0.4 }; }, p.foe.id);
-  await page.mouse.move(c.x, c.y); await attendre(() => !document.getElementById('figtip').hidden); if (!c.cible || await zone()) note(terrain, 'zone montrée sur une cible à portée ' + JSON.stringify(c));
+  // rien n'est dessiné pendant la mesure : sans carte graphique, une seule image dure plus que le délai mesuré
+  await page.evaluate(() => { window.kenbuArena3d.dessiner = () => {}; });
+  await page.evaluate(() => { const t = window.temps = {}; clearInterval(window.rel); window.rel = setInterval(() => { if (t.vu === undefined && !document.getElementById('figtip').hidden) t.vu = performance.now(); if (t.zone === undefined && window.kenbuArena3d.zoneMontree()) t.zone = performance.now(); }, 5); });
+  await page.mouse.move(c.x, c.y); await attendre(() => window.temps.zone !== undefined); const t = await page.evaluate(() => { clearInterval(window.rel); delete window.kenbuArena3d.dessiner; return window.temps; });
+  if (!c.cible || (await zone())?.id !== p.foe.id) note(terrain, 'cible à portée : zone absente quand la souris s\'arrête ' + JSON.stringify(c)); else if (t.zone - t.vu < 500) note(terrain, 'cible à portée : zone montrée tout de suite ' + JSON.stringify(t));
   if (!(await page.isVisible('#figtip'))) note(terrain, 'souris hors de la cible');
   await page.hover(tuile); if (!(await zone())) note(terrain, 'portrait d\'une cible : zone absente'); await vide();
 }

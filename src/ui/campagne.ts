@@ -6,6 +6,7 @@ import './campagne.css';
 import './camp.css';
 import './arrivee.css';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
+import { motArme, phraseClan, titreArme } from './armeTexte';
 import { ABREGE, embleme } from './bandeau';
 import { poserAdversaire } from './blason';
 import * as C from '../engine/campaign';
@@ -459,7 +460,7 @@ const prix = (n: number) => `<span class="px">${n}${kokuIcon(15)}</span>`;
 const geste = (o: { act: string; data?: string; verbe: string; prix?: number; titre: string; non?: string; cls?: string }) =>
   `<button class="cg ${o.cls || ''}" data-act="${o.act}" ${o.data || ''} ${o.non ? 'disabled' : ''}><u>${o.verbe}</u>${o.prix ? prix(o.prix) : ''}<span class="btip" role="tooltip"><b>${o.titre}${o.prix ? ` : ${o.prix} koku` : ''}</b>${o.non || ''}</span></button>`;
 const CORBEILLE = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const WOUND_TAG: Record<S.WoundKey, string> = { bras: 'Bras −1 ATT', jambe: 'Jambe −1 MVT', cotes: 'Côtes −2 PV', oeil: 'Œil −1 INI', cicatrice: 'Cicatrice' };
+const WOUND_TAG: Record<S.WoundKey, string> = { bras: 'Bras ATT −1', jambe: 'Jambe MVT −1', cotes: 'Côtes PV −2', oeil: 'Œil INI −1', cicatrice: 'Cicatrice' };
 
 const signe = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
 /** Caractéristiques d'une troupe au camp (choix B d'Hervé, 23/12/2026) : le chiffre final seul, rouge si une blessure le baisse, détail au survol ; `essai` = l'arme sous la souris, avec ce qu'elle changerait. */
@@ -483,7 +484,7 @@ function drawCamp() {
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = Math.max(0, cap - pts), kits = C.porteurs(cc);
   const pauvre = (n: number) => (cc.koku < n ? `Il te manque ${n - cc.koku} koku.` : '');
   const por = (t: S.UnitType, portrait: number, name: string, plus = '', titre = '') => `<span class="cpor"${titre ? ` title="${titre}"` : ''}>${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
-  const armes = (on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${S.WEAPONS[k].name}" aria-label="${S.WEAPONS[k].name}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
+  const armes = (type: S.UnitType, on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${titreArme({ type, weapon: k })}" aria-label="${titreArme({ type, weapon: k })}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
   const donne = kitFrom !== null && !!kits.get(kitFrom), preneur = cc.clan.some(m => !kits.get(m.cid));
   const troupes = cc.clan.map(m => {
     const qui = `data-cid="${m.cid}"`, lv = lvOf(m), nk = kits.get(m.cid) || 0;
@@ -494,14 +495,14 @@ function drawCamp() {
     // points de vie en lames d'armure, une par PV, de même largeur pour toutes les troupes : la longueur se compare ; en gris, ceux qu'enlève une blessure
     const P = vie(m), pv = `<div class="gx vie"><span class="lib">PV</span><span class="lam" role="img" aria-label="${P.pv} points de vie" title="${P.pv} points de vie${P.perdus ? `, ${P.perdus} de moins à cause d'une blessure` : ''}">${seg(P.pv) + seg(P.perdus, 'p')}</span><b>${P.pv}</b></div>`;
     // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
-    const arme = armOpen === m.cid && !donne ? armes(m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
-      : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name, donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
-        : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: 'Changer d\'arme', non: pauvre(C.PRICES.arme) }));
+    const arme = armOpen === m.cid && !donne ? armes(m.type, m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
+      : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name + (S.maitre(m) ? ' ' + embleme(0) : ''), donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
+        : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: 'Changer d\'arme', non: pauvre(C.PRICES.arme) }), '', motArme(m) ? titreArme(m) : '');
     // le kit se voit sur le portrait de son porteur ; un clic le passe à une autre troupe (choix B d'Hervé, 23/12/2026 : « Confier » laissait croire qu'il n'était pas distribué)
     const choisi = donne && m.cid === kitFrom, clic = choisi || (preneur && !donne);
     const dit = `${esc(m.name)} porte ${nk > 1 ? nk + ' kits' : 'un kit'} de soin`;
     const kit = nk ? `<span class="kitb"><button class="kitp${choisi ? ' on' : ''}" ${clic ? 'data-act="kitFrom"' : 'aria-disabled="true"'} ${choisi ? '' : qui} aria-label="${dit}"><img src="${imgKit}" alt="">${nk > 1 ? `<b>${nk}</b>` : ''}</button><span class="btip" role="tooltip"><b>${dit}</b>${
-      choisi ? 'Clic : il le garde' : clic ? 'Clic : le passer à une autre troupe' : 'Rend 3 PV en plein combat'}</span></span>` : '';
+      choisi ? 'Clic : il le garde' : clic ? 'Clic : le passer à une autre troupe' : 'Rend 3 PV en combat, sans coûter le tour'}</span></span>` : '';
     const plaies = [...new Set(m.wounds)].map(w => ligne('', WOUND_TAG[w], w === 'cicatrice' || donne ? ''
       : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: pauvre(hp) }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne ? ligne(rankIcon('roi', 15), 'Daimyō',
@@ -514,7 +515,7 @@ function drawCamp() {
   // une recrue = son type et son arme, choisis ensemble ; les armes ne se choisissent que si la recrue est possible (Hervé, 21/12/2026)
   const recrue = (t: 'soldat' | 'cavalier') => { const room = free >= S.TYPES[t].cost, manque = pauvre(C.PRICES[t]), ok = room && !manque, w = recruitWpn[t];
     return `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' ? 0 : 4, S.TYPES[t].name)}<div class="cinf"><span class="cn">${S.TYPES[t].name}</span><span class="cr">${rankIcon(t, 13)}${renommee(S.TYPES[t].cost)}</span>
-      ${ok ? armes(w, k => `data-act="rwpn" data-type="${t}" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[w].name}</span>` : room ? `<span class="cr">${manque}</span>` : ''}</div>
+      ${ok ? armes(t, w, k => `data-act="rwpn" data-type="${t}" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[w].name}</span>` : room ? `<span class="cr">${manque}</span>` : ''}</div>
       ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: room ? manque : 'Ta renommée ne suffit pas.' })}</div>`; };
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Deux kits de soin au plus.' : pauvre(C.PRICES.kit);
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
@@ -523,13 +524,13 @@ function drawCamp() {
     <div class="cgrille">${troupes}${libres}</div>
     <h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta renommée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
     <div class="crec">${recrue('soldat')}${recrue('cavalier')}
-      <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV en plein combat</span><span class="cr">Ton clan en a ${cc.kits} sur ${C.MAX_KITS}</span></div>
+      <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits} sur ${C.MAX_KITS}</span></div>
       ${geste({ act: 'kit', verbe: 'Acheter', prix: C.PRICES.kit, titre: 'Acheter un kit', non: kitNon })}</div></div>
     <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`);
 }
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
-const habitudes = (n: MapNode) => { const k = CARACTERES[n.clan!]; return `Ce clan ${k.texte}.${k.style ? ' ' + STYLE_TEXTE[k.style] : ''}`; };
+const habitudes = (n: MapNode, daimyo: boolean) => { const k = CARACTERES[n.clan!]; return `Ce clan ${k.texte}.${k.style ? ' ' + STYLE_TEXTE[k.style] : ''} ${daimyo ? phraseClan(n.clan) : ''}`.trim(); };
 const HALTE: Record<'village' | 'sanctuaire', string> = {
   village: 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.',
   sanctuaire: 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
@@ -558,7 +559,7 @@ function drawArrival() {
     <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
     <p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>
     ${n.goal ? `<div class="goal"><span class="flag">${GOAL[n.goal].kanji}</span><div><h2>Objectif : ${GOAL[n.goal].name}</h2><p>${GOAL[n.goal].long} ${GOAL_ALT}</p></div></div>` : ''}
-    <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Renommée ${C.enemyPoints(n, C.stepsOf(cc))}</span>`)}${ligne('Au combat', esc(fr(habitudes(n))))}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${n.goal ? '<br>' + GOAL_BONUS : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
+    <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Renommée ${C.enemyPoints(n, C.stepsOf(cc))}</span>`)}${ligne('Au combat', esc(fr(habitudes(n, army.some(e => e.type === 'roi')))))}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${n.goal ? '<br>' + GOAL_BONUS : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
   </div></div>${pied('Au combat')}`);
 }
 

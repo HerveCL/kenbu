@@ -78,7 +78,7 @@ await page.keyboard.press('Space'); await page.waitForTimeout(150);
 { const y = await page.evaluate(() => { const c = [0, 7].flatMap(x => [0, 5].map(y => window.kenbuArena3d.cellScreen(y, x)?.y ?? 0)); return { bas: Math.max(...c), H: innerHeight, bar: document.getElementById('actionbar').getBoundingClientRect().top }; }); if (y.bas > y.bar - 0.05 * y.H) note('arène', 'dernière rangée sous l\'encre ' + JSON.stringify(y)); }
 await photo('arene-ensemble');
 const signes = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .steps .sg')].map(e => e.className.replace('sg ', '')).join());
-const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.targets(A, f).length > 0; });
+const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.assauts(A, f).size > 0; });
 if (s0 !== (but0 ? 'on,on' : 'on,wait') || (await page.$('#aUndo'))) note('arène', 'signes au départ : ' + s0);
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.arena.prev = { x: f.x, y: f.y }; d.Arena.doMove(A, c.x, c.y); f.kit = 1; f.hp -= 1; d.render(); });
 /** Pictos des signes : ils ne mordent jamais sur leur mot (Hervé, 23/12/2026). */
@@ -112,6 +112,9 @@ for (const width of [1100, 1269, 1270, 1290, 1366, 1650, 1280]) { await page.set
     for (let morts = 0; morts <= 3; morts++) { autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés'; } }
     autres.forEach((f, i) => { f.hp = pv[i]; }); [act.kit, act.hp] = kit; d.render(); return { pire, quoi }; });
   if (r.pire < 10) note('auto', `pause hors de l'écran ou collée au bord en ${width} px : ${JSON.stringify(r)}`); }
+// un guerrier tombé en quittant un ennemi, encore dans la fiche le temps de sa chute, n'est pas aussi dans la file (25/12/2026 : un portrait de trop poussait la pause hors de l'écran)
+{ const d = await page.evaluate(() => { const v = window.kenbuDebug, a = window.kenbuArena3d; if (!a) return 'pas de vue en relief'; const f = v.arena.A.fighters.find(x => x.id !== v.arena.A.active && x.hp > 0), pv = f.hp, t = a.tenuId; f.hp = 0; a.tenuId = () => f.id; v.render();
+    const n = document.querySelectorAll(`#afrise .ftile[data-fig="${f.id}"]`).length, fiche = document.querySelector('#asheet')?.dataset.fig === String(f.id); a.tenuId = t; f.hp = pv; v.render(); return n || !fiche ? JSON.stringify({ n, fiche }) : ''; }); if (d) note('auto', 'guerrier tombé montré deux fois dans le bandeau ' + d); }
 const etatCombat = () => { const A = window.kenbuDebug.arena.A; return A.active + '|' + A.round + '|' + A.fighters.map(f => [f.x, f.y, f.hp]).join(); };
 await page.evaluate(() => { window.kenbuFast = true; }); const etat0 = await page.evaluate(etatCombat);
 await page.waitForFunction(`(${etatCombat})() !== ${JSON.stringify(etat0)}`); // il avance tout seul

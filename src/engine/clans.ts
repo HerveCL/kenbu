@@ -1,5 +1,5 @@
 /* Kenbu – caractère des clans ennemis de la campagne (choix B d'Hervé le 22/12/2026 : « leur armée et leur façon de jouer »). Aucun affichage ici.
- * Chaque clan a ses troupes et ses armes préférées, et une manière de se battre. Aucun bonus : même renommée, mêmes règles que les autres.
+ * Chaque clan a ses troupes et ses armes préférées, une manière de se battre, et l'arme de son daimyō (ARME_CLAN). Même renommée, mêmes règles que les autres.
  * Les armes de chaque pion restent cachées ; la phrase du clan ne dit que ses habitudes. */
 import type { Style, WeaponKey } from './board';
 
@@ -31,6 +31,12 @@ export const CARACTERES: Record<string, Caractere> = {
   Akagiri: { style: 'chasse', roi: 0.4, cavalier: 0.3, armes: ['wakizashi'], texte: 'se bat au wakizashi, au plus près' },
   Karasuba: { style: 'chasse', roi: 0.5, cavalier: 0.85, armes: ['wakizashi', 'katana'], texte: 'envoie des cavaliers aux lames rapides' },
   Usugumo: { style: 'chasse', roi: 0.5, cavalier: 0.7, armes: ['yumi', 'katana'], texte: 'aime les cavaliers archers' },
+};
+/** L'arme de chaque clan (Hervé, 24/12/2026) : son daimyō, et lui seul, fait +1 dégât avec elle. Un daimyō ennemi la porte toujours : le joueur peut s'y préparer.
+ *  Hishi est le clan du joueur, Mitsuboshi le rival des batailles sans nom de clan. */
+export const ARME_CLAN: Record<string, WeaponKey> = {
+  Hishi: 'katana', Mitsuboshi: 'wakizashi', Kurogane: 'nodachi', Yukishiro: 'yumi', Hayate: 'katana', Karasuba: 'katana', Shiranami: 'wakizashi', Akagiri: 'wakizashi',
+  Tsukikage: 'yumi', Kagaribi: 'yumi', Usugumo: 'yumi', Aonami: 'nodachi', Mizuchi: 'nodachi', Homura: 'kanabo',
 };
 export const STYLE_TEXTE: Record<Style, string> = {
   charge: 'Il attaque sans attendre.',

@@ -26,11 +26,11 @@ export function etapes(marche: { fait: boolean; possible: boolean }, cible: bool
   return { pas: marche.fait ? 'done' : marche.possible ? 'on' : 'non', arme: cible ? 'on' : marche.fait || !marche.possible ? 'non' : 'wait' };
 }
 
-/** Vie en lames d'armure : une lame par PV ; celles que l'attaque enlèverait sont rouges. */
-export function lames(owner: Player, hp: number, max: number, loss = 0): string {
-  const cut = Math.max(0, hp - loss); let h = '';
-  for (let i = 0; i < max; i++) h += `<i class="${i < cut ? 'on' : i < hp ? 'lose' : ''}"></i>`;
-  return `<span class="hpbar p${owner}${max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${max}${loss ? ', perdrait ' + Math.min(loss, hp) : ''}">${h}</span>`;
+/** Vie en lames d'armure : une lame par PV. */
+export function lames(owner: Player, hp: number, max: number): string {
+  let h = '';
+  for (let i = 0; i < max; i++) h += `<i class="${i < hp ? 'on' : ''}"></i>`;
+  return `<span class="hpbar p${owner}${max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${max}">${h}</span>`;
 }
 /** Emblème du clan sur les portraits de la file (losange Hishi, trois points Mitsuboshi, carré de fer Kurogane, cristal de neige Yukishiro) : on reconnaît les camps sans la couleur. */
 export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${TEAM[t]}"/>${t ? BLASONS[aspectAdverse()].mon + (BLASONS[aspectAdverse()].bord ? `<circle cx="10" cy="10" r="9.3" fill="none" stroke="${BLASONS[aspectAdverse()].bord}" stroke-width="1.4"/>` : '') : '<path d="M10 3.6 15.6 10 10 16.4 4.4 10Z" fill="#f3ead2"/>'}</svg>`;

@@ -180,17 +180,19 @@ test('kits de soin : on choisit qui les porte (Hervé, 23/12/2026)', () => {
   delete c.porteurs; c.kits = 2; expect(qui()[0]).toBe(lord);
 });
 
-test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, à la place d\'attaquer, une seule fois ; les kits non utilisés restent au clan', () => {
+test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, sans perdre son tour (Hervé, 24/12/2026), un par tour ; les kits non utilisés restent au clan', () => {
   const mk = (id: number, owner: S.Player, extra: Partial<S.Unit> = {}) => ({ id, owner, type: 'cavalier', weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: true, attacking: false, moved: 0, ...extra } as S.Unit);
-  const A1 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, { kit: 1 }), mk(2, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
+  const A1 = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, { kit: 2 }), mk(2, 0)], def: [mk(3, 1)] } as S.Combat, { seed: 2 });
   const f = A.fighter(A1, 1)!, ally = A.fighter(A1, 2)!;
   A1.active = 1; ally.x = f.x + 1; ally.y = f.y; ally.hp = 2;
   expect(A.healTargets(A1, f).map(o => o.id)).toEqual([2]);
-  expect(A.aiChoose(A1, 'normal')).toEqual([{ type: 'soin', id: 2 }]);
+  expect(A.aiChoose(A1, 'normal')).toMatchObject([{ type: 'soin', id: 2 }, { type: 'move' }, {}]); // il soigne, puis joue
   A.doHeal(A1, 2);
-  expect(ally.hp).toBe(5); expect(f.kit).toBe(0);
-  expect(A.healTargets(A1, f)).toEqual([]);
-  expect(A.result(A1).kits).toEqual({ 1: 0 });
+  expect(ally.hp).toBe(5); expect(f.kit).toBe(1); expect(A1.active).toBe(1); // c'est toujours à lui
+  expect(A.healTargets(A1, f)).toEqual([]); // un seul kit par tour
+  const c = [...A.reach(A1, f).values()][0]; A.doMove(A1, c.x, c.y); expect(A1.moved).toBe(true);
+  A.pass(A1); expect(A1.soigne).toBeUndefined();
+  expect(A.result(A1).kits).toEqual({ 1: 1 });
   // au plateau, le pion garde ce qu'il lui reste
   const g = S.newGame({ seed: 1, shape: 'allonge' }); const u = S.addUnit(g, 0, 'roi', 'katana', -4, 0, { kit: 2 });
   S.applyCombat(g, { q: 0, r: 0, terrain: 'plaine', att: [u], def: [] } as S.Combat, { attWin: true, deadIds: [], kills: {}, log: [], kits: { [u.id]: 1 } });

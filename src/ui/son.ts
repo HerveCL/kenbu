@@ -144,11 +144,11 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
 }
 
 /** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes ; l'armure du daimyō cliquette. */
-export function marcher(cases: TerrainKey[], type: UnitType, step: number) {
+export function marcher(cases: TerrainKey[], type: UnitType, step: number, attente = 0) {
   cases.forEach((t, i) => {
     const k = pas(t, type);
-    if (type === 'cavalier') jouer(k, { dans: i * step }); else for (const p of [.2, .7]) jouer(k, { dans: (i + p) * step, surPic: true });
-    if (type === 'roi') jouer('D7', { dans: (i + .2) * step });
+    if (type === 'cavalier') jouer(k, { dans: attente + i * step }); else for (const p of [.2, .7]) jouer(k, { dans: attente + (i + p) * step, surPic: true });
+    if (type === 'roi') jouer('D7', { dans: attente + (i + .2) * step });
   });
 }
 export interface Touche { type: UnitType; mort: boolean; recule: boolean }

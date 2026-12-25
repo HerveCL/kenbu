@@ -109,7 +109,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || (!m.topIn && (m.active || !a.zoomed())); }).length;
-      const dmgBad = alive.filter(o => { const t = tg.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
+      const vz = a.viseeMontree(), dmgBad = alive.filter(o => { const t = vz?.touches.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
       const vis = getComputedStyle(document.getElementById('arena3d')).display !== 'none' && getComputedStyle(document.getElementById('board')).display === 'none';
       const hpTopBad = sh.figs.filter(m => m.hpTop !== (m.active || m.id === window.kenbuDebug.arenaFocus)).length, hpHidden = sh.figs.filter(m => !m.hpVisible).length, hpWho = sh.figs.filter(m => !m.hpVisible).map(m => { const o = window.kenbuDebug.arena.A.fighters.find(z => z.id === m.id); return (o ? o.type + '/' + o.weapon : m.id) + (m.hpBy ? ' (caché par ' + m.hpBy + ')' : ''); }), actBad = sh.figs.filter(m => m.active !== (!!f && m.id === f.id)).length;
       return { ...s, wrong, dmgBad, extra: sh.figs.length - alive.length, inside: sh.inside, zoomed: a.zoomed(), vu: !f || (() => { const p = a.cellScreen(f.x, f.y), r = document.getElementById('arena3d').getBoundingClientRect(); return p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom; })(), vis, hpHidden, hpWho, hpTopBad, actBad }; });
@@ -221,7 +221,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     await page.click('#tNext'); steps++; heights.add(await h());
   }
   if (heights.size !== 1) note(vp.name, 'fenêtres d\'aide de tailles différentes : ' + [...heights].join(', '));
-  if (steps !== 8) note(vp.name, 'tutoriel : ' + steps + ' chapitres au lieu de 8');
+  if (steps !== 9) note(vp.name, 'tutoriel : ' + steps + ' chapitres au lieu de 9');
   if (vp.name === 'desktop') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
   await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
@@ -254,7 +254,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   // légende : toucher un terrain affiche ses effets, retoucher les masque
   await page.click('#legend button[data-terr="colline"]');
   const info = await page.textContent('#legend .tinfo');
-  if (!/Colline/.test(info) || !/Défense/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
+  if (!/Colline/.test(info) || !/DÉF \+1/.test(info) || /undefined|NaN/.test(info)) note(vp.name, 'effets de la colline absents : ' + info);
   // légende : un picto par terrain (planche d'Hervé), dessiné dans la couleur du terrain
   const tp = await page.evaluate(() => [...document.querySelectorAll('#legend button[data-terr] .tpic svg')].map(e => getComputedStyle(e).color));
   if (tp.length !== 4 || new Set(tp).size !== 4) note(vp.name, 'légende : pictos de terrains absents ou de même couleur (' + tp.join(' / ') + ')');
@@ -329,7 +329,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const pl = await page.evaluate(() => { const box = document.querySelector('#actionbar.place') || document.querySelector('#panel .card.place'); if (!box) return null;
     const r = e => e && e.getBoundingClientRect(), bar = r(document.getElementById('actionbar')), lg = r(document.querySelector('.legend'));
     return { inBar: box.id === 'actionbar', panel: document.getElementById('panel').textContent.trim().length, q: box.querySelectorAll('.pq').length, done: box.querySelectorAll('.pq.done').length, next: box.querySelectorAll('.pq.next').length,
-      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /\+1 DÉF/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start') === (box.id !== 'actionbar'), // PC : le sceau « Commencer » n'apparaît que quand tous les pions sont placés
+      rk: !!box.querySelector('.pnext .utype .rk svg.rank'), hint: /case dorée/.test(box.textContent) && /DÉF \+1/.test(box.textContent), btns: !!box.querySelector('#autoPlace') && !!box.querySelector('#start') === (box.id !== 'actionbar'), // PC : le sceau « Commencer » n'apparaît que quand tous les pions sont placés
       over: box.scrollWidth - box.clientWidth, legendHit: !!lg && lg.width > 0 && bar.width > 0 && box.id === 'actionbar' && lg.bottom > bar.top && lg.top < bar.bottom && lg.right > bar.left && lg.left < bar.right }; });
   if (!pl || pl.q !== 3 || pl.done !== 1 || pl.next !== 1 || !pl.rk || !pl.hint || !pl.btns || pl.over > 1) note(vp.name, 'fenêtre de placement incomplète : ' + JSON.stringify(pl));
   else if ((!pl.inBar || pl.panel || pl.legendHit)) note(vp.name, 'PC : placement pas dans le bandeau du bas, panneau encore là, ou terrains qui chevauchent : ' + JSON.stringify(pl));
@@ -472,7 +472,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             pics: pc ? 5 : document.querySelectorAll('#asheet .schips svg.sico').length, nus: !pc || (document.querySelectorAll('#asheet .sst').length === 4 && [...document.querySelectorAll('#asheet .sst')].every(e => +e.querySelector('b').textContent.replace(/\D/g, '') >= 0 && e.querySelector('small').textContent)),
             wpn: (window.kenbuArena3d && document.getElementById('boardwrap').classList.contains('a3d') ? true : [...document.querySelectorAll('.afig')].length > 0 && [...document.querySelectorAll('.afig')].every(g => g.querySelector('.awpn svg path'))) && !/[短刀太棒弓]/.test(document.getElementById('board').textContent + document.getElementById('asheet').textContent),
             joue: (() => { const j = document.querySelector('#asheet .joue'); if (!j) return null; const r = j.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(j); const q = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1.5 && Math.abs((r.left + r.right) / 2 - (q.left + q.right) / 2) <= 1.5; })(),
-            redAtk: [...document.querySelectorAll('#aturn .steps :is(.step, .sg).on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.targets(A, window.kenbuDebug.Arena.fighter(A, A.active)).length > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
+            redAtk: [...document.querySelectorAll('#aturn .steps :is(.step, .sg).on')].some(e => /Attaque/.test(e.textContent)), canAtk: window.kenbuDebug.Arena.assauts(A, window.kenbuDebug.Arena.fighter(A, A.active)).size > 0, terr: !!document.getElementById('aTerr'), terrInPanel: /contre \d|portée \d|terrain dégagé/.test(document.getElementById('aturn').textContent) }; });
         if (ui) {
           if (!ui.wpn) note(vp.name, 'arène : arme d\'un pion sans picto, ou kanji d\'arme encore affiché');
           if (ui.joue === false) note(vp.name, 'étiquette « Joue » : texte pas centré');
@@ -597,7 +597,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
               const free = (x, y) => x >= 0 && y >= 0 && x < v.w && y < v.h && !v.obs.includes(x + ',' + y) && !v.figs.some(f => f.x === x && f.y === y);
               const D = window.kenbuDebug.Arena, pas = D.neighbors(me).map(n => ({ n, loin: D.behind(me, n) })).find(({ n, loin }) => free(n.x, n.y) && free(loin.x, loin.y)); if (!pas) return null; // deux pas tout droit
               const was = window.kenbuFast; window.kenbuFast = false; a.visible = false; a.walkSeen = []; a.walkFaced = [];
-              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, ...pas.loin } : f) });
+              a.update({ ...v, figs: v.figs.map(f => f.id === me.id ? { ...f, course: undefined, ...pas.loin } : f) }); // marche inventée : sans la charge qu'il vient peut-être de faire
               const e = a.figs.get(me.id), wa = window.kenbuArena3d.cellWorld(pas.n.x, pas.n.y), fig = !!e.obj.getObjectByName('figurine'), t0 = performance.now(); let mid = 9;
               while (performance.now() - t0 < 1500) { a.frame(); mid = Math.min(mid, Math.hypot(e.obj.position.x - wa.x, e.obj.position.z - wa.z)); }
               const r = { seen: a.walkSeen.slice(), faced: a.walkFaced.slice(), mid, fig, id: me.id };

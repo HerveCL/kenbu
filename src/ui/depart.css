@@ -72,3 +72,5 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 @media(max-height:700px){.dchat{display:none}}
 /* fenêtre étroite (1 100 à 1 279 px) : portraits plus petits, pour que chaque troupe garde ses cinq armes lisibles */
 @media(max-width:1279px){.dpage{padding-left:26px;padding-right:26px;column-gap:28px;grid-template-columns:320px minmax(0,1fr)}.dgrille{column-gap:14px}.dpion{gap:10px}.dpor{--c:84px}.drec .rt{width:86px}.drec button{gap:6px;padding:0 2px;white-space:nowrap}.dopt button:has(.lvd){flex:1 1 auto;padding:4px 3px;gap:5px}.dopt .lvd{letter-spacing:-2px;margin-right:2px}}
+/* arme du clan, arme familière : à la suite du nom de l'arme */
+.darme small{grid-column:1/-1;text-align:right;font-size:15px;line-height:1.1;color:var(--sepia)}

@@ -37,7 +37,7 @@ test('écran de chargement : une connexion lente mais vivante va au bout, une co
 test('écran de chargement : les règles citées dans les phrases sont vraies', () => {
   const dit = (m: RegExp) => assert.ok(PHRASES.some(p => m.test(p)), String(m));
   dit(/katana.*une case de plus/); assert.strictEqual(WMOVE.katana, 1);
-  dit(/wakizashi.*1 de Défense/); assert.strictEqual(S.WEAPONS.wakizashi.defMod, 1);
+  dit(/wakizashi.*DÉF \+1/); assert.strictEqual(S.WEAPONS.wakizashi.defMod, 1);
   dit(/cavalier.*marais.*deux points/); assert.strictEqual(S.moveCost('riziere', 'cavalier'), 2);
   for (const p of PHRASES) assert.ok(p.length < 90, p);
 });

@@ -1,5 +1,6 @@
 /* Kenbu – carte des « Trois provinces » (maquette acceptée par Hervé, 24/12/2026) : la carte ancienne, chaque terre lavée à la couleur du clan qui la tient ;
  * une province prise passe au rouge des Hishi. Les règles restent dans src/engine/campaign.ts. */
+import { phraseClan } from './armeTexte';
 import './provinces.css';
 import * as C from '../engine/campaign';
 import { CARACTERES } from '../engine/clans';
@@ -47,7 +48,7 @@ export function provincesHtml(c: C.Campaign, sel: C.MapNode | null, W: number, H
   let fiche = '';
   if (sel) {
     const [t, mot] = o.terrain[sel.relief], koku = C.recolteDe(sel.province);
-    fiche = `<div class="pf pq"><b>${emblemeDe(aspectDe(sel.clan))}${sel.province}</b><span>Clan ${sel.clan}</span></div>${fait('Terrain', terrainPicto(t, 20) + mot)}${fait('Récolte', `${RECOLTE(koku)}, ${koku} ${kokuIcon(15)}`)}${fait('Ses habitudes', `Il ${CARACTERES[sel.clan!].texte}`)}`;
+    fiche = `<div class="pf pq"><b>${emblemeDe(aspectDe(sel.clan))}${sel.province}</b><span>Clan ${sel.clan}</span></div>${fait('Terrain', terrainPicto(t, 20) + mot)}${fait('Récolte', `${RECOLTE(koku)}, ${koku} ${kokuIcon(15)}`)}${fait('Ses habitudes', `Il ${CARACTERES[sel.clan!].texte}. ${phraseClan(sel.clan)}`)}`;
   }
   return `<div class="pcarte"><img class="pimg" src="${o.carte}" alt="" style="left:${(-v.x * v.k).toFixed(1)}px;top:${(-v.y * v.k).toFixed(1)}px;width:${(IMG.w * v.k).toFixed(1)}px;height:${(IMG.h * v.k).toFixed(1)}px"><div class="pvoile" style="background-image:url(${o.papier})"></div>
     <svg class="pterres" width="${W}" height="${H}"><defs><filter id="pbord" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="4" seed="4"/><feDisplacementMap in="SourceGraphic" scale="${(20 * v.k).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/></filter></defs>${terres}</svg>${noms}

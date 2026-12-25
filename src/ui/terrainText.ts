@@ -4,18 +4,19 @@ import { TERRAINS, type TerrainKey } from '../engine/board';
 import { bowRange, type ArenaState } from '../engine/arena';
 
 const pts = (n: number) => `${n} point${n > 1 ? 's' : ''}`;
-const COMBAT: Record<TerrainKey, string> = {
-  plaine: 'aucun bonus.',
-  bambou: 'wakizashi +1 Dégât, nodachi −1 Dégât.',
-  colline: 'défenseurs +1 Défense.',
-  riziere: 'Mouvement −1 (kiba-musha −2), kiba-musha Initiative −2.',
+const COMBAT: Record<TerrainKey, string[]> = {
+  plaine: [],
+  bambou: ['Wakizashi : DÉG +1', 'Nodachi : DÉG −1'],
+  colline: ['Défenseurs : DÉF +1'],
+  riziere: ['MVT −1', 'Kiba-musha : MVT −2', 'Kiba-musha : INI −2', 'Pas de charge'],
 };
 
-export function terrainPlateau(t: TerrainKey): string {
+/** Un effet par ligne (Hervé, 24/12/2026) : jamais deux effets à la suite dans une phrase. */
+export function terrainPlateau(t: TerrainKey): string[] {
   const T = TERRAINS[t];
-  return `traversée ${pts(T.cost)}` + (T.costCav && T.costCav !== T.cost ? ` (kiba-musha ${T.costCav})` : '') + '.';
+  return [`À traverser : ${pts(T.cost)}`, ...(T.costCav && T.costCav !== T.cost ? [`Kiba-musha : ${pts(T.costCav)}`] : [])];
 }
 /** Effets en combat ; le nombre d'obstacles n'est plus écrit (« pas nécessaire », Hervé le 15/12/2026). */
-export function terrainCombat(t: TerrainKey): string {
-  return `${COMBAT[t]} Arc : portée ${bowRange({ terrain: t } as ArenaState)}.`;
+export function terrainCombat(t: TerrainKey): string[] {
+  return [...COMBAT[t], `Arc : portée ${bowRange({ terrain: t } as ArenaState)}`];
 }
