@@ -1,0 +1,26 @@
+/* Kenbu – carte des « Trois provinces » (provinces.ts), selon le design system : outils nus sur le papier, lavis d'encre en bas. */
+#campagne .pcarte{position:absolute;inset:0;overflow:hidden;background:#e9e1cd;color:var(--sepia);font:400 17px/1.4 Faustina,serif}
+.pcarte :is(.pimg,.pvoile,.pterres){position:absolute}
+.pcarte .pimg{max-width:none}
+.pcarte .pvoile{inset:0;background-size:cover;background-position:center;-webkit-mask:radial-gradient(ellipse 42% 47% at 47% 47%,#0000 55%,#000c 100%);mask:radial-gradient(ellipse 42% 47% at 47% 47%,#0000 55%,#000c 100%)}
+.pterres{inset:0}
+.terre .lavis{opacity:.56;mix-blend-mode:multiply}.terre .lavis.neige{opacity:.5;mix-blend-mode:normal}
+.terre .trait{fill:none;stroke-width:2.5}
+.terre[data-node]{cursor:pointer}.terre[data-node]:hover .trait{stroke-width:4}.terre.on .trait{stroke-width:5}
+#campagne .pnom{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:4px;padding:9px 16px;border:0;box-shadow:none;border-radius:6px;white-space:nowrap;color:var(--sepia);background:radial-gradient(ellipse closest-side,#f3ead2f2 45%,#f3ead2b0 70%,#f3ead200)}
+.pnom b{display:flex;align-items:center;gap:9px;font:700 22px/1.1 Faustina,serif}.pnom span{display:flex;align-items:center;gap:7px;font:400 17px/1.1 Faustina,serif}
+.pnom .mon,.pf .mon{width:24px;height:24px;flex:none}
+#campagne .pnom.on{background:#4a2c18;color:#f3ead2}
+#campagne button.pnom:not(.on):hover b{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+#campagne .pnom:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+:is(.ptitre,.pavoir)::before{content:"";position:absolute;inset:-60px -70px;z-index:-1;background:radial-gradient(ellipse closest-side,#f3ead2 45%,#f3ead200)}
+.ptitre{position:absolute;isolation:isolate;left:52px;top:64px;width:430px}.ptitre h1{margin:0 0 6px;font:700 42px/1.1 Faustina,serif}.ptitre p{margin:0;text-wrap:balance}
+.pavoir{position:absolute;isolation:isolate;right:52px;top:46px;display:grid;justify-items:end;gap:8px}
+.pavoir span{display:flex;align-items:center;gap:9px}.pavoir b{font:700 22px/1 Faustina,serif}
+.pmenu{position:absolute;left:46px;top:16px;display:flex;gap:18px}
+#campagne .pband{min-height:112px;box-sizing:border-box;padding:8px 52px 12px;gap:48px}
+.pf{display:grid;gap:3px;white-space:nowrap}.pf small{font:400 15px/1.2 Faustina,serif;color:#cdc2ab}
+.pf span{display:flex;align-items:center;gap:8px;font:400 17px/1.25 Faustina,serif}.pq b{display:flex;align-items:center;gap:9px;font:700 22px/1.2 Faustina,serif}
+.pf:last-of-type span{white-space:normal;max-width:34ch}
+.pvide{flex:1}
+@media(max-width:1500px){#campagne .pband{gap:30px;padding:8px 32px 12px}.ptitre{left:32px;width:330px}.ptitre h1{font-size:32px}.pavoir{right:32px}.pmenu{left:26px}}

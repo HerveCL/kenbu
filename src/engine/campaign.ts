@@ -12,9 +12,9 @@ import { cleVisage, PROMU, portraitValide } from './personnages';
 
 export const STEPS = 8;
 /** Nombre d'étapes d'une campagne : celui de sa carte (les campagnes commencées avec 6 étapes se finissent en 6). */
-export const stepsOf = (c: { nodes: MapNode[] }) => Math.max(...c.nodes.map(n => n.step)) + 1;
-/** Plafond de points du clan selon l'étape (à partir de 0) : 6, puis 7 après la 2e bataille, puis 8 au château. */
-export const capFor = (step: number, steps = STEPS) => (step < 2 ? 6 : step < steps - 1 ? 7 : 8);
+export const stepsOf = (c: { nodes: MapNode[]; genre?: 'provinces' }) => (c.genre ? CONQUETE.length : Math.max(...c.nodes.map(n => n.step)) + 1);
+/** Plafond de points du clan selon l'étape (à partir de 0) : 6, puis 7 après la 2e bataille, puis 8 au château. « Les trois provinces » : 6, puis 1 de plus par province prise. */
+export const capFor = (step: number, steps = STEPS) => (steps === CONQUETE.length ? 6 + Math.min(step, 2) : step < 2 ? 6 : step < steps - 1 ? 7 : 8);
 /** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %, puis 50 % en cas de défaite, règle « retraite » du 21/12/2026). */
 export const SURVIVE = { won: 0.75, lost: 0.5 };
 export const MAX_WOUNDS = 2;
@@ -55,11 +55,21 @@ export const START_PROVINCE = 'Mikawa', CASTLE_PROVINCE = 'Ōmi';
  *  puis redescend sur Ōmi par l'ouest. Chaque liste est rangée du nord au sud, pour que les routes relient des voisines ; les provinces trop proches d'Ōmi ou l'une de l'autre (Owari, Mino, Iga) sont écartées pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026). */
 export const STEP_PROVINCES: string[][] = [[], ['Shinano', 'Kai', 'Suruga'], ['Sagami', 'Kazusa', 'Izu'], ['Shimotsuke', 'Kōzuke', 'Musashi'], ['Echigo', 'Etchū', 'Hida'], ['Echizen', 'Tamba', 'Ise'], ['Harima', 'Settsu', 'Kii']];
 
+/** « Les trois provinces » (Hervé, 24/12/2026) : une campagne courte. Le clan tient Mikawa et prend les trois provinces voisines, dans l'ordre qu'il veut.
+ *  `koku` : la récolte. Chaque province tenue donne la sienne après chaque victoire, en plus du butin : l'ordre des conquêtes compte.
+ *  Tout le reste suit les règles de la campagne ; une bataille perdue laisse la province à l'ennemi, on peut y revenir. */
+export const CONQUETE: { province: string; clan: string; koku: number }[] = [
+  { province: 'Suruga', clan: 'Mitsuboshi', koku: 6 }, { province: 'Shinano', clan: 'Yukishiro', koku: 8 }, { province: 'Ise', clan: 'Kurogane', koku: 12 },
+];
+/** Expérience moyenne des ennemis selon le nombre de provinces déjà prises. */
+export const XP_CONQUETE = [0, 1, 2];
+export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
+
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 export interface Campaign {
-  version: 1; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
+  version: 1; /** « Les trois provinces » ; absent : la grande campagne */ genre?: 'provinces'; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
   nodes: MapNode[]; path: number[]; step: number;
   clan: Member[]; lord: number; nextCid: number; koku: number; kits: number;
   /** Troupes à qui le joueur a confié un kit (cid) ; voir porteurs(), qui complète et corrige cette liste. */
@@ -132,16 +142,21 @@ export function makeMap(seed: number): MapNode[] {
   return nodes;
 }
 
+/** Les trois provinces à prendre ; `step` = provinces déjà prises, fixé en y entrant. */
+const provincesAPrendre = (): MapNode[] => CONQUETE.map((p, id) => ({ id, step: 0, kind: 'bataille', province: p.province, relief: PROVINCES.find(x => x.name === p.province)!.relief, next: [], clan: p.clan }));
+/** Provinces prises (« Les trois provinces »). */
+export const prises = (c: Campaign) => c.nodes.filter(n => c.results[n.id] === 'victoire');
+
 // ---------- début ----------
 /** Nouvelle campagne. Le clan doit valoir 6 points au plus et compter au moins un daimyō : le premier est le seigneur, sa mort met fin à la campagne. */
-export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; ai?: AiLevel; clan: ClanEntry[] }): Campaign {
+export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; ai?: AiLevel; clan: ClanEntry[]; genre?: 'provinces' }): Campaign {
   const seed = opts.seed || 1;
   const pts = opts.clan.reduce((a, e) => a + cost(e.type), 0);
   if (pts > capFor(0)) throw new Error('Clan trop grand pour la campagne');
   if (!opts.clan.some(e => e.type === 'roi')) throw new Error('Il faut un daimyō pour mener la campagne');
   const c: Campaign = {
-    version: 1, seed, mode: opts.mode || 'normal', ai: opts.ai || 'normal', nodes: makeMap(seed), path: [], step: 0,
-    clan: [], lord: 0, nextCid: 1, koku: 0, kits: KITS_START, memorial: [], status: 'en_cours', log: [], results: {},
+    version: 1, seed, mode: opts.mode || 'normal', ai: opts.ai || 'normal', nodes: opts.genre ? provincesAPrendre() : makeMap(seed), path: [], step: 0,
+    clan: [], lord: 0, nextCid: 1, koku: 0, kits: KITS_START, memorial: [], status: 'en_cours', log: [], results: {}, ...(opts.genre ? { genre: opts.genre } : {}),
   };
   const rand = rng(seed * 613 + 1);
   opts.clan.forEach(e => join(c, e.type, e.weapon, rand, e.name, e.portrait));
@@ -174,6 +189,7 @@ export function repair(c: Campaign): Campaign {
 /** Provinces où l'on peut aller maintenant. */
 export function choices(c: Campaign): MapNode[] {
   if (c.status !== 'en_cours' || c.current || c.step >= stepsOf(c)) return [];
+  if (c.genre) return c.nodes.filter(n => c.results[n.id] !== 'victoire');
   if (!c.path.length) return c.nodes.filter(n => n.step === 0);
   return node(c, c.path[c.path.length - 1]).next.map(id => node(c, id));
 }
@@ -193,6 +209,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
     const type: UnitType = pts >= 2 && rand() < car.cavalier ? 'cavalier' : 'soldat';
     out.push({ type, weapon: arme() }); pts -= cost(type);
   }
+  if (c.genre) { out.forEach(e => { e.xp = Math.max(0, Math.round(XP_CONQUETE[n.step] + (n.step ? (rand() - 0.5) * 2 : 0))); }); return out; }
   // expérience : aucune aux 2 premières étapes, puis de 2 à 5 XP environ jusqu'au château (même force finale quel que soit le nombre d'étapes), +2 en élite et au château
   const bonus = n.kind === 'elite' || n.kind === 'chateau' ? 2 : 0;
   out.forEach(e => { e.xp = n.step < GREEN_STEPS ? 0 : Math.max(0, Math.round(n.step * 5.5 / (steps - 1) + bonus + (rand() - 0.5) * 2)); });
@@ -206,6 +223,7 @@ export const PAYS_RELIEF: Record<Relief, TerrainKey> = { plaine: 'plaine', monta
 export function enter(c: Campaign, id: number): Game | null {
   const n = choices(c).find(x => x.id === id);
   if (!n) throw new Error('Province hors du chemin');
+  if (c.genre) n.step = c.step;
   c.path.push(id); c.rest = undefined; c.gains = undefined;
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
@@ -227,9 +245,11 @@ export function porteurs(c: Campaign): Map<number, number> {
   for (let k = 0; k < c.kits && rang.length; k++) { const m = rang[k % rang.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
   return kitOf;
 }
+/** Une province attaquée une seconde fois après une défaite ne rejoue pas la même bataille ni les mêmes tirages. */
+const assaut = (c: Campaign) => (c.genre ? (c.path.length - 1) * 7919 : 0);
 /** Partie de la bataille en cours (la même à chaque essai). */
 export function battle(c: Campaign): Game {
-  const n = node(c, c.current!.node), seed = (c.seed * 101 + n.id * 7) >>> 0 || 1;
+  const n = node(c, c.current!.node), seed = (c.seed * 101 + n.id * 7 + assaut(c)) >>> 0 || 1;
   const g = newGame({ seed, terrain: true, shape: 'allonge', pays: PAYS_RELIEF[n.relief] });
   g.rules = { renfort: true };
   const rand = rng(seed * 3 + 1);
@@ -276,7 +296,7 @@ function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
 
 // ---------- après la bataille ----------
 export interface Outcome {
-  won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
+  won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; /** part de `koku` : récolte des provinces tenues, celle qu'on vient de prendre comprise */ recolte: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number }[];
   lordDead: boolean; canRetry: boolean;
 }
@@ -285,10 +305,10 @@ export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.n
 /** Conséquences d'une bataille finie : XP, sort des pions tombés (75 % / 25 %), blessures, koku. Ne change rien tant qu'on n'appelle pas accept. */
 export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome & { members: Member[] } {
   const n = node(c, c.current!.node), won = g.winner === 0;
-  const rand = rng(c.seed * 557 + n.id * 13 + (c.current!.retried ? 99 : 0));
+  const rand = rng(c.seed * 557 + n.id * 13 + assaut(c) + (c.current!.retried ? 99 : 0));
   const members: Member[] = JSON.parse(JSON.stringify(c.clan));
   const kits = g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0);
-  const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, kills: 0, kits, porteurs: g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid!), wounded: [], dead: [], lordDead: false, canRetry: false };
+  const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, recolte: 0, kills: 0, kits, porteurs: g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid!), wounded: [], dead: [], lordDead: false, canRetry: false };
   members.forEach(m => {
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
     if (alive) { m.xp = alive.xp; return; }
@@ -307,6 +327,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   res.kills = reports.reduce((a, r) => a + r.dead.filter(d => d.owner === 1).length, 0);
   const mult = n.kind === 'elite' ? 2 : 1;
   res.koku = won ? (GAINS.victoire + GAINS.ennemi * res.kills) * mult + (res.goal ? OBJECTIVE_KOKU : 0) : GAINS.defaite;
+  if (won && c.genre) { res.recolte = [...prises(c), n].reduce((a, p) => a + recolteDe(p.province), 0); res.koku += res.recolte; }
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
@@ -317,10 +338,11 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   c.clan = o.members; c.clan.forEach(m => { delete m.neuf; });
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
   c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
-  c.current = undefined; c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
+  c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
   if (!c.clan.length) return lose(c, 'Ton clan est anéanti.');
+  if (c.genre && !choices(c).length) { c.status = 'gagnee'; c.log.push('Les trois provinces sont à toi.'); }
   if (n.kind === 'chateau') { if (o.won) { c.status = 'gagnee'; c.log.push('Le château du clan ' + n.clan + ' est pris.'); } else lose(c, 'Le château a tenu.'); }
 }
 function lose(c: Campaign, why: string) { c.status = 'perdue'; c.lostWhy = why; c.log.push(why); }

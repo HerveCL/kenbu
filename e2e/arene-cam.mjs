@@ -19,7 +19,7 @@ const posee = () => page.waitForFunction(() => { const s = window.kenbuArena3d.c
 // caméra posée, puis lue : si elle repart entre les deux, on attend encore
 const camPosee = async () => { let c; do { await posee(); c = await cam(); } while (c.gliding); if (!c.manual && Math.abs(c.now.zoom - c.to.zoom) + Math.abs(c.now.x - c.to.x) + Math.abs(c.now.z - c.to.z) > 0.001) note('caméra', 'posée ailleurs que sur la vue voulue ' + JSON.stringify(c)); return c; };
 
-await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&adversaire=Mitsuboshi'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
 await page.evaluate(() => [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [2, 9, 0, 5][(i + o) % 4]; })));
 await page.waitForFunction(() => window.kenbuArena3d);

@@ -35,7 +35,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-pc/.test(a.src)) note(name, 'accueil : mauvaise image de fond ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== (withSave ? 'aResume,' : '') + 'aNew,aCamp,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== (withSave ? 'aResume,' : '') + 'aCamp,aProv,aNew,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
@@ -188,7 +188,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   };
   await page.goto(Q + 'seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : ''));
 
-  // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Nouvelle partie » ; pas de « Reprendre » sans sauvegarde
+  // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Bataille rapide » ; pas de « Reprendre » sans sauvegarde
   await checkAccueil(page, vp.name, false);
   await page.click('#aNew');
   if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
@@ -232,11 +232,11 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
   await page.evaluate(() => { window.kenbuFast = true; });
-  { // « Nouvelle partie » en une grande page de papier (Hervé, 22/12/2026)
+  { // « Bataille rapide » en une grande page de papier (Hervé, 22/12/2026)
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
       return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
         clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.map(b => b.querySelector('.cout').textContent).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1), pts: d.querySelector('.dban').textContent.trim() }; });
-    if (!p || p.titre !== 'Nouvelle partie' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1' || p.couts !== '3 de renommée,2 de renommée,1 de renommée' || p.chiffres !== '3,2,1' || !/^Renommée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Nouvelle partie » mal construite : ' + JSON.stringify(p));
+    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1' || p.couts !== '3 de renommée,2 de renommée,1 de renommée' || p.chiffres !== '3,2,1' || !/^Renommée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
     // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, avec sa phrase
     if (vp.name === 'difficile') {
@@ -452,8 +452,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     const st = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, ar = d.arena; return { w: g.winner, t: g.turn, modal: !document.getElementById('modal').hidden,
       arena: !!ar, done: ar && ar.done, mine: ar && !ar.done && !ar.A.winner && d.Arena.fighter(ar.A, ar.A.active).owner === 0 && !!document.getElementById('aPass') && !document.getElementById('aPass').disabled, turnCount: g.turnCount, endable: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (st.arena) {
-      if (!shot.pics) { shot.pics = true; // tous les portraits de l'arène affichés, ceux de l'adversaire compris, sans avoir à cliquer
-        const pics = await page.waitForFunction(() => { const im = [...document.querySelectorAll('#fstrip .portrait img, #afrise .portrait img')]; return im.length > 0 && im.every(i => i.complete && i.naturalWidth > 0) && window.kenbuDebug.portraitsLoaded?.() === window.kenbuDebug.portraitCount?.(); }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+      if (!shot.pics) { shot.pics = true; // tous les portraits de l'arène affichés, ceux de l'adversaire compris, sans avoir à cliquer (attente longue : sur GitHub, une seule image du jeu complet peut prendre 45 s, et les portraits du clan rival arrivent au début de la bataille)
+        const pics = await page.waitForFunction(() => { const im = [...document.querySelectorAll('#fstrip .portrait img, #afrise .portrait img')]; return im.length > 0 && im.every(i => i.complete && i.naturalWidth > 0) && window.kenbuDebug.portraitsLoaded?.() === window.kenbuDebug.portraitCount?.(); }, null, { timeout: 180000, polling: 250 }).then(() => true).catch(() => false);
         // un portrait dont le premier envoi échoue, sans que rien ne redessine l'écran (fiche d'un pion adverse touché sur le plateau) : il doit finir par s'afficher
         const retried = await page.evaluate(async () => { const src = document.querySelector('.portrait img').getAttribute('src') + '?essai=1', s = document.createElement('span'); s.className = 'portrait'; s.innerHTML = `<img src="${src}" alt="">`; document.body.appendChild(s);
           const img = s.firstChild; for (let i = 0; i < 40 && !(img.complete && img.naturalWidth > 0); i++) await new Promise(r => setTimeout(r, 100)); const ok = img.complete && img.naturalWidth > 0; s.remove(); return ok; });
@@ -681,13 +681,13 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       console.log(vp.name, 'suite de la partie en version allégée, au tour', st.turnCount);
       continue;
     }
-    if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Nouvelle partie » avec confirmation, raccourcis clavier
+    if (!uiChecked) { // barre d'action, annuler pas à pas, menu « Bataille rapide » avec confirmation, raccourcis clavier
       uiChecked = true;
       const bar = await page.evaluate(() => { const r = document.getElementById('actionbar').getBoundingClientRect(), b = document.getElementById('endTurn');
         return { top: r.top, bottom: r.bottom, h: innerHeight, label: b ? b.textContent : document.querySelector('#actionbar .bact').textContent, dis: !b || b.disabled }; });
       if (bar.bottom > bar.h + 1 || bar.top < 0) note(vp.name, 'barre d\'action hors de l\'écran : ' + JSON.stringify(bar));
       if (!bar.dis || !/(Encore 3 points|3 points à dépenser)/.test(bar.label)) note(vp.name, 'bouton de fin du tour avant de jouer : ' + JSON.stringify(bar));
-      if (await page.$('#panel #restart')) note(vp.name, '« Nouvelle partie » encore à côté de la fin du tour');
+      if (await page.$('#panel #restart')) note(vp.name, '« Bataille rapide » encore à côté de la fin du tour');
       const p1 = (await page.evaluate(() => window.kenbuDebug.S.aiPlan(window.kenbuDebug.game)))[0];
       const snap = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.movesLeft, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r])]));
       const s0 = await snap();
@@ -914,7 +914,7 @@ if (joue('divers')) { // PC à écran tactile : pincer à deux doigts zoome le p
   }
   await ctx.close();
 }
-if (joue('divers')) { // « Nouvelle partie » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
+if (joue('divers')) { // « Bataille rapide » sur l'accueil alors qu'une partie est sauvegardée : on ne redemande pas « Reprendre / Abandonner » (Hervé, 21/12/2026)
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   await page.goto(Q + 'seed=5');
   await page.evaluate(() => { localStorage.setItem('kenbu.tuto.v1', '1'); const S = window.kenbuDebug.S, g = S.newGame({ seed: 5, terrain: true }), rand = S.rng(5);
@@ -923,8 +923,8 @@ if (joue('divers')) { // « Nouvelle partie » sur l'accueil alors qu'une partie
   await page.reload();
   if (!(await page.isVisible('#aResume'))) note('accueil', 'pas de « Reprendre la partie » avec une sauvegarde');
   await page.click('#aNew'); await page.waitForTimeout(200);
-  if (await page.isVisible('#resume') || await page.isVisible('#dropSave')) note('accueil', '« Nouvelle partie » redemande de reprendre ou d\'abandonner la partie');
-  if (!(await page.isVisible('#randClan'))) note('accueil', '« Nouvelle partie » ne mène pas à la composition du clan');
+  if (await page.isVisible('#resume') || await page.isVisible('#dropSave')) note('accueil', '« Bataille rapide » redemande de reprendre ou d\'abandonner la partie');
+  if (!(await page.isVisible('#randClan'))) note('accueil', '« Bataille rapide » ne mène pas à la composition du clan');
   await page.screenshot({ path: 'shots/accueil-nouvelle-partie.png' });
   await ctx.close();
 }

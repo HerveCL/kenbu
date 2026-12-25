@@ -1,6 +1,6 @@
 /* Kenbu – bandeaux « lavis d'encre » du plateau et de l'arène sur PC (choix d'Hervé le 22/12/2026).
    La forme dit la fonction : s'informer = texte nu, consulter = chip arrondie, décider = le seul sceau de l'écran, gestes secondaires = pictos avec infobulle. */
-import { aspectAdverse, BLASONS, TEAM } from './blason';
+import { aspectAdverse, BLASONS, TEAM, type Aspect } from './blason';
 import type { Player } from '../engine/board';
 
 /** « Annuler » : flèche retour, collée à ce qu'elle annule. */
@@ -34,6 +34,8 @@ export function lames(owner: Player, hp: number, max: number, loss = 0): string 
 }
 /** Emblème du clan sur les portraits de la file (losange Hishi, trois points Mitsuboshi, carré de fer Kurogane, cristal de neige Yukishiro) : on reconnaît les camps sans la couleur. */
 export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${TEAM[t]}"/>${t ? BLASONS[aspectAdverse()].mon + (BLASONS[aspectAdverse()].bord ? `<circle cx="10" cy="10" r="9.3" fill="none" stroke="${BLASONS[aspectAdverse()].bord}" stroke-width="1.4"/>` : '') : '<path d="M10 3.6 15.6 10 10 16.4 4.4 10Z" fill="#f3ead2"/>'}</svg>`;
+/** Emblème d'un clan précis, sans toucher à l'adversaire de la bataille ; `null` : les Hishi. */
+export const emblemeDe = (a: Aspect | null) => { const b = a && BLASONS[a]; return b ? `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="${b.cerne ? 9.3 : 10}" fill="${b.fond}"${b.cerne ? ` stroke="${b.cerne}" stroke-width="1.2"` : ''}/>${b.mon}</svg>` : embleme(0); };
 /** Expérience : étoiles gagnées et à gagner (3 au plus). */
 export const etoiles = (niveau: number, xp: number) => `<span class="bxp" title="Niveau ${niveau}, ${xp} XP">${'★'.repeat(niveau - 1)}<i>${'☆'.repeat(Math.max(0, 4 - niveau))}</i></span>`;
 /** Chiffres du pion : texte nu, valeur puis abréviation (ATT, DÉF, DÉG… : choix d'Hervé, 22/12/2026) ; le mot entier au survol. */
