@@ -1,10 +1,10 @@
 /* Kenbu – schémas des bonus de combat (choix d'Hervé, 25/12/2026 : « B et C ensemble » ; « les schémas sont très parlants, plus que des longues phrases »).
-   Cinq règles, un petit dessin en hexagones pour chacune, le même partout : en grand dans le chapitre « Les bonus » des règles du jeu, où il joue la règle,
+   Sept règles, un petit dessin en hexagones pour chacune, le même partout : en grand dans le chapitre « Les bonus » des règles du jeu, où il joue la règle,
    et en petit dans l'arène, sur un papier, la première fois que la règle compte. Dessin SVG, sans image. */
 import * as Arena from '../engine/arena';
 import { SHIELD } from './pictos';
 
-export type Bonus = 'charge' | 'deux' | 'cote' | 'garde' | 'quitter';
+export type Bonus = 'charge' | 'deux' | 'cote' | 'garde' | 'quitter' | 'ordre' | 'repli';
 /** Nom, effet et phrase de chaque règle : les mêmes mots dans les règles du jeu et dans l'arène. */
 export const BONUS: Record<Bonus, { nom: string; effet: string; phrase: string; alt: string }> = {
   charge: { nom: 'La charge', effet: 'DÉG +1', phrase: 'Un kiba-musha avance de deux cases en ligne droite, puis frappe.', alt: 'Un cavalier avance de deux cases en ligne droite, puis frappe l\'ennemi devant lui.' },
@@ -12,8 +12,10 @@ export const BONUS: Record<Bonus, { nom: string; effet: string; phrase: string; 
   cote: { nom: 'Côte à côte', effet: 'DÉF +1', phrase: 'Deux ashigaru voisins se protègent, sauf à deux contre un.', alt: 'Deux ashigaru sur des cases voisines ont chacun un bouclier.' },
   garde: { nom: 'La garde', effet: 'Coup ÷ 2', phrase: 'Au lieu de frapper : premier coup au contact divisé par deux, puis riposte. Jamais deux tours de suite.', alt: 'Un guerrier en garde encaisse un coup réduit de moitié, puis riposte.' },
   quitter: { nom: 'Quitter un ennemi', effet: 'Un coup reçu', phrase: 'Si son INI est égale ou plus forte, il te frappe quand tu t\'éloignes.', alt: 'Un guerrier s\'éloigne d\'un ennemi, qui le frappe.' },
+  ordre: { nom: 'L\'ordre', effet: 'Un tour de plus', phrase: 'Une fois par combat, au lieu d\'attaquer, ton daimyō fait jouer un allié tout de suite.', alt: 'Un daimyō désigne un allié, qui avance et frappe aussitôt.' },
+  repli: { nom: 'Le repli', effet: 'Un homme sauvé', phrase: 'Il sort par le bord de ton camp, s\'il a déjà combattu. Un seul par bataille, et sans XP.', alt: 'Un guerrier blessé quitte le combat par le bord de son camp.' },
 };
-export const ORDRE = ['charge', 'deux', 'cote', 'garde', 'quitter'] as const satisfies readonly Bonus[];
+export const ORDRE = ['charge', 'deux', 'cote', 'garde', 'quitter', 'ordre', 'repli'] as const satisfies readonly Bonus[];
 
 /** Un ennemi au contact peut-il venir le frapper avant son prochain tour ? S'il n'a lui-même personne à frapper, c'est le bon moment pour se mettre en garde. */
 const menace = (A: Arena.ArenaState, f: Arena.Fighter) => Arena.alive(A).some(e => e.side !== f.side && !e.bow && Arena.dist(e, f) - 1 <= e.move);
@@ -22,9 +24,11 @@ export function bonusEnJeu(A: Arena.ArenaState, f: Arena.Fighter): Bonus[] {
   const out: Bonus[] = [], ici = Arena.targets(A, f), dit = (w: Arena.Why) => ici.some(t => t.why?.includes(w));
   const zone = A.moved ? [] : [...Arena.reach(A, f).values()];
   if (zone.some(c => Arena.auPassage(A, f, c).length)) out.push('quitter');
+  const r = f.hp * 2 <= f.max ? Arena.repliDe(A, f) : null; if (r?.sortie && !r.mortel) out.push('repli');
   const el = zone.length ? Arena.elans(A, f) : null;
   if (dit('charge') || (el?.size && zone.some(c => Arena.targets(A, f, c, el).some(t => t.why?.includes('charge'))))) out.push('charge');
   if (dit('garde') || (Arena.peutGarder(A, f) && menace(A, f) && !Arena.assauts(A, f).size)) out.push('garde');
+  if (!Arena.assauts(A, f).size && Arena.aOrdonner(A, f).some(o => Arena.assauts({ ...A, active: o.id, moved: false }, o).size)) out.push('ordre'); // lui n'a personne à frapper, un allié si
   if (dit('deux')) out.push('deux');
   if (dit('cote') || (f.type === 'soldat' && Arena.coteACote(A, f))) out.push('cote');
   return out;
@@ -40,7 +44,7 @@ const RANGEES = [5, 4, 5];
 const COIN = [0, 1, 2, 3, 4, 5].map(i => Math.PI / 3 * i + Math.PI / 6);
 const grille = (allumees: string[]) => RANGEES.map((n, r) => Array.from({ length: n }, (_, c) => { const [x, y] = centre(c, r);
   return `<polygon class="h${allumees.includes(c + ',' + r) ? ' on' : ''}" points="${COIN.map(a => n1(x + R * Math.cos(a)) + ',' + n1(y + R * Math.sin(a))).join(' ')}"/>`; }).join('')).join('');
-const pion = ([x, y]: P, moi: boolean, chevrons: 1 | 2) => `<g class="${moi ? 'moi' : 'eux'}" transform="translate(${n1(x)} ${n1(y)})"><circle r="14.5"/>${Array.from({ length: chevrons }, (_, i) => `<path d="M-5.5 ${n1(2 - (chevrons - 1) * 2.7 + i * 5.4)}l5.5-4.4l5.5 4.4"/>`).join('')}</g>`;
+const pion = ([x, y]: P, moi: boolean, chevrons: 1 | 2 | 3) => `<g class="${moi ? 'moi' : 'eux'}" transform="translate(${n1(x)} ${n1(y)})"><circle r="14.5"/>${Array.from({ length: chevrons }, (_, i) => `<path d="M-5.5 ${n1(2 - (chevrons - 1) * 2.7 + i * 5.4)}l5.5-4.4l5.5 4.4"/>`).join('')}</g>`;
 /** Flèche de `a` vers `b`, en laissant `da` et `db` libres aux deux bouts. */
 function fleche(a: P, b: P, genre: '' | 'coup' | 'eux' | 'pointille' = '', da = 16, db = 17): string {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < da + db + 4) return '';
@@ -83,6 +87,14 @@ const SCENE: Record<Bonus, (t: number) => string> = {
     const a = centre(2, 1), c = centre(0, 1), x = centre(3, 1), debut = entre(a, c, 0.18), m = t < 1.6 ? entre(a, debut, doux((t - 0.6) / 0.4)) : entre(debut, c, doux((t - 1.6) / 0.9));
     return grille([]) + (t > 0.6 ? fleche(m, c, 'pointille', 17, 4) : '') + pion(elan(x, a, (t - 1) / 0.4), false, 2) + pion(m, true, 1) + mot([m[0], m[1] - 26], '−2 PV', doux((t - 1.15) / 0.2) * (1 - doux((t - 3.3) / 0.4)));
   },
+  ordre(t) {
+    const d = centre(0, 0), a = centre(1, 2), b = centre(2, 2), x = centre(3, 2), m = entre(a, b, doux((t - 1.6) / 0.6)), ok = t > 0.7;
+    return grille(ok ? [t < 1.6 ? '1,2' : t < 2.2 ? '' : '2,2'] : []) + (ok && t < 1.7 ? fleche(d, a, 'pointille', 17, 18) : '') + pion(d, true, 3) + pion(x, false, 1) + pion(elan(m, x, (t - 2.4) / 0.4), true, 1) + mot([d[0] + 58, d[1] + 5], 'ordre !', doux((t - 0.6) / 0.2) * (1 - doux((t - 3.3) / 0.4)));
+  },
+  repli(t) {
+    const a = centre(2, 1), c = centre(0, 1), x = centre(4, 0), m: P = [entre(a, c, doux((t - 0.8) / 1))[0] - 44 * doux((t - 1.8) / 0.5), a[1]], part = 1 - 0.8 * doux((t - 2) / 0.4);
+    return grille(t > 0.5 ? ['0,1'] : []) + (t > 0.5 && t < 1.7 ? fleche(m, c, 'pointille', 17, 4) : '') + pion(x, false, 2) + `<g opacity="${part.toFixed(2)}">${pion(m, true, 1)}</g>` + mot([centre(1, 0)[0] - 22, centre(0, 1)[1] + 34], 'vivant', doux((t - 2.2) / 0.3));
+  },
 };
 /** La même règle en une seule image, avec des flèches. */
 const FIXE: Record<Bonus, () => string> = {
@@ -91,6 +103,8 @@ const FIXE: Record<Bonus, () => string> = {
   cote: () => grille(['1,1', '1,2']) + fleche(centre(3, 1), centre(1, 1), 'eux') + pion(centre(1, 1), true, 1) + pion(centre(1, 2), true, 1) + pion(centre(3, 1), false, 2) + bouclier(centre(1, 1)) + bouclier(centre(1, 2)),
   garde: () => grille(['1,1']) + fleche([centre(2, 1)[0], centre(2, 1)[1] - 8], [centre(1, 1)[0], centre(1, 1)[1] - 8], 'eux', 13, 13) + fleche([centre(1, 1)[0], centre(1, 1)[1] + 8], [centre(2, 1)[0], centre(2, 1)[1] + 8], '', 13, 13) + pion(centre(1, 1), true, 1) + pion(centre(2, 1), false, 2) + parade(centre(1, 1)),
   quitter: () => grille([]) + fleche(centre(2, 1), centre(0, 1), '', 16, 4) + fleche(centre(3, 1), centre(2, 1), 'coup') + pion(centre(2, 1), true, 1) + pion(centre(3, 1), false, 2),
+  ordre: () => grille(['1,2']) + fleche(centre(0, 0), centre(1, 2), 'pointille', 17, 18) + fleche(centre(1, 2), centre(3, 2)) + pion(centre(0, 0), true, 3) + pion(centre(1, 2), true, 1) + pion(centre(3, 2), false, 1),
+  repli: () => grille(['0,1']) + fleche(centre(2, 1), [centre(0, 1)[0] - 24, centre(0, 1)[1]], '', 16, 2) + pion(centre(2, 1), true, 1) + pion(centre(4, 0), false, 2),
 };
 export const dessin = (b: Bonus, t: number | null) => `<svg class="sch" viewBox="0 0 ${L} ${H}" role="img" aria-label="${BONUS[b].alt}">${t === null ? FIXE[b]() : SCENE[b](t)}</svg>`;
 

@@ -43,7 +43,7 @@
 @media(max-height:719px){.rquatre img{height:19vh}.modal .regles .rquatre p{padding:4px 0;font-size:15px}.modal .regles .rquatre h3{margin:6px 0 2px}}
 @media(prefers-reduced-motion:reduce){.regles .rpage{animation:none}.regles ol.suit li,.rfl{transition:none}}
 .modal .regles .rleg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 18px;margin-top:auto;padding:10px 0;border-top:1px solid #4a2c1833;font-size:17px;line-height:1.3}.rleg span{white-space:nowrap}.rleg svg{margin-right:5px;vertical-align:-.2em}.modal .regles .rleg+.rnote{margin-top:0;padding-top:10px}
-/* les bonus : grand schéma à gauche, cinq règles à droite, celle qu'il joue est nette (choix d'Hervé, 25/12/2026) */
+/* les bonus : grand schéma à gauche, sa phrase dessous, les règles à droite, celle qu'il joue est nette (choix d'Hervé, 25/12/2026) */
 .sch{display:block;width:100%;height:auto;overflow:visible}
 .sch .h{fill:#fff5;stroke:#4a2c1855;stroke-width:1.1}.sch .on{fill:#d9b65c88}
 .sch .moi circle{fill:#8f4536;stroke:#2a1610;stroke-width:1.4}.sch .moi path{fill:none;stroke:#f3ead2;stroke-width:2.6}
@@ -53,6 +53,7 @@
 .sch .lame{fill:none;stroke:#14110e;stroke-width:4.6;stroke-linecap:round}.sch .ecu{fill:#f3ead2;stroke:#14110e;stroke-width:1.6;stroke-linejoin:round}
 .sch text{font:700 13px Faustina,serif;text-anchor:middle;fill:#b8332a;stroke:#f3e8cf;stroke-width:4;stroke-linejoin:round;paint-order:stroke}.sch .def{fill:#4a2c18}
 .regles .bonus li{padding:0}
+.modal .regles .rphrase{min-height:4em;margin:20px 0 0;padding:0 24px;font-size:22px;line-height:1.35;text-align:center}
 .modal .regles .bonus button{display:block;width:100%;padding:12px 0;border:0;border-radius:0;background:none;box-shadow:none;color:inherit;font:400 17px/1.35 Faustina,serif;text-align:left;white-space:normal}
 .modal .regles .bonus button:hover{color:#4a2c18}
 :is(.regles,.papier) .bonp{flex:none;vertical-align:-5px;margin-left:10px;color:#4a2c18}

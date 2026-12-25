@@ -90,13 +90,15 @@ export function chevIcon(px = 14): string {
 export const renommee = (n: number) => `${n} de renommée`;
 
 /** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule.
- *  Sur le papier, silhouette à la couleur du texte ; sur le champ de bataille (`cerne`), crème cernée d'encre, lisible sur tous les sols. */
-export type BonusPicto = keyof typeof TRACE_BONUS;
-const BORD_BONUS = 48;
-export const ratioBonus = (k: BonusPicto) => (TRACE_BONUS[k].w + 2 * BORD_BONUS) / (TRACE_BONUS[k].h + 2 * BORD_BONUS);
-export function bonusIcon(k: BonusPicto, px: number, cerne = false): string {
-  const t = TRACE_BONUS[k], m = cerne ? BORD_BONUS : 0, w = t.w + 2 * m, h = t.h + 2 * m;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="bonp" width="${Math.round(px * w / h)}" height="${px}" viewBox="${-m} ${-m} ${w} ${h}" aria-hidden="true"><path fill="${cerne ? '#f6e8c4' : 'currentColor'}" fill-rule="evenodd"${cerne ? ' stroke="#171513" stroke-width="84" stroke-linejoin="round" paint-order="stroke"' : ''} d="${t.d}"/></svg>`;
+ *  Silhouette à la couleur du texte. */
+export type BonusPicto = keyof typeof TRACE_BONUS | 'ordre' | 'repli';
+/** Éventail de guerre (l'ordre) et fanion qui s'en va (le repli) : dessins provisoires de Claude, en attendant une planche d'Hervé. */
+const TRACES: Record<BonusPicto, { w: number; h: number; d: string }> = { ...TRACE_BONUS,
+  ordre: { w: 520, h: 600, d: 'M238 600V332C150 368 46 348 18 276C0 228 28 192 74 180C34 154 28 106 58 68C106 12 414 12 462 68C492 106 486 154 446 180C492 192 520 228 502 276C474 348 370 368 282 332V600ZM260 96A80 80 0 1 0 260 256A80 80 0 1 0 260 96Z' },
+  repli: { w: 660, h: 600, d: 'M0 20H72V50H400V330H72V600H0ZM660 452H374L452 374L408 330L256 478L408 626L452 582L374 512H660Z' } };
+export function bonusIcon(k: BonusPicto, px: number): string {
+  const { w, h, d } = TRACES[k];
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="bonp" width="${Math.round(px * w / h)}" height="${px}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
 }
 
 /** Koku (monnaie de la campagne) : une balle de riz, image Gemini vectorisée (Hervé, 23/12/2026 : un picto à la place du mot, sauf en haut du camp). `px` de haut. */

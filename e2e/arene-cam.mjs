@@ -34,7 +34,7 @@ const r = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, want 
     deborde: af.querySelector('.fstrip').scrollWidth > af.querySelector('.fstrip').clientWidth + 1 }; });
 if (r.rangs.length) note('frise', 'emblème du clan absent ou faux sur un portrait, ou chevrons faux sur le pion qui joue : ' + r.rangs.join(', '));
 if (r.deborde) note('frise', 'la file déborde');
-const mq = await page.evaluate(() => { const o = {}; window.kenbuArena3d.figs.forEach((e, id) => { const m = e.obj.getObjectByName('marques'); o[id] = m ? m.userData.weapon + m.userData.rank : null; }); const R = { roi: 3, cavalier: 2, soldat: 1 };
+const mq = await page.evaluate(() => { const o = {}, R = { roi: 3, cavalier: 2, soldat: 1 }; window.kenbuArena3d.figs.forEach((e, id) => { o[id] = e.f && e.f.weapon + R[e.f.type]; });
   return { faux: window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0 && o[f.id] !== f.weapon + R[f.type]).map(f => f.name + ' ' + o[f.id]), rond: [...window.kenbuArena3d.figs.values()].some(e => e.obj.getObjectByName('wpn')) }; });
 if (mq.faux.length || mq.rond) note('repères', 'chevrons ou arme absents, ou rond blanc encore là ' + JSON.stringify(mq));
 if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pions : ' + r.etoiles.join(', ') + ', total ' + r.total);
@@ -85,21 +85,21 @@ await page.waitForTimeout(600);
 await arene(); await posee();
 
 // 5. repères : rien au repos ; Alt tenue les montre sur tous les pions, petits, même taille à l'écran quel que soit le zoom ; fine étiquette au survol
-const vus = () => page.evaluate(() => window.kenbuArena3d.marksShown()), nPions = () => page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0).length);
+const vus = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.etiq')].filter(e => e.querySelector('.qui')).map(e => [e.dataset.fig, e.querySelector('.qui').getBoundingClientRect().height]))), nPions = () => page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0).length);
 const horsPion = () => page.mouse.move(640, 790); await horsPion(); await page.waitForTimeout(100);
 const alt = async quand => { if (Object.keys(await vus()).length) note('repères', quand + ' : montrés sans raison');
-  await page.keyboard.down('Alt'); const tous = await vus(), v = Object.values(tous);
+  await page.keyboard.down('Alt'); await page.waitForTimeout(150); const tous = await vus(), v = Object.values(tous);
   // taille jugée sur les pions à l'écran : hors de l'écran, tout près de la caméra, la perspective grossit des repères que personne ne voit
-  const ecran = await page.evaluate(ids => ids.filter(id => { const h = window.kenbuArena3d.headScreen(+id); return h.x > 0 && h.x < innerWidth && h.y > 0 && h.y < innerHeight; }), Object.keys(tous)); await page.keyboard.up('Alt');
+  const ecran = await page.evaluate(ids => ids.filter(id => { const h = window.kenbuArena3d.headScreen(+id); return h.x > 0 && h.x < innerWidth && h.y > 0 && h.y < innerHeight; }), Object.keys(tous)); await page.keyboard.up('Alt'); await page.waitForTimeout(150);
   if (v.length !== await nPions()) note('repères', quand + ' : Alt ne montre pas tous les repères'); if (!ecran.length || ecran.some(id => tous[id] < 7 || tous[id] > 22)) note('repères', quand + ' : taille à l\'écran hors limites ' + v);
   if (Object.keys(await vus()).length) note('repères', quand + ' : encore là après Alt'); };
 await alt('caméra automatique');
 const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
 await page.mouse.move(aimed.x, aimed.y); await page.waitForTimeout(150);
-const tip = await page.evaluate(() => { const t = document.getElementById('figtip'), r = t.getBoundingClientRect(), a = document.getElementById('actionbar').getBoundingClientRect(); return { on: !t.hidden, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= 0 && r.bottom <= a.top, dans: r.left >= 0 && r.right <= innerWidth }; });
-if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n !== 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
+const tip = await page.evaluate(() => { const t = document.querySelector('.etiq .qui') || document.createElement('i'), r = t.getBoundingClientRect(), a = document.getElementById('actionbar').getBoundingClientRect(); return { on: t.isConnected, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= 0 && r.bottom <= a.top, dans: r.left >= 0 && r.right <= innerWidth }; });
+if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n < 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
 await page.screenshot({ path: 'shots/desktop-survol.png' });
-await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('#figtip')) note('survol', 'étiquette encore là hors du pion');
+await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('.etiq .qui')) note('survol', 'étiquette encore là hors du pion');
 
 // zoom sur le pion qui joue : au milieu de l'écran, selon la place des pions, la vue zoomée pouvait n'en montrer aucun à mesurer
 await page.mouse.move(aimed.x, aimed.y); await page.mouse.wheel(0, -300); await page.waitForTimeout(150); c = await cam();

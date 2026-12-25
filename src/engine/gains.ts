@@ -32,10 +32,10 @@ function apres(g: Game, c: Combat, res: CombatResult): { g: Game; report: Combat
   const h = S.clone(g), de = (l: Unit[]) => l.map(u => h.units.find(x => x.id === u.id)!);
   return { g: h, report: S.applyCombat(h, { ...c, att: de(c.att), def: de(c.def) }, res) };
 }
-/** Expérience gagnée par chacun de tes guerriers encore debout. */
+/** Expérience gagnée par chacun de tes guerriers encore debout ; rien pour celui qui s'est replié. */
 export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
   const h = apres(g, c, res).g;
-  return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id)).map(u => {
+  return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id) && !res.replies?.includes(u.id)).map(u => {
     const xp = h.units.find(x => x.id === u.id)!.xp, n = S.level(xp);
     return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n, bonus: bonusNiveaux(S.level(u.xp), n) } : {}) };
   });

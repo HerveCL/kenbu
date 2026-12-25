@@ -1,5 +1,5 @@
 /* Kenbu – arène de combat tactique 6×8, cases hexagonales (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
-import { rng, level, stats, guarded, malus, maitre, WEAPONS, TERRAINS, unitLabel } from './board';
+import { rng, level, stats, guarded, malus, maitre, replisOuverts, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
@@ -38,6 +38,14 @@ export interface Fighter extends Pos {
   garde?: boolean;
   /** Round où il s'est mis en garde pour la dernière fois (jamais deux tours de suite). */
   gardeA?: number;
+  /** Rangée d'où part son camp : c'est par là qu'il peut se replier. */
+  bord: number;
+  /** A déjà frappé ou été touché pendant ce combat (condition du repli). */
+  engage?: boolean;
+  /** Daimyō : a déjà donné son ordre pendant ce combat. */
+  aOrdonne?: boolean;
+  /** Sorti de l'arène par le bord de son camp, vivant. */
+  replie?: boolean;
 }
 export type ModKey = 'att' | 'def' | 'dmg' | 'move' | 'init';
 export type Mods = Partial<Record<ModKey, { v: number; why: string }>>;
@@ -51,11 +59,15 @@ export interface ArenaState {
   /** Le pion actif a déjà utilisé un kit pendant ce tour. */
   soigne?: boolean;
   /** Avant le déplacement du pion actif, pour l'annuler : sa case et ses PV, avant les coups reçus en quittant un ennemi. */
-  depart?: Pos & { hp: number; coups: number };
+  depart?: Pos & { hp: number; coups: number; /** pas encore engagés avant ces coups */ engages: number[] };
   /** Qui a été frappé en quittant ses ennemis au dernier déplacement, et par qui (pour l'image) ; effacé par l'action suivante. */
   passage?: { id: number; par: number[] };
   /** Dernière riposte d'un guerrier en garde (pour l'image) : `par` a rendu `dmg` à `sur` ; effacée par l'action suivante. */
   riposte?: { par: number; sur: number; dmg: number };
+  /** Pendant le tour donné par un ordre : le daimyō et l'allié qui joue tout de suite. */
+  ordre?: { par: number; a: number };
+  /** Pions qui ont le droit de se replier pendant ce combat (un seul homme par camp et par bataille). */
+  repli?: number[];
 }
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent ;
@@ -63,7 +75,7 @@ export interface ArenaState {
  *  riposte = PV que l'attaquant perdra en retour, si la cible est en garde et survit. */
 export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean }; why?: Why[]; riposte?: number }
 export type Why = 'charge' | 'deux' | 'cote' | 'garde';
-export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'garde' } | { type: 'pass' };
+export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'garde' } | { type: 'ordre'; id: number } | { type: 'repli' } | { type: 'pass' };
 
 /** Nombre de cases entre deux cases. */
 export const dist = (a: Pos, b: Pos) => { const p = ax(a), q = ax(b), dq = p.q - q.q, dr = p.r - q.r; return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; };
@@ -81,7 +93,7 @@ function connected(obs: Set<string>) {
   return false;
 }
 
-export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai?: Partial<Record<Player, AiLevel>>; style?: Style } = {}): ArenaState {
+export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai?: Partial<Record<Player, AiLevel>>; style?: Style; repli?: number[] } = {}): ArenaState {
   const rand = rng(((opts.seed || 1) * 977 + (c.q + 10) * 31 + (c.r + 10) * 7) >>> 0);
   const terrain = c.terrain || 'plaine';
   const defGuarded = c.def.some(u => guarded(u));
@@ -110,26 +122,28 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     const mv = MOVE[u.type] + mvtArme(u.type, u.weapon) - leg - (terrain === 'riziere' ? (u.type === 'cavalier' ? 2 : 1) : 0);
     add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + mvtArme(u.type, u.weapon)), T);
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
-    const W = WEAPONS[u.weapon];
+    const W = WEAPONS[u.weapon], bord = side === 'def' ? defRow : H - 1 - defRow;
     return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: Math.max(1, st.hp - (u.perdu || 0)), max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: side === 'def' ? defRow : H - 1 - defRow };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: bord, bord };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
-  const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}), ...(opts.style ? { style: opts.style } : {}) };
+  const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}), ...(opts.style ? { style: opts.style } : {}), ...(opts.repli?.length ? { repli: opts.repli.slice() } : {}) };
   nextActive(A);
   return A;
 }
 
 /** Ordre de jeu pour la frise : pions qui restent à jouer dans ce round (le pion actif d'abord), puis l'ordre prévu du round suivant. */
 export function turnOrder(A: ArenaState): { now: number[]; next: number[] } {
-  const live = (id: number) => { const f = fighter(A, id); return !!f && f.hp > 0; };
-  const now = A.idx >= 0 && A.active !== null && !A.winner ? A.order.slice(A.idx).filter(live) : [];
+  const live = (id: number) => { const f = fighter(A, id); return !!f && debout(f); };
+  const now = A.idx >= 0 && A.active !== null && !A.winner ? [...new Set(A.order.slice(A.idx))].filter(live) : []; // après un ordre, l'allié y est deux fois
   const next = alive(A).sort((a, b) => (b.s.init - a.s.init) || ((a.side === 'def' ? 0 : 1) - (b.side === 'def' ? 0 : 1)) || (a.id - b.id)).map(f => f.id);
   return { now, next };
 }
-export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => f.hp > 0 && (!side || f.side === side));
+/** Encore dans l'arène : ni tombé, ni replié. */
+export const debout = (f: Fighter) => f.hp > 0 && !f.replie;
+export const alive = (A: ArenaState, side?: 'att' | 'def') => A.fighters.filter(f => debout(f) && (!side || f.side === side));
 export const fighter = (A: ArenaState, id: number | null) => A.fighters.find(f => f.id === id);
-export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => f.hp > 0 && f.x === x && f.y === y);
+export const occupant = (A: ArenaState, x: number, y: number) => A.fighters.find(f => debout(f) && f.x === x && f.y === y);
 const blocked = (A: ArenaState, x: number, y: number) => !inside(x, y) || A.obs.has(ck(x, y)) || !!occupant(A, x, y);
 export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : 4); // 4 aussi sur la colline (Hervé, 24/12/2026, au lieu de 5 : trop fort pour celui qui défend)
 /** Portée de l'arc de ce pion : celle du terrain, moins un œil blessé en campagne (au moins 2). */
@@ -141,7 +155,7 @@ function checkEnd(A: ArenaState) {
   return A.winner;
 }
 function nextActive(A: ArenaState) {
-  delete A.depart; delete A.soigne; A.fighters.forEach(f => { delete f.elan; });
+  delete A.depart; delete A.soigne; delete A.ordre; A.fighters.forEach(f => { delete f.elan; });
   if (checkEnd(A)) { A.active = null; return; }
   for (;;) {
     A.idx++;
@@ -156,7 +170,7 @@ function nextActive(A: ArenaState) {
       A.idx = 0;
     }
     const f = fighter(A, A.order[A.idx]);
-    if (f && f.hp > 0) { A.active = f.id; A.moved = false; delete f.garde; return; }
+    if (f && debout(f)) { A.active = f.id; A.moved = false; delete f.garde; return; }
   }
 }
 
@@ -294,21 +308,24 @@ const name = unitLabel;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const hpTxt = (t: Fighter) => (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
 
+/** Un ennemi quitté frappe f au passage ; faux si f en tombe (la main passe alors au suivant). */
+function frappeAuPassage(A: ArenaState, f: Fighter, c: { id: number; dmg: number }, par: number[]) {
+  const e = fighter(A, c.id)!; f.hp -= c.dmg; f.engage = e.engage = true; if (A.depart) A.depart.coups++; A.passage = { id: f.id, par };
+  A.log.push(cap(name(e)) + ' frappe ' + name(f) + ', qui s\'éloigne : ' + c.dmg + ' dégât' + (c.dmg > 1 ? 's' : '') + hpTxt(f) + '.');
+  if (f.hp <= 0) { e.kills++; nextActive(A); return false; }
+  return true;
+}
 export function doMove(A: ArenaState, x: number, y: number) {
   const f = fighter(A, A.active);
   if (!f || A.moved) throw new Error('Déplacement impossible');
   if (!reach(A, f).has(ck(x, y))) throw new Error('Case inaccessible');
   const elan = elans(A, f).get(ck(x, y)), coups = auPassage(A, f, { x, y });
-  A.depart = { x: f.x, y: f.y, hp: f.hp, coups: 0 }; delete A.passage; delete A.riposte; const par: number[] = [];
+  A.depart = { x: f.x, y: f.y, hp: f.hp, coups: 0, engages: [f, ...coups.map(c => fighter(A, c.id)!)].filter(o => !o.engage).map(o => o.id) }; delete A.passage; delete A.riposte; const par: number[] = [];
   // quitter un ennemi aussi vif ou plus vif que soi : il frappe au passage
-  for (const c of coups) {
-    const e = fighter(A, c.id)!; f.hp -= c.dmg; A.depart.coups++; par.push(e.id); A.passage = { id: f.id, par };
-    A.log.push(cap(name(e)) + ' frappe ' + name(f) + ', qui s\'éloigne : ' + c.dmg + ' dégât' + (c.dmg > 1 ? 's' : '') + hpTxt(f) + '.');
-    if (f.hp <= 0) { e.kills++; nextActive(A); return; }
-  }
+  for (const c of coups) { par.push(c.id); if (!frappeAuPassage(A, f, c, par)) return; }
   f.x = x; f.y = y; A.moved = true; if (elan) f.elan = elan;
 }
-export function undoMove(A: ArenaState, x: number, y: number) { const f = fighter(A, A.active)!; f.x = x; f.y = y; if (A.depart) { f.hp = A.depart.hp; A.log.length -= A.depart.coups; } delete A.depart; delete A.passage; delete A.riposte; delete f.elan; A.moved = false; }
+export function undoMove(A: ArenaState, x: number, y: number) { const f = fighter(A, A.active)!; f.x = x; f.y = y; if (A.depart) { f.hp = A.depart.hp; A.log.length -= A.depart.coups; if (A.depart.coups) A.depart.engages.forEach(id => { delete fighter(A, id)!.engage; }); } delete A.depart; delete A.passage; delete A.riposte; delete f.elan; A.moved = false; }
 
 export function doAttack(A: ArenaState, id: number) {
   const f = fighter(A, A.active)!, t = fighter(A, id)!;
@@ -319,7 +336,7 @@ export function doAttack(A: ArenaState, id: number) {
     const second = cleaveSecond(A, f, t, f);
     if (second) hits.push(second);
   }
-  delete A.passage; delete A.riposte;
+  delete A.passage; delete A.riposte; [f, ...hits].forEach(o => { o.engage = true; });
   const tient = !!tg.why?.includes('garde');
   const degats = new Map(hits.map(h => [h.id, coup(A, f, h, tg.melee, f, f.elan).dmg])); // comptés avant de frapper : le premier coup ne change pas le second
   const parts = hits.map(h => { const d = degats.get(h.id)!; h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
@@ -354,6 +371,38 @@ export function doGarde(A: ArenaState) {
   delete A.passage; delete A.riposte; f.garde = true; f.gardeA = A.round;
   A.log.push(cap(name(f)) + ' se met en garde.'); nextActive(A);
 }
+// ---------- l'ordre du daimyō et le repli (Hervé, 25/12/2026) ----------
+/** Alliés à qui ce daimyō peut donner un ordre : une fois par combat, où qu'ils soient. */
+export const aOrdonner = (A: ArenaState, f: Fighter) => (f.type === 'roi' && !f.aOrdonne ? alive(A, f.side).filter(o => o.id !== f.id) : []);
+/** Donne un ordre à la place d'attaquer : l'allié joue tout de suite un tour entier, en plus du sien. */
+export function doOrdre(A: ArenaState, id: number) {
+  const f = fighter(A, A.active)!, t = aOrdonner(A, f).find(o => o.id === id);
+  if (!t) throw new Error('Personne à qui donner cet ordre');
+  delete A.passage; delete A.riposte; f.aOrdonne = true; A.order.splice(A.idx + 1, 0, id);
+  A.log.push(cap(name(f)) + ' donne un ordre : ' + name(t) + ' joue tout de suite.');
+  nextActive(A); A.ordre = { par: f.id, a: id };
+}
+/** Par où sortir : la case du bord (`va` : il faut d'abord y aller), et les PV perdus en quittant ses ennemis. */
+export interface Sortie extends Pos { va: boolean; prix: number }
+/** Le repli de ce pion, ou null s'il n'y a pas droit (pas encore combattu, un homme déjà replié, aucune case libre où reculer sur le plateau).
+ *  `sortie` : le chemin qui coûte le moins de PV, absent si le bord de son camp est trop loin pour ce tour ; `mortel` : il tomberait en route. */
+export function repliDe(A: ArenaState, f: Fighter): { sortie?: Sortie; mortel?: boolean } | null {
+  if (!f.engage || !A.repli?.includes(f.id)) return null;
+  const cout = (c: Pos) => auPassage(A, f, c).reduce((s, k) => s + k.dmg, 0) // d'abord ceux qu'il quitte en marchant, puis ceux qui touchent la case du bord
+    + alive(A).filter(e => e.side !== f.side && dist(e, c) === 1 && e.s.init >= f.s.init).reduce((s, e) => s + dmgOf(e, f, true), 0);
+  const ici: (Sortie & { d: number })[] = f.y === f.bord ? [{ x: f.x, y: f.y, va: false, prix: cout(f), d: 0 }] : [];
+  const l = ici.concat(A.moved ? [] : [...reach(A, f).values()].filter(c => c.y === f.bord).map(c => ({ x: c.x, y: c.y, va: true, prix: cout(c), d: c.d }))).sort((a, b) => a.prix - b.prix || a.d - b.d);
+  if (!l.length) return {};
+  const { d: _, ...sortie } = l[0]; return { sortie, ...(sortie.prix >= f.hp ? { mortel: true } : {}) };
+}
+/** Sort par le bord de son camp, depuis sa case : il reste en vie et ne revient plus dans ce combat. Un seul par camp. */
+export function doRepli(A: ArenaState) {
+  const f = fighter(A, A.active)!; if (f.y !== f.bord || !repliDe(A, f)) throw new Error('Pas de repli ici');
+  delete A.passage; delete A.riposte; delete A.depart; const par: number[] = [];
+  for (const e of alive(A).filter(o => o.side !== f.side && dist(o, f) === 1 && o.s.init >= f.s.init)) { par.push(e.id); if (!frappeAuPassage(A, f, { id: e.id, dmg: dmgOf(e, f, true) }, par)) return; }
+  f.replie = true; delete f.garde; A.repli = A.repli!.filter(id => fighter(A, id)?.side !== f.side);
+  A.log.push(cap(name(f)) + ' se replie et quitte le combat, vivant.'); nextActive(A);
+}
 export function pass(A: ArenaState) { delete A.passage; delete A.riposte; nextActive(A); }
 
 // ---------- kit de soin (campagne, arène seulement : choix d'Hervé le 21/12/2026) ----------
@@ -377,13 +426,17 @@ export function doHeal(A: ArenaState, id: number) {
 // ---------- IA de l'arène ----------
 /** Copie indépendante d'un état d'arène (pour que l'IA difficile essaie ses coups « dans sa tête »). */
 export function cloneArena(A: ArenaState): ArenaState {
-  return { ...A, obs: new Set(A.obs), fighters: A.fighters.map(f => ({ ...f, s: { ...f.s } })), order: A.order.slice(), log: [] };
+  return { ...A, ...(A.repli ? { repli: A.repli.slice() } : {}), obs: new Set(A.obs), fighters: A.fighters.map(f => ({ ...f, s: { ...f.s } })), order: A.order.slice(), log: [] };
 }
 /** Poids de la garde pour l'IA : la part du coup évité et de la riposte espérée qu'elle compte (réglé par mesure, 25/12/2026 : à armées égales, l'IA qui se garde gagne 59 % contre celle qui ne se garde jamais). */
 const GARDE_IA = 0.5;
-type Choice = { score: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean };
+type Choice = { score: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean; ordre?: number; repli?: Sortie };
+/** Poids d'un ordre pour l'IA : la part de ce que l'allié y gagne qu'elle compte. */
+const ORDRE_IA = 0.9;
+/** Valeur, par rang, d'un homme sauvé par le repli (un ennemi abattu vaut 6 + 4 par rang). */
+const REPLI_IA = 3;
 /** Coups envisagés par le pion actif : chaque case atteignable, avec la meilleure cible depuis cette case (heuristique de l'IA normale). */
-function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
+function choices(A: ArenaState, f: Fighter, level: AiLevel, seul = false): Choice[] {
   const foes = alive(A).filter(o => o.side !== f.side);
   const cells: (Pos & { d: number })[] = [{ x: f.x, y: f.y, d: 0 }].concat(A.moved ? [] : [...reach(A, f).values()]);
   const style = f.owner === 1 ? A.style : undefined; // caractère du clan ennemi (campagne)
@@ -395,7 +448,12 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
   // la garde selon le niveau : jamais en facile, une fois sur deux en normal, toujours quand elle est utile en difficile.
   // Mesuré le 25/12/2026 : en normal, un adversaire qui y pensait à chaque tour rendait la campagne plus dure (16 % gagnées au lieu de 25 ; une fois sur deux : 23)
   const gardable = !easy && peutGarder(A, f) && (level !== 'normal' || rng(((A.round + 3) * 6151 + (A.idx + 1) * 97 + f.id * 29) >>> 0)() < 0.5);
-  return cells.flatMap(c => {
+  // ordre : ce que chaque allié gagnerait à frapper tout de suite, au-delà de rester où il est
+  const ordres = easy || seul ? [] : aOrdonner(A, f).flatMap(o => {
+    const l = choices({ ...A, active: o.id, moved: false, soigne: false }, o, 'normal', true), b = l.filter(x => x.pick).sort((x, y) => y.score - x.score)[0];
+    return b ? [{ id: o.id, v: ORDRE_IA * (b.score - Math.min(...l.filter(x => x.c.d === 0).map(x => x.score - (x.pick ? x.pick.dmg : 0)))) }] : [];
+  }).filter(x => x.v > 0);
+  const out = cells.flatMap(c => {
     let atk = 0, pick: Target | null = null;
     targets(A, f, c, el).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0) - (easy || !t.riposte ? 0 : t.riposte >= f.hp ? 20 : t.riposte); if (sc > atk) { atk = sc; pick = t; } });
     let danger = 0, pare = 0; // pare : ce que vaudrait une garde ici, contre l'ennemi au contact le plus dangereux
@@ -417,8 +475,13 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel): Choice[] {
     const score = easy ? atk * 0.5 + (pick ? 0 : 0.2 * pos) + rand() * 6 : atk - danger + (pick ? 0 : pos) + c.d * 0.01;
     const l: Choice[] = [{ score, c, pick }];
     if (pare) l.push({ score: pare - danger + pos + c.d * 0.01, c, pick: null, garde: true });
+    ordres.forEach(o => l.push({ score: o.v - danger + pos + c.d * 0.01, c, pick: null, ordre: o.id }));
     return l;
   });
+  // repli : seulement quand les ennemis qui peuvent l'atteindre suffisent à l'abattre avant son prochain tour
+  const r = easy || seul ? null : repliDe(A, f), peril = r?.sortie && !r.mortel ? foes.filter(e => { const d = dist(e, f); return d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move); }).reduce((s, e) => s + dmgOf(e, f, !e.bow), 0) : 0;
+  if (r?.sortie && peril >= f.hp) out.push({ score: REPLI_IA * VAL[f.type] - r.sortie.prix, c: { x: f.x, y: f.y, d: 0 }, pick: null, repli: r.sortie });
+  return out;
 }
 /** Valeur d'une fin de combat (ou d'un état) pour le camp « side » : pions debout, pondérés par leur rang et leurs PV. */
 function worth(A: ArenaState, side: 'att' | 'def') {
@@ -429,8 +492,9 @@ function worth(A: ArenaState, side: 'att' | 'def') {
 }
 const toActs = (f: Fighter, b: Choice): Action[] => {
   const acts: Action[] = [];
+  if (b.repli) return [...(b.repli.va ? [{ type: 'move', x: b.repli.x, y: b.repli.y } as Action] : []), { type: 'repli' }];
   if (b.c.x !== f.x || b.c.y !== f.y) acts.push({ type: 'move', x: b.c.x, y: b.c.y });
-  acts.push(b.garde ? { type: 'garde' } : b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
+  acts.push(b.garde ? { type: 'garde' } : b.ordre !== undefined ? { type: 'ordre', id: b.ordre } : b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
   return acts;
 };
 /** Nombre de coups essayés jusqu'au bout par l'IA difficile. */
@@ -448,7 +512,7 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
   // et on garde le coup qui mène à la meilleure fin ; à égalité, l'ordre de l'IA normale
-  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter(x => x.pick));
+  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter((x, i, l) => x.pick || x.repli || (x.ordre !== undefined && l.findIndex(o => o.ordre === x.ordre) === i)));
   let best = list[0], bestV = -Infinity;
   tries.forEach(ch => {
     const B = cloneArena(A); B.ai = { 0: 'normal', 1: 'normal' };
@@ -465,6 +529,8 @@ export function apply(A: ArenaState, act: Action) {
   else if (act.type === 'attack') doAttack(A, act.id);
   else if (act.type === 'soin') doHeal(A, act.id);
   else if (act.type === 'garde') doGarde(A);
+  else if (act.type === 'ordre') doOrdre(A, act.id);
+  else if (act.type === 'repli') doRepli(A);
   else pass(A);
 }
 /** Joue les actions d'un pion ; s'il tombe en quittant un ennemi, le reste n'a plus lieu. */
@@ -473,9 +539,9 @@ export function autoResolve(A: ArenaState) { let guard = 0; while (A.winner === 
 export function result(A: ArenaState): CombatResult {
   const kills: Record<number, number> = {}; A.fighters.forEach(f => { kills[f.id] = f.kills; });
   const kits: Record<number, number> = {}; A.fighters.forEach(f => { if (f.kit !== undefined) kits[f.id] = f.kit; });
-  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), perdus: Object.fromEntries(alive(A).map(f => [f.id, f.max - f.hp])), ...(Object.keys(kits).length ? { kits } : {}) };
+  return { attWin: A.winner === 'att', deadIds: A.fighters.filter(f => f.hp <= 0).map(f => f.id), kills, log: A.log.slice(), perdus: Object.fromEntries(A.fighters.filter(f => f.hp > 0).map(f => [f.id, f.max - f.hp])), replies: A.fighters.filter(f => f.replie).map(f => f.id), ...(Object.keys(kits).length ? { kits } : {}) };
 }
 /** Résolveur pour le plateau : l'IA joue les deux camps. */
 export function resolver(kanabo?: KanaboMode, seed?: number, ai?: Partial<Record<Player, AiLevel>>): Resolver {
-  return (c: Combat, g: Game) => result(autoResolve(create(c, { seed: seed || (g && g.seed) || 1, kanabo: kanabo || (g && g.kanabo), ai, style: g?.style })));
+  return (c: Combat, g: Game) => result(autoResolve(create(c, { seed: seed || (g && g.seed) || 1, kanabo: kanabo || (g && g.kanabo), ai, style: g?.style, repli: g?.units && replisOuverts(g, c) })));
 }

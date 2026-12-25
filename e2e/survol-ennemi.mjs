@@ -18,7 +18,7 @@ const cam = () => page.evaluate(() => JSON.stringify(window.kenbuArena3d.camStat
 // sur une machine lente (GitHub, version complète), la souris n'est prise en compte qu'au dessin suivant, parfois plusieurs secondes après :
 // attendre ce qui doit arriver, au lieu d'un délai fixe ; si rien n'arrive, la vérification qui suit le signale
 const attendre = (f, arg) => page.waitForFunction(f, arg, { polling: 100, timeout: process.env.CI ? 60000 : 10000 }).catch(() => {});
-const vide = async () => { await page.mouse.move(800, 6); await attendre(() => !window.kenbuArena3d.zoneMontree() && document.getElementById('figtip').hidden); };
+const vide = async () => { await page.mouse.move(800, 6); await attendre(() => !window.kenbuArena3d.zoneMontree() && !document.querySelector('.etiq .qui')); };
 
 for (const terrain of terrains) {
   await page.evaluate(t => window.kenbuDebug.arenaTest(t), terrain);
@@ -52,10 +52,10 @@ for (const terrain of terrains) {
     return { cible: d.Arena.targets(A, f).some(t => t.id === id), x: h.x * 0.6 + q.x * 0.4, y: h.y * 0.6 + q.y * 0.4 }; }, p.foe.id);
   // rien n'est dessiné pendant la mesure : sans carte graphique, une seule image dure plus que le délai mesuré
   await page.evaluate(() => { window.kenbuArena3d.dessiner = () => {}; });
-  await page.evaluate(() => { const t = window.temps = {}; clearInterval(window.rel); window.rel = setInterval(() => { if (t.vu === undefined && !document.getElementById('figtip').hidden) t.vu = performance.now(); if (t.zone === undefined && window.kenbuArena3d.zoneMontree()) t.zone = performance.now(); }, 5); });
+  await page.evaluate(() => { const t = window.temps = {}; clearInterval(window.rel); window.rel = setInterval(() => { if (t.vu === undefined && document.querySelector('.etiq .qui')) t.vu = performance.now(); if (t.zone === undefined && window.kenbuArena3d.zoneMontree()) t.zone = performance.now(); }, 5); });
   await page.mouse.move(c.x, c.y); await attendre(() => window.temps.zone !== undefined); const t = await page.evaluate(() => { clearInterval(window.rel); delete window.kenbuArena3d.dessiner; return window.temps; });
   if (!c.cible || (await zone())?.id !== p.foe.id) note(terrain, 'cible à portée : zone absente quand la souris s\'arrête ' + JSON.stringify(c)); else if (t.zone - t.vu < 500) note(terrain, 'cible à portée : zone montrée tout de suite ' + JSON.stringify(t));
-  if (!(await page.isVisible('#figtip'))) note(terrain, 'souris hors de la cible');
+  if (!(await page.isVisible('.etiq .qui'))) note(terrain, 'souris hors de la cible');
   await page.hover(tuile); if (!(await zone())) note(terrain, 'portrait d\'une cible : zone absente'); await vide();
 }
 // combat fini, souris toujours sur le pion : plus rien

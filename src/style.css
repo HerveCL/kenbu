@@ -289,10 +289,12 @@ html[data-pc=N] #logTop{right:22px;width:min(560px,calc(50vw - 150px))}
 #log.jlog .jgrp>ol>li{padding:3px 0}
 #log.jlog li.last{background:#c9a43a2e;border-radius:3px}
 
-/* étiquette du pion survolé dans l'arène (PC) */
-.figtip{position:fixed;z-index:6;pointer-events:none;display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
-.figtip[hidden]{display:none}.figtip .rank{color:#e08b74}.figtip.p1 .rank{color:var(--lui,#93abc9)}.figtip .arme{display:flex;align-items:center;gap:2px}
+/* étiquettes au-dessus des guerriers de l'arène (PC) : à gauche ce qu'il est, à droite ce que ton coup lui fait */
+.etiq{position:fixed;left:0;top:0;z-index:2;pointer-events:none;display:flex;gap:4px;will-change:transform}
+.casetip .figtip{text-shadow:none}.figtip{display:flex;align-items:center;gap:5px;height:18px;padding:0 6px;border-radius:4px;background:#1d2023d9;color:#efe6d2;line-height:1;white-space:nowrap}
+.figtip .rank{color:#e08b74}.figtip.p1 .rank{color:var(--lui,#93abc9)}.figtip .arme{display:flex;align-items:center;gap:2px}
 .figtip small{font-size:10px;color:#d5cab2}.figtip .st{color:#f2c53d;font-size:8px;letter-spacing:.5px}
+.figtip.coup b{font:700 15px/1 Faustina,serif;color:#ffa08a}
 html[data-pc=N] .logtop #log.jlog{padding:8px 14px;color:var(--light)}
 html[data-pc=N] .logtop #log.jlog>li{border-color:#ffffff14}
 html[data-pc=N] .logtop #log.jlog .jgrp>b{color:#e0705a}
@@ -374,5 +376,5 @@ html[data-pc=N] .objectif .btip{left:16%;right:auto;top:82%;bottom:auto}html[dat
 @media(max-width:1099px),(max-height:599px){.petit-ecran{display:grid}}
 
 /* plateau : nom du terrain de la case où la souris s'arrête (survolCase.ts) ; mots seuls, cernés d'encre comme les nombres de pas */
-.casetip{position:fixed;z-index:5;pointer-events:none;color:#f3ead2;font:400 15px/1 Faustina,serif;white-space:nowrap;text-shadow:0 0 2px #171513,0 0 2px #171513,0 0 3px #171513,0 1px 4px #171513}.casetip[hidden]{display:none}.casetip{text-align:center;line-height:1.15}.casetip b{font-weight:700}.casetip .alerte{color:#ff8f78}.casetip .alerte svg{vertical-align:-1px;margin-right:3px}
+.casetip{position:fixed;z-index:5;pointer-events:none;color:#f3ead2;font:400 15px/1 Faustina,serif;white-space:nowrap;text-shadow:0 0 2px #171513,0 0 2px #171513,0 0 3px #171513,0 1px 4px #171513}.casetip[hidden]{display:none}.casetip{text-align:center;line-height:1.15}.casetip b{font-weight:700}
 .tls{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin-top:6px}
