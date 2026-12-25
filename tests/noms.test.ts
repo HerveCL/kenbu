@@ -33,6 +33,12 @@ test('seigneurs de Kurogane et de Yukishiro : une vie chacun, aux mêmes règles
   }
 });
 
+test('prénoms d\'époque (Hervé, 26/12/2026) : aucun nom moderne, aucun nom en « -ie » sauf Naoie', () => {
+  const modernes = 'Ren Kai Ryo Jin Kenta Isao Shin Daigo Kazuo Tetsu Masao Hideo Raiden Riku Tokuma Seiji Torao Mamoru Satoru Kohei Hisao Osamu Tadao Naoto Iwao Tsuneo Fuyuki Hajime Yuto Sota Hayato'.split(' ');
+  const noms = [...N.NAMES, ...TOUS.map(x => P.personnage(x.o, x.t, x.n).nom), ...['Kurogane', 'Yukishiro'].flatMap(c => P.reserve(1, 'roi', c).map(n => P.personnage(1, 'roi', n).nom))];
+  noms.forEach(n => { assert.ok(!modernes.includes(n), n); assert.ok(n === 'Naoie' || !n.endsWith('ie'), n); });
+});
+
 test('la galerie : le nom suit le visage, sauf si le joueur l\'a changé ; un visage pris est refusé ; un nom vidé redevient celui du personnage', () => {
   const r = S.rng(5), clan = N.fillIdentities([{ type: 'soldat' }, { type: 'soldat' }] as N.Identity[], r), [a, b] = clan;
   const nom = (n: number) => P.personnage(0, 'soldat', n).nom, libre = [7, 8, 9].find(n => n !== a.portrait && n !== b.portrait)!;
