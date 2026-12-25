@@ -12,6 +12,7 @@ async function tour(width, height) {
   const suf = width === 1920 ? '' : '-' + width, ctx = await browser.newContext({ viewport: { width, height } }); ctx.setDefaultTimeout(process.env.CI ? 90000 : 30000);
   const page = await ctx.newPage(); page.on('pageerror', e => note('page' + suf, 'erreur JS ' + e.message));
   const click = async sel => { await page.waitForSelector(sel); await page.evaluate(s => document.querySelector(s).click(), sel); };
+  // taille d'un texte : dans un dessin SVG, c'est celle qu'on voit à l'écran, une fois le dessin agrandi
   /** Contrôles communs à toutes les fenêtres ; boite = la fenêtre, sceaux = nombre attendu. */
   const verifie = async (nom, boite, sceaux) => {
     await page.mouse.move(5, 5); await page.waitForTimeout(60); await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
@@ -22,7 +23,7 @@ async function tour(width, height) {
       const rouge = e => /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor);
       return { cadre: getComputedStyle(f, '::after').boxShadow !== 'none' && getComputedStyle(f, '::after').display !== 'none' || cs.borderTopWidth !== '0px',
         papier: /papier/.test(cs.backgroundImage), hors: b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1, defile: [f, ...f.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map(dit),
-        petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9).map(dit), police: txt.filter(e => !kanji(e) && !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(dit), italique: txt.filter(e => getComputedStyle(e).fontStyle === 'italic').map(dit),
+        petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) * (e.getScreenCTM?.()?.a ?? 1) < 14.9).map(dit), police: txt.filter(e => !kanji(e) && !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(dit), italique: txt.filter(e => getComputedStyle(e).fontStyle === 'italic').map(dit),
         coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(dit), dehors: txt.filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left || q.right > b.right + 1; }).map(dit),
         sceaux: [...f.querySelectorAll('button')].filter(e => vu(e) && rouge(e)).length, bleme: [...f.querySelectorAll('button:disabled')].filter(e => vu(e) && rouge(e)).length };
     }, boite);
@@ -53,7 +54,9 @@ async function tour(width, height) {
     if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
       const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
       const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
-      for (const b of ['quitter', 'cote', 'deux', 'charge']) { await page.click(`[data-bonus=${b}]`); await page.waitForTimeout(60); if (await allumee() !== b) regles(`clic sur « ${b} » : ligne allumée ${await allumee()}`); }
+      for (const b of ['quitter', 'cote', 'deux', 'charge']) { await page.click(`[data-bonus=${b}]`); if (await allumee() !== b) regles(`clic de souris sur « ${b} » : ligne allumée ${await allumee()}`); }
+      for (const b of ['quitter', 'cote', 'deux', 'charge']) { // allumée dès le clic, même sur une machine lente
+        const vue = await page.evaluate(n => { document.querySelector(`[data-bonus=${n}]`).click(); return [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join(); }, b); if (vue !== b) regles(`clic sur « ${b} » : ligne allumée ${vue}`); }
       if (!await page.isVisible('#modal')) regles('un clic sur une règle ferme la page');
     }
     if (i < 9) await (i % 2 ? page.click('#tNext') : page.keyboard.press('ArrowRight'));

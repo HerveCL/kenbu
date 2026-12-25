@@ -85,7 +85,7 @@ export const dessin = (b: Bonus, t: number | null) => `<svg class="sch" viewBox=
 /** Joue une ou plusieurs règles à la suite dans `el` ; `change` dit laquelle commence. Après `tours` passages, l'image fixe reste. S'arrête tout seul quand `el` quitte la page. */
 export function jouerSchema(el: HTMLElement, quoi: readonly Bonus[], change?: (b: Bonus) => void, tours = Infinity) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { change?.(quoi[0]); el.innerHTML = dessin(quoi[0], null); return; }
-  const jeton = el.dataset.joue = String(Math.random()); let debut = 0, vu = -1;
+  const jeton = el.dataset.joue = String(Math.random()); let debut = 0, vu = 0;
   const image = (now: number) => {
     if (!el.isConnected || el.dataset.joue !== jeton) return;
     debut ||= now; const s = (now - debut) / 1000, n = Math.floor(s / DUREE), b = quoi[n % quoi.length];
@@ -93,5 +93,5 @@ export function jouerSchema(el: HTMLElement, quoi: readonly Bonus[], change?: (b
     if (n !== vu) { vu = n; change?.(b); }
     el.innerHTML = dessin(b, s % DUREE); requestAnimationFrame(image);
   };
-  el.innerHTML = dessin(quoi[0], 0); requestAnimationFrame(image);
+  change?.(quoi[0]); el.innerHTML = dessin(quoi[0], 0); requestAnimationFrame(image); // allumée dès le clic, sans attendre l'image suivante (machine lente)
 }
