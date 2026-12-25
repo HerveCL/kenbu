@@ -393,7 +393,7 @@ function viser(v: Arena.Assaut | null) {
   if (v === visee) return; visee = v; if (!a3d) return;
   const A = arena?.A, f = A && Arena.fighter(A, A.active);
   $('arena3d').style.cursor = v ? curseurArme(v.t.melee ? 'sabre' : 'fleche') : '';
-  a3d.viser(v && f ? { id: v.t.id, touches: [v.t, ...(v.t.also ? [v.t.also] : [])], de: v.va ? { x: v.x, y: v.y } : null, elan: v.va && v.t.why?.includes('charge') ? Arena.course({ ...f, x: v.x, y: v.y, elan: Arena.elans(A!, f).get(v.x + ',' + v.y) }) : [], why: v.t.why || [] } : null);
+  a3d.viser(v && f ? { id: v.t.id, touches: [v.t, ...(v.t.also ? [v.t.also] : []), ...(v.t.riposte ? [{ id: f.id, dmg: v.t.riposte, kill: v.t.riposte + v.prix >= f.hp }] : [])], de: v.va ? { x: v.x, y: v.y } : null, elan: v.va && v.t.why?.includes('charge') ? Arena.course({ ...f, x: v.x, y: v.y, elan: Arena.elans(A!, f).get(v.x + ',' + v.y) }) : [], why: v.t.why || [] } : null);
 }
 /** Un clic sur l'ennemi visé : le pion avance s'il le faut, puis frappe. */
 function assaut(v: Arena.Assaut) {
@@ -740,13 +740,16 @@ function arenaBand() {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.arme);
     const undo = A.moved && view.prev ? picto('aUndo', ANNULER, 'Annuler le déplacement', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`, 'Retour arrière') : '';
     const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, sans perdre ton tour. Un par tour. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
-    act = `<div class="bact"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
+    // se mettre en garde (choix d'Hervé, 25/12/2026) : à la place de l'attaque, jamais deux tours de suite
+    const pg = Arena.peutGarder(A, f!), garde = `<button id="aGarde" class="sg soin garde ${pg ? 'on' : 'non'}" aria-label="Se mettre en garde"${pg ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('garde', 32)}</span><small>Garde</small><span class="btip" role="tooltip"><b>Se mettre en garde</b>${pg ? 'Au lieu d\'attaquer. Le premier coup reçu au contact est divisé par deux, puis ton pion riposte.' : 'Pas deux tours de suite : il était en garde au tour d\'avant.'}</span></button>`;
+    act = `<div class="bact"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${garde}${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
   }
   return `<div class="bin abar" id="aturn">${sheet}<i class="bv"></i>${strip}${act}</div>`;
 }
 function arenaButton(id: string) {
   if (!arena) return;
   if (id === 'aPass') { Arena.pass(arena.A); arena.prev = null; arenaTick(); }
+  else if (id === 'aGarde') { const A = arena.A, f = Arena.fighter(A, A.active)!; if (!Arena.peutGarder(A, f)) return; Arena.doGarde(A); arena.prev = null; arenaFocus = null; arenaTick(); }
   else if (id === 'aUndo' && arena.prev) { Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
   else if (id === 'aHeal') {
     // kit de soin (campagne) : soigne l'allié collé le plus mal en point, lui-même compris
@@ -1036,9 +1039,9 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), passage: A.passage, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(o => o.hp > 0).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o) }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde }; }) });
     suivreSouris(); // l'arène a changé sous la souris
     return;
   }
@@ -1099,7 +1102,7 @@ function arenaParts() {
   const relief = !!a3d && want3d(), arme = tg.length > 0 || (relief && mine && Arena.assauts(A, f!).size > 0); // un ennemi à frapper, en avançant s'il le faut
   if (mine) {
     const extra = tg.some(t => t.also) ? ' Nodachi : l\'autre ennemi collé à toi est touché aussi.' : tg.some(t => t.bump) ? ' Kanabō : 1 PV de plus si l\'ennemi est bloqué, déjà compté.' : ' († = il tombe)';
-    hint = relief ? (arme ? 'Pointe un ennemi : l\'épée apparaît avec les PV qu\'il perdrait. Un clic, et ton pion va le frapper.' + (A.moved ? '' : ' La souris d\'un côté ou de l\'autre de lui choisit d\'où part le coup.') : A.moved ? 'Aucun ennemi à portée : termine l\'action.' : 'Aucun ennemi à portée ce tour-ci : clique sur une case de la zone claire pour te déplacer.')
+    hint = relief ? (arme ? 'Pointe un ennemi : l\'épée apparaît avec les PV qu\'il perdrait. Un clic, et ton pion va le frapper.' + (A.moved ? '' : ' La souris d\'un côté ou de l\'autre de lui choisit d\'où part le coup.') : A.moved ? 'Aucun ennemi à portée : mets-toi en garde ou termine.' : 'Aucun ennemi à portée ce tour-ci : clique sur une case de la zone claire pour te déplacer, puis mets-toi en garde si l\'ennemi approche.')
       : !A.moved && tg.length ? 'Clique sur une case de la zone claire pour te déplacer, ou sur un ennemi marqué d\'un chiffre rouge pour l\'attaquer.'
       : !A.moved ? 'Clique sur une case de la zone claire pour te déplacer. Aucun ennemi à portée.'
       : tg.length ? 'Clique sur un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra

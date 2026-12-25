@@ -88,6 +88,26 @@ await page.waitForFunction(id => window.kenbuArena3d.tour().cases.join() === Str
 await scene([['roi', 'katana', 2, 3, { hp: 5, kit: 1 }], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 4], ['soldat', 'katana', 5, 0]]);
 await click('#aHeal'); e = await etat(); if (e.hp !== 8 || e.active !== 901 || e.kit !== 0 || await page.$('#aHeal')) note('kit', JSON.stringify(e)); const r = await page.evaluate(() => window.kenbuDebug.Arena.targets(window.kenbuDebug.arena.A, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901)).length); if (!r) note('kit', 'ne peut plus frapper'); await photo('kit');
 
+// 4 bis. se mettre en garde (Hervé, 25/12/2026) : bouton du bandeau, picto au-dessus du pion, coup divisé par deux, riposte annoncée puis jouée après le coup
+const pvDe = id => page.evaluate(id => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, id).hp, id);
+await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 5, 0], ['soldat', 'katana', 5, 2]]);
+await page.hover('#aGarde'); await photo('garde-bouton'); await page.evaluate(() => { window.kenbuDebug.arena.auto = false; }); await click('#aGarde');
+v = await vu(); if (!/901:garde/.test(v.pictos)) note('garde', 'pas de picto au-dessus du pion en garde ' + JSON.stringify(v)); if ((await etat()).active === 901) note('garde', 'son tour continue');
+if (!await page.evaluate(() => window.kenbuDebug.arena.A.log.some(l => /se met en garde/.test(l)))) note('garde', 'rien dans le journal');
+await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 5, 0]]);
+await page.evaluate(() => { const A = window.kenbuDebug.arena.A, f = window.kenbuDebug.Arena.fighter(A, 901), e = window.kenbuDebug.Arena.fighter(A, 951); f.gardeA = A.round - 1; e.garde = true; window.kenbuDebug.render(); });
+if (await page.getAttribute('#aGarde', 'aria-disabled') !== 'true') note('garde', 'deux tours de suite possible'); await page.click('#aGarde', { force: true }); if ((await etat()).active !== 901) note('garde', 'le bouton éteint finit le tour');
+p = await vise(951); v = await vu(); const rip = v.v?.touches.find(t => t.id === 901)?.dmg; if (v.v?.why.join() !== 'garde' || !rip || v.dmg.sort().join() !== '901,951' || v.pictos !== '951:garde') note('garde', 'coup ou riposte mal annoncés ' + JSON.stringify(v)); await photo('garde-vise');
+const pv0 = [await pvDe(901), await pvDe(951)]; await page.mouse.click(p.x, p.y); const rv = await page.evaluate(() => window.kenbuArena3d.riposteVue());
+if (await pvDe(901) !== pv0[0] - rip || await pvDe(951) !== pv0[1] - v.v.touches[0].dmg) note('garde', 'PV perdus différents de l\'annonce'); if (!rv || rv.par !== 951 || rv.sur !== 901 || rv.rendu <= rv.coup + 300) note('garde', 'riposte pas montrée après le coup ' + JSON.stringify(rv));
+if (await page.evaluate(() => window.kenbuArena3d.shownHp(window.kenbuArena3d.key, 901, window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901).hp)) !== pv0[0]) note('garde', 'PV perdus avant la riposte');
+await page.waitForFunction(() => window.kenbuArena3d.fxLeft() === 0); await photo('garde-riposte'); if (/951:garde/.test((await vu()).pictos)) note('garde', 'le picto reste après le coup');
+// abattu par la riposte : il finit son coup, puis tombe
+await scene([['roi', 'katana', 2, 3, { hp: 1 }], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 5, 0]]);
+await page.evaluate(() => { const A = window.kenbuDebug.arena.A; window.kenbuDebug.Arena.fighter(A, 951).garde = true; window.kenbuDebug.render(); });
+p = await vise(951); v = await vu(); if (!v.v?.touches.find(t => t.id === 901)?.kill) note('garde', 'mort par riposte pas annoncée'); await page.mouse.click(p.x, p.y); if (await pvDe(901) > 0) note('garde', 'il survit à la riposte');
+await page.waitForFunction(() => window.kenbuArena3d.fxLeft() === 0); await photo('garde-mort');
+
 // 5. papier « au bon moment » (Hervé, 25/12/2026) : la règle s'explique la première fois qu'elle compte, une seule fois, sans gêner un clic
 const papier = () => page.evaluate(() => { const p = document.getElementById('papier'); return p.hidden ? '' : p.querySelector('h3').textContent; });
 const attend = async (nom, m) => { await page.waitForFunction(n => !document.getElementById('papier').hidden && document.querySelector('#papier h3').textContent === n, nom, { timeout: 15000 }).catch(async () => note('papier', `${m} : « ${await papier()} » au lieu de « ${nom} »`)); };
