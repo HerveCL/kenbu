@@ -234,7 +234,7 @@ test('déroulé lisible : « ton … » pour tes pions, « le … ennemi » pour
 // demande d'Hervé : le chiffre rouge de l'arène doit donner exactement les PV perdus (choc du kanabō et 2e cible du nodachi compris)
 test('aperçu des dégâts = PV réellement perdus, dans des centaines de combats', () => {
   const W = ['kanabo', 'nodachi', 'katana', 'wakizashi', 'yumi'];
-  let checked = 0, bumps = 0, cleaves = 0;
+  let checked = 0, bumps = 0, cleaves = 0, ripostes = 0;
   for (let seed = 1; seed < 160; seed++) {
     const w = (i) => W[(seed + i) % W.length];
     const a = A.create(combat([U(1, 0, 'roi', w(0)), U(2, 0, 'cavalier', w(1)), U(3, 0, 'soldat', w(2))],
@@ -254,14 +254,15 @@ test('aperçu des dégâts = PV réellement perdus, dans des centaines de combat
           assert.strictEqual(t.kill, A.fighter(a, t.id).hp <= 0, '† juste');
           if (t.also) { cleaves++; assert.strictEqual(lost(t.also.id), Math.min(t.also.dmg, before.get(t.also.id)), '2e cible du nodachi'); }
           // (fin au round limite : les attaquants épuisés tombent, ce n'est pas un effet du coup)
-          if (!a.log[a.log.length - 1].includes('épuisent')) a.fighters.filter(o => o.id !== t.id && o.id !== t.also?.id).forEach(o => assert.strictEqual(lost(o.id), 0, 'personne d\'autre touché'));
+          if (!a.log[a.log.length - 1].includes('épuisent')) a.fighters.filter(o => o.id !== t.id && o.id !== t.also?.id).forEach(o => assert.strictEqual(lost(o.id), o.id === f.id ? Math.min(t.riposte || 0, before.get(o.id)) : 0, 'personne d\'autre touché, sauf l\'attaquant par la riposte annoncée'));
+          if (t.riposte) ripostes++;
           if (t.bump) bumps++;
           checked++;
         } else A.apply(a, act);
       }
     }
   }
-  assert.ok(checked > 300 && bumps > 0 && cleaves > 0, `${checked} attaques, ${bumps} chocs, ${cleaves} balayages`);
+  assert.ok(checked > 300 && bumps > 0 && cleaves > 0 && ripostes > 0, `${checked} attaques, ${bumps} chocs, ${cleaves} balayages, ${ripostes} ripostes`);
 });
 
 test('fiche de l\'arène : bonus et malus du terrain et de la zone notés à part, et égaux à l\'écart avec les chiffres de base', () => {

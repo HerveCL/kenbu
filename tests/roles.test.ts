@@ -143,3 +143,45 @@ describe('attaquer en un seul geste (Hervé, 25/12/2026)', () => {
     expect(l.some(c => c.prix > 0)).toBe(true); const b = mk(); A.fighter(b, 1)!.hp = 1; (coups(b).get(12) || []).forEach(c => expect(c.prix).toBe(0));
   });
 });
+
+describe('la garde (Hervé, 24 et 25/12/2026)', () => {
+  /** Le n° 11 se met en garde, puis c'est au n° 1 de jouer. */
+  const enGarde = (moi: P[], lui: P[], o: { terrain?: S.TerrainKey } = {}) => { const a = scene(moi, lui, { ...o, actif: 11 }); A.apply(a, { type: 'garde' }); a.order = [11, 1, ...a.order.filter(i => i !== 11 && i !== 1)]; a.active = 1; a.idx = 1; a.moved = false; return a; };
+  const perdu = (a: A.ArenaState, id: number) => A.fighter(a, id)!.max - A.fighter(a, id)!.hp;
+  it('premier coup au contact divisé par deux, puis riposte : exactement ce qui est annoncé', () => {
+    const moi: P[] = [['cavalier', 'katana', 2, 3]], lui: P[] = [['roi', 'katana', 2, 4]];
+    const plein = vise(scene(moi, lui), 11)!.dmg, a = enGarde(moi, lui), t = vise(a, 11)!;
+    expect(t.dmg).toBe(Math.max(1, Math.floor(plein / 2))); expect(t.why).toContain('garde'); expect(t.riposte).toBeGreaterThan(0);
+    A.doAttack(a, 11); expect(perdu(a, 11)).toBe(t.dmg); expect(perdu(a, 1)).toBe(t.riposte); expect(a.riposte).toEqual({ par: 11, sur: 1, dmg: t.riposte });
+    expect(A.fighter(a, 11)!.garde).toBeFalsy(); // elle ne vaut que pour ce coup
+  });
+  it('ni flèche, ni nodachi, ni deux contre un : le coup est entier, sans riposte', () => {
+    for (const [moi, lui] of [[[['soldat', 'yumi', 2, 2]], [['roi', 'katana', 2, 4]]], [[['soldat', 'nodachi', 2, 3]], [['roi', 'katana', 2, 4]]], [[['soldat', 'katana', 2, 3], ['soldat', 'katana', 2, 5]], [['roi', 'katana', 2, 4]]]] as [P[], P[]][]) {
+      const t = vise(enGarde(moi, lui), 11)!; expect(t.dmg).toBe(vise(scene(moi, lui), 11)!.dmg); expect(t.riposte).toBeUndefined(); expect(t.why || []).not.toContain('garde');
+    }
+  });
+  it('une flèche ne fait pas tomber la garde ; un nodachi, si', () => {
+    const f = enGarde([['soldat', 'yumi', 2, 2], ['soldat', 'katana', 5, 0]], [['roi', 'katana', 2, 4]]); A.doAttack(f, 11); expect(A.fighter(f, 11)!.garde).toBe(true);
+    const n = enGarde([['soldat', 'nodachi', 2, 3]], [['roi', 'katana', 2, 4]]); A.doAttack(n, 11); expect(A.fighter(n, 11)!.garde).toBeFalsy(); expect(perdu(n, 1)).toBe(0);
+  });
+  it('arrête la charge', () => {
+    const a = scene([['cavalier', 'katana', 0, 0]], [['roi', 'katana', 5, 7]]), f = A.fighter(a, 1)!, el = [...A.elans(a, f)][0], [x, y] = el[0].split(',').map(Number);
+    const c = A.neighbors({ x, y }).find(p => p.x >= 0 && p.y >= 0 && p.x < A.W && p.y < A.H && A.targets((Object.assign(A.fighter(a, 11)!, p), a), f, { x, y }).some(t => t.why?.includes('charge')))!;
+    Object.assign(A.fighter(a, 11)!, c, { garde: true }); const t = A.targets(a, f, { x, y }).find(o => o.id === 11)!;
+    expect(t.why).toContain('garde'); expect(t.why).not.toContain('charge');
+  });
+  it('kanabō : il recule, revient au contact et riposte', () => {
+    const a = enGarde([['soldat', 'kanabo', 2, 3]], [['roi', 'katana', 2, 4]]), t = vise(a, 11)!; A.doAttack(a, 11);
+    expect(A.fighter(a, 11)).toMatchObject({ x: 2, y: 4 }); expect(perdu(a, 11)).toBe(t.dmg); expect(perdu(a, 1)).toBe(t.riposte); expect(a.log.join(' ')).toContain('revient au contact');
+  });
+  it('tombe à son tour suivant, et jamais deux tours de suite', () => {
+    const a = scene([['roi', 'katana', 2, 0]], [['roi', 'katana', 2, 7]], { actif: 11 }), f = A.fighter(a, 11)!; a.order = [11, 1]; a.idx = 0; a.round = 1;
+    expect(A.peutGarder(a, f)).toBe(true); A.doGarde(a); expect(f.garde).toBe(true); A.pass(a);
+    expect(a.active).toBe(11); expect(f.garde).toBeFalsy(); expect(A.peutGarder(a, f)).toBe(false); expect(() => A.doGarde(a)).toThrow();
+    A.pass(a); A.pass(a); expect(a.active).toBe(11); expect(A.peutGarder(a, f)).toBe(true);
+  });
+  it('l\'IA normale s\'en sert ; l\'IA facile, jamais', () => {
+    const gardes = (lv: S.AiLevel) => { let n = 0; for (let i = 1; i <= 25; i++) { const a = scene([['roi', 'katana', 1, 0], ['soldat', 'katana', 3, 0]], [['roi', 'wakizashi', 1, 7], ['soldat', 'katana', 3, 7]], { terrain: (['plaine', 'colline'] as const)[i % 2] }); a.ai = { 0: lv, 1: lv }; a.round += i; A.autoResolve(a); n += a.log.filter(l => l.includes('se met en garde')).length; } return n; };
+    expect(gardes('normal')).toBeGreaterThan(0); expect(gardes('facile')).toBe(0);
+  }, 20000);
+});

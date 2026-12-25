@@ -14,10 +14,12 @@ const DECOR_ET_TEXTES = [
 ];
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 
-/** Essais d'écran, groupés pour durer à peu près autant (10 à 15 min chacun, mesuré le 23/12/2026 ; GitHub arrête
+/** Essais d'écran, groupés pour durer à peu près autant (10 à 15 min chacun, mesuré le 23/12/2026, dernier groupe
+    coupé en deux le 25/12/2026 : 30 à 45 min ; GitHub arrête
     un morceau à 50 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
-const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs']];
+const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs'],
+  ['bandeaux.mjs', 'chargement.mjs', 'face-a-face.mjs', 'provinces.mjs', 'regles-combat.mjs', 'survol-ennemi.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const ecrans = essais.filter(f => f.endsWith('.mjs') && !A_PART.includes(f)).sort();
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));

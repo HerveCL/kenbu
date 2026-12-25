@@ -109,8 +109,9 @@ for (const sel of ['#aAuto', '#aMain']) { const q = await page.evaluate(s => { c
 for (const width of [1100, 1269, 1270, 1290, 1366, 1650, 1280]) { await page.setViewportSize({ width, height: 800 });
   const r = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, autres = A.fighters.filter(f => f.id !== A.active), pv = autres.map(f => f.hp), act = A.fighters.find(f => f.id === A.active), kit = [act.kit, act.hp]; let pire = 1e9, quoi = '';
     act.kit = 1; act.hp = Math.max(1, act.hp - 1);
-    for (let morts = 0; morts <= 3; morts++) { autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés'; } }
-    autres.forEach((f, i) => { f.hp = pv[i]; }); [act.kit, act.hp] = kit; d.render(); return { pire, quoi }; });
+    const auto = d.arena.auto; // le combat automatique, puis ton tour avec tous ses gestes : se déplacer, attaquer, garde, soin (25/12/2026)
+    for (const seul of [true, false]) for (let morts = 0; morts <= 3; morts++) { d.arena.auto = seul; autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés' + (seul ? '' : ', ' + [...document.querySelectorAll('.bact .sg')].length + ' gestes'); } }
+    autres.forEach((f, i) => { f.hp = pv[i]; }); [act.kit, act.hp] = kit; d.arena.auto = auto; d.render(); return { pire, quoi }; });
   if (r.pire < 10) note('auto', `pause hors de l'écran ou collée au bord en ${width} px : ${JSON.stringify(r)}`); }
 // un guerrier tombé en quittant un ennemi, encore dans la fiche le temps de sa chute, n'est pas aussi dans la file (25/12/2026 : un portrait de trop poussait la pause hors de l'écran)
 { const d = await page.evaluate(() => { const v = window.kenbuDebug, a = window.kenbuArena3d; if (!a) return 'pas de vue en relief'; const f = v.arena.A.fighters.find(x => x.id !== v.arena.A.active && x.hp > 0), pv = f.hp, t = a.tenuId; f.hp = 0; a.tenuId = () => f.id; v.render();

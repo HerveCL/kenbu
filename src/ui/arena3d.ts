@@ -38,6 +38,8 @@ import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, S
 export { TURN_MS, angleDiff };
 /** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
 export const HIT_AT: Record<'frappe' | 'tir', number> = { frappe: 0.6, tir: 0.7 };
+/** Riposte d'un guerrier en garde : temps d'arrêt après le coup encaissé, avant de le rendre (ms). */
+const RIPOSTE_MS = 320;
 /** Durée d'un geste (ms) : celle de l'animation Meshy si la figurine en a une, sinon celle du petit mouvement fait en code. */
 const fxDur = (o: THREE.Object3D, k: FxKind) => ctlOf(o) ? (ROLE_SECONDS[FX_ROLE[k]] || 1) * 1000 : FX_MS[k];
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
@@ -62,11 +64,11 @@ const HP_DEVANT_CHEVAL = 1.1;
 const devantDe = (f: { type: UnitType }) => (f.type === 'cavalier' ? HP_DEVANT_CHEVAL : HP_DEVANT);
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
-  active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
+  active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** en garde : picto au-dessus de lui, jusqu'à son prochain tour ou au premier coup */ garde?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
   /** Niveau d'expérience : une étoile par niveau gagné. */
   level?: number;
 }
-export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] } }
+export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] }; /** un guerrier en garde (`par`) a rendu le coup à `sur` */ riposte?: { par: number; sur: number } }
 /** Ennemi visé (Hervé, 25/12/2026) : ce que chaque ennemi touché perdrait, la case d'où part le coup et le chemin pour y aller (vide si le pion frappe sur place) ; `elan` : les deux cases d'où part la charge. */
 export interface Visee3D { id: number; touches: { id: number; dmg: number; kill: boolean; why?: string[] }[]; de: { x: number; y: number } | null; elan: { x: number; y: number }[]; why: string[] }
 /** `id`, `cell` : pion et case exactement sous le doigt ; `near` : pion dont la silhouette est sous la souris quand `id` est vide. */
@@ -120,7 +122,7 @@ export class Arena3D {
   private proxy: THREE.Mesh;
   private figs = new Map<number, { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } }>();
   /** Pions tombés au dernier coup : ils finissent leur chute avant de disparaître. */
-  private dying: { obj: THREE.Group; fx: Fx; on?: boolean; id?: number; hp?: number; aim?: number; aimT0?: number }[] = [];
+  private dying: { obj: THREE.Group; fx: Fx; /** abattu par une riposte : le geste qu'il finit avant de tomber */ avant?: Fx; attend?: boolean; on?: boolean; id?: number; hp?: number; aim?: number; aimT0?: number }[] = [];
   /** Pion qui jouait à la vue précédente : c'est lui qui vient de frapper si un ennemi perd des PV. */
   private prevActive: { id: number; weapon: WeaponKey } | null = null;
   private idleAt = 0;
@@ -635,7 +637,8 @@ export class Arena3D {
   /** Pictos à montrer au-dessus d'un pion : son bonus s'il est côte à côte, et ce que change le coup visé (la charge, deux contre un). */
   private bonusDe(f: ArenaFig): BonusPicto[] {
     const why = this.visee?.touches.find(t => t.id === f.id)?.why || [];
-    return [...(f.cote && !why.includes('deux') ? ['cote' as const] : []), ...(['deux', 'charge'] as const).filter(k => why.includes(k))]; // à deux contre un, il ne protège plus
+    const garde = f.garde && (!this.visee?.touches.some(t => t.id === f.id) || why.includes('garde')); // le coup visé passe à travers : son picto s'efface
+    return [...(garde ? ['garde' as const] : []), ...(f.cote && !why.includes('deux') ? ['cote' as const] : []), ...(['deux', 'charge'] as const).filter(k => why.includes(k))]; // à deux contre un, il ne protège plus
   }
   private poserBonus(e: { obj: THREE.Group; f?: ArenaFig }) {
     if (!e.f) return; const veut = this.bonusDe(e.f), sig = veut.join(), la = e.obj.children.filter(o => o.name === 'bonus');
@@ -833,6 +836,11 @@ export class Arena3D {
     this.aimSeen.push({ id: qui.id, yaw, target: cible });
     return hitDelay;
   }
+  /** Gestes qui commencent plus tard dans le même échange (riposte d'un guerrier en garde) : chacun attend son heure. */
+  private suites: { t: number; fait: () => void }[] = [];
+  /** Dernière riposte montrée, pour les tests : l'impact du premier coup, puis celui de la riposte. */
+  private riposteMontree: { par: number; sur: number; coup: number; rendu: number } | null = null;
+  riposteVue() { return this.riposteMontree; }
   update(v: ArenaView3D) {
     this.viser(null); this.last = v;
     // nouveau combat : vue d'ensemble, et on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
@@ -842,7 +850,7 @@ export class Arena3D {
       this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
-      this.finVol(); this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false;
+      this.finVol(); this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false; this.suites = []; this.riposteMontree = null;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const seen = new Set<number>(), now = maintenant();
@@ -863,7 +871,10 @@ export class Arena3D {
         coup(e.f.weapon, true, fast ? 0 : d - fxDur(e.obj, tir ? 'tir' : 'frappe') * HIT_AT[tir ? 'tir' : 'frappe'], d, [{ type: lui.f?.type || 'soldat', mort: mort && dernier, recule: false }]);
         e.faceNext = { yaw: yawVers(e.to, lui.to), t0: now }; retard = Math.max(retard, d); });
     }
-    const quand = (id: number) => (struck.includes(id) ? hitDelay : fuit?.id === id ? retard : 0); // le moment où ce pion est touché
+    // riposte (Hervé, 25/12/2026) : le guerrier en garde encaisse, puis rend le coup ; l'attaquant finit donc son geste avant d'être touché
+    const rend = v.riposte && !fresh && !fast && atk && struck.includes(v.riposte.par) && [...hurt, ...gone].includes(v.riposte.sur) ? v.riposte : null, lui = rend && this.figs.get(rend.par);
+    const gesteR: FxKind = lui?.f?.weapon === 'yumi' ? 'tir' : 'frappe', debutR = hitDelay + RIPOSTE_MS, rendu = lui ? debutR + fxDur(lui.obj, gesteR) * HIT_AT[gesteR] : 0;
+    const quand = (id: number) => (struck.includes(id) ? hitDelay : rend?.sur === id ? rendu : fuit?.id === id ? retard : 0); // le moment où ce pion est touché
     if (!fresh && atk && struck.length) { // face à face (Hervé, 23/12/2026) : la cible se tourne vers celui qui l'attaque, et tous deux restent ainsi après le coup
       const t0 = now + (!fast && atk.walk ? Math.max(0, atk.walk.t0 + walkMs(atk.walk) - now) : 0);
       atk.faceNext = { yaw: yawVers(atk.to, this.figs.get(struck[0])!.to), t0 };
@@ -888,10 +899,12 @@ export class Arena3D {
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
       if (!e) { const o = this.figObj(f); o.position.copy(to); e = { obj: o, sig, to: to.clone(), cell: { x: f.x, y: f.y }, hp: f.hp, owner: f.owner }; this.figs.set(f.id, e); this.figGroup.add(o); }
-      if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + quand(f.id) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) { this.fxGap.push(e.fx.t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
+      if (rend?.sur === f.id) { e.hpAt = { t0: now + rendu, old: e.hp }; this.fxUntil = Math.max(this.fxUntil, now + rendu + fxDur(e.obj, 'touche')); this.suites.push({ t: now + rendu, fait: () => { const x = this.figs.get(f.id); if (x) x.fx = { kind: 'touche', t0: now + rendu }; this.fxSeen.push('touche'); } }); }
+      else if (!fast && f.hp < e.hp && !fresh) { e.fx = { kind: 'touche', t0: now + quand(f.id) }; this.fxSeen.push('touche'); if (struck.includes(f.id)) { this.fxGap.push(e.fx.t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, e.fx.t0 + fxDur(e.obj, 'touche')); }
       // les PV ne baissent qu'à l'impact, pas avant le geste de l'attaquant (Hervé, 21/12/2026)
-      if (!fast && f.hp < e.hp && !fresh && e.fx && e.fx.t0 > now) e.hpAt = { t0: e.fx.t0, old: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp };
+      if (rend?.sur !== f.id && !fast && f.hp < e.hp && !fresh && e.fx && e.fx.t0 > now) e.hpAt = { t0: e.fx.t0, old: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp };
       if (fast || fresh) e.hpAt = undefined;
+      if (e.f?.garde && !f.garde && struck.includes(f.id) && !fast) { f = { ...f, garde: true }; this.suites.push({ t: now + (rend?.par === f.id ? rendu : hitDelay), fait: () => { const x = this.figs.get(f.id); if (x?.f?.garde) { x.f = { ...x.f, garde: false }; this.poserBonus(x); this.refreshMarks(); } } }); } // le picto reste jusqu'au coup
       e.hp = f.hp; e.f = f; this.poserBonus(e);
       if (e.hpAt) this.setBar(e.obj, f, e.hpAt.old);
       // un pion repoussé (kanabō) ne recule qu'au moment du coup, pas avant le geste de l'attaquant (Hervé, 20/12/2026)
@@ -920,9 +933,15 @@ export class Arena3D {
         const t0 = now + quand(id);
         e.obj.traverse(o => { if (o.name === 'wpn' || o.name === 'dmg' || o.name === 'bonus' || o.name === 'marques' || ((o.name === 'hp' || o.name === 'embleme') && t0 <= now)) o.visible = false; }); // barre de PV jusqu'à l'impact
         if (t0 > now && e.f) this.setBar(e.obj, e.f, e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp);
-        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
+        this.dying.push({ obj: e.obj, fx: { kind: 'mort', t0 }, avant: rend?.sur === id ? e.fx : undefined, id, aim: e.aim && !e.aim.faced ? e.aim.yaw : e.faceNext?.yaw, aimT0: e.aim && !e.aim.faced ? 0 : e.faceNext?.t0, hp: e.hpAt && e.hpAt.t0 > now ? e.hpAt.old : e.hp }); this.fxSeen.push('mort'); if (struck.includes(id)) { this.fxGap.push(t0 - now); this.fxGapNeed.push(hitDelay); } this.fxUntil = Math.max(this.fxUntil, t0 + fxDur(e.obj, 'mort'));
       } else this.figGroup.remove(e.obj);
     });
+    if (rend && lui) {
+      this.riposteMontree = { par: rend.par, sur: rend.sur, coup: now + hitDelay, rendu: now + rendu }; this.fxUntil = Math.max(this.fxUntil, now + debutR + fxDur(lui.obj, gesteR));
+      const mort = gone.includes(rend.sur), arme = lui.f!.weapon, type = atk!.f?.type || 'soldat';
+      this.suites.push({ t: now + debutR, fait: () => { const x = this.figs.get(rend.par); if (!x) return; const d = rendu - debutR;
+        x.fx = { kind: gesteR, t0: now + debutR, ...(gesteR === 'tir' ? { lacher: d } : {}) }; this.fxSeen.push(gesteR); coup(arme, true, 0, d, [{ type, mort, recule: false }]); } });
+    }
     if (fast) this.finVol();
     if (fast) { this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = []; }
     // frise et fiche montrent les PV d'avant le coup en attendant l'arène : sans coup en attente, elles se remettent à jour tout de suite
@@ -1063,6 +1082,7 @@ export class Arena3D {
       const { from, t0, dur } = this.glide, k = (now - t0) / dur;
       if (k >= 1) { this.glide = null; this.showCam(this.camTo); this.applyView(); } else { moving = true; if (k > 0) { this.showCam(camAt(from, this.camTo, k)); this.applyView(); } }
     }
+    if (this.suites.length) { moving = true; const la = this.suites.filter(s => now >= s.t); if (la.length) { this.suites = this.suites.filter(s => now < s.t); la.forEach(s => s.fait()); this.dirty = true; } }
     this.figs.forEach((e, id) => {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
@@ -1115,7 +1135,8 @@ export class Arena3D {
       }
       const ctl = ctlOf(d.obj);
       if (ctl) { // figurine animée : elle joue sa chute, reste un instant à terre, puis disparaît
-        if (!d.on) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
+        if (d.avant) { ctl.play(FX_ROLE[d.avant.kind], Math.max(0, d.avant.t0 - now), d.avant.lacher); d.avant = undefined; d.attend = true; } // abattu par la riposte : il finit d'abord son coup
+        if (!d.on && (!d.attend || now >= d.fx.t0)) { d.on = true; ctl.play('death', Math.max(0, d.fx.t0 - now)); }
         if (ctl.update(now) || now < d.fx.t0 + 400 || now - ctl.started < 1000 * 1.5 + 500 + Math.max(0, d.fx.t0 - ctl.started)) { moving = true; return true; }
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });

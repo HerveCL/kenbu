@@ -30,7 +30,11 @@ test('côte à côte : quand la cible est protégée, et quand ton ashigaru l\'e
   expect(scene([['roi', 'katana', 2, 3]], [['soldat', 'katana', 2, 4], ['soldat', 'katana', 1, 4]])).toContain('cote');
   expect(scene([['soldat', 'katana', 0, 7], ['soldat', 'katana', 0, 6]], [LOIN])).toEqual(['cote']);
 });
+test('la garde s\'explique quand un ennemi peut venir et qu\'il n\'y a personne à frapper', () => {
+  expect(scene([['soldat', 'nodachi', 2, 7]], [['cavalier', 'katana', 2, 3]])).toEqual(['garde']);
+  expect(scene([['soldat', 'nodachi', 2, 7]], [LOIN])).not.toContain('garde');
+});
 test('chaque schéma se dessine, fixe et à chaque instant, sans nombre cassé', () => {
   for (const b of ORDRE) for (let t = -1; t <= DUREE * 10; t++) { const s = dessin(b, t < 0 ? null : t / 10); expect(s).not.toMatch(/NaN|undefined|Infinity/); expect(s).toContain('class="moi"'); }
-  expect(ORDRE.map(b => BONUS[b].effet)).toEqual(['DÉG +1', 'DÉG +1', 'DÉF +1', 'Un coup reçu']);
+  expect(ORDRE.map(b => BONUS[b].effet)).toEqual(['DÉG +1', 'DÉG +1', 'DÉF +1', 'Coup ÷ 2', 'Un coup reçu']);
 });
