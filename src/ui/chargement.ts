@@ -14,6 +14,8 @@ export const PHRASES = [
   'À deux contre un, au contact, chaque coup fait DÉG +1.',
   'Deux ashigaru côte à côte tiennent mieux : DÉF +1.',
   'Quitter un ennemi aussi vif que toi, ou plus vif, te coûte un coup.',
+  'Les PV perdus ne reviennent qu’à la fin de la bataille : ménage tes hommes.',
+  'Un kit de soin rend 3 PV, à toi ou à un voisin, sans coûter le tour.',
   'L’arme d’un ennemi reste cachée tant que tu ne l’as pas combattu.',
 ];
 /** Le joueur n'est jamais bloqué : après 45 s en tout, ou 10 s sans rien recevoir, il entre ; les fanions et les ombres remplacent les figurines. */

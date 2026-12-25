@@ -84,13 +84,19 @@ describe('quitter un ennemi', () => {
 
 describe('entre deux combats', () => {
   const pose = () => { const g = S.newGame({ seed: 4, shape: 'allonge' }); S.useGame(g); S.autoPlace(g, 0, [{ type: 'roi', weapon: 'katana' }]); S.autoPlace(g, 1, [{ type: 'roi', weapon: 'wakizashi' }]); return g; };
-  it('un survivant garde la moitié de ses PV perdus, l\'arrondi pour lui', () => {
+  it('un survivant garde tous ses PV perdus jusqu\'à la fin de la bataille (Hervé, 25/12/2026)', () => {
     const g = pose(), [u, e] = g.units, c = { q: 0, r: 0, terrain: 'plaine' as const, att: [u], def: [e] };
     S.applyCombat(g, c, { attWin: true, deadIds: [e.id], kills: { [u.id]: 1 }, log: [], perdus: { [u.id]: 9 } });
-    expect(u.perdu).toBe(4); const max = S.stats(u).hp; expect(S.pvDe(u)).toBe(max - 4);
-    expect(A.create({ ...c, def: [{ ...e, id: 99 }] }).fighters.find(f => f.id === u.id)).toMatchObject({ hp: max - 4, max });
+    expect(u.perdu).toBe(9); const max = S.stats(u).hp; expect(S.pvDe(u)).toBe(max - 9);
+    expect(A.create({ ...c, def: [{ ...e, id: 99 }] }).fighters.find(f => f.id === u.id)).toMatchObject({ hp: max - 9, max });
+    // au combat suivant, les pertes s'ajoutent ; rien ne revient en route
+    S.applyCombat(g, { ...c, def: [] }, { attWin: true, deadIds: [], kills: {}, log: [], perdus: { [u.id]: 12 } }); expect(S.pvDe(u)).toBe(max - 12);
   });
-  it('indemne : rien à récupérer', () => { const g = pose(), [u, e] = g.units; S.applyCombat(g, { q: 0, r: 0, terrain: 'plaine', att: [u], def: [e] }, { attWin: true, deadIds: [e.id], kills: {}, log: [], perdus: { [u.id]: 1 } }); expect(u.perdu).toBeUndefined(); });
+  it('indemne, ou soigné en entier : rien à récupérer', () => { const g = pose(), [u, e] = g.units; S.applyCombat(g, { q: 0, r: 0, terrain: 'plaine', att: [u], def: [e] }, { attWin: true, deadIds: [e.id], kills: {}, log: [], perdus: { [u.id]: 0 } }); expect(u.perdu).toBeUndefined(); });
+  it('bataille rapide : deux kits par clan, aux hommes les plus précieux, et jamais plus si on recommence le placement', () => {
+    const k = (l: S.UnitType[]) => S.avecKits(S.avecKits(l.map(type => ({ type, weapon: 'katana' as const })))).map(e => e.kit || 0);
+    expect(k(['soldat', 'cavalier', 'roi'])).toEqual([0, 1, 1]); expect(k(['soldat', 'soldat', 'soldat'])).toEqual([1, 1, 0]); expect(k(['roi'])).toEqual([2]);
+  });
   it('l\'arène dit les PV perdus de ceux qui restent debout', () => { const a = scene([['roi', 'katana', 2, 3]], [['soldat', 'katana', 2, 4]]); A.autoResolve(a); const r = A.result(a); A.alive(a).forEach(f => expect(r.perdus![f.id]).toBe(f.max - f.hp)); expect(Object.keys(r.perdus!)).toHaveLength(A.alive(a).length); });
 });
 

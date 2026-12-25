@@ -405,7 +405,7 @@ export function doRepli(A: ArenaState) {
 }
 export function pass(A: ArenaState) { delete A.passage; delete A.riposte; nextActive(A); }
 
-// ---------- kit de soin (campagne, arène seulement : choix d'Hervé le 21/12/2026) ----------
+// ---------- kit de soin (arène seulement : choix d'Hervé le 21/12/2026 ; en bataille rapide aussi depuis le 25/12/2026) ----------
 export const KIT_HEAL = 3;
 /** Alliés que le pion actif peut soigner : lui-même ou un allié collé, blessé, s'il porte un kit. */
 export function healTargets(A: ArenaState, f: Fighter): Fighter[] {

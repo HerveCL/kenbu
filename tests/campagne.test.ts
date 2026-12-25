@@ -135,8 +135,7 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin);
   c.clan[0].wounds = ['jambe']; c.rest = { node: 0, kind: 'village' };
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin - C.PRICES.soinVillage);
-  expect(() => C.buyKit(c)).toThrow(); // 2 kits offerts au départ = déjà le maximum
-  c.kits = 0; c.koku = 20; C.buyKit(c); C.buyKit(c); expect(() => C.buyKit(c)).toThrow();
+  c.koku = 20; C.buyKit(c); expect(c.kits).toBe(3); expect(() => C.buyKit(c)).toThrow(); // 2 offerts, un seul de plus (Hervé, 25/12/2026)
   expect(() => C.dismiss(c, c.lord)).toThrow();
   C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 5;
   C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
@@ -173,11 +172,19 @@ test('kits de soin : on choisit qui les porte (Hervé, 23/12/2026)', () => {
   c.step = 0; const g = C.enter(c, C.choices(c)[0].id)!;
   expect(g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid).sort()).toEqual([a, b].sort());
   g.units = g.units.filter(u => u.owner === 0 && u.cid !== b); g.winner = 0;
-  C.accept(c, C.outcome(c, g, [])); expect(c.kits).toBe(1); expect(qui()).toEqual([a]);
+  const o = C.outcome(c, g, []); expect(o.kits).toBe(1);
+  C.accept(c, o); expect(c.kits).toBe(2); expect(qui()).toEqual([a, lord]); // complétés à 2 pour la bataille suivante (Hervé, 25/12/2026)
   // le porteur renvoyé laisse son kit au clan
-  C.dismiss(c, a); expect(c.kits).toBe(1); expect(qui()).toEqual([lord]);
+  c.kits = 1; C.dismiss(c, a); expect(c.kits).toBe(1); expect(qui()).toEqual([lord]);
   // ancienne sauvegarde, sans porteurs choisis : comme avant, le seigneur d'abord
   delete c.porteurs; c.kits = 2; expect(qui()[0]).toBe(lord);
+});
+
+test('au moins 2 kits au début de chaque bataille, offerts ; un kit acheté et gardé reste (Hervé, 25/12/2026)', () => {
+  expect([0, 1, 2, 3, 4].map(C.kitsApres)).toEqual([2, 2, 2, 3, 3]);
+  const c = C.newCampaign({ seed: 6, clan: CLAN }); c.kits = 0; expect(C.repair(c).kits).toBe(2); // campagne commencée avant la règle
+  C.enter(c, C.choices(c)[0].id); c.current!.beforeKits = 0; const g = C.retry(c);
+  expect(g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0)).toBe(2);
 });
 
 test('kit de soin dans l\'arène : +3 PV à soi ou à un allié collé, sans perdre son tour (Hervé, 24/12/2026), un par tour ; les kits non utilisés restent au clan', () => {

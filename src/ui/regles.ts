@@ -75,7 +75,7 @@ export const CHAPITRES: Chapitre[] = [
   { nom: 'Le combat', titre: 'Combats', intro: 'À la fin du tour, chaque attaque se règle dans une arène.', film: 'combat', phrases: [
     'Chacun joue à son tour, selon son INI. Sa case s\'allume en or ; la zone claire montre où il peut aller.',
     'Pointe un ennemi : si une épée apparaît, tu peux l\'attaquer. Le chiffre rouge dit combien de PV il perdra.',
-    'Un clic : ton pion avance et frappe. Après le combat, la moitié des PV perdus revient.'] },
+    'Un clic : ton pion avance et frappe. Les PV perdus ne reviennent qu\'à la fin de la bataille ; ton clan a 2 kits de soin.'] },
   { nom: 'Les bonus', titre: 'Bien se battre, c\'est bien se placer', schemas: true },
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
     'Tes pions gardent leur expérience, leurs armes et leurs blessures d\'une bataille à l\'autre.',

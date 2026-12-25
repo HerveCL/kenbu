@@ -3,8 +3,10 @@
 Planche de 3 rangées (charge, deux contre un, côte à côte) et 3 dessins par rangée ; CHOIX = ceux qu'Hervé a retenus.
     python3 -m venv /tmp/v && /tmp/v/bin/pip install potracer pillow
     /tmp/v/bin/python tools/pictos/bonus.py <dossier du projet>/kenbu/icones-combat-2512/gemini/bonus-planche.png \\
-        <dossier du projet>/kenbu/ordre-repli-2512/gemini/pictos-arene-2.png
-Deuxième planche (25/12/2026) : 2 rangées de 3, l'ordre (éventail de guerre) puis le repli (l'homme qui s'en va) ; CHOIX2 = ceux qu'Hervé a retenus."""
+        <dossier du projet>/kenbu/ordre-repli-2512/gemini/pictos-arene-2.png \\
+        <dossier du projet>/kenbu/sigles-troupes-2512/planche.png
+Deuxième planche (25/12/2026) : 2 rangées de 3, l'ordre (éventail de guerre) puis le repli (l'homme qui s'en va) ; CHOIX2 = ceux qu'Hervé a retenus.
+Troisième planche (25/12/2026) : le sigle de chaque troupe, 5 rangées de 3 ; CHOIX3 = ceux qu'Hervé a retenus (TRACE_TROUPES)."""
 import sys
 from pathlib import Path
 
@@ -14,6 +16,7 @@ from PIL import Image, ImageFilter
 
 CHOIX = {'charge': (0, 2), 'deux': (1, 0), 'cote': (2, 2)}  # rangée, colonne
 CHOIX2 = {'ordre': (0, 1), 'repli': (1, 1)}
+CHOIX3 = {'soldat': (0, 0), 'eclaireur': (1, 2), 'cavalier': (2, 2), 'garde': (3, 2), 'roi': (4, 0)}
 MENUS = {'deux': 900, 'garde': 900}  # détails plus petits que cette surface effacés : la gorge des lames brouillait le dessin à 40 px
 ECHELLE = 3  # tracé trois fois plus grand que l'image : contours lisses, coordonnées entières
 
@@ -24,7 +27,7 @@ def planche(chemin):
     return Image.alpha_composite(Image.new('RGBA', im.size, 'white'), im).convert('L')
 
 
-im, im2 = planche(sys.argv[1]), planche(sys.argv[2])
+im, im2, im3 = map(planche, sys.argv[1:4])
 
 
 def case_de(rang, col, im=im, rangs=3):
@@ -82,11 +85,16 @@ def tracer(case, menus):
     return case.width, case.height, d
 
 
-lignes = []
-for nom, case in [(nom, case_de(*ou)) for nom, ou in CHOIX.items()] + [('garde', garde())] + [(nom, case_de(*ou, im2, 2)) for nom, ou in CHOIX2.items()]:
-    w, h, d = tracer(case, MENUS.get(nom, 60))
-    lignes.append(f"  {nom}: {{ w: {w}, h: {h}, d: '{d}' }},")
-    print(nom, w, h, len(d))
+def lignes(cases):
+    for nom, case in cases:
+        w, h, d = tracer(case, MENUS.get(nom, 60))
+        print(nom, w, h, len(d))
+        yield f"  {nom}: {{ w: {w}, h: {h}, d: '{d}' }},"
+
+
+bonus = [(nom, case_de(*ou)) for nom, ou in CHOIX.items()] + [('garde', garde())] + [(nom, case_de(*ou, im2, 2)) for nom, ou in CHOIX2.items()]
+troupes = [(nom, case_de(*ou, im3, 5)) for nom, ou in CHOIX3.items()]
 Path(__file__).parents[2].joinpath('src/ui/pictosBonus.ts').write_text(
-    "/* Pictos des bonus de combat (images d'Hervé, 25/12/2026). Fichier écrit par tools/pictos/bonus.py : ne pas le modifier à la main. */\n"
-    "export const TRACE_BONUS = {\n" + '\n'.join(lignes) + "\n} as const;\n", encoding='utf-8')
+    "/* Pictos des bonus de combat et sigles des troupes (images d'Hervé, 25/12/2026). Fichier écrit par tools/pictos/bonus.py : ne pas le modifier à la main. */\n"
+    "export const TRACE_BONUS = {\n" + '\n'.join(lignes(bonus)) + "\n} as const;\n"
+    "export const TRACE_TROUPES = {\n" + '\n'.join(lignes(troupes)) + "\n} as const;\n", encoding='utf-8')

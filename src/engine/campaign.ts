@@ -18,9 +18,10 @@ export const capFor = (step: number, steps = STEPS) => (steps === CONQUETE.lengt
 /** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %, puis 50 % en cas de défaite, règle « retraite » du 21/12/2026). */
 export const SURVIVE = { won: 0.75, lost: 0.5 };
 export const MAX_WOUNDS = 2;
-export const MAX_KITS = 2;
-/** Kits de soin offerts au début de la campagne (demande d'Hervé le 21/12/2026 : un petit avantage). */
+/** Kits de soin offerts : le clan en a au moins 2 au début de chaque bataille (Hervé, 25/12/2026 : les PV perdus ne reviennent plus entre deux combats). */
 export const KITS_START = 2;
+/** Un de plus que les kits offerts : en acheter un au camp garde un sens. */
+export const MAX_KITS = 3;
 /** Étapes où l'ennemi n'a aucune expérience (Hervé, 21/12/2026 : campagne trop dure). */
 export const GREEN_STEPS = 2;
 /** Prix au camp, en koku. */
@@ -178,6 +179,7 @@ const REPLACED: Record<string, string> = { Owari: 'Ise', Mino: 'Echizen', Iga: '
 /** Remet à jour une campagne sauvegardée avec une ancienne carte : sans cela, elle ne pouvait plus être dessinée ni reprise (Hervé, 22/12/2026). */
 export function repair(c: Campaign): Campaign {
   sansRepetition(c);
+  if (!c.current) c.kits = kitsApres(c.kits); // campagne commencée avant les kits offerts (25/12/2026)
   const old = Object.keys(REPLACED).filter(p => c.nodes.some(n => n.province === p));
   if (!old.length) return c;
   const now = (t: string) => old.reduce((a, p) => a.split(p).join(REPLACED[p]), t);
@@ -367,12 +369,14 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
 }
+/** Kits du clan après une bataille : ceux qui restent, complétés à 2. */
+export const kitsApres = (restants: number) => Math.min(MAX_KITS, Math.max(KITS_START, restants));
 /** Applique le résultat. Fin de campagne si le seigneur meurt, si tout le clan tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
   c.clan = o.members; c.clan.forEach(m => { delete m.neuf; });
   o.dead.forEach(d => c.memorial.push({ name: d.name, type: d.type, province: n.province, portrait: d.portrait }));
-  c.koku += o.koku; c.kits = Math.min(MAX_KITS, o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
+  c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
@@ -384,7 +388,7 @@ function lose(c: Campaign, why: string) { c.status = 'perdue'; c.lostWhy = why; 
 /** Mode normal : une bataille perdue peut être recommencée une fois, clan, koku et kits remis comme avant. */
 export function retry(c: Campaign): Game {
   if (!c.current || c.mode !== 'normal' || c.current.retried) throw new Error('Pas de nouvel essai possible');
-  c.clan = JSON.parse(JSON.stringify(c.current.before)); c.koku = c.current.beforeKoku; c.kits = c.current.beforeKits;
+  c.clan = JSON.parse(JSON.stringify(c.current.before)); c.koku = c.current.beforeKoku; c.kits = kitsApres(c.current.beforeKits);
   c.current.retried = true;
   return battle(c);
 }
@@ -444,7 +448,7 @@ export function rearm(c: Campaign, cid: number, weapon: WeaponKey) {
   pay(c, PRICES.arme); m.weapon = weapon;
 }
 export function buyKit(c: Campaign) {
-  if (c.kits >= MAX_KITS) throw new Error('Deux kits de soin au plus');
+  if (c.kits >= MAX_KITS) throw new Error('Trois kits de soin au plus');
   pay(c, PRICES.kit); c.kits++;
 }
 /** Confie le kit d'une troupe à une autre qui n'en a pas (gratuit). */

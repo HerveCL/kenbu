@@ -382,6 +382,8 @@ const alliesOrdre = () => { const f = arena && !busy && ordonne !== null && aren
 function choisirOrdre(oui: boolean) { ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); a3d?.overview(); } render(); }
 /** Montre l'allié désigné par la souris, sur l'arène ou dans la file du bandeau. */
 function viserOrdre(id: number | null) { const ids = alliesOrdre(), vise = id !== null && ids.includes(id) ? id : null; a3d?.ordonner(ids.length ? { ids, vise } : null); if (ids.length) $('arena3d').style.cursor = vise !== null ? 'pointer' : ''; }
+/** Kit de soin, des deux camps : le bruit, et « +3 PV » un instant au-dessus de celui qu'on soigne. */
+function soigner(geste: () => void, id: number) { const pv = () => Arena.fighter(arena!.A, id)!.hp, avant = pv(); geste(); jouer('A22'); a3d?.soigner(id, pv() - avant); }
 function donnerOrdre(id: number) { ordonne = null; Arena.doOrdre(arena!.A, id); jouer('A21'); arena!.prev = null; arenaFocus = null; render(); arenaTick(); }
 /** Repli (signe choisi par Hervé, 25/12/2026) : le pion marche jusqu'au bord de son camp s'il le faut, puis sort. */
 function replier() {
@@ -781,9 +783,9 @@ function arenaButton(id: string) {
   else if (id === 'aRepli') replierSiPossible();
   else if (id === 'aUndo' && arena.prev) { ordonne = null; Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
   else if (id === 'aHeal') {
-    // kit de soin (campagne) : soigne l'allié collé le plus mal en point, lui-même compris
+    // kit de soin : soigne l'allié collé le plus mal en point, lui-même compris
     const A = arena.A, f = Arena.fighter(A, A.active)!, t = Arena.healTargets(A, f).sort((a, b) => a.hp / a.max - b.hp / b.max)[0];
-    if (t) { Arena.doHeal(A, t.id); jouer('A22'); arena.prev = null; arenaFocus = null; render(); } // il peut encore se déplacer et frapper
+    if (t) { soigner(() => Arena.doHeal(A, t.id), t.id); arena.prev = null; arenaFocus = null; render(); } // il peut encore se déplacer et frapper
   }
   else if (id === 'aAuto' || id === 'aMain') {
     // Hervé, 22/12/2026 : le combat se déroule sous les yeux du joueur, et le même picto devient une pause qui rend la main
@@ -886,7 +888,7 @@ $('panel').addEventListener('click', e => {
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
-  else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; placing = clan.slice(); render(); }
+  else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; clan = S.avecKits(clan); placing = clan.slice(); render(); }
   else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
@@ -933,9 +935,11 @@ document.addEventListener('pointerdown', e => { if ((e.target as Element).closes
 
 function startGame() {
   const rand = S.rng(seed * 31 + 7);
-  if (!campBattle) S.autoPlace(g, 1, S.randomClan(rand, g.clan), rand); // campagne : l'armée ennemie est déjà en place
+  if (!campBattle) S.autoPlace(g, 1, S.avecKits(S.randomClan(rand, g.clan)), rand); // campagne : l'armée ennemie est déjà en place
   g.turn = rand() < 0.5 ? 0 : 1; g.phase = 'play';
   addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${phraseClan(g.clan)} ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
+  const kits = g.units.filter(u => u.owner === 0 && u.kit).map(u => (u.name || S.TYPES[u.type].name) + (u.kit! > 1 ? ` (${u.kit})` : ''));
+  if (kits.length) addLog(`${kits.length > 1 ? kits.slice(0, -1).join(', ') + ' et ' + kits.at(-1) + ' portent' : kits[0] + ' porte'} un kit de soin.`);
   beginTurn();
 }
 function beginTurn() {
@@ -1037,7 +1041,7 @@ function arenaTick() {
     if (f.owner === 0 && !arena.auto) return arenaTick(); // pause : le joueur reprend ce pion là où il en est
     const a = acts.shift();
     if (!a || A.active !== f.id) return arenaTick(); // plus rien à faire, ou tombé en quittant un ennemi
-    Arena.apply(A, a);
+    if (a.type === 'soin') soigner(() => Arena.apply(A, a), a.id); else Arena.apply(A, a);
     if (A.winner) return arenaTick();
     render();
     // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)

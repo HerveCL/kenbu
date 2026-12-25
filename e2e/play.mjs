@@ -655,6 +655,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         else if (a.type === 'garde') { await page.click('#aGarde'); gardes++; } // la garde se joue avec son bouton : « Terminer » à la place laissait le pion sans défense (GitHub, 25/12/2026)
         else if (a.type === 'ordre') { await page.click('#aOrdre'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); ordres++; }
         else if (a.type === 'repli') { await page.click('#aRepli'); replis++; }
+        else if (a.type === 'soin') await page.click('#aHeal'); // le soin ne coûte pas le tour : « Terminer » à la place passait la main, et le geste suivant attendait pour rien (GitHub, 25/12/2026)
         else await page.click('#aPass');
       }
       continue;
