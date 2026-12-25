@@ -85,7 +85,10 @@ await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Ar
 const mord = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .sg')].filter(e => { const g = document.createRange(); g.selectNodeContents(e.querySelector('small')); return Math.max(...[...e.querySelectorAll('.g > svg *')].map(x => x.getBoundingClientRect().bottom)) > g.getBoundingClientRect().top + 1; }).map(e => e.textContent));
 { const m = await mord(); if (m.length) note('arène', 'picto qui mord sur son mot : ' + m.join(', ')); }
 if (!/^done,(on|non)$/.test(await signes())) note('arène', 'signes après la marche : ' + await signes());
-{ const avec = await place('#aUndo'), n = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); f.kit = 0; d.render(); const x = document.querySelector('#aUndo').getBoundingClientRect().left; f.kit = 1; d.render(); return x; });
+{ const avec = await place('#aUndo'), n = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); A.soigne = true; d.render(); const x = document.querySelector('#aUndo').getBoundingClientRect().left; A.soigne = false; d.render(); return x; });
+// … ni quand le repli devient possible en cours de tour (coup reçu en quittant un ennemi)
+{ const [sans, avec] = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), x = () => document.querySelector('#aUndo').getBoundingClientRect().left, etait = f.engage; f.engage = false; d.render(); const a = x(), r0 = !!document.querySelector('#aRepli'); f.engage = true; d.render(); const b = x(), r1 = !!document.querySelector('#aRepli'); f.engage = etait; d.render(); return [[a, r0], [b, r1]]; });
+  if (sans[1] || !avec[1] || Math.abs(sans[0] - avec[0]) > 1) note('arène', '« Annuler » bouge quand le repli apparaît : ' + JSON.stringify([sans, avec])); }
   if (Math.abs(avec.x - n) > 0.5) note('arène', `« Annuler » bouge quand le soin apparaît : ${n} puis ${avec.x}`); }
 await verifie('arène, après la marche', 1); await survol('#aUndo'); await photo('arene-annuler');
 if (!(await page.isVisible('#aUndo .btip')) || !(await page.$('#aHeal'))) note('arène', 'infobulle d\'« Annuler » ou kit de soin absents');

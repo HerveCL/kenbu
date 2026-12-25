@@ -106,7 +106,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   const checkArena3d = async when => {
     if (await page.evaluate(() => !!window.kenbuArena3d && !!window.kenbuDebug.arena)) await posee(); // on juge la vue une fois la caméra arrivée, comme le joueur
     const st = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, d = window.kenbuDebug; if (!a || !ar) return null;
-      const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
+      const A = ar.A, s = a.sample(), sh = a.shown(), alive = A.fighters.filter(f => f.hp > 0 && !f.replie), f = A.winner || ar.done ? null : d.Arena.fighter(A, A.active);
       const mine = f && f.owner === 0 && !!document.querySelector('#aPass:not([disabled])'), tg = mine ? d.Arena.targets(A, f) : [];
       const wrong = alive.filter(o => { const m = sh.figs.find(z => z.id === o.id); return !m || m.x !== o.x || m.y !== o.y || m.weapon !== o.weapon || (!m.topIn && (m.active || !a.zoomed())); }).length;
       const vz = a.viseeMontree(), dmgBad = alive.filter(o => { const t = vz?.touches.find(z => z.id === o.id), m = sh.figs.find(z => z.id === o.id); return (m && m.dmg) !== (t ? '−' + t.dmg + (t.kill ? '†' : '') : null); }).length;
@@ -127,7 +127,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       // figurines Meshy (18/12/2026) : chaque ashigaru est une figurine qui tient son arme (l'arène montre toujours les armes)
       const fg = await page.waitForFunction(() => window.kenbuArena3d.figurines !== 'charge' && window.kenbuArena3d.figurines, null, { timeout: 30000 }).then(h => h.jsonValue()).catch(() => 'charge');
       if (fg !== 'ok') note(vp.name, when + ' : PC, figurines 3D de l\'arène non chargées (' + fg + ')');
-      else { const fb = await page.evaluate(() => { const a = window.kenbuDebug.arena.A, F = window.kenbuArena3d.figures3d(); return a.fighters.filter(o => o.hp > 0 && o.type === 'soldat').filter(o => { const m = F.find(x => x.id === o.id); return !m || m.weapon !== o.weapon; }).map(o => o.id); });
+      else { const fb = await page.evaluate(() => { const a = window.kenbuDebug.arena.A, F = window.kenbuArena3d.figures3d(); return a.fighters.filter(o => o.hp > 0 && !o.replie && o.type === 'soldat').filter(o => { const m = F.find(x => x.id === o.id); return !m || m.weapon !== o.weapon; }).map(o => o.id); });
         if (fb.length) note(vp.name, when + ' : PC, ashigaru de l\'arène sans figurine ou sans son arme ' + JSON.stringify(fb)); } }
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if ((!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
@@ -443,7 +443,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, ordres = 0, replis = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -464,7 +464,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (!st.done) { // panneau à hauteur fixe : frise de portraits = chaque combattant une fois, dans l'ordre où il jouera ; une fiche, celle du pion qui joue
         // lu d'un bloc, et seulement pendant le tour d'un pion (l'IA joue en parallèle : le combat peut finir entre deux lectures)
         const ui = await page.evaluate(() => { const ar = window.kenbuDebug.arena; if (!ar || ar.done || ar.A.winner || ar.A.active === null) return null; const A = ar.A, o = window.kenbuDebug.Arena.turnOrder(A), pc = !!document.getElementById('afrise'); // PC : le pion qui joue est le grand portrait à gauche, la file montre les suivants
-          const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
+          const seen = new Set(o.now), want = o.now.concat(o.next.filter(id => !seen.has(id)), A.fighters.filter(f => f.replie && f.id !== A.active).map(f => f.id), A.fighters.filter(f => f.hp <= 0).map(f => f.id));
           const tiles = [...document.querySelectorAll('#fstrip .ftile')], sh = document.getElementById('asheet'), hint = document.getElementById('ahint');
           return { active: A.active, n: A.fighters.length, order: (pc ? [A.active] : []).concat(tiles.map(e => +e.dataset.fig)).join(), want: want.join(), now: pc ? A.active : document.querySelector('.ftile.now') && +document.querySelector('.ftile.now').dataset.fig, pc,
             sheet: sh && +sh.dataset.fig, focus: window.kenbuDebug.arenaFocus, h: document.getElementById('aturn').offsetHeight, hintOver: !!hint && hint.scrollHeight > hint.clientHeight + 1, hintTxt: hint?.textContent,
@@ -653,6 +653,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             if ((late2.bar !== undefined && late2.bar !== late2.hp) || (late2.on >= 0 && late2.hp > 0 && late2.on !== late2.hp)) note(vp.name, 'arène : PV pas retirés après l\'impact ' + JSON.stringify(late2));
             await reprendreVite(); } }
         else if (a.type === 'garde') { await page.click('#aGarde'); gardes++; } // la garde se joue avec son bouton : « Terminer » à la place laissait le pion sans défense (GitHub, 25/12/2026)
+        else if (a.type === 'ordre') { await page.click('#aOrdre'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); ordres++; }
+        else if (a.type === 'repli') { await page.click('#aRepli'); replis++; }
         else await page.click('#aPass');
       }
       continue;
@@ -803,7 +805,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (!pauseChecked) note(vp.name, 'temps d\'arrêt de l\'adversaire jamais mesuré');
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
-  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| sauvegarde testée', savedChecked);
+  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| ordres', ordres, '| replis', replis, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');
   if (fin.w === null) note(vp.name, 'partie non terminée');
   if (!savedChecked) note(vp.name, 'sauvegarde non testée');

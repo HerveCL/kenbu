@@ -89,7 +89,7 @@ const fleche = (id: keyof typeof FLECHE, mot: string) => `<button id="${id}" cla
 export function reglesHtml(i: number): string {
   const c = CHAPITRES[i], intro = c.intro ? `<p class="rintro">${c.intro}</p>` : '', titre = `<h2>${c.titre}</h2>${intro}`;
   const scene = c.film ? `<div class="rfilm" style="background-image:url('${fichier(c.film + '-debut.webp')}')"><video data-film="${c.film}" src="${fichier(c.film + '.webm')}" muted loop playsinline preload="auto" aria-hidden="true"></video></div>` : `<div class="rfilm"><img src="${c.image}" alt=""></div>`;
-  const bonus = () => `<div class="rpage"><div class="rschema"></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b><span>${BONUS[b].nom}${b === 'quitter' ? '' : bonusIcon(b, 26)}</span><i>${lie(BONUS[b].effet)}</i></b><span>${lie(BONUS[b].phrase)}</span></button></li>`).join('')}</ol></div></div>`;
+  const bonus = () => `<div class="rpage"><div class="rgrand"><div class="rschema"></div><p class="rphrase"></p></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b><span>${BONUS[b].nom}${b === 'quitter' ? '' : bonusIcon(b, 26)}</span><i>${lie(BONUS[b].effet)}</i></b></button></li>`).join('')}</ol></div></div>`;
   return `<button id="tSkip" class="rfermer">Fermer</button>
     ${c.schemas ? bonus() : c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol></div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
     <nav class="rchap" aria-label="Chapitres">${CHAPITRES.map((x, k) => `<button data-chapitre="${k}"${k === i ? ' class="on" aria-current="page"' : ''}>${x.nom}</button>`).join('')}</nav>
@@ -104,7 +104,7 @@ export function lancerFilm(el: HTMLElement) {
   avance ??= (Object.keys(REPERES) as Film[]).map(f => { const i = new Image(); i.src = fichier(f + '-debut.webp'); return i; });
   const s = el.querySelector<HTMLElement>('.rschema');
   if (s) { // les quatre règles à la suite ; un clic sur l'une la rejoue en boucle
-    const allume = (b: Bonus) => el.querySelectorAll<HTMLElement>('li[data-regle]').forEach(l => { const on = l.dataset.regle === b; l.classList.toggle('on', on); l.firstElementChild!.setAttribute('aria-pressed', String(on)); });
+    const allume = (b: Bonus) => el.querySelectorAll<HTMLElement>('li[data-regle]').forEach(l => { const on = l.dataset.regle === b; l.classList.toggle('on', on); l.firstElementChild!.setAttribute('aria-pressed', String(on)); if (on) el.querySelector('.rphrase')!.innerHTML = lie(BONUS[b].phrase); });
     el.querySelectorAll<HTMLElement>('button[data-bonus]').forEach(b => b.addEventListener('click', () => jouerSchema(s, [b.dataset.bonus as Bonus], allume)));
     jouerSchema(s, ORDRE, allume); return;
   }

@@ -66,10 +66,12 @@ export interface Game {
   style?: Style;
   /** Campagne : nom du clan ennemi (absent = Mitsuboshi) ; affichage seulement. */
   clan?: string;
+  /** Camps dont un homme s'est déjà replié pendant cette bataille : un seul par camp. */
+  replis?: Player[];
 }
 export interface Dest extends Hex { cost: number; attack: boolean }
 export interface Combat extends Hex { terrain: TerrainKey; att: Unit[]; def: Unit[]; nombre?: boolean }
-export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[]; /** kits de soin restants par pion (arène) */ kits?: Record<number, number>; /** PV perdus par pion encore debout (arène) */ perdus?: Record<number, number> }
+export interface CombatResult { attWin: boolean; deadIds: number[]; kills: Record<number, number>; log: string[]; /** kits de soin restants par pion (arène) */ kits?: Record<number, number>; /** PV perdus par pion encore debout (arène) */ perdus?: Record<number, number>; /** pions repliés, vivants (arène) */ replies?: number[] }
 export interface CombatReport extends Hex {
   terrain: TerrainKey; attackers: Unit[]; defenders: Unit[]; attWin: boolean; log: string[]; dead: Unit[];
 }
@@ -422,14 +424,29 @@ export function gather(units: Unit[], me: Player, terrain: Record<string, Terrai
   });
   return list;
 }
+/** Cases voisines vides où un homme replié peut reculer. */
+const reculs = (g: Game, c: Hex) => neighbors(c.q, c.r).filter(h => inBoard(h.q, h.r) && !g.units.some(u => u.q === h.q && u.r === h.r));
+/** Pions qui ont le droit de se replier de ce combat (Hervé, 25/12/2026) : un seul homme par camp et par bataille, et il lui faut une case où reculer s'il se bat sur la case attaquée. */
+export function replisOuverts(g: Game, c: Combat): number[] {
+  const place = reculs(g, c).length > 0;
+  return c.att.concat(c.def).filter(u => !g.replis?.includes(u.owner) && (place || u.q !== c.q || u.r !== c.r)).map(u => u.id);
+}
+/** Son camp a perdu la case : l'homme replié revient sur la case d'où il attaquait, sinon sur la case vide la plus loin des ennemis. */
+function reculer(g: Game, c: Combat, u: Unit) {
+  const libres = reculs(g, c), foes = g.units.filter(o => o.owner !== u.owner), loin = (h: Hex) => Math.min(99, ...foes.map(o => dist(o, h)));
+  const venu = [...(u.trail || [])].reverse().map(k => libres.find(h => key(h.q, h.r) === k)).find(Boolean);
+  const ou = venu || libres.sort((a, b) => loin(b) - loin(a))[0]; if (!ou) return;
+  u.q = ou.q; u.r = ou.r; if (zoneOf(u.q, u.r) !== u.owner) u.leftZone = true;
+}
 export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport {
   const all = c.att.concat(c.def);
   const snap = (u: Unit): Unit => ({ ...u });
-  const dead = new Set(res.deadIds);
+  const dead = new Set(res.deadIds), replies = all.filter(u => res.replies?.includes(u.id) && !dead.has(u.id));
   const report: CombatReport = { q: c.q, r: c.r, terrain: c.terrain, attackers: c.att.map(snap), defenders: c.def.map(snap), attWin: res.attWin, log: res.log || [], dead: [] };
-  all.forEach(u => { u.revealed = true; if (!dead.has(u.id)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = Math.floor((res.perdus[u.id] || 0) / 2); if (!u.perdu) delete u.perdu; });
+  all.forEach(u => { u.revealed = true; if (!dead.has(u.id) && !replies.includes(u)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = Math.floor((res.perdus[u.id] || 0) / 2); if (!u.perdu) delete u.perdu; });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
+  replies.forEach(u => { g.replis = [...(g.replis || []), u.owner]; if (u.q === c.q && u.r === c.r && c.att.includes(u) !== res.attWin) reculer(g, c, u); });
   g.fallen = (g.fallen || []).concat(report.dead.map(u => ({ owner: u.owner, type: u.type, name: u.name })));
   return report;
 }
