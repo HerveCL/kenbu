@@ -282,6 +282,29 @@ test('tenir le col : deux cases de montagne au milieu, un tour compté après ce
   const r = C.outcome(c, g, []);
   expect(r.goal).toBe(true); expect(r.koku).toBe(C.GAINS.victoire + C.OBJECTIVE_KOKU);
 });
+test('tenir le col, un seul guerrier restant : une case suffit, sauf si l\'ennemi est sur l\'autre (Hervé, 25/12/2026)', () => {
+  const { g } = withGoal('col'), o = g.objective!, seul = mineOf(g)[0], foe = g.units.find(u => u.owner === 1)!;
+  put(g, seul, o.cells[1]); expect(S.holds(o, g.units)).toBe(false); // deux compagnons encore en vie : il faut les deux cases
+  g.units = g.units.filter(u => u.owner === 1 || u === seul); expect(S.holds(o, g.units)).toBe(true);
+  const loin = S.key(foe.q, foe.r); put(g, foe, o.cells[0]); S.closeTurn(g, 0); S.closeTurn(g, 0); expect(o.done).toBe(0);
+  put(g, foe, loin); for (let i = 0; i < 6; i++) { expect(g.winner).toBe(null); S.closeTurn(g, 0); S.closeTurn(g, 0); }
+  expect(g.winner).toBe(0); expect(o.met).toBe(true);
+  g.units = g.units.filter(u => u.owner === 1); expect(S.holds(o, g.units)).toBe(false);
+});
+test('tenir le col : le tour se finit sans dépenser ses points, pour les deux camps ; ailleurs, ils restent obligatoires (Hervé, 25/12/2026)', () => {
+  const { g } = withGoal('col'), o = g.objective!, m = mineOf(g);
+  put(g, m[0], o.cells[0]); put(g, m[1], o.cells[1]);
+  expect(g.movesLeft).toBe(3); S.endTurn(g); expect(g.turn).toBe(1);
+  expect(S.canEndTurn(g)).toBe(true); S.endTurn(g); expect(o.done).toBe(1);
+  expect(S.canEndTurn(withGoal('escorte').g)).toBe(false);
+  const c = C.newCampaign({ seed: 5, clan: CLAN }), ord = C.enter(c, c.nodes[0].id)!; ord.phase = 'play'; expect(S.canEndTurn(ord)).toBe(false);
+});
+test('tenir le col : l\'IA qui tient les deux cases y reste au lieu d\'en sortir', () => {
+  const { g } = withGoal('col'), o = g.objective!, m = mineOf(g), libre = S.CELLS.filter(h => S.zoneOf(h.q, h.r) === 1 && Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return S.dist(h, { q, r }); })) >= 3);
+  put(g, m[0], o.cells[0]); put(g, m[1], o.cells[1]); o.done = 5;
+  g.units = g.units.filter(u => u.owner === 0 || u === g.units.find(x => x.owner === 1)); put(g, g.units.find(u => u.owner === 1)!, S.key(libre[0].q, libre[0].r));
+  S.aiPlan(g).forEach(p => S.move(g, p.id, p.q, p.r)); expect(S.holds(o, g.units)).toBe(true);
+});
 test('escorte : l\'ennemi part du milieu, sans bonus de zone ; gagné dès que le seigneur atteint le bord opposé, pas un autre pion', () => {
   for (let seed = 1; seed <= 30; seed++) withGoal('escorte', seed).g.units.filter(u => u.owner === 1).forEach(u => { expect(S.zoneOf(u.q, u.r)).toBe(-1); expect(S.guarded(u)).toBe(false); });
   const { c, g } = withGoal('escorte'), o = g.objective!, lord = mineOf(g).find(u => u.cid === c.lord)!, other = mineOf(g).find(u => u !== lord)!;
