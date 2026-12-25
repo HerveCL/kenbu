@@ -16,7 +16,7 @@ import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, TerrainKey, WeaponKey } from '../engine/board';
 import { terrainPicto } from './statPictos';
-import { rankIcon, chevIcon, kamonIcon, kokuIcon, renommee } from './pictos';
+import { rankIcon, chevIcon, kamonIcon, kokuIcon, renommee, troupeIcon } from './pictos';
 import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
 import { boutonVisage, ouvrirGalerie } from './galerie';
@@ -100,7 +100,7 @@ type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
 let pending: (ReturnType<typeof C.outcome> & { before: Member[] }) | null = null;
-let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, recruitWpn: Record<'soldat' | 'cavalier', WeaponKey> = { soldat: 'katana', cavalier: 'katana' }, sanctMsg = '';
+let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, recruitWpn: WeaponKey = 'katana', /** troupe choisie dans « Recruter » */ recrueType: C.Recrue = 'soldat', sanctMsg = '';
 const root = () => document.getElementById('campagne')!;
 const save = () => { if (c) { if (c.status === 'en_cours') store.set(cle(c.genre), JSON.stringify(c)); else store.del(cle(c.genre)); } };
 
@@ -379,7 +379,7 @@ function enemyLine(n: MapNode) {
   const cc = c!; if (!C.isFight(n.kind)) return '';
   const army = C.enemyClan(cc, n);
   // troupes regroupées par type (« 2 Kiba-musha, 3 Ashigaru ») pour tenir sur une ligne
-  const types = (['roi', 'cavalier', 'soldat'] as const).map(t => [t, army.filter(e => e.type === t).length] as const).filter(([, k]) => k > 0);
+  const types = S.TYPE_KEYS.map(t => [t, army.filter(e => e.type === t).length] as const).filter(([, k]) => k > 0);
   const detail = cc.scout ? ' : ' + types.map(([t, k]) => `${k} ${S.TYPES[t].name}`).join(', ') : '';
   return `Clan ${esc(n.clan)}, renommée ${C.enemyPoints(n, C.stepsOf(cc))}${esc(detail)}`;
 }
@@ -512,18 +512,19 @@ function drawCamp() {
       ${m.cid === cc.lord || donne ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
-  // une recrue = son type et son arme, choisis ensemble ; les armes ne se choisissent que si la recrue est possible (Hervé, 21/12/2026)
-  const recrue = (t: 'soldat' | 'cavalier') => { const room = free >= S.TYPES[t].cost, manque = pauvre(C.PRICES[t]), ok = room && !manque, w = recruitWpn[t];
-    return `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' ? 0 : 4, S.TYPES[t].name)}<div class="cinf"><span class="cn">${S.TYPES[t].name}</span><span class="cr">${rankIcon(t, 13)}${renommee(S.TYPES[t].cost)}</span>
-      ${ok ? armes(t, w, k => `data-act="rwpn" data-type="${t}" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[w].name}</span>` : room ? `<span class="cr">${manque}</span>` : ''}</div>
-      ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: room ? manque : 'Ta renommée ne suffit pas.' })}</div>`; };
+  // une recrue = sa troupe et son arme, choisies ensemble : quatre troupes sur une ligne de choix, la choisie en sépia plein (25/12/2026 : cinq grandes cases ne tenaient plus sur un écran moyen)
+  const RECRUES: C.Recrue[] = ['soldat', 'monomi', 'cavalier', 'hatamoto'], t = recrueType, manqueT = pauvre(C.PRICES[t]), place = free >= S.TYPES[t].cost, ok = place && !manqueT;
+  const recrue = `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' || t === 'monomi' ? 0 : 4, S.TYPES[t].name)}<div class="cinf">
+      <div class="rtypes" role="radiogroup" aria-label="Troupe à recruter">${RECRUES.map(k => `<button class="${k === t ? 'on' : ''}${free < S.TYPES[k].cost || cc.koku < C.PRICES[k] ? ' non' : ''}" data-act="rtype" data-type="${k}" role="radio" aria-checked="${k === t}" title="${S.TYPES[k].long}, ${renommee(S.TYPES[k].cost)}, ${C.PRICES[k]} koku">${troupeIcon(k, 22)}<span>${S.TYPES[k].name}</span>${rankIcon(k, 13)}</button>`).join('')}</div>
+      <div class="rarme">${ok ? armes(t, recruitWpn, k => `data-act="rwpn" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[recruitWpn].name}</span>` : `<span class="cr">${place ? manqueT : 'Ta renommée ne suffit pas.'}</span>`}</div></div>
+      ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: place ? manqueT : 'Ta renommée ne suffit pas.' })}</div>`;
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
     <h2><span class="cclan">${kamonIcon(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Renommée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${libres}</div>
     <h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta renommée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
-    <div class="crec">${recrue('soldat')}${recrue('cavalier')}
+    <div class="crec">${recrue}
       <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus</span></div>
       ${geste({ act: 'kit', verbe: 'Acheter', prix: C.PRICES.kit, titre: 'Acheter un kit', non: kitNon })}</div></div>
     <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`);
@@ -640,9 +641,10 @@ function onClick(e: Event) {
     case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; }, 'C15'); return;
     case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
     case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid), 'C18'); return; }
-    case 'rwpn': jouer('B7'); recruitWpn[d.type as 'soldat' | 'cavalier'] = d.wpn as WeaponKey; show(); return;
+    case 'rwpn': jouer('B7'); recruitWpn = d.wpn as WeaponKey; show(); return;
+    case 'rtype': jouer('B7'); recrueType = d.type as C.Recrue; show(); return;
     case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
-    case 'recruit': act(() => { const t = d.type as 'soldat' | 'cavalier'; const m = C.recruit(cc, t, recruitWpn[t]); cc.log.push(m.name + ' rejoint ton clan.'); }, 'C16'); return;
+    case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, recruitWpn); cc.log.push(m.name + ' rejoint ton clan.'); }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => C.buyKit(cc), 'C13'); return;
     case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;

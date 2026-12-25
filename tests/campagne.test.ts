@@ -310,7 +310,8 @@ test('tenir le col : l\'IA qui tient les deux cases y reste au lieu d\'en sortir
   const { g } = withGoal('col'), o = g.objective!, m = mineOf(g), libre = S.CELLS.filter(h => S.zoneOf(h.q, h.r) === 1 && Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return S.dist(h, { q, r }); })) >= 3);
   put(g, m[0], o.cells[0]); put(g, m[1], o.cells[1]); o.done = 5;
   g.units = g.units.filter(u => u.owner === 0 || u === g.units.find(x => x.owner === 1)); put(g, g.units.find(u => u.owner === 1)!, S.key(libre[0].q, libre[0].r));
-  S.aiPlan(g).forEach(p => S.move(g, p.id, p.q, p.r)); expect(S.holds(o, g.units)).toBe(true);
+  // un ennemi solide, quel que soit le tirage de son armée : un éclaireur seul et sans renfort, l'IA a raison d'aller le vaincre, la bataille est gagnée aussi
+  for (const type of ['soldat', 'cavalier', 'roi'] as const) { const n = structuredClone(g), e = n.units.find(u => u.owner === 1)!; e.type = type; e.hp = undefined; S.aiPlan(n).forEach(p => S.move(n, p.id, p.q, p.r)); expect([type, S.holds(n.objective!, n.units)]).toEqual([type, true]); }
 });
 test('escorte : l\'ennemi part du milieu, sans bonus de zone ; gagné dès que le seigneur atteint le bord opposé, pas un autre pion', () => {
   for (let seed = 1; seed <= 30; seed++) withGoal('escorte', seed).g.units.filter(u => u.owner === 1).forEach(u => { expect(S.zoneOf(u.q, u.r)).toBe(-1); expect(S.guarded(u)).toBe(false); });

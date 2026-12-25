@@ -8,6 +8,8 @@ Usage : python3 -I tools/objets/bake-anim.py <fichier.glb> <sortie sans extensio
 Cavalier (Hervé, 21/12/2026) : cavalier et cheval sont deux figurines : `assis=1` pour le cavalier (jambes et hanches figées
 dans sa pose assise, il ne garde que les gestes du haut du corps), rôles turnL/turnR pour le cheval (pas sur place, sans le
 quart de tour, que le jeu fait lui-même).
+Geste absent du fichier (Hervé, 25/12/2026 : la marche prudente de l'éclaireur n'était que dans celui de Hishi) : role=autre.glb#Animation
+le prend à une autre figurine au même squelette, chaque os gardant sa propre pose de repos.
 ex.   : python3 -I tools/objets/bake-anim.py daimyo.glb src/assets/figurines-anim/roi-hishi idle=Idle_11 walk=Walking attack=Attack hit=Hit_Reaction death=Dead
 """
 import base64, io, json, struct, sys
@@ -23,18 +25,22 @@ src, out, roles = sys.argv[1], sys.argv[2], dict(a.split('=', 1) for a in sys.ar
 HD, HAUT = roles.pop('hd', None), roles.pop('haut', None)  # forme fine (voir hd.py) : simplifiée et original détaillé
 ASSIS = roles.pop('assis', None) == '1'  # cavalier : jambes et hanches gardées dans la pose de repos (assis en selle)
 LEGS = ('UpLeg', 'Leg', 'Foot', 'ToeBase', 'Toe_End')
-if HD: TEX = 2048
-b = open(src, 'rb').read()
-jl = struct.unpack('<I', b[12:16])[0]
-j = json.loads(b[20:20 + jl])
-bin_off = 20 + jl + 8
-BIN = b[bin_off:bin_off + struct.unpack('<I', b[20 + jl:24 + jl])[0]]
+LEGER = roles.pop('leger', None) == '1'  # version légère d'une figurine sans squelette à elle : poids recopiés comme la version fine, mais petite peinture et pas de relief
+if HD and not LEGER: TEX = 2048
+
+
+def lire(f):
+    b = open(f, 'rb').read(); jl = struct.unpack('<I', b[12:16])[0]; o = 20 + jl + 8
+    return json.loads(b[20:20 + jl]), b[o:o + struct.unpack('<I', b[20 + jl:24 + jl])[0]]
+
+
+j, BIN = lire(src)
 
 CT = {5126: np.float32, 5123: np.uint16, 5121: np.uint8, 5125: np.uint32, 5122: np.int16, 5120: np.int8}
 NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 
 
-def acc(i):
+def acc(i, j=j, BIN=BIN):
     a = j['accessors'][i]; bv = j['bufferViews'][a['bufferView']]
     dt = np.dtype(CT[a['componentType']]); n = NC[a['type']]
     start = bv.get('byteOffset', 0) + a.get('byteOffset', 0); stride = bv.get('byteStride', 0)
@@ -67,7 +73,7 @@ if HD:  # forme fine : poids recopiés depuis la figurine animée, peinture et r
     Nh = hd.vertex_normals(Ph, Ih)
     J, W, dmed, dmax = hd.transfer_weights(Ph, Nh, P, I.reshape(-1, 3).astype(np.int64), J, W)
     print('poids recopiés : écart médian %.1f mm, max %.1f mm' % (dmed * 1000, dmax * 1000))
-    RELIEF, cov = hd.bake_normals(Ph, Uh, Ih, Po, Uo, Io, No, TEX); print('relief : %.0f %% de la texture couverte' % (cov * 100))
+    if not LEGER: RELIEF, cov = hd.bake_normals(Ph, Uh, Ih, Po, Uo, Io, No, TEX); print('relief : %.0f %% de la texture couverte' % (cov * 100))
     P, U, I = Ph, Uh.astype(np.float32), Ih.reshape(-1)
     TEXIMG = Go.image(0)
 skin = j['skins'][mesh_node['skin']]
@@ -132,16 +138,28 @@ big = len(P) > 65535
 idx = I.astype(np.uint32 if big else np.uint16)
 
 anims = {a['name']: a for a in j['animations']}
+autres = {}  # fichiers auxquels on emprunte un geste
 clips = {}
 for role, name in roles.items():
-    a = anims[name]; tracks = []; dur = 0.0
+    tracks = []; dur = 0.0; jo, bo = j, BIN
+    if '#' in name:
+        f, name = name.rsplit('#', 1); jo, bo = autres[f] if f in autres else autres.setdefault(f, lire(f))
+        a = next(x for x in jo['animations'] if x['name'] == name); par_nom = {j['nodes'][n]['name']: n for n in joints}
+    else: a = anims[name]
     for ch in a['channels']:
-        node = ch['target']['node']
+        node = ch['target']['node']; path = ch['target']['path']
+        no = jo['nodes'][node]
+        if jo is not j: node = par_nom.get(no['name'], -1)
         if node not in joints: continue
         s = a['samplers'][ch['sampler']]
-        t = acc(s['input']).reshape(-1).astype(np.float64); v = acc(s['output']).astype(np.float64)
+        t = acc(s['input'], jo, bo).reshape(-1).astype(np.float64); v = acc(s['output'], jo, bo).astype(np.float64)
         dur = max(dur, float(t[-1]))
-        path = ch['target']['path']
+        if jo is not j and path == 'rotation':  # écart à la pose de repos de l'autre figurine, reporté sur la nôtre
+            ici = qmul(np.array(no.get('rotation', [0, 0, 0, 1.0])) * np.array([-1, -1, -1, 1]), np.array(j['nodes'][node].get('rotation', [0, 0, 0, 1.0])))
+            v = np.stack([qmul(x, ici) for x in v])
+        elif jo is not j and path == 'translation':
+            la, ici = np.array(no.get('translation', [0, 0, 0.0])), np.array(j['nodes'][node].get('translation', [0, 0, 0.0]))
+            v = ici + (v - la) * (np.linalg.norm(ici) / max(1e-6, np.linalg.norm(la)))
         if path == 'scale': continue  # échelles fixes chez Meshy : inutiles
         rest = np.array(j['nodes'][node].get('rotation' if path == 'rotation' else 'translation', [0, 0, 0, 1] if path == 'rotation' else [0, 0, 0]))
         if np.abs(v - v[0]).max() < 1e-4 and np.abs(v[0] - rest).max() < 1e-4 * max(1, np.abs(rest).max()): continue  # piste immobile, à la pose de repos
@@ -180,7 +198,7 @@ a = np.asarray(img).astype(np.float64) / 255
 y = (0.3 * a[..., 0] + 0.59 * a[..., 1] + 0.11 * a[..., 2])[..., None]
 a = np.power(np.clip(y + (a - y) * TEX_SAT, 0, 1), TEX_GAMMA)
 Image.fromarray(np.round(a * 255).astype(np.uint8)).save(out + '.webp', 'WEBP', quality=90)
-if HD: Image.fromarray(RELIEF).save(out + '-relief.webp', 'WEBP', quality=90)
+if HD and not LEGER: Image.fromarray(RELIEF).save(out + '-relief.webp', 'WEBP', quality=90)
 
 d = {'v': 1, 'size': size, 'pos': b64(q), 'uv': b64(uq), 'idx': b64(idx), 'big': big, 'j': b64(J), 'w': b64(wq.astype(np.uint8)),
      'bones': bones, 'ibm': b64(ibm), 'fps': FPS, 'clips': clips}

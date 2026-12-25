@@ -3,7 +3,7 @@
    Une figurine animée remplace la figurine fixe de son rang et de son clan ; même anneau au sol, même contour à l'encre
    (qui suit le corps), arme accrochée à l'os de la main (elle suit le coup). Affichage PC seulement, comme les figurines fixes.
    Rôles : idle (attente, en boucle), walk (marche, en boucle pendant un déplacement), attack (coup), shoot (tir à l'arc),
-   hit (coup reçu), death (chute, reste à terre). ?anim=non : figurines fixes, pour comparer. */
+   hit (coup reçu), death (chute, reste à terre), prudent (marche prudente, dans l'arène), garde (parade, dernière pose tenue tant qu'il est en garde). ?anim=non : figurines fixes, pour comparer. */
 import { cadence, maintenant } from './horloge';
 import * as THREE from 'three';
 import { attendu, insister, jsonDe, nomFichier, recu } from './charger';
@@ -12,9 +12,11 @@ import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
-import { adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, FIG_H, RIDER_SCALE } from './figurines3d';
+import { adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
 
-export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR';
+export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde';
+/** Ce que fait la figurine entre deux gestes. */
+export type Allure = 'idle' | 'walk' | 'prudent' | 'garde';
 interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
 export interface BakedAnim {
   v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
@@ -26,7 +28,11 @@ export interface AnimFig { shootYaw?: number; horse?: AnimFig; key: string; geo:
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
-export const ROLE_SECONDS: Partial<Record<AnimRole, number>> = { attack: 1.1, shoot: 1.5, hit: 0.7, death: 1.5 };
+export const ROLE_SECONDS: Partial<Record<AnimRole, number>> = { attack: 1.1, shoot: 1.5, hit: 0.7, death: 1.5, /** parade : jouée une fois, puis sa dernière pose est tenue */ garde: 0.8 };
+/** Un double coup a besoin de plus de temps, sinon le second va trop vite pour l'œil ; c'est lui qui porte (à 62 % du geste). */
+const SECONDES_CLIP: Record<string, number> = { Double_Combo_Attack: 1.7 };
+/** Durée d'un geste (secondes) pour cette figurine. */
+export const secondes = (af: AnimFig, r: AnimRole, sinon = 1) => SECONDES_CLIP[af.data.clips[r]?.name || ''] || ROLE_SECONDS[r] || sinon;
 /** Prise de l'arme dans la main (repère de l'os de la main, Mixamo) : axe qui va de l'auriculaire à l'index (la lame en sort),
  *  point de prise au creux du poing. Mesuré sur le daimyō Hishi (doigts complets). */
 export const GRIP = {
@@ -170,15 +176,17 @@ export function pairHorses(lib: AnimLib): AnimLib {
   return out;
 }
 /** Figurine animée de ce rang et de ce clan, s'il y en a une (sinon la figurine fixe). */
-export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { return lib?.[figKey(type, owner)] || null; }
+export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { const pret = CORPS_PRETE[type]; return lib?.[figKey(type, owner)] || (pret && lib?.[figKey(pret, owner)]) || null; }
 
 /** Commande d'une figurine animée posée dans la scène. */
 export interface AnimCtl {
   mixer: THREE.AnimationMixer; role: AnimRole; once: AnimRole | null; started: number;
   /** Lance un geste (une fois) ; la figurine revient ensuite à l'attente (ou à la marche), sauf la mort. */
   play(role: AnimRole, delayMs?: number, /** tir : moment où la flèche part, en ms après le début du geste */ lacherMs?: number): void;
-  /** Marche ou attente, selon que le pion se déplace. */
-  loop(role: 'idle' | 'walk'): void;
+  /** Marche, attente ou garde ; une figurine sans marche prudente ni parade garde sa marche et son attente. */
+  loop(role: Allure): void;
+  /** Durée d'un geste (secondes). */
+  secondes(role: AnimRole): number;
   /** Avance l'animation jusqu'à l'instant `now` (ms) ; vrai tant qu'un geste est en cours. */
   update(now: number): boolean;
   last: number;
@@ -295,15 +303,22 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play(); if (p) p.fadeOut(0.25);
     if (hTurn) { hTurn.fadeOut(0.25); hTurn = null; }
   };
+  /** Reprend une allure depuis son début ; la garde n'est pas une boucle : sa dernière pose est tenue (`tenue` : tout de suite, après un coup reçu). */
+  const relancer = (a: THREE.AnimationAction, r: AnimRole, tenue = false) => {
+    a.reset(); if (r !== 'garde') return a.setLoop(THREE.LoopRepeat, Infinity);
+    const d = a.getClip().duration; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = d / ROLE_SECONDS.garde!; if (tenue) a.time = d * 0.999; return a;
+  };
   const ctl: AnimCtl = {
     mixer, role: 'idle', once: null, started: 0, last: 0,
+    secondes: r => secondes(af, r),
     loop(r) {
-      horseLoop(r === 'walk' ? 'walk' : 'idle');
-      if (hf && r === 'walk') r = 'idle'; // à cheval, le cavalier reste assis : c'est le cheval qui marche
+      if (!af.clips[r] && !(hf && (r === 'walk' || r === 'prudent'))) r = r === 'prudent' ? 'walk' : 'idle'; // à cheval, c'est le cheval qui marche
+      horseLoop(r === 'walk' || r === 'prudent' ? 'walk' : 'idle');
+      if (hf && (r === 'walk' || r === 'prudent')) r = 'idle'; // à cheval, le cavalier reste assis : c'est le cheval qui marche
       if (ctl.once === 'death' || (ctl.role === r && !ctl.once)) { ctl.role = r; return; }
       const prev = ctl.role; ctl.role = r; if (ctl.once) return; // le geste en cours finit d'abord
       const a = act(r), p = act(prev); if (!a) return;
-      a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.2).play(); if (p && p !== a) p.fadeOut(0.2);
+      relancer(a, r).fadeIn(0.2).play(); if (p && p !== a) p.fadeOut(0.2);
       if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
     },
     turn(dir) {
@@ -316,6 +331,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     play(r, delayMs = 0, lacherMs) {
       if (r !== 'shoot') tir = null;
       if (!af.clips[r] && r === 'shoot') r = 'attack'; // pas de tir chez ce daimyō : un coup
+      if (!af.clips[r] && r === 'garde') r = 'hit'; // pas de parade : un coup reçu
       if (r === 'death' && horse && horse.act('death')) { // le cheval tombe (Hervé, 21/12/2026) et emporte son cavalier, qui reprend sa pose assise
         const hd = horse.act('death')!, d = hd.getClip().duration, want = ROLE_SECONDS.death || d;
         hd.reset().setLoop(THREE.LoopOnce, 1); hd.clampWhenFinished = true; hd.timeScale = d / want;
@@ -328,7 +344,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       const a = act(r); if (!a) return;
       const cur = ctl.once ? act(ctl.once) : act(ctl.role);
       ctl.once = r; ctl.started = maintenant();
-      const dur = a.getClip().duration, want = ROLE_SECONDS[r] || dur;
+      const dur = a.getClip().duration, want = secondes(af, r, dur);
       a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur / want;
       if (r === 'shoot') { tir = { t0: mixer.time + delayMs / 1000, lacher: lacherMs ?? want * 600, dur: want, clip: dur }; a.time = TIR.debut * dur; a.timeScale = 1e-4; } // son rythme est réglé dans update()
       a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur && cur !== a) cur.fadeOut(0.12 + delayMs / 1000);
@@ -351,7 +367,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       bowUpright(); tendre();
       if (ctl.once && ctl.once !== 'death') {
         const a = act(ctl.once)!;
-        if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = act(ctl.role)!; b.reset().setLoop(THREE.LoopRepeat, Infinity).play(); b.crossFadeFrom(act(done)!, 0.2, false); }
+        if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = relancer(act(ctl.role)!, ctl.role, true).play(); b.crossFadeFrom(act(done)!, 0.2, false); }
       }
       return turning || !!ctl.once && ctl.once !== 'death' || (ctl.once === 'death' && !!(dying || act('death'))?.isRunning());
     },

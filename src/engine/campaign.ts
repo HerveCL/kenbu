@@ -4,7 +4,7 @@
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
 import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
-  TYPES, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
+  TYPES, VALEUR, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
 } from './board';
 import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
@@ -25,7 +25,7 @@ export const MAX_KITS = 3;
 /** Étapes où l'ennemi n'a aucune expérience (Hervé, 21/12/2026 : campagne trop dure). */
 export const GREEN_STEPS = 2;
 /** Prix au camp, en koku. */
-export const PRICES = { soldat: 5, cavalier: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
+export const PRICES = { soldat: 5, monomi: 5, cavalier: 10, hatamoto: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
 /** Gains : victoire, ennemi achevé, défaite (8 depuis la retraite, Hervé le 21/12/2026) ; doublés en bataille d'élite. */
 export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
 /** Koku en plus quand la bataille est gagnée en remplissant son objectif (Hervé, 21/12/2026). */
@@ -210,7 +210,9 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
   if (n.kind === 'chateau' || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
   while (pts > 0) {
-    const type: UnitType = pts >= 2 && rand() < car.cavalier ? 'cavalier' : 'soldat';
+    // un hatamoto au plus, et seulement s'il a un daimyō à garder ; deux monomi au plus
+    const garde = out[0]?.type === 'roi' && !out.some(e => e.type === 'hatamoto'), vus = out.filter(e => e.type === 'monomi').length;
+    const type: UnitType = pts >= 2 && garde && rand() < car.hatamoto ? 'hatamoto' : pts >= 2 && rand() < car.cavalier ? 'cavalier' : vus < 2 && rand() < car.monomi ? 'monomi' : 'soldat';
     out.push({ type, weapon: arme() }); pts -= cost(type);
   }
   if (c.genre) { out.forEach(e => { e.xp = Math.max(0, Math.round(XP_CONQUETE[n.step] + (n.step ? (rand() - 0.5) * 2 : 0))); }); return out; }
@@ -275,9 +277,8 @@ export function enter(c: Campaign, id: number): Game | null {
 /** Qui porte les kits de soin (cid → nombre) : un par troupe, d'abord celles choisies au camp, puis le seigneur et les plus précieuses
  *  (Hervé, 23/12/2026 : voir qui porte un kit et pouvoir le confier à un autre). Un clan plus petit que ses kits en donne deux au seigneur. */
 export function porteurs(c: Campaign): Map<number, number> {
-  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
   const choisis = (c.porteurs || []).flatMap(cid => c.clan.filter(m => m.cid === cid));
-  const autres = c.clan.filter(m => !choisis.includes(m)).sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VAL[b.type] - VAL[a.type]) || (a.cid - b.cid));
+  const autres = c.clan.filter(m => !choisis.includes(m)).sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VALEUR[b.type] - VALEUR[a.type]) || (a.cid - b.cid));
   const rang = [...choisis, ...autres], kitOf = new Map<number, number>();
   for (let k = 0; k < c.kits && rang.length; k++) { const m = rang[k % rang.length]; kitOf.set(m.cid, (kitOf.get(m.cid) || 0) + 1); }
   return kitOf;
@@ -417,7 +418,9 @@ const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid 
 /** Plafond qui s'appliquera à la prochaine bataille. */
 export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c));
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
-export function recruit(c: Campaign, type: 'soldat' | 'cavalier', weapon: WeaponKey): Member {
+/** Troupes qu'on peut recruter au camp. */
+export type Recrue = Exclude<UnitType, 'roi'>;
+export function recruit(c: Campaign, type: Recrue, weapon: WeaponKey): Member {
   if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La renommée du clan ne suffit pas');
   pay(c, PRICES[type]);
   const m = join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919)); m.neuf = true;

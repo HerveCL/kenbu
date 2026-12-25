@@ -6,7 +6,7 @@ import './regles.css';
 import * as S from '../engine/board';
 import * as Arena from '../engine/arena';
 import type { ArenaState } from '../engine/arena';
-import { bonusIcon, chevIcon, rankIcon, renommee, shieldIcon } from './pictos';
+import { bonusIcon, chevIcon, rankIcon, renommee, shieldIcon, troupeIcon } from './pictos';
 import { statPicto, terrainPicto } from './statPictos';
 import { terrainPlateau, terrainCombat } from './terrainText';
 import { weaponImg } from './weaponImages';
@@ -35,7 +35,9 @@ const familieres = () => (['cavalier', 'soldat'] as const).map(t => `${LE[S.FAMI
 const TROUPE: Record<S.UnitType, string> = {
   roi: 'Le seigneur et sa garde : la troupe la plus solide.',
   cavalier: 'Une poignée de samouraïs à cheval : rapides, mais gênés par les marais.',
+  hatamoto: 'La garde du seigneur : lente, elle prend les coups pour un allié.',
   soldat: 'Une bande de fantassins : fragiles, mais nombreux.',
+  monomi: 'Des éclaireurs : vifs, ils découvrent les armes et quittent un ennemi sans risque.',
 };
 
 function armes(): string {
@@ -47,8 +49,8 @@ function armes(): string {
 /** Les six abréviations (Hervé, 24/12/2026) : le mot entier est écrit ici seulement ; partout ailleurs, l'abréviation puis le chiffre, « DÉG +1 ». */
 const LEGENDE = `<p class="rleg">${([['hp', 'PV', 'points de vie'], ['att', 'ATT', 'attaque'], ['def', 'DÉF', 'défense'], ['dmg', 'DÉG', 'dégâts de l\'arme'], ['init', 'INI', 'initiative'], ['move', 'MVT', 'mouvement']] as const).map(([k, a, n]) => `<span>${statPicto(k, 18)}<b>${a}</b> ${n}</span>`).join('')}</p>`;
 function clan(): string {
-  return `<div class="rtrois">${(['roi', 'cavalier', 'soldat'] as const).map(t => { const T = S.TYPES[t];
-    return `<div>${portraitHtml({ owner: 0, type: t, portrait: 1 }, 170, false, true)}<h3>${T.long}</h3><p class="rrang">${rankIcon(t, 16)}${renommee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
+  return `<div class="rtrois cinq">${(['roi', 'cavalier', 'hatamoto', 'soldat', 'monomi'] as const).map(t => { const T = S.TYPES[t];
+    return `<div>${portraitHtml({ owner: 0, type: t, portrait: { roi: 1, cavalier: 1, hatamoto: 4, soldat: 1, monomi: 2 }[t] }, 170, false, true)}<h3>${T.long.replace(/ (\S+)$/, '<br>$1')}</h3><p class="rrang">${rankIcon(t, 16)}${troupeIcon(t, 22)}${renommee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
     ${LEGENDE}
     <p class="rnote"><b>Expérience :</b> un pion qui survit à ses combats gagne des étoiles : PV +2, puis ATT +1, puis DÉF +1.<br><b>Armes cachées :</b> ton adversaire ne connaît l'arme d'un pion qu'après l'avoir combattu, et toi non plus.</p>`;
 }
@@ -61,7 +63,7 @@ export const CHAPITRES: Chapitre[] = [
     'Ton clan est en rouge, celui de l\'adversaire en bleu.',
     'Pour attaquer, entre sur la case d\'un ennemi.',
     `Les pions collés à cette case, des deux camps, viennent en renfort : ${S.MAX_ATT} par camp au plus. Reste groupé.`] },
-  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ton clan a <b>6 de renommée</b> ${chevIcon(18)} Dépense-les pour composer ton clan : un daimyō en vaut ${S.TYPES.roi.cost}, un kiba-musha ${S.TYPES.cavalier.cost} et un ashigaru ${S.TYPES.soldat.cost}.`, corps: clan },
+  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ton clan a <b>6 de renommée</b> ${chevIcon(18)} Dépense-les pour composer ton clan : chaque troupe en demande autant que ses chevrons.`, corps: clan },
   { nom: 'Les armes', titre: 'Les armes', intro: 'PV perdus = DÉG de l\'arme + ATT − DÉF de la cible (au moins 1). La plus forte INI joue en premier.', corps: armes },
   { nom: 'Le placement', titre: 'Place tes pions', film: 'placement', phrases: [
     'Clique sur une case de ta zone, au bord rouge, pour y poser un pion.',

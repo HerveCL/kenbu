@@ -12,7 +12,7 @@ test('liste des noms : 3 à 6 lettres, sans doublon, assez pour deux clans de 6 
 });
 
 test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs par clan, bien plus que dans un clan de 6 points', () => {
-  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[4, 9, 19], [4, 9, 19]]);
+  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[4, 9, 19, 19, 9], [4, 9, 19, 19, 9]]);
   for (const o of [0, 1] as const) for (const t of S.TYPE_KEYS) assert.ok(P.nbVisages(o, t) >= Math.floor(6 / S.TYPES[t].cost));
 });
 
@@ -133,8 +133,10 @@ test('réserve complète : un dessin pour chaque portrait des deux clans (64 en 
   const { readdirSync } = await import('node:fs');
   for (const dossier of ['portraits', 'portraits-petits']) { // buste entier (fenêtres) et cadrage serré (bandeaux)
     const files = readdirSync(new URL(`../src/assets/${dossier}/`, import.meta.url));
-    for (const [o, clan] of ['hishi', 'mitsuboshi'].entries()) for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(o as S.Player, t); n++)
-      assert.ok(files.some(f => f.startsWith(`${clan}-${t}-${n}.`)), `${dossier} : portrait manquant ${clan}-${t}-${n}`);
+    for (const [o, clan] of ['hishi', 'mitsuboshi'].entries()) for (const t of S.TYPE_KEYS) for (const n of P.reserve(o as S.Player, t)) {
+      const d = P.dessin(t, n), nom = `${clan}-${d.type}-${d.n + 1}`; // monomi et hatamoto : visages des fantassins et des cavaliers
+      assert.ok(files.some(f => f.startsWith(nom + '.')), `${dossier} : portrait manquant ${nom}`);
+    }
   }
 });
 
@@ -143,7 +145,7 @@ test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre cl
   for (const clan of ['Kurogane', 'Yukishiro']) {
     assert.strictEqual(P.nbVisages(1, 'roi', clan), 3);
     P.reserve(1, 'roi', clan).forEach(n => { assert.ok(P.portraitValide(1, 'roi', n) && !P.reserve(1, 'roi').includes(n)); assert.strictEqual(N.cleanName(P.personnage(1, 'roi', n).nom), P.personnage(1, 'roi', n).nom); });
-    for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) dossiers.forEach(files => assert.ok(files.includes(`${clan.toLowerCase()}-${t}-${n}.webp`), `${clan}-${t}-${n}`));
+    for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) dossiers.forEach(files => assert.ok(files.includes(`${clan.toLowerCase()}-${t === 'roi' ? t : P.dessin(t, 0).type}-${n}.webp`), `${clan}-${t}-${n}`));
     for (let seed = 1; seed < 60; seed++) { const [u] = N.fillIdentities([{ owner: 1, type: 'roi' }] as N.Identity[], S.rng(seed), undefined, clan); assert.ok(P.reserve(1, 'roi', clan).includes(u.portrait!)); }
   }
   assert.strictEqual(P.nbVisages(1, 'roi', 'Hayate'), 4); assert.strictEqual(P.nbVisages(0, 'roi', 'Kurogane'), 4);
@@ -153,7 +155,7 @@ test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre cl
 
 test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et la fiche', () => {
   const S2 = S;
-  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru']);
-  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Seigneur daimyō', 'Cavalier kiba-musha', 'Fantassin ashigaru']);
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru', 'Monomi', 'Hatamoto']);
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Seigneur daimyō', 'Cavalier kiba-musha', 'Fantassin ashigaru', 'Éclaireur monomi', 'Garde du corps hatamoto']);
   S2.TYPE_KEYS.forEach(t => assert.ok(S2.TYPES[t].name.length <= 10, 'nom court pour les boutons et les bandeaux'));
 });

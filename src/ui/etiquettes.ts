@@ -1,10 +1,10 @@
 /** Étiquettes au-dessus des guerriers de l'arène (choix d'Hervé, 25/12/2026) : un seul style, le petit rectangle noir, à la place des grands pictos
- *  cernés et du cadre rouge des dégâts. Sur une même ligne, deux rectangles séparés : à gauche ce qu'est ce guerrier (chevrons de rang, arme, étoiles, puis
- *  les pictos de son état : garde, côte à côte, ordre), à droite ce que ton coup lui fait (charge, deux contre un, dégâts). L'arène dit quoi montrer
+ *  cernés et du cadre rouge des dégâts. Sur une même ligne, deux rectangles séparés : à gauche ce qu'est ce guerrier (chevrons de rang, sigle de sa troupe, arme, étoiles, puis
+ *  les pictos de son état : garde, côte à côte, ordre, protégé), à droite ce que ton coup lui fait (charge, deux contre un, dégâts). L'arène dit quoi montrer
  *  et où (`Arena3D.etiquettes`) ; tout garde la même taille à l'écran quel que soit le zoom. */
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { WEAPONS } from '../engine/board';
-import { bonusIcon, rankIcon, type BonusPicto } from './pictos';
+import { bonusIcon, rankIcon, troupeIcon, type BonusPicto } from './pictos';
 import { weaponPicto } from './weaponArt';
 
 /** Trois lettres à côté du picto des sabres, qui se ressemblent en petit (Hervé, 21/12/2026) ; le kanabō et l'arc se reconnaissent seuls. */
@@ -22,7 +22,7 @@ const picto = (k: BonusPicto) => bonusIcon(k, 14);
 /** Les deux rectangles d'un guerrier. */
 export function etiquetteHtml(e: Etiquette): string {
   const q = e.qui, abr = q && SABRES[q.weapon];
-  const gauche = (q ? `${rankIcon(q.type, 9)}<span class="arme" title="${WEAPONS[q.weapon].name}">${weaponPicto(q.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${q.etoiles ? `<span class="st" aria-label="${q.etoiles} étoile${q.etoiles > 1 ? 's' : ''}">${'★'.repeat(q.etoiles)}</span>` : ''}` : '') + e.etat.map(picto).join('');
+  const gauche = (q ? `${rankIcon(q.type, 9)}${troupeIcon(q.type, 14)}<span class="arme" title="${WEAPONS[q.weapon].name}">${weaponPicto(q.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${q.etoiles ? `<span class="st" aria-label="${q.etoiles} étoile${q.etoiles > 1 ? 's' : ''}">${'★'.repeat(q.etoiles)}</span>` : ''}` : '') + e.etat.map(picto).join('');
   return (gauche ? `<span class="figtip${q ? ' qui' : ''}${q?.owner ? ' p1' : ''}">${gauche}</span>` : '') + (e.coup ? `<span class="figtip coup">${e.coup.pictos.map(picto).join('')}<b>${e.coup.texte}</b></span>` : '') + (e.soin ? `<span class="figtip coup soigne"><b>+${e.soin} PV</b></span>` : '');
 }
 const posees = new Map<number, { el: HTMLElement; html: string }>();

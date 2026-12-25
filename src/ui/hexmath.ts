@@ -45,9 +45,9 @@ export function placeDuel(attaque: boolean, cote: { x: number; z: number }, k = 
   return { dx: cote.x * a - cote.z / l * b, dz: cote.z * a + cote.x / l * b };
 }
 /** Hauteur des pions en bois : la même pour tous (choix d'Hervé), le rang se lit aux lignes. */
-export const PAWN_H = { roi: 1.05, cavalier: 1.05, soldat: 1.05 } as const;
+export const PAWN_H = { roi: 1.05, cavalier: 1.05, hatamoto: 1.05, soldat: 1.05, monomi: 1.05 } as const;
 /** Rang marqué par des lignes laquées sur le corps du pion (choix d'Hervé) : roi 3, cavalier 2, soldat 1, comme leur valeur en points. */
-export const RANK_LINES = { roi: 3, cavalier: 2, soldat: 1 } as const;
+export const RANK_LINES = { roi: 3, cavalier: 2, hatamoto: 2, soldat: 1, monomi: 1 } as const;
 /** Hauteurs des lignes de rang (fraction de la hauteur du pion), sur la base évasée (demande d'Hervé). */
 export const rankLineY = (n: number) => [...Array(n)].map((_, i) => 0.2 + (i - (n - 1) / 2) * 0.075);
 /** Largeur des pions (1 = rayon 0,34 à la base, environ un tiers de case). */

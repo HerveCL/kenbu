@@ -21,7 +21,9 @@ export interface BakedFig extends Baked {
   uv?: string; tex?: boolean;
 }
 export const CLAN_FIG = ['hishi', 'mitsuboshi'] as const;
-export const FIG_TYPES: UnitType[] = ['roi', 'cavalier', 'soldat'];
+export const FIG_TYPES: UnitType[] = ['roi', 'cavalier', 'soldat', 'monomi', 'hatamoto'];
+/** Corps prêté à une troupe dont la figurine manque (fichier non chargé, ?anim=non) : celui du fantassin de son clan. */
+export const CORPS_PRETE: Partial<Record<UnitType, UnitType>> = { monomi: 'soldat', hatamoto: 'soldat' };
 /** Clé d'une figurine : `<rang>-<clan>`, comme les fichiers de src/assets/figurines/. */
 export const figKey = (type: UnitType, owner: Player) => `${type}-${CLAN_FIG[owner]}`;
 
@@ -164,10 +166,11 @@ export function loadFigurines(): Promise<FigLib> {
   return cache;
 }
 
-/** Figurine à montrer pour ce rang et ce clan : la sienne, sinon celle de l'autre clan (le socle dit à qui elle est), sinon aucune. */
+/** Figurine à montrer pour ce rang et ce clan : la sienne, sinon celle de l'autre clan (le socle dit à qui elle est), sinon un corps prêté, sinon aucune. */
 export function pickFig(lib: FigLib | null, type: UnitType, owner: Player): Fig | null {
   if (!lib) return null;
-  return lib[figKey(type, owner)] || lib[figKey(type, (1 - owner) as Player)] || null;
+  const de = (t: UnitType) => lib[figKey(t, owner)] || lib[figKey(t, (1 - owner) as Player)], pret = CORPS_PRETE[type];
+  return de(type) || (pret && de(pret)) || null;
 }
 
 // ---------- armes (fabriquées par le code) ----------

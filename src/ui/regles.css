@@ -30,6 +30,8 @@
 /* clan */
 .rtrois,.rquatre{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;margin-top:24px}
 .rtrois>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:18px;align-items:center}
+/* cinq troupes : portrait au-dessus, textes dessous */
+.regles .rtrois.cinq{grid-template-columns:repeat(5,minmax(0,1fr));gap:22px}.rtrois.cinq>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.modal .regles .rtrois.cinq h3{align-self:start}.modal .regles .rtrois.cinq>div>p:last-child{margin-top:6px}.rtrois.cinq .trp{vertical-align:-.3em}.rtrois.cinq .bst{gap:16px}
 .rtrois .portrait{grid-row:1/4;border:0;background:none;width:min(200px,21vh)!important;height:min(200px,21vh)!important}
 .regles .rtrois{margin-block:auto}
 .modal .regles h3{margin:0;align-self:end}.rtrois .rrang{color:#6b4a2e}.rtrois .rrang svg{color:#8f4536;margin-right:6px}.rtrois .bst{align-self:start;display:flex;gap:18px}.rtrois .sst{display:grid;justify-items:center;line-height:1.1}.rtrois .sst b{font-size:22px}.rtrois .sst small{font-size:15px;color:#6b4a2e}
@@ -47,6 +49,7 @@
 .sch{display:block;width:100%;height:auto;overflow:visible}
 .sch .h{fill:#fff5;stroke:#4a2c1855;stroke-width:1.1}.sch .on{fill:#d9b65c88}
 .sch .moi circle{fill:#8f4536;stroke:#2a1610;stroke-width:1.4}.sch .moi path{fill:none;stroke:#f3ead2;stroke-width:2.6}
+.sch .moi .sig path{fill:#f3ead2;stroke:none}.sch .eux .sig path{fill:#3e4d62;stroke:none}
 .sch .eux circle{fill:#f7efdc;stroke:#3e4d62;stroke-width:3.6}.sch .eux path{fill:none;stroke:#3e4d62;stroke-width:2.6}
 .sch .fl path{fill:none;stroke:#4a2c18;stroke-width:3.4}.sch .fl polygon{fill:#4a2c18}.sch .pointille path{stroke-dasharray:5 4}
 .sch .fl.eux path{stroke:#3e4d62;stroke-width:3.4}.sch .fl.eux polygon{fill:#3e4d62}.sch .fl.coup path{stroke:#b8332a}.sch .fl.coup polygon{fill:#b8332a}
