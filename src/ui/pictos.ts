@@ -89,15 +89,11 @@ export function chevIcon(px = 14): string {
 /** « 3 de renommée ». */
 export const renommee = (n: number) => `${n} de renommée`;
 
-/** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule.
+/** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule ; ordre = main qui lève l'éventail de guerre, repli = homme qui s'en va, courbé.
  *  Silhouette à la couleur du texte. */
-export type BonusPicto = keyof typeof TRACE_BONUS | 'ordre' | 'repli';
-/** Éventail de guerre (l'ordre) et fanion qui s'en va (le repli) : dessins provisoires de Claude, en attendant une planche d'Hervé. */
-const TRACES: Record<BonusPicto, { w: number; h: number; d: string }> = { ...TRACE_BONUS,
-  ordre: { w: 520, h: 600, d: 'M238 600V332C150 368 46 348 18 276C0 228 28 192 74 180C34 154 28 106 58 68C106 12 414 12 462 68C492 106 486 154 446 180C492 192 520 228 502 276C474 348 370 368 282 332V600ZM260 96A80 80 0 1 0 260 256A80 80 0 1 0 260 96Z' },
-  repli: { w: 660, h: 600, d: 'M0 20H72V50H400V330H72V600H0ZM660 452H374L452 374L408 330L256 478L408 626L452 582L374 512H660Z' } };
+export type BonusPicto = keyof typeof TRACE_BONUS;
 export function bonusIcon(k: BonusPicto, px: number): string {
-  const { w, h, d } = TRACES[k];
+  const { w, h, d } = TRACE_BONUS[k];
   return `<svg xmlns="http://www.w3.org/2000/svg" class="bonp" width="${Math.round(px * w / h)}" height="${px}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
 }
 
