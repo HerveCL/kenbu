@@ -123,8 +123,8 @@ await page.evaluate(() => { window.kenbuFast = false; }); await portrait(pions.a
 await portrait(pions.actif); c = await camPosee(); if ((await milieu(pions.actif)).focus !== null || !c.vis || c.cases.length) note('pion cliqué', 'second clic : la vue ne revient pas au pion qui joue ' + JSON.stringify(c));
 // toute l'arène, puis clic sur la figurine elle-même
 await page.keyboard.press(' '); await page.waitForTimeout(200);
-// (une figurine sans case dorée ni attaque sous la souris : là, le clic sert à jouer)
-const tete = await page.evaluate(() => { const a = window.kenbuArena3d, d = window.kenbuDebug, A = d.arena.A, act = A.fighters.find(x => x.id === A.active), cibles = d.Arena.targets(A, act).map(t => t.id), or = a.last.reach.map(k => k.x + ',' + k.y);
+// (une figurine sans case claire ni attaque possible, même en avançant d'abord : là, le clic sert à jouer ; GitHub, 25/12/2026)
+const tete = await page.evaluate(() => { const a = window.kenbuArena3d, d = window.kenbuDebug, A = d.arena.A, act = A.fighters.find(x => x.id === A.active), cibles = [...d.Arena.assauts(A, act).keys()], or = a.last.reach.map(k => k.x + ',' + k.y);
   for (const f of A.fighters.filter(x => x.hp > 0 && !cibles.includes(x.id))) { const h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y), x = (h.x + p.x) / 2, y = (h.y + p.y) / 2, q = a.pick(x, y); if (!(q.cell && or.includes(q.cell.x + ',' + q.cell.y)) && a.outlineAt(x, y) === f.id && (q.id === null || q.id === f.id)) return { id: f.id, x, y }; } return null; });
 if (!tete) note('pion cliqué', 'aucune figurine à cliquer'); else { await page.mouse.click(tete.x, tete.y); await centre(tete.id, 'figurine'); }
 // Espace pendant que la fiche est ouverte, puis nouveau clic : la caméra repart vers le pion
