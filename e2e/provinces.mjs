@@ -54,7 +54,7 @@ async function conquete(width, height) {
   await page.click('[data-act=end]'); if (/en cours/.test(await txt('#aProv'))) dit('fin', 'la conquête finie est encore proposée');
   // recommencer : un second clic, puis la composition du clan
   await page.click('#aProv'); await partir(); await page.click('[data-act=recommencer]'); if (!await page.isVisible('.pcarte')) dit('recommencer', 'efface dès le premier clic'); await page.click('[data-act=recommencer]'); if (!await page.isVisible('#toCamp') || !/trois provinces/.test(await txt('.dreg h2'))) dit('recommencer', 'pas de retour à la composition');
-  await page.click('#campBack'); await page.click('#aNew'); await photo('rapide'); if (!/Bataille rapide/.test(await txt('.dreg h2'))) dit('rapide', await txt('.dreg h2'));
+  await page.click('#campBack'); await page.click('#aNew'); await page.click('#guideNon'); await photo('rapide'); if (!/Bataille rapide/.test(await txt('.dreg h2'))) dit('rapide', await txt('.dreg h2'));
   await page.close();
 }
 for (const [w, h] of [[1920, 1080], [1366, 768], [1100, 620]]) await conquete(w, h);

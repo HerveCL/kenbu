@@ -65,7 +65,7 @@ async function tour(width, height) {
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 8) regles('flèches du clavier : chapitre ' + await chapitre());
   await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
-  await click('#aNew'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
+  await click('#aNew'); await verifie('premiere-bataille', '#modalBody', 1); await click('#guideNon'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
   await verifie('partie-vide', '.dpage', 0);
   { // clan vide : les cinq troupes se présentent, chacune sous sa tuile, sans rien toucher (choix A d'Hervé, 26/12/2026)
     const t = page.viewportSize(), colonnes = async l => { for (const m of await page.evaluate(() => { const e = [], q = x => x.getBoundingClientRect(), pied = q(document.querySelector('.dpied')).top; for (const d of document.querySelectorAll('.dpres [data-pres]')) { const n = d.dataset.pres, a = q(document.querySelector(`[data-add=${n}]`)), b = q(d);

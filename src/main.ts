@@ -37,6 +37,7 @@ import { etendard } from './ui/etendard';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
 import { presentation, papierTroupe } from './ui/troupes';
+import { Guide, BATAILLE, TON_CLAN, EN_FACE, attaquants, choixDebut, finGuide, papierGuide } from './ui/guide';
 import { reglesHtml, lancerFilm, CH_BONUS } from './ui/regles';
 import { BONUS, bonusEnJeu, jouerSchema, type Bonus } from './ui/schemas';
 import accueilPc from './assets/accueil/accueil-pc.webp';
@@ -85,7 +86,7 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
 /** Bataille de campagne finie sur le plateau, sans combat dans l'arène (objectif rempli, combats réglés tout seuls) : l'étendard y dit aussi ce qu'elle rapporte. */
 let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
-function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; }
+function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; quitterGuide(); }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
   setTimeout(() => { if (n !== partieNo) return; if (menuEnJeu) enAttente.push(fn); else fn(); }, ms);
@@ -127,6 +128,11 @@ let campSetup = false, campBattle = false, campReports: CombatReport[] = [], cam
 /** La page de composition ouverte est celle des « Trois provinces » (Hervé, 24/12/2026). */
 let conquete = false;
 
+/** Première bataille guidée (choix C d'Hervé, 26/12/2026 ; src/ui/guide.ts) : jamais enregistrée, et tes réglages (`avant`) reviennent à la fin. */
+let guide: Guide | null = null, avant: { aiLevel: S.AiLevel; combatMode: CombatMode } | null = null, guideAttente = 0;
+/** Ce joueur connaît déjà le jeu : on ne lui propose plus d'apprendre. Même clé que l'ancien tutoriel : qui a déjà joué n'est pas interrogé. */
+const DEJA_JOUE = 'kenbu.tuto.v1';
+
 /** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
 let atelier: { fermer(): void } | true | null = null, decorNo = 0;
 
@@ -136,7 +142,7 @@ const store = {
   set(k: string, v: string) { if (atelier) return; try { localStorage.setItem(k, v); } catch { /* stockage indisponible : on continue sans */ } },
   del(k: string) { if (atelier) return; try { localStorage.removeItem(k); } catch { /* idem */ } },
 };
-function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ combatMode, viewMode, aiLevel, autoDouble })); }
+function saveSettings() { store.set('kenbu.settings.v1', JSON.stringify({ combatMode, viewMode, aiLevel, autoDouble, ...avant })); }
 function loadSettings() {
   try {
     const s = JSON.parse(store.get('kenbu.settings.v1') || 'null');
@@ -145,7 +151,7 @@ function loadSettings() {
 }
 interface Save { v: 1; g: Game; log: LogItem[]; seed: number; clan: ClanEntry[]; date: number }
 function saveGame() {
-  if (campBattle) return; // une bataille de campagne se reprend depuis la carte, à son début
+  if (campBattle || guide) return; // une bataille de campagne se reprend depuis la carte, à son début ; la bataille guidée ne touche pas à la partie sauvegardée
   if (!g || g.phase !== 'play' || g.winner !== null) { store.del(SAVE_KEY); return; }
   const s: Save = { v: 1, g, log, seed, clan, date: Date.now() };
   store.set(SAVE_KEY, JSON.stringify(s));
@@ -455,6 +461,37 @@ let bougeait = false;
 function vueCalmee() { const b = !!arena && !!souris && (a3d!.walkLeft() > 0 || a3d!.camState().gliding); if (bougeait && !b) setTimeout(suivreSouris); bougeait = b; }
 $('arena3d').addEventListener('pointermove', e => { const p = e as PointerEvent; if (p.pointerType !== 'mouse') return; souris = p.buttons ? null : { x: p.clientX, y: p.clientY }; suivreSouris(); });
 ['pointerleave', 'wheel'].forEach(n => $('arena3d').addEventListener(n, () => { souris = null; suivreSouris(); }, { passive: true }));
+// ---------- première bataille guidée ----------
+function lancerGuide() {
+  if (atelier) quitterAtelier();
+  store.set(DEJA_JOUE, '1'); campSetup = conquete = false; newGame(BATAILLE.seed); newChosen = true;
+  $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
+  avant = { aiLevel, combatMode }; aiLevel = BATAILLE.ai; combatMode = 'arene'; guide = new Guide();
+  poserHeure(BATAILLE.heure); poserSaison(BATAILLE.saison); poserLieu(BATAILLE.lieu);
+  g = S.newGame({ seed, size: boardSize, shape: boardShape, pays: BATAILLE.pays }); g.clan = BATAILLE.clan; g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement';
+  clan = S.avecKits(Names.fillIdentities(TON_CLAN(), S.rng(seed))); placing = clan.slice(); render();
+}
+function quitterGuide() {
+  if (!guide) return;
+  guide = null; clearTimeout(guideAttente); if (avant) ({ aiLevel, combatMode } = avant); avant = null; $('papier').hidden = true; $('papier').innerHTML = '';
+}
+/** Montre le papier de l'étape en cours, ou l'efface dès que le geste est fait. */
+function suivreGuide() {
+  if (!guide) return;
+  clearTimeout(guideAttente);
+  // un geste est encore en cours dans l'arène : le papier attend qu'il soit fini
+  const reste = arena && !window.kenbuFast ? Math.max(gestLeft(), camWait(), pionTenu() !== null ? 100 : 0) : 0;
+  if (reste) guideAttente = window.setTimeout(suivreGuide, reste + 100);
+  const e = guide.suivre({ g, aPlacer: placing?.length || 0, choisi: sel !== null, busy: busy || !!reste || ordonne !== null, arene: arena }), el = $('papier');
+  if (guide.vues.has('garde') && !reglesVues().includes('garde')) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), 'garde'].join()); // déjà expliquée : son autre papier ne vient plus
+  if (!e || (reste && e === 'fin')) { if (!papier) { el.hidden = true; el.innerHTML = ''; el.classList.remove('guide'); delete el.dataset.etape; } return; }
+  retirerPapier();
+  const h = papierGuide(e, placing?.[0], arena ? Arena.fighter(arena.A, arena.A.active)?.weapon : undefined), neuf = el.dataset.etape !== e;
+  if (neuf || el.dataset.homme !== String(placing?.length || arena?.A.active || 0)) { el.innerHTML = h; el.dataset.etape = e; el.dataset.homme = String(placing?.length || arena?.A.active || 0); el.classList.add('guide'); }
+  el.hidden = false; $('overview').style.top = Math.round(el.getBoundingClientRect().bottom + 8) + 'px'; // « Vue d'ensemble » passe sous le papier
+  // les deux lames ne se voient que si un pion qui peut attaquer est choisi : on le choisit pour le joueur
+  if (neuf && e === 'attaque') { const l = attaquants(g); if (!l.some(u => u.id === sel)) { sel = l[0].id; render(); } }
+}
 // ---------- papier « au bon moment » ----------
 /** Règle de combat expliquée par un petit papier et son schéma, la première fois qu'elle compte pour un pion du joueur (choix d'Hervé, 25/12/2026).
     Une seule fois par règle, une seule par tour de pion ; le clic suivant l'efface, et il ne bloque aucune case. */
@@ -465,11 +502,11 @@ function poserPapier() {
   clearTimeout(papierAttente);
   const v = arena, f = v && !v.done && !v.A.winner && !v.auto && !busy ? Arena.fighter(v.A, v.A.active) : null;
   if (papier && papier.pion !== f?.id) retirerPapier();
-  if (!v || !f || f.owner !== 0 || papier || ordonne !== null || atelier || window.kenbuFast || !$('modal').hidden || !$('accueil').hidden) return;
+  if (!v || !f || f.owner !== 0 || papier || guide?.vue || ordonne !== null || atelier || window.kenbuFast || !$('modal').hidden || !$('accueil').hidden) return;
   const reste = Math.max(gestLeft(), camWait(), pionTenu() !== null ? 100 : 0); if (reste) { papierAttente = window.setTimeout(poserPapier, reste + 100); return; }
   const tour = [arenaNo, v.A.round, f.id].join(); if (tour === papierTour) return;
   const vues = reglesVues(), regle = bonusEnJeu(v.A, f).find(b => !vues.includes(b)); if (!regle) return;
-  papierTour = tour; papier = { regle, pion: f.id, t0: performance.now() };
+  papierTour = tour; $('papier').classList.remove('guide'); papier = { regle, pion: f.id, t0: performance.now() };
   const el = $('papier'), b = BONUS[regle];
   el.innerHTML = `<div class="dessin"></div><div><h3>${b.nom}${regle === 'quitter' ? '' : bonusIcon(regle, 30)}</h3><b>${b.effet.replace(' +', '\u00a0+')}</b><p>${b.phrase}</p><button>Toutes les règles</button></div>`;
   el.hidden = false; el.style.bottom = Math.round(innerHeight - $('actionbar').getBoundingClientRect().top + 14) + 'px';
@@ -482,7 +519,7 @@ function retirerPapier(lu = false) {
   papier = null; $('papier').hidden = true; $('papier').innerHTML = '';
 }
 document.addEventListener('pointerdown', e => { if (papier && !(e.target as Element).closest('#papier button')) retirerPapier(); }, { capture: true });
-$('papier').addEventListener('click', e => { if ((e.target as Element).closest('button')) { retirerPapier(true); showTuto(CH_BONUS); } });
+$('papier').addEventListener('click', e => { if ((e.target as Element).closest('#guideMuet')) { guide!.muet = true; render(); } else if ((e.target as Element).closest('button')) { retirerPapier(true); showTuto(CH_BONUS); } });
 /** Pion sous la souris (son étiquette est posée par etiquettes.ts) : montre la zone d'un adversaire. */
 function arenaTip(id: number | null) {
   if (id !== survole) { survoleT0 = performance.now(); clearTimeout(arretCible); if (id !== null) arretCible = window.setTimeout(zoneSurvol, ARRET_CIBLE + 10); }
@@ -875,13 +912,13 @@ function render() {
     $('panel').innerHTML = ''; // tout est dans le bandeau du bas (arenaBand)
     fr.innerHTML = arenaTagHtml(); fr.hidden = false;
     $('boardwrap').classList.remove('v3d'); if (b3d) b3d.setVisible(false); ensure3d(); { const t = pionTenu(); drawArena(); if (pionTenu() !== t) actionBar(); } finDeCombat(); // après le dessin : l'arène sait alors combien dure le dernier geste
-    const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = ''; poserPapier();
+    const ov = $('overview'); ov.hidden = !a3d?.offView(); ov.style.top = ''; suivreGuide(); poserPapier();
     return; }
   fr.hidden = true; fr.innerHTML = ''; arenaFocus = null; arenaTerrOpen = false; retirerPapier();
   $('boardwrap').classList.remove('a3d'); if (a3d) a3d.setVisible(false);
   // panneau avant le plateau : le relief se cadre autour (le placement passe dans le bandeau du bas, sans panneau)
   $('panel').innerHTML = g.phase === 'setup' ? setupPanel() : g.phase === 'placement' ? '' : playPanel();
-  finDeCombat(); drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
+  finDeCombat(); drawBoard(); $('overview').hidden = !b3d?.zoomed(); $('overview').style.top = ''; suivreGuide(); // bouton « Vue d'ensemble » de l'écran affiché (plateau ou arène)
 }
 function placeButton(id: string) {
   if (id === 'autoPlace' && placing) { S.autoPlace(g, 0, placing); placing = []; render(); }
@@ -905,21 +942,21 @@ $('panel').addEventListener('click', e => {
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
   else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; clan = S.avecKits(clan); placing = clan.slice(); render(); }
-  else if (b.id === 'restart') { store.del(SAVE_KEY); newGame(); }
+  else if (b.id === 'restart') { if (!guide) store.del(SAVE_KEY); newGame(); newChosen = true; render(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
 });
 /** Change un réglage : vue du plateau, combats, adversaire. */
 function regler(id: string, v: string) {
   if (id === 'vmode') { viewMode = v as ViewMode; render(); }
-  else if (id === 'cmode') combatMode = v as CombatMode;
+  else if (id === 'cmode') { combatMode = v as CombatMode; if (avant) avant.combatMode = combatMode; }
   else if (id === 'muet') reglerSon({ muet: v === 'oui' });
   else if (id === 'fond') reglerSon({ fondMuet: v === 'oui' });
   else if (id === 'invx') reglerCommandes({ invX: v === 'oui' });
   else if (id === 'invy') reglerCommandes({ invY: v === 'oui' });
   else if (id === 'vitesse') reglerCommandes({ vitesse: v as Vitesse });
   else if (id === 'plein') plein(v === 'oui');
-  else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) aiLevel = v as S.AiLevel;
+  else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) { aiLevel = v as S.AiLevel; if (avant) avant.aiLevel = aiLevel; }
 }
 // lignes de choix : fenêtre « Bataille rapide » et Réglages
 document.addEventListener('click', e => {
@@ -951,8 +988,8 @@ document.addEventListener('pointerdown', e => { if ((e.target as Element).closes
 
 function startGame() {
   const rand = S.rng(seed * 31 + 7);
-  if (!campBattle) S.autoPlace(g, 1, S.avecKits(S.randomClan(rand, g.clan)), rand); // campagne : l'armée ennemie est déjà en place
-  g.turn = rand() < 0.5 ? 0 : 1; g.phase = 'play';
+  if (!campBattle) S.autoPlace(g, 1, guide ? EN_FACE() : S.avecKits(S.randomClan(rand, g.clan)), rand); // campagne : l'armée ennemie est déjà en place
+  g.turn = guide || rand() < 0.5 ? 0 : 1; g.phase = 'play';
   addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${phraseClan(g.clan)} ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
   const kits = g.units.filter(u => u.owner === 0 && u.kit).map(u => (u.name || S.TYPES[u.type].name) + (u.kit! > 1 ? ` (${u.kit})` : ''));
   if (kits.length) addLog(`${kits.length > 1 ? kits.slice(0, -1).join(', ') + ' et ' + kits.at(-1) + ' portent' : kits[0] + ' porte'} un kit de soin.`);
@@ -1034,7 +1071,7 @@ function afterCombats() {
       finPlateau = { fighters: (g.fallen || []).map(f => ({ owner: f.owner, hp: 0 })), koku: gainsKoku(camp, g, campReports).total };
       busy = false; sel = null; jouer(g.winner === 0 ? 'A23' : 'A24'); render(); return;
     }
-  } else if (g.winner !== null) store.del(SAVE_KEY);
+  } else if (g.winner !== null && !guide) store.del(SAVE_KEY);
   if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
 }
 function arenaTick() {
@@ -1190,7 +1227,7 @@ function showReports(list: CombatReport[], who: Player) {
     const t = g.draw ? 'Partie nulle' : g.winner === 0 ? 'Victoire !' : 'Défaite…';
     const art = g.draw ? '' : `<img class="endart" src="${g.winner === 0 ? imgVictoire : imgDefaite}" alt="" width="560" height="560" decoding="async">`;
     h += `<div class="fight end">${art}<h2 class="${g.winner === 0 ? 'win' : 'lose'}">${t}</h2><p>${g.draw ? `${S.DRAW_TURNS} tours sans combat.` : g.winner === 0 ? `Le ${CLAN_NAME[1]} est éliminé.` : 'Ton clan a été éliminé.'}</p>${bilanHtml()}</div>
-      <div class="btns"><button class="primary" id="again">Nouvelle bataille</button><button id="look">Voir le plateau</button></div>`;
+      ${guide ? finGuide(g.winner === 0) : '<div class="btns"><button class="primary" id="again">Nouvelle bataille</button><button id="look">Voir le plateau</button></div>'}`;
   } else h += `<div class="btns"><button class="primary" id="cont">Continuer</button></div>`;
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
@@ -1246,7 +1283,7 @@ function ouvrirMenu() { if (atelier) { quitterAtelier(); return; } menuEnJeu = g
 // Échap : ferme la fenêtre ouverte, sinon passe du jeu au menu principal et retour
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
-  if (!$('modal').hidden) { document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
+  if (!$('modal').hidden) { if (!$('accueil').hidden && document.querySelector('#modal #guideNon')) $('modal').hidden = true; else document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
   if (!$('accueil').hidden) { if (menuEnJeu) hideAccueil(); return; }
   if (!$('campagne').hidden) { document.querySelector<HTMLElement>('.campagne:not(.marche) [data-act=home]')?.click(); return; }
   if (arena && ordonne !== null) { choisirOrdre(false); return; }
@@ -1259,6 +1296,7 @@ $('accueil').addEventListener('click', e => {
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
+  if (b.id === 'aNew' && !store.get(DEJA_JOUE) && !qs.has('notuto')) { $('modalBody').className = 'card'; $('modalBody').innerHTML = choixDebut(); $('modal').hidden = false; return; } // un joueur qui n'a jamais joué
   if (g.phase !== 'setup' && b.id !== 'aResume') newGame(); // une autre partie : ce qui restait à jouer dans l'ancienne est annulé (elle reste sauvegardée au début de son tour)
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
@@ -1277,6 +1315,8 @@ $('modal').addEventListener('click', e => {
   if (b.id === 'tSkip') { $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
+  if (b.id === 'guideGo') { lancerGuide(); return; }
+  if (b.id === 'guideNon') { store.set(DEJA_JOUE, '1'); $('modal').hidden = true; hideAccueil(); campSetup = conquete = false; newGame(); newChosen = true; render(); return; }
   if (b.closest('.dopt')) return; // un choix dans les Réglages ne ferme pas la fenêtre
   $('modal').hidden = true;
   if (b.id === 'cont') beginTurn(); else if (b.id === 'again') { store.del(SAVE_KEY); newGame(); } else render();
@@ -1298,7 +1338,7 @@ window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison
     if (!indemnes) g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
-  }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
+  }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
