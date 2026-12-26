@@ -39,6 +39,19 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .drec button:hover:not(:disabled){background:#fffdf6;box-shadow:0 1px 0 #fff inset,0 4px 9px #4a2c1859,0 0 1px #4a2c1880}.drec button:hover:not(:disabled)::after{opacity:1}
 .drec button:active:not(:disabled){box-shadow:0 0 1px #4a2c1880;transform:translateY(1px)}
 .depart .drec button:disabled{background:#4a2c180d;box-shadow:none;color:#4a2c1873;font-weight:700}.drec button:disabled .rank{color:inherit}.drec button:disabled::after{content:none}
+/* les cinq troupes se présentent (choix A d'Hervé, 26/12/2026) : clan vide, une colonne sous chaque tuile ; ensuite, un petit papier au survol */
+.dtuile{position:relative;display:grid;min-width:0}
+.depart .pvide{flex:none;padding:12px 0 0 6px}
+.dpres{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding-top:clamp(10px,2.6vh,28px)}
+.dpres>div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:0 6px;color:var(--sepia2)}
+.dpres .dpor{--c:clamp(100px,min(17vh,8.2vw),170px);margin:0 0 8px}
+.dpres b,.dbulle b{font-size:22px;line-height:1.15;color:var(--sepia)}
+.dbulle{position:absolute;z-index:6;top:calc(100% + 8px);left:0;box-sizing:border-box;width:350px;display:none;align-items:center;gap:14px;padding:12px 16px;border-radius:3px;background:#fffdf6;box-shadow:0 8px 22px #0007;color:var(--sepia2);line-height:1.35;pointer-events:none}
+.dbulle .dpor{--c:104px}.dbulle>div{display:grid;gap:3px;min-width:0}.dbulle em{font-style:normal;font-weight:700;color:var(--sepia)}
+.dtuile:nth-child(n+4) .dbulle{left:auto;right:0}
+.dtuile:not(.muet):hover .dbulle,.dtuile:has(:focus-visible) .dbulle{display:flex;animation:bulle .15s .3s both}
+@keyframes bulle{from{opacity:0}}
+@media(max-width:1599px){.dpres{gap:8px}.dpres>div{font-size:15px}.dpres b{font-size:17px}}
 @media(max-width:1599px){.drec{gap:8px}.drec button{height:74px;font-size:17px;column-gap:8px}.drec .trp{width:34px;height:34px}}
 @media(max-width:1365px){.drec{gap:6px}.drec button{column-gap:6px;padding:0 7px}.drec .trp{width:28px;height:28px}}
 /* six places de taille fixe */

@@ -36,6 +36,7 @@ import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, 
 import { etendard } from './ui/etendard';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
+import { presentation, papierTroupe } from './ui/troupes';
 import { reglesHtml, lancerFilm, CH_BONUS } from './ui/regles';
 import { BONUS, bonusEnJeu, jouerSchema, type Bonus } from './ui/schemas';
 import accueilPc from './assets/accueil/accueil-pc.webp';
@@ -97,7 +98,7 @@ function apresMarche(fn: () => void, ms: number) {
 }
 const aiWaits: number[] = [];
 const aiWaitFrom = () => { const t0 = performance.now(); return () => { if (!window.kenbuFast) aiWaits.push(performance.now() - t0); }; };
-const SAVE_KEY = 'kenbu.save.v1', TUTO_KEY = 'kenbu.tuto.v1';
+const SAVE_KEY = 'kenbu.save.v1';
 
 type CombatMode = 'arene' | 'auto';
 interface ArenaView { c: Combat; A: ArenaState; prev: { x: number; y: number } | null; done: boolean; /** PC : ton clan se bat seul (pause possible) */ auto?: boolean }
@@ -558,6 +559,9 @@ const choix = (label: string, items: { attr: string; on: boolean; t: string }[])
 const choixNiveau = () => choix('Difficulté de l\'adversaire', S.AI_LEVELS.map((l, n) => ({ attr: `data-lvl="${l}"`, on: aiLevel === l, t: `<span class="lvd" aria-hidden="true">${[0, 1, 2].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span>${AI_NAMES[l]}` })));
 /** Renommée du clan en rangée de chevrons : employée à la couleur du clan, les `vides` derniers (à employer) en pâle. */
 const rangChev = (n: number, h: number, vides = 0) => `<span class="chevs" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i >= n - vides ? 'v' : ''}">${chevIcon(h)}</i>`).join('')}</span>`;
+/** Troupe qu'on vient de recruter : son petit papier se tait tant que la souris reste sur sa tuile, sinon il cacherait l'homme qui arrive. */
+let recrutee: S.UnitType | null = null;
+document.addEventListener('pointermove', e => { if (recrutee && !(e.target as Element).closest?.('.dtuile.muet')) { recrutee = null; document.querySelector('.dtuile.muet')?.classList.remove('muet'); } });
 /** Fenêtres de départ, en une seule grande page : réglages à gauche, clan à droite.
  *  « Six places fixes » (maquette A choisie par Hervé le 22/12/2026) : chaque troupe a la même taille quel que soit leur nombre, et la ligne « Recruter » ne bouge jamais. */
 function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
@@ -568,13 +572,14 @@ function departPage(o: { titre: string; gauche: string; cap: number; seigneur: b
     <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${titreArme({ type: c.type, weapon: k })}" aria-label="${titreArme({ type: c.type, weapon: k })}">${weaponPicto(k, 24)}</button>`).join('')}</div>
     <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}<small title="${titreArme(c)}">${motArme(c) || '&nbsp;'}</small></div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
-  const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : clan.length ? 'Place libre' : o.vide}</span></div>`).join('');
-  const recruter = `<div class="drec" role="group" aria-label="${reste ? 'Recruter' : 'Clan complet'}">${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${n > reste ? `disabled title="${reste ? 'Ta renommée ne suffit pas' : 'Clan complet'}"` : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}">${troupeIcon(t, 38)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}</button>`; }).join('')}</div>`;
+  const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : 'Place libre'}</span></div>`).join('');
+  const raison = reste ? 'Ta renommée ne suffit pas.' : 'Clan complet.';
+  const recruter = `<div class="drec" role="group" aria-label="${reste ? 'Recruter' : 'Clan complet'}">${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost, non = n > reste; return `<div class="dtuile${t === recrutee ? ' muet' : ''}"><button data-add="${t}" ${non ? 'disabled' : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}"${clan.length ? ` aria-describedby="bulle-${t}"` : ''}>${troupeIcon(t, 38)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}</button>${clan.length ? papierTroupe(t, non ? raison : '') : ''}</div>`; }).join('')}</div>`;
   const manque = nameMsg || o.manque;
   return `<div class="depart" role="dialog" aria-modal="true" aria-label="${o.titre}"><div class="dfond"></div><div class="dpage">
     <div class="dreg"><h2>${o.titre}</h2>${o.gauche}</div>
     <div class="dclan"><div class="dtete"><h3>${kamonIcon(0, 26)}Ton clan</h3><span class="dban">${rangChev(o.cap, 20, reste)}<span><small>Renommée :</small> ${pts} sur ${o.cap}</span></span></div>
-      ${recruter}<div class="dgrille">${pions}${libres}</div></div>
+      ${recruter}${clan.length ? `<div class="dgrille">${pions}${libres}</div>` : presentation(o.vide)}</div>
     <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}${o.pied}</div></div></div>`;
 }
 function campSetupPage(pts: number) {
@@ -895,7 +900,7 @@ $('panel').addEventListener('click', e => {
   if (b.id === 'toCamp') { campSetup = false; startCampaign(clan.map(c => ({ ...c })), conquete ? 'normal' : campMode, aiLevel, conquete ? 'provinces' : undefined); return; }
   if (b.id === 'campBack') { campSetup = false; clan = []; render(); showAccueil(); return; }
   if (d.visage) { choisirVisage(+d.visage); return; }
-  if (d.add) { clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
+  if (d.add) { recrutee = d.add as S.UnitType; clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); nameClan(); nameMsg = ''; render(); }
@@ -1190,7 +1195,7 @@ function showReports(list: CombatReport[], who: Player) {
   $('modalBody').className = 'card'; $('modalBody').innerHTML = h; $('modal').hidden = false; render();
 }
 
-/** « Règles du jeu » (src/ui/regles.ts) : au chapitre `i`, ou à la première visite. */
+/** « Règles du jeu » (src/ui/regles.ts) : au chapitre `i`. Jamais ouvertes d'elles-mêmes (Hervé, 26/12/2026) : elles restent dans le menu. */
 function showTuto(i = 0) {
   tutoStep = i;
   const el = $('modalBody'), avant = $('modal').hidden ? '' : document.activeElement?.id || '';
@@ -1262,7 +1267,6 @@ $('accueil').addEventListener('click', e => {
   conquete = b.id === 'aProv'; campSetup = conquete || b.id === 'aCamp';
   if (campSetup) { newGame(); preloadCampaign(); }
   newChosen = true; render();
-  if (!store.get(TUTO_KEY)) showTuto(0);
 });
 $('modal').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
@@ -1270,7 +1274,7 @@ $('modal').addEventListener('click', e => {
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
   if (b.dataset.bonus) return; // schéma rejoué par la page des règles
   if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
-  if (b.id === 'tSkip') { store.set(TUTO_KEY, '1'); $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
+  if (b.id === 'tSkip') { $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.closest('.dopt')) return; // un choix dans les Réglages ne ferme pas la fenêtre

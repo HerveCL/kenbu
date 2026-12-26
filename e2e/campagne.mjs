@@ -171,13 +171,14 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   // « Nouvelle campagne » sur PC : une grande page (Hervé, 22/12/2026), sans champ de bataille visible, sans défilement, quel que soit le nombre de pions
   const page0 = async quoi => { const r = await page.evaluate(() => { const d = document.querySelector('.depart'); if (!d) return 'pas de grande page'; const b = d.getBoundingClientRect();
     if (b.width < innerWidth || b.height < innerHeight || b.left || b.top) return 'la page ne couvre pas l\'écran ' + JSON.stringify(b);
-    for (const s of ['.dgrille', '.dreg']) { const e = d.querySelector(s); if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) return s + ' déborde ' + e.scrollHeight + '/' + e.clientHeight + ' ' + e.scrollWidth + '/' + e.clientWidth; }
+    for (const s of [d.querySelector('.dpres') ? '.dpres' : '.dgrille', '.dclan', '.dreg']) { const e = d.querySelector(s); if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) return s + ' déborde ' + e.scrollHeight + '/' + e.clientHeight + ' ' + e.scrollWidth + '/' + e.clientWidth; }
     const f = d.querySelector('#toCamp').getBoundingClientRect(); return f.bottom > innerHeight || f.right > innerWidth ? 'bouton hors écran' : ''; }); if (r) note(vp.name, 'départ (' + quoi + ') : ' + r); };
   if (!vp.mini) {
     await page0('vide');
     // six places fixes (Hervé, 22/12/2026) : ni les portraits ni la ligne « Recruter » ne changent de taille ou de place selon le nombre de troupes
-    const places = () => page.evaluate(() => [...document.querySelectorAll('.drec button, .dpor')].map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(' '); }).join(' | ')), repere = await places();
-    const fixe = async quoi => { const p = await places(); if (p !== repere) note(vp.name, 'départ (' + quoi + ') : les troupes ou « Recruter » ont bougé : ' + p.split(' | ').map((x, i) => [repere.split(' | ')[i], x]).filter(([a, b]) => a !== b).map(l => l.join(' -> ')).join(', ')); };
+    // (clan vide, les troupes se présentent à la place des six places : les tuiles se comparent dès la page vide, les places dès le premier pion)
+    const places = (sel = '.drec button, .dgrille .dpor') => page.evaluate(sel => [...document.querySelectorAll(sel)].map(e => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round).join(' '); }).join(' | '), sel), tuiles = await places('.drec button'); let repere = '';
+    const fixe = async quoi => { if (await places('.drec button') !== tuiles) note(vp.name, 'départ (' + quoi + ') : « Recruter » a bougé depuis la page vide'); const p = await places(); repere ||= p; if (p !== repere) note(vp.name, 'départ (' + quoi + ') : les troupes ou « Recruter » ont bougé : ' + p.split(' | ').map((x, i) => [repere.split(' | ')[i], x]).filter(([a, b]) => a !== b).map(l => l.join(' -> ')).join(', ')); };
     for (let i = 0; i < 6; i++) { await page.click('[data-add="soldat"]'); await page0(`${i + 1} pions`); await fixe(`${i + 1} pions`); }
     if (await page.locator('[data-add]:enabled').count()) note(vp.name, 'départ : on peut encore recruter, clan complet');
     if (!/daimyō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');

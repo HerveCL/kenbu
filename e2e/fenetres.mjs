@@ -36,7 +36,7 @@ async function tour(width, height) {
   await page.addInitScript(() => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
-  await click('#aNew');
+  await click('#aHelp');
   // règles du jeu (Hervé, 23/12/2026) : 9 chapitres sans sceau, une flèche de chaque côté, le clavier, les noms des chapitres ; les films tournent
   const chapitre = () => page.evaluate(() => [...document.querySelectorAll('.rchap button')].findIndex(b => b.classList.contains('on')) + 1), regles = m => note('regles' + suf, m);
   for (let i = 1; i <= 9; i++) {
@@ -65,13 +65,30 @@ async function tour(width, height) {
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 8) regles('flèches du clavier : chapitre ' + await chapitre());
   await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
+  await click('#aNew'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
   await verifie('partie-vide', '.dpage', 0);
+  { // clan vide : les cinq troupes se présentent, chacune sous sa tuile, sans rien toucher (choix A d'Hervé, 26/12/2026)
+    const t = page.viewportSize(), colonnes = async l => { for (const m of await page.evaluate(() => { const e = [], q = x => x.getBoundingClientRect(), pied = q(document.querySelector('.dpied')).top; for (const d of document.querySelectorAll('.dpres [data-pres]')) { const n = d.dataset.pres, a = q(document.querySelector(`[data-add=${n}]`)), b = q(d);
+      if (Math.abs(a.left - b.left) > 2 || Math.abs(a.right - b.right) > 2) e.push(n + ' : pas sous sa tuile'); if (b.top - q(document.querySelector('.pvide')).bottom > 40) e.push(n + ' : grand vide sous la consigne'); if (b.bottom > pied) e.push(n + ' : passe sur les boutons du bas'); if (d.scrollWidth > d.clientWidth + 1) e.push(n + ' : texte trop large'); if (!d.querySelector('img')) e.push(n + ' : sans portrait'); } return document.querySelectorAll('.dpres [data-pres]').length === 5 ? e : ['pas cinq troupes']; })) note('troupes' + suf + ' ' + l, m); };
+    await colonnes(t.width); await page.setViewportSize({ width: 1100, height: 640 }); await colonnes(1100); await page.screenshot({ path: 'shots/fenetres-troupes-1100.png' }); await page.setViewportSize(t);
+  }
   await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
   { // tuiles « Recruter » (Hervé, 26/12/2026) : rien ne se touche ni ne dépasse, même en fenêtre étroite ; possible = posée sur la page, trop chère = enfoncée, sans « + »
     const tuiles = async l => { for (const m of await page.evaluate(() => [...document.querySelectorAll('.drec button')].flatMap(b => { const q = b.getBoundingClientRect(), [p, n, r] = ['.trp', 'span', '.rank'].map(c => b.querySelector(c).getBoundingClientRect()), t = document.createRange(); t.selectNodeContents(b.querySelector('span')); const w = t.getBoundingClientRect(), nom = b.dataset.add, e = [];
       if (p.right > w.left || w.right > q.right - 3 || p.left < q.left || r.top < w.top + 8) e.push(nom + ' : contenu serré ou coupé'); if (w.height > 34) e.push(nom + ' : nom sur deux lignes');
       if (b.disabled !== (getComputedStyle(b).boxShadow === 'none') || b.disabled !== (getComputedStyle(b, '::after').content === 'none')) e.push(nom + ' : l\'aspect ne dit pas si on peut recruter'); return e; }))) note('recruter' + suf + ' ' + l, m); };
     const t = page.viewportSize(); await tuiles(t.width); for (const w of [1100, 1280]) { await page.setViewportSize({ width: w, height: 640 }); await tuiles(w); await page.screenshot({ path: `shots/fenetres-recruter-${w}.png` }); } await page.setViewportSize(t);
+  }
+  { // petit papier au survol : jamais sur l'homme qu'on vient de recruter, puis pour toute tuile, avec la raison si on ne peut pas ; entier dans la page
+    if (await page.$('.dpres')) note('troupes' + suf, 'la présentation reste une fois le clan commencé');
+    const vus = () => page.evaluate(() => [...document.querySelectorAll('.dbulle')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.id).join());
+    await page.click('.dpion .dret >> nth=1'); await page.hover('[data-add=soldat]'); if (await vus() !== 'bulle-soldat') note('troupes' + suf, 'pas de petit papier au survol : ' + await vus());
+    await page.click('[data-add=cavalier]'); if (await vus()) note('troupes' + suf, 'le petit papier cache l\'homme qu\'on vient de recruter');
+    for (const k of ['roi', 'cavalier', 'soldat', 'monomi', 'hatamoto']) { await page.hover(`[data-add=${k}]`, { force: true }); await page.waitForTimeout(500); const v = await vus(); if (v !== 'bulle-' + k) note('troupes' + suf, `survol de ${k} : « ${v} »`);
+      const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { dedans: q.left >= p.left && q.right <= p.right, raison: /renommée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
+      if (!r.dedans) note('troupes' + suf, k + ' : petit papier hors de la page'); if (r.raison !== r.non) note('troupes' + suf, k + ' : raison mal dite');
+      if (k === 'roi' || k === 'hatamoto') await page.screenshot({ path: `shots/fenetres-troupe-${k}${suf}.png` }); }
+    await page.mouse.move(5, 5); if (await vus()) note('troupes' + suf, 'le petit papier reste sans la souris');
   }
   if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
