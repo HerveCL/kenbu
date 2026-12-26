@@ -1,13 +1,19 @@
 // Carte de la campagne : chaque province a sa place sur la gravure, chaque route possible est tracée d'avance (vallées et côtes),
 // et la marche suit une boucle crédible (provinces de chaque étape tirées dans leur liste).
 import { describe, expect, it } from 'vitest';
-import { type Campaign, choices, enter, isFight, newCampaign, outcome, accept, sanctuary, repair, visible, makeMap, PROVINCES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
+import { type Campaign, choices, enter, isFight, newCampaign, outcome, accept, sanctuary, repair, visible, makeMap, PROVINCES, REPERES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
 import ancienne from './fixtures/campagne-ancienne-carte.json';
 import DATA from '../src/ui/carteRoutes.json';
 
 const pos = DATA.pos as Record<string, [number, number]>, routes = DATA.routes as Record<string, [number, number][]>;
 
 describe('carte de la campagne', () => {
+  it('chaque province porte son indication, courte et sans doublon (Hervé, 26/12/2026)', () => {
+    expect(Object.keys(REPERES).sort()).toEqual(PROVINCES.map(p => p.name).sort());
+    const t = Object.values(REPERES);
+    expect(new Set(t).size).toBe(t.length);
+    for (const r of t) { expect(r.length).toBeLessThanOrEqual(45); expect(r).toMatch(/^[A-ZÉÀ].*[^.]$/); }
+  });
   it('chaque province est placée sur la carte (1344 × 756)', () => {
     for (const p of PROVINCES) {
       expect(pos[p.name], p.name).toBeDefined();

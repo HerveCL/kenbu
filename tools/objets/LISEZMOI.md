@@ -115,3 +115,12 @@ Hatamoto : même recette (`idle=Combat_Stance walk=Walking prudent=Spear_Walk at
 death=Dead`, et `garde=<monomi>.glb#Sword_Parry_Backward_2`). Mitsuboshi n'a que son original `_texture.glb`, sans squelette : le
 fichier animé de Hishi sert de source (squelette, poids, gestes) et sa forme arrive par `hd=` ; pour sa version légère, `hd=` à
 10 000 facettes et `leger=1` (petite peinture, pas de relief). Ne marche que si les deux corps ont la même taille et la même pose.
+
+## Coups décisifs (26/12/2026)
+
+Gestes Mixamo à deux (FBX déposés dans `kenbu/sources/figurines-animees/gestes-mixamo/`, dossier du projet ; jamais dans le dépôt : Mixamo
+interdit de redistribuer ses fichiers bruts). `node tools/objets/coups.mjs <ce dossier>` écrit `src/assets/coups/coups.json` : à chaque image,
+la rotation de chaque os par rapport à son repos et la place des hanches, sans aucune figurine. Le jeu (`Pantin` dans `src/ui/coupDecisif.ts`)
+les pose sur n'importe quelle figurine à pied d'après sa propre pose de repos. Un geste de plus s'ajoute dans la liste de `coups.mjs`.
+Les variations du 26/12/2026 (dossier `coups-varies`) sont des gestes seuls : sept attaques (Great Sword Power / Downward / Low / Crouching Slash, Standing Torch Melee Attack Stab,
+Standing Melee Attack 360 High et Horizontal) et quatre chutes (Standing React Death Left / Right / Forward, Flying Back Death), accordées entre elles par `SCENES` (`src/ui/coupDecisif.ts`).

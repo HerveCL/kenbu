@@ -175,6 +175,10 @@ test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/1
     // sabre pointe devant et relevé au repos (Hervé, 21/12/2026 : le cavalier Hishi tenait la lame vers l'arrière)
     const p0 = w.getWorldPosition(new THREE.Vector3()), dir = w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize();
     assert.ok(dir.z > 0.5 && dir.y > 0, f + ' : lame pas vers l\'avant ' + dir.toArray().map(v => v.toFixed(2)));
+    // à pleine main (Hervé, 26/12/2026 : il ne tenait pas son sabre, la poignée passait à côté du poing) : poignée au creux des doigts, lame côté pouce, tranchant vers les doigts
+    assert.ok(w.position.y / w.position.length() > 0.9, f + " : poignée hors du creux des doigts");
+    const lame = new THREE.Vector3(0, 1, 0).applyQuaternion(w.quaternion), fil = new THREE.Vector3(1, 0, 0).applyQuaternion(w.quaternion);
+    assert.ok(lame.x < -0.5 && lame.z > 0.5, f + ' : lame du côté du petit doigt'); assert.ok(fil.y > 0.9, f + ' : tranchant à l\'envers');
     assert.ok(SADDLE.riderScale > 0.5 && SADDLE.riderScale < 1);
   }
 });

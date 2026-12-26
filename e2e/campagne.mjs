@@ -114,7 +114,11 @@ async function noOverflow(page, name, what) {
     if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
     await page.screenshot({ path: 'shots/campagne-jouee-3-camp.png', fullPage: true });
     await noOverflow(page, name, 'camp');
-    if (await page.isVisible('[data-act=nommer]')) await page.click('[data-act=nommer]'); // le taishō est tombé dans cette partie : un survivant prend sa place, puis la carte revient
+    // le taishō peut mourir même dans une bataille gagnée : la carte ne s'ouvre qu'une fois son successeur nommé
+    if (await page.$('.vacant')) {
+      if (await page.$('[data-act=map]')) note(name, 'camp sans taishō : on peut partir sans en nommer un');
+      console.log(name, 'taishō mort : un survivant est nommé'); await page.click('[data-act=nommer]');
+    }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
     if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
     // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
@@ -280,6 +284,21 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     });
     await page.screenshot({ path: `shots/${vp.name}-arrivee-pleine.png` });
     if (cache > 1) note(vp.name, `arrivée : ${cache} px cachés, il faut défiler`);
+    // l'indication la plus longue (Echizen) : sous le nom sur la carte, sur la ligne du lieu à l'arrivée, sans rien couper (Hervé, 26/12/2026)
+    const ind = await page.evaluate(() => {
+      const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k), lire = s => { const e = document.querySelector(s); return e && { t: e.textContent, lignes: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), px: parseFloat(getComputedStyle(e).fontSize) }; };
+      Object.assign(at(2), { province: 'Echizen' }); d.goto('arrivee'); return lire('.campagne .chef .lieu .repere');
+    });
+    await page.screenshot({ path: `shots/${vp.name}-arrivee-indication.png` });
+    if (!ind || !/^près de la vallée fortifiée/.test(ind.t) || ind.lignes !== 1 || ind.px < 15) note(vp.name, 'arrivée : indication de la province absente ou coupée ' + JSON.stringify(ind));
+    // au château, la phrase du lieu est la plus longue : elle ne serre pas les kanji (bug trouvé par fenetres.mjs, 26/12/2026)
+    const serre = await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(x => x.step === 2), k = n.kind, p = n.province; Object.assign(n, { kind: 'chateau', province: 'Ōmi' }); d.goto('arrivee');
+      const l = document.querySelector('.campagne .chef .lieu'), r = [...l.querySelectorAll('.kj')].some(e => e.scrollWidth > e.clientWidth + 1) || l.getBoundingClientRect().height > 30; Object.assign(n, { kind: k, province: p }); return r; });
+    if (serre) note(vp.name, 'arrivée au château : la ligne du lieu est serrée ou passe à la ligne');
+    await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.path = c.path.slice(0, 2); c.step = 2; c.current = undefined; c.rest = undefined; const n = c.nodes.find(x => x.step === 2); c.nodes.find(x => x.id === c.path[1]).next = [n.id]; d.goto('carte'); });
+    const sur = await page.evaluate(() => { const e = document.querySelector('.cband .prov .repere'), b = document.querySelector('.cband').getBoundingClientRect(), p = document.querySelector('.cband .prov').getBoundingClientRect(); return { t: e?.textContent, dehors: p.bottom > innerHeight + 1 || p.top < b.top - 1 }; });
+    await page.screenshot({ path: `shots/${vp.name}-carte-indication.png` });
+    if (!/^Près de la vallée fortifiée/.test(sur.t || '') || sur.dehors) note(vp.name, 'carte : indication de la province absente ou hors du bandeau ' + JSON.stringify(sur));
   }
   await ctx.close();
 }
@@ -296,9 +315,19 @@ const objectif = async ([kind, [width, height]]) => {
   await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, kind);
   await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
   const arr = await page.textContent('.campagne .arr');
-  if (!new RegExp(kind === 'col' ? 'Tenir le col' : 'Escorte').test(arr) || !/si l'objectif est rempli/.test(arr)) note(name, 'arrivée : objectif pas annoncé');
+  if (/objectif|Tenir le col|Escorte/i.test(arr)) note(name, 'arrivée : l\'objectif ne s\'y lit plus, il est sur le plateau (Hervé, 26/12/2026)');
   await noOverflow(page, name, 'arrivée');
-  await page.click('[data-act=arrive]'); await page.click('#autoPlace');
+  await page.click('[data-act=arrive]');
+  // pendant le placement, le rouleau s'ouvre en grand : consigne sur le papier, aucune case où poser un homme dessous (choix A d'Hervé, 26/12/2026)
+  await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard); await page.waitForTimeout(700);
+  const gr = await page.evaluate(() => { const d = window.kenbuDebug, q = s => document.querySelector(s), p = q('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(q('#objectif .otx'));
+    const marge = Math.min(...[...r.getClientRects()].filter(x => x.width).map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom)));
+    const o = q('#objectif').getBoundingClientRect(), sous = [...d.S.CELLS].filter(c => d.S.zoneOf(c.q, c.r) === 0).map(c => window.kenbu3d.screenOf(c.q, c.r)).filter(s => s.x < p.right + 12 && s.x > o.left && s.y < p.bottom + 12 && s.y > o.top).length;
+    return { grand: q('#objectif').classList.contains('grand'), t: q('#objectif .oe').textContent, w: o.width, marge, sous, px: parseFloat(getComputedStyle(q('#objectif .oe')).fontSize), aide: q('#objectif .btip').textContent }; });
+  if (!gr.grand || gr.w < 330 || gr.marge < 2 || gr.sous || gr.px < 15 || !(kind === 'col' ? /pendant 6 tours/ : /bord opposé/).test(gr.t) || !/Vaincre toute l'armée.*5 koku/.test(gr.aide)) note(name, 'rouleau ouvert en grand ' + JSON.stringify(gr));
+  await page.screenshot({ path: `shots/${name}-placement.png` });
+  await page.click('#autoPlace'); await page.waitForTimeout(600);
+  if (await page.evaluate(() => document.querySelector('#objectif').getBoundingClientRect().width > 230)) note(name, 'le rouleau ne reprend pas sa petite taille');
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard);
   const v = await page.evaluate(() => { const d = window.kenbuDebug, b = e => document.querySelector(e).getBoundingClientRect(), o = b('#objectif'), t = b('#objectif .otx');
     return { cells: window.kenbu3d.goal3d().cells, w: o.width, cut: [...document.querySelectorAll('#objectif .otx > div')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map(e => e.textContent), pions: d.game.units.filter(u => { const s = window.kenbu3d.screenOfUnit(u.id), i = b('#objectif .opap'); return s && s.x > i.left - 14 && s.x < i.right + 24 && s.y > i.top - 10 && s.y < i.bottom + 20; }).map(u => u.name), under: ['#menu', '#help'].filter(s => { const r = b(s); return r.bottom > o.top + 30 && r.right > o.left && r.top < o.bottom; }) }; });
@@ -306,7 +335,7 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi', 'Une seule case suffit'] : ['Place ton taishō à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Le col est à toi', 'Une seule case suffit'] : ['Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
       const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
       const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }

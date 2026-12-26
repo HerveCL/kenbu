@@ -109,7 +109,7 @@ async function tour(width, height) {
   await click('#finLicences'); if (!/œuvre de fiction/.test(await page.textContent('.opage'))) note('licences' + suf, '« Retour » ne ramène pas à « À propos »');
   await click('[data-onglet=affichage]'); if (await page.textContent('#modal [data-regle^="vmode:"].on') !== 'Plan simple') note('options' + suf, 'vue du plateau mal montrée'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
   const regl = await page.evaluate(() => ({ ouvert: !document.getElementById('modal').hidden, on: [...document.querySelectorAll('#modal .dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), s: JSON.parse(localStorage.getItem('kenbu.settings.v1')) }));
-  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
+  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène,Oui' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
   await click('#setDone'); await click('#aBack'); if (await page.isVisible('#accueil')) note('menu' + suf, '« Reprendre » ne ramène pas à la partie');
 
   // campagne : départ, carte, arrivée, bilan, camp, sanctuaire, fin
