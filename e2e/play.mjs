@@ -204,7 +204,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (await page.textContent('#modalBody h2') === 'Les armes') {
       await page.screenshot({ path: `shots/${vp.name}-0a-tuto-armes.png` });
       const txt = await page.textContent('#modalBody');
-      for (const w of ['Wakizashi', 'Katana', 'Nodachi', 'Kanabō', 'Arc']) if (!txt.includes(w)) note(vp.name, 'planche des armes : ' + w + ' absent');
+      for (const w of ['Wakizashi', 'Katana', 'Nodachi', 'Kanabō', 'Yumi']) if (!txt.includes(w)) note(vp.name, 'planche des armes : ' + w + ' absent');
       if (/undefined|NaN/.test(txt)) note(vp.name, 'planche des armes : valeur manquante');
       const effs = await page.evaluate(() => [...document.querySelectorAll('#modalBody .wrow .eff')].map(e => e.dataset.eff).join());
       if (effs !== 'double,push,range') note(vp.name, 'planche des armes : pictos des effets ' + effs + ' au lieu de double (nodachi), push (kanabō), range (arc)');

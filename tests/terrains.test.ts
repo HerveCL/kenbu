@@ -23,8 +23,8 @@ test('le déplacement sur le plateau applique ce coût : un cavalier entre dans 
 test('textes des terrains : une ligne Plateau, une ligne Combat, chiffres lus dans les règles', () => {
   expect(terrainPlateau('riziere')).toEqual(['À traverser : 1 point', 'Kiba-musha : 2 points']);
   expect(terrainPlateau('bambou')).toEqual(['À traverser : 2 points']);
-  expect(terrainCombat('bambou')).toEqual(['Wakizashi : DÉG +1', 'Nodachi : DÉG −1', 'Arc : portée 2']);
-  expect(terrainCombat('plaine')).toEqual(['Arc : portée 4']);
+  expect(terrainCombat('bambou')).toEqual(['Wakizashi : DÉG +1', 'Nodachi : DÉG −1', 'Yumi : portée 2']);
+  expect(terrainCombat('plaine')).toEqual(['Yumi : portée 4']);
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) expect(terrainCombat(t).join(' ')).not.toMatch(/traversée|point|obstacle/); // nombre d'obstacles retiré (Hervé, 15/12/2026)
 });
 

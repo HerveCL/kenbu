@@ -1,6 +1,6 @@
 # Objets Meshy du décor PC
 
-Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions `_texture`, 15 à 166 Mo).
+Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/sources/objets-3d/` (versions `_texture`, 15 à 166 Mo).
 
 1. Allègement (gltf-transform CLI v4) : `gltf-transform optimize in.glb out.glb --compress meshopt --texture-compress webp --texture-size 1024 --simplify-ratio R --simplify-error 0.02`
    (R : pin 0.006, bambou 0.01, rochers 0.004, lanterne 0.008, torii 0.007 ; rochers sans mousse du 18/12 au soir : dresse 0.005 (Standing_Rock),
@@ -16,7 +16,7 @@ Originaux d'Hervé (18/12/2026) : dossier du projet `kenbu/objets-3d/` (versions
 
 ## Figurines (pions du PC)
 
-Originaux d'Hervé : dossier du projet `kenbu/figurines-3d/<rang>-<clan>/` (ex. `ashigaru-mitsuboshi`, version `_texture`).
+Originaux d'Hervé : dossier du projet `kenbu/sources/figurines-3d/<rang>-<clan>/` (ex. `ashigaru-mitsuboshi`, version `_texture`).
 1. Même allègement, mais plus fin (Hervé, 18/12/2026 : figurines trop floues) : `--texture-size 1024 --simplify-error 0.004` et un
    `--simplify-ratio` choisi pour garder ≈ 32 000 facettes (32000 / facettes de l'original, ex. 0.0273 pour 1,17 million), puis `strip-extras.py` ;
    enregistrer sous `src/<rang>-<clan>.glb` avec les clés du jeu : `roi`, `cavalier`, `soldat` et `hishi`, `mitsuboshi` (ex. `src/soldat-mitsuboshi.glb`).
@@ -26,14 +26,14 @@ Originaux d'Hervé : dossier du projet `kenbu/figurines-3d/<rang>-<clan>/` (ex. 
 
 ## Armes (en main des figurines)
 
-Originaux d'Hervé : `kenbu/armes-3d/<arme>/` (Meshy, couchées le long de x). Allègement `--texture-size 512 --simplify-ratio 0.02 --simplify-error 0.01`,
+Originaux d'Hervé : `kenbu/sources/armes-3d/<arme>/` (Meshy, couchées le long de x). Allègement `--texture-size 512 --simplify-ratio 0.02 --simplify-error 0.01`,
 enregistrer sous `src/arme-<arme>.glb`, puis `node tools/objets/bake.mjs arme-katana …` écrit `src/assets/armes3d/<arme>.json` (arme debout,
 pommeau en bas : `ARME_FLIP` dans `bake.ts` dit lesquelles retourner). Point de prise : `WEAPON_GRIP` dans `src/ui/figurines3d.ts`.
 
 ## Figurines animées (squelette Mixamo, 18/12/2026)
 
 Hervé anime la figurine dans Meshy (Rig → Humanoid, squelette Mixamo, puis Animate) et dépose le `.glb` dans
-`kenbu/figurines-animees/<daimyo|kiba-musha|ashigaru>-<clan>/` (dossier du projet). Préparation, sans navigateur :
+`kenbu/sources/figurines-animees/<daimyo|kiba-musha|ashigaru>-<clan>/` (dossier du projet). Préparation, sans navigateur :
 
 ```
 python3 -I tools/objets/bake-anim.py <fichier.glb> src/assets/figurines-anim/<roi|cavalier|soldat>-<clan> \
@@ -50,7 +50,7 @@ Une figurine animée remplace la figurine fixe de son rang et de son clan (`src/
 ### Figurines fines (21/12/2026)
 
 Le fichier animé de Meshy n'a qu'environ 10 000 facettes. Pour une figurine plus fine, on garde son squelette et ses gestes
-mais on prend la forme de l'original détaillé (`kenbu/figurines-3d/<rang>-<clan>/…_texture.glb`) :
+mais on prend la forme de l'original détaillé (`kenbu/sources/figurines-3d/<rang>-<clan>/…_texture.glb`) :
 
 ```
 gltf-transform weld original_texture.glb w.glb
@@ -65,13 +65,13 @@ de la surface animée, sans prendre une facette tournée à l'envers), garde la 
 Le jeu charge `<nom>-hd` à la place de `<nom>` quand il existe (`animFiles` dans `anim3d.ts`) ; `?fines=non` pour comparer.
 Faites le 21/12/2026 : daimyō Hishi et Mitsuboshi (`--ratio 0.03`, 60 000 et 65 000 facettes), ashigaru Hishi et Mitsuboshi
 (`--ratio 0.05`, 49 000 et 59 000 facettes), mêmes gestes que ci-dessus. Environ 3 à 4 Mo par figurine (forme, peinture, relief),
-contre 0,6 + 0,25 Mo avant. Captures avant/après : dossier du projet `kenbu/figurines-fines-2112/`.
+contre 0,6 + 0,25 Mo avant. Captures avant/après : dossier du projet `kenbu/archives/2026-12-21-figurines-fines/`.
 
 
 ### Cavaliers (21/12/2026)
 
 Le cavalier et son cheval sont deux modèles Meshy séparés (recette : `kenbu/prompts/cavaliers-meshy.md`), déposés dans
-`kenbu/figurines-animees/kiba-musha-<clan>/` et `cheval-<clan>/` (original `_texture.glb` + fichier animé). Le cavalier, modelé assis,
+`kenbu/sources/figurines-animees/kiba-musha-<clan>/` et `cheval-<clan>/` (original `_texture.glb` + fichier animé). Le cavalier, modelé assis,
 garde ses jambes et ses hanches dans cette pose (`assis=1`) ; le cheval a son propre squelette (pas Mixamo) et ses demi-tours
 `turnL`/`turnR` (le jeu retire le quart de tour et ne garde que les pas). `bake-anim.py` reporte l'échelle du nœud « Armature »
 (0,01 : os en centimètres) sur l'os racine et pose le cheval, centré par Meshy, sur le sol. Hishi :

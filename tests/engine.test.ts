@@ -192,7 +192,7 @@ test('journal lisible : le nodachi touche deux cibles en une seule ligne, les ti
   const r = S.simulate([mk(1, 0, 'soldat', 'katana'), mk(2, 0, 'cavalier', 'katana')], [mk(3, 1, 'cavalier', 'nodachi')], 'plaine');
   assert.ok(r.log.some(l => /balaie d'un seul coup de nodachi .* et /.test(l)), r.log.join('\n'));
   const b = S.simulate([mk(1, 0, 'soldat', 'katana')], [mk(3, 1, 'cavalier', 'yumi')], 'plaine');
-  assert.match(b.log[0], /tire à l'arc avant le contact/);
+  assert.match(b.log[0], /tire au yumi avant le contact/);
 });
 
 test("tirs d'arc avant le contact : plaine 1, colline 2, rizière 2, forêt 0", () => {

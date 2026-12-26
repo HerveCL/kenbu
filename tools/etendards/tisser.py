@@ -1,6 +1,6 @@
 """Étendards des pions du plateau (Hervé, 23/12/2026) : teint la toile de chanvre et y peint l'emblème du clan, les chevrons de rang
 et, dessous, le sigle de la troupe (choix d'Hervé, 25/12/2026 ; tracés de src/ui/pictosBonus.ts), et le liseré du bas ; toile écrue sans signe pour les étendards d'objectif (le jeu y écrit le kanji).
-Images d'origine (Gemini) dans le dossier du projet, kenbu/etendards/ : toile.jpg et signes.jpg (losange, trois points, chevron).
+Images d'origine (Gemini) dans le dossier du projet, kenbu/sources/etendards/ : toile.jpg et signes.jpg (losange, trois points, chevron).
 Usage : python3 tools/etendards/tisser.py <dossier des images> src/assets/etendards"""
 import re
 import sys

@@ -351,7 +351,7 @@ export function doAttack(A: ArenaState, id: number) {
   const degats = new Map(hits.map(h => [h.id, coup(A, f, h, tg.melee, f, f.elan).dmg])); // comptés avant de frapper : le premier coup ne change pas le second
   const parts = hits.map(h => { const d = degats.get(h.id)!; h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
   if (tg.melee) hits.forEach(h => { delete h.garde; }); // la garde ne vaut que pour le premier coup
-  const verb = tg.why?.includes('charge') ? (hits.length > 1 ? ' charge et balaie ' : ' charge ') : !tg.melee ? ' tire à l\'arc sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
+  const verb = tg.why?.includes('charge') ? (hits.length > 1 ? ' charge et balaie ' : ' charge ') : !tg.melee ? ' tire au yumi sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
   A.log.push(cap(name(f)) + verb + parts.join(' et ') + '.');
   if (f.push && t.hp > 0) push(A, f, t, tient);
   if (tient && t.hp > 0) { // il a tenu : il rend le coup

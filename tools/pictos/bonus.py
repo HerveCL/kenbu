@@ -2,9 +2,9 @@
 """Découpe la planche des bonus de combat (image Gemini d'Hervé, 25/12/2026) et écrit src/ui/pictosBonus.ts : un tracé par picto.
 Planche de 3 rangées (charge, deux contre un, côte à côte) et 3 dessins par rangée ; CHOIX = ceux qu'Hervé a retenus.
     python3 -m venv /tmp/v && /tmp/v/bin/pip install potracer pillow
-    /tmp/v/bin/python tools/pictos/bonus.py <dossier du projet>/kenbu/icones-combat-2512/gemini/bonus-planche.png \\
-        <dossier du projet>/kenbu/ordre-repli-2512/gemini/pictos-arene-2.png \\
-        <dossier du projet>/kenbu/sigles-troupes-2512/planche.png
+    /tmp/v/bin/python tools/pictos/bonus.py <dossier du projet>/kenbu/sources/pictos-bonus/gemini/bonus-planche.png \\
+        <dossier du projet>/kenbu/sources/pictos-ordre-repli/gemini/pictos-arene-2.png \\
+        <dossier du projet>/kenbu/sources/pictos-troupes/planche.png
 Deuxième planche (25/12/2026) : 2 rangées de 3, l'ordre (éventail de guerre) puis le repli (l'homme qui s'en va) ; CHOIX2 = ceux qu'Hervé a retenus.
 Troisième planche (25/12/2026) : le sigle de chaque troupe, 5 rangées de 3 ; CHOIX3 = ceux qu'Hervé a retenus (TRACE_TROUPES)."""
 import sys
