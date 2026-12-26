@@ -90,3 +90,5 @@
 .campement .rtypes .on{background:var(--sepia);color:#f3ead2;font-weight:700}.campement .rtypes .on .rank{color:inherit}
 .campement .rarme{display:flex;align-items:center;gap:14px;min-height:34px;margin-top:4px}
 @media(max-width:1500px){.campement .rtypes button{font-size:15px;height:32px;gap:5px;padding:0 3px}}
+/* relève du taishō : la page finit sur les troupes, il lui faut une marge en bas (le détail d'un chiffre, au survol, dépassait) */
+#campagne .sheet:has(.vacant){padding-bottom:56px}
