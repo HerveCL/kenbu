@@ -8,9 +8,12 @@ export const FICTION = 'Kenbu est une œuvre de fiction. Les clans, les personna
 /** « la voix » est celle de l'ouverture du jeu. Quand elles seront dans le jeu, ajouter « les musiques ». */
 export const IA = 'Kenbu a été imaginé et dirigé par une seule personne, avec l\'aide d\'intelligences artificielles. Les images, les modèles 3D, la voix, le code et les textes ont été créés avec ces outils, puis choisis, corrigés et adaptés pour le jeu. Aucune IA ne crée de contenu pendant que tu joues.';
 
+/** Nom donné par Hervé pour les crédits (26/12/2026). */
+export const AUTEUR = 'Conception et direction : Hervé Clairet. © 2026 Hervé Clairet.';
+
 export const pageApropos = () => `<div class="oprop"><h3>Une œuvre de fiction</h3><p>${FICTION}</p>
   <h3>Fait avec l'aide de l'IA</h3><p>${IA}</p>
-  <h3>Crédits</h3><p>Bruitages : ${__LICENCES__.sons.length} auteurs de Freesound. Arbres, plantes et pierres : auteurs du catalogue Meshy. Polices : Faustina et Shippori Mincho. Affichage 3D : three.js.</p>
+  <h3>Crédits</h3><p>${AUTEUR}</p><p>Bruitages : ${__LICENCES__.sons.length} auteurs de Freesound. Arbres, plantes et pierres : auteurs du catalogue Meshy. Polices : Faustina et Shippori Mincho. Affichage 3D : three.js.</p>
   <p class="oplien"><button class="lien" id="voirLicences">Licences</button></p></div>`;
 
 export const pageLicences = () => `<div class="oprop"><p class="oplien"><button class="lien" id="finLicences">Retour</button></p>

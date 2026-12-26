@@ -12,7 +12,7 @@ describe('licences livrées avec le jeu', () => {
   });
   it('« À propos » et « Licences » : fiction, IA, tous les auteurs, textes de licence', () => {
     expect(auteurs.sons.length).toBe(73); expect(auteurs.decors.length).toBe(13);
-    expect(pageApropos()).toContain('œuvre de fiction'); expect(pageApropos()).toContain('intelligences artificielles'); expect(pageApropos()).toContain('73 auteurs');
+    expect(pageApropos()).toContain('œuvre de fiction'); expect(pageApropos()).toContain('intelligences artificielles'); expect(pageApropos()).toContain('73 auteurs'); expect(pageApropos()).toContain('Hervé Clairet');
     const l = pageLicences(); for (const a of [...auteurs.sons, ...auteurs.decors]) expect(l).toContain(a.replace(/&/g, '&amp;'));
     expect(l).toContain('SIL OPEN FONT LICENSE'); expect(l).toMatch(/three\.js authors/i); expect(licences()).toContain(auteurs.sons[0]);
   });
