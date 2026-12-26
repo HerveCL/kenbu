@@ -1,7 +1,7 @@
 /* Noms et portraits des pions (demande d'Hervé, déc. 2026) : chaque pion est un personnage (visage, nom, histoire : personnages.ts),
  * dont le joueur peut changer le nom (3 à 6 lettres). Aucun affichage ici : seulement le tirage et les contrôles. */
 import type { Player, UnitType } from './board';
-import { cleVisage, personnage, portraitValide, PROMU, reserve } from './personnages';
+import { cleVisage, personnage, portraitValide, PROMU, reserve, secours } from './personnages';
 
 /** Prénoms du XVIe siècle, de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé.
  * Noms de rang (Jiro), noms en -bei, -suke, -zo, titres de cour devenus noms (Sakon) ; jamais de prénom moderne (Hervé, 26/12/2026). */
@@ -42,7 +42,9 @@ export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, r
     const promus = reserve(owner, 'cavalier').filter(i => { const k = cleVisage(owner, 'cavalier', i); return !pris.has(k) && !evites.has(k); });
     if (promus.length) return PROMU + promus[Math.floor(rand() * promus.length)];
   }
-  const pool = neufs.length ? neufs : libres.length ? libres : all;
+  // les six éclaireurs (ou gardes du corps) sont pris ou morts : un visage de fantassin (ou de cavalier) prend la relève
+  const releve = neufs.length ? [] : secours(type).filter(i => { const k = cleVisage(owner, type, i); return !pris.has(k) && !evites.has(k); });
+  const pool = neufs.length ? neufs : releve.length ? releve : libres.length ? libres : all;
   return pool[Math.floor(rand() * pool.length)];
 }
 

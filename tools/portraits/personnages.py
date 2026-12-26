@@ -1,26 +1,29 @@
-"""Portraits des personnages (Hervé, 23/12/2026) : 19 fantassins et 9 cavaliers communs à tous les clans, 4 seigneurs par clan (3 pour Kurogane et Yukishiro).
+"""Portraits des personnages (Hervé, 23 et 26/12/2026) : 19 fantassins, 9 cavaliers, 6 éclaireurs et 6 gardes du corps communs à tous les clans, 4 seigneurs par clan (3 pour Kurogane et Yukishiro).
 
   python3 tools/portraits/personnages.py <dossier kenbu du projet> [dossier de sortie]
 
-Les dessins (Gemini) sont dans personnages-2312/portraits-gemini/. Fantassins et cavaliers portent des cordons BLEUS, que ce script reteint
+Les dessins (Gemini) sont dans sources/personnages/ (portraits-gemini/, monomi-hatamoto/). Tous, sauf les seigneurs, portent des cordons BLEUS, que ce script reteint
 à la couleur de chaque clan ; les seigneurs sont dessinés pour leur clan. Ordre des numéros = src/engine/personnages.ts.
 Deux cadrages par portrait (Hervé, 22/12/2026 : casque entier et buste, sans bord coupé net) :
   portraits/<clan>-<rang>-<n>.webp        tout le dessin (fenêtres de papier) ;
-  portraits-petits/<clan>-<rang>-<n>.webp plus serré sur le visage (bandeaux).
+  portraits-petits/<clan>.webp            plus serré sur le visage (bandeaux), réunis en une planche par clan : le jeu en ligne n'accepte que 512 fichiers.
+Places dans la planche : src/ui/portraitsPlaces.json, écrit par ce script (cases de `case` px, `cols` par rangée ; `marge` : bords prolongés, rien du voisin ne bave).
 Le fond reste blanc : le jeu fond le dessin dans le papier (mix-blend-mode: multiply).
 """
+import json
 import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage as nd
 
-SRC = Path(sys.argv[1]) / 'personnages-2312/portraits-gemini'
+SRC = Path(sys.argv[1]) / 'sources/personnages/portraits-gemini'
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parents[2] / 'src/assets'
-N, GRAND, PETIT = 800, 640, 192
+N, GRAND, PETIT, MARGE, COLS = 800, 640, 192, 4, 8
 CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98), 'kurogane': (150, 105, 45), 'yukishiro': (214, 212, 202)}
 # petit cadrage : côté du carré, en part de la hauteur du dessin
-SERRE = {'soldat': .84, 'cavalier': .82, 'roi': .84}
+SERRE = {'soldat': .84, 'cavalier': .82, 'monomi': .84, 'hatamoto': .82, 'roi': .84}
+PETITS = {c: {} for c in CLANS}
 
 
 def rgb(f): return Image.open(SRC / f).convert('RGB')
@@ -98,13 +101,36 @@ def teinte(im, col, sans=()):
     return img((a * (1 - m) + np.clip(np.array(col, np.float32) / 255 * (l / .36), 0, 1) * m) * 255)
 
 
+def teinte_pale(im, col, hmax, s0, y0):
+    """Cordons des éclaireurs et des gardes du corps : bleu plus gris, à ne pas confondre avec les reflets du métal (petites taches laissées telles quelles)."""
+    a = arr(im) / 255; h = arr(im.convert('HSV')); H, S, V = h[..., 0] * 360 / 255, h[..., 1] / 255, h[..., 2]; y = np.linspace(0, 1, N)[:, None]
+    m = np.clip((H - 212) / 4, 0, 1) * np.clip((hmax - H) / 8, 0, 1) * np.clip((S - s0) / .05, 0, 1) * np.clip((V - 30) / 20, 0, 1) * np.clip((y - y0) / .03, 0, 1)
+    g = arr(img(m * 255).filter(ImageFilter.MedianFilter(3))) / 255
+    lab, n = nd.label(g > .5); t = nd.sum(g > .5, lab, range(n + 1)); g = g * nd.binary_dilation((t >= 40)[lab] & (lab > 0), iterations=2)
+    m = arr(img(g * 255).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(.8)))[..., None] / 255
+    l = (a @ np.array([.3, .59, .11], np.float32))[..., None]
+    return img((a * (1 - m) + np.clip(np.array(col, np.float32) / 255 * (l / .36), 0, 1) * m) * 255)
+
+
 def ecrire(im, nom):
     a = np.asarray(im); m = a.min(2) < 232; ys, xs = np.where(m); y0, h = ys.min(), ys.max() - ys.min()
     # axe de la tête : milieu du dessin dans le quart sous le sommet du casque
     t = np.where(m[y0 + int(h * .2):y0 + int(h * .45)])[1]; tete = (np.percentile(t, 2) + np.percentile(t, 98)) / 2
     c = int(h * SERRE[nom.split('-')[1]]); o = Image.new('RGB', (c, c), 'white'); o.paste(im, (-int(tete - c / 2), -int(y0 - c * .05)))
-    for d, x, n, q in (('portraits', im, GRAND, 84), ('portraits-petits', o, PETIT, 88)):
-        (OUT / d).mkdir(parents=True, exist_ok=True); x.resize((n, n), Image.LANCZOS).save(OUT / d / f'{nom}.webp', quality=q, method=6)
+    (OUT / 'portraits').mkdir(parents=True, exist_ok=True); im.resize((GRAND, GRAND), Image.LANCZOS).save(OUT / 'portraits' / f'{nom}.webp', quality=84, method=6)
+    clan, homme = nom.split('-', 1); PETITS[clan][homme] = o.resize((PETIT, PETIT), Image.LANCZOS)
+
+
+def planches():
+    """Une planche de petits portraits par clan ; un homme a la même place dans toutes."""
+    places = {h: i for i, h in enumerate(sorted({h for p in PETITS.values() for h in p}, key=lambda h: (h.startswith('roi'), h.split('-')[0], int(h.split('-')[1]))))}
+    c = PETIT + 2 * MARGE; lignes = -(-len(places) // COLS); (OUT / 'portraits-petits').mkdir(parents=True, exist_ok=True)
+    for clan, p in PETITS.items():
+        o = Image.new('RGB', (COLS * c, lignes * c), 'white')
+        for h, x in p.items(): o.paste(img(np.pad(np.asarray(x), ((MARGE, MARGE), (MARGE, MARGE), (0, 0)), mode='edge')), (places[h] % COLS * c, places[h] // COLS * c))
+        o.save(OUT / 'portraits-petits' / f'{clan}.webp', quality=88, method=6)
+    f = OUT / ('../ui' if len(sys.argv) < 3 else '.') / 'portraitsPlaces.json'
+    f.write_text(json.dumps({'case': PETIT, 'marge': MARGE, 'cols': COLS, 'lignes': lignes, 'places': places}, separators=(',', ':')) + '\n')
 
 
 # ---------- fantassins ----------
@@ -116,6 +142,8 @@ v = rgb('premiers-clans.jpg'); F[19] = detoure(arr(v.crop((int(v.width * .69), i
 # ---------- cavaliers ----------
 K = {i: seul(f'v3-cavalier-{i}') for i in range(1, 10) if i != 7}
 K[7] = planche('cavaliers-2', 3, 1)[0]
+# ---------- éclaireurs et gardes du corps ----------
+M, H = ({i: seul(f'../monomi-hatamoto/{t}-{i}') for i in range(1, 7)} for t in ('monomi', 'hatamoto'))
 # ---------- seigneurs ----------
 # n° 4, bois de cerf (Hishi) et croissant doré (Mitsuboshi) : portraits d'avant la galerie, remis à la demande d'Hervé (23/12/2026)
 cerf, croissant = (detoure(arr(Image.open(SRC.parents[1] / f'portraits/{f}.png').convert('RGB'))) for f in ('hishi-roi-2', 'mitsoboshi-roi-2'))
@@ -128,4 +156,7 @@ SANS = {'soldat-15': [(.36, .8, .84, 1)], 'cavalier-1': [(.68, .86, .78, .93)]} 
 for clan, col in CLANS.items():
     for rang, L in (('soldat', F), ('cavalier', K)):
         for i, x in L.items(): ecrire(x if (rang, i) == ('soldat', 19) else teinte(x, col, SANS.get(f'{rang}-{i}', ())), f'{clan}-{rang}-{i}')  # n° 19 : cordons ivoire, jamais reteints
+    for rang, L, bleu in (('monomi', M, (262, .10, .56)), ('hatamoto', H, (280, .13, .36))):
+        for i, x in L.items(): ecrire(teinte_pale(x, col, *bleu), f'{clan}-{rang}-{i}')
     for i, x in enumerate(R[clan], 1): ecrire(x, f'{clan}-roi-{i}')
+planches()

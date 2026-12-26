@@ -36,6 +36,23 @@ const CAVALIERS: Personnage[] = [
   { nom: 'Rokuro', histoire: 'Il jouait les valets menteurs dans une troupe de farceurs, de sanctuaire en sanctuaire. Un seigneur lui a offert un cheval pour plaisanter, et il a appris à le monter. Le soir, il imite les officiers, et les officiers viennent écouter. Il ne fait jamais les morts.' },
   { nom: 'Shuri', histoire: 'Sa femme est morte dans la prise d\'un château, pendant qu\'il combattait ailleurs. Il porte depuis le blanc du deuil par-dessus l\'armure. Le délai prescrit est passé depuis longtemps.' },
 ];
+/** Éclaireurs et gardes du corps (visages, noms et vies acceptés par Hervé, 26/12/2026) : à eux seuls, communs à tous les clans. */
+const ECLAIREURS: Personnage[] = [
+  { nom: 'Mohei', histoire: 'Il faisait du charbon de bois dans les montagnes d\'Ise. Pour réussir la cuisson, il fallait surveiller la fumée jour et nuit. Il en a gardé une patience rare et peut rester deux jours caché dans un fourré. Il revient avec le nombre de feux, de chevaux et de sentinelles. Ensuite, il dort.' },
+  { nom: 'Gohei', histoire: 'Il vendait des aiguilles et des remèdes de village en village. Les gardes le laissaient passer, et il retenait tout : la hauteur des murs, le prix du riz, le nom des chiens. Un officier l\'a interrogé pendant une heure, puis l\'a engagé. Il vend toujours ses remèdes en chemin. Certains sont efficaces.' },
+  { nom: 'Heita', histoire: 'Pendu au bout d\'une corde, il cueillait un champignon noir qui ne pousse que sur les falaises. Son père tenait la corde. Une nuit, avec cette même corde, il a escaladé un rempart pour entrer dans un château et en ouvrir la porte. Il avait parié avec un camarade qu\'il y arriverait. Il attend encore d\'être payé.' },
+  { nom: 'Kihei', histoire: 'Depuis quarante ans, il guide des armées dans les montagnes de Shinano. À une trace dans la boue, il sait combien d\'hommes sont passés et depuis quand. Sa vue baisse, et seul son petit-fils le sait. Le garçon marche à côté de lui et lui décrit à voix basse ce qu\'il voit.' },
+  { nom: 'Tosuke', histoire: 'Il gardait la nuit les entrepôts de Sakai, le grand port marchand. Un soir, il s\'est endormi, et le feu a détruit trois rues. Personne ne l\'a accusé, mais il a quitté la ville. Il dort mal depuis et se propose pour tous les tours de garde. Ses camarades ne lui ont jamais demandé pourquoi.' },
+  { nom: 'Saburo', histoire: 'Fils d\'un aubergiste installé sur la route de Kyōto, il a grandi avec les accents de toutes les provinces. Il les imite si bien qu\'on le croit partout du pays. Il a passé un mois dans un camp ennemi et s\'y est fait deux amis. Il demande de leurs nouvelles aux prisonniers.' },
+];
+const GARDES: Personnage[] = [
+  { nom: 'Gonza', histoire: 'Son père gardait déjà la maison où il est né. Lors d\'une attaque, il s\'est placé dans l\'entrée et l\'a tenue seul, le temps de faire sortir tout le monde. Son maître lui a proposé une terre en récompense. Il a demandé qu\'on élargisse plutôt la porte, parce qu\'il s\'y cognait depuis des années.' },
+  { nom: 'Mondo', histoire: 'Avant celui-ci, il a gardé trois chefs. Les deux premiers sont morts de vieillesse, et il en est fier. Le troisième a été tué au combat pendant que lui était malade, à deux jours de marche. Il n\'a plus manqué un seul jour de service, même avec de la fièvre.' },
+  { nom: 'Kyuzo', histoire: 'Il luttait au sumo pendant les fêtes de sanctuaire. Un seigneur qui aimait ces tournois l\'a engagé le soir d\'une victoire. Il mange comme trois et s\'en excuse à chaque repas. Au combat, il a un jour renversé un cheval et son cavalier. Il est ensuite retourné voir si le cheval allait bien.' },
+  { nom: 'Sakyo', histoire: 'Page dès l\'âge de dix ans, il servait le thé, portait les messages et goûtait les plats de son seigneur. L\'un d\'eux était empoisonné, et il est resté couché un mois. À son retour, on l\'a nommé garde du corps. Il a des manières parfaites et ne mange que ce qu\'il a vu préparer.' },
+  { nom: 'Heizo', histoire: 'Il gardait la porte d\'un château en Kai. Un soir de pluie, il a refusé d\'ouvrir à un cavalier qui ne connaissait pas le mot de passe. C\'était le seigneur, qui rentrait de la chasse et a dû dormir dans une grange. Le lendemain, le seigneur en a fait son garde du corps. Il a aussi appris le mot de passe.' },
+  { nom: 'Shozo', histoire: 'Il rit fort, connaît le nom de tout le monde et passe pour un distrait. Pendant un banquet, il a remarqué qu\'un serviteur avait les mains d\'un homme d\'épée. Il l\'a arrêté avant qu\'il n\'approche de son chef, puis il a fini son bol. Quand il salue quelqu\'un, il regarde toujours ses mains.' },
+];
 /** Seigneurs du camp adverse : dix numéros par clan (Mitsuboshi dès 0, Kurogane dès 10, Yukishiro dès 20). */
 export const SEIGNEURS_PAR = 10;
 const CLANS_ADVERSES = ['Mitsuboshi', 'Kurogane', 'Yukishiro'];
@@ -72,28 +89,33 @@ SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1
 
 /** Kamon, seigneur du clan Hishi : il raconte la campagne et ne combat pas (Hervé, 26/12/2026). Son visage ne se choisit plus ; une partie commencée avec lui le garde. */
 export const KAMON = 1;
+const HOMMES: Record<Exclude<UnitType, 'roi'>, Personnage[]> = { soldat: SOLDATS, cavalier: CAVALIERS, monomi: ECLAIREURS, hatamoto: GARDES };
+/** Monomi et hatamoto : un visage à eux est numéroté à partir de PROPRE. En dessous, un visage emprunté aux fantassins ou aux cavaliers :
+ * celui des parties commencées avant le 26/12/2026, et le secours quand les six hommes de la troupe sont tous pris ou morts. */
+export const PROPRE = 50;
+export const secours = (type: UnitType): number[] => (type === 'monomi' ? SOLDATS : type === 'hatamoto' ? CAVALIERS : []).map((_, n) => n);
 /** Numéros des visages d'un rang (seigneurs : ceux du clan ; un clan sans seigneurs à lui a ceux de Mitsuboshi). */
 export function reserve(owner: Player, type: UnitType, clan?: string): number[] {
-  if (type !== 'roi') return (dessin(type, 0).type === 'soldat' ? SOLDATS : CAVALIERS).map((_, n) => n);
+  if (type === 'monomi' || type === 'hatamoto') return HOMMES[type].map((_, n) => PROPRE + n);
+  if (type !== 'roi') return HOMMES[type].map((_, n) => n);
   const k = owner ? Math.max(0, CLANS_ADVERSES.indexOf(clan || '')) : 0;
   return Object.keys(SEIGNEURS[owner]).map(Number).filter(n => Math.floor(n / SEIGNEURS_PAR) === k && (owner || n !== KAMON));
 }
 /** Taille de cette réserve. */
 export const nbVisages = (owner: Player, type: UnitType, clan?: string): number => reserve(owner, type, clan).length;
-/** Un homme devenu taishō garde son visage : son portrait est son numéro dans la réserve des cavaliers, plus PROMU, ou dans celle des fantassins, plus PROMU_SOLDAT. */
-export const PROMU = 100, PROMU_SOLDAT = 200;
-export const portraitPromu = (type: UnitType, portrait: number): number => { const d = dessin(type, portrait); return d.type === 'roi' ? portrait : d.n + (d.type === 'soldat' ? PROMU_SOLDAT : PROMU); };
-/** Rang et numéro du dessin d'un portrait. En attendant des visages à eux, le monomi est un homme de la réserve des fantassins, le hatamoto un samouraï de celle des cavaliers. */
-export const dessin = (type: UnitType, portrait: number): { type: 'roi' | 'cavalier' | 'soldat'; n: number } => {
-  if (type === 'roi') return portrait >= PROMU_SOLDAT ? { type: 'soldat', n: portrait - PROMU_SOLDAT } : portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait };
-  return { type: type === 'cavalier' || type === 'hatamoto' ? 'cavalier' : 'soldat', n: portrait };
+/** Un homme devenu taishō garde son visage : son portrait est son numéro dans la réserve de sa troupe d'origine, plus le nombre de cette troupe. */
+export const PROMU = 100, PROMU_SOLDAT = 200, PROMU_MONOMI = 300, PROMU_HATAMOTO = 400;
+const PROMUS = { cavalier: PROMU, soldat: PROMU_SOLDAT, monomi: PROMU_MONOMI, hatamoto: PROMU_HATAMOTO };
+export const portraitPromu = (type: UnitType, portrait: number): number => { const d = dessin(type, portrait); return d.type === 'roi' ? portrait : d.n + PROMUS[d.type]; };
+/** Rang et numéro du dessin d'un portrait : la réserve d'où vient cet homme. */
+export const dessin = (type: UnitType, portrait: number): { type: UnitType; n: number } => {
+  if (type === 'roi') return portrait < PROMU ? { type, n: portrait } : { type: (['cavalier', 'soldat', 'monomi', 'hatamoto'] as const)[Math.min(3, Math.floor(portrait / 100) - 1)], n: portrait >= PROMU_HATAMOTO ? portrait - PROMU_HATAMOTO : portrait % 100 };
+  if (type === 'monomi' || type === 'hatamoto') return portrait >= PROPRE ? { type, n: portrait - PROPRE } : { type: type === 'monomi' ? 'soldat' : 'cavalier', n: portrait };
+  return { type, n: portrait };
 };
-export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number => {
-  if (portrait === undefined || !Number.isInteger(portrait) || portrait < 0) return false;
-  const d = dessin(type, portrait); return d.type === 'roi' ? !!SEIGNEURS[owner][d.n] : d.n < nbVisages(owner, d.type);
-};
-export function personnage(owner: Player, type: UnitType, portrait: number): Personnage {
-  const d = dessin(type, portrait); return (d.type === 'soldat' ? SOLDATS : d.type === 'cavalier' ? CAVALIERS : SEIGNEURS[owner])[d.n];
-}
+const homme = (owner: Player, d: { type: UnitType; n: number }): Personnage | undefined => (d.type === 'roi' ? SEIGNEURS[owner] : HOMMES[d.type])[d.n];
+export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number =>
+  portrait !== undefined && Number.isInteger(portrait) && portrait >= 0 && !!homme(owner, dessin(type, portrait));
+export const personnage = (owner: Player, type: UnitType, portrait: number): Personnage => homme(owner, dessin(type, portrait))!;
 /** Un même homme a la même clé, quel que soit son camp. */
 export const cleVisage = (owner: Player, type: UnitType, portrait: number): string => { const d = dessin(type, portrait); return d.type + (d.type === 'roi' ? owner : '') + ':' + d.n; };
