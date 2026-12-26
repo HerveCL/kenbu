@@ -66,6 +66,12 @@ async function tour(width, height) {
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
   await verifie('partie-vide', '.dpage', 0);
   await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
+  { // tuiles « Recruter » (Hervé, 26/12/2026) : rien ne se touche ni ne dépasse, même en fenêtre étroite ; possible = posée sur la page, trop chère = enfoncée, sans « + »
+    const tuiles = async l => { for (const m of await page.evaluate(() => [...document.querySelectorAll('.drec button')].flatMap(b => { const q = b.getBoundingClientRect(), [p, n, r] = ['.trp', 'span', '.rank'].map(c => b.querySelector(c).getBoundingClientRect()), t = document.createRange(); t.selectNodeContents(b.querySelector('span')); const w = t.getBoundingClientRect(), nom = b.dataset.add, e = [];
+      if (p.right > w.left || w.right > q.right - 3 || p.left < q.left || r.top < w.top + 8) e.push(nom + ' : contenu serré ou coupé'); if (w.height > 34) e.push(nom + ' : nom sur deux lignes');
+      if (b.disabled !== (getComputedStyle(b).boxShadow === 'none') || b.disabled !== (getComputedStyle(b, '::after').content === 'none')) e.push(nom + ' : l\'aspect ne dit pas si on peut recruter'); return e; }))) note('recruter' + suf + ' ' + l, m); };
+    const t = page.viewportSize(); await tuiles(t.width); for (const w of [1100, 1280]) { await page.setViewportSize({ width: w, height: 640 }); await tuiles(w); await page.screenshot({ path: `shots/fenetres-recruter-${w}.png` }); } await page.setViewportSize(t);
+  }
   if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
   for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
