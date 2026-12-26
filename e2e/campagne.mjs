@@ -310,9 +310,19 @@ const objectif = async ([kind, [width, height]]) => {
   await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, kind);
   await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
   const arr = await page.textContent('.campagne .arr');
-  if (!new RegExp(kind === 'col' ? 'Tenir le col' : 'Escorte').test(arr) || !/si l'objectif est rempli/.test(arr)) note(name, 'arrivée : objectif pas annoncé');
+  if (/objectif|Tenir le col|Escorte/i.test(arr)) note(name, 'arrivée : l\'objectif ne s\'y lit plus, il est sur le plateau (Hervé, 26/12/2026)');
   await noOverflow(page, name, 'arrivée');
-  await page.click('[data-act=arrive]'); await page.click('#autoPlace');
+  await page.click('[data-act=arrive]');
+  // pendant le placement, le rouleau s'ouvre en grand : consigne sur le papier, aucune case où poser un homme dessous (choix A d'Hervé, 26/12/2026)
+  await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard); await page.waitForTimeout(700);
+  const gr = await page.evaluate(() => { const d = window.kenbuDebug, q = s => document.querySelector(s), p = q('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(q('#objectif .otx'));
+    const marge = Math.min(...[...r.getClientRects()].filter(x => x.width).map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom)));
+    const o = q('#objectif').getBoundingClientRect(), sous = [...d.S.CELLS].filter(c => d.S.zoneOf(c.q, c.r) === 0).map(c => window.kenbu3d.screenOf(c.q, c.r)).filter(s => s.x < p.right + 12 && s.x > o.left && s.y < p.bottom + 12 && s.y > o.top).length;
+    return { grand: q('#objectif').classList.contains('grand'), t: q('#objectif .oe').textContent, w: o.width, marge, sous, px: parseFloat(getComputedStyle(q('#objectif .oe')).fontSize), aide: q('#objectif .btip').textContent }; });
+  if (!gr.grand || gr.w < 330 || gr.marge < 2 || gr.sous || gr.px < 15 || !(kind === 'col' ? /pendant 6 tours/ : /bord opposé/).test(gr.t) || !/Vaincre toute l'armée.*5 koku/.test(gr.aide)) note(name, 'rouleau ouvert en grand ' + JSON.stringify(gr));
+  await page.screenshot({ path: `shots/${name}-placement.png` });
+  await page.click('#autoPlace'); await page.waitForTimeout(600);
+  if (await page.evaluate(() => document.querySelector('#objectif').getBoundingClientRect().width > 230)) note(name, 'le rouleau ne reprend pas sa petite taille');
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard);
   const v = await page.evaluate(() => { const d = window.kenbuDebug, b = e => document.querySelector(e).getBoundingClientRect(), o = b('#objectif'), t = b('#objectif .otx');
     return { cells: window.kenbu3d.goal3d().cells, w: o.width, cut: [...document.querySelectorAll('#objectif .otx > div')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map(e => e.textContent), pions: d.game.units.filter(u => { const s = window.kenbu3d.screenOfUnit(u.id), i = b('#objectif .opap'); return s && s.x > i.left - 14 && s.x < i.right + 24 && s.y > i.top - 10 && s.y < i.bottom + 20; }).map(u => u.name), under: ['#menu', '#help'].filter(s => { const r = b(s); return r.bottom > o.top + 30 && r.right > o.left && r.top < o.bottom; }) }; });
@@ -320,7 +330,7 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi', 'Une seule case suffit'] : ['Place ton taishō à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Le col est à toi', 'Une seule case suffit'] : ['Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
       const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
       const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }

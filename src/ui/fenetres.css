@@ -58,8 +58,6 @@
 #campagne .facts{gap:0;font-size:17px}#campagne .facts>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:6px 0;border-top:1px solid #4a2c1822;line-height:1.35}
 #campagne .facts b{width:auto;font:400 15px/1.55 Faustina,serif;color:var(--sepia2)}
 #campagne .foe{margin:0 14px 0 0;padding:0;border:0;font-size:17px}
-#campagne .arr .goal{padding:4px 0 4px 2px;background:none;box-shadow:none}
-#campagne .arr .goal h2{margin:0 0 4px;padding:0;border:0;color:var(--sepia)}
 #campagne .halte{gap:56px;align-items:flex-start;margin:14px 0 0}#campagne .halte>div{flex:1;max-width:760px}#campagne .halte .said{font:700 17px/1.4 Faustina,serif;color:var(--sepia)}
 #campagne .sheet:has(.halte){width:min(1180px,calc(100vw - 40px))}
 #campagne .ptsbox{margin-top:18px;padding:0;border:0;background:none}#campagne .ptsbox p{font-size:15px!important}

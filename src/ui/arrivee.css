@@ -10,11 +10,8 @@
 .chef .titre{display:flex;align-items:center;gap:9px;margin-top:6px;font:400 17px/1.3 Faustina,serif;color:var(--aigo)}.chef .titre .mon{flex:none;width:24px;height:24px}
 #campagne .arr.chef .recit{max-width:none;margin:14px 0 16px;font-size:22px;line-height:1.36;text-wrap:pretty}
 #campagne .chef .facts>div{grid-template-columns:96px minmax(0,1fr)}#campagne .chef :is(.foe,.titre) .rank{color:var(--aigo)}.chef .ren{color:var(--sepia2)}
-#campagne .arr.chef .goal{margin:0 0 10px}#campagne .arr.chef .goal p{max-width:none}
-/* objectif en plus, ou écran peu haut : la vie passe à la taille des textes courants */
+/* écran peu haut : la vie passe à la taille des textes courants */
 @media(max-height:820px){#campagne .arr.chef .recit{font-size:17px;line-height:1.42;margin:10px 0 12px}}
-/* avec un objectif en plus sur cet écran : portrait plus petit, donc des lignes plus longues, et tout tient sans défiler */
-@media(max-height:820px){.chef:has(.goal) .apor{width:min(320px,40vh)}#campagne .arr.chef:has(.goal){gap:32px}#campagne .chef:has(.goal) .facts>div{padding:4px 0}#campagne .arr.chef:has(.goal) .recit{margin:8px 0}#campagne .arr.chef .goal{margin:0 0 6px;padding:2px 0 2px 2px}}
 @media(max-height:700px){.chef .apor{width:min(360px,42vh)}#campagne .arr.chef{gap:32px}}
 /* le disque blanc de Yukishiro se perdrait sur le papier */
 .chef .titre .mon{border-radius:50%;box-shadow:0 0 0 1.2px var(--aigo)}

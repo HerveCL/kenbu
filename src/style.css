@@ -367,6 +367,12 @@ html[data-pc=N] .objectif .ot{font-size:15px;line-height:1.05}
 html[data-pc=N] .objectif .oe{font-size:13px;line-height:1.05;color:#8f2f22}
 html[data-pc=N] .objectif .odots{gap:5px;margin:3px 0}
 html[data-pc=N] .objectif .odots i{width:9px;height:9px}
+/* ouvert en grand tant qu'il reste un homme à placer, puis il reprend sa petite taille (choix A d'Hervé, 26/12/2026) */
+html[data-pc=N] .objectif{transition:width .45s ease}@media(prefers-reduced-motion:reduce){html[data-pc=N] .objectif{transition:none}}
+html[data-pc=N] .objectif.grand{width:clamp(340px,22.4vw,430px)}html[data-pc=N] .objectif.grand .otx{left:19%;right:18%}
+html[data-pc=N] .objectif.grand .ot{font-size:22px;font-weight:700}
+html[data-pc=N] .objectif.grand .oe{font-size:17px;line-height:1.25;color:#4a2c18;margin-top:3px;text-wrap:balance}html[data-pc=N] .objectif.grand .oe b{color:#8f2f22}
+@media(max-width:1500px),(max-height:820px){html[data-pc=N] .objectif.grand{width:340px}html[data-pc=N] .objectif.grand .oe{font-size:15px;line-height:1.15;margin-top:1px}}
 html[data-pc=N] .objectif .btip{left:16%;right:auto;top:82%;bottom:auto}html[data-pc=N] .objectif .otx:hover~.btip{visibility:visible}
 .hex.goal{stroke:#c3362b;stroke-width:3}
 .goalkj{font:800 15px "Faustina","Shippori Mincho",serif;fill:#c3362b;stroke:#efe6d2;stroke-width:3px;paint-order:stroke;text-anchor:middle;pointer-events:none}
