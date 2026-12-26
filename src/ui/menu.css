@@ -18,6 +18,8 @@
 /* écran peu haut : titre et entrées resserrés */
 @media(max-height:820px){#accueil .acckanji{width:min(24vw,34vh,300px)}#accueil .accbtns{margin-top:14px;gap:0}#accueil .accbtns button{min-height:41px}#accueil .accbtns button.primary{height:58px}}
 @media(max-height:720px){#accueil .acckanji{width:200px}#accueil .accname{font-size:32px}#accueil .accbtns{margin-top:8px;gap:0}#accueil .accbtns button{min-height:38px}#accueil .accbtns button.primary{height:54px}#accueil .accou{position:relative;margin-bottom:4px}}
+/* le plus petit écran accepté (600 px) : jusqu'à onze entrées tiennent en entier */
+@media(max-height:680px){#accueil{padding-top:8px}#accueil .acckanji{width:130px}#accueil .accbtns button{min-height:34px}#accueil .accbtns button.primary{height:46px}}
 
 /* ---------- page Options ---------- */
 .modal .card.opts{max-width:1060px;width:100%;height:min(690px,calc(100vh - 48px));display:flex;flex-direction:column}
@@ -33,9 +35,12 @@
 .olb b{display:block;font-size:17px;line-height:1.25}.olb span{display:block;margin-top:2px;font-size:15px;line-height:1.25;color:#6b4a2e}
 .modal .oli .dopt{border:0}.modal .oli .dopt button{min-height:44px;border-radius:6px}.modal .oli .vol{width:100%}
 .oessai{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:28px;margin:18px 0 0;font-size:17px;line-height:1.35}.oessai span{padding-top:9px}
-.modal .oessai .lien{min-height:44px;padding:4px 8px;margin-left:-8px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 17px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:4px}
-.modal .oessai .lien:hover{background:#4a2c1814}.modal .oessai .lien:disabled{opacity:.5}
+.modal :is(.oessai,.oplien) .lien{min-height:44px;padding:4px 8px;margin-left:-8px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 17px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;text-decoration:underline;text-underline-offset:4px}
+.modal :is(.oessai,.oplien) .lien:hover{background:#4a2c1814}.modal .oessai .lien:disabled{opacity:.5}
 .orc{display:grid;grid-template-columns:1fr 1fr;gap:44px}.modal .orc h3{margin-top:4px}
 .orac{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid #4a2c1822}
 .ok{display:flex;gap:6px;white-space:nowrap}.orac kbd{font:700 15px/1 Faustina,serif;color:#4a2c18}
 .orac kbd+kbd::before{content:"ou ";font-weight:400;color:#6b4a2e}
+/* « À propos » et « Licences » */
+.oprop{max-width:68ch}.modal .oprop p{margin:6px 0 0;font-size:17px;line-height:1.4;overflow-wrap:anywhere}.modal .oprop h3{margin-top:22px}.modal .oprop .oplien{margin-top:14px}
+.modal .oprop .oplien:first-child{margin-top:0}.modal .oprop .oplic{font-size:15px;color:#6b4a2e}

@@ -37,12 +37,12 @@ async function noOverflow(page, name, what) {
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
   page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
-  await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1');
+  await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.ouverture.v1', '1');
     localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '2d', aiLevel: 'facile' })); } });
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aCamp,aProv,aNew,aClans,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aCamp,aProv,aNew,aClans,aHelp,aIntro,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
