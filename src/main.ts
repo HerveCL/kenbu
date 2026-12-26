@@ -8,6 +8,7 @@ import './ui/depart.css';
 import './ui/bandeau.css';
 import './ui/fenetres.css';
 import './ui/chargement.css';
+import './ui/coupDecisif.css';
 import { chargement, enChargement } from './ui/chargement';
 import { avancement } from './ui/charger';
 import * as S from './engine/board';
@@ -204,7 +205,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => document.body.classList.toggle('en-scene', on), onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -669,7 +670,8 @@ function optionsContenu(o: Onglet) {
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
     + '<h3>Image</h3>' + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
-  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`;
+  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`
+    + ouiNon('Coups décisifs', 'scenes', c.scenes, 'Une courte scène quand un chef ou le dernier ennemi tombe ; un clic la passe');
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
 }
@@ -954,6 +956,7 @@ function regler(id: string, v: string) {
   else if (id === 'fond') reglerSon({ fondMuet: v === 'oui' });
   else if (id === 'invx') reglerCommandes({ invX: v === 'oui' });
   else if (id === 'invy') reglerCommandes({ invY: v === 'oui' });
+  else if (id === 'scenes') reglerCommandes({ scenes: v === 'oui' });
   else if (id === 'vitesse') reglerCommandes({ vitesse: v as Vitesse });
   else if (id === 'plein') plein(v === 'oui');
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) { aiLevel = v as S.AiLevel; if (avant) avant.aiLevel = aiLevel; }
@@ -1048,7 +1051,7 @@ function nextArena() {
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
 function finDeCombat() {
   if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
-  const v = arena && (arena.done || arena.A.winner) ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
+  const v = arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
   const koku = () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
@@ -1074,18 +1077,25 @@ function afterCombats() {
   } else if (g.winner !== null && !guide) store.del(SAVE_KEY);
   if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
 }
+/** Coup décisif (Hervé, 26/12/2026) : tant que sa scène se joue, le combat attend ; `suite` reprend à la fin, ou dès qu'un clic la passe. */
+function enScene(suite: () => void) {
+  if (!a3d?.enScene()) return false;
+  busy = true; const n = partieNo; a3d.apresScene(() => { if (n === partieNo) setTimeout(() => { if (n === partieNo) suite(); }); }); return true;
+}
 function arenaTick() {
   if (!arena) return;
   const A = arena.A;
+  if (A.winner && !arena.done) render(); // le dernier coup est montré : il ouvre peut-être une scène
+  if (enScene(arenaTick)) return;
   if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first) arenaWon(A); return; }
   const f = Arena.fighter(A, A.active)!;
   if (f.owner === 0 && !arena.auto) {
     // le pion précédent finit son attaque avant que la main passe : case, zone et cibles ne s'affichent qu'après (Hervé, 23/12/2026)
     const reste = wait(gestLeft());
-    if (reste > 0) { busy = true; render(); plusTard(() => { if (arena?.A === A) arenaTick(); }, reste + 30); return; }
-    busy = false; render(); jouer('A21', { dans: 150 }); return;
+    if (reste > 0) { busy = true; render(); if (enScene(arenaTick)) return; plusTard(() => { if (arena?.A === A) arenaTick(); }, reste + 30); return; }
+    busy = false; render(); if (enScene(arenaTick)) return; jouer('A21', { dans: 150 }); return;
   }
-  busy = true; render();
+  busy = true; render(); if (enScene(arenaTick)) return;
   const acts = Arena.aiChoose(A), waited = aiWaitFrom();
   let first = true;
   const run = () => {
@@ -1096,7 +1106,7 @@ function arenaTick() {
     if (!a || A.active !== f.id) return arenaTick(); // plus rien à faire, ou tombé en quittant un ennemi
     if (a.type === 'soin') soigner(() => Arena.apply(A, a), a.id); else Arena.apply(A, a);
     if (A.winner) return arenaTick();
-    render();
+    render(); if (enScene(run)) return;
     // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
     plusTard(run, wait(a.type === 'move' ? Math.max(450, gestLeft() + 150) : Math.max(650, gestLeft() + 250)));
   };
@@ -1128,7 +1138,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), scenes: commandes.scenes && !view.auto && !atelier && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
@@ -1339,6 +1349,8 @@ window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
+  /** Tests : l'adversaire (ou le combat automatique) reprend la main dans une arène posée à la main. */
+  reprendreArene: () => arenaTick(),
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.

@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import DONNEES from '../src/assets/coups/coups.json';
+import { bruitsDe, decisif, dureeDe, etatA, genreDe, Pantin, plansDe, type Genre } from '../src/ui/coupDecisif';
+import type { UnitType } from '../src/engine/board';
+
+const h = (id: number, owner: 0 | 1, type: UnitType) => ({ id, owner, type });
+const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref'];
+
+describe('coup décisif : quand', () => {
+  const moi = h(1, 0, 'soldat');
+  it('dernier ennemi du combat', () => {
+    expect(decisif({ frappeur: moi, blesses: 0, morts: [h(9, 1, 'soldat')], restants: [moi] })?.id).toBe(9);
+    expect(decisif({ frappeur: moi, blesses: 0, morts: [h(9, 1, 'soldat')], restants: [moi, h(8, 1, 'soldat')] })).toBeNull();
+  });
+  it('un chef, dans un camp comme dans l\'autre', () => {
+    expect(decisif({ frappeur: moi, blesses: 0, morts: [h(9, 1, 'roi')], restants: [moi, h(8, 1, 'soldat')] })?.id).toBe(9);
+    expect(decisif({ frappeur: h(8, 1, 'monomi'), blesses: 0, morts: [h(2, 0, 'roi')], restants: [h(8, 1, 'monomi')] })?.id).toBe(2);
+  });
+  it('jamais pour mon dernier fantassin, un coup double, ou une mort sans coup', () => {
+    expect(decisif({ frappeur: h(8, 1, 'roi'), blesses: 0, morts: [h(2, 0, 'soldat')], restants: [h(8, 1, 'roi')] })).toBeNull();
+    expect(decisif({ frappeur: moi, blesses: 1, morts: [h(9, 1, 'roi')], restants: [moi] })).toBeNull();
+    expect(decisif({ frappeur: moi, blesses: 0, morts: [h(9, 1, 'roi'), h(8, 1, 'soldat')], restants: [moi] })).toBeNull();
+    expect(decisif({ frappeur: null, blesses: 0, morts: [h(9, 1, 'roi')], restants: [] })).toBeNull();
+  });
+});
+
+describe('coup décisif : scènes', () => {
+  it('l\'éclaireur frappe vite et de face, les cavaliers gardent leur geste', () => {
+    expect(genreDe({ type: 'monomi', weapon: 'wakizashi' }, { type: 'roi' })).toBe('bref');
+    expect(genreDe({ type: 'soldat', weapon: 'katana' }, { type: 'cavalier' })).toBe('bref');
+    expect(genreDe({ type: 'cavalier', weapon: 'kanabo' }, { type: 'roi' })).toBe('bref');
+    expect(genreDe({ type: 'roi', weapon: 'nodachi' }, { type: 'soldat' })).toBe('duel');
+    expect(genreDe({ type: 'hatamoto', weapon: 'kanabo' }, { type: 'soldat' })).toBe('kanabo');
+    expect(genreDe({ type: 'monomi', weapon: 'yumi' }, { type: 'soldat' })).toBe('fleche');
+    expect(genreDe({ type: 'roi', weapon: 'yumi' }, { type: 'soldat' }, false)).toBe('bref');
+  });
+  it('durent environ 5 s, part et finit sur la vue du jeu, une seule estampe', () => {
+    for (const g of GENRES) for (const D of [1.15, 4]) {
+      const p = plansDe(g, D), d = dureeDe(p); expect(d).toBeGreaterThan(4000); expect(d).toBeLessThan(6000);
+      expect(etatA(p, 0).e.jeu).toBe(0); expect(etatA(p, d).e.jeu).toBeCloseTo(0); expect(p.filter(x => x.nom === 'estampe').length).toBe(1);
+    }
+  });
+  it('le vent s\'arrête dans l\'estampe et ne dépasse jamais sa vitesse', () => {
+    for (const g of GENRES) { const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const { nom, e } = etatA(p, t); expect(e.vent).toBeLessThanOrEqual(1); if (nom === 'estampe') expect(e.vent).toBe(0); } }
+  });
+  it('l\'action ne revient pas en arrière (un raccord d\'une image au plus), et reste dans les gestes préparés', () => {
+    const G = DONNEES.gestes, fin = (n: keyof typeof G) => G[n].t0 + G[n].n / DONNEES.fps;
+    for (const g of GENRES) { let a = -1; const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const x = etatA(p, t).e.a; if (x === undefined) continue; expect(x).toBeGreaterThanOrEqual(a - 0.05); a = x; } if (g === 'duel') expect(a).toBeLessThanOrEqual(fin('duelA')); if (g === 'kanabo') expect(a).toBeLessThanOrEqual(fin('kanaboA')); }
+  });
+  it('le coup s\'entend au moment où l\'image se fige', () => {
+    for (const g of GENRES) { const p = plansDe(g, 4), b = bruitsDe(g, p, g === 'fleche' ? 'yumi' : g === 'kanabo' ? 'kanabo' : 'katana', 'soldat'); let t = 0; for (const x of p) { if (x.nom === 'estampe') break; t += x.ms; } expect(b.some(x => Math.abs(x.dans - t) <= 140)).toBe(true); expect(Math.max(...b.map(x => x.dans))).toBeLessThan(dureeDe(p)); }
+  });
+});
+
+describe('gestes repris par les figurines', () => {
+  /** Un petit homme en croix, os renommés comme Mixamo, bras tournés autrement que l'original. */
+  const homme = () => {
+    const P: [string, string, number[]][] = [['Hips', '', [0, 1, 0]], ['Spine', 'Hips', [0, 0.1, 0]], ['Spine1', 'Spine', [0, 0.1, 0]], ['Spine2', 'Spine1', [0, 0.1, 0]], ['Neck', 'Spine2', [0, 0.15, 0]], ['Head', 'Neck', [0, 0.1, 0]]];
+    for (const [c, s] of [['Left', 1], ['Right', -1]] as const) P.push([c + 'Shoulder', 'Spine2', [0.05 * s, 0.1, 0]], [c + 'Arm', c + 'Shoulder', [0.12 * s, 0, 0]], [c + 'ForeArm', c + 'Arm', [0.2 * s, -0.15, 0]], [c + 'Hand', c + 'ForeArm', [0.2 * s, -0.1, 0]], [c + 'UpLeg', 'Hips', [0.1 * s, -0.05, 0]], [c + 'Leg', c + 'UpLeg', [0, -0.42, 0]], [c + 'Foot', c + 'Leg', [0, -0.43, 0]], [c + 'ToeBase', c + 'Foot', [0, -0.08, 0.12]]);
+    const os = new Map<string, THREE.Bone>(), racine = new THREE.Group(), corps = new THREE.Group(); corps.name = 'corps'; racine.add(corps);
+    const bones = P.map(([n, p, t]) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(t); (os.get(p) || corps).add(b); os.set(n, b); return { n, p: P.findIndex(x => x[0] === p), t, r: [0, 0, 0, 1], s: [1, 1, 1] }; });
+    return { racine, os, pantin: new Pantin(racine, { data: { bones } } as never) };
+  };
+  it('debout en garde, il est droit ; à la fin de sa chute, il est couché', () => {
+    const { racine, os, pantin } = homme(), haut = (n: string) => { racine.updateMatrixWorld(true); return os.get(n)!.getWorldPosition(new THREE.Vector3()).y; };
+    pantin.appliquer(pantin.pose('duelV', 3.45), pantin.hanches('duelV', 3.45)[1]); expect(haut('Head')).toBeGreaterThan(1.2); expect(haut('LeftFoot')).toBeLessThan(0.35);
+    pantin.appliquer(pantin.pose('chute', 2.3), pantin.hanches('chute', 2.3)[1]); expect(haut('Head')).toBeLessThan(0.5); expect(haut('Hips')).toBeLessThan(0.4);
+  });
+});
