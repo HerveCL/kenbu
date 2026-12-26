@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
+import * as R from '../src/engine/recit';
 import * as An from '../src/engine/annees';
 import { visages } from '../src/engine/names';
 import { cleVisage, KAMON, nbVisages, personnage } from '../src/engine/personnages';
@@ -367,8 +368,15 @@ test('Kamon raconte, il ne combat pas (Hervé, 26/12/2026) : jamais proposé ni 
 });
 
 const byGoal: Record<string, { n: number; won: number; met: number; turns: number }> = {};
+/** L'histoire pendant les mesures : RECIT=oui accepte les conditions qu'il peut payer, RECIT=non refuse tout ; les comptes, partagés une fois sur deux. */
+function pages(c: C.Campaign) {
+  for (let s; (s = R.sceneDue(c, 'route')); R.tourner(c, s)) {
+    if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, process.env.RECIT === 'oui' && !R.manque(c, c.recit!.heritier!) ? 'oui' : 'non');
+    if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
+  }
+}
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
-function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN })) {
+function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN, recit: !!process.env.RECIT })) {
   if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
   let battles = 0, wins = 0, guard = 0;
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
@@ -391,6 +399,7 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
     } else if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* pas de place */ } }
     // camp : soins, puis recrues
     if (c.status !== 'en_cours' || c.hiver) break;
+    pages(c);
     c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
     while (c.status === 'en_cours' && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8);

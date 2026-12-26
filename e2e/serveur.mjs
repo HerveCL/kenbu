@@ -22,15 +22,15 @@ export async function serveur() {
 const PATIENCE = 240000;
 const patient = o => { const regler = o.setDefaultTimeout.bind(o); o.setDefaultTimeout = t => regler(Math.max(t, PATIENCE)); regler(PATIENCE); return o; };
 
-const DEJA_VUE = () => { try { localStorage.setItem('kenbu.ouverture.v1', '1'); } catch { /* page sans stockage */ } };
+const DEJA_VUE = r => { try { localStorage.setItem('kenbu.ouverture.v1', '1'); if (!r) localStorage.setItem('kenbu.recit', 'non'); } catch { /* page sans stockage */ } };
 /** Navigateur pour les tests : WebGL sans carte graphique (rendu logiciel SwiftShader). L'ouverture du premier lancement y est déjà vue,
-    sauf si l'essai la demande (e2e/ouverture.mjs) : elle couvrirait le menu de tous les autres. */
-export async function lancerChrome(chromium, { ouverture = false } = {}) {
+    sauf si l'essai la demande (e2e/ouverture.mjs) : elle couvrirait le menu de tous les autres. De même, les campagnes s'y jouent sans les pages de l'histoire, sauf dans e2e/recit.mjs. */
+export async function lancerChrome(chromium, { ouverture = false, recit = false } = {}) {
   const chrome = existsSync('/usr/bin/google-chrome') ? { executablePath: '/usr/bin/google-chrome' } : {};
   const nav = await chromium.launch({ ...chrome, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
   const contexte = nav.newContext.bind(nav), page = nav.newPage.bind(nav);
-  nav.newContext = async o => { const c = patient(await contexte(o)), np = c.newPage.bind(c); if (!ouverture) await c.addInitScript(DEJA_VUE); c.newPage = async () => patient(await np()); return c; };
-  nav.newPage = async o => { const p = patient(await page(o)); if (!ouverture) await p.addInitScript(DEJA_VUE); return p; };
+  nav.newContext = async o => { const c = patient(await contexte(o)), np = c.newPage.bind(c); if (!ouverture) await c.addInitScript(DEJA_VUE, recit); c.newPage = async () => patient(await np()); return c; };
+  nav.newPage = async o => { const p = patient(await page(o)); if (!ouverture) await p.addInitScript(DEJA_VUE, recit); return p; };
   return nav;
 }
 
