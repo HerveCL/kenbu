@@ -1,5 +1,5 @@
 /* Ouverture du jeu (« L'hiver d'avant », Hervé, 26/12/2026) : au premier lancement seulement ; un clic ou une touche passe tout et ne touche pas le menu dessous ;
-   si le navigateur refuse la voix, un premier clic la lance ; son coupé, moins de mouvements, film introuvable ; à revoir depuis les Options.
+   si le navigateur refuse la voix, un premier clic la lance ; son coupé, moins de mouvements, film introuvable ; à revoir depuis le menu principal.
    Chaque phrase est photographiée : rien de coupé ni superposé, rien sous 15 px. Photos : shots/ouverture-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -32,9 +32,9 @@ async function premier() {
   if (!e.la || e.pause || e.muet || !(e.vol > .3)) dit('le premier clic ne lance pas la voix ' + JSON.stringify(e)); if (e.cle) dit('retenue avant d\'avoir été vue');
   await page.mouse.click(683, 420); await partie(page); e = await etat(page); if (!e.menu || e.cle !== '1') dit('passer ne ramène pas au menu ' + JSON.stringify(e));
   await page.reload(); await page.waitForSelector('#aCamp'); if ((await etat(page)).la) dit('l\'ouverture revient au second lancement');
-  // la revoir depuis les Options, la passer avec Échap : on retrouve la page d'options
-  await page.click('#aOpt'); await page.click('[data-onglet=partie]'); await page.screenshot({ path: 'shots/ouverture-options.png' }); await page.click('#revoirOuv'); await avance(page);
-  await page.keyboard.press('Escape'); await partie(page); if (!await page.isVisible('#revoirOuv')) dit('Échap ferme aussi les Options'); await ctx.close();
+  // la revoir depuis le menu, la passer avec Échap : on retrouve le menu
+  await page.screenshot({ path: 'shots/ouverture-menu.png' }); await page.click('#aIntro'); await avance(page);
+  await page.keyboard.press('Escape'); await partie(page); if (!(await etat(page)).menu) dit('Échap ne ramène pas au menu'); await ctx.close();
 }
 // 2. son coupé : le film part seul, muet
 async function muet() {

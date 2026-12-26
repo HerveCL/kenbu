@@ -1,5 +1,5 @@
-/** L'ouverture du jeu, « L'hiver d'avant » (Hervé, 26/12/2026) : au premier lancement seulement, puis à revoir depuis les Options.
- *  L'image et la voix japonaise sont un seul film sans texte (recette : kenbu/sources/introduction/recette/ du dossier du projet) ; les phrases sont écrites par-dessus, à l'heure du film :
+/** L'ouverture du jeu, « L'hiver d'avant » (Hervé, 26/12/2026) : au premier lancement seulement, puis à revoir depuis le menu principal.
+ *  L'image, la voix japonaise et le gong du titre sont un seul film sans texte (recette : kenbu/sources/introduction/recette/ du dossier du projet) ; les phrases sont écrites par-dessus, à l'heure du film :
  *  elles seules se traduisent, la voix reste en japonais dans toutes les langues. Un clic ou une touche passe tout.
  *  Textes acceptés par Hervé : ne rien y changer sans son accord. */
 import './ouverture.css';
