@@ -8,5 +8,5 @@ licence CC0 vérifiée sur la page de chaque son (`licences.csv` : titre, auteur
 - `couper.py <dossier des originaux>` : coupe, met tout au même niveau et écrit la bande `src/assets/sons/bruitages.mp3` avec `src/ui/sons.json`.
   Originaux : `kenbu/sources/sons/originaux-freesound/` dans le dossier du projet. Il faut `ffmpeg` et `numpy`.
 - Force de chaque son dans le jeu : `FORCE` dans `src/ui/son.ts`.
-- `guerre.py <originaux> <sortie>` : compose les trois roulements de tambours de guerre de l'arrivée d'une bataille (C6) à partir de quatre vrais coups CC0 ;
-  le résultat se dépose avec les originaux, puis `couper.py` le met dans la bande. Dans le jeu : `guerre-1-emballement`.
+- `guerre.py <originaux> <sortie>` : compose le coup de très gros tambour de l'arrivée d'une bataille (C6) à partir de trois vrais coups CC0 ;
+  le résultat (`gros-2-un-seul-coup.mp3`) se dépose avec les originaux, puis `couper.py` le met dans la bande.

@@ -22,8 +22,8 @@ describe('bruitages', () => {
     const lic = readFileSync('tools/sons/licences.csv', 'utf8').split('\n');
     readFileSync('tools/sons/recette.txt', 'utf8').split('\n').filter(l => l && l[0] !== '#').forEach(l => {
       const [k, id] = l.split('|').map(s => s.trim());
-      // un son composé (tambours de guerre) : chacun des coups dont il est fait doit avoir sa licence
-      const sources = id.startsWith('guerre-') ? [...readFileSync('tools/sons/guerre.py', 'utf8').matchAll(/lire\((\d+)/g)].map(m => m[1]) : [id];
+      // un son composé (gros tambour) : chacun des coups dont il est fait doit avoir sa licence
+      const sources = id.startsWith('gros-') ? [...readFileSync('tools/sons/guerre.py', 'utf8').matchAll(/lire\((\d+)/g)].map(m => m[1]) : [id];
       expect(sources.length, k).toBeGreaterThan(0);
       for (const n of sources) expect(lic.some(x => x.startsWith(k + ' ') && x.includes(';' + n + '.mp3') && x.includes('publicdomain/zero')), k + ' ' + n).toBe(true);
     });
