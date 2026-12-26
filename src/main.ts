@@ -47,6 +47,7 @@ import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
 import { boutonVisage, ouvrirGalerie } from './ui/galerie';
 import { ouvrirClans } from './ui/clans';
+import { pageApropos, pageLicences } from './ui/apropos';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
@@ -705,6 +706,7 @@ function optionsContenu(o: Onglet) {
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
   if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`;
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
+  if (o === 'apropos') return pageApropos();
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
 }
 function showOptions(o: Onglet = onglet) {
@@ -1347,6 +1349,7 @@ $('modal').addEventListener('click', e => {
   if (b.dataset.bonus) return; // schéma rejoué par la page des règles
   if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
   if (b.id === 'tSkip') { $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
+  if (b.id === 'voirLicences' || b.id === 'finLicences') { const p = document.querySelector<HTMLElement>('.opage')!, voir = b.id === 'voirLicences'; p.innerHTML = voir ? pageLicences() : pageApropos(); p.scrollTop = 0; $(voir ? 'finLicences' : 'voirLicences').focus(); return; }
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.id === 'guideGo') { lancerGuide(); return; }
