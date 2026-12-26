@@ -115,7 +115,7 @@ Commandes : `npm run check` enchaîne tout (parties en version allégée en loca
   - Trois signatures retirées ou plus : le dernier ennemi a une levée de moins.
   - « Les comptes » (étape 3 ou 4, 6 koku dans les deux cas) : tout aux maisons des Hishi, et le prochain héritier double sa condition ; ou partagé avec celles d'en face, et la levée baisse de 1 à la prochaine bataille.
   - Choix de Claude, à juger par Hervé : un seigneur ennemi tombé dans une bataille perdue pour lui survit une fois sur deux, comme les nôtres ; mort, on rend son corps et ses sabres, donc pas d'arme prise ; condition doublée = 12 koku ou 2 kits, jamais un otage ; levée baissée et armée trop grande, l'homme le moins aguerri reste à la ferme pour cette bataille.
-  - MESURES_ICI
+  - Mesures (IA contre IA, les mêmes 60 campagnes d'un an contre Normal) : 52 % gagnées sans l'histoire, 33 % en refusant tout, 43 % en acceptant ce qu'on peut payer : un peu plus dur, surtout parce que Kurogane, le clan le plus coriace, est toujours au bout ; les signatures en rendent la moitié (à la marge de hasard près, ± 12).
 - L'hiver à Mikawa (sept règles acceptées par Hervé, 26/12/2026) :
   - Fin de l'année : l'hiver vient après la 8e bataille, gagnée ou perdue ; toute l'armée morte avant, l'année est perdue et l'hiver vient plus tôt.
   - Blessés : chaque homme guérit d'une blessure ; il garde étoiles, arme et nom.
