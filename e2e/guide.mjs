@@ -35,6 +35,7 @@ try {
     for (let n = 0; n < 400 && !fini; n++) {
       const e = await voir();
       const s = await page.evaluate(e => {
+        const p = document.getElementById('papier'), ici = p.hidden ? null : p.dataset.etape || 'bonus'; if (ici !== e) return {}; // le jeu a avancé entre-temps : on relit le papier d'abord
         const d = window.kenbuDebug, g = d.game, S = d.S; if (document.querySelector('#modal:not([hidden]) .end')) return { fini: true };
         if (d.arena) { const A = d.arena.A, R = d.Arena, f = R.fighter(A, A.active); if (document.getElementById('aNext')) return { bouton: '#aNext' }; if (!f || f.owner !== 0) return {};
           const t = R.targets(A, f)[0]; if (t) return { fig: t.id };
@@ -53,7 +54,7 @@ try {
       }, e);
       if (s.fini) { fini = true; break; } if (s.faute) { ok(false, s.faute); break; }
       const c = s.bouton || (s.hex && `#board .hex[data-q="${s.hex[0]}"][data-r="${s.hex[1]}"]`) || (s.unit !== undefined && `#board .unit[data-id="${s.unit}"]`) || (s.fig !== undefined && `#board .afig[data-id="${s.fig}"]`) || (s.case && `#board .acell[data-x="${s.case[0]}"][data-y="${s.case[1]}"]`);
-      if (c) await page.evaluate(c => document.querySelector(c)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })), c); await page.waitForTimeout(30);
+      if (c) await page.evaluate(([c, e]) => { const p = document.getElementById('papier'); if ((p.hidden ? null : p.dataset.etape || 'bonus') === e) document.querySelector(c)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); }, [c, e]); await page.waitForTimeout(30);
     }
     console.log('  étapes vues : ' + vues.join(', '));
     ok(fini, 'la bataille va jusqu’au bout'); for (const e of ['avance', 'groupe', 'attaque', 'frappe', 'garde', 'fin']) ok(vues.includes(e), 'étape vue : ' + e);

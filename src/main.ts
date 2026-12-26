@@ -484,7 +484,7 @@ function suivreGuide() {
   if (reste) guideAttente = window.setTimeout(suivreGuide, reste + 100);
   const e = guide.suivre({ g, aPlacer: placing?.length || 0, choisi: sel !== null, busy: busy || !!reste || ordonne !== null, arene: arena }), el = $('papier');
   if (guide.vues.has('garde') && !reglesVues().includes('garde')) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), 'garde'].join()); // déjà expliquée : son autre papier ne vient plus
-  if (!e || (reste && e === 'fin')) { if (!papier) { el.hidden = true; el.innerHTML = ''; el.classList.remove('guide'); delete el.dataset.etape; } return; }
+  if (!e || (reste && e === 'fin')) { delete el.dataset.etape; if (!papier) { el.hidden = true; el.innerHTML = ''; el.classList.remove('guide'); } return; }
   retirerPapier();
   const h = papierGuide(e, placing?.[0], arena ? Arena.fighter(arena.A, arena.A.active)?.weapon : undefined), neuf = el.dataset.etape !== e;
   if (neuf || el.dataset.homme !== String(placing?.length || arena?.A.active || 0)) { el.innerHTML = h; el.dataset.etape = e; el.dataset.homme = String(placing?.length || arena?.A.active || 0); el.classList.add('guide'); }
