@@ -159,17 +159,12 @@
 .campagne .pfacts{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;font-size:14px}
 .campagne .pfacts dt{color:var(--lmute);font-weight:400}.campagne .pfacts dd{margin:0;color:var(--light);font-weight:700}.campagne .pfacts i{font-weight:400;color:var(--lmute)}
 
-/* arrivée : objectif de la bataille, avec son étendard */
-.campagne .arr .goal{display:flex;gap:16px;align-items:flex-start;margin:4px 0 14px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #8f453688;background:#fff6}
-.campagne .arr .goal h2{margin:0 0 4px;color:#8f2f22}.campagne .arr .goal p{margin:0}
-.campagne .arr .goal .flag{flex:none;width:40px;height:74px;display:grid;place-items:center;background:#e3d7bc;color:#14110e;font:800 26px "Shippori Mincho",serif;box-shadow:inset 0 0 0 1px #14110e33,-3px 0 0 #2b1d14}
 .campagne .loot{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 12px}
-/* écran peu haut (PC) : l'arrivée la plus chargée (objectif, grande armée) tient sans défiler */
+/* écran peu haut (PC) : l'arrivée la plus chargée (grande armée) tient sans défiler */
 @media (max-height:860px){
   #campagne .sheet:has(.arr){width:min(1180px,calc(100vw - 40px))}
   #campagne .arr{margin:0}#campagne .arr p{font-size:16px;line-height:1.4;max-width:none;margin:6px 0 10px}
-  #campagne .arr .goal{padding:8px 12px;margin:2px 0 10px}#campagne .arr .goal p{margin:0}
-  #campagne .arr .goal .flag{height:62px}#campagne .facts{gap:4px}
+  #campagne .facts{gap:4px}
 }
 
 /* levée : le chevron à hauteur du texte */

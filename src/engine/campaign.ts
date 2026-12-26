@@ -55,6 +55,16 @@ export const PROVINCES: Province[] = [
   { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' },
   { name: 'Shimotsuke', relief: 'montagne' }, { name: 'Tamba', relief: 'montagne' }, { name: 'Kazusa', relief: 'delta' }, { name: 'Izu', relief: 'foret' },
 ];
+/** Ce que chaque province a de connu, en quelques mots (accord d'Hervé, 26/12/2026) : une simple indication écrite, sans décor ni règle.
+ *  Faits vérifiés pour 1538 à 1541, les années de la campagne. */
+export const REPERES: Record<string, string> = {
+  Mikawa: 'Sur les terres de ton clan', Shinano: 'Au cœur des hautes montagnes', Kai: 'Près d\'une mine d\'or', Suruga: 'Au pied du mont Fuji',
+  Sagami: 'Près du Grand Bouddha de Kamakura', Kazusa: 'Au bord du grand océan', Izu: 'Près des sources chaudes de Shuzenji',
+  Shimotsuke: 'Près des sanctuaires de Nikkō', Kōzuke: 'Au pied du volcan Asama', Musashi: 'Dans la grande plaine de l\'est',
+  Echigo: 'Sur la côte des grandes neiges', Etchū: 'Au pied du mont Tateyama', Hida: 'Au pays des charpentiers',
+  Echizen: 'Près de la vallée fortifiée d\'Ichijōdani', Tamba: 'Sur la route de Kyōto', Ise: 'Près du grand sanctuaire d\'Ise',
+  Harima: 'Au bord de la mer Intérieure', Settsu: 'Près du port de Hyōgo', Kii: 'Près des monastères du mont Kōya', Ōmi: 'Au bord du lac Biwa',
+};
 /** Clans inventés (aucun clan historique). */
 export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo', 'Aonami', 'Yukishiro', 'Karasuba', 'Homura'];
 /** Histoire fixe : départ et château (carte mixte). */

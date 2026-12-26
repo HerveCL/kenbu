@@ -22,7 +22,8 @@ import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
 import { poserEtiquettes } from './ui/etiquettes';
-import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, type Essai } from './ui/son';
+import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, forceVoix, type Essai } from './ui/son';
+import { dejaVue, jouerOuverture } from './ui/ouverture';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -784,7 +785,8 @@ function turnTag() {
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
   // rouleau de l'objectif (campagne), dès le placement ; pas dans l'arène
   const ob = $('objectif'); ob.hidden = arena !== null || !g.objective || (g.phase !== 'play' && g.phase !== 'placement');
-  ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc);
+  const aPlacer = g.phase === 'placement' && !!placing?.length;
+  ob.classList.toggle('grand', aPlacer); ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc, aPlacer);
 }
 /** PC : pion sélectionné, à gauche du bandeau (portrait, nom, vie en lames, chiffres nus), puis la chip du terrain où il se trouve. */
 function selChip() {
@@ -1317,7 +1319,7 @@ function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
   if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
   const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
-  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
+  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), b('aHelp', 'Règles du jeu'), b('aIntro', 'Revoir l\'introduction'), b('aOpt', 'Options'));
   l.push(b('aQuit', 'Quitter'));
   return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
 }
@@ -1344,6 +1346,7 @@ $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
   if (b.id === 'aClans') { ouvrirClans('#aClans'); return; }
   if (b.id === 'aHelp') { showTuto(0); return; }
+  if (b.id === 'aIntro') { jouerOuverture(forceVoix()); return; }
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
@@ -1454,4 +1457,6 @@ initCampaign({
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
+// l'ouverture : une seule fois, au tout premier lancement (?ouverture la rejoue)
+if (qs.has('ouverture') || !dejaVue() && !qs.has('notuto') && !qs.has('essai')) jouerOuverture(forceVoix());
 if (qs.get('essai') === 'decors') ouvrirAtelier();

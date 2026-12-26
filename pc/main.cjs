@@ -25,6 +25,7 @@ function fenetre() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required', // la voix de l'ouverture part sans attendre un clic
     },
   });
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
