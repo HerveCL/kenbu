@@ -136,3 +136,12 @@ html[data-pc=N] #actionbar .bin .bsc{min-width:120px;padding:0 14px;margin-left:
 @media(min-width:1366px) and (max-width:1459px){html[data-pc=N]{--bz:1}}
 @media(min-width:1270px) and (max-width:1365px){html[data-pc=N]{--bz:.95}}
 @media(max-width:1269px){html[data-pc=N]{--bz:.82}}
+/* tous les pions placés : le sceau « Commencer la bataille » au milieu du champ, sur une ombre d'encre sans bord (Hervé, 26/12/2026) */
+.pret{position:fixed;z-index:4;left:50%;top:46%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:20px;box-sizing:border-box;padding:70px 150px;color:#efe6d2;text-align:center;background:radial-gradient(closest-side,#171513d9 0,#171513b8 55%,#17151300 100%);pointer-events:none;animation:pret .35s ease-out}.pret[hidden]{display:none}
+.pret p{margin:0;font:400 22px/1.3 Faustina,serif}.pret button{pointer-events:auto}
+.pret .psceau{position:relative;z-index:0;height:84px;min-height:0;padding:0 46px;border:0;border-radius:0;background:none;box-shadow:none;color:#f3ead2;font:700 32px/1 Faustina,serif;white-space:nowrap}
+.pret .psceau::before{content:"";position:absolute;inset:-3px;z-index:-1;background:#8f4536;-webkit-mask:url(../assets/bandeau/sceau.webp) center/100% 100%;mask:url(../assets/bandeau/sceau.webp) center/100% 100%}.pret .psceau:hover::before{background:#a5503f}.pret .psceau:active{transform:translateY(1px)}
+.pret .plien{min-height:40px;padding:0 8px;border:0;border-radius:0;background:none;box-shadow:none;color:#efe6d2;font:700 17px/1 Faustina,serif;text-decoration:underline;text-underline-offset:5px}.pret .plien:hover{text-decoration-thickness:2px}
+/* fenêtre plus petite que 1600 px : le sceau rétrécit, sinon il couvre les pions voisins */
+@media(max-width:1599px),(max-height:819px){.pret{gap:12px;padding:46px 100px}.pret p{font-size:17px}.pret .psceau{height:60px;padding:0 30px;font-size:22px}}
+@keyframes pret{from{opacity:0}}@media(prefers-reduced-motion:reduce){.pret{animation:none}}

@@ -278,21 +278,21 @@ function orienter(o: THREE.Object3D, de: THREE.Vector3, vers: THREE.Vector3) {
   const R = new THREE.Quaternion().setFromUnitVectors(de.normalize(), vers.clone().normalize()), w = o.getWorldQuaternion(new THREE.Quaternion()).premultiply(R);
   o.quaternion.copy(o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); o.updateWorldMatrix(false, true);
 }
-const GALOP = Object.fromEntries(Object.entries(DONNEES.galop.os).map(([n, v]) => [n, i16(v)]));
 /** Cavalier et cheval : galop, cheval cabré, bras du sabre. Les os reprennent leur pose avec `rendre`. */
 export class Monture {
   private os = new Map<string, THREE.Object3D>(); private repos: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[] = []; private corps: THREE.Object3D;
-  constructor(private racine: THREE.Object3D) {
+  private galop: { o: THREE.Object3D; lire: THREE.Interpolant; pos: boolean }[] = []; private duree = 1;
+  constructor(private racine: THREE.Object3D, galop?: THREE.AnimationClip) {
     this.corps = racine.getObjectByName('corps')!; this.repos.push({ o: this.corps, q: this.corps.quaternion.clone(), p: this.corps.position.clone() });
     racine.traverse(o => { if (!(o as THREE.Bone).isBone) return; const n = o.name.replace(/_\d+$/, '').replace(/[^A-Za-z]/g, ''); if (!this.os.has(n)) this.os.set(n, o); this.repos.push({ o, q: o.quaternion.clone(), p: o.position.clone() }); });
+    if (galop) { this.duree = galop.duration; for (const k of galop.tracks) { const i = k.name.lastIndexOf('.'), o = racine.getObjectByName(k.name.slice(0, i)), quoi = k.name.slice(i + 1); if (o) this.galop.push({ o, lire: (k as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant(), pos: quoi === 'position' }); } }
   }
-  get complet() { return Object.keys(GALOP).every(n => this.os.has(n)); }
+  get complet() { return this.galop.length > 0; }
   rendre() { this.repos.forEach(x => { x.o.quaternion.copy(x.q); x.o.position.copy(x.p); }); }
-  /** `foulee` : nombre de foulées faites. */
+  /** `foulee` : nombre de foulées faites. Le petit galop du jeu (tools/objets/allures.mjs), ralenti avec la scène. */
   galoper(foulee: number) {
-    const N = DONNEES.galop.n, k = ((foulee % 1) + 1) % 1 * N, i = Math.floor(k) % N, b = new THREE.Quaternion();
-    for (const [n, v] of Object.entries(GALOP)) this.os.get(n)?.quaternion.fromArray(v, i * 4).normalize().slerp(b.fromArray(v, (i + 1) % N * 4).normalize(), k - Math.floor(k));
-    this.corps.position.y += 0.05 * Math.sin(foulee * 2 * PI); // le corps monte et descend à chaque foulée
+    const t = ((foulee % 1) + 1) % 1 * this.duree;
+    for (const { o, lire, pos } of this.galop) { const v = lire.evaluate(t) as unknown as ArrayLike<number>; if (pos) o.position.fromArray(v as number[]); else o.quaternion.fromArray(v as number[]).normalize(); }
   }
   /** Debout sur ses pattes arrière, qui restent posées où elles étaient ; les pattes avant se replient devant lui. */
   cabrer(k: number, t: number) {
@@ -320,6 +320,8 @@ export class Monture {
     E.quaternion.multiply(new THREE.Quaternion().slerp(tour, 0.65)); E.updateWorldMatrix(false, true); H.quaternion.copy(monde()); H.updateWorldMatrix(false, true);
   }
 }
+/** Moment de la foulée où l'image se fige (à 0,42 avant l'homme). */
+const FIGE_GALOP = 0.95;
 /** Bras du cavalier : levé, au contact, derrière lui ; main puis lame (avant, droite, haut). */
 export const BRAS: [P3, P3][] = [[[-0.15, 0.35, 0.85], [-0.9, 0.12, 0.48]], [[0.5, 0.7, -0.42], [0.12, 0.98, 0.08]], [[-0.55, 0.62, -0.3], [0, 0.82, 0.57]]];
 
@@ -345,7 +347,7 @@ export class CoupDecisif {
   /** début (heure de l'arène) */ t0 = 0;
   /** pour les tests et l'interface */ plan = '';
   private axe: THREE.Vector3; private flanc: THREE.Vector3; private origine: THREE.Vector3; private milieu: THREE.Vector3; private dir: number; private cote = 1;
-  private monture: Monture | null = null;
+  private monture: Monture | null = null; private foulee = 1;
   private pa: Pantin | null; private pv: Pantin | null; private ma: Meneur; private mv: Meneur; private D: number; private T = 0;
   private trait3d = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
   private traces: { t: number; a: THREE.Vector3; b: THREE.Vector3 }[] = [];
@@ -358,7 +360,7 @@ export class CoupDecisif {
   constructor(private a: Acteur, private v: Acteur, private l: Lieu, private image: Developpe, choix: (g: Genre, ok: (s: Scene) => boolean) => Scene) {
     const d = v.to.clone().sub(a.to); d.y = 0; this.D = d.length(); this.axe = d.normalize(); this.flanc = new THREE.Vector3(-this.axe.z, 0, this.axe.x); this.dir = Math.atan2(this.axe.x, this.axe.z);
     this.genre = genreDe(a, v, !!a.af.clips.shoot); this.milieu = a.to.clone().add(v.to).multiplyScalar(0.5);
-    const cheval = this.genre === 'cheval' && a.af.horse ? new Monture(a.obj) : null;
+    const cheval = this.genre === 'cheval' && a.af.horse ? new Monture(a.obj, a.af.horse.clips.galop) : null; if (cheval) this.foulee = (a.af.horse!.data.clips.galop?.foulee || 1) * a.obj.getObjectByName('corps')!.getWorldScale(new THREE.Vector3()).x;
     if (this.genre === 'cheval' && !(cheval?.complet && scenesDe('cheval').some(s => this.tient(s)))) this.genre = 'bref'; // pas la place de galoper ni de se cabrer : le coup du jeu
     this.scene = choix(this.genre, s => this.tient(s)); this.fiche = SCENES[this.scene]; if (this.fiche.genre === 'cheval') this.genre = 'cheval';
     const monte = !!a.af.horse || !!v.af.horse, T = a.ctl.secondes('attack') * PORTE(a.type);
@@ -445,7 +447,7 @@ export class CoupDecisif {
   private chevaucher(e: Etat) {
     const { a, v, D } = this, m = this.monture!, va = e.va ?? -D, galop = this.scene === 'galop'; m.rendre(); this.ma.aller(e.a!);
     this.placer(a, v.to.clone().addScaledVector(this.axe, va).addScaledVector(this.flanc, galop ? (v.af.horse ? -0.85 : -0.56) : -0.1), this.dir); if (e.retour) return;
-    if (galop) m.galoper(va / 1.5); else m.cabrer(e.cabre || 0, e.va! * 6);
+    if (galop) m.galoper(FIGE_GALOP + (va + 0.42) / this.foulee); else m.cabrer(e.cabre || 0, e.va! * 6);
     const b = e.bras || 0, i = Math.min(1, Math.floor(b)), k = b - i, mix = (j: 0 | 1) => BRAS[i][j].map((x, n) => L(x, BRAS[i + 1][j][n], k)) as P3; if (this.a.weapon !== 'yumi') m.sabrer(this.arme(a), mix(0), mix(1), this.axe, this.flanc);
   }
   /** Coup seul de Mixamo : l'attaquant est placé pour que le milieu de sa lame touche au moment du coup, quelle que soit l'arme. */

@@ -9,11 +9,12 @@ src = pathlib.Path(sys.argv[1]); out = racine / 'src/assets/sons'; out.mkdir(par
 liste = {}; bande = []; place = 0; blanc = np.zeros(int(.12 * R), np.float32)
 for l in (ici / 'recette.txt').read_text().splitlines():
     if not l.strip() or l[0] == '#': continue
-    k, sid, ext = [x.strip() for x in l.split('|')]
+    k, sid, ext, *reste = [x.strip() for x in l.split('|')]; lent = float(reste[0]) if reste else 1  # 0.68 : plus lent et plus grave d'un tiers
     b = subprocess.run(['ffmpeg', '-v', 'error', '-i', src / f'{sid}.mp3', '-af', 'highpass=f=35', '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
     tout = np.frombuffer(b, np.float32); liste.setdefault(k, [])
     for e in ext.split():
         d, f = map(float, e.split('-')); a = tout[int(d * R):int(f * R)].copy()
+        if lent != 1: a = np.interp(np.arange(0, len(a) - 1, lent), np.arange(len(a)), a).astype(np.float32)
         fort = np.where(np.abs(a) > np.abs(a).max() * 10 ** (-38 / 20))[0]  # silences du début et de la fin
         a = a[max(0, fort[0] - 100):fort[-1] + 200]
         n = min(len(a) // 3, int((.5 if len(a) > 1.2 * R else .12) * R)); a[-n:] *= np.linspace(1, 0, n) ** 1.5; a[:80] *= np.linspace(0, 1, 80)

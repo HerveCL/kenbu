@@ -33,7 +33,12 @@ const place = sel => page.evaluate(s => { const q = document.querySelector(s)?.g
 
 await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await verifie('placement', 0); await photo('placement');
-await click('#autoPlace'); await verifie('placement fini', 1); await photo('placement-fini'); await click('#start');
+await click('#autoPlace'); await verifie('placement fini', 0); await photo('placement-fini');
+// tous placés : un seul sceau, au milieu du champ, dégagé ; « Replacer mes hommes » le fait partir (Hervé, 26/12/2026)
+{ const vu = () => page.evaluate(() => { const e = document.querySelector('#start'), q = e?.getBoundingClientRect(); return e && { mx: Math.abs((q.left + q.right) / 2 - innerWidth / 2), my: (q.top + q.bottom) / 2 / innerHeight, dessus: document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2) === e, n: document.querySelectorAll('.bsc,.psceau').length }; });
+  const s = await vu(); if (!s || s.mx > 2 || s.my < .3 || s.my > .6 || !s.dessus || s.n !== 1) note('placement fini', 'sceau « Commencer la bataille » pas au milieu du champ ' + JSON.stringify(s));
+  await page.click('#resetPlace'); if (await vu() || !(await page.$('#autoPlace')) || await page.isVisible('#pret')) note('placement fini', '« Replacer mes hommes » ne recommence pas le placement');
+  await click('#autoPlace'); await page.click('#start'); if (await page.isVisible('#pret')) note('plateau', 'le sceau de départ reste affiché'); }
 await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbuDebug.game.turn === 0);
 
 // plateau : rien de choisi, puis un pion, puis les points dépensés un à un
