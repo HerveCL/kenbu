@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
-import { partEcart } from '../src/ui/arena3d';
 
 type P = [type: S.UnitType, arme: S.WeaponKey, x: number, y: number];
 /** Arène sans obstacle ; ton clan (0) numéroté 1, 2…, l'ennemi 11, 12… ; c'est au n° `actif` de jouer. */
@@ -45,38 +44,38 @@ describe('le monomi', () => {
 });
 
 describe('le hatamoto', () => {
-  it('11 PV, solide et lent, pour 2 de renommée ; il ne protège qu\'un allié voisin', () => {
+  it('11 PV, solide et lent, pour 2 de renommée', () => {
     expect(S.TYPES.hatamoto).toMatchObject({ cost: 2, hp: 11, att: 2, def: 2, init: 1 }); expect(A.MOVE.hatamoto).toBe(2);
-    const a = scene([['hatamoto', 'katana', 2, 5], ['roi', 'katana', 2, 6], ['soldat', 'katana', 5, 7]], [['soldat', 'katana', 0, 0]]);
-    expect(A.aProteger(a, f(a, 1)).map(o => o.id)).toEqual([2]); expect(A.aProteger(a, f(a, 2))).toEqual([]);
-    expect(() => A.doProteger(a, 3)).toThrow(); A.doProteger(a, 2); expect(f(a, 1).protege).toBe(2); expect(a.active).not.toBe(1);
   });
-  /** Le hatamoto (1) garde un ashigaru (2), que l'ennemi (11) va frapper. */
-  const garde = (arme: S.WeaponKey, plus: P[] = [], pos: [number, number] = [2, 3]) => { const a = scene([['hatamoto', 'katana', 2, 5], ['soldat', 'katana', 2, 4], ...plus], [['cavalier', arme, ...pos]], 11); f(a, 1).protege = 2; return a; };
-  it('reçoit le coup au contact avec sa propre DÉF ; l\'allié n\'a rien ; un seul coup', () => {
-    const a = garde('katana'), sans = garde('katana'); delete f(sans, 1).protege; const t = vise(a, 2)!;
-    expect(t.pour).toBe(1); expect(t.dmg).toBeLessThan(vise(sans, 2)!.dmg); const pv = [f(a, 1).hp, f(a, 2).hp];
-    A.doAttack(a, 2); expect([f(a, 1).hp, f(a, 2).hp]).toEqual([pv[0] - t.dmg, pv[1]]); expect(a.bouclier).toEqual({ par: 1, de: 2 }); expect(f(a, 1).protege).toBeUndefined();
+  /** L'ennemi (11) frappe l'allié n° 2 ; le hatamoto (1) est à côté de lui, ou loin. */
+  const rempart = (pres: boolean, arme: S.WeaponKey = 'katana', allie: S.UnitType = 'roi', plusLui: P[] = [], pos: [number, number] = [2, 3]) => scene([['hatamoto', 'katana', ...(pres ? [2, 5] : [5, 7]) as [number, number]], [allie, 'katana', 2, 4]], [['roi', arme, ...pos], ...plusLui], 11);
+  const degats = (a: A.ArenaState, id = 2) => vise(a, id)!.dmg;
+  it('rempart : DÉF +1 pour l\'allié qui le touche, face au sabre comme à la flèche, et à deux contre un', () => {
+    expect(degats(rempart(false)) - degats(rempart(true))).toBe(1); expect(vise(rempart(true), 2)!.why).toContain('rempart'); expect(vise(rempart(false), 2)!.why).toBeUndefined();
+    expect(degats(rempart(false, 'yumi', 'soldat', [], [2, 1])) - degats(rempart(true, 'yumi', 'soldat', [], [2, 1]))).toBe(1);
+    const deux: P[] = [['soldat', 'katana', 1, 4]]; expect(degats(rempart(false, 'katana', 'roi', deux)) - degats(rempart(true, 'katana', 'roi', deux))).toBe(1);
   });
-  it('au kanabō, personne ne recule ; au nodachi, le second coup porte sur l\'allié d\'à côté, jamais deux fois sur lui', () => {
-    const k = garde('kanabo'), ou = [f(k, 1), f(k, 2)].map(o => [o.x, o.y]); A.doAttack(k, 2); expect([f(k, 1), f(k, 2)].map(o => [o.x, o.y])).toEqual(ou);
-    const n = garde('nodachi'); expect(vise(n, 2)!.also?.id).not.toBe(1);
+  it('rien contre un kanabō, qui ignore la DÉF ; jamais moins d\'un dégât', () => {
+    const net = (pres: boolean) => { const t = vise(rempart(pres, 'kanabo'), 2)!; return t.dmg - (t.bump || 0); }; // sans le choc de celui qui ne peut pas reculer
+    expect(net(true)).toBe(net(false));
+    const a = rempart(true); f(a, 11).s.att = -9; expect(degats(a)).toBe(1);
   });
-  it('s\'il ne touche plus son allié, il ne le protège plus', () => {
-    const a = garde('katana'); Object.assign(f(a, 1), { x: 5, y: 7 }); expect(vise(a, 2)!.pour).toBeUndefined();
+  it('lui-même n\'y gagne rien seul ; deux hatamoto côte à côte se renforcent, une seule fois chacun', () => {
+    const a = rempart(true); expect(A.rempart(a, f(a, 1))).toBe(false); expect(A.rempart(a, f(a, 2))).toBe(true);
+    const n = (k: number) => { const s = scene([['hatamoto', 'katana', 2, 4], ...([['hatamoto', 'katana', 2, 5], ['hatamoto', 'katana', 1, 4]] as P[]).slice(0, k)], [['roi', 'katana', 2, 3]], 11); return degats(s, 1); };
+    expect([n(0) - n(1), n(0) - n(2)]).toEqual([1, 1]);
   });
-  it('la protection finit au début de son prochain tour', () => {
-    const a = scene([['hatamoto', 'katana', 2, 6], ['soldat', 'katana', 2, 7]], [['soldat', 'katana', 0, 0]]); A.doProteger(a, 2);
-    for (let i = 0; i < 6 && a.active !== 1; i++) { expect(f(a, 1).protege).toBe(2); A.pass(a); } expect(a.active).toBe(1); expect(f(a, 1).protege).toBeUndefined();
+  it('s\'ajoute au « côte à côte » des ashigaru', () => {
+    const cote = (h: [number, number]) => degats(scene([['hatamoto', 'katana', ...h], ['soldat', 'katana', 2, 4], ['soldat', 'katana', 1, 4]], [['roi', 'nodachi', 2, 3]], 11));
+    expect(cote([5, 7]) - cote([2, 5])).toBe(1);
   });
-  it('l\'adversaire protège son daimyō blessé quand il n\'a rien de mieux à faire ; jamais en Facile', () => {
-    const a = () => { const s = scene([['cavalier', 'nodachi', 2, 5]], [['hatamoto', 'katana', 4, 1], ['roi', 'katana', 3, 1]], 11); f(s, 12).hp = 3; return s; };
-    expect(A.aiChoose(a(), 'normal').at(-1)).toMatchObject({ type: 'protege', id: 12 });
-    for (let k = 0; k < 5; k++) expect(A.aiChoose(a(), 'facile').at(-1)!.type).not.toBe('protege');
+  it('ce qui est annoncé est ce qui arrive ; le bonus tombe avec le hatamoto', () => {
+    const a = rempart(true), pv = f(a, 2).hp, d = degats(a), sans = degats(rempart(false)); f(a, 1).hp = 0; expect(degats(a)).toBe(sans); f(a, 1).hp = 11;
+    A.doAttack(a, 2); expect(f(a, 2).hp).toBe(pv - d);
   });
-  it('à l\'image : il s\'avance, tient sa place le temps du coup, puis revient', () => {
-    const e = { t0: 0, arrive: 100, repart: 200, fin: 300 };
-    expect(partEcart(e, 0)).toBe(0); expect(partEcart(e, 150)).toBe(1); expect(partEcart(e, 300)).toBe(0); expect(partEcart(e, 50)).toBeGreaterThan(0);
+  it('sans rien à frapper, celui de l\'adversaire reste à côté de son daimyō', () => {
+    const a = scene([['roi', 'katana', 2, 7]], [['hatamoto', 'katana', 4, 1], ['roi', 'katana', 2, 1]], 11), act = A.aiChoose(a, 'normal')[0];
+    expect(act).toMatchObject({ type: 'move' }); expect(A.dist(act as A.Pos & typeof act, f(a, 12))).toBe(1);
   });
 });
 

@@ -1,6 +1,6 @@
 /** Étiquettes au-dessus des guerriers de l'arène (choix d'Hervé, 25/12/2026) : un seul style, le petit rectangle noir, à la place des grands pictos
  *  cernés et du cadre rouge des dégâts. Sur une même ligne, deux rectangles séparés : à gauche ce qu'est ce guerrier (chevrons de rang, sigle de sa troupe, arme, étoiles, puis
- *  les pictos de son état : garde, côte à côte, ordre, protégé), à droite ce que ton coup lui fait (charge, deux contre un, dégâts). L'arène dit quoi montrer
+ *  les pictos de son état : garde, côte à côte, ordre, rempart), à droite ce que ton coup lui fait (charge, deux contre un, dégâts). L'arène dit quoi montrer
  *  et où (`Arena3D.etiquettes`) ; tout garde la même taille à l'écran quel que soit le zoom. */
 import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { WEAPONS } from '../engine/board';

@@ -443,7 +443,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, ordres = 0, proteges = 0, replis = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, ordres = 0, replis = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -654,7 +654,6 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             await reprendreVite(); } }
         else if (a.type === 'garde') { await page.click('#aGarde'); gardes++; } // la garde se joue avec son bouton : « Terminer » à la place laissait le pion sans défense (GitHub, 25/12/2026)
         else if (a.type === 'ordre') { await page.click('#aOrdre'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); ordres++; }
-        else if (a.type === 'protege') { await page.click('#aProtege'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); proteges++; }
         else if (a.type === 'repli') { await page.click('#aRepli'); replis++; }
         else if (a.type === 'soin') await page.click('#aHeal'); // le soin ne coûte pas le tour : « Terminer » à la place passait la main, et le geste suivant attendait pour rien (GitHub, 25/12/2026)
         else await page.click('#aPass');
@@ -807,7 +806,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (!pauseChecked) note(vp.name, 'temps d\'arrêt de l\'adversaire jamais mesuré');
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
-  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| ordres', ordres, '| protections', proteges, '| replis', replis, '| sauvegarde testée', savedChecked);
+  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| ordres', ordres, '| replis', replis, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');
   if (fin.w === null) note(vp.name, 'partie non terminée');
   if (!savedChecked) note(vp.name, 'sauvegarde non testée');
