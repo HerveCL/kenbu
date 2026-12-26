@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import DONNEES from '../src/assets/coups/coups.json';
 import { BRAS, bruitsDe, decisif, dureeDe, etatA, genreDe, Monture, Pantin, plansDe, SCENES, scenesDe, tirer, type Genre, type Scene } from '../src/ui/coupDecisif';
 import type { UnitType } from '../src/engine/board';
+import { PRISE_CAVALIER } from '../src/ui/anim3d';
 
 const h = (id: number, owner: 0 | 1, type: UnitType) => ({ id, owner, type });
 const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref', 'cheval'], TOUTES = Object.keys(SCENES) as Scene[];
@@ -101,7 +102,7 @@ describe('gestes repris par les figurines', () => {
 describe('le cavalier tient son sabre', () => {
   const X = new THREE.Vector3(0, 0, 1), Z = new THREE.Vector3(-1, 0, 0);
   ['levé', 'au contact', 'derrière lui'].forEach((nom, n) => it('bras ' + nom, () => { const [m, l] = BRAS[n];
-    const { racine, os } = homme(), main = os.get('RightHand')!, coude = os.get('RightForeArm')!, w = new THREE.Group(); w.position.set(0, 0.085, 0.02); w.quaternion.set(0.3, 0.1, 0.5, 0.8).normalize(); main.add(w);
+    const { racine, os } = homme(), main = os.get('RightHand')!, coude = os.get('RightForeArm')!, w = new THREE.Group(); w.position.copy(PRISE_CAVALIER.at); w.quaternion.copy(PRISE_CAVALIER.tenue); main.add(w);
     const q0 = w.quaternion.clone(), p0 = w.position.clone(), h0 = main.quaternion.clone(), mt = new Monture(racine); mt.sabrer(w, m, l, X, Z); racine.updateMatrixWorld(true);
     const dans = (v: THREE.Vector3) => v.applyQuaternion(w.quaternion), lame = dans(new THREE.Vector3(0, 1, 0)), monde = lame.clone().applyQuaternion(main.getWorldQuaternion(new THREE.Quaternion())), voulu = new THREE.Vector3().addScaledVector(X, l[0]).addScaledVector(Z, l[1]).setY(l[2]).normalize();
     expect(monde.dot(voulu)).toBeGreaterThan(0.999); // la lame va où la scène le demande

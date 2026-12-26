@@ -40,8 +40,34 @@ export const GRIP = {
   l: { axis: new THREE.Vector3(-0.045, 0.014, -0.047).normalize(), at: new THREE.Vector3(0, 0.085, 0.02) },
 };
 
-/** Sabre du cavalier au repos, dans le repère du corps : pointe devant (+z) et relevée. */
-export const RIDER_BLADE = new THREE.Vector3(0, 0.5, 1).normalize();
+/** Repère d'une prise : la lame le long de `a`, le tranchant du côté de `b`. */
+export const reperePrise = (a: THREE.Vector3, b: THREE.Vector3) => { const y = b.clone().addScaledVector(a, -b.dot(a)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, y, a.clone().cross(y))); };
+/** Du repère « lame, tranchant » à celui des armes du jeu : lame en +y, tranchant en +x (côté bombé). */
+const TRANCHANT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)));
+/** Prise des deux cavaliers (repère de leur main droite ; Hervé, 26/12/2026 : ils ne tenaient pas leur sabre, la poignée passait à côté du poing).
+ *  La lame sort du côté du pouce, à l'inverse de `GRIP`, et leurs doigts se referment plus loin du poignet que ceux des figurines à pied. */
+export const PRISE_CAVALIER = (() => {
+  const { axis, at } = GRIP.r, y = new THREE.Vector3(0, 1, 0).addScaledVector(axis, -axis.y).normalize(), doigts = new THREE.Vector3(0, 1, 0);
+  const lame = axis.clone().negate();
+  return { lame, at: at.clone().addScaledVector(y, 0.07).addScaledVector(axis.clone().cross(y), -0.043),
+    tenue: reperePrise(lame, doigts).multiply(TRANCHANT) };
+})();
+
+/** Bras du sabre au repos, à cheval : écarté du corps, puis avant-bras plié (radians). Laissée pendante, la main se perdait dans les pans de l'armure ;
+ *  l'avant-bras levé relève aussi la pointe. */
+const EN_SELLE: [string, THREE.Vector3, number][] = [['RightArm', new THREE.Vector3(0, 0, 1), -0.32], ['RightForeArm', new THREE.Vector3(1, 0, 0), -0.55]];
+const places = new WeakSet<THREE.AnimationClip>();
+/** Corrige l'attente une fois pour toutes, dans le geste lui-même : les fondus vers les autres gestes restent doux. */
+function mettreEnSelle(clip: THREE.AnimationClip, mixer: THREE.AnimationMixer, a: THREE.AnimationAction, body: THREE.Object3D, bones: THREE.Object3D[]) {
+  if (places.has(clip)) return; places.add(clip); a.play();
+  for (const [nom, axe, angle] of EN_SELLE) {
+    const os = bones.find(b => b.name === nom), t = clip.tracks.find(t => t.name === nom + '.quaternion'); if (!os?.parent || !t) continue;
+    mixer.setTime(0); body.updateMatrixWorld(true);
+    const p = body.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(os.parent.getWorldQuaternion(new THREE.Quaternion())), R = new THREE.Quaternion().setFromAxisAngle(axe.clone().applyQuaternion(p.invert()), angle), q = new THREE.Quaternion();
+    for (let i = 0; i < t.values.length; i += 4) q.fromArray(t.values, i).premultiply(R).toArray(t.values, i);
+  }
+  mixer.setTime(0);
+}
 
 /** Arc de l'éclaireur et du garde du corps hors du tir, dans le repère du corps : debout, un peu penché vers l'avant, corde vers l'archer.
  *  Leur pose de combat lève le poing gauche devant la poitrine : l'arc suivait le poing, à plat contre eux (Hervé, 26/12/2026).
@@ -254,6 +280,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   }
   body.scale.setScalar(FIG_H * (hf ? MOUNTED_H : 1) / total);
   const { bones, mixer, act } = rig(af, riderBox, peint(af, opts.owner));
+  if (hf && af.clips.idle) mettreEnSelle(af.clips.idle, mixer, act('idle')!, body, bones);
   if (opts.plateau) { [act('walk'), horse?.act('walk')].forEach(a => { if (a) a.timeScale = PLATEAU_PAS; }); g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
@@ -261,14 +288,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     if (hand) {
       let unit = 1; for (let o: THREE.Object3D | null = hand; o && o !== riderBox; o = o.parent) unit *= o.scale.x; // os en centimètres (cavalier Meshy)
       w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at).divideScalar(unit);
-      if (hf && side === 'r') { // à cheval, la main n'est pas tournée comme chez les figurines à pied : la lame partait vers l'arrière (Hervé, 21/12/2026) ;
-        // on vise dans le repère du corps, main dans sa pose d'attente : pointe devant, relevée
-        const ia = act('idle'); if (ia) { ia.play(); mixer.update(0); }
-        body.updateMatrixWorld(true);
-        const qh = hand.getWorldQuaternion(new THREE.Quaternion()), qb = body.getWorldQuaternion(new THREE.Quaternion());
-        const inHand = RIDER_BLADE.clone().applyQuaternion(qh.invert().multiply(qb)); // direction voulue : repère du corps → repère de la main
-        w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), inHand.normalize());
-      }
+      if (hf && side === 'r') { w.quaternion.copy(PRISE_CAVALIER.tenue); w.position.copy(PRISE_CAVALIER.at).divideScalar(unit); } // à cheval, à pleine main
       w.scale.setScalar(af.H * (opts.type === 'cavalier' && !hf ? RIDER_SCALE : 1) / unit); hand.add(w);
       if (side === 'l') bow = { w, hand, grip: w.quaternion.clone(), corde: w.userData.corde as Corde, droite: bones.find(b => b.name === 'RightHand'), paume: GRIP.r.at.clone().divideScalar(unit) };
     }
