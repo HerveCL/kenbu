@@ -7,7 +7,7 @@ import { serveur, lancerChrome } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
 const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
-const NB = { roi: 3 /* sans Kamon, qui raconte (Hervé, 26/12/2026) */, cavalier: 9, soldat: 19 };
+const NB = { roi: 3 /* sans Kamon, qui raconte (Hervé, 26/12/2026) */, cavalier: 9, soldat: 19, hatamoto: 6, monomi: 6, 'monomi-secours': 25, 'hatamoto-secours': 15 };
 
 async function tour(width, height) {
   const ctx = await browser.newContext({ viewport: { width, height } }); ctx.setDefaultTimeout(process.env.CI ? 90000 : 30000);
@@ -60,6 +60,12 @@ async function tour(width, height) {
   await page.click('.campement .bvisage'); await verifie('recrue', 'cavalier'); if (!/tombé au combat \(Kai\)/.test(await page.getAttribute('#galerie .vis.pris', 'title') || '')) dit('camp', 'un mort du clan est encore proposé');
   const n3 = await autre(2); await page.click('#galerie [data-fermer]');
   if (!(await page.textContent('.campement .cgrille')).includes(n3) || !(await page.evaluate(() => localStorage.getItem('kenbu.campagne.v1'))).includes(n3)) dit('camp', 'le visage choisi n\'est pas gardé');
+  // éclaireur et garde du corps : leurs six visages à eux (26/12/2026) ; quand les six sont morts, ceux des fantassins et des cavaliers prennent la relève
+  for (const t of ['monomi', 'hatamoto']) for (const secours of [false, true]) {
+    await page.evaluate(([t, secours]) => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.clan = d.c.clan.slice(0, 2); d.c.memorial = secours ? Array.from({ length: 6 }, (_, i) => ({ name: 'Mort', type: t, province: 'Kai', portrait: 50 + i })) : []; d.goto('camp'); }, [t, secours]);
+    await page.click(`.campement [data-act=rtype][data-type=${t}]`); await page.click('.campement [data-act=recruit]'); await page.click('.campement .bvisage'); await verifie(t + (secours ? '-secours' : ''), t + (secours ? '-secours' : ''));
+    const s = await src(); if (!s.includes(secours ? { monomi: 'hishi-soldat', hatamoto: 'hishi-cavalier' }[t] : 'hishi-' + t)) dit(t, 'visage inattendu : ' + s); await page.click('#galerie [data-fermer]');
+  }
   await ctx.close();
 }
 await Promise.all([tour(1920, 1080), tour(1366, 768), tour(1100, 600)]);

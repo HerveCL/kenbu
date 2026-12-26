@@ -164,7 +164,10 @@ async function tour(width, height) {
   // l'homme qui mène l'armée d'en face (Hervé, 24/12/2026) : son grand portrait, sa vie, et le combat en quatre lignes ; avec ou sans seigneur, au camp retranché, au château
   for (const [nom, clan, kind] of [['arrivee-kurogane', 'Kurogane', 'elite'], ['arrivee-yukishiro', 'Yukishiro', 'bataille'], ['arrivee-sans-seigneur', 'Shiranami', 'bataille'], ['arrivee-chateau', 'Kurogane', 'chateau']]) {
     await va(nom, `(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.step === 2); Object.assign(n, { kind: '${kind}', clan: '${clan}' }); delete n.goal; for (c.seed = 1; c.seed < 99; c.seed++) { d.goto('arrivee'); if (/à la tête du clan/.test(document.querySelector('.arr .titre').textContent) === ('${nom}' === 'arrivee-sans-seigneur')) break; } })()`, 1);
-    const a = await page.evaluate(async () => { const i = document.querySelector('.arr .apor img'); await i?.decode().catch(() => {}); return { grand: i?.naturalWidth, vie: document.querySelector('.arr .recit').textContent.length, titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
+    const a = await page.evaluate(async () => { const i = document.querySelector('.arr .apor img'); await i?.decode().catch(() => {});
+      // grand buste rangé dans une planche (Shiranami, Akagiri, Homura) : largeur d'une case de l'image reçue
+      const u = i && /url\("?([^")]+)/.exec(i.style.backgroundImage)?.[1], p = u && Object.assign(new Image(), { src: u }); await p?.decode().catch(() => {});
+      return { grand: p ? Math.round(p.naturalWidth * 100 / parseFloat(getComputedStyle(i).backgroundSize)) : i?.naturalWidth, vie: document.querySelector('.arr .recit').textContent.length, titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
     // la vie la plus longue permise (330 signes, tests/noms.test.ts) tient aussi, quel que soit le chef tiré
     const depasse = await deborde();
     if (depasse > 1) note(nom + suf, `une vie longue dépasse de ${Math.round(depasse)} px`);
