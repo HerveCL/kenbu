@@ -704,7 +704,7 @@ function optionsContenu(o: Onglet) {
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
     + '<h3>Image</h3>' + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
-  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p><h3>Campagne</h3>${ouiNon('Montrer les usages du temps', 'usages', !usagesMasques(), 'De courtes notes sur la vie des samouraïs')}`;
+  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>${ouiNon('Montrer les usages du temps', 'usages', !usagesMasques(), 'De courtes notes sur la vie des samouraïs')}`;
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
 }
