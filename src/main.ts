@@ -569,7 +569,7 @@ function departPage(o: { titre: string; gauche: string; cap: number; seigneur: b
     <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}<small title="${titreArme(c)}">${motArme(c) || '&nbsp;'}</small></div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
   const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : clan.length ? 'Place libre' : o.vide}</span></div>`).join('');
-  const recruter = `<div class="drec"><span class="rt">${reste ? 'Recruter' : 'Clan complet'}</span>${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${n > reste ? `disabled title="${reste ? 'Ta renommée ne suffit pas' : 'Clan complet'}"` : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}">${troupeIcon(t, 24)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}<b class="cout">${n}</b></button>`; }).join('')}</div>`;
+  const recruter = `<div class="drec" role="group" aria-label="${reste ? 'Recruter' : 'Clan complet'}">${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost; return `<button data-add="${t}" ${n > reste ? `disabled title="${reste ? 'Ta renommée ne suffit pas' : 'Clan complet'}"` : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}">${troupeIcon(t, 40)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}</button>`; }).join('')}</div>`;
   const manque = nameMsg || o.manque;
   return `<div class="depart" role="dialog" aria-modal="true" aria-label="${o.titre}"><div class="dfond"></div><div class="dpage">
     <div class="dreg"><h2>${o.titre}</h2>${o.gauche}</div>
