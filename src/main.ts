@@ -1286,27 +1286,44 @@ $('help').addEventListener('click', () => showTuto(0));
 
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
 function showAccueil(note = '') {
+  decouvre = false;
   const s = readSave(), cs = readCampaign(), el = $('accueil');
   el.innerHTML = `<picture><img class="accbg" src="${accueilPc}" alt=""></picture>
     <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
-    <div class="accbtns">${menuPrincipal(s, cs)}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
+    <div class="accbtns">${lignesMenu(menuPrincipal(s, cs))}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
   el.hidden = false;
 }
 function hideAccueil() {
   $('accueil').hidden = true;
   if (menuEnJeu) { menuEnJeu = false; (document.activeElement as HTMLElement | null)?.blur(); for (const fn of enAttente.splice(0)) fn(); }
 }
-/** Le menu principal (version A choisie par Hervé, 22/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
-function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
-  const b = (id: string, t: string, dit = '') => ({ id, t, dit }), l: ReturnType<typeof b>[] = [];
+interface Entree { id: string; t: string; dit?: string; lien?: Entree; sep?: boolean }
+let decouvre = false; // « Découvrir » est déplié à la place du menu
+/** Une entrée par ligne : la première porte le sceau ; sous une entrée, où on en est et, au besoin, un petit lien ; `sep` : un filet avant la ligne. */
+const lignesMenu = (l: Entree[], sceau = true) => l.map((x, i) => { const p = sceau && !i, sous = p || x.lien;
+  return `${x.sep ? '<span class="accsep"></span>' : ''}<button${p ? ' class="primary"' : ''} id="${x.id}">${x.t}${x.dit && !sous ? `<small>${x.dit}</small>` : ''}</button>${sous && x.dit ? `<span class="accou">${x.dit}${x.lien ? ` · <button class="lien" id="${x.lien.id}">${x.lien.t}</button>` : ''}</span>` : ''}`; }).join('');
+/** Le menu principal : jouer d'abord, puis « Découvrir », « Options » et « Quitter » (choix D d'Hervé, 26/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
+function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>): Entree[] {
+  const l: Entree[] = [], dansCampagne = menuEnJeu && campBattle && !campagneEnCours()?.genre, dansProvinces = menuEnJeu && campBattle && !!campagneEnCours()?.genre;
   const pions = (x: Game) => x.phase === 'placement' ? 'placement des pions' : `tour ${Math.floor(x.turnCount / 2) + 1}, ${[0, 1].map(o => x.units.filter(u => u.owner === o).length).join(' pions contre ')}`;
-  if (menuEnJeu) l.push(b('aBack', campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', arena ? 'combat en cours' : pions(g)));
-  else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
-  if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
-  const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
-  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), ...(!usagesVus().length ? [] : [b('aUsages', TITRE_USAGES)]), b('aHelp', 'Règles du jeu'), b('aIntro', 'Revoir l\'introduction'), b('aOpt', 'Options'));
-  l.push(b('aQuit', 'Quitter'));
-  return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
+  if (menuEnJeu) l.push({ id: 'aBack', t: campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', dit: arena ? 'combat en cours' : pions(g) });
+  else if (s) l.push({ id: 'aResume', t: 'Reprendre la partie', dit: pions(s.g) });
+  // une campagne en cours : en commencer une autre n'est plus qu'un petit lien sous « Reprendre »
+  if (cs && !dansCampagne) l.push({ id: 'aCampResume', t: 'Reprendre la campagne', dit: `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`, lien: { id: 'aCamp', t: 'en commencer une autre' } });
+  else l.push({ id: 'aCamp', t: cs ? 'Nouvelle campagne' : 'Campagne' });
+  const p = readCampaign('provinces');
+  if (!dansProvinces) l.push({ id: 'aProv', t: 'Les trois provinces', dit: p ? `en cours, ${Camp.prises(p).length} sur 3` : '' });
+  l.push({ id: 'aNew', t: 'Bataille rapide' }, { id: 'aDecouvrir', t: 'Découvrir', sep: true }, { id: 'aOpt', t: 'Options' }, { id: 'aQuit', t: 'Quitter' });
+  return l;
+}
+/** « Découvrir » : tout ce qui se lit ou se regarde. Toute nouvelle page de ce genre s'ajoute ici, jamais au menu lui-même. */
+const menuDecouvrir = (): Entree[] => [{ id: 'aHelp', t: 'Règles du jeu' }, { id: 'aClans', t: 'Les clans' }, ...(usagesVus().length ? [{ id: 'aUsages', t: TITRE_USAGES }] : []), { id: 'aIntro', t: 'Revoir l\'introduction' }, { id: 'aRetour', t: 'Retour', sep: true }];
+/** Le menu se déplie sur place : les lignes de « Découvrir » remplacent celles du menu, sans fenêtre ; « Retour » ou Échap y ramène. */
+function deplier(oui: boolean) {
+  decouvre = oui; const el = document.querySelector<HTMLElement>('#accueil .accbtns'); if (!el) return;
+  el.innerHTML = oui ? `<h2 class="acctit">Découvrir</h2>${lignesMenu(menuDecouvrir(), false)}` : lignesMenu(menuPrincipal(readSave(), readCampaign()));
+  el.classList.remove('change'); void el.offsetWidth; el.classList.add('change');
+  $(oui ? 'aHelp' : 'aDecouvrir').focus();
 }
 /** Quitter : la version PC ferme sa fenêtre ; sur le web, une page n'a pas le droit de se fermer seule, on dit donc comment finir (Hervé, 22/12/2026). */
 function quitter() {
@@ -1322,13 +1339,14 @@ function ouvrirMenu() { if (atelier) { quitterAtelier(); return; } menuEnJeu = g
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
   if (!$('modal').hidden) { if (!$('accueil').hidden && document.querySelector('#modal #guideNon')) $('modal').hidden = true; else document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
-  if (!$('accueil').hidden) { if (menuEnJeu) hideAccueil(); return; }
+  if (!$('accueil').hidden) { if (decouvre) deplier(false); else if (menuEnJeu) hideAccueil(); return; }
   if (!$('campagne').hidden) { document.querySelector<HTMLElement>('.campagne:not(.marche) [data-act=home]')?.click(); return; }
   if (arena && ordonne !== null) { choisirOrdre(false); return; }
   ouvrirMenu();
 });
 $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
+  if (b.id === 'aDecouvrir' || b.id === 'aRetour') { deplier(b.id === 'aDecouvrir'); return; }
   if (b.id === 'aClans') { ouvrirClans('#aClans'); return; }
   if (b.id === 'aUsages') { ouvrirUsages('#aUsages'); return; }
   if (b.id === 'aHelp') { showTuto(0); return; }

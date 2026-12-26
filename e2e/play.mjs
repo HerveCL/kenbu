@@ -35,7 +35,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-pc/.test(a.src)) note(name, 'accueil : mauvaise image de fond ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== (withSave ? 'aResume,' : '') + 'aCamp,aProv,aNew,aClans,aHelp,aIntro,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== (withSave ? 'aResume,' : '') + 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
@@ -46,7 +46,7 @@ if (joue('divers')) for (const v of [{ name: 'acc-1920', width: 1920, height: 10
   page.on('pageerror', e => note(v.name, 'erreur JS ' + e.message));
   await page.goto(Q + 'seed=3');
   await checkAccueil(page, v.name, false);
-  await page.click('#aHelp');
+  await page.click('#aDecouvrir'); await page.click('#aHelp');
   if (await page.isHidden('#modal')) note(v.name, 'accueil : « Comment jouer » n\'ouvre pas l\'aide');
   await page.click('#tSkip');
   if (await page.isHidden('#accueil')) note(v.name, 'accueil : « Fermer » dans l\'aide ferme aussi l\'accueil');
@@ -192,7 +192,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await checkAccueil(page, vp.name, false);
   await page.evaluate(() => { window.kenbuFast = true; }); // sans vent dans les herbes derrière les pages : le dessin continu, sans carte graphique, bloquait le rechargement plus bas sur GitHub (26/12/2026)
   // 1) première visite : la page du clan présente les cinq troupes, les règles ne s'ouvrent plus d'elles-mêmes (Hervé, 26/12/2026) ; elles restent dans le menu
-  await page.click('#aHelp');
+  await page.click('#aDecouvrir'); await page.click('#aHelp');
   if (await page.isHidden('#modal')) note(vp.name, '« Règles du jeu » ne s\'ouvre pas depuis le menu');
   await page.screenshot({ path: `shots/${vp.name}-0-tuto.png` });
   let steps = 1;
@@ -226,7 +226,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
   if (await page.isHidden('#accueil')) note(vp.name, 'fermer les règles ouvertes depuis le menu ne ramène pas au menu');
-  await page.click('#aNew'); await page.click('#guideNon'); // toute première visite : « Apprendre en jouant » ou « Composer mon clan » (e2e/guide.mjs)
+  await page.click('#aRetour'); await page.click('#aNew'); await page.click('#guideNon'); // toute première visite : « Apprendre en jouant » ou « Composer mon clan » (e2e/guide.mjs)
   if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la première visite');
   if (await page.locator('.dpres [data-pres]').count() !== 5) note(vp.name, 'les cinq troupes ne se présentent pas à la première visite');
