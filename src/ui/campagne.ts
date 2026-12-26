@@ -570,7 +570,7 @@ const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
   rumeur: { t: 'Une rumeur au sanctuaire', p: 'Un pèlerin a vu les armées en marche. Il te dit qui t\'attend à la prochaine bataille, et la route au-delà.', yes: 'Écouter la rumeur' },
 };
 /** Chaque troupe demande une part de la renommée (« bannières » avant le 23/12/2026), qui est le plafond du clan à la prochaine bataille : explication commune au camp et au sanctuaire (Hervé, 21/12/2026 : « de quel point s'agit-il ? »). */
-const PTS_TXT = (cap: number) => `Ta renommée, ${cap} à la prochaine bataille, dit combien de troupes te suivent : daimyō ${S.TYPES.roi.cost}, kiba-musha ${S.TYPES.cavalier.cost}, ashigaru ${S.TYPES.soldat.cost}.`;
+const PTS_TXT = (cap: number) => `Ta renommée, ${cap} à la prochaine bataille, dit combien de troupes te suivent : daimyō ${S.TYPES.roi.cost}, kiba-musha et hatamoto ${S.TYPES.cavalier.cost}, ashigaru et monomi ${S.TYPES.soldat.cost}.`;
 function drawSanctuary() {
   const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event || 'offrande'];
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), free = cap - pts, need = S.TYPES.cavalier.cost;

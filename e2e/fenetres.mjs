@@ -51,6 +51,7 @@ async function tour(width, height) {
       return { trop: Math.round(bas - c.top), fl: fl.join(), fermer: document.querySelector('.rfermer').getBoundingClientRect().bottom > z.top + 6 }; });
     if (m.trop > 0) regles(`chapitre ${i} : le contenu passe ${m.trop} px sous les noms des chapitres`); if (m.fl !== (i === 1 || i === 9 ? 'true' : 'true,true')) regles(`chapitre ${i} : flèches ${m.fl}`);
     if (m.fermer) regles('« Fermer » touche la page');
+    if (i === 2 && !/6 de renommée\s+Dépense-les pour composer ton clan : un daimyō en vaut 3, un kiba-musha ou un hatamoto 2, un ashigaru ou un monomi 1\.$/.test(await page.textContent('.rintro'))) regles('phrase de la renommée (mots d\'Hervé, 24/12/2026) changée');
     if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
       const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
       const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
