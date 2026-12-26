@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard, natureArena, solVersion, solPoids, SOL_PEINT } from '../src/ui/nature3d';
 import { existsSync } from 'node:fs';
-import { toWorld } from '../src/ui/hexmath';
+import { toWorld, arCell, arSize, arWorld, AR_CASE } from '../src/ui/hexmath';
 import { fondStyle, areneStyle, herbesOn } from '../src/ui/decor3d';
 import { isPin, isRoche, BOIS } from '../src/ui/objets3d';
 
@@ -48,12 +48,30 @@ test('fond peint : le sol du plateau se perd dans la brume loin des cases, pas s
 });
 
 const inGrid = (p: { x: number; z: number }, ex: number, ez: number) => Math.abs(p.x) < ex / 2 && Math.abs(p.z) < ez / 2;
+// Hervé, 26/12/2026 : trop de différence entre le décor et l'arène, un sol naturel avec des herbes, où les cases se lisent toujours
+test('arène : herbe rase et petites pierres sur les cases, rien de haut ni au milieu', () => {
+  const { ex, ez } = arSize({ w: 6, h: 8 });
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) {
+    const a = natureArena(ex, ez, t, { style: 'sol', fondu: true }), m = a.getObjectByName('herbesCases') as THREE.InstancedMesh, cas = m.geometry.attributes.aCase, mt = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
+    let dedans = 0, bord = 0; const vues = new Set<number>();
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mt); mt.decompose(p, q, s); const c = arCell(p.x, p.z, { w: 6, h: 8 });
+      assert.strictEqual(cas.getX(i), c ? c.x * 8 + c.y + 1 : 0, t + ' : chaque touffe connaît sa case, pour en prendre la teinte'); if (!c) continue;
+      dedans++; vues.add(cas.getX(i)); assert.ok(s.y < 0.26, t + ' : herbe trop haute sur une case ' + s.y.toFixed(2));
+      const w = arWorld(c.x, c.y, { w: 6, h: 8 }), dx = Math.abs(p.x - w.x), dz = Math.abs(p.z - w.z); if (AR_CASE / 2 - Math.max(dx, dx / 2 + dz * Math.sqrt(3) / 2) < 0.045) bord++; }
+    assert.ok(dedans > 1500 && vues.size >= 40, `${t} : sol trop nu (${dedans} touffes, ${vues.size} cases)`);
+    assert.ok(bord / dedans < 0.05, t + ' : les bords des cases doivent rester dégagés ' + (bord / dedans).toFixed(3)); // 16 % de la surface
+    const poses = (a.userData.poses as any[]).filter(o => o.surCase); assert.ok(poses.length >= 8, t + ' : petites pierres au bord des cases');
+    assert.equal(new Set(poses.map(o => o.k)).size, 1, t + ' : une seule sorte d\'objet sur les cases (GitHub, 26/12/2026 : quatre sortes de pierres faisaient dépasser les 120 dessins par image)');
+    for (const o of poses) { const c = arCell(o.x, o.z, { w: 6, h: 8 })!, w = arWorld(c.x, c.y, { w: 6, h: 8 }); assert.ok(o.h <= 0.2 && Math.hypot(o.x - w.x, o.z - w.z) > 0.35, `${t} : ${o.k} trop haut ou au milieu d'une case`); }
+    assert.ok(!natureArena(ex, ez, t, { style: 'sol', herbes: false }).getObjectByName('herbesCases'), '?herbes=non les retire');
+  }
+});
 test('arène : décor du terrain autour et jamais sur les cases', () => {
   const ex = 8, ez = 6;
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) {
     const a = natureArena(ex, ez, t, { style: 'sol', fondu: true });
-    if (a.getObjectByName('herbesHautes')) assert.ok(tufts(a).every(p => !inGrid(p, ex - 0.2, ez - 0.2)), t + ' : touffes sur les cases (Hervé, 22/12/2026 : non)');
-    for (const p of a.userData.poses) assert.ok(!inGrid(p, ex, ez), `${t} : objet ${p.k} posé sur une case (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+    if (a.getObjectByName('herbesHautes')) assert.ok(tufts(a).every(p => !inGrid(p, ex - 0.2, ez - 0.2)), t + ' : hautes herbes sur les cases (Hervé, 22/12/2026 : non ; seulement de l\'herbe rase, 26/12/2026)');
+    for (const p of a.userData.poses.filter((p: any) => !p.surCase)) assert.ok(!inGrid(p, ex, ez), `${t} : objet ${p.k} posé sur une case (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
   }
   const col = natureArena(ex, ez, 'colline', { style: 'sol' }).userData.poses as { k: any }[];
   assert.ok(col.filter(p => isRoche(p.k)).length >= 8 && col.some(p => isPin(p.k)), 'colline : rochers et pins autour (montagne)');
@@ -127,7 +145,7 @@ test('arène du marais : troncs et rochers dans l\'eau, jamais sur les cases', (
     assert.ok(poses.filter(q => q.k === 'iris').length >= 6, 'iris au bord de l\'eau');
     assert.ok(!a.getObjectByName('troncs'), 'troncs du code remplacés par ceux de Meshy');
     assert.ok(poses.filter(q => isRoche(q.k)).length >= 4, 'rochers dans l\'eau');
-    for (const q of poses) assert.ok(!inGrid(q, ex, ez), 'objet sur une case');
+    for (const q of (poses as any[]).filter(q => !q.surCase)) assert.ok(!inGrid(q, ex, ez), 'objet sur une case');
     assert.ok(a.getObjectByName('roseaux') && a.getObjectByName('herbesHautes'), 'roseaux et touffes de végétation');
   }
 });

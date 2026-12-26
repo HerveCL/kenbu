@@ -377,7 +377,7 @@ const effacerCase = survolCase([$('board3d'), $('board')], e => {
 });
 
 /** Étiquette du pion survolé dans l'arène (PC) : une fine ligne avec chevrons de rang, arme et étoiles, sans nom ni PV (Hervé, 21/12/2026). Posée au-dessus de sa tête. */
-/** Zone de mouvement d'un adversaire, en filigrane, tant que la souris est sur sa figurine ou sur son portrait (Hervé, 24/12/2026 : il fallait
+/** Zone de mouvement d'un autre guerrier, allié (Hervé, 26/12/2026) ou adversaire, tant que la souris est sur sa figurine ou sur son portrait (Hervé, 24/12/2026 : il fallait
  *  cliquer sur lui, et la caméra partait). Sur la figurine d'un ennemi qu'on peut attaquer, on vise pour frapper : la zone
  *  n'y vient que si la souris s'y arrête (Hervé, 25/12/2026 : de deux ashigaru côte à côte, l'un ne montrait jamais la sienne) ; son portrait la montre tout de suite. Refaite si les pions bougent, absente pendant sa marche et une fois le combat fini. */
 const ARRET_CIBLE = 700; // ms
@@ -386,10 +386,10 @@ function zoneSurvol() {
   if (!a3d) return;
   const A = arena && !arena.done && !arena.A.winner && !a3d.enScene() ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
   const vise = portraitSurvole === null && id !== null && assauts().has(id) && performance.now() - survoleT0 < ARRET_CIBLE;
-  const vu = A && f && f.owner === 1 && Arena.debout(f) && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
+  const vu = A && f && !(f.owner === 0 && f.id === A.active) && Arena.debout(f) && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
   const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (Arena.debout(o) ? o.x + ',' + o.y : '-'))].join() : '';
   if (sig === zoneSig) return; zoneSig = sig;
-  a3d.zoneAdverse(vu && { id: vu.id, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
+  a3d.zoneAutre(vu && { id: vu.id, owner: vu.owner, x: vu.x, y: vu.y, cases: [...Arena.reach(A!, vu).values()].map(c => ({ x: c.x, y: c.y })) });
 }
 // ---------- attaquer en un seul geste (choix A d'Hervé, 25/12/2026) ----------
 /** Ennemis que le pion du joueur peut frapper ce tour-ci, avancée comprise ; recalculé quand l'arène change. */
@@ -900,7 +900,7 @@ $('overview').addEventListener('click', () => (arena ? a3d : b3d)?.overview());
 $('actionbar').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLButtonElement>('#afrise button[data-fig], #asheet button[data-fig]'); if (!b || !arena) return; const id = +b.dataset.fig!;
   if (alliesOrdre().includes(id)) { donnerOrdre(id); return; }
   if (b.closest('#asheet') && id !== arena.A.active && !arena.done && !arena.A.winner) { arenaFocus = null; render(); } else examine(id); }); // grand portrait : ramène toujours au pion qui joue, absent de la file
-// survoler un portrait montre la zone de cet adversaire, comme survoler sa figurine
+// survoler un portrait montre la zone de ce guerrier, comme survoler sa figurine
 $('actionbar').addEventListener('pointerover', e => { const b = e.pointerType === 'mouse' ? (e.target as Element).closest<HTMLElement>('#afrise button[data-fig], #asheet button[data-fig]') : null; portraitSurvole = arena && b ? +b.dataset.fig! : null; zoneSurvol(); if (ordonne !== null) viserOrdre(portraitSurvole);
   zoneRepli(!!(e.target as Element).closest('#aRepli')); });
 $('actionbar').addEventListener('focusin', e => zoneRepli(!!(e.target as Element).closest('#aRepli')));

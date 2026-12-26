@@ -279,13 +279,18 @@ export const VERTE = [0x5f6e3e, 0x6e7c48, 0x56643a, 0x7d8650];
 export const WIND = { uTime: { value: 0 } };
 /** Pions dans les herbes du plateau (x, z, rayon, force) : elles s'écartent sous leurs pas (Hervé, 23/12/2026). */
 export const PAS_MAX = 12;
+/** Cases de l'arène (6 × 8) vues par l'herbe qui y pousse : teinte de la zone montrée (rgb, force) et herbe couchée (0 à 1), pour que la case se lise à travers les brins (Hervé, 26/12/2026). */
+export const CASES_MAX = 48;
+export const TEINTE_CASE = { value: Array.from({ length: CASES_MAX }, () => new THREE.Vector4()) }, COUCHE_CASE = { value: new Array<number>(CASES_MAX).fill(0) };
+/** Touffe à semer : x, y, z, hauteur, puis si besoin largeur (1 = normale) et case de l'arène (numéro + 1, 0 = hors des cases). */
+export type Touffe = [number, number, number, number, number?, number?];
 export const PAS = { value: Array.from({ length: PAS_MAX }, () => new THREE.Vector4()) };
 /** Herbes hautes au vent (demande d'Hervé le 20/12/2026, comme dans Wartales) : touffes de brins courbés, foncés au pied, clairs
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
- *  place() renvoie [x, y, z, hauteur] ou null. */
-export function tallGrass(count: number, place: (r: () => number) => [number, number, number, number] | null, seed = 1, tones: number[] = herbesDeSaison(SECHE),
-  /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => [number, number, number, number] | null; seed: number; tones: number[] },
+ *  place() renvoie une touffe (voir `Touffe`) ou null. */
+export function tallGrass(count: number, place: (r: () => number) => Touffe | null, seed = 1, tones: number[] = herbesDeSaison(SECHE),
+  /** Autres touffes dans le même dessin (au plus `count` essais). */ plus?: { count: number; place: (r: () => number) => Touffe | null; seed: number; tones: number[] },
   /** brins par touffe et étages par brin : moins hors du champ, où l'herbe est basse et loin */ N = 9, S = 4) {
   const blades: G[] = [], r0 = rng(seed * 7 + 1);
   for (let i = 0; i < N; i++) { // brins de hauteur 1 (mis à l'échelle par touffe), courbés vers l'extérieur
@@ -302,8 +307,12 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
   }
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = WIND.uTime; sh.uniforms.uPas = PAS;
-    sh.vertexShader = `uniform float uTime; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace('#include <project_vertex>', `
+    sh.uniforms.uTime = WIND.uTime; sh.uniforms.uPas = PAS; sh.uniforms.uTeinte = TEINTE_CASE; sh.uniforms.uCouche = COUCHE_CASE;
+    sh.fragmentShader = 'varying vec4 vTeinte;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vTeinte.rgb, vTeinte.a );');
+    sh.vertexShader = `attribute float aCase; uniform vec4 uTeinte[${CASES_MAX}]; uniform float uCouche[${CASES_MAX}]; varying vec4 vTeinte;
+uniform float uTime; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace('#include <project_vertex>', `
+      vTeinte = vec4( 0.0 );
+      if ( aCase > 0.5 ) { int ic = int( aCase - 0.5 ); vTeinte = uTeinte[ic]; transformed.y *= 1.0 - uCouche[ic] * 0.6; }
       vec4 mvPosition = vec4( transformed, 1.0 );
       #ifdef USE_INSTANCING
         mvPosition = instanceMatrix * mvPosition;
@@ -329,16 +338,18 @@ export function tallGrass(count: number, place: (r: () => number) => [number, nu
   const mesh = new THREE.InstancedMesh(mergeGeometries(blades, false)!, mat, count + (plus?.count || 0));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
   let n = 0;
-  const semer = (count: number, place: (r: () => number) => [number, number, number, number] | null, r: () => number, tones: number[]) => { const max = n + count; for (let i = 0; i < count * 3 && n < max; i++) {
+  const cases = new Float32Array(count + (plus?.count || 0));
+  const semer = (count: number, place: (r: () => number) => Touffe | null, r: () => number, tones: number[]) => { const max = n + count; for (let i = 0; i < count * 3 && n < max; i++) {
     const p = place(r); if (!p) continue;
     e.set((r() - 0.5) * 0.15, r() * 6.28, (r() - 0.5) * 0.15); q.setFromEuler(e);
-    const s = p[3] * (0.75 + r() * 0.5), wd = s * (0.8 + r() * 0.5);
+    const s = p[3] * (0.75 + r() * 0.5), wd = s * (0.8 + r() * 0.5) * (p[4] ?? 1); cases[n] = p[5] ?? 0;
     m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, new THREE.Vector3(wd, s, wd)); mesh.setMatrixAt(n, m);
     c.set(tones[Math.floor(r() * tones.length)]).multiplyScalar(0.88 + r() * 0.24); mesh.setColorAt(n, c);
     n++;
   } };
   semer(count, place, rng(seed), tones); if (plus) semer(plus.count, plus.place, rng(plus.seed), plus.tones);
   mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'herbesHautes';
+  mesh.geometry.setAttribute('aCase', new THREE.InstancedBufferAttribute(cases, 1));
   mesh.frustumCulled = false; // le vent déplace les pointes au-delà de la boîte calculée
   mesh.raycast = () => {}; // le toucher passe à travers
   return mesh;
