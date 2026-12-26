@@ -791,7 +791,8 @@ function turnTag() {
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
   // rouleau de l'objectif (campagne), dès le placement ; pas dans l'arène
   const ob = $('objectif'); ob.hidden = arena !== null || !g.objective || (g.phase !== 'play' && g.phase !== 'placement');
-  ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc);
+  const aPlacer = g.phase === 'placement' && !!placing?.length;
+  ob.classList.toggle('grand', aPlacer); ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc, aPlacer);
 }
 /** PC : pion sélectionné, à gauche du bandeau (portrait, nom, vie en lames, chiffres nus), puis la chip du terrain où il se trouve. */
 function selChip() {
@@ -1027,7 +1028,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.add || d.del) jouer('B6'); else if (d.wc) jouer('B7');
   else if (/^(undo|aUndo|resetPlace|keep|campBack)$/.test(b.id)) jouer('B3');
-  else if ((b.classList.contains('primary') || b.classList.contains('bsc')) && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume|Back)$/.test(b.id)) jouer('B2');
+  else if ((b.classList.contains('primary') || b.classList.contains('bsc') || b.classList.contains('psceau')) && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume|Back)$/.test(b.id)) jouer('B2');
   else if (b.id !== 'aAuto') { // une fenêtre s'ouvre ou se ferme : papier ; sinon, petit toucher
     const avant = $('modal').hidden; setTimeout(() => jouer($('modal').hidden === avant ? 'B1' : 'B5'));
   }
