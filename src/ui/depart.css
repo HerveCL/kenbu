@@ -32,7 +32,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 /* recruter : cinq tuiles de papier, toujours à la même place, même quand le clan est complet (choix A d'Hervé, 26/12/2026) ;
    posée sur la page = on peut recruter, enfoncée et pâle = la renommée ne suffit pas */
 .drec{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px 0 6px}
-.drec button{position:relative;display:grid;grid-template:auto auto/auto minmax(0,1fr);align-content:center;column-gap:10px;row-gap:2px;height:92px;min-height:0;padding:0 10px;border:0;border-radius:4px;background:#fbf3df;box-shadow:0 1px 0 #fff inset,0 2px 5px #4a2c1840,0 0 1px #4a2c1880;font-size:22px;font-weight:700;text-align:left;white-space:nowrap}
+.drec button{position:relative;display:grid;grid-template:auto auto/auto minmax(0,1fr);align-content:center;column-gap:8px;row-gap:2px;height:92px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:#fbf3df;box-shadow:0 1px 0 #fff inset,0 2px 5px #4a2c1840,0 0 1px #4a2c1880;font-size:22px;font-weight:700;text-align:left;white-space:nowrap}
 .drec .trp{grid-row:1/3;align-self:center}
 .drec button>span:not(.rank){align-self:end;line-height:1.1}.drec .rank{align-self:start;justify-self:start}
 .drec button::after{content:"+";position:absolute;right:12px;bottom:6px;font-size:22px;line-height:1;opacity:.7}
@@ -40,6 +40,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .drec button:active:not(:disabled){box-shadow:0 0 1px #4a2c1880;transform:translateY(1px)}
 .depart .drec button:disabled{background:#4a2c180d;box-shadow:none;color:#4a2c1873;font-weight:700}.drec button:disabled .rank{color:inherit}.drec button:disabled::after{content:none}
 @media(max-width:1599px){.drec{gap:8px}.drec button{height:74px;font-size:17px;column-gap:8px}.drec .trp{width:34px;height:34px}}
+@media(max-width:1365px){.drec{gap:6px}.drec button{column-gap:6px;padding:0 7px}.drec .trp{width:28px;height:28px}}
 /* six places de taille fixe */
 .dgrille{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:4px 26px;align-items:center}
 .dpion{position:relative;display:flex;align-items:center;gap:14px;min-width:0}
