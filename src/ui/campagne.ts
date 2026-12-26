@@ -12,7 +12,7 @@ import { ficheHtml, ratelierHtml } from './armes';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
-import { ABREGE, embleme } from './bandeau';
+import { ABREGE, embleme, emblemeTitre } from './bandeau';
 import { poserAdversaire } from './blason';
 import * as C from '../engine/campaign';
 import { jourEtape, saisonDu, SAISONS, type Saison } from '../engine/temps';
@@ -21,7 +21,7 @@ import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, TerrainKey, WeaponKey } from '../engine/board';
 import { terrainPicto } from './statPictos';
-import { rankIcon, chevIcon, kamonIcon, kokuIcon, levee, troupeIcon } from './pictos';
+import { rankIcon, chevIcon, kokuIcon, levee, troupeIcon } from './pictos';
 import { GOAL, GOAL_ALT, GOAL_BONUS } from './objectif';
 import { portraitHtml } from './portraits';
 import { boutonVisage, ouvrirGalerie } from './galerie';
@@ -552,7 +552,7 @@ function drawCamp() {
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
-    <h2><span class="cclan">${kamonIcon(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
+    <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>
     ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta levée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
     <div class="crec">${recrue}
