@@ -33,7 +33,7 @@ const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.ani
 import { coup, marcher, jouer } from './son';
 import { fleche, trainee, volMs, FLECHE, EN_VOL } from './arc3d';
 import { maintenant } from './horloge';
-import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
+import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, ELAN_MS, PIVOT, PIVOT_MS, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
 /** Moment du geste de l'attaquant où le coup porte (part de sa durée) : le défenseur réagit alors. */
@@ -891,10 +891,11 @@ export class Arena3D {
       else if (!fast && moved) { // marche de case en case, tourné dans le sens de la marche (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
         const cells = this.trajet(v, e.cell, f, f.owner, f.course);
         const pts = [e.obj.position.clone(), ...cells.slice(1, -1).map(c => { const w = arWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, ARENA_TOP, w.z); }), to.clone()];
-        const pars = fuit?.id === f.id && retard ? retard + 260 : 0; // il encaisse le coup, puis s'éloigne
-        if (pars) this.passage = { par: fuit!.par, impact: now + retard, marche: now + pars };
-        e.walk = { pts, t0: now + pars, step: STEP_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
-        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS, pars);
+        const cap0 = e.obj.getObjectByName('figurine')?.rotation.y, demi = cap0 !== undefined && Math.abs(angleDiff(cap0, Math.atan2(pts[1].x - pts[0].x, pts[1].z - pts[0].z))) > PIVOT ? PIVOT_MS : 0; // il se tourne, puis part
+        const pars = (fuit?.id === f.id && retard ? retard + 260 : 0) + demi; // il encaisse le coup, puis s'éloigne
+        if (pars > demi) this.passage = { par: fuit!.par, impact: now + retard, marche: now + pars };
+        e.walk = { pts, t0: now + pars, step: STEP_MS, elan: ELAN_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
+        marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS, pars + ELAN_MS / 2);
       } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
       if (moved && !struck.includes(f.id)) { // fin de marche : tourné tout de suite vers l'ennemi collé à lui, sinon pose de repos
         const voisins = v.figs.filter(o => o.owner !== f.owner && dist(o, f) <= 1).map(o => { const w = arWorld(o.x, o.y, this.g); return Math.atan2(w.x - to.x, w.z - to.z); });
@@ -1072,8 +1073,8 @@ export class Arena3D {
     e.obj.traverse(o => { if (['wpn', 'hp', 'embleme'].includes(o.name) || o.name.startsWith('act')) o.visible = false; });
     const a = arWorld(e.cell.x, e.cell.y, this.g), b = arWorld(e.cell.x, e.cell.y + (bord ? 3 : -3), this.g), hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP);
     const pts = [e.obj.position.clone(), ...[1 / 3, 2 / 3, 1].map(k => { const x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k; return new THREE.Vector3(x, Math.max(hf(x, z), ARENA_TOP - 0.1), z); })];
-    e.walk = { pts, t0: now + retard, step: STEP_MS }; e.to = pts[3]; e.aim = e.faceNext = e.tween = undefined;
-    marcher(Array(3).fill(this.last!.terrain), e.f!.type, STEP_MS, retard);
+    e.walk = { pts, t0: now + retard, step: STEP_MS, elan: ELAN_MS }; e.to = pts[3]; e.aim = e.faceNext = e.tween = undefined;
+    marcher(Array(3).fill(this.last!.terrain), e.f!.type, STEP_MS, retard + ELAN_MS / 2);
     this.partants.push({ id, e, fin: now + retard + walkMs(e.walk), mats: null }); this.fxUntil = Math.max(this.fxUntil, now + retard + STEP_MS * 1.5); // le suivant n'attend pas qu'il ait disparu
   }
   /** S'efface en marchant : ses matières sont copiées, celles des autres figurines ne changent pas. */
@@ -1135,41 +1136,43 @@ export class Arena3D {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
       let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
-      if (e.walk && now < e.walk.t0) moving = true; // il attend le coup de l'ennemi qu'il quitte
+      let chemin = 0, recule = false;
+      if (e.walk && now < e.walk.t0) { moving = true; if (now >= e.walk.t0 - PIVOT_MS) heading = walkAt(e.walk, e.walk.t0).yaw; } // il attend le coup de l'ennemi qu'il quitte, ou se tourne avant de partir
       else if (e.walk) {
         const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
-        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; }
+        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; chemin = w.steps * AR_CASE; }
       }
       if (e.tween && now < e.tween.t0) { e.obj.position.copy(e.tween.from); moving = true; } // recul en attente du coup
       else if (e.tween) {
         const k = Math.min(1, (now - e.tween.t0) / 320), s = k * k * (3 - 2 * k);
         e.obj.position.lerpVectors(e.tween.from, e.to, s); e.obj.position.y += Math.sin(Math.PI * k) * (e.obj.getObjectByName('corps') ? 0.06 : 0.25);
-        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; }
+        if (k >= 1) { e.obj.position.copy(e.to); e.tween = undefined; } else { moving = true; walk = k; recule = true; }
       }
       const fo = e.obj.getObjectByName('figurine');
       if (e.faceNext) { moving = true; if (now >= e.faceNext.t0) { e.face = e.restYaw = e.faceNext.yaw; e.faceNext = undefined; } } // l'attaquant est arrivé : on se fait face
       if (fo && e.restYaw !== undefined) { // se tourne en douceur vers sa cible pour le coup, puis reste face à elle
         // tourné vers sa cible ? vérifié avant d'abandonner la visée : sur une machine très lente (CI, 21/12/2026), une seule image
         // tourne le pion d'un coup et la suivante arrive plus de 2 s après, la visée était abandonnée avant d'être notée
-        if (e.aim && !e.aim.faced && !heading && Math.abs(angleDiff(fo.rotation.y, e.aim.yaw)) < 0.05) { e.aim.faced = true; this.aimFaced.push(id); }
+        if (e.aim && !e.aim.faced && heading === null && Math.abs(angleDiff(fo.rotation.y, e.aim.yaw)) < 0.05) { e.aim.faced = true; this.aimFaced.push(id); }
         // l'abandon au bout de 2 s ne compte qu'après quelques images : la première image après le coup pouvait arriver plus de 2 s après lui,
         // la visée sautait avant que le pion ait pu se tourner (CI, 21/12/2026)
         if (e.aim) e.aim.frames = (e.aim.frames || 0) + 1;
         if (e.aim && now > e.aim.until && (e.aim.faced || (now > e.aim.until + 2000 && e.aim.frames! > 3))) e.aim = undefined;
-        const want = e.aim && !heading ? e.aim.yaw : heading ?? e.restYaw, dy = angleDiff(fo.rotation.y, want);
+        const want = e.aim && heading === null ? e.aim.yaw : heading ?? e.restYaw, dy = angleDiff(fo.rotation.y, want);
         if (heading !== null && Math.abs(dy) < 0.1 && !this.walkFaced.includes(id)) this.walkFaced.push(id);
         if (e.aim && Math.abs(dy) < 0.05 && !e.aim.faced) { e.aim.faced = true; this.aimFaced.push(id); }
         if (Math.abs(dy) > 1e-3) { fo.rotation.y = turnToward(fo.rotation.y, want, Math.PI / TURN_MS * Math.max(16, now - (this.lastFrame || now))); moving = true; }
-        if (heading === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
+        if (walk === null && Math.abs(dy) > TURN_STEPS) turnDir = dy > 0 ? 'L' : 'R'; // se tourne sur place : le cheval fait quelques pas
       }
       const p = animPart(e.obj); if (!p) return;
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
-        if (e.fx && e.fxOn !== e.fx) { e.fxOn = e.fx; ctl.play(e.fx.kind === 'touche' && e.f?.garde ? 'garde' : FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now), e.fx.lacher); } // en garde, il pare
-        ctl.loop(walk !== null ? 'prudent' : e.f?.garde ? 'garde' : 'idle');
+        const marche = walk !== null && !recule; // repoussé, il ne marche pas : il glisse sous le coup
+        ctl.loop(marche ? 'prudent' : e.f?.garde ? 'garde' : 'idle'); if (marche) ctl.avancer(chemin);
+        if (e.fx && e.fxOn !== e.fx && !marche) { e.fxOn = e.fx; ctl.play(e.fx.kind === 'touche' && e.f?.garde ? 'garde' : FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now), e.fx.lacher); } // en garde, il pare
         if (turnDir) ctl.turn(turnDir);
-        if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && now < e.fx.t0); if (on) moving = true; else e.fx = undefined; }
+        if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && (now < e.fx.t0 || e.fxOn !== e.fx)); if (on) moving = true; else e.fx = undefined; }
         e.wasWalking = walk !== null;
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });

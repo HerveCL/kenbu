@@ -24,7 +24,7 @@ export interface BakedAnim {
   lisse?: boolean;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
-export interface AnimFig { shootYaw?: number; horse?: AnimFig; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export interface AnimFig { shootYaw?: number; foulee?: Partial<Record<AnimRole, number>>; horse?: AnimFig; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
@@ -94,6 +94,23 @@ export function shootYaw(af: AnimFig) {
   if (!sh || !hd) return (af.shootYaw = 0);
   const d = hd.getWorldPosition(new THREE.Vector3()).sub(sh.getWorldPosition(new THREE.Vector3()));
   return (af.shootYaw = Math.hypot(d.x, d.z) > 1e-4 ? Math.atan2(d.x, d.z) : 0);
+}
+
+/** Distance parcourue par une boucle de marche (repère de la figurine), pieds posés au sol : un pied posé doit rester
+ *  sur place, il recule donc de ce que le corps avance. Mesurée une fois ; sert à régler les jambes sur le chemin fait. */
+export function foulee(af: AnimFig, role: AnimRole) {
+  const vu = af.foulee?.[role]; if (vu !== undefined) return vu;
+  const clip = af.clips[role]; let total = 0;
+  if (clip) {
+    const root = new THREE.Group(), bones = af.data.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
+    af.data.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : root).add(bones[i]));
+    const pieds = bones.filter(b => /^(Left|Right)ToeBase$|^(front|rear)Toe/.test(b.name)), mixer = new THREE.AnimationMixer(root), N = 60; mixer.clipAction(clip).play();
+    const pos = Array.from({ length: N + 1 }, (_, i) => { mixer.setTime(clip.duration * Math.min(i / N, 0.9999)); root.updateMatrixWorld(true); return pieds.map(b => b.getWorldPosition(new THREE.Vector3())); });
+    // un pied posé recule d'un pas régulier : vitesse médiane de chaque pied pendant qu'il recule (le cheval lève à peine les siens, on ne peut pas se fier à leur hauteur)
+    const v = pieds.map((_, j) => { const r = pos.slice(1).map((p, i) => pos[i][j].z - p[j].z).filter(d => d > 0).sort((a, b) => a - b); return (r[r.length >> 1] || 0) * N; });
+    total = v.reduce((a, b) => a + b, 0) / (v.length || 1);
+  }
+  return ((af.foulee ??= {})[role] = total);
 }
 
 /** Figurines fines (Hervé, 21/12/2026 : personnages un peu faibles ; tools/objets/hd.py) : forme de l'original détaillé,
@@ -195,6 +212,8 @@ export interface AnimCtl {
   play(role: AnimRole, delayMs?: number, /** tir : moment où la flèche part, en ms après le début du geste */ lacherMs?: number): void;
   /** Marche, attente ou garde ; une figurine sans marche prudente ni parade garde sa marche et son attente. */
   loop(role: Allure): void;
+  /** En marche : les jambes suivent le chemin fait (distance depuis le départ, dans la scène), pour que les pieds posés ne glissent pas. */
+  avancer(chemin: number): void;
   /** Durée d'un geste (secondes). */
   secondes(role: AnimRole): number;
   /** Avance l'animation jusqu'à l'instant `now` (ms) ; vrai tant qu'un geste est en cours. */
@@ -319,6 +338,9 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     a.reset(); if (r !== 'garde') return a.setLoop(THREE.LoopRepeat, Infinity);
     const d = a.getClip().duration; a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = d / ROLE_SECONDS.garde!; if (tenue) a.time = d * 0.999; return a;
   };
+  /** L'allure d'avant un geste ne s'efface qu'au début du geste, pas pendant l'attente : sinon la figurine se figeait peu à peu (Hervé, 26/12/2026). */
+  let effacer: { a: THREE.AnimationAction; m: THREE.AnimationMixer; t: number }[] = [];
+  const effacerA = (a: THREE.AnimationAction | null, m: THREE.AnimationMixer, fondu: number, delayMs: number) => { if (!a) return; if (delayMs > 0) effacer.push({ a, m, t: m.time + delayMs / 1000 }); else a.fadeOut(fondu); };
   const ctl: AnimCtl = {
     mixer, role: 'idle', once: null, started: 0, last: 0,
     secondes: r => secondes(af, r),
@@ -327,10 +349,17 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       horseLoop(r === 'walk' || r === 'prudent' ? 'walk' : 'idle');
       if (hf && (r === 'walk' || r === 'prudent')) r = 'idle'; // à cheval, le cavalier reste assis : c'est le cheval qui marche
       if (ctl.once === 'death' || (ctl.role === r && !ctl.once)) { ctl.role = r; return; }
-      const prev = ctl.role; ctl.role = r; if (ctl.once) return; // le geste en cours finit d'abord
+      const prev = ctl.role; ctl.role = r;
+      if (ctl.once && r !== 'walk' && r !== 'prudent') return; // le geste en cours finit d'abord
+      if (ctl.once) { act(ctl.once)?.fadeOut(0.15); ctl.once = null; tir = null; effacer = []; } // il part : les jambes d'abord, sinon il glissait figé dans son geste
       const a = act(r), p = act(prev); if (!a) return;
-      relancer(a, r).fadeIn(0.2).play(); if (p && p !== a) p.fadeOut(0.2);
+      relancer(a, r).play(); if (ctl.last) a.fadeIn(0.2); if (p && p !== a) { if (ctl.last) p.fadeOut(0.2); else p.stop(); } // figurine redessinée en pleine marche : tout de suite dans le pas
       if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
+    },
+    avancer(chemin) {
+      const f = hf || af, m = horse || { act }, r: AnimRole = hf ? 'walk' : ctl.role, a = m.act(r); if (!a || (r !== 'walk' && r !== 'prudent')) return;
+      const d = foulee(f, r) * body.getWorldScale(new THREE.Vector3()).x; if (d < 1e-3) return;
+      a.timeScale = 0; a.time = (chemin / d % 1) * a.getClip().duration;
     },
     turn(dir) {
       if (!horse || hRole !== 'idle' || hTurn || dying) return;
@@ -347,9 +376,9 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         const hd = horse.act('death')!, d = hd.getClip().duration, want = ROLE_SECONDS.death || d;
         hd.reset().setLoop(THREE.LoopOnce, 1); hd.clampWhenFinished = true; hd.timeScale = d / want;
         hd.startAt(horse.mixer.time + delayMs / 1000).fadeIn(0.15).play();
-        for (const k of ['idle', 'walk', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd) x.fadeOut(0.15 + delayMs / 1000); }
+        for (const k of ['idle', 'walk', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd && (x.isRunning() || x.timeScale === 0)) effacerA(x, horse.mixer, 0.15, delayMs); }
         hTurn = null; dying = hd;
-        const cur = ctl.once ? act(ctl.once) : act(ctl.role); if (cur) cur.fadeOut(0.3 + delayMs / 1000);
+        const cur = ctl.once ? act(ctl.once) : act(ctl.role); effacerA(cur, mixer, 0.3, delayMs);
         ctl.once = 'death'; ctl.started = maintenant(); return;
       }
       const a = act(r); if (!a) return;
@@ -358,7 +387,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       const dur = a.getClip().duration, want = secondes(af, r, dur);
       a.reset().setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur / want;
       if (r === 'shoot') { tir = { t0: mixer.time + delayMs / 1000, lacher: lacherMs ?? want * 600, dur: want, clip: dur }; a.time = TIR.debut * dur; a.timeScale = 1e-4; } // son rythme est réglé dans update()
-      a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur && cur !== a) cur.fadeOut(0.12 + delayMs / 1000);
+      a.startAt(mixer.time + delayMs / 1000).fadeIn(0.12).play(); if (cur !== a) effacerA(cur, mixer, 0.12, delayMs);
     },
     update(now) {
       const dt = ctl.last ? Math.min(0.1 * cadence(), (now - ctl.last) / 1000) : 0; ctl.last = now;
@@ -366,6 +395,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         const a = act('shoot')!, ms = (mixer.time + dt - tir.t0) * 1000;
         if (ms >= tir.dur * 1000) { a.time = tir.clip; a.timeScale = 1; tir = null; } else if (ms > 0) a.time = Math.min(0.999, gesteTir(ms, tir.lacher)) * tir.clip;
       }
+      effacer = effacer.filter(e => { if (e.m.time < e.t) return true; e.a.fadeOut(0.12); return false; });
       mixer.update(dt);
       let turning = false;
       if (horse) {
