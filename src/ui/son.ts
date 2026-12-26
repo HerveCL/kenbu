@@ -127,6 +127,13 @@ export async function essayerSon(): Promise<Essai> {
   } finally { e?.fin(); }
 }
 
+/** Bruits lancés ensemble, qu'on peut faire taire d'un coup (scène passée d'un clic) ; ceux déjà entendus finissent. */
+interface Lot { fini: boolean; n: { s: AudioBufferSourceNode; t: number }[] }
+let lotEnCours: Lot | null = null;
+export function lot(fn: () => void): () => void {
+  const l: Lot = lotEnCours = { fini: false, n: [] }; try { fn(); } finally { lotEnCours = null; }
+  return () => { l.fini = true; l.n.forEach(x => { if (ctx && x.t > ctx.currentTime) try { x.s.stop(); } catch { /* déjà fini */ } }); };
+}
 const dernier = new Map<Bruit, string>();
 /** Joue un bruitage dans `dans` ms ; `surPic` : le délai vise le moment le plus fort du son (un coup doit claquer à l'impact). */
 export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: number } = {}) {
@@ -137,13 +144,14 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
   const dans = Math.max(0, (o.dans || 0) / cadence() - (o.surPic ? c.pic : 0)); // combat automatique accéléré : le bruit suit le geste
   vus.push({ k, f: c.f, dans, pic: c.pic }); if (vus.length > 300) vus.shift();
   if (!ctx || !sortie || volume === 0 || opt.muet) return;
-  const a = ctx, s = sortie, veut = performance.now() + dans;
+  const a = ctx, s = sortie, veut = performance.now() + dans, l = lotEnCours;
   void charger().then(b => {
-    if (!b) return;
+    if (!b || l?.fini) return;
     const reste = veut - performance.now(); if (reste < -200) return; // chargé trop tard : mieux vaut rien qu'un bruit décalé
     const n = a.createBufferSource(), g = a.createGain();
     n.buffer = b; n.playbackRate.value = k[0] === 'A' || k[0] === 'D' ? .96 + Math.random() * .08 : 1;
     g.gain.value = (FORCE[k] ?? 1) * (o.force ?? 1); n.connect(g); g.connect(s); n.start(a.currentTime + Math.max(0, reste) / 1000, c.t / 1000, c.d / 1000);
+    l?.n.push({ s: n, t: a.currentTime + Math.max(0, reste) / 1000 });
   });
 }
 
