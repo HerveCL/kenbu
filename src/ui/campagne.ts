@@ -1,5 +1,5 @@
 /* Kenbu – écrans de la campagne : carte ancienne qui se peint à l'encre, bilan de bataille, camp, haltes, fin.
- * Choix d'Hervé le 21/12/2026 (maquettes dans kenbu/campagne-carte/maquette/ du dossier du projet) : gravure à la plume sur papier washi,
+ * Choix d'Hervé le 21/12/2026 (maquettes dans kenbu/sources/carte-campagne/maquette/ du dossier du projet) : gravure à la plume sur papier washi,
  * le brouillard est le papier vierge, routes par les vallées et les côtes, sceaux 勝 / 敗, camp et bilan en « registre sur papier ».
  * Les règles restent dans src/engine/campaign.ts : ce fichier ne fait qu'afficher et appeler le moteur. */
 import './campagne.css';

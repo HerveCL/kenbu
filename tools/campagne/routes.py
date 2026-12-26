@@ -3,7 +3,7 @@ en évitant le relief hachuré (sombre) et la mer. Résultat : src/ui/carteRoute
 
   python3 tools/campagne/routes.py <carte.png> [src/ui/carteRoutes.json]
 
-<carte.png> : la carte complète d'Hervé (kenbu/campagne-carte/carte-agrandie.png dans le dossier du projet).
+<carte.png> : la carte complète d'Hervé (kenbu/sources/carte-campagne/carte-agrandie.png dans le dossier du projet).
 Positions des provinces (P) mesurées à l'œil sur cette carte : à refaire si la carte change de géométrie."""
 import sys, json, heapq
 import numpy as np
