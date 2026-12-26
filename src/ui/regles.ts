@@ -32,6 +32,7 @@ const ARME: Record<S.WeaponKey, string> = {
   yumi: `Tire à 2–${portee('plaine')} cases (${portee('bambou')} en forêt)<br>Au contact : DÉG 1`,
 };
 const familieres = () => (['cavalier', 'soldat'] as const).map(t => `${LE[S.FAMILIERE[t]!]} pour un ${S.TYPES[t].name.toLowerCase()}`).join(', ');
+const nomme = (t: S.UnitType) => S.TYPES[t].name.toLowerCase();
 const TROUPE: Record<S.UnitType, string> = {
   roi: 'Le seigneur et sa garde : la troupe la plus solide.',
   cavalier: 'Une poignée de samouraïs à cheval : rapides, mais gênés par les marais.',
@@ -63,7 +64,7 @@ export const CHAPITRES: Chapitre[] = [
     'Ton clan est en rouge, celui de l\'adversaire en bleu.',
     'Pour attaquer, entre sur la case d\'un ennemi.',
     `Les pions collés à cette case, des deux camps, viennent en renfort : ${S.MAX_ATT} par camp au plus. Reste groupé.`] },
-  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ton clan a <b>6 de renommée</b> ${chevIcon(18)} Dépense-les pour composer ton clan : chaque troupe en demande autant que ses chevrons.`, corps: clan },
+  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ton clan a <b>6 de renommée</b> ${chevIcon(18)} Dépense-les pour composer ton clan : un ${nomme('roi')} en vaut ${S.TYPES.roi.cost}, un ${nomme('cavalier')} ou un ${nomme('hatamoto')} ${S.TYPES.cavalier.cost}, un ${nomme('soldat')} ou un ${nomme('monomi')} ${S.TYPES.soldat.cost}.`, corps: clan },
   { nom: 'Les armes', titre: 'Les armes', intro: 'PV perdus = DÉG de l\'arme + ATT − DÉF de la cible (au moins 1). La plus forte INI joue en premier.', corps: armes },
   { nom: 'Le placement', titre: 'Place tes pions', film: 'placement', phrases: [
     'Clique sur une case de ta zone, au bord rouge, pour y poser un pion.',
