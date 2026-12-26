@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
-import { toWorld, TOP, WATER_Y, ARENA_TOP } from './hexmath';
+import { toWorld, TOP, WATER_Y, ARENA_TOP, arCell, arWorld, AR_CASE } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
 import { EMPRISE, isRoche, ROCHES, rocheTaille, PINS, PINS_RONDS, PINS_TOUS_SENS, pinsDe, PIN_ROT, PIN_H, BRANCHE_LONG, PETITES, peinture, type Pose, type Flore, type Branche, type ObjetKey, type PinKey } from './objets3d';
@@ -712,7 +712,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       else { const cul: G[] = []; for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (p) cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
         const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); }
     } else if (terrain === 'plaine' && o.herbes !== false) {
-      out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.12 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, z > hz ? 0.22 : 0.32]; }, 17));
+      out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.02 + vnoise(x * 1.7, z * 1.7, 31) * 0.75 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, (z > hz ? 0.22 : 0.32) * (0.6 + 0.4 * smooth(0.1, 1.3, d))]; }, 17));
       // plus de pins autour de l'arène de plaine (Hervé, 20/12/2026) : troncs couchés et rochers à la place, plus bas
     }
   }
@@ -806,6 +806,27 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (loin) { // au-delà : le même pays, sans coupure
     poses.push(...auLoin);
     if (terrain !== 'plaine' || o.herbes !== false) out.add(herbesLointaines(terrain, hx, hz, terrain === 'plaine' ? herbesDeSaison(E.SECHE) : terrain === 'colline' ? herbesDeSaison([...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)]) : herbesDeSaison(E.VERTE), dehors));
+  }
+  if (themed) solDesCases();
+  /** Le sol du dehors continue sur les cases (Hervé, 26/12/2026 : trop de différence entre le décor et l'arène), en plus ras : herbe courte par plaques,
+   *  presque absente le long des bords de case (de fins sillons qui dessinent la grille), petites pierres (fougères basses en forêt) près des bords, jamais au milieu. */
+  function solDesCases() {
+    const g = { w: 6, h: 8 }, P = terrain === 'plaine', hiver = saisonOn() === 'hiver';
+    /** Case sous un point : son numéro + 1 et la distance à son bord. */
+    const sous = (x: number, z: number) => { const c = arCell(x, z, g); if (!c) return null; const w = arWorld(c.x, c.y, g), dx = Math.abs(x - w.x), dz = Math.abs(z - w.z);
+      return { i: c.x * g.h + c.y + 1, bord: AR_CASE / 2 - Math.max(dx, dx / 2 + dz * Math.sqrt(3) / 2) }; };
+    if (o.herbes !== false) {
+      const seuil = P ? 0.3 : terrain === 'bambou' ? 0.42 : terrain === 'colline' ? 0.55 : 0.56, tons = P ? E.SECHE : terrain === 'colline' ? [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)] : E.VERTE;
+      const m = E.tallGrass(P ? 15000 : 9000, rr => { const x = (rr() - 0.5) * (ex + 2.4), z = (rr() - 0.5) * (ez + 2.4), d = dEdge(x, z), c = sous(x, z); if (!c && d > 0.9) return null;
+        const n = vnoise(x * 0.95 + 3, z * 0.95, 41) * 0.65 + vnoise(x * 2.6, z * 2.6, 42) * 0.35; if (n < seuil - (c ? 0 : 0.12) || (n < seuil + 0.12 && rr() < 0.55)) return null;
+        if (c && c.bord < 0.045 && rr() < 0.88) return null;
+        return [x, hf(x, z) - 0.008 + (wet ? 0.02 : 0), z, (P ? 0.1 : 0.085) + smooth(seuil, 0.85, n) * 0.05 + smooth(-0.9, 0.5, d) * 0.05, 1.5, c ? c.i : 0]; }, 23, herbesDeSaison(tons), undefined, 6, 2);
+      m.name = 'herbesCases'; out.add(m);
+    }
+    for (let i = 0, n = 0; i < 400 && n < (terrain === 'colline' ? 34 : wet ? 12 : 20); i++) {
+      const x = (R(i, 301) - 0.5) * ex, z = (R(i, 302) - 0.5) * ez, c = sous(x, z); if (!c || c.bord > 0.17 || c.bord < 0.03) continue; n++;
+      if (terrain === 'bambou' && !hiver) { poses.push({ k: 'fougere-petite', x, y: hf(x, z) - 0.01, z, h: 0.13 + R(i, 303) * 0.07, rot: R(i, 304) * 6.28, surCase: true, ...SANS_TRAIT }); continue; }
+      const h = 0.045 + R(i, 305) * 0.05; poses.push({ k: 'pierres-petit', x, y: hf(x, z) - h * 0.3, z, h, rot: R(i, 306) * 6.28, sx: 0.9 + R(i, 307) * 0.6, sz: 0.9 + R(i, 308) * 0.6, surCase: true }); } // une seule sorte par arène, étirée et tournée : chaque sorte de plus coûte trois dessins à chaque image
   }
   out.userData.hf = hf; // hauteur du sol : la grille et la zone de déplacement (arena3d.ts) s'y posent
   return out;
