@@ -30,7 +30,8 @@ await page.evaluate(() => { window.vueCoup = () => { const a = window.kenbuArena
 const vue = () => page.evaluate(() => window.vueCoup()), finie = () => page.waitForFunction(() => !window.kenbuArena3d.enScene());
 // rien n'est dessiné pendant la scène, sauf au moment des photos : sans carte graphique, chaque image prendrait plus de temps qu'un plan
 /** Attend un plan de la scène ; l'état et l'image sont pris au même instant (une photo d'écran dure plus longtemps que la scène sans carte graphique). */
-const plan = async (nom, photo) => { const r = await (await page.waitForFunction(([n, photo]) => { const a = window.kenbuArena3d; if (a.sceneVue().plan !== n) return null; if (photo) { delete a.dessiner; a.dessiner(); a.dessiner = () => {}; } return { v: window.vueCoup(), img: photo ? a.renderer.domElement.toDataURL('image/jpeg', 0.9) : '' }; }, [nom, !!photo])).jsonValue(); if (photo) writeFileSync(`shots/coup-${photo}.jpg`, Buffer.from(r.img.split(',')[1], 'base64')); return r.v; };
+/** `tenir` : la scène reste sur ce plan jusqu'à ce qu'on la passe ; sur une machine lente, elle finirait avant le clic. */
+const plan = async (nom, photo, tenir) => { const r = await (await page.waitForFunction(([n, photo, tenir]) => { const a = window.kenbuArena3d; if (a.sceneVue().plan !== n) return null; if (tenir) a.film.c.avancer = () => true; if (photo) { delete a.dessiner; a.dessiner(); a.dessiner = () => {}; } return { v: window.vueCoup(), img: photo ? a.renderer.domElement.toDataURL('image/jpeg', 0.9) : '' }; }, [nom, !!photo, !!tenir])).jsonValue(); if (photo) writeFileSync(`shots/coup-${photo}.jpg`, Buffer.from(r.img.split(',')[1], 'base64')); return r.v; };
 const photo = async n => { await page.evaluate(() => { const a = window.kenbuArena3d; delete a.dessiner; a.renderNow(); a.dessiner = () => {}; }); await page.screenshot({ path: `shots/coup-${n}.png` }); };
 
 // 1. le dernier ennemi tombe : la scène entière, puis l'étendard
@@ -42,18 +43,18 @@ await page.waitForFunction(() => document.querySelector('#etendard')?.children.l
 
 // 2. un chef tombe, le combat continue : un clic passe la scène, sans rien faire d'autre ; une seule scène par combat
 await scene([['monomi', 'wakizashi', 2, 4], ['roi', 'katana', 4, 5]], [['roi', 'katana', 2, 3, { hp: 1 }], ['soldat', 'katana', 5, 0]]);
-await frapper(951); await plan('coup', 'eclaireur'); await page.mouse.click(500, 300); await finie(); v = await vue(); if (v.jouees !== 'bref' || v.efface || v.figs !== 3) note('éclaireur', 'passer la scène ' + JSON.stringify(v));
+await frapper(951); await plan('coup', 'eclaireur', true); await page.mouse.click(500, 300); await finie(); v = await vue(); if (v.jouees !== 'bref' || v.efface || v.figs !== 3) note('éclaireur', 'passer la scène ' + JSON.stringify(v));
 if (await page.evaluate(() => { const f = window.kenbuDebug.arena.A.fighters.find(f => f.id === 902); return f.x + ',' + f.y; }) !== '4,5') note('éclaireur', 'le clic qui passe a joué un coup');
 await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A; return A.winner == null && A.active !== 901; }); // le combat reprend
 
 // 3. kanabō et flèche ; Échap passe la scène sans ouvrir le menu
 for (const [nom, arme, y] of [['kanabo', 'kanabo', 3], ['fleche', 'yumi', 1]]) {
-  await scene([['soldat', arme, 2, 4]], [['roi', 'katana', 2, y, { hp: 1 }]]); await frapper(951); v = await plan('estampe', nom); if (v.jouees !== nom) note(nom, JSON.stringify(v));
+  await scene([['soldat', arme, 2, 4]], [['roi', 'katana', 2, y, { hp: 1 }]]); await frapper(951); v = await plan('estampe', nom, true); if (v.jouees !== nom) note(nom, JSON.stringify(v));
   await page.keyboard.press('Escape'); await finie(); if (await page.isVisible('#accueil')) note(nom, 'Échap ouvre le menu');
 }
 // 4. ton chef tombe sous le coup de l'adversaire : lui aussi attend la fin de la scène
 await scene([['roi', 'katana', 2, 4, { hp: 1 }], ['soldat', 'katana', 5, 7]], [['cavalier', 'katana', 2, 3]], { actif: 951 });
-await page.evaluate(() => window.kenbuDebug.reprendreArene()); v = await plan('chute', 'chef'); if (v.jouees !== 'bref') note('ton chef', JSON.stringify(v)); await page.keyboard.press('Enter'); await finie();
+await page.evaluate(() => window.kenbuDebug.reprendreArene()); v = await plan('chute', 'chef', true); if (v.jouees !== 'bref') note('ton chef', JSON.stringify(v)); await page.keyboard.press('Enter'); await finie();
 
 // 5. pas de scène : un simple homme, combat automatique, réglage coupé, moins de mouvements
 const sans = async (nom, moi, lui) => { await scene(moi, lui); await frapper(951); await page.waitForFunction(() => window.kenbuDebug.arena.A.fighters.find(f => f.id === 951).hp <= 0); await page.waitForTimeout(150); v = await vue(); if (v.jouees || v.efface) note(nom, 'une scène s\'ouvre ' + JSON.stringify(v)); };
