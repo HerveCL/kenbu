@@ -72,7 +72,7 @@ SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1
 
 /** Numéros des visages d'un rang (seigneurs : ceux du clan ; un clan sans seigneurs à lui a ceux de Mitsuboshi). */
 export function reserve(owner: Player, type: UnitType, clan?: string): number[] {
-  if (type !== 'roi') return (type === 'soldat' ? SOLDATS : CAVALIERS).map((_, n) => n);
+  if (type !== 'roi') return (dessin(type, 0).type === 'soldat' ? SOLDATS : CAVALIERS).map((_, n) => n);
   const k = owner ? Math.max(0, CLANS_ADVERSES.indexOf(clan || '')) : 0;
   return Object.keys(SEIGNEURS[owner]).map(Number).filter(n => Math.floor(n / SEIGNEURS_PAR) === k);
 }
@@ -80,8 +80,11 @@ export function reserve(owner: Player, type: UnitType, clan?: string): number[] 
 export const nbVisages = (owner: Player, type: UnitType, clan?: string): number => reserve(owner, type, clan).length;
 /** Un kiba-musha promu daimyō garde son visage : son portrait est le numéro du cavalier, plus PROMU. */
 export const PROMU = 100;
-/** Rang et numéro du dessin d'un portrait. */
-export const dessin = (type: UnitType, portrait: number): { type: UnitType; n: number } => (type === 'roi' && portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait });
+/** Rang et numéro du dessin d'un portrait. En attendant des visages à eux, le monomi est un homme de la réserve des fantassins, le hatamoto un samouraï de celle des cavaliers. */
+export const dessin = (type: UnitType, portrait: number): { type: 'roi' | 'cavalier' | 'soldat'; n: number } => {
+  if (type === 'roi') return portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait };
+  return { type: type === 'cavalier' || type === 'hatamoto' ? 'cavalier' : 'soldat', n: portrait };
+};
 export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number => {
   if (portrait === undefined || !Number.isInteger(portrait) || portrait < 0) return false;
   const d = dessin(type, portrait); return d.type === 'roi' ? !!SEIGNEURS[owner][d.n] : d.n < nbVisages(owner, d.type);

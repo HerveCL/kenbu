@@ -94,3 +94,24 @@ sur la selle du cheval Hishi et entre les cuisses du cavalier ; à revoir si le 
 
 ## Alléger un objet déjà préparé
 `node tools/objets/reduire.mjs <nom> <facettes> <nom du résultat>` (d'abord `npm i --no-save meshoptimizer`) : simplifie la forme et garde les couleurs. Utilisé le 22/12/2026 pour `bambou` (25 403 → 12 833), `bambou-loin` (7 844, forêt autour de l'arène) et `fougere` (36 000 → 11 786).
+
+## Monomi et hatamoto (25/12/2026)
+
+Un seul fichier animé suffit pour les deux clans : un geste peut être pris dans un autre fichier au même squelette, avec
+`role=autre.glb#Animation` (la marche prudente de Mitsuboshi vient du fichier de Hishi). Rôles de plus : `garde` (parade) et
+`prudent` (marche dans l'arène).
+
+```
+G="idle=Combat_Stance walk=Walking attack=Double_Combo_Attack shoot=Archery_Shot_1 hit=Stand_Dodge death=dying_backwards garde=Sword_Parry_Backward_2"
+python3 -I tools/objets/bake-anim.py hishi.glb src/assets/figurines-anim/monomi-hishi $G prudent=Cautious_Crouch_Walk_Forward_inplace
+python3 -I tools/objets/bake-anim.py mitsuboshi.glb src/assets/figurines-anim/monomi-mitsuboshi $G "prudent=hishi.glb#Cautious_Crouch_Walk_Forward_inplace"
+```
+
+Version légère : le fichier animé est d'abord ramené à environ 10 000 facettes (`gltf-transform weld`, puis `simplify --ratio 0.3
+--error 0.01`). Version fine (`-hd`, environ 59 000 facettes) : l'original `_texture.glb` de Meshy simplifié, donné par `hd=`, et
+son relief par `haut=`, comme pour les autres figurines.
+
+Hatamoto : même recette (`idle=Combat_Stance walk=Walking prudent=Spear_Walk attack=Attack shoot=Archery_Shot_1 hit=Stand_Dodge
+death=Dead`, et `garde=<monomi>.glb#Sword_Parry_Backward_2`). Mitsuboshi n'a que son original `_texture.glb`, sans squelette : le
+fichier animé de Hishi sert de source (squelette, poids, gestes) et sa forme arrive par `hd=` ; pour sa version légère, `hd=` à
+10 000 facettes et `leger=1` (petite peinture, pas de relief). Ne marche que si les deux corps ont la même taille et la même pose.

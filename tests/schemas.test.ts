@@ -36,5 +36,5 @@ test('la garde s\'explique quand un ennemi peut venir et qu\'il n\'y a personne 
 });
 test('chaque schéma se dessine, fixe et à chaque instant, sans nombre cassé', () => {
   for (const b of ORDRE) for (let t = -1; t <= DUREE * 10; t++) { const s = dessin(b, t < 0 ? null : t / 10); expect(s).not.toMatch(/NaN|undefined|Infinity/); expect(s).toContain('class="moi"'); }
-  expect(ORDRE.map(b => BONUS[b].effet)).toEqual(['DÉG +1', 'DÉG +1', 'DÉF +1', 'Coup ÷ 2', 'Un coup reçu', 'Un tour de plus', 'Un homme sauvé']);
+  expect(ORDRE.map(b => BONUS[b].effet)).toEqual(['DÉG +1', 'DÉG +1', 'DÉF +1', 'Coup ÷ 2', 'Un coup reçu', 'Un tour de plus', 'Coup détourné', 'Insaisissable', 'Un homme sauvé']);
 });

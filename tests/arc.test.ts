@@ -39,4 +39,17 @@ test("geste du tir : la corde se tend, reste tendue un instant, claque au dépar
   }
 });
 
+test("l'éclaireur et le garde du corps tiennent l'arc debout, à l'arrêt, en marche et en garde", () => { // Hervé, 26/12/2026 : à plat contre la poitrine
+  for (const f of ['monomi-hishi', 'monomi-mitsuboshi', 'hatamoto-hishi', 'hatamoto-mitsuboshi']) for (const r of ['idle', 'walk', 'prudent', 'garde'] as const) {
+    const a = prepareAnim(f, JSON.parse(readFileSync(`src/assets/figurines-anim/${f}.json`, 'utf8')) as BakedAnim, null);
+    const g = buildAnimFigure(a, { type: f.split('-')[0] as 'monomi', owner: 0, weapon: 'yumi', radius: 0.4, lines: 3, lacquer: 0, top: 0 }), ctl = g.userData.anim as AnimCtl, arme = g.getObjectByName('arme')!;
+    ctl.loop(r);
+    for (let t = 1000; t < 3500; t += 50) {
+      if (t > 1000) ctl.update(t); g.updateMatrixWorld(true);
+      const y = new THREE.Vector3(0, 1, 0).transformDirection(arme.matrixWorld), z = new THREE.Vector3(0, 0, 1).transformDirection(arme.matrixWorld);
+      assert.ok(y.y > 0.85, `${f}, ${r} à ${t} : arc couché (${y.y.toFixed(2)})`); assert.ok(z.z > 0.7, `${f}, ${r} : corde du mauvais côté`);
+    }
+  }
+});
+
 test('vol de la flèche : un éclair, un peu plus long de loin', () => { assert.ok(volMs(2) < volMs(5) && volMs(1) > 80 && volMs(6) < 300); });

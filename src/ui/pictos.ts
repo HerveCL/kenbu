@@ -1,8 +1,13 @@
 /* Pictogrammes des pions (blanc sur la couleur du clan). Les kamon restent définis mais ne sont plus posés sur les pions (choix d'Hervé : ils brouillaient la lecture). */
-import { TRACE_BONUS } from './pictosBonus';
+import { TRACE_BONUS, TRACE_TROUPES } from './pictosBonus';
 import { CLAN_NAME, SIGNE, TEAM } from './blason';
 import type { UnitType, Player } from '../engine/board';
 import { WEAPON_ICON } from './weaponArt';
+
+/** Sigle d'une troupe (images d'Hervé, choisies le 25/12/2026) dans une boîte de 24×24. */
+export const sigle = (t: UnitType) => { const { w, h, d } = TRACE_TROUPES[t], e = 24 / Math.max(w, h); return `<path fill-rule="evenodd" transform="translate(${((24 - w * e) / 2).toFixed(2)} ${((24 - h * e) / 2).toFixed(2)}) scale(${e.toFixed(4)})" d="${d}"/>`; };
+/** Sigle d'une troupe, à la couleur du texte : le même que sur son fanion, à côté des chevrons dans les étiquettes de l'arène. */
+export const troupeIcon = (t: UnitType, px: number) => `<svg xmlns="http://www.w3.org/2000/svg" class="trp" width="${px}" height="${px}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${sigle(t)}</svg>`;
 
 // Dessinés dans une boîte de 24×24, centrés sur (12,12).
 export const PICTO: Record<UnitType, string> = {
@@ -12,6 +17,7 @@ export const PICTO: Record<UnitType, string> = {
   cavalier: '<path d="M6.8 21.5 L7.8 13.4 L9.6 8.2 L10.8 3 L12.6 6.2 L14.2 6.6 L20.4 12.2 L18.8 15.2 L15.2 13.6 L16 21.5 Z"/><path d="M12.6 9 L14.2 8.6 L14 10.2 Z" fill="currentColor"/>',
   // soldat (ashigaru) : buste sous un large chapeau jingasa plat, sans arme
   soldat: '<path d="M1.6 11.4 L12 6.2 L22.4 11.4 L21.2 12.6 L2.8 12.6 Z"/><circle cx="12" cy="15.1" r="2.8"/><path d="M4.8 22 L6.8 18.4 L10.2 17.6 L13.8 17.6 L17.2 18.4 L19.2 22 Z"/>',
+  monomi: sigle('monomi'), hatamoto: sigle('hatamoto'),
 };
 
 // Kamon des clans, vectorisés d'après la planche Gemini d'Hervé (kamon-clans.png) : losanges Hishi, trois étoiles Mitsuboshi, dans un cercle.
@@ -73,8 +79,8 @@ export function sealHtml(type: UnitType, owner: Player, size = 34, dim = false):
 }
 
 /** Rang des pions (choix d'Hervé le 14/12/2026 : chevrons militaires), pour les joueurs qui ne lisent pas les noms japonais :
- *  daimyō 3, kiba-musha 2, ashigaru 1 chevron (autant que la renommée demandée). */
-export const RANK: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+ *  daimyō 3, kiba-musha et hatamoto 2, ashigaru et monomi 1 chevron (autant que la renommée demandée). */
+export const RANK: Record<UnitType, number> = { roi: 3, cavalier: 2, hatamoto: 2, soldat: 1, monomi: 1 };
 export function rankIcon(t: UnitType, px = 14): string {
   const n = RANK[t], y0 = (18 - (5 * (n - 1) + 6)) / 2 + 5.5;
   const paths = [...Array(n)].map((_, i) => `<path d="M1.5 ${y0 + i * 5} L7 ${y0 + i * 5 - 4.6} L12.5 ${y0 + i * 5}"/>`).join('');
@@ -82,7 +88,7 @@ export function rankIcon(t: UnitType, px = 14): string {
 }
 
 /** Renommée du clan (Hervé, 23/12/2026, à la place des « bannières ») : elle dit combien de troupes te suivent ;
- *  chaque troupe en demande autant que ses chevrons (daimyō 3, kiba-musha 2, ashigaru 1). Son signe : un chevron seul, `px` de large. */
+ *  chaque troupe en demande autant que ses chevrons (`TYPES` dans board.ts). Son signe : un chevron seul, `px` de large. */
 export function chevIcon(px = 14): string {
   return `<svg class="chev" width="${px}" height="${Math.round(px * 9 / 14)}" viewBox="0 0 14 9" role="img" aria-label="Renommée"><path d="M1.5 7 L7 2.4 L12.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>`;
 }
@@ -91,9 +97,10 @@ export const renommee = (n: number) => `${n} de renommée`;
 
 /** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule ; ordre = main qui lève l'éventail de guerre, repli = homme qui s'en va, courbé.
  *  Silhouette à la couleur du texte. */
-export type BonusPicto = keyof typeof TRACE_BONUS;
+const TRACES = { ...TRACE_BONUS, /** protégé par un garde du corps : le sigle de cette troupe */ protege: TRACE_TROUPES.hatamoto, /** l'éclaireur : son sigle aussi */ monomi: TRACE_TROUPES.monomi };
+export type BonusPicto = keyof typeof TRACES;
 export function bonusIcon(k: BonusPicto, px: number): string {
-  const { w, h, d } = TRACE_BONUS[k];
+  const { w, h, d } = TRACES[k];
   return `<svg xmlns="http://www.w3.org/2000/svg" class="bonp" width="${Math.round(px * w / h)}" height="${px}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
 }
 

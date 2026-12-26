@@ -32,8 +32,9 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 /* recruter : une seule ligne, toujours à la même place, même quand le clan est complet */
 .drec{display:flex;align-items:center;flex:none;height:50px;border-bottom:1px solid var(--filet)}
 .drec .rt{width:104px;font-size:15px;color:var(--sepia2)}
-.drec button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;height:42px;min-height:0;padding:0 6px;border:0;border-radius:0;background:none;box-shadow:none;font-weight:700}
-.drec .cout{font-size:17px}
+.drec button{flex:auto;display:flex;align-items:center;justify-content:center;gap:8px;height:42px;min-height:0;padding:0 4px;white-space:nowrap;border:0;border-radius:0;background:none;box-shadow:none;font-weight:700}
+.drec .cout{font-size:17px}.drec .trp{flex:none}
+@media(max-width:1599px){.drec .cout{display:none}.drec button{gap:5px;padding:0 2px}.drec .trp{width:20px}.drec .rt{width:70px}}
 .drec button+button{border-left:1px solid var(--filet)}
 .drec button:hover:not(:disabled){background:#4a2c1812}
 .depart .drec button:disabled{opacity:.4;font-weight:700}.drec button:disabled .rank{color:var(--sepia)}
@@ -71,6 +72,6 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 @media(max-height:820px){.depart h2{font-size:32px}.dreg h3{margin:10px 0 6px}}
 @media(max-height:700px){.dchat{display:none}}
 /* fenêtre étroite (1 100 à 1 279 px) : portraits plus petits, pour que chaque troupe garde ses cinq armes lisibles */
-@media(max-width:1279px){.dpage{padding-left:26px;padding-right:26px;column-gap:28px;grid-template-columns:320px minmax(0,1fr)}.dgrille{column-gap:14px}.dpion{gap:10px}.dpor{--c:84px}.drec .rt{width:86px}.drec button{gap:6px;padding:0 2px;white-space:nowrap}.dopt button:has(.lvd){flex:1 1 auto;padding:4px 3px;gap:5px}.dopt .lvd{letter-spacing:-2px;margin-right:2px}}
+@media(max-width:1279px){.dpage{padding-left:26px;padding-right:26px;column-gap:28px;grid-template-columns:320px minmax(0,1fr)}.dgrille{column-gap:14px}.dpion{gap:10px}.dpor{--c:84px}.drec .rt{width:66px}.drec button{gap:4px;padding:0 3px;font-size:15px}.dopt button:has(.lvd){flex:1 1 auto;padding:4px 3px;gap:5px}.dopt .lvd{letter-spacing:-2px;margin-right:2px}}
 /* arme du clan, arme familière : à la suite du nom de l'arme */
 .darme small{grid-column:1/-1;text-align:right;font-size:15px;line-height:1.1;color:var(--sepia)}

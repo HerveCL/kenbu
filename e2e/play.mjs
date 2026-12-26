@@ -235,8 +235,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   { // « Bataille rapide » en une grande page de papier (Hervé, 22/12/2026)
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
       return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
-        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.map(b => b.querySelector('.cout').textContent).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1), pts: d.querySelector('.dban').textContent.trim() }; });
-    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1' || p.couts !== '3 de renommée,2 de renommée,1 de renommée' || p.chiffres !== '3,2,1' || !/^Renommée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
+        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.map(b => b.querySelector('.cout').textContent).join(), coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1) || ad.some(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('span')); const q = r.getBoundingClientRect(); return q.height > 30 || b.querySelector('svg.rank').getBoundingClientRect().left < q.right + 2; }), pts: d.querySelector('.dban').textContent.trim() }; });
+    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de renommée,2 de renommée,1 de renommée,1 de renommée,2 de renommée' || p.chiffres !== '3,2,1,1,2' || !/^Renommée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
     // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, avec sa phrase
     if (vp.name === 'difficile') {
@@ -443,7 +443,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
 
   // 3) partie complète : les coups du joueur sont choisis par l'IA mais joués par de vrais clics
-  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, ordres = 0, replis = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
+  let guard = 0, modals = 0, arenas = 0, moves = 0, attacks = 0, gardes = 0, ordres = 0, proteges = 0, replis = 0, savedChecked = false, uiChecked = false, keyChecked = false, pauseChecked = false, allege = LEGER;
   let figes = 0, arSig = '';
   const shot = {};
   const journalText = () => page.textContent('#log'); // journal complet : dans le bandeau du haut, replié mais présent
@@ -654,6 +654,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
             await reprendreVite(); } }
         else if (a.type === 'garde') { await page.click('#aGarde'); gardes++; } // la garde se joue avec son bouton : « Terminer » à la place laissait le pion sans défense (GitHub, 25/12/2026)
         else if (a.type === 'ordre') { await page.click('#aOrdre'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); ordres++; }
+        else if (a.type === 'protege') { await page.click('#aProtege'); await page.click(`#afrise .ftile[data-fig="${a.id}"]`); proteges++; }
         else if (a.type === 'repli') { await page.click('#aRepli'); replis++; }
         else if (a.type === 'soin') await page.click('#aHeal'); // le soin ne coûte pas le tour : « Terminer » à la place passait la main, et le geste suivant attendait pour rien (GitHub, 25/12/2026)
         else await page.click('#aPass');
@@ -806,7 +807,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   }
   if (!pauseChecked) note(vp.name, 'temps d\'arrêt de l\'adversaire jamais mesuré');
   const fin = await page.evaluate(() => ({ w: window.kenbuDebug.game.winner, draw: !!window.kenbuDebug.game.draw, turns: window.kenbuDebug.game.turnCount }));
-  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| ordres', ordres, '| replis', replis, '| sauvegarde testée', savedChecked);
+  console.log(vp.name, 'fin', fin, '| fenêtres', modals, '| arènes', arenas, '| déplacements', moves, '| attaques', attacks, '| gardes', gardes, '| ordres', ordres, '| protections', proteges, '| replis', replis, '| sauvegarde testée', savedChecked);
   if (!arenas || !moves || !attacks) note(vp.name, 'arène pas assez testée');
   if (fin.w === null) note(vp.name, 'partie non terminée');
   if (!savedChecked) note(vp.name, 'sauvegarde non testée');

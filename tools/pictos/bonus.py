@@ -16,7 +16,7 @@ from PIL import Image, ImageFilter
 
 CHOIX = {'charge': (0, 2), 'deux': (1, 0), 'cote': (2, 2)}  # rangée, colonne
 CHOIX2 = {'ordre': (0, 1), 'repli': (1, 1)}
-CHOIX3 = {'soldat': (0, 0), 'eclaireur': (1, 2), 'cavalier': (2, 2), 'garde': (3, 2), 'roi': (4, 0)}
+CHOIX3 = {'soldat': (0, 0), 'monomi': (1, 2), 'cavalier': (2, 2), 'hatamoto': (3, 2), 'roi': (4, 0)}
 MENUS = {'deux': 900, 'garde': 900}  # détails plus petits que cette surface effacés : la gorge des lames brouillait le dessin à 40 px
 ECHELLE = 3  # tracé trois fois plus grand que l'image : contours lisses, coordonnées entières
 

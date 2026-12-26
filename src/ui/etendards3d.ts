@@ -1,14 +1,13 @@
 /** Étendards en relief du plateau (Hervé, 23/12/2026) : chaque guerrier porte dans le dos un fanion (sashimono) à la couleur de son clan,
- *  emblème et chevrons de rang en crème, sur une hampe de bambou ; toile écrue à grand kanji noir pour les cases d'un objectif.
+ *  emblème, chevrons de rang et sigle de sa troupe en crème, sur une hampe de bambou ; toile écrue à grand kanji noir pour les cases d'un objectif.
  *  La toile est orientée comme une voile : au repos dans le sens du vent (celui des herbes), en marche derrière le guerrier.
  *  Images : tools/etendards/tisser.py. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Player, UnitType } from '../engine/board';
+import { TYPE_KEYS, type Player, type UnitType } from '../engine/board';
 import { toonRamp } from './estampe3d';
 import { rendu } from './leger';
 import { angleDiff } from './marche';
-import { RANK_LINES } from './hexmath';
 import { auChangement, estPale } from './blason';
 import { TEAM } from './pictos';
 
@@ -35,8 +34,8 @@ export function onde(u: number, v: number, t: number, w: number, elan = 0): [num
   ];
 }
 
-/** Étoiles de niveau cousues sur la toile, sous les chevrons (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
- *  toile qui les portent (entre le dernier chevron et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
+/** Étoiles de niveau cousues sur la toile, sous le sigle (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
+ *  toile qui les portent (entre le sigle du daimyō, le plus bas, et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
 export const ETOILES = { de: 17, a: 20, rayon: 0.155, pas: 0.3 };
 /** Or sur les toiles colorées, encre sur la toile blanche, où l'or se perdrait. */
 export const COUL_ETOILES = ['#efc65c', '#2a2b30'];
@@ -45,16 +44,16 @@ const got = <T,>(k: string, f: () => T): T => { if (!cache.has(k)) cache.set(k, 
 /** Toile éclairée par la scène, plus un peu de lumière propre : à contre-jour, les signes doivent rester lisibles. */
 const matToile = (map: THREE.Texture, propre: number) => new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: new THREE.Color().setScalar(propre), emissiveMap: map });
 function regler(t: THREE.Texture) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-/** Les six toiles des clans côte à côte dans une seule image : tous les fanions se dessinent d'un coup. */
-const COLS = 6, colonne = (owner: Player, type: UnitType) => (owner ? 3 : 0) + RANK_LINES[type] - 1;
+/** Les toiles des deux clans, une par troupe, côte à côte dans une seule image : tous les fanions se dessinent d'un coup. */
+const NT = TYPE_KEYS.length, COLS = 2 * NT, colonne = (owner: Player, type: UnitType) => (owner ? NT : 0) + TYPE_KEYS.indexOf(type);
 function toilesClans(pret: () => void) {
   return got('clans', () => {
     const cv = document.createElement('canvas'); cv.width = 320 * COLS; cv.height = 1185;
     const c = cv.getContext('2d')!, tex = regler(new THREE.CanvasTexture(cv));
     let tour = 0;
-    const peindre = (camp: number, clan: string) => { const n = ++tour; for (let k = 0; k < 3; k++) {
-      const x = (camp * 3 + k) * 320; c.fillStyle = TEAM[camp]; c.fillRect(x, 0, 320, 1185);
-      const im = new Image(); im.onload = () => { if (camp && n !== tour) return; c.drawImage(im, x, 0, 320, 1185); tex.needsUpdate = true; pret(); }; im.src = url(`${clan}-${k + 1}`);
+    const peindre = (camp: number, clan: string) => { const n = ++tour; for (let k = 0; k < NT; k++) {
+      const x = (camp * NT + k) * 320; c.fillStyle = TEAM[camp]; c.fillRect(x, 0, 320, 1185);
+      const im = new Image(); im.onload = () => { if (camp && n !== tour) return; c.drawImage(im, x, 0, 320, 1185); tex.needsUpdate = true; pret(); }; im.src = url(`${clan}-${TYPE_KEYS[k]}`);
     } tex.needsUpdate = true; };
     peindre(0, 'hishi'); auChangement(a => peindre(1, a)); // toiles de l'adversaire refaites quand on change de clan
     return matToile(tex, 0.34);
@@ -178,7 +177,7 @@ export function lotFanions(pret: () => void, max = 24) {
         v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.setXYZ(k * N + i, v.x, v.y, v.z);
         v.fromBufferAttribute(Q, i).applyNormalMatrix(nm); nor.setXYZ(k * N + i, v.x, v.y, v.z);
         uv.setXY(k * N + i, (f.col + 0.01 + 0.98 * U.getX(i)) / COLS, U.getY(i)); // un cheveu en dedans : la toile voisine ne déborde pas
-        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col > 2 && estPale(1) ? 1 : 0)) / 2);
+        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col >= NT && estPale(1) ? 1 : 0)) / 2);
       }
     }
     bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = uvE.needsUpdate = true;

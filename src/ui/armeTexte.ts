@@ -5,7 +5,7 @@ import { ARME_CLAN } from '../engine/clans';
 type Porteur = { type: UnitType; weapon: WeaponKey; owner?: Player; clan?: string };
 /** Mots à la suite du nom de l'arme, ou rien. */
 export const motArme = (u: Porteur) => (maitre(u) ? 'arme du clan' : FAMILIERE[u.type] === u.weapon ? 'arme familière' : '');
-const SANS: Record<UnitType, string> = { roi: '', cavalier: 'MVT et INI jamais réduits', soldat: 'DÉF jamais réduite' };
+const SANS: Partial<Record<UnitType, string>> = { cavalier: 'MVT et INI jamais réduits', soldat: 'DÉF jamais réduite' };
 /** Infobulle d'une arme : son nom, et ce que ce guerrier y gagne. */
 export const titreArme = (u: Porteur) => WEAPONS[u.weapon].name + (maitre(u) ? ' : arme du clan, DÉG +1 pour un daimyō' : FAMILIERE[u.type] === u.weapon ? ' : arme familière, ' + SANS[u.type] : '');
 export const LE: Record<WeaponKey, string> = { wakizashi: 'le wakizashi', katana: 'le katana', nodachi: 'le nodachi', kanabo: 'le kanabō', yumi: 'l\'arc' };

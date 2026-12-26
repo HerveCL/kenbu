@@ -28,13 +28,13 @@ const arene = async () => { await page.evaluate(() => window.kenbuDebug.arenaTes
 await arene();
 
 // 1. chevrons de rang à côté de chaque portrait de la frise ; 2. étoiles ; 3. anneau sans traits
-const r = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, want = { roi: 3, cavalier: 2, soldat: 1 }, lv = window.kenbuDebug.S.level, st = window.kenbuArena3d.starsShown(), af = document.getElementById('afrise');
+const r = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, want = { roi: 3, cavalier: 2, soldat: 1, monomi: 1, hatamoto: 2 }, lv = window.kenbuDebug.S.level, st = window.kenbuArena3d.starsShown(), af = document.getElementById('afrise');
   return { rangs: A.fighters.filter(f => { const s = af.querySelector(`.ftile[data-fig="${f.id}"] .mon`); if (f.id === A.active) { const k = document.querySelectorAll('#asheet .bty .rank path').length; return k !== want[f.type]; } return !s || s.querySelectorAll('g').length !== f.owner || s.getBoundingClientRect().width < 12; }).map(f => f.name),
     etoiles: A.fighters.filter(f => f.hp > 0 && st[f.id] !== lv(window.kenbuDebug.game.units.find(u => u.id === f.id).xp) - 1).map(f => f.name + ' ' + st[f.id]), total: Object.values(st).reduce((a, b) => a + b, 0),
     deborde: af.querySelector('.fstrip').scrollWidth > af.querySelector('.fstrip').clientWidth + 1 }; });
 if (r.rangs.length) note('frise', 'emblème du clan absent ou faux sur un portrait, ou chevrons faux sur le pion qui joue : ' + r.rangs.join(', '));
 if (r.deborde) note('frise', 'la file déborde');
-const mq = await page.evaluate(() => { const o = {}, R = { roi: 3, cavalier: 2, soldat: 1 }; window.kenbuArena3d.figs.forEach((e, id) => { o[id] = e.f && e.f.weapon + R[e.f.type]; });
+const mq = await page.evaluate(() => { const o = {}, R = { roi: 3, cavalier: 2, soldat: 1, monomi: 1, hatamoto: 2 }; window.kenbuArena3d.figs.forEach((e, id) => { o[id] = e.f && e.f.weapon + R[e.f.type]; });
   return { faux: window.kenbuDebug.arena.A.fighters.filter(f => f.hp > 0 && o[f.id] !== f.weapon + R[f.type]).map(f => f.name + ' ' + o[f.id]), rond: [...window.kenbuArena3d.figs.values()].some(e => e.obj.getObjectByName('wpn')) }; });
 if (mq.faux.length || mq.rond) note('repères', 'chevrons ou arme absents, ou rond blanc encore là ' + JSON.stringify(mq));
 if (r.etoiles.length || !r.total) note('étoiles', 'nombre faux au-dessus des pions : ' + r.etoiles.join(', ') + ', total ' + r.total);
@@ -96,10 +96,11 @@ const alt = async quand => { if (Object.keys(await vus()).length) note('repères
   if (v.length !== await nPions()) note('repères', quand + ' : Alt ne montre pas tous les repères'); if (!ecran.length || ecran.some(id => tous[id] < 7 || tous[id] > 22)) note('repères', quand + ' : taille à l\'écran hors limites ' + v);
   if (Object.keys(await vus()).length) note('repères', quand + ' : encore là après Alt'); };
 await alt('caméra automatique');
-const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
+const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y); return { x: (h.x + p.x) / 2, y: (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1, monomi: 1, hatamoto: 2 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
 await page.mouse.move(aimed.x, aimed.y); await montres(1);
 const tip = await page.evaluate(() => { const t = document.querySelector('.etiq .qui') || document.createElement('i'), r = t.getBoundingClientRect(), a = document.getElementById('actionbar').getBoundingClientRect(); return { on: t.isConnected, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= 0 && r.bottom <= a.top, dans: r.left >= 0 && r.right <= innerWidth }; });
-if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n < 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
+// 128 px : le sigle de la troupe s'ajoute aux chevrons (choix d'Hervé, 25/12/2026) ; sans lui, 110
+if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n < 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 128) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
 await page.screenshot({ path: 'shots/desktop-survol.png' });
 await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('.etiq .qui')) note('survol', 'étiquette encore là hors du pion');
 

@@ -3,7 +3,7 @@ import { fillIdentities, cleanName } from './names';
 import { ARME_CLAN } from './clans';
 
 export type Player = 0 | 1;
-export type UnitType = 'roi' | 'cavalier' | 'soldat';
+export type UnitType = 'roi' | 'cavalier' | 'soldat' | 'monomi' | 'hatamoto';
 export type WeaponKey = 'wakizashi' | 'katana' | 'nodachi' | 'kanabo' | 'yumi';
 export type TerrainKey = 'plaine' | 'bambou' | 'colline' | 'riziere';
 export type KanaboMode = 'A' | 'B';
@@ -87,7 +87,12 @@ export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; de
   roi: { cost: 3, hp: 18, att: 3, def: 2, init: 3, name: 'Daimyō', long: 'Seigneur daimyō', glyph: '王' },
   cavalier: { cost: 2, hp: 12, att: 2, def: 1, init: 4, name: 'Kiba-musha', long: 'Cavalier kiba-musha', glyph: '騎' },
   soldat: { cost: 1, hp: 7, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
+  // les deux troupes de l'étape 3 (Hervé, 25/12/2026)
+  monomi: { cost: 1, hp: 7, att: 1, def: 0, init: 4, name: 'Monomi', long: 'Éclaireur monomi', glyph: '見' },
+  hatamoto: { cost: 2, hp: 11, att: 2, def: 2, init: 1, name: 'Hatamoto', long: 'Garde du corps hatamoto', glyph: '旗' },
 };
+/** Valeur d'une troupe pour l'IA et l'ordre des renforts : la renommée qu'elle demande. */
+export const VALEUR = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.cost])) as Record<UnitType, number>;
 export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: number; cleave?: boolean; pierce?: boolean; bow?: boolean; defMod?: number; glyph: string }> = {
   wakizashi: { name: 'Wakizashi', dmg: 2, init: 2, defMod: 1, glyph: '短' }, // parade +1 DÉF (Hervé, 21/12/2026 : wakizashi trop faible)
   katana: { name: 'Katana', dmg: 3, init: 0, glyph: '刀' },
@@ -231,6 +236,7 @@ export function level(xp: number) { let l = 1; LEVELS.forEach((n, i) => { if (xp
 export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wounds?: WoundKey[]; owner?: Player; clan?: string }, terrain?: TerrainKey): Stats {
   const T = TYPES[u.type], W = WEAPONS[u.weapon], lv = level(u.xp || 0);
   const s = { hp: T.hp + (lv >= 2 ? 2 : 0), att: T.att + (lv >= 3 ? 1 : 0), def: T.def + (lv >= 4 ? 1 : 0) + malus(u.type, u.weapon, W.defMod || 0), init: T.init + malus(u.type, u.weapon, W.init), dmg: W.dmg + (maitre(u) ? 1 : 0) };
+  s.def = Math.max(0, s.def); // jamais sous zéro : le monomi à l'arc n'en perd pas
   // blessures de campagne : bras −1 ATT, côtes −2 PV, œil −1 INI (au moins 1 PV et 0 ATT)
   s.att = Math.max(0, s.att - hurt(u, 'bras')); s.hp = Math.max(1, s.hp - 2 * hurt(u, 'cotes')); s.init -= hurt(u, 'oeil');
   if (terrain === 'bambou') { if (u.weapon === 'wakizashi') s.dmg += 1; if (u.weapon === 'nodachi') s.dmg -= 1; }
@@ -280,7 +286,7 @@ export function renameUnit(g: Game, id: number, raw: string): string | null {
 /** Kits de soin de la bataille rapide : deux par clan, les mêmes pour les deux camps, portés par les hommes les plus précieux (25/12/2026 : les PV perdus ne reviennent plus entre deux combats). */
 export const KITS_RAPIDE = 2;
 export function avecKits(clan: ClanEntry[]): ClanEntry[] {
-  const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 }, rang = clan.map((_, i) => i).sort((a, b) => (VAL[clan[b].type] - VAL[clan[a].type]) || (a - b));
+  const VAL = VALEUR, rang = clan.map((_, i) => i).sort((a, b) => (VAL[clan[b].type] - VAL[clan[a].type]) || (a - b));
   return clan.map((e, i) => { const { kit: _, ...x } = e, n = Array.from({ length: KITS_RAPIDE }, (_, k) => rang[k % rang.length]).filter(j => j === i).length; return n ? { ...x, kit: n } : x; });
 }
 export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () => number) {
@@ -305,7 +311,8 @@ export function placeOn(g: Game, owner: Player, clan: ClanEntry[], cells: Hex[])
 /** Clan tiré au hasard ; avec un nom de clan, son daimyō porte l'arme du clan. */
 export function randomClan(rand: () => number, clan?: string): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
-    ['cavalier', 'cavalier', 'cavalier'], ['cavalier', 'soldat', 'soldat', 'soldat', 'soldat'], ['roi', 'roi'], ['soldat', 'soldat', 'soldat', 'soldat', 'soldat', 'soldat']];
+    ['cavalier', 'cavalier', 'cavalier'], ['cavalier', 'soldat', 'soldat', 'soldat', 'soldat'], ['roi', 'roi'], ['soldat', 'soldat', 'soldat', 'soldat', 'soldat', 'soldat'],
+    ['roi', 'hatamoto', 'soldat'], ['roi', 'hatamoto', 'monomi'], ['roi', 'monomi', 'soldat', 'soldat'], ['cavalier', 'cavalier', 'monomi', 'soldat'], ['hatamoto', 'cavalier', 'soldat', 'monomi']];
   return combos[Math.floor(rand() * combos.length)].map(type => ({ type, weapon: WEAPON_KEYS[Math.floor(rand() * WEAPON_KEYS.length)] })).map(e => (clan && e.type === 'roi' ? { ...e, weapon: ARME_CLAN[clan] || e.weapon } : e));
 }
 
@@ -353,8 +360,12 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
   g.movesLeft -= dest.cost; u.q = q; u.r = r; u.moved += dest.cost;
   if (zoneOf(q, r) !== u.owner) u.leftZone = true;
   if (dest.attack) u.attacking = true;
+  reperer(g);
   return dest;
 }
+/** Le monomi observe : les armes des ennemis voisins de sa case sont découvertes, et le restent (Hervé, 25/12/2026). Renvoie les pions découverts à l'instant. */
+export const aReperer = (g: { units: Unit[] }) => g.units.filter(u => !u.revealed && g.units.some(m => m.type === 'monomi' && m.owner !== u.owner && dist(m, u) === 1));
+function reperer(g: Game) { aReperer(g).forEach(u => { u.revealed = true; }); }
 /** Tenir le col : dans cette bataille, personne n'est obligé de dépenser ses points (Hervé, 25/12/2026 : il fallait sortir du col et y revenir). Les deux camps. */
 export const pasLibres = (g: Game) => g.objective?.kind === 'col';
 export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || pasLibres(g) || !canMoveAny(g));
@@ -510,7 +521,7 @@ export const clone = <T>(g: T): T => JSON.parse(JSON.stringify(g));
  *  normal : l'IA d'origine ; difficile : prévoit aussi la meilleure réponse de l'adversaire avant de choisir. Elle ne triche jamais sur les armes cachées. */
 export type AiLevel = 'facile' | 'normal' | 'difficile';
 export const AI_LEVELS: AiLevel[] = ['facile', 'normal', 'difficile'];
-const VAL: Record<UnitType, number> = { roi: 3, cavalier: 2, soldat: 1 };
+const VAL = VALEUR;
 const AIW: Record<AiLevel, { threat: number; noise: number; approach: number }> = {
   facile: { threat: 0.25, noise: 7, approach: 0.15 },
   normal: { threat: 1, noise: 0.3, approach: 1 },
@@ -518,13 +529,17 @@ const AIW: Record<AiLevel, { threat: number; noise: number; approach: number }> 
 };
 /** Clan qui attend : nombre de tours (des deux camps) avant qu'il finisse par sortir, pour ne pas bloquer la partie. */
 export const GARDE_TOURS = 16;
+/** Ce que vaut une arme découverte par son monomi. */
+const REPERE_IA = 1.5;
 /** Nombre de meilleurs plans examinés en regardant la réponse de l'adversaire (niveau difficile). */
 const HARD_TOP = 6;
 export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
   const me = g.turn, rand = rng((g.seed + g.turnCount * 101) >>> 0), W = AIW[level] || AIW.normal;
   const style = me === 1 ? g.style : undefined; // seul l'ennemi de la campagne a un caractère
   const threat = W.threat * (style === 'charge' ? 0.6 : 1), approach = W.approach * (style === 'charge' ? 1.6 : 1);
-  const guess = (u: Unit): WeaponKey => (u.owner === me || u.revealed ? u.weapon : u.type === 'roi' ? armeDuClan(u) : 'katana'); // l'IA ne triche pas sur les armes cachées ; l'arme d'un clan est connue de tous
+  // ce qu'elle sait vraiment : un essai de déplacement de son monomi ne lui apprend rien
+  const connu = new Set(g.units.filter(u => u.owner === me || u.revealed).map(u => u.id));
+  const guess = (u: Unit): WeaponKey => (connu.has(u.id) ? u.weapon : u.type === 'roi' ? armeDuClan(u) : 'katana'); // l'IA ne triche pas sur les armes cachées ; l'arme d'un clan est connue de tous
   /** Combats de fin de tour simulés pour le camp « who » : points gagnés ou perdus et pions restants. */
   function fights(units: Unit[], who: Player, s: Game) {
     let score = 0;
@@ -559,6 +574,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       mine.forEach(u => { if (zoneOf(u.q, u.r) !== me) score -= 5; }); // il ne sort que pour un combat qui rapporte davantage
       return score;
     }
+    mine.forEach(u => { if (u.type === 'monomi') score += REPERE_IA * W.threat * foes.filter(f => !connu.has(f.id) && dist(f, u) === 1).length; });
     const goal = s.objective ? aimObjective(s.objective, units, mine, foes) : null;
     mine.forEach(u => { score -= (u.type === 'roi' && foes.length > 1 ? 0.15 : 0.45) * dist(u, target) * approach * (goal ? goal.hunt : 1); });
     return score + (goal ? goal.score * (level === 'facile' ? 0.5 : 1) : 0);
@@ -615,7 +631,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
     const mine = fights(n.units.map(u => ({ ...u })), me, n);
     n.units = n.units.filter(u => mine.units.some(o => o.id === u.id));
     if (!n.units.some(u => u.owner !== me)) { if (1000 + mine.score > bestScore) { bestScore = 1000 + mine.score; best = l; } return; }
-    n.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; if (u.owner !== me && !u.revealed) u.weapon = guess(u); }); // pas de triche : arme supposée
+    n.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; if (u.owner !== me) u.weapon = guess(u); }); // pas de triche : arme supposée
     n.turn = (1 - me) as Player; n.movesLeft = MOVES; n.turnCount++;
     aiPlan(n, 'normal').forEach(p => move(n, p.id, p.q, p.r));
     const reply = fights(n.units.map(u => ({ ...u })), n.turn, n);
