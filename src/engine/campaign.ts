@@ -84,6 +84,8 @@ export interface Hiver {
   adieu?: { cid: number; raison: 'veteran' | 'blesse'; reponse?: 'oui' | 'non'; eleve?: number | null; homme: Member };
   /** Ceux qui partent au printemps (cid). */
   partent: number[];
+  /** Le joueur a vu la page du départ : le village montre ceux qui partent et ceux qui restent. */
+  vu?: boolean;
 }
 export interface Campaign {
   version: 1; /** « Les trois provinces » ; absent : la grande campagne */ genre?: 'provinces'; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;

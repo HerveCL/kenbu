@@ -14,7 +14,7 @@ import { dansContour, outline as outline0, toWorld, TOP, WATER_Y, markY, voileCa
 export const CAM_TILT = 50;
 /** Vue habituelle du plateau sur PC : plus basse que l'arène, pour voir le lieu autour du champ (Hervé, 23/12/2026). */
 export const PLATEAU_TILT = 40;
-export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** regard imposé (angle), au lieu de la zone adverse : village de l'hiver */ regard?: number }
+export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** place et regard imposés, hors des cases : village de l'hiver */ pose?: { x: number; z: number; regard: number } }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>; /** pays de la bataille (pays.ts) */ pays?: TerrainKey;
@@ -429,6 +429,7 @@ export class Board3D {
   /** Vue fixe, posée comme un tableau (l'hiver à Mikawa) : ni grille, ni zones, ni caméra du joueur ; null : retour à la vue de bataille. */
   cadrer(v: VueFixe | null) { if (v === this.fixe) return; this.fixe = v; this.finOuverture?.(); this.camera.fov = v?.fov ?? 30; this.fit(); }
   private fixe: VueFixe | null = null;
+  get vueFixe() { return !!this.fixe; }
   private applyView() {
     ['grille', 'zones'].forEach(n => { const o = this.decor?.getObjectByName(n); if (o) o.visible = !this.fixe; });
     if (this.fixe) {
@@ -789,13 +790,13 @@ export class Board3D {
       seen.add(p.id);
       const sig = [p.type, p.owner, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       let e = this.pawns.get(p.id);
-      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = w.x + (du?.dx || 0), z = w.z + (du?.dz || 0);
+      const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = p.pose?.x ?? w.x + (du?.dx || 0), z = p.pose?.z ?? w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
-      const to = new THREE.Vector3(x, (du?.dx || du?.dz ? this.auSol(x, z, TOP[t]) : TOP[t]) + (v.sel === p.id && !this.figFor(p) && !this.enRoute() ? 0.12 : 0), z);
+      const to = new THREE.Vector3(x, (p.pose ? this.sol?.(x, z) ?? TOP[t] : du?.dx || du?.dz ? this.auSol(x, z, TOP[t]) : TOP[t]) + (v.sel === p.id && !this.figFor(p) && !this.enRoute() ? 0.12 : 0), z);
       if (e && e.sig !== sig) { this.pawnGroup.remove(e.obj); const fresh = this.pawnObj(p); fresh.obj.position.copy(e.obj.position); const fo = fresh.obj.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e.fan.libere(); e = { ...e, obj: fresh.obj, h: fresh.h, fan: fresh.fan, sig }; this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       if (!e) { const n = this.pawnObj(p); e = { obj: n.obj, fan: n.fan, sig, to: to.clone(), h: n.h, cell: { q: p.q, r: p.r } }; e.obj.position.copy(to); this.pawns.set(p.id, e); this.pawnGroup.add(e.obj); }
       e.obj.scale.setScalar(this.big ? PC_PAWN : 1);
-      e.rest = p.regard ?? du?.regard ?? this.faceYaw(p.owner);
+      e.rest = p.pose?.regard ?? du?.regard ?? this.faceYaw(p.owner);
       // marche de case en case, tourné dans le sens de la marche, puis retour à sa pose (Hervé, 20/12/2026 : les pions sautaient d'une case à l'autre)
       const dest = key(p.q, p.r), moved = key(e.cell.q, e.cell.r) !== dest;
       if (fast) { e.obj.position.copy(to); e.walk = undefined; const fo = e.obj.getObjectByName('figurine'); if (fo) fo.rotation.y = e.rest; }

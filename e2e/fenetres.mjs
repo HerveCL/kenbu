@@ -169,6 +169,11 @@ async function tour(width, height) {
     await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
   }
   await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);
+  // toute la partie (Hervé, 26/12/2026) : jusqu'à sept années rejouées ou gagnées, une ligne chacune, et trente morts, sans rien à faire défiler
+  if (!/Quatre années gagnées/.test(await page.textContent(S + ' h1'))) note('fin' + suf, 'titre de la victoire');
+  await va('fin-longue', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'perdue'; c.lostWhy = 'Deux années perdues de suite : le shogun reprend les terres du clan.'; c.annees = [[1, 0], [1, 1], [2, 0], [2, 1], [3, 1], [4, 0], [4, 0]].map(([annee, g]) => ({ annee, gagnee: !!g, rival: 'Mitsuboshi' }));
+    c.memorial = Array.from({ length: 30 }, (_, i) => ({ name: 'Kagemitsu'.slice(0, 5 + i % 3), type: 'soldat', portrait: i % 19, province: 'Shimotsuke' })); d.goto('fin'); }, 1);
+  if (await page.$$eval('.chronfin li', l => l.length) !== 7 || !/shogun reprend/.test(await page.textContent(S + ' h1'))) note('fin-longue' + suf, 'années ou titre');
   await ctx.close();
 }
 await Promise.all([tour(1920, 1080), tour(1366, 768)]);

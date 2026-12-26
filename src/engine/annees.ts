@@ -97,7 +97,7 @@ export function partir(c: Campaign) {
   const non = empeche(c); if (non) throw new Error(non);
   const h = hiver(c), a = h.adieu, an = c.annee || 1, tous = hommes(c);
   if (a?.reponse === 'oui') {
-    const vieux = homme(c, a.cid), e = a.eleve != null ? tous.find(m => m.cid === a.eleve) : tous.find(m => m.neuf);
+    const vieux = homme(c, a.cid), e = tous.find(m => m.cid === a.eleve) || tous.find(m => m.neuf); // élève rendu au domaine : le premier homme envoyé le remplace
     (c.retires ||= []).push({ name: vieux.name, type: vieux.type, portrait: vieux.portrait });
     c.log.push(`${vieux.name} quitte l'armée.`);
     if (e && level(e.xp) < 2) { e.xp = 2; c.log.push(`${e.name} a appris de ${vieux.name} : première étoile.`); }

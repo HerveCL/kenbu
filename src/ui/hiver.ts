@@ -45,7 +45,6 @@ const PERSONNE = { morts: 'Aucun homme n\'est mort cette année. Je n\'ai rien �
 // ---------- morceaux communs ----------
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
-const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
 const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
 const etoiles = (xp: number) => { const n = S.level(xp); return `<span class="et" role="img" aria-label="Niveau ${n}">${[2, 3, 4].map(k => `<i class="${k > n ? 'v' : ''}">${k > n ? '☆' : '★'}</i>`).join('')}</span>`; };
 const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang">${rankIcon(m.type, 14)}${S.TYPES[m.type].name}${etoiles(m.xp || 0)}</span>`;
@@ -57,11 +56,11 @@ const PARTIE: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe',
 
 // ---------- le village ----------
 export function villageHtml(c: Campaign): string {
-  const h = c.hiver!, tous = A.hommes(c), pret = !A.empeche(c), part = pret ? A.partants(c) : [], reste = pret ? A.disponibles(c).filter(m => !part.includes(m)) : [];
+  const h = c.hiver!, tous = A.hommes(c), pret = !!h.vu && !A.empeche(c), part = pret ? A.partants(c) : [], reste = pret ? A.disponibles(c).filter(m => !part.includes(m)) : [];
   const gens = (titre: string, l: Member[], cls = '') => (l.length ? `<div class="hgens ${cls}"><h3>${titre}</h3><div>${l.map(m => `<div class="hg">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 60)}<b>${esc(m.name)}</b>${rankIcon(m.type, 13)}</div>`).join('')}</div></div><div class="sep"></div>` : '');
   const gueris = h.gueris.map(g => { const m = tous.find(x => x.cid === g.cid); return m ? `${esc(m.name)} (${PARTIE[g.wound]})` : ''; }).filter(Boolean);
   const faits = [gueris.length ? `<dt>Guéris</dt><dd>${gueris.join(', ')}</dd>` : '', `<dt>Trésor</dt><dd>${h.garde} koku ${kokuIcon(15)}${h.donne ? `, ${h.donne} donnés au village` : ''}</dd>`].join('');
-  const bilan = h.gagnee ? `Année gagnée : le château du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))} Encore une, et le shogun reprend les terres du clan.`;
+  const bilan = h.gagnee ? `Année gagnée : le château du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))}<br>Encore une, et le shogun reprend les terres du clan.`;
   return `<div class="hvue" style="background-image:url(${imgVillage})"></div>
     <div class="htitre"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><p>${date(c)}</p><p>${bilan}</p></div>
     <div class="cband hband">${pret ? gens('Partent au printemps', part) + gens('Restent à Mikawa', reste, 'reste') : gens('De retour à Mikawa', tous) || '<div class="hgens"><h3>De retour à Mikawa</h3><p>Aucun homme n\'est rentré.</p></div><div class="sep"></div>'}
@@ -79,7 +78,7 @@ const parmi = (l: { type: S.UnitType; portrait?: number; name: string }[], on: (
 function pageMorts(c: Campaign, choisi: number) {
   const l = A.mortsDeLAnnee(c); if (!l.length) return vide(PERSONNE.morts);
   const k = Math.min(choisi, l.length - 1);
-  return `<div class="hdeux${l.length > 1 ? '' : ' un'}">${grand(l[k], texteMort(l[k], k + c.seed), 'mort')}${l.length > 1 ? `<div class="hcote"><h2>${plural(l.length, 'homme')} cette année</h2>${parmi(l, i => i === k, i => `data-act="mort" data-i="${i}"`, i => `Tombé en ${esc(l[i].province)}`, 'Les morts de l\'année', 'mort')}</div>` : ''}</div>`;
+  return `<div class="hdeux${l.length > 1 ? '' : ' un'}">${grand(l[k], texteMort(l[k], k + c.seed), 'mort')}${l.length > 1 ? `<div class="hcote"><h2>Tombés cette année</h2>${parmi(l, i => i === k, i => `data-act="mort" data-i="${i}"`, i => esc(l[i].province), 'Les morts de l\'année', 'mort')}</div>` : ''}</div>`;
 }
 function pageAdieux(c: Campaign) {
   const a = c.hiver!.adieu; if (!a) return vide(PERSONNE.adieux);
@@ -105,7 +104,7 @@ function pageDepart(c: Campaign) {
   const non = A.empeche(c);
   return `<p class="hintro">Le domaine fournit ${capFor(0)} de levée chaque printemps. ${trop ? 'Tout le monde ne peut pas repartir.' : 'Il envoie gratuitement les hommes qui manquent.'}${chef ? ' Ton armée n\'a plus de taishō : nomme un de tes hommes, ou demande un taishō au domaine.' : ''}</p>
     <div class="htete"><h2>Qui part ?</h2>${levee(c)}</div><div class="hcartes" style="--n:${Math.max(6, Math.ceil(l.length / 2))}">${cartes}</div>${tuiles}
-    <div class="foot"><span class="ped${non ? ' manque' : ''}">${non ? fr(non) : libre ? `Il te reste ${libre} de levée.` : ''}</span><button class="btn main" data-act="printemps" ${non ? 'disabled' : ''}>Partir au printemps</button></div>`;
+    <div class="foot"><span class="ped${non ? ' manque' : ''}">${c.hiver!.adieu && !c.hiver!.adieu.reponse ? `<button class="btn" data-act="page" data-p="adieux">${fr(non)}</button>` : non ? fr(non) : libre ? `Il te reste ${libre} de levée.` : ''}</span><button class="btn main" data-act="printemps" ${non ? 'disabled' : ''}>Partir au printemps</button></div>`;
 }
 const FLECHE = { avant: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', apres: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };
 export function carnetHtml(c: Campaign, page: Page, mort: number): string {

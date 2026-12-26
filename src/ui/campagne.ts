@@ -174,7 +174,7 @@ function draw() {
   if (screen === 'camp') return drawCamp();
   if (screen === 'sanctuaire') return drawSanctuary();
   if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
-  if (screen === 'carnet') { sheet(carnetHtml(c, page, mort)); root().querySelectorAll('.hfl').forEach(f => root().append(f)); return; } // flèches dans la marge, hors du papier
+  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); root().querySelectorAll('.hfl').forEach(f => root().append(f)); return; } // flèches dans la marge, hors du papier
   drawEnd();
 }
 
@@ -610,14 +610,15 @@ function drawSanctuary() {
     <div class="foot"><span class="ped"></span><span class="fb">${btns}</span></div>`);
 }
 
+const ORD = ['Première', 'Deuxième', 'Troisième', 'Quatrième'];
 function drawEnd() {
   const cc = c!, won = cc.status === 'gagnee';
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const wins = Object.values(cc.results).filter(r => r === 'victoire').length, defs = Object.values(cc.results).filter(r => r === 'defaite').length;
   sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${cc.genre ? (won ? 'Les trois provinces sont à toi' : 'La conquête s\'achève') : won ? 'Quatre années gagnées' : 'Le shogun reprend tes terres'}</h1><p>${cc.genre && won ? 'Mikawa, Suruga, Shinano et Ise portent les couleurs de ton clan.' : won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Le clan garde ses terres.` : esc(cc.lostWhy || '')}</p></div></div>
     <div class="loot">${cc.genre ? `<span class="c">Batailles livrées <b>${cc.path.length}</b></span>` : `<span class="c">Années gagnées <b>${(cc.annees || []).filter(a => a.gagnee).length} sur ${C.ANNEES}</b></span><span class="c">Dernière année <b>${plural(wins, 'victoire')}, ${plural(defs, 'défaite')}</b></span>`}<span class="c">Koku <b>${cc.koku}</b></span>${cc.genre ? `<span class="c">Provinces prises <b>${C.prises(cc).length} sur ${cc.nodes.length}</b></span>` : `<span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span>`}</div>
-    <h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
-    ${memo ? `<h2>Morts au combat <small>戦死者</small></h2><div class="memfin">${memo}</div>` : ''}
+    ${cc.genre ? `<h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : `<h2>Tes années</h2><ol class="chronfin ans">${(cc.annees || []).map(a => `<li><b>${ORD[a.annee - 1]} année</b> ${a.gagnee ? `gagnée, château du clan ${esc(a.rival)} pris` : 'perdue'}</li>`).join('')}</ol>`}
+    ${memo ? `<h2>Morts au combat <small>戦死者</small></h2><div class="memfin${cc.memorial.length > 16 ? ' serre' : ''}">${memo}</div>` : ''}
     <div class="foot"><span class="ped"></span><button class="btn main" data-act="end">Retour à l'accueil</button></div>`);
 }
 
@@ -660,7 +661,7 @@ function onClick(e: Event) {
     case 'village': jouer('C1'); screen = 'hiver'; show(); return;
     case 'page': page = PAGES.find(p => p === d.p)!; jouer('B1'); show(); return;
     case 'mort': jouer('B1'); mort = +d.i!; show(); return;
-    case 'adieu': act(() => A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cc.hiver!.adieu?.eleve ?? A.eleves(cc)[0]?.cid ?? null : null), 'B1'); return;
+    case 'adieu': act(() => A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cc.hiver!.adieu?.eleve ?? (A.eleves(cc).find(m => m.type !== 'roi') || A.eleves(cc)[0])?.cid ?? null : null), 'B1'); return;
     case 'eleve': act(() => A.repondre(cc, 'oui', cid), 'B1'); return;
     case 'choisir': act(() => A.choisir(cc, cid), 'B1'); return;
     case 'appeler': act(() => A.appeler(cc, d.type as S.UnitType), 'C16'); return;

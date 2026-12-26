@@ -250,14 +250,14 @@ function attendreBataille() {
 /** L'hiver à Mikawa (campagne) : les hommes du clan devant les fermes, sur le vrai plateau vu de près, au crépuscule sous la neige.
  *  Une partie à part, jamais jouée : la bataille et les sauvegardes n'en savent rien. */
 let hiverMikawa: { g: S.Game; hommes: { cid: number; type: S.UnitType; weapon: S.WeaponKey; xp: number }[] } | null = null;
-/** Où se tiennent les hommes (case, regard en degrés : 0 = vers le joueur), les premiers au premier rang ; au-delà de huit, les autres sont dans les fermes. */
-const PLACES: [number, number, number][] = [[-3, 0, 20], [-2, 0, -25], [-3, 1, 5], [-1, -1, -30], [-4, 1, 35], [-2, 1, -10], [-1, 0, -20], [-2, -1, 10]];
+/** Où se tiennent les hommes devant les fermes (x, z, regard en degrés : 0 = vers le joueur), écartés pour qu'aucun fanion n'en cache un autre ; au-delà de huit, les autres sont chez eux. */
+const PLACES: [number, number, number][] = [[-6.22, -0.3, 12], [-4.63, -1.4, -50], [-6.93, -1.6, 42], [-2.38, -1, -32], [-7.82, -2.6, 55], [-2.38, -3.2, -15], [-8.9, -1.4, 60], [0.04, -2.4, -45]];
 const VUE_HIVER = { pos: [-9.4, 2.5, 9] as [number, number, number], cible: [-4.6, 1.25, -6] as [number, number, number], fov: 30 };
 function drawVillage() {
   const h = hiverMikawa!, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
   S.useGame(h.g); b3d.setVisible(true);
   b3d.update({ terrainKey: 'hiver-mikawa', radius: S.radius(), shape: h.g.shape || 'hex', cells: S.CELLS.slice(), terrain: h.g.terrain, pays: h.g.pays, zone: S.zoneOf, sel: null, marks: [],
-    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, q: PLACES[i][0], r: PLACES[i][1], guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, regard: PLACES[i][2] * Math.PI / 180 })) });
+    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: PLACES[i][0], z: PLACES[i][1], regard: PLACES[i][2] * Math.PI / 180 } })) });
   b3d.cadrer(VUE_HIVER);
 }
 function village(hommes: NonNullable<typeof hiverMikawa>['hommes'] | null, pret?: () => void) {
@@ -664,7 +664,7 @@ function campSetupPage(pts: number) {
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
-    gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. L'hiver, ton clan rentre à Mikawa et choisit qui repartira. Deux années perdues de suite, et le shogun reprend tes terres.</p>
+    gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. Deux années perdues de suite, et le shogun reprend tes terres.</p>
       <img class="dchat" src="${imgOmi}" alt="">
       <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
@@ -1362,7 +1362,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.getRegistrations().then(async l => { for (const r of l) if (r.scope === ici && await r.unregister()) await caches.delete('kenbu-v0.2.0'); }).catch(() => { /* rien à retirer */ });
 }
 
-window.kenbuDebug = { campDebug, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
+window.kenbuDebug = { campDebug, get vueFixe() { return !!b3d?.vueFixe; }, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
   /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
   campFinish(won: boolean, fallen = 0, xp = 0, indemnes = false) {
     if (!campBattle) return false;

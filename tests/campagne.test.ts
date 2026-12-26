@@ -107,8 +107,9 @@ test('mort du taishō : la campagne continue tant qu\'il reste un homme ; mode n
     expect(() => C.retry(c)).toThrow();
     const aneanti = o.dead.length === 3;
     C.accept(c, o);
-    expect(c.status).toBe(aneanti ? 'perdue' : 'en_cours'); expect(C.sansTaisho(c)).toBe(!aneanti && o.dead.some(d => d.type === 'roi'));
-    if (aneanti) expect(c.lostWhy).toMatch(/anéantie/);
+    // toute l'armée morte : l'année est perdue et l'hiver vient plus tôt (Hervé, 26/12/2026) ; la partie, elle, continue
+    expect(c.status).toBe('en_cours'); expect(!!c.hiver).toBe(aneanti); expect(C.sansTaisho(c)).toBe(!aneanti && o.dead.some(d => d.type === 'roi'));
+    if (aneanti) { expect(c.hiver!.gagnee).toBe(false); expect(c.hiver!.why).toMatch(/anéantie/); }
   }
   const h = C.newCampaign({ seed: 2, mode: 'honneur', clan: CLAN });
   const g = C.enter(h, C.choices(h)[0].id)!; g.winner = 1;
@@ -240,7 +241,7 @@ test('une campagne commencée avec 6 étapes se finit en 6 : château au bout, l
   expect(C.choices(c).map(n => n.kind)).toEqual(['chateau']);
   expect(C.enemyClan(c, C.choices(c)[0]).reduce((a, e) => a + S.TYPES[e.type].cost, 0)).toBe(8);
   const g = C.enter(c, castle.id)!; g.winner = 0; C.accept(c, C.outcome(c, g, []));
-  expect(c.status).toBe('gagnee'); expect(C.choices(c)).toEqual([]);
+  expect([c.status, c.hiver?.gagnee, c.annees]).toEqual(['en_cours', true, [{ annee: 1, gagnee: true, rival: castle.clan }]]); expect(C.choices(c)).toEqual([]);
 });
 test('le clan rival ne se rencontre qu\'au château', () => {
   for (let seed = 1; seed <= 50; seed++) { const m = C.makeMap(seed), rival = m.find(n => n.kind === 'chateau')!.clan; expect(m.filter(n => n.clan === rival).length).toBe(1); }
@@ -355,10 +356,10 @@ test('le taishō meurt (Hervé, 26/12/2026) : un survivant prend sa place, gratu
     expect(C.clanPoints(c)).toBeLessThanOrEqual(C.nextCap(c)); expect(() => C.nommer(c, t.cid)).toThrow(); C.recruit(c, 'soldat', 'katana');
     const d = JSON.parse(JSON.stringify(c)) as C.Campaign, g = C.enter(d, C.choices(d).find(n => C.isFight(n.kind))!.id)!; expect(g.units.find(u => u.cid === t.cid)!.portrait).toBe(t.portrait);
   }
-  // un second taishō prend aussitôt le commandement ; plus personne : la campagne s'arrête ; château pris malgré sa mort : gagnée
+  // un second taishō prend aussitôt le commandement ; plus personne : l'année est perdue ; château pris malgré sa mort : gagnée
   const c = C.newCampaign({ seed: 5, clan: [{ type: 'roi', weapon: 'katana' }, { type: 'roi', weapon: 'yumi' }] }), autre = c.clan[1].cid; tue(c, [c.lord]); expect([C.sansTaisho(c), c.lord, c.status]).toEqual([false, autre, 'en_cours']);
-  const v = C.newCampaign({ seed: 5, clan: CLAN }); tue(v, v.clan.map(m => m.cid)); expect([v.status, v.lostWhy]).toEqual(['perdue', 'Ton armée est anéantie.']);
-  const f = C.newCampaign({ seed: 5, clan: CLAN }); f.step = 7; const ch = f.nodes.find(n => n.kind === 'chateau')!; f.path = [f.nodes.find(n => n.next.includes(ch.id))!.id]; tue(f, [f.lord]); expect(f.status).toBe('gagnee');
+  const v = C.newCampaign({ seed: 5, clan: CLAN }); tue(v, v.clan.map(m => m.cid)); expect([v.status, v.hiver?.gagnee, v.hiver?.why]).toEqual(['en_cours', false, 'Ton armée est anéantie.']);
+  const f = C.newCampaign({ seed: 5, clan: CLAN }); f.step = 7; const ch = f.nodes.find(n => n.kind === 'chateau')!; f.path = [f.nodes.find(n => n.next.includes(ch.id))!.id]; tue(f, [f.lord]); expect([f.hiver?.gagnee, An.sansChef(f)]).toEqual([true, true]);
 });
 test('Kamon raconte, il ne combat pas (Hervé, 26/12/2026) : jamais proposé ni tiré, mais une campagne commencée avec lui le garde', () => {
   for (let seed = 1; seed <= 200; seed++) expect(C.newCampaign({ seed, clan: CLAN }).clan[0].portrait).not.toBe(KAMON);
@@ -415,8 +416,8 @@ test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans
 });
 
 test('une campagne complète se joue jusqu\'au bout', () => {
-  const { c, battles } = campaign(4);
-  expect(c.status).not.toBe('en_cours');
+  const { c, battles } = campaign(4); // une année ; la suite des années : tests/annees.test.ts
+  expect(c.hiver ? 'hiver' : c.status).toBe('hiver');
   expect(battles).toBeGreaterThan(0);
 }, 300000);
 (process.env.SIM ? test : test.skip)('mesures : campagnes IA contre IA', () => {
@@ -453,7 +454,7 @@ export function hiverIA(c: C.Campaign) {
 test('le chef de l\'armée ennemie (Hervé, 24/12/2026) : il a un visage et une vie, la fenêtre d\'arrivée montre la bonne armée, et aucun chef ne revient dans la même campagne', () => {
   for (let seed = 1; seed <= 60; seed++) {
     let c = C.newCampaign({ seed, clan: CLAN }); const vus: string[] = [];
-    while (c.status === 'en_cours') {
+    while (c.status === 'en_cours' && !c.hiver) {
       const l = C.choices(c), n = l.find(x => C.isFight(x.kind)) || l[0], g = C.enter(c, n.id)!; if (!g) continue; // halte : aucune bataille au bout de cette route
       const armee = C.armeeEnnemie(c, n), m = C.chef(armee), corps = (l: { type: string; portrait?: number; name?: string }[]) => l.map(u => [u.type, u.portrait, u.name].join()).sort();
       expect(corps(armee)).toEqual(corps(g.units.filter(u => u.owner === 1)));
