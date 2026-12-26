@@ -20,7 +20,7 @@ const plaie = (m: Member) => m.wounds.findIndex(w => w !== 'cicatrice');
 export const mortsDeLAnnee = (c: Campaign) => c.memorial.filter(d => !d.vieux);
 
 export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
-  c.clan.push(...(c.village || []).splice(0)); c.village = [];
+  c.clan.push(...(c.village || []).splice(0)); c.village = []; equiper(c);
   const gueris: Hiver['gueris'] = [];
   c.clan.forEach(m => { delete m.neuf; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;

@@ -1,0 +1,62 @@
+/* Kenbu – « Les armes du clan » (Hervé, 26/12/2026 ; armes.ts), sur le papier du carnet : Faustina 42 / 32 / 22 / 17 / 15, arme choisie en sépia plein, « Fermer » seulement. */
+.armec{display:block;max-width:100%;overflow:visible;filter:drop-shadow(0 3px 2px #2b1d1455)}
+.loupe{display:block;width:100%;max-width:450px;aspect-ratio:25/8;height:auto;border-radius:999px;background:linear-gradient(#efe6cd,#cbb996);box-shadow:0 0 0 1.5px #4a2c1880;overflow:hidden}
+.garde{display:block;filter:drop-shadow(0 4px 3px #2b1d1466)}
+#campagne .sheet:has(.armes){width:min(1600px,calc(100vw - 176px));height:min(910px,calc(100vh - 48px));max-height:none;padding:44px 60px 30px;overflow:hidden}
+.armes{height:100%;display:flex;flex-direction:column;color:var(--sepia);font:400 17px/1.35 Faustina,serif}
+:is(.armes,.carnet) :is(p,h3){margin:0}:is(.armes,.carnet) h3{font:700 22px/1.2 Faustina,serif}
+.armes button{min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:0;text-shadow:none;text-transform:none}
+:is(.armes,.carnet) :is(.arl,.arvue,.argarde,.harmeb):focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+.arhaut{display:flex;align-items:baseline;justify-content:space-between}#campagne .sheet .arhaut h1{margin:0;font:700 42px/1.1 Faustina,serif}
+/* le râtelier : toutes les armes à la même échelle, l'arme choisie à droite */
+.ardeux{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px;margin-top:16px}
+.arliste{display:grid;grid-template-rows:repeat(var(--r),minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px 16px;margin-left:-14px;max-height:calc(var(--r)*118px)}
+.armes .arl{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;align-items:center;padding:0 14px;border-radius:6px;text-align:left;min-width:0}
+.arl .armec{width:100%;max-height:76px}.arl b{display:inline;padding:2px 10px;margin-left:-10px;font:700 22px/1.35 Faustina,serif;-webkit-box-decoration-break:clone;box-decoration-break:clone}.arl small{display:block;font-size:17px;line-height:1.25}
+.armes .arl:hover{background:#4a2c180d}.armes .arl.on{background:#4a2c1822}.arl.on b{background:var(--sepia);color:#f3ead2}
+.arliste.deux .arl{gap:12px;padding:0 8px;grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}.arliste.deux .arl b{font-size:17px}.arliste.deux .arl small{font-size:15px}
+.arpors{width:100%}.arfiche{display:flex;flex-direction:column;align-items:flex-start;min-height:0}
+.arsens{font-size:22px;line-height:1.3}
+.armes .arvue,.carnet .arvue{display:block;flex:none;width:100%;padding:0;margin:14px 0 8px;cursor:zoom-in}.arvue .armec{width:100%;max-height:92px}.arvue:hover .armec{filter:drop-shadow(0 5px 5px #2b1d1477)}
+#campagne .sheet .btn.arpres:not(.main){padding:0;margin-bottom:6px;min-height:30px}
+.areffet{font-weight:700}
+.arfiche h3{margin-top:18px}.arforge{width:100%}.arforge .loupe{margin:10px 0 8px}
+.arpor{--por:92px;display:grid;gap:4px;margin-top:4px}.arpor>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}.arpor b{display:block;font-size:22px;line-height:1.2}
+/* à confier : la forge tient à côté de sa loupe, pour laisser la place aux hommes */
+.confie .arforge{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;margin-top:12px}.confie .arforge .loupe{grid-row:1/3;width:230px;margin:0}.confie .arforge h3{margin:0;align-self:end}.confie h3{margin-top:12px}.confie .arpor{--por:62px;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;width:100%}.confie .arpor>p{grid-column:1/-1}.confie .arpor>div{gap:8px}.confie .arpor b{font-size:17px}.confie .arpor span{font-size:15px;line-height:1.2}
+.hparmi.arqui{--por:84px;gap:4px 8px}.hparmi.arqui button{width:118px}.arqui button{align-content:start}.arqui small{line-height:1.15}.artete{display:flex;align-items:baseline;justify-content:space-between;width:100%;margin-bottom:6px}.carnet .artete{padding-bottom:4px;border-bottom:1px solid #4a2c1833}.carnet .hparmi.arqui button{width:101px}.carnet .hparmi.arqui{--por:76px;gap:4px}
+:is(.armes,.carnet) .argarde{margin-top:6px;padding:4px 14px;border-radius:4px;font-weight:700}.argarde:not(.on){text-decoration:underline;text-decoration-color:#4a2c1866;text-underline-offset:5px}:is(.armes,.carnet) .argarde.on{background:var(--sepia);color:#f3ead2}.argarde:not(.on):hover{background:#4a2c1812}
+/* beaucoup d'hommes : l'arme de chacun sans sa forge */
+.arqui:has(button:nth-child(6)) small span{display:none}
+/* la fiche en pleine page */
+.armes .hnoms button{height:36px;padding:0 14px;color:var(--sepia2)}.armes .hnoms button:hover{text-decoration:underline;text-underline-offset:6px}.armes .hnoms .on{background:var(--sepia);color:#f3ead2;font-weight:700;text-decoration:none}
+.seule .argrand{flex:1.1;min-height:0;display:grid;place-items:center}.argrand .armec{width:100%;height:100%}
+.arquoi{font-size:22px;line-height:1.35;text-align:center}
+.artrois{flex:1.35;min-height:0;display:flex;justify-content:space-between;gap:56px;margin-top:30px}.artrois section{flex:1;min-width:0;max-width:450px}#campagne .sheet .artrois h2{margin:0 0 12px;padding:0;border:0;font:700 22px/1.2 Faustina,serif}
+.artrois .loupe,.artrois .garde{margin-bottom:12px}.artrois .garde{height:min(210px,21vh)}
+/* sur les pages du carnet */
+.hdeux.haut{align-items:start;padding-top:14px}.haut .hgrand{grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;text-align:center}:is(#campagne .sheet) .haut .hnom{justify-content:center}.haut .hgrand .hrang{justify-content:center}.haut .hgrand .hrecit{text-align:left}.haut .hpor.geant{--por:min(340px,36vh,22vw)}.hdeux.haut{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.haut .hmorts .hparmi{--por:60px;gap:4px;margin-bottom:12px}.haut .hmorts .hparmi button{width:80px}.haut .hmorts small{display:none}.haut .hmorts b{padding:1px 8px}
+.arcarnet{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start;margin-bottom:14px}.arcarnet .arvue{margin:4px 0 8px}.arcarnet figure{margin:6px 0 0;text-align:center}.arcarnet figcaption{margin-top:8px;font-size:15px;line-height:1.25;text-wrap:balance}.arliens{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 20px}
+.hcote:has(.arcarnet) .hparmi:not(.arqui){--por:84px}
+.carnet .harmeb{display:grid;justify-items:center;gap:3px;width:100%;padding:0}.harme .armec{width:100%;max-height:34px}.hanom{display:grid}.hanom small{font-size:15px;color:var(--sepia2)}.harmeb:hover .armec{filter:drop-shadow(0 4px 4px #2b1d1488)}
+#campagne .carnet .foot .harmc{margin-left:auto;margin-right:18px}
+/* au village, sur l'encre : l'arme sur une touche de papier */
+.hatouche{display:grid;place-items:center;width:230px;height:74px;padding:0 18px;border:0;background:url(../assets/bandeau/washi.webp) center/100% 100% no-repeat;box-shadow:none}.hatouche .armec{width:100%;max-height:50px}
+.harmev>div{align-items:center}.harmev p{display:grid;justify-items:start;gap:2px}.harmev b{font-size:22px;line-height:1.15}#campagne .harmev .camp{min-height:28px;padding:0}
+@media(max-width:1599px),(max-height:899px){
+.harmev,.harmev+.sep{display:none}
+#campagne .sheet:has(.armes){padding:22px 40px 14px}#campagne .sheet .arhaut h1{font-size:32px}.ardeux{gap:30px;margin-top:8px}.arl b{font-size:17px}.arl small{font-size:15px}.arl .armec{max-height:52px}.arliste.deux .arl{gap:8px}
+.arsens,.arquoi{font-size:17px}:is(.armes,.carnet) h3{font-size:17px}.arfiche h3{margin-top:10px}.arvue .armec{max-height:62px}.armes .arvue,.carnet .arvue{margin:6px 0 2px}.arforge .loupe{max-width:290px;margin:6px 0 4px}.arpor{--por:60px}.arpor b{font-size:17px}
+.confie h3{margin-top:4px}.confie .arforge{margin-top:4px}.confie .arforge .loupe{width:150px}.confie .arpor{--por:44px}.hparmi.arqui{--por:52px;gap:2px 4px}.hparmi.arqui button{width:92px}:is(.armes,.carnet) .argarde{margin-top:2px;padding:2px 10px}
+.artrois{margin-top:14px;gap:32px}.artrois .loupe{max-width:320px}#campagne .sheet .artrois h2{font-size:17px;margin-bottom:6px}
+.haut .hpor.geant{--por:min(220px,30vh)}.hdeux.haut{padding-top:4px}.haut .hmorts .hparmi{--por:44px;margin-bottom:6px}.haut .hmorts .hparmi button{width:66px}.arcarnet{gap:16px;margin-bottom:6px}.arcarnet .loupe{max-width:220px;margin:0 auto}
+.arqui small span{display:none}.carnet .hparmi.arqui{--por:52px;gap:2px}.carnet .hparmi.arqui button{width:78px}.hcote:has(.arcarnet) .hparmi:not(.arqui){--por:52px;margin-bottom:6px}.p-adieux .arcarnet p{display:none}.arliens{gap:0 14px}.haut .hmorts .hparmi:has(button:nth-child(8)) b{display:none}.haut .hmorts .hparmi:has(button:nth-child(8)) button{width:46px}.arliste.serre small{display:none}#campagne .sheet .confie .btn.arpres:not(.main){display:none}.hcote:has(.arcarnet) .hrep{padding:4px 12px}
+}
+@media(max-height:719px),(max-width:1279px){
+#campagne .sheet:has(.armes){width:calc(100vw - 120px);height:calc(100vh - 20px);padding:12px 26px 8px}.armes{line-height:1.25}.arforge p,.arfiche>p{font-size:15px}.arvue .armec{max-height:42px}.arforge .loupe{max-width:200px}.arpor{--por:42px}.arpor span{font-size:15px}
+.arliste.deux .arl small{display:none}.confie .arpor>div:not(:last-child){display:none}
+.hparmi.arqui small{display:none}.hparmi.arqui{--por:38px}.hparmi.arqui button{width:84px}
+.artrois .garde{height:15vh}.haut .hpor.geant{--por:min(150px,26vh)}#campagne .sheet .hmorts h2{display:none}.confie .arpors,.arliens span{display:none}.arcarnet .loupe{max-width:150px}.arcarnet{margin-bottom:4px}.haut .hmorts .hparmi{--por:34px}.seule .arpor>div:nth-last-child(n+3){display:none}
+.hcote:has(.arcarnet) .hrep{padding:2px 12px;line-height:1.2}.hcote:has(.arcarnet) .hparmi:not(.arqui){--por:44px;margin-bottom:0}.p-adieux .arcarnet figcaption{margin-top:3px}
+}
