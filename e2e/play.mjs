@@ -903,7 +903,7 @@ if (joue('divers')) { // PC à écran tactile : pincer à deux doigts zoome le p
   const swipe = async (r, dx) => { await touch('touchStart', [[r.x, r.y]]); for (let k = 1; k <= 8; k++) await touch('touchMove', [[r.x + dx * k / 8, r.y]]); await touch('touchEnd', []); await page.waitForTimeout(150); };
   for (const [what, sel, api] of [['plateau', '#board3d', 'kenbu3d'], ['arène', '#arena3d', 'kenbuArena3d']]) {
     if (what === 'arène') { await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); // l'adversaire peut jouer d'abord : on attend ton tour
-      await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena && d.arena.A; return A && !A.winner && d.Arena.fighter(A, A.active).owner === 0 && !!document.querySelector('#aPass:not([disabled])'); }, null, { timeout: 20000 }).catch(() => note('pincement', 'arène : ton tour n\'arrive pas'));
+      await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena && d.arena.A; return A && !A.winner && d.Arena.fighter(A, A.active).owner === 0 && !!document.querySelector('#aPass:not([disabled])'); }, null, { timeout: process.env.CI ? 90000 : 20000 }).catch(() => note('pincement', 'arène : ton tour n\'arrive pas'));
       await page.waitForTimeout(300); }
     const ok = await page.evaluate(a => !!window[a], api); if (!ok) { note('pincement', what + ' en relief non chargé'); continue; }
     const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.arena ? window.kenbuDebug.arena.A.fighters.map(o => [o.x, o.y, o.hp]) : window.kenbuDebug.game.units.map(u => [u.q, u.r])));

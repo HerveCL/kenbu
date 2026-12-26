@@ -61,6 +61,7 @@ test('arène : herbe rase et petites pierres sur les cases, rien de haut ni au m
     assert.ok(dedans > 1500 && vues.size >= 40, `${t} : sol trop nu (${dedans} touffes, ${vues.size} cases)`);
     assert.ok(bord / dedans < 0.05, t + ' : les bords des cases doivent rester dégagés ' + (bord / dedans).toFixed(3)); // 16 % de la surface
     const poses = (a.userData.poses as any[]).filter(o => o.surCase); assert.ok(poses.length >= 8, t + ' : petites pierres au bord des cases');
+    assert.equal(new Set(poses.map(o => o.k)).size, 1, t + ' : une seule sorte d\'objet sur les cases (GitHub, 26/12/2026 : quatre sortes de pierres faisaient dépasser les 120 dessins par image)');
     for (const o of poses) { const c = arCell(o.x, o.z, { w: 6, h: 8 })!, w = arWorld(c.x, c.y, { w: 6, h: 8 }); assert.ok(o.h <= 0.2 && Math.hypot(o.x - w.x, o.z - w.z) > 0.35, `${t} : ${o.k} trop haut ou au milieu d'une case`); }
     assert.ok(!natureArena(ex, ez, t, { style: 'sol', herbes: false }).getObjectByName('herbesCases'), '?herbes=non les retire');
   }

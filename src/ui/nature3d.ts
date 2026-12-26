@@ -809,7 +809,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   }
   if (themed) solDesCases();
   /** Le sol du dehors continue sur les cases (Hervé, 26/12/2026 : trop de différence entre le décor et l'arène), en plus ras : herbe courte par plaques,
-   *  presque absente le long des bords de case (de fins sillons qui dessinent la grille), petites pierres et fougères basses près des bords, jamais au milieu. */
+   *  presque absente le long des bords de case (de fins sillons qui dessinent la grille), petites pierres (fougères basses en forêt) près des bords, jamais au milieu. */
   function solDesCases() {
     const g = { w: 6, h: 8 }, P = terrain === 'plaine', hiver = saisonOn() === 'hiver';
     /** Case sous un point : son numéro + 1 et la distance à son bord. */
@@ -825,8 +825,8 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
     }
     for (let i = 0, n = 0; i < 400 && n < (terrain === 'colline' ? 34 : wet ? 12 : 20); i++) {
       const x = (R(i, 301) - 0.5) * ex, z = (R(i, 302) - 0.5) * ez, c = sous(x, z); if (!c || c.bord > 0.17 || c.bord < 0.03) continue; n++;
-      if (terrain === 'bambou' && !hiver && n % 2) { poses.push({ k: 'fougere-petite', x, y: hf(x, z) - 0.01, z, h: 0.13 + R(i, 303) * 0.07, rot: R(i, 304) * 6.28, surCase: true, ...SANS_TRAIT }); continue; }
-      const h = 0.045 + R(i, 305) * 0.05; poses.push({ k: PETITES[n % PETITES.length], x, y: hf(x, z) - h * 0.3, z, h, rot: R(i, 306) * 6.28, sx: 1.2, sz: 1.2, surCase: true }); }
+      if (terrain === 'bambou' && !hiver) { poses.push({ k: 'fougere-petite', x, y: hf(x, z) - 0.01, z, h: 0.13 + R(i, 303) * 0.07, rot: R(i, 304) * 6.28, surCase: true, ...SANS_TRAIT }); continue; }
+      const h = 0.045 + R(i, 305) * 0.05; poses.push({ k: 'pierres-petit', x, y: hf(x, z) - h * 0.3, z, h, rot: R(i, 306) * 6.28, sx: 0.9 + R(i, 307) * 0.6, sz: 0.9 + R(i, 308) * 0.6, surCase: true }); } // une seule sorte par arène, étirée et tournée : chaque sorte de plus coûte trois dessins à chaque image
   }
   out.userData.hf = hf; // hauteur du sol : la grille et la zone de déplacement (arena3d.ts) s'y posent
   return out;
