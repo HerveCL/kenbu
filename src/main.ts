@@ -736,11 +736,17 @@ function placeBar(bar: HTMLElement) {
   const next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
   const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
   const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
-  const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
-  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>DÉF +1</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
+  const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : ''; // tous placés : le sceau du milieu le dit déjà
+  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>DÉF +1</b>.</p>` : '';
   const some = g.units.some(u => u.owner === 0);
   const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
-  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
+  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some && next ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}</div></div>`;
+}
+/** Tous les pions sont placés : le sceau vient au milieu du champ, là où le joueur regarde ; en bas à droite, Hervé le cherchait à chaque partie (26/12/2026). */
+function sceauDepart() {
+  const el = $('pret'), pret = g.phase === 'placement' && !!placing && !placing.length && g.units.some(u => u.owner === 0);
+  if (el.hidden !== pret) return; // déjà dans le bon état : ne pas rejouer son apparition
+  el.hidden = !pret; el.innerHTML = pret ? '<p>Tes hommes sont en place.</p><button id="start" class="psceau">Commencer la bataille</button><button id="resetPlace" class="plien">Replacer mes hommes</button>' : '';
 }
 
 function playPanel() {
@@ -820,6 +826,7 @@ function boardAct(mine: boolean, can: boolean, note: string) {
 }
 function actionBar() {
   const bar = $('actionbar');
+  sceauDepart();
   if (arena) { arenaBar(bar); return; }
   const placeOnBar = g.phase === 'placement';
   bar.classList.toggle('place', placeOnBar);
@@ -967,6 +974,7 @@ function placeButton(id: string) {
 function addLog(s: LogItem) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+$('pret').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) placeButton(b.id); });
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   const d = b.dataset;
