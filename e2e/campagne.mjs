@@ -114,6 +114,7 @@ async function noOverflow(page, name, what) {
     if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
     await page.screenshot({ path: 'shots/campagne-jouee-3-camp.png', fullPage: true });
     await noOverflow(page, name, 'camp');
+    if (await page.isVisible('[data-act=nommer]')) await page.click('[data-act=nommer]'); // le taishō est tombé dans cette partie : un survivant prend sa place, puis la carte revient
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
     if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
     // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
