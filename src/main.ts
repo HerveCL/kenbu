@@ -21,7 +21,8 @@ import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
 import { poserEtiquettes } from './ui/etiquettes';
-import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, type Essai } from './ui/son';
+import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, forceVoix, type Essai } from './ui/son';
+import { dejaVue, jouerOuverture } from './ui/ouverture';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -703,7 +704,7 @@ function optionsContenu(o: Onglet) {
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
     + '<h3>Image</h3>' + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
-  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`;
+  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p><h3>Ouverture</h3><p class="oessai"><button class="lien" id="revoirOuv">Revoir l'ouverture</button></p>`;
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
 }
@@ -1347,6 +1348,7 @@ $('modal').addEventListener('click', e => {
   if (b.dataset.bonus) return; // schéma rejoué par la page des règles
   if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
   if (b.id === 'tSkip') { $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
+  if (b.id === 'revoirOuv') { jouerOuverture(forceVoix()); return; }
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.id === 'guideGo') { lancerGuide(); return; }
@@ -1423,4 +1425,6 @@ initCampaign({
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
+// l'ouverture : une seule fois, au tout premier lancement (?ouverture la rejoue)
+if (qs.has('ouverture') || !dejaVue() && !qs.has('notuto') && !qs.has('essai')) jouerOuverture(forceVoix());
 if (qs.get('essai') === 'decors') ouvrirAtelier();
