@@ -845,7 +845,8 @@ export class Arena3D {
     const f = this.film; if (!f) return false;
     if (!f.on) {
       if (this.walkLeft() > 0 || [...this.figs.values()].some(e => e.walk)) return false;
-      f.on = true; this.glide = null; this.placeCam(); this.poserPortee({ ...this.last!, reach: [] }); f.c.commencer(now); this.fxUntil = now + f.c.duree; this.opts.onScene?.(true); this.ecouter(true);
+      f.on = true; this.glide = null; this.placeCam(); this.opts.onScene?.(true); this.poserPortee({ ...this.last!, reach: [] }); f.c.commencer(now); this.fxUntil = now + f.c.duree; // aucune zone montrée, ni celle du pion suivant, ni celle d'un pion survolé
+      this.ecouter(true);
     }
     if (!f.c.avancer(now)) { this.finirScene(false); return false; }
     if (f.c.plan === 'retour' && !f.rendu) { f.rendu = true; this.opts.onScene?.(false); }
