@@ -166,7 +166,7 @@ function launch(g: Game) {
   if (c.genre) { // tout est une surprise : saison, heure et lieu changent d'une bataille à l'autre
     const k = c.path.length; host.playBattle(g, entries, c.ai, heureProvince(c.seed, k, n.id), SAISONS[(c.seed + k) % SAISONS.length].key, lieuProvince(c.seed, k)); return;
   }
-  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key, lieuProvince(c.seed, n.step));
+  host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key, n.kind === 'chateau' ? 'fort' : lieuProvince(c.seed, n.step));
 }
 /** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
 function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }

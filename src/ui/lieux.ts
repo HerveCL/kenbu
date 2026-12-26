@@ -2,11 +2,12 @@
  *  Un lieu fixe par bataille, comme la saison et l'heure. Dessin : `abords.ts`. ?lieu=temple|hameau|torrent|aucun en impose un. */
 import { rng } from '../engine/board';
 
-export type Lieu = 'temple' | 'hameau' | 'torrent';
+export type Lieu = 'temple' | 'hameau' | 'torrent' | 'fort';
 export type Fond = Lieu | 'aucun';
 /** Décors autour du plateau. Un nouveau lieu (Fuji, mer, château…) s'ajoute ici : l'atelier des décors (F9) le propose alors tout seul. */
-export const FONDS: { id: Fond; nom: string }[] = [{ id: 'temple', nom: 'Temple' }, { id: 'hameau', nom: 'Hameau' }, { id: 'torrent', nom: 'Torrent' }, { id: 'aucun', nom: 'Aucun' }];
-export const LIEUX_BATAILLE = FONDS.map(f => f.id).filter((f): f is Lieu => f !== 'aucun');
+export const FONDS: { id: Fond; nom: string }[] = [{ id: 'temple', nom: 'Temple' }, { id: 'hameau', nom: 'Hameau' }, { id: 'torrent', nom: 'Torrent' }, { id: 'fort', nom: 'Fort' }, { id: 'aucun', nom: 'Aucun' }];
+/** Lieux tirés au hasard. Le fort n'en est pas : il est réservé à la bataille du château d'Ōmi (Hervé, 26/12/2026). */
+export const LIEUX_BATAILLE = FONDS.map(f => f.id).filter((f): f is Lieu => f !== 'aucun' && f !== 'fort');
 export function lireLieu(search: string): Fond | null {
   const v = new URLSearchParams(search).get('lieu') as Fond | null;
   return v && FONDS.some(f => f.id === v) ? v : null;
