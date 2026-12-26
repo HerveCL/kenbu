@@ -59,6 +59,13 @@ const yawVers = (a: THREE.Vector3, b: THREE.Vector3) => Math.atan2(b.x - a.x, b.
 /** Une figurine tournée vers le bas de l'écran tend son arme au-dessus de sa barre de PV : la barre passe devant ce qui la surplombe de moins
     que cette distance (son propre pion), mais reste cachée par un pion posé sur la case de devant. */
 const HP_DEVANT = 0.6;
+/** Cases posées (Hervé, 26/12/2026) : crème pour le guerrier qui joue, bengara pour un allié survolé, encre bleue pour un adversaire ; voile, trait d'encre, trait clair. */
+const ZONES = {
+  moi: { fond: 0xfff2cc, voile: 0.34, encre: 0x2a2118, clair: 0xfff6dc },
+  allie: { fond: 0xa8452c, voile: 0.26, encre: 0x6e2412, clair: 0xfff6dc },
+  ennemi: { fond: 0x1d2f45, voile: 0.42, encre: 0x14233a, clair: 0xb7cbe2 } };
+/** Force de la zone du guerrier qui joue pendant qu'on regarde celle d'un autre. */
+const PALE = 0.42;
 /** Un cheval vu de dos avance sa croupe bien plus loin au-dessus de la barre (mesuré : 0,85 à 1,07 selon la case ; GitHub, 25/12/2026). */
 const HP_DEVANT_CHEVAL = 1.1;
 const devantDe = (f: { type: UnitType }) => (f.type === 'cavalier' ? HP_DEVANT_CHEVAL : HP_DEVANT);
@@ -215,11 +222,11 @@ export class Arena3D {
   /** Heure de la journée (heures.ts). */
   readonly amb: Ambiance; private lanternes: AmbianceLieu['lanternes'] = [];
   frames = 0;
-  /** Pour les tests : taille des voiles dorés (cases atteignables, case du pion qui joue), 1 = toute la case. */
+  /** Pour les tests : taille des cases posées (un peu rentrées : 0,9) et de la case d'or du pion qui joue (1 = toute la case). */
   goldSizes() {
-    const out: number[] = [], voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return;
-      const s = (n === 'veil' ? new THREE.Box3().setFromArray((o as THREE.Mesh).geometry.attributes.position.array.slice(0, 54)) : new THREE.Box3().setFromObject(o)).getSize(new THREE.Vector3()); // lavis : sa première case (6 facettes), toutes ont la même forme
-      out.push(Math.min(s.x / AR_CASE, s.z / (2 * AR_COIN)), Math.max(s.x / AR_CASE, s.z / (2 * AR_COIN))); };
+    const out = { cases: [] as number[], or: [] as number[] }, voir = (o: THREE.Object3D, n: string) => { if (o.name !== n) return;
+      const s = (n === 'veil' ? new THREE.Box3().setFromArray((o as THREE.Mesh).geometry.attributes.position.array.slice(0, 270)) : new THREE.Box3().setFromObject(o)).getSize(new THREE.Vector3()); // sa première case (30 facettes), toutes ont la même forme
+      out[n === 'veil' ? 'cases' : 'or'].push(Math.min(s.x / AR_CASE, s.z / (2 * AR_COIN)), Math.max(s.x / AR_CASE, s.z / (2 * AR_COIN))); };
     this.markGroup.children.forEach(o => voir(o, 'veil')); this.figGroup.traverse(o => voir(o, 'act'));
     return out;
   }
@@ -647,7 +654,7 @@ export class Arena3D {
     }, top, devantDe(f));
     const hb = new THREE.Mesh(geo, mat);
     hb.name = 'hp'; hb.position.set(0, 0.016, lam ? 0.4 : 0.432); // figurine : un peu plus haut, l'emblème du clan tient dessous
-    hb.renderOrder = top ? 7 : heureOn() === 'jour' ? 1 : 1.6; // hors du plein jour, au-dessus du voile de teinte (1,5) : la barre porte la couleur du clan, elle s'éteignait la nuit
+    hb.renderOrder = top ? 7 : 4; // au-dessus des cases posées (3 et 3,5 : la zone d'un guerrier survolé couvrait sa vie, Hervé, 26/12/2026) et du voile de teinte de la nuit (1,5)
     hb.userData.top = f.active || f.focus; hb.userData.devant = devantDe(f); hb.userData.loss = loss;
     return hb;
   }
@@ -989,22 +996,38 @@ export class Arena3D {
       v.obs.forEach((k, i) => { const [x, y] = k.split(',').map(Number), w = arWorld(x, y, this.g); m.setMatrixAt(i, pose.makeTranslation(w.x, ARENA_TOP + lift * 0.9 + 0.002, w.z)); });
       m.name = 'socle'; m.raycast = () => {}; m.renderOrder = 2; this.extra!.add(m); }
   }
-  /** Lavis posé d'un seul tenant sur des cases, sans trait ni séparation (choix A « Deux lavis » d'Hervé, 24/12/2026 : zones trop colorées, contours trop marqués). */
-  private lavis(nom: string, cells: { x: number; y: number }[], color: number, opacity: number, lift: number, order: number) {
-    const pos: number[] = [], coins = arCoins();
-    cells.forEach(q => { const w = arWorld(q.x, q.y, this.g); coins.forEach((p, i) => { const n = coins[(i + 1) % 6]; pos.push(w.x, ARENA_TOP + lift, w.z, w.x + p.x, ARENA_TOP + lift, w.z + p.z, w.x + n.x, ARENA_TOP + lift, w.z + n.z); }); });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mat = this.voile(nom, color, opacity); mat.side = THREE.DoubleSide;
-    const m = new THREE.Mesh(geo, mat); m.name = nom; m.raycast = () => {}; m.renderOrder = order; return m;
+  /** Cases posées une à une (choix B d'Hervé, 26/12/2026, contre un lavis d'un seul tenant et un contour au pinceau : les zones se perdaient sur la neige) :
+   *  chaque hexagone un peu rentré, voilé, cerné d'un trait d'encre doublé d'un trait clair : l'un ou l'autre se lit sur tout sol, la nuit et en noir et blanc. Un seul dessin par zone. */
+  private casesPosees(nom: string, cells: { x: number; y: number }[], camp: keyof typeof ZONES, force: number, lift: number, order: number) {
+    const z = ZONES[camp], pos: number[] = [], col: number[] = [], bandes: [number, number, number, number][] = [[0, 0.86, z.fond, z.voile], [0.86, 0.9, z.encre, 0.62], [0.84, 0.865, z.clair, 0.85]];
+    cells.forEach(q => { const w = arWorld(q.x, q.y, this.g), y = ARENA_TOP + lift;
+      bandes.forEach(([k0, k1, color, opacity]) => { const c = new THREE.Color(color), A = arCoins(k0), B = arCoins(k1);
+        for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, quad = k0 ? [A[i], B[i], B[j], A[i], B[j], A[j]] : [{ x: 0, z: 0 }, B[i], B[j]];
+          quad.forEach(p => { pos.push(w.x + p.x, y, w.z + p.z); col.push(c.r, c.g, c.b, opacity * force); }); } }); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    const m = new THREE.Mesh(geo, this.got('cases-posees', () => new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })));
+    m.name = nom; m.userData.camp = camp; m.raycast = () => {}; m.renderOrder = order; return m;
   }
+  /** L'herbe des cases montrées se couche et prend leur teinte, sinon ses brins couvriraient la zone ; elle est foulée sous le pion qui joue et sombre autour d'un obstacle. */
+  private teindreHerbes(v: ArenaView3D) {
+    const n = (c: { x: number; y: number }) => c.x * v.h + c.y, T = E.TEINTE_CASE.value, P = E.COUCHE_CASE.value; if (v.w * v.h > T.length) return;
+    T.forEach(t => t.set(0, 0, 0, 0)); P.fill(0);
+    v.obs.forEach(k => { const [x, y] = k.split(',').map(Number); T[n({ x, y })].set(0.02, 0.02, 0.015, 0.45); });
+    const zone = (cells: { x: number; y: number }[], camp: keyof typeof ZONES, force: number) => { const c = new THREE.Color(ZONES[camp].fond);
+      cells.forEach(q => { T[n(q)].set(c.r, c.g, c.b, ZONES[camp].voile * force); P[n(q)] = Math.max(P[n(q)], force > 0.6 ? 0.75 : 0.4); }); };
+    if (v.reach.length) zone(v.reach, 'moi', this.zoneAdv ? PALE : 1);
+    if (this.zoneAdv) zone([...this.zoneAdv.cases, this.zoneAdv], this.zoneAdv.owner ? 'ennemi' : 'allie', 1);
+    const act = v.figs.find(f => f.active); if (act) P[n(act)] = Math.max(P[n(act)], 0.8);
+  }
+  /** L'herbe s'écarte autour des pions (`PAS` sert au plateau quand c'est lui qu'on voit). */
+  private fouler() { const l = [...this.figs.values()]; E.PAS.value.forEach((p, i) => { const e = l[i]; if (e) p.set(e.obj.position.x, e.obj.position.z, 0.34, 0.22); else p.set(0, 0, 1, 0); }); }
   /** Sol sombre : la nuit, ou l'eau du marais. */
   private solSombre() { return heureOn() === 'nuit' || this.last?.terrain === 'riziere'; }
   private vider(g: THREE.Group) { g.children.forEach(o => (o as THREE.Mesh).geometry.dispose()); g.clear(); }
-  /** Cases où le pion qui joue peut aller : lavis clair, sa case comprise ; l'or est réservé à la case du pion qui joue (Hervé, 23/12/2026). */
+  /** Cases où le pion qui joue peut aller, la sienne comprise ; l'or est réservé à sa case (Hervé, 23/12/2026). Plus pâles tant qu'on regarde la zone d'un autre guerrier. */
   private poserPortee(v: ArenaView3D) {
-    this.vider(this.markGroup); if (!v.reach.length) return;
-    const act = v.figs.find(f => f.active), force = this.solSombre() ? 0.25 : saisonOn() === 'hiver' ? 0.44 : 0.3; // plus fort sur la neige, déjà claire
-    const m = this.lavis('veil', [...v.reach, ...(act ? [act] : [])], 0xf6e3ad, force, v.terrain === 'riziere' ? 0.075 : 0.02, 3);
+    this.vider(this.markGroup); this.teindreHerbes(v); if (!v.reach.length) return;
+    const act = v.figs.find(f => f.active), m = this.casesPosees('veil', [...v.reach, ...(act ? [act] : [])], 'moi', this.zoneAdv ? PALE : 1, v.terrain === 'riziere' ? 0.08 : 0.024, 3);
     m.userData.cells = v.reach.map(c => c.x + ',' + c.y); this.markGroup.add(m);
   }
   // ---------- l'ordre et le repli (Hervé, 25/12/2026) ----------
@@ -1060,14 +1083,13 @@ export class Arena3D {
       x.material = Array.isArray(x.material) ? x.material.map(copie) : copie(x.material); }); }
     p.mats.forEach(m => { m.opacity = (m.userData.plein as number) * k; });
   }
-  private zoneAdv: { id: number; cases: { x: number; y: number }[] } | null = null;
-  /** Où un adversaire survolé peut aller (Hervé, 24/12/2026) : lavis d'encre, sombre quand la zone du pion qui joue est claire (gris-bleu pâle sur un sol sombre, où l'encre ne se verrait pas) :
-   *  de jour, on les distingue même en noir et blanc. La caméra ne bouge pas. `null` : plus rien. */
-  zoneAdverse(z: { id: number; x: number; y: number; cases: { x: number; y: number }[] } | null) {
+  private zoneAdv: { id: number; owner: Player; x: number; y: number; cases: { x: number; y: number }[] } | null = null;
+  /** Où un guerrier survolé peut aller, allié ou adversaire (Hervé, 24 puis 26/12/2026). La caméra ne bouge pas. `null` : plus rien. */
+  zoneAutre(z: { id: number; owner: Player; x: number; y: number; cases: { x: number; y: number }[] } | null) {
     if (!z && !this.zoneAdv) return;
-    this.vider(this.zoneGroup); this.request();
-    this.zoneAdv = z && { id: z.id, cases: z.cases }; if (!z) return;
-    const sombre = this.solSombre(); this.zoneGroup.add(this.lavis('veil-adverse', [...z.cases, z], sombre ? 0x9fb4cc : 0x14110d, sombre ? 0.28 : 0.22, this.last?.terrain === 'riziere' ? 0.085 : 0.03, 3.5));
+    this.vider(this.zoneGroup); this.request(); this.zoneAdv = z;
+    if (this.last) this.poserPortee(this.last);
+    if (z) this.zoneGroup.add(this.casesPosees('veil-autre', [...z.cases, z], z.owner ? 'ennemi' : 'allie', 1, this.last?.terrain === 'riziere' ? 0.084 : 0.028, 3.5));
   }
   /** Pour les tests : dernier coup reçu en quittant un ennemi (instants de l'impact et du départ). */
   private passage: { par: number[]; impact: number; marche: number } | null = null;
@@ -1080,8 +1102,8 @@ export class Arena3D {
   }
   /** Pion en train de marcher : sa zone n'est montrée qu'une fois arrivé. */
   enMarche(id: number) { return !!this.figs.get(id)?.walk; }
-  /** Pour les tests : adversaire dont la zone est montrée. */
-  zoneMontree() { return this.zoneAdv && { id: this.zoneAdv.id, cases: this.zoneAdv.cases.map(c => c.x + ',' + c.y), traits: this.zoneGroup.children.length - 1 }; }
+  /** Pour les tests : guerrier survolé dont la zone est montrée. */
+  zoneMontree() { return this.zoneAdv && { id: this.zoneAdv.id, camp: this.zoneGroup.children[0]?.userData.camp as string, cases: this.zoneAdv.cases.map(c => c.x + ',' + c.y), traits: this.zoneGroup.children.length - 1 }; }
   /** Pour les tests : zone de déplacement montrée (cases voilées) et transparence éventuelle des pions (aucune, Hervé, 22/12/2026). */
   zone() {
     return { cases: this.markGroup.children.flatMap(o => o.name === 'veil' ? o.userData.cells as string[] : []), autres: this.markGroup.children.filter(o => o.name !== 'veil').length };
@@ -1204,7 +1226,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { this.respirer(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
+  private dessiner() { this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {
