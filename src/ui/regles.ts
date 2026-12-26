@@ -13,6 +13,7 @@ import { weaponImg } from './weaponImages';
 import { effetPicto, WEAPON_EFFET, EFFET_NAME } from './effetPictos';
 import { portraitHtml } from './portraits';
 import { LE } from './armeTexte';
+import { VISAGE } from './troupes';
 import { chiffres } from './bandeau';
 import { BONUS, ORDRE, jouerSchema, type Bonus } from './schemas';
 import REPERES from '../assets/regles/films.json';
@@ -51,7 +52,7 @@ function armes(): string {
 const LEGENDE = `<p class="rleg">${([['hp', 'PV', 'points de vie'], ['att', 'ATT', 'attaque'], ['def', 'DÉF', 'défense'], ['dmg', 'DÉG', 'dégâts de l\'arme'], ['init', 'INI', 'initiative'], ['move', 'MVT', 'mouvement']] as const).map(([k, a, n]) => `<span>${statPicto(k, 18)}<b>${a}</b> ${n}</span>`).join('')}</p>`;
 function clan(): string {
   return `<div class="rtrois cinq">${(['roi', 'cavalier', 'hatamoto', 'soldat', 'monomi'] as const).map(t => { const T = S.TYPES[t];
-    return `<div>${portraitHtml({ owner: 0, type: t, portrait: { roi: 1, cavalier: 1, hatamoto: 4, soldat: 1, monomi: 2 }[t] }, 170, false, true)}<h3>${T.long.replace(/ (\S+)$/, '<br>$1')}</h3><p class="rrang">${rankIcon(t, 16)}${troupeIcon(t, 22)}${renommee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
+    return `<div>${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 170, false, true)}<h3>${T.long.replace(/ (\S+)$/, '<br>$1')}</h3><p class="rrang">${rankIcon(t, 16)}${troupeIcon(t, 22)}${renommee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
     ${LEGENDE}
     <p class="rnote"><b>Expérience :</b> un pion qui survit à ses combats gagne des étoiles : PV +2, puis ATT +1, puis DÉF +1.<br><b>Armes cachées :</b> ton adversaire ne connaît l'arme d'un pion qu'après l'avoir combattu, et toi non plus.</p>`;
 }
