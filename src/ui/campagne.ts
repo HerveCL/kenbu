@@ -153,7 +153,7 @@ export function battleOver(g: Game, reports: CombatReport[]) {
 function launch(g: Game) {
   if (!c) return;
   save();
-  const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit }));
+  const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit, renom: u.renom }));
   g.units = g.units.filter(u => u.owner !== 0);
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
   if (c.genre) { // tout est une surprise : saison, heure et lieu changent d'une bataille à l'autre
