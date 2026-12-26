@@ -713,7 +713,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       else { const cul: G[] = []; for (let k = 0; k < 170; k++) { const p = around(k + 500, 0.35, 2.4); if (p) cul.push(E.bambooCulm(p.x, hf(p.x, p.z), p.z, (0.9 + R(k, 15) * 1.1) * (p.z > hz ? 0.45 : 1), 700 + k)); }
         const m = new THREE.Mesh(mergeGeometries(cul, false)!, E.inkMat()); m.castShadow = m.receiveShadow = true; out.add(m); }
     } else if (terrain === 'plaine' && o.herbes !== false) {
-      out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.02 + vnoise(x * 1.7, z * 1.7, 31) * 0.75 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, (z > hz ? 0.22 : 0.32) * (0.6 + 0.4 * smooth(0.1, 1.3, d))]; }, 17));
+      out.add(E.tallGrass(5000, rr => { const x = (rr() - 0.5) * (ex + 7), z = (rr() - 0.5) * (ez + 7), d = dEdge(x, z); if (d < 0.02 + vnoise(x * 1.7, z * 1.7, 31) * 0.75 || d > 3.2 || rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, (z > hz ? 0.22 : 0.32) * (0.6 + 0.4 * smooth(0.1, 1.3, d))]; }, 17, undefined, undefined, 9, 3));
       // plus de pins autour de l'arène de plaine (Hervé, 20/12/2026) : troncs couchés et rochers à la place, plus bas
     }
   }
@@ -821,7 +821,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
       const m = E.tallGrass(Math.round((P ? 15000 : 9000) * k8), rr => { const x = (rr() - 0.5) * (ex + 2.4), z = (rr() - 0.5) * (ez + 2.4), d = dEdge(x, z), c = sous(x, z); if (!c && d > 0.9) return null;
         const n = vnoise(x * 0.95 + 3, z * 0.95, 41) * 0.65 + vnoise(x * 2.6, z * 2.6, 42) * 0.35; if (n < seuil - (c ? 0 : 0.12) || (n < seuil + 0.12 && rr() < 0.55)) return null;
         if (c && c.bord < 0.045 && rr() < 0.88) return null;
-        return [x, hf(x, z) - 0.008 + (wet ? 0.02 : 0), z, (P ? 0.1 : 0.085) + smooth(seuil, 0.85, n) * 0.05 + smooth(-0.9, 0.5, d) * 0.05, 1.5, c ? c.i : 0]; }, 23, herbesDeSaison(tons), undefined, 6, 2);
+        return [x, hf(x, z) - 0.008 + (wet ? 0.02 : 0), z, (P ? 0.1 : 0.085) + smooth(seuil, 0.85, n) * 0.05 + smooth(-0.9, 0.5, d) * 0.05, 1.5, c ? c.i : 0]; }, 23, herbesDeSaison(tons), undefined, 6, 1); // un seul triangle par brin : à cette hauteur, la courbure ne se voit pas (fluidité, 26/12/2026)
       m.name = 'herbesCases'; out.add(m);
     }
     for (let i = 0, n = 0; i < 400 && n < (terrain === 'colline' ? 34 : wet ? 12 : 20) * k8; i++) {

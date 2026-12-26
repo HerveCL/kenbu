@@ -4,6 +4,7 @@
  *  n'avance pas). Affichage seulement. */
 import * as THREE from 'three';
 import { WIND } from './estampe3d';
+import { BRUIT, BRUIT_GLSL } from './bruit';
 import type { TerrainKey } from '../engine/board';
 import type { Saison } from './saisons';
 
@@ -13,16 +14,12 @@ export const OMBRE = new Float32Array(3);
 
 const DECL = `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-uniform vec3 uOmbre;
-float obHasard( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
-float obBruit( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
-  return mix( mix( obHasard( i ), obHasard( i + vec2( 1., 0. ) ), f.x ), mix( obHasard( i + vec2( 0., 1. ) ), obHasard( i + 1. ), f.x ), f.y ); }
-float ombreFeuilles( vec4 c ) {
+uniform vec3 uOmbre;${BRUIT_GLSL}float ombreFeuilles( vec4 c ) {
   if ( uOmbre.x <= 0. ) return 1.;
   vec2 p = ( c.xy / c.w - .5 ) * 14.; float t = uOmbre.y; // vu du soleil : la même tache tombe sur le sol et sur la figurine
   vec2 houle = vec2( sin( t * .55 + p.y * .4 ), cos( t * .42 + p.x * .35 ) ) * .16 + vec2( sin( t * .19 ), 0. ) * .22;
   vec2 fremit = vec2( sin( t * 1.9 + p.y * 2.3 ), cos( t * 1.6 + p.x * 2.1 ) ) * .05;
-  float f = obBruit( p * .62 + houle * .62 ) * .6 + obBruit( p * 2.3 + houle * 2.3 + fremit * 2.3 + 17. ) * .4;
+  float f = bruitLisse( p * .62 + houle * .62 ) * .6 + bruitLisse( p * 2.3 + houle * 2.3 + fremit * 2.3 + 17. ) * .4;
   return 1. - uOmbre.x * smoothstep( .44, .6, f ) * mix( smoothstep( 1.8, 5.2, length( p ) ), 1., uOmbre.z );
 }
 #endif
@@ -34,7 +31,7 @@ export function brancherOmbres(C: Record<string, string> = THREE.ShaderChunk as 
   if (!C.lights_fragment_begin.includes(LUMIERE)) return false; // three.js a changé : pas d'ombre de feuilles plutôt qu'un écran noir (vérifié par tests/ombres.test.ts)
   C.shadowmap_pars_fragment += DECL;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(LUMIERE, LUMIERE + '\n\t\tdirectLight.color *= ( directLight.visible && receiveShadow ) ? ombreFeuilles( vDirectionalShadowCoord[ i ] ) : 1.0;');
-  for (const n of ['toon', 'standard', 'physical', 'lambert', 'phong'] as const) (THREE.ShaderLib[n].uniforms as Record<string, unknown>).uOmbre = { value: OMBRE };
+  for (const n of ['toon', 'standard', 'physical', 'lambert', 'phong'] as const) Object.assign(THREE.ShaderLib[n].uniforms, { uOmbre: { value: OMBRE }, uBruit: { value: BRUIT } });
   return true;
 }
 brancherOmbres();
