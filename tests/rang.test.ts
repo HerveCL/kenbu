@@ -3,7 +3,7 @@ import { RANK, rankIcon } from '../src/ui/pictos';
 import { TYPES, TYPE_KEYS } from '../src/engine/board';
 
 describe('chevrons de rang', () => {
-  it('3 chevrons pour le daimyō, 2 pour le kiba-musha et le hatamoto, 1 pour l\'ashigaru et le monomi (même ordre que les points)', () => {
+  it('3 chevrons pour le taishō, 2 pour le kiba-musha et le hatamoto, 1 pour l\'ashigaru et le monomi (même ordre que les points)', () => {
     expect(RANK).toEqual({ roi: 3, cavalier: 2, soldat: 1, monomi: 1, hatamoto: 2 });
     TYPE_KEYS.forEach(t => {
       const svg = rankIcon(t);

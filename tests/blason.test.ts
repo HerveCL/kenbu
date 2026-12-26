@@ -26,7 +26,7 @@ describe('couleurs et emblème du clan affronté', () => {
   it('en campagne, la bataille porte le nom du clan ennemi et son seigneur est à lui', () => {
     let vus = 0;
     for (let seed = 1; seed < 60; seed++) {
-      const c = C.newCampaign({ seed, clan: [{ type: 'roi', weapon: 'katana' }] }), n = c.nodes[0]; n.clan = 'Yukishiro'; // suit toujours un daimyō
+      const c = C.newCampaign({ seed, clan: [{ type: 'roi', weapon: 'katana' }] }), n = c.nodes[0]; n.clan = 'Yukishiro'; // suit toujours un taishō
       const g = C.enter(c, n.id)!; expect(g.clan).toBe('Yukishiro');
       g.units.filter(u => u.owner === 1 && u.type === 'roi').forEach(u => { vus++; expect(portraitFichier(1, 'roi', u.portrait!)).toMatch(/^yukishiro-roi-[123]$/); });
     }

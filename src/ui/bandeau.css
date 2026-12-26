@@ -131,7 +131,7 @@ html[data-pc=N] #actionbar .bin .bsc{min-width:120px;padding:0 14px;margin-left:
 
 }
 @media(max-width:1365px){html[data-pc=N] .bin.abar .bv{margin:0 6px}html[data-pc=N] .bin .fstrip{gap:8px}html[data-pc=N] .bin .fpart+.fpart{padding-left:8px}html[data-pc=N] .bin .fpart>div{gap:6px}} /* trois groupes dans la file (tombés) : la pause ne sort plus de l'écran */
-/* daimyō blessé qui porte un kit : quatre signes de plus, serrés pour tenir */
+/* taishō blessé qui porte un kit : quatre signes de plus, serrés pour tenir */
 @media(max-width:1459px){html[data-pc=N] .bin.abar .bact.n2{width:470px}html[data-pc=N] .bin.abar .bact.n3{width:484px}html[data-pc=N] .bin.abar .bact.n4{width:512px}html[data-pc=N] .bin.abar :is(.n2,.n3,.n4) .steps:has(~.garde) .sg{width:78px}html[data-pc=N] .bin.abar :is(.n3,.n4) .steps:has(~.garde) .sg+.li+.sg{width:56px}html[data-pc=N] .bin.abar :is(.n2,.n3,.n4) .steps:has(~.garde) .li{width:10px}html[data-pc=N] .bin.abar :is(.n2,.n3,.n4) .soin{width:48px}html[data-pc=N] .bin.abar:has(.n3,.n4) .asheet .sst{min-width:51px}html[data-pc=N] .bin.abar:has(.n3,.n4) .asheet .sst:has(em,sup){min-width:55px}html[data-pc=N] .bin.abar :is(.n2,.n3,.n4) #aRepli{width:42px}html[data-pc=N] .bin.abar :is(.n2,.n3,.n4) #aGarde{width:44px}html[data-pc=N] #actionbar .bin :is(.n2,.n3,.n4) .bsc{min-width:104px;padding:0 10px;margin-left:8px}}
 @media(min-width:1366px) and (max-width:1459px){html[data-pc=N]{--bz:1}}
 @media(min-width:1270px) and (max-width:1365px){html[data-pc=N]{--bz:.95}}

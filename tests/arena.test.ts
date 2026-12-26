@@ -227,7 +227,7 @@ test('déroulé lisible : « ton … » pour tes pions, « le … ennemi » pour
   const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [mk(1, 0, 'cavalier')], def: [mk(2, 1, 'roi')] }, { seed: 4 });
   A.autoResolve(st);
   assert.ok(st.log.length > 0);
-  st.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton kiba-musha frappe le daimyō ennemi|Le daimyō ennemi frappe ton kiba-musha)/, l));
+  st.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton kiba-musha frappe le taishō ennemi|Le taishō ennemi frappe ton kiba-musha)/, l));
   assert.ok(!st.log.some(l => /attaquant|défenseur/.test(l)));
 });
 

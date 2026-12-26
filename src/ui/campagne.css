@@ -146,7 +146,7 @@
 .campagne .tag.saved{background:#c99a2e22;border:1px solid #c99a2e;color:#7a5a12}
 .campagne .tag.dead{background:#b8332a18;border:1px solid #b8332a88;color:#8a2a20}
 .campagne .wd2{margin-top:8px;display:flex;flex-direction:column;gap:2px;border-radius:6px;padding:4px 10px;font-size:13px;background:#b8332a14;border:1px solid #b8332a88;color:#8a2a20}
-/* sanctuaire : renommée du clan */
+/* sanctuaire : levée du clan */
 .campagne .ptsbox{margin-top:10px;border:1.5px solid #4a2c1866;border-radius:10px;padding:10px 14px;background:#f6efdd99}
 .campagne .ptsbox p{font-size:15px!important;margin:8px 0 0}.campagne .ptsbox .no{color:#8a2a20;font-weight:700}
 .campagne .gauge{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
@@ -172,5 +172,5 @@
   #campagne .arr .goal .flag{height:62px}#campagne .facts{gap:4px}
 }
 
-/* renommée : le chevron à hauteur du texte */
+/* levée : le chevron à hauteur du texte */
 .campagne .chev{vertical-align:.08em}

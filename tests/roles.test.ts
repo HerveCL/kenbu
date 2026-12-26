@@ -41,13 +41,13 @@ describe('ashigaru côte à côte', () => {
     expect(vise(scene([['roi', 'nodachi', 2, 3], ['soldat', 'katana', 2, 5]], eux), 11)).toMatchObject({ dmg: d + 1, why: ['deux'] });
     expect(vise(scene([['roi', 'kanabo', 2, 3]], eux), 11)!.why).toBeUndefined();
   });
-  it('un cavalier ou un daimyō voisin ne compte pas', () => { expect(vise(scene([['roi', 'nodachi', 2, 3]], [eux[0], ['roi', 'katana', 1, 4]]), 11)!.why).toBeUndefined(); });
+  it('un cavalier ou un taishō voisin ne compte pas', () => { expect(vise(scene([['roi', 'nodachi', 2, 3]], [eux[0], ['roi', 'katana', 1, 4]]), 11)!.why).toBeUndefined(); });
 });
 
 describe('charge du kiba-musha', () => {
   const t = pas(2, 6, 1, 3); // trois cases tout droit
   const essai = (type: S.UnitType, arme: S.WeaponKey, terrain?: S.TerrainKey) => { const a = scene([[type, arme, 2, 6]], [['roi', 'katana', t.x, t.y]], { terrain }), c = pas(2, 6, 1, 2); const f = A.fighter(a, 1)!; f.move = 4; A.doMove(a, c.x, c.y); return vise(a, 11)!; };
-  it('+1 après deux cases en ligne droite, ennemi devant ; ni daimyō, ni arc, ni marais', () => {
+  it('+1 après deux cases en ligne droite, ennemi devant ; ni taishō, ni arc, ni marais', () => {
     expect(essai('cavalier', 'katana').why).toEqual(['charge']); expect(essai('roi', 'katana').why).toBeUndefined();
     expect(essai('cavalier', 'yumi').why).toBeUndefined(); expect(essai('cavalier', 'katana', 'riziere').why).toBeUndefined();
   });
@@ -106,12 +106,12 @@ describe('armes', () => {
     expect(S.stats({ type: 'soldat', weapon: 'yumi' }).def).toBe(S.TYPES.soldat.def); expect(S.stats({ type: 'cavalier', weapon: 'yumi' }).def).toBe(S.TYPES.cavalier.def - 1);
     expect(A.mvtArme('cavalier', 'katana')).toBe(1); // un avantage reste
   });
-  it('l\'arme du clan : +1 dégât, pour son daimyō seulement', () => {
+  it('l\'arme du clan : +1 dégât, pour son taishō seulement', () => {
     const d = (type: S.UnitType, weapon: S.WeaponKey, owner: S.Player, clan?: string) => S.stats({ type, weapon, owner, clan }).dmg;
     expect(d('roi', 'katana', 0)).toBe(4); expect(d('cavalier', 'katana', 0)).toBe(3); expect(d('roi', 'nodachi', 0)).toBe(4);
     expect(d('roi', 'katana', 1)).toBe(3); expect(d('roi', 'nodachi', 1, 'Kurogane')).toBe(5); expect(d('roi', 'wakizashi', 1)).toBe(3);
   });
-  it('chaque clan a son arme, une de ses préférées ; ses daimyō la portent, en campagne comme en bataille rapide', () => {
+  it('chaque clan a son arme, une de ses préférées ; ses taishō la portent, en campagne comme en bataille rapide', () => {
     for (const [nom, k] of Object.entries(CARACTERES)) expect(k.armes, nom).toContain(ARME_CLAN[nom]);
     for (let s = 1; s < 30; s++) S.randomClan(S.rng(s), 'Kurogane').filter(e => e.type === 'roi').forEach(e => expect(e.weapon).toBe('nodachi'));
     let vus = 0; for (let s = 1; s < 12; s++) { const c = C.newCampaign({ seed: s, clan: [{ type: 'roi', weapon: 'katana' }] }); for (const n of c.nodes.filter(n => n.clan)) C.armeeEnnemie(c, n).filter(e => e.type === 'roi').forEach(e => { vus++; expect(e.weapon, n.clan).toBe(ARME_CLAN[n.clan!]); }); }
