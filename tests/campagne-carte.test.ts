@@ -52,7 +52,8 @@ describe('carte de la campagne', () => {
     expect(new Set(c.nodes.map(n => n.province)).size).toBe(c.nodes.length);
     expect(c.log.join()).not.toMatch(/Owari|Mino|Iga/);
     expect(visible(c).length).toBeGreaterThan(0);
-    // rien d'autre ne change : clan, koku, étape, chemin
+    // chaque homme reçoit son arme du clan (26/12/2026) ; rien d'autre ne change : clan, koku, étape, chemin
+    expect(c.clan.every(m => m.arme?.type === m.weapon)).toBe(true); c.clan.forEach(m => { delete m.arme; });
     expect([c.clan, c.koku, c.kits, c.step, c.path, c.results]).toEqual([avant.clan, avant.koku, avant.kits, avant.step, avant.path, avant.results]);
   });
 

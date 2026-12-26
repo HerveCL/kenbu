@@ -34,28 +34,28 @@ describe('l\'ordre du taishō', () => {
 });
 
 describe('le repli', () => {
-  const duel = () => { const a = scene([['soldat', 'katana', 2, 6], ['roi', 'katana', 5, 7]], [['cavalier', 'katana', 2, 5]]); f(a, 1).engage = true; return a; };
+  const duel = () => { const a = scene([['soldat', 'katana', 2, A.H - 2], ['roi', 'katana', 5, A.H - 1]], [['cavalier', 'katana', 2, A.H - 3]]); f(a, 1).engage = true; return a; };
   it('seulement après avoir frappé ou été touché, et par le bord de son camp', () => {
     const a = duel(); delete f(a, 1).engage; expect(A.repliDe(a, f(a, 1))).toBeNull();
     A.doAttack(a, 11); expect(f(a, 1).engage && f(a, 11).engage).toBe(true);
     const loin = scene([['soldat', 'katana', 2, 2]], [['cavalier', 'katana', 2, 1]]); f(loin, 1).engage = true; expect(A.repliDe(loin, f(loin, 1))).toEqual({});
   });
   it('quitter un ennemi se paie ; il sort vivant, et n\'est ni une cible ni un obstacle', () => {
-    const a = duel(), s = A.repliDe(a, f(a, 1))!.sortie!; expect(s.y).toBe(7); expect(s.va).toBe(true); expect(s.prix).toBeGreaterThan(0);
+    const a = duel(), s = A.repliDe(a, f(a, 1))!.sortie!; expect(s.y).toBe(A.H - 1); expect(s.va).toBe(true); expect(s.prix).toBeGreaterThan(0);
     const pv = f(a, 1).hp; A.doMove(a, s.x, s.y); A.doRepli(a);
     expect(f(a, 1)).toMatchObject({ replie: true, hp: pv - s.prix }); expect(A.occupant(a, s.x, s.y)).toBeUndefined(); expect(a.active).not.toBe(1); expect(a.winner).toBeNull();
     const r = A.result(a); expect(r.deadIds).toEqual([]); expect(r.replies).toEqual([1]); expect(r.perdus![1]).toBe(s.prix);
   });
   it('un seul homme par camp ; l\'autre camp garde le sien', () => {
-    const a = duel(); f(a, 2).engage = f(a, 11).engage = true; a.active = 1; Object.assign(f(a, 1), { y: 7 }); A.doRepli(a);
+    const a = duel(); f(a, 2).engage = f(a, 11).engage = true; a.active = 1; Object.assign(f(a, 1), { y: A.H - 1 }); A.doRepli(a);
     expect(A.repliDe(a, f(a, 2))).toBeNull(); expect(A.repliDe(a, f(a, 11))).not.toBeNull();
   });
   it('le coup reçu en partant peut tuer : annoncé, et il ne compte alors pas comme replié', () => {
     const a = duel(); f(a, 1).hp = 1; const r = A.repliDe(a, f(a, 1))!; expect(r.mortel).toBe(true);
     A.jouer(a, [{ type: 'move', x: r.sortie!.x, y: r.sortie!.y }, { type: 'repli' }]); expect(A.result(a).deadIds).toEqual([1]); expect(A.result(a).replies).toEqual([]);
   });
-  it('le dernier homme qui se replie laisse la case', () => { const a = scene([['soldat', 'katana', 2, 7]], [['roi', 'katana', 2, 2]]); f(a, 1).engage = true; A.doRepli(a); expect(a.winner).toBe('def'); });
-  it('annuler un déplacement efface aussi le premier coup reçu', () => { const a = duel(); delete f(a, 1).engage; const { x, y } = f(a, 1); A.doMove(a, 2, 7); expect(f(a, 1).engage).toBe(true); A.undoMove(a, x, y); expect(f(a, 1).engage).toBeUndefined(); });
+  it('le dernier homme qui se replie laisse la case', () => { const a = scene([['soldat', 'katana', 2, A.H - 1]], [['roi', 'katana', 2, 2]]); f(a, 1).engage = true; A.doRepli(a); expect(a.winner).toBe('def'); });
+  it('annuler un déplacement efface aussi le premier coup reçu', () => { const a = duel(); delete f(a, 1).engage; const { x, y } = f(a, 1); A.doMove(a, 2, A.H - 1); expect(f(a, 1).engage).toBe(true); A.undoMove(a, x, y); expect(f(a, 1).engage).toBeUndefined(); });
   it('l\'adversaire sauve un homme en danger de mort ; jamais en Facile', () => {
     const a = () => { const s = scene([['roi', 'nodachi', 2, 3], ['cavalier', 'nodachi', 4, 3]], [['cavalier', 'wakizashi', 2, 0], ['roi', 'katana', 5, 0]], 11); Object.assign(f(s, 11), { engage: true, hp: 3 }); return s; };
     expect(A.aiChoose(a(), 'normal').at(-1)).toEqual({ type: 'repli' }); expect(A.aiChoose(a(), 'facile').some(x => x.type === 'repli')).toBe(false);

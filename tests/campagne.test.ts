@@ -369,6 +369,7 @@ test('Kamon raconte, il ne combat pas (Hervé, 26/12/2026) : jamais proposé ni 
 const byGoal: Record<string, { n: number; won: number; met: number; turns: number }> = {};
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
 function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN })) {
+  if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
   let battles = 0, wins = 0, guard = 0;
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
     const opts = C.choices(c);
