@@ -35,6 +35,12 @@ const pion = await page.evaluate(() => window.kenbuDebug.selected); await page.m
 await A('[data-fait=defile]'); const s0 = (await etat()).saison; await page.waitForFunction(s => window.kenbuDebug.saison !== s, s0); ok(true, 'le défilement change d’image'); await A('[data-fait=defile]'); await pret();
 await A('[data-fait=quitter]'); ok(!await page.$('#atelier') && await page.isVisible('#aResume'), 'retour au menu, « Reprendre la partie » proposé');
 ok(await garde() === avant, 'partie et réglages enregistrés intacts');
+// première bataille guidée (demande d'Hervé, 26/12/2026) : autant de fois qu'on veut, même après avoir déjà joué, sans rien perdre
+const papier = () => page.evaluate(() => { const p = document.querySelector('#papier'); return p.hidden ? null : p.dataset.etape; }), traces = () => page.evaluate(() => localStorage.getItem('kenbu.bonus.v1')), T = await traces();
+for (const n of [1, 2]) { await page.keyboard.press('F9'); await A('[data-fait=guide]'); ok(!await page.$('#atelier') && await papier() === 'pose', 'bataille guidée lancée, fois ' + n); }
+await page.keyboard.press('F9'); await page.waitForSelector('#atelier [data-fait=question]'); ok(await papier() === null || !await page.isVisible('#papier'), 'F9 pendant la bataille guidée : son papier part');
+await A('[data-fait=question]'); ok(await page.isVisible('#guideNon') && await page.isVisible('#accueil'), 'depuis la question, au menu'); await click('#guideGo'); ok(await papier() === 'pose', 'puis la bataille');
+await page.keyboard.press('F9'); await A('[data-fait=quitter]'); ok(await garde() === avant && await traces() === T, 'après la bataille guidée : partie, réglages et papiers déjà lus intacts');
 await click('#aResume'); await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); ok(await page.evaluate(() => window.kenbuDebug.game.units.length > 0 && window.kenbuDebug.game.phase === 'play'), 'la partie reprend');
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }
