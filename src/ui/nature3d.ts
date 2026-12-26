@@ -1,6 +1,6 @@
 /* Kenbu – paysage naturel sur grand écran (PC), demandé par Hervé le 14/12/2026 : le plateau n'est plus un damier de tuiles
    mais un terrain continu (prairie, petites montagnes rocheuses, bosquets de bambous, marais avec roseaux), les cases
-   hexagonales restent dessinées en filigrane. Même chose pour l'arène (grille 6×8 en filigrane sur un sol naturel).
+   hexagonales restent dessinées en filigrane. Même chose pour l'arène (grille 6×10 en filigrane sur un sol naturel).
    Les hauteurs au centre des cases restent celles des règles d'affichage (TOP) : pions, marques et toucher ne changent pas.
    Style « estampe à l'encre » (choix d'Hervé le 16/12/2026) : objets et matières dans estampe3d.ts. Affichage seulement. */
 import * as THREE from 'three';

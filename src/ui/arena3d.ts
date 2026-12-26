@@ -239,7 +239,7 @@ export class Arena3D {
     this.sun.position.set(-9, 11, -7); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
-    Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 60 });
+    Object.assign(this.sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 });
     this.sun.shadow.camera.updateProjectionMatrix();
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(this.sun, this.sun.target, hemi);

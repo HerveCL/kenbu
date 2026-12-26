@@ -52,7 +52,7 @@ await page.evaluate(() => { const A = window.kenbuDebug.arena.A; A.active = 901;
 await scene(...trois); await click('#aOrdre'); await page.click('#afrise [data-fig="903"]'); await page.waitForSelector('#aPass:not([disabled])'); if ((await etat()).active !== 903) note('ordre', 'le portrait ne donne pas l\'ordre');
 
 // 2. le repli : le bord du camp s'éclaire au survol, un clic et il s'en va, vivant
-const blesse = [[['soldat', 'katana', 3, 5, { name: 'Sakichi', hp: 5, engage: true }], ['roi', 'katana', 1, 4], ['soldat', 'wakizashi', 4, 4, { name: 'Kisuke' }]], [['cavalier', 'nodachi', 3, 2], ['soldat', 'katana', 1, 1]]];
+const blesse = [[['soldat', 'katana', 3, 7, { name: 'Sakichi', hp: 5, engage: true }], ['roi', 'katana', 1, 6], ['soldat', 'wakizashi', 4, 6, { name: 'Kisuke' }]], [['cavalier', 'nodachi', 3, 4], ['soldat', 'katana', 1, 3]]];
 await scene(...blesse); if ((await montre()).repli.length) note('repli', 'bord montré sans survol'); await page.hover('#aRepli'); m = await montre(); if (m.repli.join() !== 'bord,chemin') note('repli', JSON.stringify(m)); await page.waitForTimeout(250); await photo('repli-survol');
 await page.mouse.move(800, 300); if ((await montre()).repli.length) note('repli', 'bord encore montré après le survol');
 await click('#aRepli'); await page.waitForFunction(() => window.kenbuArena3d.ordreRepli().partants.length, null, { timeout: 20000 }).catch(() => note('repli', 'il ne sort pas à pied')); await page.waitForTimeout(700); await photo('repli-sort');
@@ -65,7 +65,7 @@ await page.click('#aRepli', { force: true }); if ((await etat()).active !== 901)
 
 // 3. bandeau le plus chargé (garde, ordre, repli, soin), aux largeurs de fenêtre courantes
 for (const [w, h] of [[1920, 1080], [1600, 900], [1366, 768], [1280, 720], [1100, 620]]) { await page.setViewportSize({ width: w, height: h });
-  await scene([['roi', 'katana', 3, 6, { name: 'Harunobu', hp: 5, kit: 1, engage: true }], ['cavalier', 'katana', 1, 5], ['soldat', 'wakizashi', 5, 5]], trois[1]); await page.waitForTimeout(300); await range(w + ' px'); await photo('bandeau-' + w); }
+  await scene([['roi', 'katana', 3, 8, { name: 'Harunobu', hp: 5, kit: 1, engage: true }], ['cavalier', 'katana', 1, 5], ['soldat', 'wakizashi', 5, 5]], trois[1]); await page.waitForTimeout(300); await range(w + ' px'); await photo('bandeau-' + w); }
 
 await browser.close(); stop();
 if (errors.length) { console.log(errors.length + ' erreur(s)'); process.exit(1); }
