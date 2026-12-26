@@ -190,10 +190,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
 
   // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Bataille rapide » ; pas de « Reprendre » sans sauvegarde
   await checkAccueil(page, vp.name, false);
-  await page.click('#aNew');
-  if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
-  // 1) tutoriel à la première visite
-  if (await page.isHidden('#modal')) note(vp.name, 'tutoriel absent à la première visite');
+  // 1) première visite : la page du clan présente les cinq troupes, les règles ne s'ouvrent plus d'elles-mêmes (Hervé, 26/12/2026) ; elles restent dans le menu
+  await page.click('#aHelp');
+  if (await page.isHidden('#modal')) note(vp.name, '« Règles du jeu » ne s\'ouvre pas depuis le menu');
   await page.screenshot({ path: `shots/${vp.name}-0-tuto.png` });
   let steps = 1;
   const heights = new Set();
@@ -225,12 +224,16 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   if (vp.name === 'desktop') await page.screenshot({ path: `shots/${vp.name}-0b-tuto-last.png` });
   await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
-  if (!(await page.isHidden('#accueil'))) note(vp.name, 'fermer le tutoriel ramène à l\'écran d\'accueil au lieu de la composition du clan');
+  if (await page.isHidden('#accueil')) note(vp.name, 'fermer les règles ouvertes depuis le menu ne ramène pas au menu');
+  await page.click('#aNew');
+  if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
+  if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la première visite');
+  if (await page.locator('.dpres [data-pres]').count() !== 5) note(vp.name, 'les cinq troupes ne se présentent pas à la première visite');
   if (!vp.v3d) await page.evaluate(() => localStorage.setItem('kenbu.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}'), viewMode: '2d' }))); // plan simple (réglé dans « Options »)
   await page.reload();
   if (await page.isHidden('#accueil')) note(vp.name, 'écran d\'accueil absent au lancement');
   await page.click('#aNew');
-  if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel réapparaît après la première visite');
+  if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la visite suivante');
   await page.evaluate(() => { window.kenbuFast = true; });
   { // « Bataille rapide » en une grande page de papier (Hervé, 22/12/2026)
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
