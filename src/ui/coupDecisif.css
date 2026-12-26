@@ -1,0 +1,4 @@
+/* Coup décisif (Hervé, 26/12/2026) : pendant la scène, tout ce qui est posé sur le jeu s'efface, puis revient. */
+header, #turntag, #overview, #frise, #actionbar, #legend, #papier { transition: opacity .25s; }
+body.en-scene :is(header, #turntag, #objectif, #overview, #frise, #etiquettes, #gains, #etendard, #actionbar, #legend, #panel, #casetip, #papier) { opacity: 0 !important; pointer-events: none !important; }
+body.en-scene { cursor: default; }

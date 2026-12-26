@@ -12,7 +12,8 @@ describe('réglages de la caméra (menu Options)', () => {
   });
   it('la vitesse s\'applique à tout', () => { reglerCommandes({ vitesse: 'rapide' }); expect([tourner(1), incliner(-1), zoomer(1)]).toEqual([VITESSES.rapide, -VITESSES.rapide, VITESSES.rapide]); });
   it('relit une sauvegarde, même abîmée', () => {
-    lireCommandes('{"invX":true,"invY":"oui","vitesse":"toString"}'); expect(commandes).toEqual({ invX: true, invY: false, vitesse: 'normale' });
+    lireCommandes('{"invX":true,"invY":"oui","vitesse":"toString","scenes":1}'); expect(commandes).toEqual({ invX: true, invY: false, vitesse: 'normale', scenes: true });
+    lireCommandes('{"scenes":false}'); expect(commandes.scenes).toBe(false); commandes.scenes = true;
     lireCommandes('pas du json'); lireCommandes(null); expect(commandes.invX).toBe(true);
   });
 });
