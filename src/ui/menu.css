@@ -39,7 +39,7 @@
 .orac{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid #4a2c1822}
 .ok{display:flex;gap:6px;white-space:nowrap}.orac kbd{font:700 15px/1 Faustina,serif;color:#4a2c18}
 .orac kbd+kbd::before{content:"ou ";font-weight:400;color:#6b4a2e}
+.opts .petit + .oli { margin-top: 14px; }
 /* « À propos » et « Licences » */
 .oprop{max-width:68ch}.modal .oprop p{margin:6px 0 0;font-size:17px;line-height:1.4;overflow-wrap:anywhere}.modal .oprop h3{margin-top:22px}.modal .oprop .oplien{margin-top:14px}
 .modal .oprop .oplien:first-child{margin-top:0}.modal .oprop .oplic{font-size:15px;color:#6b4a2e}
-.opts .petit + .oli { margin-top: 14px; }

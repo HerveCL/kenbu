@@ -114,6 +114,11 @@ async function noOverflow(page, name, what) {
     if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
     await page.screenshot({ path: 'shots/campagne-jouee-3-camp.png', fullPage: true });
     await noOverflow(page, name, 'camp');
+    // le taishō peut mourir même dans une bataille gagnée : la carte ne s'ouvre qu'une fois son successeur nommé
+    if (await page.$('.vacant')) {
+      if (await page.$('[data-act=map]')) note(name, 'camp sans taishō : on peut partir sans en nommer un');
+      console.log(name, 'taishō mort : un survivant est nommé'); await page.click('[data-act=nommer]');
+    }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
     if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
     // le type de la province reste caché sur la carte (suspense), il se découvre dans la fenêtre d'arrivée
