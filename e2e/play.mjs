@@ -132,7 +132,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     { const lw = await page.evaluate(() => { const a = window.kenbuArena3d, p = a.cellScreen(0, 7), e = a.cellScreen(0, 0), c0 = a.cellScreen(0, 0), c1 = a.cellScreen(5, 7); return { long: a.lengthwise(), px: p.x, ex: e.x, py: p.y, ey: e.y, w: Math.abs(c1.x - c0.x), h: Math.abs(c1.y - c0.y) }; });
       if ((!lw.long || lw.px >= lw.ex || lw.w <= lw.h)) note(vp.name, when + ' : PC, arène pas en longueur avec ton clan à gauche ' + JSON.stringify(lw)); }
     { const rr = await page.evaluate(() => { let n = 0; window.kenbuArena3d.figGroup.traverse(o => { if (o.isMesh && o.material?.color?.getHex?.() === 0xd2392b) n++; }); return n; }); if (rr) note(vp.name, when + ' : anneau rouge encore sous une cible (Hervé n\'en veut pas)'); }
-    // zone de déplacement (Hervé, 22/12/2026) : exactement les cases atteignables, un seul lavis, ni contour ni pastille (choix d'Hervé, 24/12/2026) ; aucun pion transparent, même caméra tournée
+    // zone de déplacement (Hervé, 22/12/2026) : exactement les cases atteignables, posées une à une (choix d'Hervé, 26/12/2026), rien d'autre par-dessus ; aucun pion transparent, même caméra tournée
     { const z = await page.evaluate(() => { const a = window.kenbuArena3d, ar = window.kenbuDebug.arena, D = window.kenbuDebug.Arena, A = ar.A, f = A.winner || ar.done ? null : D.fighter(A, A.active), v = a.last, z = a.zone();
         const mine = f && f.owner === 0 && !A.moved && !!document.querySelector('#aPass:not([disabled])'), voulu = mine ? [...D.reach(A, f).keys()].sort() : null;
         let pales = 0; for (const [yaw, t] of [[0, 0], [0.6, 0], [-0.6, -0.3]]) { a.orbit(yaw, t); a.figs.forEach(e => e.obj.children[0].traverse(o => { if (o.isMesh && o.visible && o.material.transparent && o.material.opacity < 0.5 && !['hp', 'act', 'anneau', 'ombre'].includes(o.name)) pales++; })); a.overview(); }
@@ -154,8 +154,8 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (!st.vis) note(vp.name, when + ' : arène en relief masquée (ou arène 2D encore visible)');
     if (st.colors < 30) note(vp.name, when + ' : arène en relief presque vide (' + st.colors + ' couleurs)');
     if (st.wrong || st.extra) note(vp.name, when + ` : pions de l'arène 3D mal placés, sans arme ou coupés en haut (${st.wrong} faux, ${st.extra} en trop)`);
-    { const gs = await page.evaluate(() => window.kenbuArena3d.goldSizes()); // le doré (cases atteignables, case du pion qui joue) remplit toute la case (remarque d'Hervé le 15/12/2026)
-      if (gs.some(v => v < 0.98 || v > 1.02)) note(vp.name, when + ' : doré qui ne remplit pas toute la case ' + JSON.stringify(gs)); }
+    { const gs = await page.evaluate(() => window.kenbuArena3d.goldSizes()); // la case d'or du pion qui joue remplit toute la case (Hervé, 15/12/2026) ; les cases où il peut aller sont posées une à une, un peu rentrées (Hervé, 26/12/2026)
+      if (gs.or.some(v => v < 0.98 || v > 1.02) || gs.cases.some(v => v < 0.88 || v > 0.92)) note(vp.name, when + ' : case d\'or ou cases posées à la mauvaise taille ' + JSON.stringify(gs)); }
     if (st.hpTopBad) note(vp.name, when + ` : barre de PV par-dessus les pions pour un pion qui ne joue pas et n'est pas touché (${st.hpTopBad})`);
     if (st.hpHidden) note(vp.name, when + ` : barre de PV cachée par le pion sur ${st.hpHidden} pion(s) de l'arène 3D ` + JSON.stringify(st.hpWho));
     if (st.actBad) note(vp.name, when + ` : repère doré du pion qui joue absent ou en trop (${st.actBad})`);

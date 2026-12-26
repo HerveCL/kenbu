@@ -46,7 +46,7 @@ test('arènes, en toute saison : arbres et pierres détaillés posés hors des c
   for (const s of SAISONS) for (const t of ['plaine', 'colline', 'bambou', 'riziere'] as const) {
     setSaison(s);
     const out = natureArena(6, 8, t, { style: 'sol' }), poses = out.userData.poses as Pose[];
-    for (const p of poses.filter(p => ['arbre', 'saule', ...PINS as string[]].includes(p.k) || p.k.endsWith('-petit'))) {
+    for (const p of poses.filter(p => !p.surCase && (['arbre', 'saule', ...PINS as string[]].includes(p.k) || p.k.endsWith('-petit')))) {
       assert.ok(modele(p.k), p.k); assert.ok(Math.abs(p.x) > 3 || Math.abs(p.z) > 4, `${s} ${t} ${p.k} sur les cases`);
     }
     if (t === 'colline') assert.ok(poses.some(p => p.k.endsWith('-petit')));

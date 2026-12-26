@@ -1,5 +1,5 @@
-/* Zone de mouvement d'un adversaire au survol (Hervé, 24/12/2026) : souris sur sa figurine ou sur son portrait, sans clic, la caméra ne bouge pas ;
-   exactement les cases des règles ; rien sur ses propres pions, ni hors du pion, ni une fois le combat fini. */
+/* Zone de mouvement d'un autre guerrier au survol, adversaire (Hervé, 24/12/2026) ou allié (Hervé, 26/12/2026) : souris sur sa figurine ou sur son portrait, sans clic, la caméra ne bouge pas ;
+   exactement les cases des règles ; rien de plus sur le pion qui joue, ni hors des pions, ni une fois le combat fini. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome, LEGER } from './serveur.mjs';
@@ -26,20 +26,30 @@ for (const terrain of terrains) {
   // un ennemi avancé au milieu, gêné par un pion d'Hervé collé à lui
   const p = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, foe = A.fighters.find(f => f.owner === 1), moi = A.fighters.find(f => f.owner === 0 && f.id !== A.active) || A.fighters.find(f => f.owner === 0);
     A.obs.delete('2,3'); A.obs.delete('2,4'); foe.x = 2; foe.y = 3; moi.x = 2; moi.y = 4; d.render(); a.overview(); a.renderNow();
-    const sur = f => { const h = a.headScreen(f.id), c = a.cellScreen(f.x, f.y); return { id: f.id, x: h.x * 0.6 + c.x * 0.4, y: h.y * 0.6 + c.y * 0.4 }; };
-    return { foe: sur(foe), moi: sur(moi), cases: [...d.Arena.reach(A, foe).keys()].sort() }; });
+    const sur = f => { const h = a.headScreen(f.id), c = a.cellScreen(f.x, f.y); return { id: f.id, joue: f.id === A.active, x: h.x * 0.6 + c.x * 0.4, y: h.y * 0.6 + c.y * 0.4 }; };
+    return { foe: sur(foe), moi: sur(moi), cases: [...d.Arena.reach(A, foe).keys()].sort(), casesMoi: [...d.Arena.reach(A, moi).keys()].sort() }; });
   await vide(); if (await zone()) note(terrain, 'zone montrée sans survol');
   const avant = await cam();
   await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}-avant.png` });
   await page.mouse.move(p.foe.x, p.foe.y); await attendre(id => window.kenbuArena3d.zoneMontree()?.id === id, p.foe.id);
   let z = await zone();
-  if (!z || z.id !== p.foe.id || z.traits || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
+  if (!z || z.id !== p.foe.id || z.camp !== 'ennemi' || z.traits || z.cases.sort().join() !== p.cases.join()) note(terrain, 'zone absente ou fausse au survol de la figurine ' + JSON.stringify({ z, p }));
   if (await cam() !== avant) note(terrain, 'la caméra a bougé');
   await page.screenshot({ path: `shots/survol-ennemi-${terrain}-${heure}.png` });
   // les pions bougent pendant qu'on regarde : la zone suit
   const n = await page.evaluate(id => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, id), m = f.move; f.move = 1; d.render(); window.kenbuArena3d.renderNow(); const n = window.kenbuArena3d.zoneMontree()?.cases.length, w = d.Arena.reach(A, f).size; f.move = m; d.render(); return { n, w }; }, p.foe.id);
   if (n.n !== n.w) note(terrain, 'zone pas remise à jour ' + JSON.stringify(n));
-  await page.mouse.move(p.moi.x, p.moi.y); await attendre(() => !window.kenbuArena3d.zoneMontree()); z = await zone(); if (z && z.id === p.moi.id) note(terrain, 'zone montrée sur ton propre pion');
+  // sa barre de vie se dessine par-dessus les cases posées (elles la couvraient sur les maquettes, 26/12/2026)
+  if (!await page.evaluate(id => { const a = window.kenbuArena3d, hp = a.figs.get(id).obj.getObjectByName('hp'); return [...a.zoneGroup.children, ...a.markGroup.children].every(o => o.renderOrder < hp.renderOrder); }, p.foe.id)) note(terrain, 'barre de vie sous les cases posées');
+  // un allié : sa zone aussi, à la couleur du clan (Hervé, 26/12/2026) ; la zone du pion qui joue reste là, plus pâle
+  await vide(); await page.mouse.move(p.moi.x, p.moi.y); if (!p.moi.joue) await attendre(id => window.kenbuArena3d.zoneMontree()?.id === id, p.moi.id); z = await zone();
+  if (p.moi.joue ? z : z?.id !== p.moi.id || z.camp !== 'allie' || z.cases.sort().join() !== p.casesMoi.join()) note(terrain, 'zone d\'un allié absente ou fausse ' + JSON.stringify({ z, p }));
+  if (!p.moi.joue && !(await page.evaluate(() => window.kenbuArena3d.zone().cases.length))) note(terrain, 'la zone du pion qui joue a disparu au survol d\'un allié');
+  if (await cam() !== avant) note(terrain, 'la caméra a bougé au survol d\'un allié');
+  await page.screenshot({ path: `shots/survol-allie-${terrain}-${heure}.png` });
+  // le pion qui joue : sa zone est déjà montrée, rien de plus
+  await vide(); const j = await page.evaluate(() => { const A = window.kenbuDebug.arena.A, a = window.kenbuArena3d, f = window.kenbuDebug.Arena.fighter(A, A.active), h = a.headScreen(f.id), c = a.cellScreen(f.x, f.y); return { x: h.x * 0.6 + c.x * 0.4, y: h.y * 0.6 + c.y * 0.4 }; });
+  await page.mouse.move(j.x, j.y); await attendre(() => document.querySelector('.etiq .qui')); if (await zone()) note(terrain, 'seconde zone sur le pion qui joue');
   await vide(); if (await zone()) note(terrain, 'zone encore là hors du pion');
   // portrait de la file
   const tuile = `#afrise .ftile.p1[data-fig="${p.foe.id}"]`; await page.hover(tuile); z = await zone();
