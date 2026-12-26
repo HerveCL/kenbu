@@ -1,4 +1,4 @@
-// L'ordre du daimyō et le repli (Hervé, 25/12/2026).
+// L'ordre du taishō et le repli (Hervé, 25/12/2026).
 import { describe, expect, it } from 'vitest';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
@@ -13,7 +13,7 @@ function scene(moi: P[], lui: P[], actif = 1) {
 }
 const f = (a: A.ArenaState, id: number) => A.fighter(a, id)!;
 
-describe('l\'ordre du daimyō', () => {
+describe('l\'ordre du taishō', () => {
   const trois = () => scene([['roi', 'katana', 0, 7], ['soldat', 'katana', 2, 4], ['cavalier', 'katana', 5, 7]], [['roi', 'katana', 2, 0]]);
   it('l\'allié choisi joue tout de suite un tour entier, où qu\'il soit, puis garde son propre tour', () => {
     const a = trois(); expect(A.aOrdonner(a, f(a, 1)).map(o => o.id)).toEqual([2, 3]);
@@ -22,7 +22,7 @@ describe('l\'ordre du daimyō', () => {
     expect(A.turnOrder(a).now).toEqual([...new Set([2, ...apres])]);
     A.pass(a); expect(a.ordre).toBeUndefined(); expect(a.order.slice(a.idx)).toEqual(apres);
   });
-  it('une seule fois par combat, et pour un daimyō seulement', () => {
+  it('une seule fois par combat, et pour un taishō seulement', () => {
     const a = trois(); A.doOrdre(a, 3); expect(A.aOrdonner(a, f(a, 1))).toEqual([]); expect(A.aOrdonner(a, f(a, 3))).toEqual([]);
     a.active = 1; expect(() => A.doOrdre(a, 2)).toThrow();
   });

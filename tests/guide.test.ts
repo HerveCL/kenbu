@@ -9,7 +9,7 @@ const vue = (g: S.Game, o: Partial<Situation> = {}): Situation => ({ g, aPlacer:
 const approche = (g: S.Game) => { const u = g.units.find(x => x.owner === 0)!, e = g.units.find(x => x.owner === 1)!, c = S.CELLS.find(c => S.dist(c, u) === 1 && !S.unitsAt(g, c.q, c.r).length)!; e.q = c.q; e.r = c.r; };
 
 describe('première bataille guidée (choix C d\'Hervé, 26/12/2026)', () => {
-  it('la bataille : 6 de renommée contre trois ashigaru, dans une plaine', () => {
+  it('la bataille : 6 de levée contre trois ashigaru, dans une plaine', () => {
     expect(S.clanCost(TON_CLAN().map(c => c.type))).toBe(6);
     expect(EN_FACE().map(c => c.type)).toEqual(['soldat', 'soldat', 'soldat']);
     expect(partie().pays).toBe('plaine');

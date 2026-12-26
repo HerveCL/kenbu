@@ -30,7 +30,7 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .chevs .v{color:var(--sepia);opacity:.28}
 .depart .rank{color:var(--bengara);margin:0}
 /* recruter : cinq tuiles de papier, toujours à la même place, même quand le clan est complet (choix A d'Hervé, 26/12/2026) ;
-   posée sur la page = on peut recruter, enfoncée et pâle = la renommée ne suffit pas */
+   posée sur la page = on peut recruter, enfoncée et pâle = la levée ne suffit pas */
 .drec{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px 0 6px}
 .drec button{position:relative;display:grid;grid-template:auto auto/auto minmax(0,1fr);align-content:center;column-gap:8px;row-gap:2px;height:92px;min-height:0;padding:0 8px;border:0;border-radius:4px;background:#fbf3df;box-shadow:0 1px 0 #fff inset,0 2px 5px #4a2c1840,0 0 1px #4a2c1880;font-size:22px;font-weight:700;text-align:left;white-space:nowrap}
 .drec .trp{grid-row:1/3;align-self:center}

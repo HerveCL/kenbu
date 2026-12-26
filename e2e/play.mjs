@@ -240,7 +240,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
       return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
         clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.filter(b => /\d/.test(b.textContent)).length, coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1) || ad.some(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('span')); const q = r.getBoundingClientRect(); return q.height > 30 || (k => k.left < q.right + 2 && k.right > q.left - 2 && k.top < q.bottom - 6 && k.bottom > q.top)(b.querySelector('svg.rank').getBoundingClientRect()); }), pts: d.querySelector('.dban').textContent.trim() }; });
-    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de renommée,2 de renommée,1 de renommée,1 de renommée,2 de renommée' || p.chiffres !== 0 || !/^Renommée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
+    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de levée,2 de levée,1 de levée,1 de levée,2 de levée' || p.chiffres !== 0 || !/^Levée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
     // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, avec sa phrase
     if (vp.name === 'difficile') {
@@ -402,9 +402,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         const df = await page.evaluate(() => window.kenbu3d.frames) - g0; await page.evaluate(() => { window.kenbuFast = true; });
         if (!alive) note(vp.name, 'PC : respiration des figurines au repos : le plateau ne se redessine pas tout seul (' + vie.n + ' image(s) en ' + Math.round(vie.ms / 1000) + ' s, au moins 2 attendues)');
         if (df > 30) note(vp.name, 'PC : respiration des figurines au repos : ' + df + ' images en 1 s (plus de 30)');
-        // daimyō et ashigaru animés (Meshy ; ashigaru du 18/12/2026, nouveaux daimyō du 19/12/2026) : chacun est une figurine animée, à l'attente
+        // taishō et ashigaru animés (Meshy ; ashigaru du 18/12/2026, nouveaux taishō du 19/12/2026) : chacun est une figurine animée, à l'attente
         const an = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'roi' || u.type === 'soldat').map(u => u.type + ':' + (F.find(x => x.id === u.id)?.anim || null)); });
-        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : daimyō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an));
+        if (!an.some(a => a.startsWith('roi')) || !an.some(a => a.startsWith('soldat')) || an.some(a => !a.endsWith(':idle'))) note(vp.name, 'PC : taishō ou ashigaru pas animés (attente attendue) ' + JSON.stringify(an));
         // cavalier Hishi monté (Hervé, 21/12/2026) : cavalier et cheval animés ensemble ; celui de Mitsuboshi garde sa figurine fixe en attendant ses fichiers
         const cav = await page.evaluate(() => { const F = window.kenbu3d.figures3d(); return window.kenbuDebug.game.units.filter(u => u.type === 'cavalier' && u.owner === 0).map(u => F.find(x => x.id === u.id)?.anim || null); });
         if (cav.length && cav.some(a => a !== 'idle')) note(vp.name, 'PC : cavalier Hishi pas animé ' + JSON.stringify(cav)); } }
@@ -708,9 +708,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
         if (await snap() === s0) note(vp.name, 'déplacement de test raté');
         await once('bar', `shots/${vp.name}-3d-barre.png`, false);
         const named = await journalText();
-        if (!/Ton (daimyō|kiba-musha|ashigaru) [A-Z][a-z]+ avance/.test(named)) note(vp.name, 'journal sans le nom du chef : ' + named.slice(0, 120));
+        if (!/Ton (taishō|kiba-musha|ashigaru) [A-Z][a-z]+ avance/.test(named)) note(vp.name, 'journal sans le nom du chef : ' + named.slice(0, 120));
         // fiche du pion dans le bandeau : nom, puis chevrons + type et arme
-        if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#actionbar .selchip .bty'); return !!t && !!t.querySelector('svg.rank') && /Daimyō|Kiba-musha|Ashigaru/.test(t.textContent); });
+        if (await page.evaluate(() => window.kenbuDebug.selected !== null)) { const card = await page.evaluate(() => { const t = document.querySelector('#actionbar .selchip .bty'); return !!t && !!t.querySelector('svg.rank') && /Taishō|Kiba-musha|Ashigaru/.test(t.textContent); });
         if (!card) note(vp.name, 'fiche du pion : ligne « chevrons + type » absente'); }
         await page.click('#undo');
         if (await snap() !== s0) note(vp.name, '« Annuler » ne défait pas le dernier déplacement');

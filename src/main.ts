@@ -14,7 +14,7 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, renommee, bonusIcon, troupeIcon } from './ui/pictos';
+import { token, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, levee, bonusIcon, troupeIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { curseurArme, weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
@@ -394,7 +394,7 @@ function zoneSurvol() {
 /** Ennemis que le pion du joueur peut frapper ce tour-ci, avancée comprise ; recalculé quand l'arène change. */
 let assautsVus: Map<number, Arena.Assaut[]> | null = null;
 const assauts = () => assautsVus ??= (() => { const A = arena && !arena.done && !arena.A.winner && !arena.auto && !busy ? arena.A : null, f = A && Arena.fighter(A, A.active); return A && f && f.owner === 0 ? Arena.assauts(A, f) : new Map(); })();
-/** Le daimyō a choisi « Ordre » : on attend l'allié qui jouera tout de suite (choix A d'Hervé, 25/12/2026) */
+/** Le taishō a choisi « Ordre » : on attend l'allié qui jouera tout de suite (choix A d'Hervé, 25/12/2026) */
 let ordonne: number | null = null;
 const alliesOrdre = () => { const f = arena && !busy && ordonne !== null && arena.A.active === ordonne ? Arena.fighter(arena.A, ordonne) : null; return f ? Arena.aOrdonner(arena!.A, f).map(o => o.id) : []; };
 function choisirOrdre(oui: boolean) { ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); a3d?.overview(); } render(); }
@@ -462,9 +462,16 @@ function vueCalmee() { const b = !!arena && !!souris && (a3d!.walkLeft() > 0 || 
 $('arena3d').addEventListener('pointermove', e => { const p = e as PointerEvent; if (p.pointerType !== 'mouse') return; souris = p.buttons ? null : { x: p.clientX, y: p.clientY }; suivreSouris(); });
 ['pointerleave', 'wheel'].forEach(n => $('arena3d').addEventListener(n, () => { souris = null; suivreSouris(); }, { passive: true }));
 // ---------- première bataille guidée ----------
+/** Bataille guidée lancée par l'administrateur (F9) : les petits papiers des bonus reviennent tous, comme pour un nouveau joueur, sans toucher à ceux du vrai joueur. */
+let essaiGuide = false, bonusEssai: string | null = null;
+function essayerGuide(question: boolean) {
+  quitterAtelier(); essaiGuide = true;
+  if (question) demanderGuide(); else lancerGuide();
+}
+function demanderGuide() { $('modalBody').className = 'card'; $('modalBody').innerHTML = choixDebut(); $('modal').hidden = false; }
 function lancerGuide() {
   if (atelier) quitterAtelier();
-  store.set(DEJA_JOUE, '1'); campSetup = conquete = false; newGame(BATAILLE.seed); newChosen = true;
+  store.set(DEJA_JOUE, '1'); campSetup = conquete = false; newGame(BATAILLE.seed); newChosen = true; if (essaiGuide) bonusEssai = '';
   $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
   avant = { aiLevel, combatMode }; aiLevel = BATAILLE.ai; combatMode = 'arene'; guide = new Guide();
   poserHeure(BATAILLE.heure); poserSaison(BATAILLE.saison); poserLieu(BATAILLE.lieu);
@@ -473,7 +480,7 @@ function lancerGuide() {
 }
 function quitterGuide() {
   if (!guide) return;
-  guide = null; clearTimeout(guideAttente); if (avant) ({ aiLevel, combatMode } = avant); avant = null; $('papier').hidden = true; $('papier').innerHTML = '';
+  guide = null; bonusEssai = null; clearTimeout(guideAttente); if (avant) ({ aiLevel, combatMode } = avant); avant = null; $('papier').hidden = true; $('papier').innerHTML = '';
 }
 /** Montre le papier de l'étape en cours, ou l'efface dès que le geste est fait. */
 function suivreGuide() {
@@ -483,7 +490,7 @@ function suivreGuide() {
   const reste = arena && !window.kenbuFast ? Math.max(gestLeft(), camWait(), pionTenu() !== null ? 100 : 0) : 0;
   if (reste) guideAttente = window.setTimeout(suivreGuide, reste + 100);
   const e = guide.suivre({ g, aPlacer: placing?.length || 0, choisi: sel !== null, busy: busy || !!reste || ordonne !== null, arene: arena }), el = $('papier');
-  if (guide.vues.has('garde') && !reglesVues().includes('garde')) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), 'garde'].join()); // déjà expliquée : son autre papier ne vient plus
+  if (guide.vues.has('garde') && !reglesVues().includes('garde')) noterRegle('garde'); // déjà expliquée : son autre papier ne vient plus
   if (!e || (reste && e === 'fin')) { delete el.dataset.etape; if (!papier) { el.hidden = true; el.innerHTML = ''; el.classList.remove('guide'); } return; }
   retirerPapier();
   const h = papierGuide(e, placing?.[0], arena ? Arena.fighter(arena.A, arena.A.active)?.weapon : undefined), neuf = el.dataset.etape !== e;
@@ -497,7 +504,8 @@ function suivreGuide() {
     Une seule fois par règle, une seule par tour de pion ; le clic suivant l'efface, et il ne bloque aucune case. */
 const BONUS_KEY = 'kenbu.bonus.v1', LU = 1500;
 let papier: { regle: Bonus; pion: number; t0: number } | null = null, papierTour = '', papierAttente = 0;
-const reglesVues = () => (store.get(BONUS_KEY) || '').split(',');
+const reglesVues = () => (bonusEssai ?? store.get(BONUS_KEY) ?? '').split(',');
+function noterRegle(b: Bonus) { const l = [...reglesVues().filter(Boolean), b].join(); if (bonusEssai !== null) bonusEssai = l; else store.set(BONUS_KEY, l); }
 function poserPapier() {
   clearTimeout(papierAttente);
   const v = arena, f = v && !v.done && !v.A.winner && !v.auto && !busy ? Arena.fighter(v.A, v.A.active) : null;
@@ -515,7 +523,7 @@ function poserPapier() {
 /** Efface le papier ; s'il n'est resté qu'un instant, le joueur n'a pas pu le lire : il reviendra à un autre tour. */
 function retirerPapier(lu = false) {
   clearTimeout(papierAttente); if (!papier) return;
-  if (lu || performance.now() - papier.t0 >= LU) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), papier.regle].join());
+  if (lu || performance.now() - papier.t0 >= LU) noterRegle(papier.regle);
   papier = null; $('papier').hidden = true; $('papier').innerHTML = '';
 }
 document.addEventListener('pointerdown', e => { if (papier && !(e.target as Element).closest('#papier button')) retirerPapier(); }, { capture: true });
@@ -594,43 +602,43 @@ function setupPanel() {
 /** Ligne de choix sur un filet, sans boîtes : le choix fait se lit en sépia plein (design system). */
 const choix = (label: string, items: { attr: string; on: boolean; t: string }[]) => `<div class="dopt" role="radiogroup" aria-label="${label}">${items.map(i => `<button class="${i.on ? 'on' : ''}" ${i.attr} role="radio" aria-checked="${i.on}">${i.t}</button>`).join('')}</div>`;
 const choixNiveau = () => choix('Difficulté de l\'adversaire', S.AI_LEVELS.map((l, n) => ({ attr: `data-lvl="${l}"`, on: aiLevel === l, t: `<span class="lvd" aria-hidden="true">${[0, 1, 2].map(k => `<em class="${k <= n ? 'f' : ''}">${k <= n ? '●' : '○'}</em>`).join('')}</span>${AI_NAMES[l]}` })));
-/** Renommée du clan en rangée de chevrons : employée à la couleur du clan, les `vides` derniers (à employer) en pâle. */
+/** Levée du clan en rangée de chevrons : employée à la couleur du clan, les `vides` derniers (à employer) en pâle. */
 const rangChev = (n: number, h: number, vides = 0) => `<span class="chevs" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i >= n - vides ? 'v' : ''}">${chevIcon(h)}</i>`).join('')}</span>`;
 /** Troupe qu'on vient de recruter : son petit papier se tait tant que la souris reste sur sa tuile, sinon il cacherait l'homme qui arrive. */
 let recrutee: S.UnitType | null = null;
 document.addEventListener('pointermove', e => { if (recrutee && !(e.target as Element).closest?.('.dtuile.muet')) { recrutee = null; document.querySelector('.dtuile.muet')?.classList.remove('muet'); } });
 /** Fenêtres de départ, en une seule grande page : réglages à gauche, clan à droite.
  *  « Six places fixes » (maquette A choisie par Hervé le 22/12/2026) : chaque troupe a la même taille quel que soit leur nombre, et la ligne « Recruter » ne bouge jamais. */
-function departPage(o: { titre: string; gauche: string; cap: number; seigneur: boolean; vide: string; manque: string; pied: string }) {
-  const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.seigneur ? clan.findIndex(c => c.type === 'roi') : -1;
+function departPage(o: { titre: string; gauche: string; cap: number; chef: boolean; vide: string; manque: string; pied: string }) {
+  const pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, o.cap - pts), lord = o.chef ? clan.findIndex(c => c.type === 'roi') : -1;
   const pions = clan.map((c, i) => { const T = S.TYPES[c.type], W = S.WEAPONS[c.weapon].name; return `<div class="dpion"><span class="dpor">${portraitHtml({ ...c, owner: 0 }, 120, false, true)}${boutonVisage(`data-visage="${i}"`, c.name || T.name)}</span><div class="dinf">
     <div class="did"><input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">
-      <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton seigneur</span>' : T.name}</span></div>
+      <span class="drang">${rankIcon(c.type, 13)}${i === lord ? '<span class="seig">Ton taishō</span>' : T.name}</span></div>
     <div class="darmes" role="radiogroup" aria-label="Arme du ${T.name}">${S.WEAPON_KEYS.map(k => `<button class="${c.weapon === k ? 'on' : ''}" data-wc="${i}:${k}" role="radio" aria-checked="${c.weapon === k}" title="${titreArme({ type: c.type, weapon: k })}" aria-label="${titreArme({ type: c.type, weapon: k })}">${weaponPicto(k, 24)}</button>`).join('')}</div>
     <div class="darme"><span class="vue">${weaponImg(c.weapon, '')}</span>${W}<small title="${titreArme(c)}">${motArme(c) || '&nbsp;'}</small></div></div>
     <button class="dret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button></div>`; }).join('');
   const libres = Array.from({ length: reste }, (_, i) => `<div class="dpion libre"><span class="dpor"></span><span class="lt">${i ? '' : 'Place libre'}</span></div>`).join('');
-  const raison = reste ? 'Ta renommée ne suffit pas.' : 'Clan complet.';
-  const recruter = `<div class="drec" role="group" aria-label="${reste ? 'Recruter' : 'Clan complet'}">${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost, non = n > reste; return `<div class="dtuile${t === recrutee ? ' muet' : ''}"><button data-add="${t}" ${non ? 'disabled' : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${renommee(n)}"${clan.length ? ` aria-describedby="bulle-${t}"` : ''}>${troupeIcon(t, 38)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}</button>${clan.length ? papierTroupe(t, non ? raison : '') : ''}</div>`; }).join('')}</div>`;
+  const raison = reste ? 'Ta levée ne suffit pas.' : 'Clan complet.';
+  const recruter = `<div class="drec" role="group" aria-label="${reste ? 'Recruter' : 'Clan complet'}">${S.TYPE_KEYS.map(t => { const n = S.TYPES[t].cost, non = n > reste; return `<div class="dtuile${t === recrutee ? ' muet' : ''}"><button data-add="${t}" ${non ? 'disabled' : ''} aria-label="Ajouter : ${S.TYPES[t].name}, ${levee(n)}"${clan.length ? ` aria-describedby="bulle-${t}"` : ''}>${troupeIcon(t, 38)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 17)}</button>${clan.length ? papierTroupe(t, non ? raison : '') : ''}</div>`; }).join('')}</div>`;
   const manque = nameMsg || o.manque;
   return `<div class="depart" role="dialog" aria-modal="true" aria-label="${o.titre}"><div class="dfond"></div><div class="dpage">
     <div class="dreg"><h2>${o.titre}</h2>${o.gauche}</div>
-    <div class="dclan"><div class="dtete"><h3>${kamonIcon(0, 26)}Ton clan</h3><span class="dban">${rangChev(o.cap, 20, reste)}<span><small>Renommée :</small> ${pts} sur ${o.cap}</span></span></div>
+    <div class="dclan"><div class="dtete"><h3>${kamonIcon(0, 26)}Ton clan</h3><span class="dban">${rangChev(o.cap, 20, reste)}<span><small>Levée :</small> ${pts} sur ${o.cap}</span></span></div>
       ${recruter}${clan.length ? `<div class="dgrille">${pions}${libres}</div>` : presentation(o.vide)}</div>
     <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}${o.pied}</div></div></div>`;
 }
 function campSetupPage(pts: number) {
   if (conquete) { const lord = clan.some(c => c.type === 'roi');
-    return departPage({ titre: 'Les trois provinces', cap: Camp.capFor(0), seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la conquête.' : '',
-      gauche: `<p>Ton clan tient Mikawa. Prends les trois provinces voisines, dans l'ordre que tu veux. Chaque terre prise te donne son riz après chaque victoire. Si ton seigneur meurt, la conquête s'achève.</p>
+    return departPage({ titre: 'Les trois provinces', cap: Camp.capFor(0), chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
+      gauche: `<p>Ton clan tient Mikawa. Prends les trois provinces voisines, dans l'ordre que tu veux. Chaque terre prise te donne son riz après chaque victoire. Si ton taishō meurt, un survivant prend sa place.</p>
         <img class="dchat" src="${imgVillage}" alt="">
         <h3>Tes adversaires</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>`,
       pied: `<button id="campBack">Retour</button><button id="toCamp" ${lord && pts <= Camp.capFor(0) ? '' : 'disabled'}>Partir à la conquête</button>` });
   }
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
-  return departPage({ titre: 'Nouvelle campagne', cap, seigneur: true, vide: 'Choisis un daimyō, ton seigneur, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un daimyō pour mener la campagne.' : '',
-    gauche: `<p>${Camp.STEPS} étapes jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures. Si ton seigneur meurt, la campagne s'achève.</p>
+  return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
+    gauche: `<p>${Camp.STEPS} étapes jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures. Si ton taishō meurt, un survivant prend sa place.</p>
       <img class="dchat" src="${imgOmi}" alt="">
       <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
@@ -640,7 +648,7 @@ function campSetupPage(pts: number) {
 function partiePage(pts: number) {
   const s = newChosen ? null : readSave(), reste = 6 - pts;
   const reprise = s ? `<div class="dreprise"><h3>Partie en cours</h3><p>Tour ${Math.floor(s.g.turnCount / 2) + 1}, sauvegardée le ${new Date(s.date).toLocaleDateString('fr-FR')}.</p><button id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div>` : '';
-  return departPage({ titre: 'Bataille rapide', cap: 6, seigneur: false, vide: 'Choisis tes troupes : ta renommée est de 6.', manque: clan.length && reste > 0 ? `Il te reste ${renommee(reste)} à employer.` : '',
+  return departPage({ titre: 'Bataille rapide', cap: 6, chef: false, vide: 'Choisis tes troupes : ta levée est de 6.', manque: clan.length && reste > 0 ? `Ta levée n\'est pas complète : il t\'en reste ${reste}.` : '',
     gauche: `<p>Une seule bataille : le clan rival, le terrain, la saison et l'heure sont tirés au hasard. L'adversaire ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
       <h3>Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>
       <h3>Combats</h3>${choixCombat()}`,
@@ -817,7 +825,7 @@ function arenaBand() {
     const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, sans perdre ton tour. Un par tour. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
     // se mettre en garde (choix d'Hervé, 25/12/2026) : à la place de l'attaque, jamais deux tours de suite
     const pg = Arena.peutGarder(A, f!), garde = `<button id="aGarde" class="sg soin garde ${pg ? 'on' : 'non'}" aria-label="Se mettre en garde"${pg ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('garde', 32)}</span><small>Garde</small><span class="btip" role="tooltip"><b>Se mettre en garde</b>${pg ? 'Au lieu d\'attaquer. Le premier coup reçu au contact est divisé par deux, puis ton pion riposte.' : 'Pas deux tours de suite : il était en garde au tour d\'avant.'}</span></button>`;
-    // ordre du daimyō et repli (choix d'Hervé, 25/12/2026) : chaque signe n'est là que lorsqu'il peut servir
+    // ordre du taishō et repli (choix d'Hervé, 25/12/2026) : chaque signe n'est là que lorsqu'il peut servir
     const allies = Arena.aOrdonner(A, f!), ordre = allies.length ? `<button id="aOrdre" class="sg soin garde ordre on" aria-label="Donner un ordre" aria-pressed="${ordonne !== null}"><span class="g">${bonusIcon('ordre', 32)}</span><small>Ordre</small><span class="btip" role="tooltip"><b>Donner un ordre</b>${ordonne !== null ? 'Clique sur l\'allié qui jouera tout de suite, ou ici pour renoncer.' : 'Au lieu d\'attaquer : l\'allié choisi joue tout de suite, où qu\'il soit. Une fois par combat.'}</span></button>` : '';
     const r = Arena.repliDe(A, f!), qui = esc(f!.name || S.TYPES[f!.type].name), sort = !!r?.sortie && !r.mortel;
     const repli = r ? `<button id="aRepli" class="sg soin garde repli ${sort ? 'on' : 'non'}" aria-label="Se replier"${sort ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('repli', 32)}</span><small>Repli</small><span class="btip" role="tooltip"><b>Se replier</b>${!r.sortie ? `${qui} est trop loin du bord de ton camp ce tour-ci.` : r.mortel ? `${qui} tomberait en quittant l'ennemi.` : `${qui} sort par le bord de ton camp et reste en vie${r.sortie.prix ? `, avec ${r.sortie.prix} PV de moins en quittant l'ennemi` : ''}. Pas d'expérience pour lui. Un seul homme par bataille.`}</span></button>` : '';
@@ -1296,7 +1304,7 @@ $('accueil').addEventListener('click', e => {
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
-  if (b.id === 'aNew' && !store.get(DEJA_JOUE) && !qs.has('notuto')) { $('modalBody').className = 'card'; $('modalBody').innerHTML = choixDebut(); $('modal').hidden = false; return; } // un joueur qui n'a jamais joué
+  if (b.id === 'aNew' && !store.get(DEJA_JOUE) && !qs.has('notuto')) { demanderGuide(); return; } // un joueur qui n'a jamais joué
   if (g.phase !== 'setup' && b.id !== 'aResume') newGame(); // une autre partie : ce qui restait à jouer dans l'ancienne est annulé (elle reste sauvegardée au début de son tour)
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
@@ -1368,7 +1376,7 @@ function ouvrirAtelier() {
       g.phase = 'play'; g.turn = 0;
     },
     dessiner(l) { if (l.arene) (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(l.arene); else render(); },
-    quitter: quitterAtelier,
+    quitter: quitterAtelier, guide: essayerGuide,
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
 function quitterAtelier() {

@@ -70,19 +70,22 @@ const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
 ];
 SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
 
+/** Kamon, seigneur du clan Hishi : il raconte la campagne et ne combat pas (Hervé, 26/12/2026). Son visage ne se choisit plus ; une partie commencée avec lui le garde. */
+export const KAMON = 1;
 /** Numéros des visages d'un rang (seigneurs : ceux du clan ; un clan sans seigneurs à lui a ceux de Mitsuboshi). */
 export function reserve(owner: Player, type: UnitType, clan?: string): number[] {
   if (type !== 'roi') return (dessin(type, 0).type === 'soldat' ? SOLDATS : CAVALIERS).map((_, n) => n);
   const k = owner ? Math.max(0, CLANS_ADVERSES.indexOf(clan || '')) : 0;
-  return Object.keys(SEIGNEURS[owner]).map(Number).filter(n => Math.floor(n / SEIGNEURS_PAR) === k);
+  return Object.keys(SEIGNEURS[owner]).map(Number).filter(n => Math.floor(n / SEIGNEURS_PAR) === k && (owner || n !== KAMON));
 }
 /** Taille de cette réserve. */
 export const nbVisages = (owner: Player, type: UnitType, clan?: string): number => reserve(owner, type, clan).length;
-/** Un kiba-musha promu daimyō garde son visage : son portrait est le numéro du cavalier, plus PROMU. */
-export const PROMU = 100;
+/** Un homme devenu taishō garde son visage : son portrait est son numéro dans la réserve des cavaliers, plus PROMU, ou dans celle des fantassins, plus PROMU_SOLDAT. */
+export const PROMU = 100, PROMU_SOLDAT = 200;
+export const portraitPromu = (type: UnitType, portrait: number): number => { const d = dessin(type, portrait); return d.type === 'roi' ? portrait : d.n + (d.type === 'soldat' ? PROMU_SOLDAT : PROMU); };
 /** Rang et numéro du dessin d'un portrait. En attendant des visages à eux, le monomi est un homme de la réserve des fantassins, le hatamoto un samouraï de celle des cavaliers. */
 export const dessin = (type: UnitType, portrait: number): { type: 'roi' | 'cavalier' | 'soldat'; n: number } => {
-  if (type === 'roi') return portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait };
+  if (type === 'roi') return portrait >= PROMU_SOLDAT ? { type: 'soldat', n: portrait - PROMU_SOLDAT } : portrait >= PROMU ? { type: 'cavalier', n: portrait - PROMU } : { type, n: portrait };
   return { type: type === 'cavalier' || type === 'hatamoto' ? 'cavalier' : 'soldat', n: portrait };
 };
 export const portraitValide = (owner: Player, type: UnitType, portrait: number | undefined): portrait is number => {

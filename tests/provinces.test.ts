@@ -24,21 +24,21 @@ test('récolte : chaque province tenue donne son riz après chaque victoire, don
   expect(tour(['Ise', 'Shinano', 'Suruga'])).toEqual([12, 20, 26]);
   const c = debut(), { o } = bataille(c, 'Ise'); expect(o.koku).toBe(C.GAINS.victoire + 12); expect(c.koku).toBe(o.koku);
 });
-test('la renommée grandit d\'une par province prise, l\'ennemi suit, la troisième province finit la conquête', () => {
+test('la levée grandit d\'une par province prise, l\'ennemi suit, la troisième province finit la conquête', () => {
   const c = debut(), force = (g: S.Game) => g.units.filter(u => u.owner === 1).reduce((a, u) => a + S.TYPES[u.type].cost, 0);
   ['Shinano', 'Ise', 'Suruga'].forEach((p, i) => { expect(C.nextCap(c)).toBe(6 + i); expect(force(bataille(c, p).g)).toBe(6 + i); });
   expect(c.status).toBe('gagnee'); expect(C.choices(c)).toEqual([]);
 });
-test('une bataille perdue laisse la province à l\'ennemi : on peut y revenir, ce n\'est pas la même bataille ; ni récolte ni renommée', () => {
+test('une bataille perdue laisse la province à l\'ennemi : on peut y revenir, ce n\'est pas la même bataille ; ni récolte ni levée', () => {
   const c = debut(), a = bataille(c, 'Ise', false);
   expect(a.o.koku).toBe(C.GAINS.defaite); expect(a.o.recolte).toBe(0); expect(c.status).toBe('en_cours'); expect(C.nextCap(c)).toBe(6);
   expect(C.choices(c).length).toBe(3); const b = bataille(c, 'Ise');
   expect(b.g.terrain).not.toEqual(a.g.terrain); expect(C.prises(c).map(n => n.province)).toEqual(['Ise']);
 });
-test('le second essai retrouve la même bataille ; le seigneur mort arrête tout ; la sauvegarde se relit', () => {
+test('le second essai retrouve la même bataille ; le taishō mort, un survivant le remplace ; la sauvegarde se relit', () => {
   const c = debut(), g = C.enter(c, id(c, 'Shinano'))!; g.winner = 1;
   expect(C.outcome(c, g, []).canRetry).toBe(true); expect(C.retry(c).terrain).toEqual(g.terrain);
-  const o = C.outcome(c, g, []); o.lordDead = true; o.members = o.members.filter(m => m.cid !== c.lord); C.accept(c, o); expect(c.status).toBe('perdue');
+  const o = C.outcome(c, g, []); o.lordDead = true; o.members = o.members.filter(m => m.cid !== c.lord); C.accept(c, o); expect(c.status).toBe('en_cours'); expect(() => C.enter(c, id(c, 'Ise'))).toThrow(/taishō/); C.nommer(c, c.clan[0].cid); expect(C.enter(c, id(c, 'Ise'))).toBeTruthy();
   const d = debut(); bataille(d, 'Suruga'); const e = JSON.parse(JSON.stringify(d)) as C.Campaign; expect(C.stepsOf(e)).toBe(3); expect(C.nextCap(e)).toBe(7); expect(C.choices(e).length).toBe(2);
 });
 test('la grande campagne ne change pas : ni récolte, ni genre', () => {
@@ -56,7 +56,7 @@ function conquete(seed: number, moi: S.AiLevel, lui: S.AiLevel, ordre: string[])
       g.phase = 'play'; const reps: S.CombatReport[] = []; let t = 0;
       while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? moi : lui).forEach(p => S.move(g, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t + (essai + n * 31) * 5003, { 0: moi, 1: lui }))); }
       const o = C.outcome(c, g, reps); if (o.canRetry) { g = C.retry(c); continue; }
-      C.accept(c, o); break;
+      C.accept(c, o); if (C.sansTaisho(c)) C.nommer(c, [...c.clan].sort((a, b) => b.xp - a.xp)[0].cid); break;
     }
     if (c.status !== 'en_cours') break;
     c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
