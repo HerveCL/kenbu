@@ -44,8 +44,6 @@ export interface Fighter extends Pos {
   engage?: boolean;
   /** Daimyō : a déjà donné son ordre pendant ce combat. */
   aOrdonne?: boolean;
-  /** Hatamoto : l'allié dont il recevra le prochain coup à sa place, jusqu'à son prochain tour. */
-  protege?: number;
   /** Sorti de l'arène par le bord de son camp, vivant. */
   replie?: boolean;
 }
@@ -66,8 +64,6 @@ export interface ArenaState {
   passage?: { id: number; par: number[] };
   /** Dernière riposte d'un guerrier en garde (pour l'image) : `par` a rendu `dmg` à `sur` ; effacée par l'action suivante. */
   riposte?: { par: number; sur: number; dmg: number };
-  /** Dernier coup reçu à la place d'un autre (pour l'image) : `par` a pris le coup destiné à `de` ; effacé par l'action suivante. */
-  bouclier?: { par: number; de: number };
   /** Pendant le tour donné par un ordre : le daimyō et l'allié qui joue tout de suite. */
   ordre?: { par: number; a: number };
   /** Pions qui ont le droit de se replier pendant ce combat (un seul homme par camp et par bataille). */
@@ -75,12 +71,11 @@ export interface ArenaState {
 }
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent ;
- *  why = ce qui change ce coup (charge, deux contre un, côte à côte, garde), déjà compté dans dmg ;
- *  riposte = PV que l'attaquant perdra en retour, si la cible est en garde et survit ;
- *  pour = le hatamoto qui recevra ce coup à la place de la cible : dmg et kill parlent alors de lui. */
-export interface Target { id: number; pour?: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean }; why?: Why[]; riposte?: number }
-export type Why = 'charge' | 'deux' | 'cote' | 'garde';
-export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'garde' } | { type: 'ordre'; id: number } | { type: 'protege'; id: number } | { type: 'repli' } | { type: 'pass' };
+ *  why = ce qui change ce coup (charge, deux contre un, côte à côte, rempart, garde), déjà compté dans dmg ;
+ *  riposte = PV que l'attaquant perdra en retour, si la cible est en garde et survit. */
+export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean }; why?: Why[]; riposte?: number }
+export type Why = 'charge' | 'deux' | 'cote' | 'rempart' | 'garde';
+export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'garde' } | { type: 'ordre'; id: number } | { type: 'repli' } | { type: 'pass' };
 
 /** Nombre de cases entre deux cases. */
 export const dist = (a: Pos, b: Pos) => { const p = ax(a), q = ax(b), dq = p.q - q.q, dr = p.r - q.r; return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2; };
@@ -155,7 +150,7 @@ export const bowRange = (A: ArenaState) => (A.terrain === 'bambou' ? 2 : 4); // 
 export const rangeOf = (A: ArenaState, f: Fighter) => Math.max(2, bowRange(A) + (f.rangeMod || 0));
 
 /** Efface ce qui ne sert qu'à montrer la dernière action. */
-function oublier(A: ArenaState) { delete A.passage; delete A.riposte; delete A.bouclier; }
+function oublier(A: ArenaState) { delete A.passage; delete A.riposte; }
 function checkEnd(A: ArenaState) {
   if (!alive(A, 'att').length) A.winner = 'def';
   else if (!alive(A, 'def').length) A.winner = 'att';
@@ -177,7 +172,7 @@ function nextActive(A: ArenaState) {
       A.idx = 0;
     }
     const f = fighter(A, A.order[A.idx]);
-    if (f && debout(f)) { A.active = f.id; A.moved = false; delete f.garde; delete f.protege; return; }
+    if (f && debout(f)) { A.active = f.id; A.moved = false; delete f.garde; return; }
   }
 }
 
@@ -240,6 +235,9 @@ const aDeux = (A: ArenaState, f: Fighter, t: Fighter) => alive(A, f.side).some(o
 export const coteACote = (A: ArenaState, t: Fighter, pos: Pos = t) => t.type === 'soldat' && alive(A, t.side).some(o => o.id !== t.id && o.type === 'soldat' && dist(o, pos) === 1);
 /** Bonus « côte à côte » en vigueur : perdu dès que deux ennemis touchent l'ashigaru, car il est alors à deux contre un. */
 export const coteActif = (A: ArenaState, t: Fighter) => coteACote(A, t) && alive(A).filter(o => o.side !== t.side && dist(o, t) === 1).length < 2;
+/** Rempart (choix d'Hervé, 26/12/2026, à la place de « Protéger », qui coûtait l'attaque et ne servait presque jamais) :
+ *  un hatamoto de son camp le touche ; +1 en Défense, même à deux contre un et face aux flèches ; un seul bonus, même entre deux hatamoto. */
+export const rempart = (A: ArenaState, t: Fighter, pos: Pos = t) => alive(A, t.side).some(o => o.id !== t.id && o.type === 'hatamoto' && dist(o, pos) === 1);
 // ---------- la garde (Hervé, 24 et 25/12/2026) : au lieu de frapper, le guerrier attend le coup ----------
 /** Peut-il se mettre en garde ? Jamais deux tours de suite. */
 export const peutGarder = (A: ArenaState, f: Fighter) => f.gardeA === undefined || f.gardeA < A.round - 1;
@@ -247,30 +245,19 @@ export const peutGarder = (A: ArenaState, f: Fighter) => f.gardeA === undefined 
 const gardeTient = (A: ArenaState, f: Fighter, t: Fighter, melee: boolean) => !!t.garde && melee && f.weapon !== 'nodachi' && !aDeux(A, f, t);
 /** Ce que rend un guerrier en garde à celui qui vient de le frapper depuis pos. */
 const riposteDe = (A: ArenaState, t: Fighter, f: Fighter, pos: Pos) => coup(A, t, { ...f, x: pos.x, y: pos.y }, true, t).dmg;
-/** Coup porté depuis pos : +1 à deux contre un (au contact), +1 en charge ; un ashigaru côte à côte a +1 en Défense, sauf à deux contre un ;
+/** Coup porté depuis pos : +1 à deux contre un (au contact), +1 en charge ; un ashigaru côte à côte a +1 en Défense, sauf à deux contre un ; à côté d'un hatamoto, +1 aussi (rempart) ;
  *  contre une garde qui tient, pas de charge et le coup est divisé par deux (au profit de celui qui se garde, 1 au moins). */
 function coup(A: ArenaState, f: Fighter, t: Fighter, melee: boolean, pos: Pos, elan?: number[][]): { dmg: number; why: Why[] } {
   let dmg = dmgOf(f, t, melee); const why: Why[] = [], deux = aDeux(A, f, t);
   if (melee && deux) { dmg++; why.push('deux'); }
   else if (!deux && !f.pierce && dmg > 1 && coteACote(A, t)) { dmg--; why.push('cote'); }
+  if (!f.pierce && dmg > 1 && rempart(A, t)) { dmg--; why.push('rempart'); }
   if (gardeTient(A, f, t, melee)) { dmg = Math.max(1, Math.floor(dmg / 2)); why.push('garde'); }
   else if (melee && devant(pos, t, elan)) { dmg++; why.push('charge'); }
   return { dmg, why };
 }
 /** Cet ennemi au contact frappe-t-il f quand il s'en va ? Oui si son Initiative est égale ou plus forte ; jamais un monomi, qui se dérobe toujours (Hervé, 25/12/2026). */
 export const retient = (e: Fighter, f: Fighter) => f.type !== 'monomi' && e.side !== f.side && dist(e, f) === 1 && e.s.init >= f.s.init;
-// ---------- le hatamoto protège un voisin (Hervé, 25/12/2026) : il reçoit le prochain coup à sa place ----------
-/** Alliés voisins que ce hatamoto peut protéger. */
-export const aProteger = (A: ArenaState, f: Fighter) => (f.type === 'hatamoto' ? alive(A, f.side).filter(o => o.id !== f.id && dist(o, f) === 1) : []);
-/** Celui qui recevrait maintenant le coup destiné à t : un hatamoto qui le protège et le touche encore. */
-export const protecteur = (A: ArenaState, t: Fighter) => alive(A, t.side).find(p => p.protege === t.id && dist(p, t) === 1);
-/** Le même coup, reçu par le garde du corps : sa Défense à lui, les bonus de l'attaquant contre celui qu'il visait. */
-function coupPour(A: ArenaState, f: Fighter, t: Fighter, garde: Fighter, melee: boolean, pos: Pos, elan?: number[][]): { dmg: number; why: Why[] } {
-  let dmg = dmgOf(f, garde, melee); const why: Why[] = [];
-  if (melee && aDeux(A, f, t)) { dmg++; why.push('deux'); }
-  if (melee && devant(pos, t, elan)) { dmg++; why.push('charge'); }
-  return { dmg, why };
-}
 /** Ennemis qui frappent f au passage s'il va de sa case à pos : ceux qu'il quitte, à l'Initiative égale ou plus forte que la sienne. */
 export const auPassage = (A: ArenaState, f: Fighter, pos: Pos) => alive(A).filter(e => dist(e, pos) > 1 && retient(e, f)).map(e => ({ id: e.id, dmg: dmgOf(e, f, true) }));
 
@@ -284,13 +271,6 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f, el?: Map<string
     if (d === 1) melee = true;
     else if (f.bow && d >= 2 && d <= rangeOf(A, f) && los(A, pos, t)) melee = false;
     else return;
-    const garde = protecteur(A, t);
-    if (garde) { // son garde du corps prend le coup
-      const { dmg, why } = coupPour(A, f, t, garde, melee, pos, elan), tgt: Target = { id: t.id, pour: garde.id, dmg, kill: dmg >= garde.hp, melee, ...(why.length ? { why } : {}) };
-      const second = f.cleave && melee ? cleaveSecond(A, f, t, pos, garde) : undefined;
-      if (second) { const d2 = coup(A, f, second, true, pos, elan).dmg; tgt.also = { id: second.id, dmg: d2, kill: d2 >= second.hp }; }
-      out.push(tgt); return;
-    }
     const { dmg: hit, why } = coup(A, f, t, melee, pos, elan);
     const tgt: Target = { id: t.id, dmg: hit, kill: hit >= t.hp, melee, ...(why.length ? { why } : {}) };
     // kanabō (règle B) : si la cible survit et ne peut pas reculer, elle perd 1 PV de plus
@@ -309,9 +289,9 @@ export function targets(A: ArenaState, f: Fighter, pos: Pos = f, el?: Map<string
   });
   return out;
 }
-/** Second ennemi touché par le nodachi : le plus blessé au contact, jamais le garde du corps qui prend déjà le premier coup. */
-const cleaveSecond = (A: ArenaState, f: Fighter, t: Fighter, pos: Pos, garde?: Fighter) =>
-  alive(A).filter(o => o.side !== f.side && o.id !== t.id && o !== garde && dist(pos, o) === 1).sort((a, b) => a.hp - b.hp)[0];
+/** Second ennemi touché par le nodachi : le plus blessé au contact. */
+const cleaveSecond = (A: ArenaState, f: Fighter, t: Fighter, pos: Pos) =>
+  alive(A).filter(o => o.side !== f.side && o.id !== t.id && dist(pos, o) === 1).sort((a, b) => a.hp - b.hp)[0];
 
 /** Un coup possible en un seul geste : la case d'où il part (`va` : il faut d'abord y aller), la cible, et les PV perdus en quittant ses ennemis. */
 export interface Assaut { x: number; y: number; va: boolean; t: Target; prix: number }
@@ -366,7 +346,6 @@ export function doAttack(A: ArenaState, id: number) {
     if (second) hits.push(second);
   }
   oublier(A);
-  if (tg.pour !== undefined) { attaqueParee(A, f, t, tg); return; }
   [f, ...hits].forEach(o => { o.engage = true; });
   const tient = !!tg.why?.includes('garde');
   const degats = new Map(hits.map(h => [h.id, coup(A, f, h, tg.melee, f, f.elan).dmg])); // comptés avant de frapper : le premier coup ne change pas le second
@@ -380,21 +359,6 @@ export function doAttack(A: ArenaState, id: number) {
     A.log.push(cap(name(t)) + ' était en garde et riposte : ' + d + ' dégât' + (d > 1 ? 's' : '') + ' pour ' + name(f) + hpTxt(f) + '.');
   }
   nextActive(A);
-}
-/** Le coup destiné à t tombe sur son garde du corps : lui seul perd des PV et n'est jamais repoussé ; le second coup du nodachi, lui, porte comme d'habitude. */
-function attaqueParee(A: ArenaState, f: Fighter, t: Fighter, tg: Target) {
-  const g = fighter(A, tg.pour!)!, s = tg.also && fighter(A, tg.also.id)!; [f, g, ...(s ? [s] : [])].forEach(o => { o.engage = true; });
-  const txt = (d: number) => d + ' dégât' + (d > 1 ? 's' : '');
-  g.hp -= tg.dmg; if (g.hp <= 0) f.kills++; delete g.protege; A.bouclier = { par: g.id, de: t.id };
-  A.log.push(cap(name(f)) + (tg.why?.includes('charge') ? ' charge ' : tg.melee ? ' frappe ' : ' tire à l\'arc sur ') + name(t) + ', mais ' + name(g) + ' prend le coup : ' + txt(tg.dmg) + hpTxt(g) + '.');
-  if (s) { s.hp -= tg.also!.dmg; if (s.hp <= 0) f.kills++; delete s.garde; A.log.push('Le nodachi touche aussi ' + name(s) + ' : ' + txt(tg.also!.dmg) + hpTxt(s) + '.'); }
-  nextActive(A);
-}
-/** Protège un allié voisin à la place d'attaquer : fin de son tour. */
-export function doProteger(A: ArenaState, id: number) {
-  const f = fighter(A, A.active)!, t = aProteger(A, f).find(o => o.id === id); if (!t) throw new Error('Personne à protéger ici');
-  oublier(A); f.protege = id;
-  A.log.push(cap(name(f)) + ' protège ' + name(t) + '.'); nextActive(A);
 }
 /** Recul dû au kanabō ; un guerrier dont la garde a tenu recule, puis revient au contact pour riposter : il garde sa case. */
 function push(A: ArenaState, f: Fighter, t: Fighter, revient = false) {
@@ -476,9 +440,9 @@ export function cloneArena(A: ArenaState): ArenaState {
 }
 /** Poids de la garde pour l'IA : la part du coup évité et de la riposte espérée qu'elle compte (réglé par mesure, 25/12/2026 : à armées égales, l'IA qui se garde gagne 59 % contre celle qui ne se garde jamais). */
 const GARDE_IA = 0.5;
-type Choice = { score: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean; ordre?: number; protege?: number; repli?: Sortie };
-/** Poids de la protection d'un voisin pour l'IA : la chance que le coup qu'elle craint vienne vraiment sur lui. */
-const PROTEGE_IA = 0.6;
+/** Attrait, pour le hatamoto de l'IA, d'une case à côté d'un allié (rempart), par allié. */
+const REMPART_IA = 0.6;
+type Choice = { score: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean; ordre?: number; repli?: Sortie };
 /** Poids d'un ordre pour l'IA : la part de ce que l'allié y gagne qu'elle compte. */
 const ORDRE_IA = 0.9;
 /** Valeur, par rang, d'un homme sauvé par le repli (un ennemi abattu vaut 6 + 4 par rang). */
@@ -501,18 +465,12 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel, seul = false): Choic
     const l = choices({ ...A, active: o.id, moved: false, soigne: false }, o, 'normal', true), b = l.filter(x => x.pick).sort((x, y) => y.score - x.score)[0];
     return b ? [{ id: o.id, v: ORDRE_IA * (b.score - Math.min(...l.filter(x => x.c.d === 0).map(x => x.score - (x.pick ? x.pick.dmg : 0)))) }] : [];
   }).filter(x => x.v > 0);
-  // protéger : la perte évitée à un voisin par le coup le plus fort qu'il risque, moins ce que ce coup coûte au garde du corps
-  const perte = (o: Fighter, d: number) => Math.min(d, o.hp) + (d >= o.hp ? 6 + 4 * VAL[o.type] : 0);
-  const proteges = easy || seul || f.type !== 'hatamoto' ? [] : alive(A, f.side).filter(o => o.id !== f.id).flatMap(o => {
-    const v = Math.max(0, ...foes.filter(e => { const d = dist(e, o); return d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move); }).map(e => perte(o, dmgOf(e, o, !e.bow)) - perte(f, dmgOf(e, f, !e.bow))));
-    return v > 0 ? [{ o, v: PROTEGE_IA * v }] : [];
-  });
   const out = cells.flatMap(c => {
     let atk = 0, pick: Target | null = null;
-    targets(A, f, c, el).forEach(t => { const tf = fighter(A, t.pour ?? t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0) - (easy || !t.riposte ? 0 : t.riposte >= f.hp ? 20 : t.riposte); if (sc > atk) { atk = sc; pick = t; } });
+    targets(A, f, c, el).forEach(t => { const tf = fighter(A, t.id)!; const sc = t.dmg + (t.kill ? (easy ? 1 : 6 + 4 * VAL[tf.type]) : 0) + (f.cleave && t.melee ? 1.5 : 0) + (t.melee && f.bow ? -2 : 0) + (easy ? rand() * 5 : 0) + (tf === lord ? 3 : 0) - (easy || !t.riposte ? 0 : t.riposte >= f.hp ? 20 : t.riposte); if (sc > atk) { atk = sc; pick = t; } });
     let danger = 0, pare = 0; // pare : ce que vaudrait une garde ici, contre l'ennemi au contact le plus dangereux
     foes.forEach(e => {
-      if (pick && pick.kill && e.id === (pick.pour ?? pick.id)) return;
+      if (pick && pick.kill && e.id === pick.id) return;
       const d = dist(e, c);
       if (d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move)) {
         danger += dmgOf(e, f, !e.bow) * 0.35;
@@ -521,16 +479,17 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel, seul = false): Choic
     });
     const passage = auPassage(A, f, c).reduce((s, x) => s + x.dmg, 0); danger += passage >= f.hp ? 20 : passage; // quitter un ennemi se paie
     if (coteACote(A, f, c)) danger *= 0.75;
+    if (rempart(A, f, c)) danger *= 0.75;
     if (style === 'charge') danger *= 0.6;
+    const abrites = f.type === 'hatamoto' ? alive(A, f.side).filter(o => o.id !== f.id && dist(o, c) === 1).length : 0;
     const nearest = Math.min(...foes.map(e => dist(e, c)));
     let pos = -0.4 * dist(weakest, c);
     if (f.bow && !easy) pos = nearest === 1 ? -4 : -0.5 * Math.abs(nearest - 3);
     // facile : ne voit pas le danger, se place mal, hésite (bruit)
-    const score = easy ? atk * 0.5 + (pick ? 0 : 0.2 * pos) + rand() * 6 : atk - danger + (pick ? 0 : pos) + c.d * 0.01;
+    const score = easy ? atk * 0.5 + (pick ? 0 : 0.2 * pos) + rand() * 6 : atk - danger + REMPART_IA * abrites + (pick ? 0 : pos) + c.d * 0.01;
     const l: Choice[] = [{ score, c, pick }];
     if (pare) l.push({ score: pare - danger + pos + c.d * 0.01, c, pick: null, garde: true });
     ordres.forEach(o => l.push({ score: o.v - danger + pos + c.d * 0.01, c, pick: null, ordre: o.id }));
-    proteges.forEach(({ o, v }) => { if (dist(o, c) === 1) l.push({ score: v - danger + pos + c.d * 0.01, c, pick: null, protege: o.id }); });
     return l;
   });
   // repli : seulement quand les ennemis qui peuvent l'atteindre suffisent à l'abattre avant son prochain tour
@@ -549,7 +508,7 @@ const toActs = (f: Fighter, b: Choice): Action[] => {
   const acts: Action[] = [];
   if (b.repli) return [...(b.repli.va ? [{ type: 'move', x: b.repli.x, y: b.repli.y } as Action] : []), { type: 'repli' }];
   if (b.c.x !== f.x || b.c.y !== f.y) acts.push({ type: 'move', x: b.c.x, y: b.c.y });
-  acts.push(b.garde ? { type: 'garde' } : b.ordre !== undefined ? { type: 'ordre', id: b.ordre } : b.protege !== undefined ? { type: 'protege', id: b.protege } : b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
+  acts.push(b.garde ? { type: 'garde' } : b.ordre !== undefined ? { type: 'ordre', id: b.ordre } : b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
   return acts;
 };
 /** Nombre de coups essayés jusqu'au bout par l'IA difficile. */
@@ -567,7 +526,7 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
   if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
   // et on garde le coup qui mène à la meilleure fin ; à égalité, l'ordre de l'IA normale
-  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter((x, i, l) => x.pick || x.repli || (x.ordre !== undefined && l.findIndex(o => o.ordre === x.ordre) === i) || (x.protege !== undefined && l.findIndex(o => o.protege === x.protege) === i)));
+  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter((x, i, l) => x.pick || x.repli || (x.ordre !== undefined && l.findIndex(o => o.ordre === x.ordre) === i)));
   let best = list[0], bestV = -Infinity;
   tries.forEach(ch => {
     const B = cloneArena(A); B.ai = { 0: 'normal', 1: 'normal' };
@@ -585,7 +544,6 @@ export function apply(A: ArenaState, act: Action) {
   else if (act.type === 'soin') doHeal(A, act.id);
   else if (act.type === 'garde') doGarde(A);
   else if (act.type === 'ordre') doOrdre(A, act.id);
-  else if (act.type === 'protege') doProteger(A, act.id);
   else if (act.type === 'repli') doRepli(A);
   else pass(A);
 }

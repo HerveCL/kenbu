@@ -36,7 +36,7 @@ const nomme = (t: S.UnitType) => S.TYPES[t].name.toLowerCase();
 const TROUPE: Record<S.UnitType, string> = {
   roi: 'Le seigneur et sa garde : la troupe la plus solide.',
   cavalier: 'Une poignée de samouraïs à cheval : rapides, mais gênés par les marais.',
-  hatamoto: 'La garde du seigneur : lente, elle prend les coups pour un allié.',
+  hatamoto: 'La garde du seigneur : lente, elle renforce tout allié à côté d\'elle.',
   soldat: 'Une bande de fantassins : fragiles, mais nombreux.',
   monomi: 'Des éclaireurs : vifs, ils découvrent les armes et quittent un ennemi sans risque.',
 };

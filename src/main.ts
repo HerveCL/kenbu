@@ -387,15 +387,15 @@ function zoneSurvol() {
 /** Ennemis que le pion du joueur peut frapper ce tour-ci, avancée comprise ; recalculé quand l'arène change. */
 let assautsVus: Map<number, Arena.Assaut[]> | null = null;
 const assauts = () => assautsVus ??= (() => { const A = arena && !arena.done && !arena.A.winner && !arena.auto && !busy ? arena.A : null, f = A && Arena.fighter(A, A.active); return A && f && f.owner === 0 ? Arena.assauts(A, f) : new Map(); })();
-/** Le daimyō a choisi « Ordre » : on attend l'allié qui jouera tout de suite (choix A d'Hervé, 25/12/2026) ; de même pour « Protéger » du garde du corps. */
-let ordonne: number | null = null, geste: 'ordre' | 'protege' = 'ordre';
-const alliesOrdre = () => { const f = arena && !busy && ordonne !== null && arena.A.active === ordonne ? Arena.fighter(arena.A, ordonne) : null; return f ? (geste === 'ordre' ? Arena.aOrdonner : Arena.aProteger)(arena!.A, f).map(o => o.id) : []; };
-function choisirOrdre(oui: boolean, quoi = geste) { geste = quoi; ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); a3d?.overview(); } render(); }
+/** Le daimyō a choisi « Ordre » : on attend l'allié qui jouera tout de suite (choix A d'Hervé, 25/12/2026) */
+let ordonne: number | null = null;
+const alliesOrdre = () => { const f = arena && !busy && ordonne !== null && arena.A.active === ordonne ? Arena.fighter(arena.A, ordonne) : null; return f ? Arena.aOrdonner(arena!.A, f).map(o => o.id) : []; };
+function choisirOrdre(oui: boolean) { ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); a3d?.overview(); } render(); }
 /** Montre l'allié désigné par la souris, sur l'arène ou dans la file du bandeau. */
-function viserOrdre(id: number | null) { const ids = alliesOrdre(), vise = id !== null && ids.includes(id) ? id : null; a3d?.ordonner(ids.length ? { ids, vise, picto: geste } : null); if (ids.length) $('arena3d').style.cursor = vise !== null ? 'pointer' : ''; }
+function viserOrdre(id: number | null) { const ids = alliesOrdre(), vise = id !== null && ids.includes(id) ? id : null; a3d?.ordonner(ids.length ? { ids, vise } : null); if (ids.length) $('arena3d').style.cursor = vise !== null ? 'pointer' : ''; }
 /** Kit de soin, des deux camps : le bruit, et « +3 PV » un instant au-dessus de celui qu'on soigne. */
 function soigner(geste: () => void, id: number) { const pv = () => Arena.fighter(arena!.A, id)!.hp, avant = pv(); geste(); jouer('A22'); a3d?.soigner(id, pv() - avant); }
-function donnerOrdre(id: number) { ordonne = null; if (geste === 'ordre') { Arena.doOrdre(arena!.A, id); jouer('A21'); } else Arena.doProteger(arena!.A, id); arena!.prev = null; arenaFocus = null; render(); arenaTick(); }
+function donnerOrdre(id: number) { ordonne = null; Arena.doOrdre(arena!.A, id); jouer('A21'); arena!.prev = null; arenaFocus = null; render(); arenaTick(); }
 /** Repli (signe choisi par Hervé, 25/12/2026) : le pion marche jusqu'au bord de son camp s'il le faut, puis sort. */
 function replier() {
   const A = arena!.A, id = A.active!, s = Arena.repliDe(A, Arena.fighter(A, id)!)?.sortie; if (!s) return;
@@ -424,8 +424,7 @@ function viser(v: Arena.Assaut | null) {
   if (v === visee) return; visee = v; if (!a3d) return;
   const A = arena?.A, f = A && Arena.fighter(A, A.active);
   $('arena3d').style.cursor = v ? curseurArme(v.t.melee ? 'sabre' : 'fleche') : '';
-  a3d.viser(v && f ? { id: v.t.id, touches: [{ ...v.t, id: v.t.pour ?? v.t.id }, // le garde du corps prend le coup : les PV perdus sont les siens
-     ...(v.t.also ? [v.t.also] : []), ...(v.t.riposte ? [{ id: f.id, dmg: v.t.riposte, kill: v.t.riposte + v.prix >= f.hp }] : [])], de: v.va ? { x: v.x, y: v.y } : null, elan: v.va && v.t.why?.includes('charge') ? Arena.course({ ...f, x: v.x, y: v.y, elan: Arena.elans(A!, f).get(v.x + ',' + v.y) }) : [], why: v.t.why || [] } : null);
+  a3d.viser(v && f ? { id: v.t.id, touches: [v.t, ...(v.t.also ? [v.t.also] : []), ...(v.t.riposte ? [{ id: f.id, dmg: v.t.riposte, kill: v.t.riposte + v.prix >= f.hp }] : [])], de: v.va ? { x: v.x, y: v.y } : null, elan: v.va && v.t.why?.includes('charge') ? Arena.course({ ...f, x: v.x, y: v.y, elan: Arena.elans(A!, f).get(v.x + ',' + v.y) }) : [], why: v.t.why || [] } : null);
 }
 /** Un clic sur l'ennemi visé : le pion avance s'il le faut, puis frappe. */
 function assaut(v: Arena.Assaut) {
@@ -780,21 +779,18 @@ function arenaBand() {
     const allies = Arena.aOrdonner(A, f!), ordre = allies.length ? `<button id="aOrdre" class="sg soin garde ordre on" aria-label="Donner un ordre" aria-pressed="${ordonne !== null}"><span class="g">${bonusIcon('ordre', 32)}</span><small>Ordre</small><span class="btip" role="tooltip"><b>Donner un ordre</b>${ordonne !== null ? 'Clique sur l\'allié qui jouera tout de suite, ou ici pour renoncer.' : 'Au lieu d\'attaquer : l\'allié choisi joue tout de suite, où qu\'il soit. Une fois par combat.'}</span></button>` : '';
     const r = Arena.repliDe(A, f!), qui = esc(f!.name || S.TYPES[f!.type].name), sort = !!r?.sortie && !r.mortel;
     const repli = r ? `<button id="aRepli" class="sg soin garde repli ${sort ? 'on' : 'non'}" aria-label="Se replier"${sort ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('repli', 32)}</span><small>Repli</small><span class="btip" role="tooltip"><b>Se replier</b>${!r.sortie ? `${qui} est trop loin du bord de ton camp ce tour-ci.` : r.mortel ? `${qui} tomberait en quittant l'ennemi.` : `${qui} sort par le bord de ton camp et reste en vie${r.sortie.prix ? `, avec ${r.sortie.prix} PV de moins en quittant l'ennemi` : ''}. Pas d'expérience pour lui. Un seul homme par bataille.`}</span></button>` : '';
-    // le garde du corps protège un voisin (choix B d'Hervé, 25/12/2026) : un signe, puis l'allié
-    const voisins = Arena.aProteger(A, f!).length > 0, protege = f!.type === 'hatamoto' && Arena.alive(A, f!.side).length > 1 ? `<button id="aProtege" class="sg soin garde protege ${voisins ? 'on' : 'non'}" aria-label="Protéger un allié" aria-pressed="${ordonne !== null}"${voisins ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('protege', 32)}</span><small>Protéger</small><span class="btip" role="tooltip"><b>Protéger un allié</b>${!voisins ? `${qui} doit être à côté d'un allié.` : ordonne !== null ? 'Clique sur l\'allié à protéger, ou ici pour renoncer.' : `Au lieu d'attaquer : ${qui} prend le prochain coup destiné à l'allié choisi, tant qu'ils sont côte à côte.`}</span></button>` : '';
     // place gardée pour les signes qui peuvent encore apparaître pendant ce tour (kit, droit au repli) : « Annuler » ne bouge pas
-    act = `<div class="bact n${[garde, ordre, protege, A.repli?.includes(f!.id), f!.kit || A.soigne].filter(Boolean).length}"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${garde}${ordre}${protege}${repli}${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
+    act = `<div class="bact n${[garde, ordre, A.repli?.includes(f!.id), f!.kit || A.soigne].filter(Boolean).length}"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${garde}${ordre}${repli}${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
   }
   return `<div class="bin abar" id="aturn">${sheet}<i class="bv"></i>${strip}${act}</div>`;
 }
 const replierSiPossible = () => { const r = Arena.repliDe(arena!.A, Arena.fighter(arena!.A, arena!.A.active)!); if (r?.sortie && !r.mortel) replier(); };
 function arenaButton(id: string) {
   if (!arena) return;
-  if (id !== 'aOrdre' && id !== 'aProtege' && id !== 'aVite') ordonne = null; // un autre geste renonce à l'ordre
+  if (id !== 'aOrdre' && id !== 'aVite') ordonne = null; // un autre geste renonce à l'ordre
   if (id === 'aPass') { Arena.pass(arena.A); arena.prev = null; arenaTick(); }
   else if (id === 'aGarde') { const A = arena.A, f = Arena.fighter(A, A.active)!; if (!Arena.peutGarder(A, f)) return; Arena.doGarde(A); arena.prev = null; arenaFocus = null; arenaTick(); }
-  else if (id === 'aOrdre') choisirOrdre(ordonne === null, 'ordre');
-  else if (id === 'aProtege') { const A = arena.A; if (Arena.aProteger(A, Arena.fighter(A, A.active)!).length) choisirOrdre(ordonne === null, 'protege'); }
+  else if (id === 'aOrdre') choisirOrdre(ordonne === null);
   else if (id === 'aRepli') replierSiPossible();
   else if (id === 'aUndo' && arena.prev) { ordonne = null; Arena.undoMove(arena.A, arena.prev.x, arena.prev.y); arena.prev = null; render(); }
   else if (id === 'aHeal') {
@@ -1090,9 +1086,9 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, bouclier: A.bouclier, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, protege: !!Arena.protecteur(A, o), ordre: A.ordre?.a === o.id }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
     return;
   }

@@ -1,4 +1,4 @@
-/* L'éclaireur (monomi) et le garde du corps (hatamoto) à l'écran (Hervé, 25/12/2026) : signe « Protéger », coup reçu à la place de l'allié ; ennemi quitté sans coup ; arme découverte sur le plateau, sans retour en arrière. */
+/* L'éclaireur (monomi) et le garde du corps (hatamoto) à l'écran (Hervé, 25/12/2026) : rempart (DÉF +1 pour l'allié voisin, écusson au-dessus de lui) ; ennemi quitté sans coup ; arme découverte sur le plateau, sans retour en arrière. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome, LEGER } from './serveur.mjs';
@@ -53,33 +53,22 @@ const pvDe = id => page.evaluate(id => window.kenbuDebug.Arena.fighter(window.ke
 /** Passe la main au n° `id`, sans jouer. */
 const main = id => page.evaluate(id => { const A = window.kenbuDebug.arena.A; A.active = id; A.idx = A.order.indexOf(id); A.moved = false; window.kenbuDebug.render(); }, id);
 
-// 1. protéger : le signe, l'allié cerné, puis l'état au-dessus de lui ; le coup suivant tombe sur le garde du corps
+// 1. rempart : écusson au-dessus de chaque allié qui touche le hatamoto, des deux camps, sans signe dans le bandeau ; il suit les déplacements et réduit le coup annoncé
 const garde = [[['hatamoto', 'nodachi', 2, 5, { name: 'Kanbei' }], ['roi', 'katana', 2, 4, { name: 'Harunobu' }], ['monomi', 'wakizashi', 5, 6, { name: 'Jin' }]], [['roi', 'katana', 1, 1], ['hatamoto', 'katana', 4, 1], ['monomi', 'yumi', 3, 0]]];
-await scene(...garde); await photo('scene'); if ((await montre()).ordres) note('protéger', 'alliés cernés avant d\'avoir choisi le signe');
-await page.hover('#aProtege'); await page.waitForTimeout(250); await photo('proteger-signe'); await click('#aProtege'); let m = await montre(); if (m.ordres?.ids.join() !== '902') note('protéger', 'seul l\'allié voisin peut l\'être ' + JSON.stringify(m));
-let p = await vise(902); let v = await vu(); if ((await montre()).ordres?.vise !== 902 || v.pictos !== '902:protege') note('protéger', 'allié désigné ' + JSON.stringify(v)); await photo('proteger-vise');
-await page.keyboard.press('Escape'); if ((await montre()).ordres) note('protéger', 'Échap ne renonce pas'); await click('#aProtege'); p = await vise(902);
-await page.evaluate(() => { window.kenbuDebug.arena.A.order = [901, 951, 902, 903, 952, 953]; window.kenbuDebug.arena.A.idx = 0; }); await page.mouse.click(p.x, p.y);
-if (await page.evaluate(() => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901).protege) !== 902) note('protéger', 'le clic ne protège pas'); if (!/902:protege/.test((await vu()).pictos)) note('protéger', 'rien au-dessus de l\'allié protégé ' + JSON.stringify(await vu())); await photo('proteger-etat');
-if (!await page.evaluate(() => window.kenbuDebug.arena.A.log.some(l => /Kanbei protège .*Harunobu/.test(l)))) note('protéger', 'rien dans le journal');
-// le coup : l'ennemi frappe le daimyō, c'est le garde du corps qui perd des PV, après s'être avancé
-const coup = [[['roi', 'katana', 3, 2], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 3, 3, { name: 'Tokiie' }], ['hatamoto', 'katana', 3, 4, { name: 'Genta' }]]];
-await scene(...coup); await page.evaluate(() => { window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 952).protege = 951; window.kenbuDebug.render(); }); p = await vise(951); v = await vu(); await photo('coup-vise');
-if (v.v?.touches.map(t => t.id).join() !== '952' || v.dmg.join() !== '952') note('coup', 'le garde du corps doit porter le chiffre rouge ' + JSON.stringify(v));
-const avant = [await pvDe(951), await pvDe(952)]; await page.mouse.click(p.x, p.y); if (await pvDe(951) !== avant[0] || await pvDe(952) !== avant[1] - v.v.touches[0].dmg) note('coup', 'PV perdus différents de l\'annonce');
-const b = await page.evaluate(() => window.kenbuArena3d.bouclierVu()); if (!b) note('coup', 'le garde du corps ne s\'avance pas');
-await page.waitForTimeout(900); await photo('coup-pris'); await fini(); await photo('coup-apres'); if (/protege/.test((await vu()).pictos)) note('coup', 'le picto reste après le coup');
-// personne à côté : signe éteint, avec sa raison
-await scene([['hatamoto', 'katana', 0, 7], ['roi', 'katana', 5, 5]], [['roi', 'katana', 5, 0]]); await page.hover('#aProtege'); if (await page.getAttribute('#aProtege', 'aria-disabled') !== 'true' || !/à côté d'un/.test(await page.textContent('#aProtege'))) note('protéger', 'personne à côté, mais pas dit');
-await page.click('#aProtege', { force: true }); if ((await montre()).ordres || (await etat()).active !== 901) note('protéger', 'le signe éteint agit');
-await scene([['roi', 'katana', 2, 5], ['hatamoto', 'katana', 2, 4]], [['roi', 'katana', 5, 0]]); if (await page.$('#aProtege')) note('protéger', 'signe montré à un autre que le garde du corps');
+const abri = (a, b) => page.evaluate(([a, b]) => { const { Arena, arena } = window.kenbuDebug, f = i => Arena.fighter(arena.A, i); return Arena.dist(f(a), f(b)) === 1; }, [a, b]);
+await scene(...garde); let v = await vu(); const attendu = ['902:rempart', ...(await abri(952, 951) ? ['951:rempart'] : []), ...(await abri(952, 953) ? ['953:rempart'] : [])].join(' ');
+if (v.pictos !== attendu) note('rempart', `écussons ${v.pictos}, attendu ${attendu}`); if (await page.$('#aProtege')) note('rempart', 'l\'ancien signe est encore là'); await photo('rempart');
+let p = await souris(2, 6); await page.mouse.click(p.x, p.y); await page.waitForTimeout(100); await fini(); if (/902:/.test((await vu()).pictos)) note('rempart', 'l\'écusson reste quand le hatamoto s\'éloigne');
+const annonce = async loin => { await scene([['roi', 'katana', 3, 2], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 3, 3, { name: 'Tokiie' }], ['hatamoto', 'katana', ...(loin ? [0, 0] : [3, 4]), { name: 'Genta' }]]); p = await vise(951); return (await vu()).v?.touches[0]; };
+const seul = await annonce(true), t = await annonce(false); await photo('rempart-vise'); if (t?.id !== 951 || seul?.dmg - t?.dmg !== 1) note('rempart', 'DÉF +1 absente du coup annoncé ' + JSON.stringify([seul, t]));
+const avant = await pvDe(951); await page.mouse.click(p.x, p.y); if (await pvDe(951) !== avant - t.dmg) note('rempart', 'PV perdus différents de l\'annonce'); await fini();
 
 // 2. l'éclaireur s'en va sans être frappé : aucun prix annoncé, aucun PV perdu
 await scene([['monomi', 'katana', 2, 3], ['roi', 'katana', 0, 7]], [['cavalier', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]); await souris(2, 5); await page.waitForTimeout(300);
 if (await page.evaluate(() => { const c = document.getElementById('casetip'); return !c.hidden && /PV/.test(c.textContent); })) note('éclaireur', 'prix annoncé'); await photo('eclaireur-part');
 p = await souris(2, 5); await page.mouse.click(p.x, p.y); if ((await etat()).hp !== 7 || (await etat()).y !== 5) note('éclaireur', JSON.stringify(await etat())); await page.waitForTimeout(600); await photo('eclaireur-marche');
 
-// 3. bandeau le plus chargé du garde du corps (garde, protéger, repli, soin), aux largeurs de fenêtre courantes
+// 3. bandeau le plus chargé du garde du corps (garde, repli, soin), aux largeurs de fenêtre courantes
 for (const [w, h] of [[1920, 1080], [1600, 900], [1366, 768], [1280, 720], [1100, 620]]) { await page.setViewportSize({ width: w, height: h });
   await scene([['hatamoto', 'katana', 3, 6, { name: 'Kanbei', hp: 5, kit: 1, engage: true }], ['roi', 'katana', 3, 5], ['monomi', 'wakizashi', 5, 5]], garde[1]); await page.waitForTimeout(300); await range(w + ' px'); await photo('bandeau-' + w); }
 await page.setViewportSize({ width: 1600, height: 900 });
