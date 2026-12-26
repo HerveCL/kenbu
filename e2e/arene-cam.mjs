@@ -65,6 +65,8 @@ if (caches.length) note('caméra', 'pion ou cases dorées cachés quand le pion 
 // la case du pion qui joue respire (choix A d'Hervé, 23/12/2026) : lui seul, l'or bat ; fixe et plein si le joueur demande moins de mouvements ; rien une fois le combat fini
 { const tour = () => page.evaluate(() => ({ ...window.kenbuArena3d.tour(), actif: window.kenbuDebug.arena.A.active }));
   await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await page.evaluate(() => window.kenbuDebug.render()); // le mode rapide coupe les mouvements : on redessine une fois sorti de ce mode
+  // si l'adversaire joue en premier, la case d'or reste sur lui jusqu'à la fin de son geste, alors que la main est déjà passée (Hervé, 23/12/2026) : on attend cette fin, sans rien céder ensuite (GitHub, 26/12/2026)
+  await page.waitForFunction(() => { const t = window.kenbuArena3d.tour(); return t.cases.length === 1 && t.cases[0] === window.kenbuDebug.arena.A.active; }).catch(() => {});
   // 1. elle bouge toute seule, sans rien toucher ; on compte les images dessinées, pas les secondes (machine lente de GitHub)
   const V = [], images = () => new Set(V.map(v => v.or)).size, t0 = Date.now();
   while (Date.now() - t0 < 2000 || (images() < 4 && Date.now() - t0 < 120000)) { V.push(await tour()); await page.waitForTimeout(60); }

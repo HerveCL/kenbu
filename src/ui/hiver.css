@@ -1,0 +1,80 @@
+/* Kenbu – l'hiver à Mikawa (Hervé, 26/12/2026) : le village en relief sous un bandeau d'encre, puis le carnet sur papier. Design system : Faustina 42 / 32 / 22 / 17 / 15,
+   feuilleter = flèche nue dans la marge, choisir = sépia plein, ajouter = tuile de papier, un seul sceau. */
+/* le village : tout ce qui appartient à la bataille s'efface, le relief se voit à travers l'écran de campagne */
+body.hiver-mikawa :is(header,#actionbar,#actionbar *,#turntag,#overview,#frise,#figtip,#legend,#panel){visibility:hidden!important}
+html[data-pc=N] body.hiver-mikawa .boardwrap::after{display:none}
+.campagne.hiver{background:none;color:#e9dfc8}
+.hvue{position:absolute;inset:0;z-index:-1;background:#14110f center/cover;transition:opacity .8s}.hvue.vif{opacity:0}
+.campagne.hiver::before{content:"";position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 66vw max(46vh,380px) at 0 0,#141210f0 25%,#141210a8 58%,#14121000)}
+.htitre{position:absolute;left:56px;top:78px;max-width:760px;font:400 17px/1.45 Faustina,serif;color:#e9dfc8}.htitre p{margin:2px 0 0}.htitre p:last-child{font-size:22px;line-height:1.35;margin-top:10px}
+.htitre h1{margin:0;font:700 42px/1.1 Faustina,serif}.htitre .kj,.carnet .kj{margin-left:10px;font:400 32px/1 "Shippori Mincho",serif;opacity:.75}
+#campagne .hmenu{position:absolute;left:50px;top:22px;height:36px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif}
+#campagne .hband{display:flex;align-items:center;justify-content:flex-start;gap:28px;padding:12px 56px 16px}
+.hgens h3{margin:0 0 6px;font:400 15px/1.2 Faustina,serif;color:#cdc2ab}.hgens>div{display:flex;gap:10px}.hgens p{margin:0;font-size:17px}
+.hg{display:grid;justify-items:center;gap:2px;width:78px;line-height:1.15}.hg b{font:700 15px/1.15 Faustina,serif}.hg .rank{color:#e08b74;margin:0}
+#campagne .hg .portrait{border:0;border-radius:0;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}#campagne .hg .portrait img{-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
+.hgens.reste .hg{opacity:.6}
+.hgens dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0;max-width:440px;font-size:17px;line-height:1.35}.hgens dt{color:#cdc2ab}.hgens dd{margin:0;font-weight:700}.hgens .kokp{vertical-align:-.12em}
+.hfin{margin-left:auto;display:grid;grid-template-columns:auto auto;gap:10px 22px;align-items:center;justify-items:end}.hfin .hlev{grid-column:1/-1}.hfin .go:first-child{grid-column:1/-1}
+.hlev{display:flex;align-items:center;gap:8px;font:400 15px/1 Faustina,serif}.hlev b{font:700 22px/1 Faustina,serif}.hfin .chevs{color:#e08b74}.hfin .chevs .v{color:#e9dfc8}
+/* le carnet */
+#campagne .sheet:has(.carnet){width:min(1600px,calc(100vw - 176px));height:min(910px,calc(100vh - 48px));max-height:none;padding:44px 60px 30px;overflow:hidden}
+.carnet{--por:176px;height:100%;display:flex;flex-direction:column;color:var(--sepia);font:400 17px/1.4 Faustina,serif}
+.carnet button{min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:0;text-shadow:none;text-transform:none}.carnet button:not(.btn):focus-visible,.hfl:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
+.carnet p{margin:0}.carnet .rank{color:var(--bengara);margin:0}
+.hhaut{display:flex;align-items:baseline;gap:26px}.hhaut h1{flex:1}.hhaut>span{color:var(--sepia2)}
+.hpage{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}
+.hnoms{display:flex;justify-content:center;gap:8px;margin-top:12px}.carnet .hnoms button{height:36px;padding:0 14px;color:var(--sepia2)}.carnet .hnoms button:hover{text-decoration:underline;text-underline-offset:6px}.carnet .hnoms .on{background:var(--sepia);color:#f3ead2;font-weight:700;text-decoration:none}
+#campagne .hfl{position:fixed;top:50%;z-index:1;width:80px;height:200px;margin-top:-100px;padding:0;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#e9dfc8;transition:transform .2s}
+.hfl svg{width:34px;height:68px}.hfl path{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.hfl.avant{left:max(4px,calc(50vw - 888px))}.hfl.apres{right:max(4px,calc(50vw - 888px))}.hfl.avant:hover{transform:translateX(-5px)}.hfl.apres:hover{transform:translateX(5px)}
+/* portraits sur une touche de lavis ; les morts, en noir et blanc sur un lavis gris */
+.hpor{position:relative;display:block;flex:none;width:var(--por);height:var(--por)}
+.hpor::before{content:"";position:absolute;inset:6% 3% 3%;background:linear-gradient(#8f453638,#8f45365c);-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
+#campagne .hpor .portrait{position:relative;display:block;width:100%!important;height:100%!important;border:0;background:none;overflow:visible;mix-blend-mode:multiply}
+.hpor.mort::before{background:#4a433c44}.hpor.mort .portrait{filter:grayscale(1)}
+.hpor.geant{--por:min(430px,46vh,25vw)}
+.hdeux{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:64px;align-items:center}.hdeux.un{grid-template-columns:minmax(0,1100px);justify-content:center}
+.hgrand{display:grid;grid-template-columns:auto minmax(0,1fr);gap:36px;align-items:center}
+#campagne .sheet .hnom{margin:0 0 4px;padding:0;border:0;font:700 42px/1.1 Faustina,serif}.hrang{display:flex;align-items:center;gap:8px;color:var(--sepia2);white-space:nowrap}
+.carnet .hrecit{margin-top:18px;font-size:22px;line-height:1.45}.carnet .hrecit.seul{margin:auto;max-width:760px;text-align:center}
+.hcote h2+*{margin-bottom:26px}
+.hparmi{--por:112px;display:flex;flex-wrap:wrap;gap:10px 14px}.hparmi button{display:grid;justify-items:center;gap:2px;width:128px;padding:0}.hparmi button:not(.on,:hover) .hpor{opacity:.55;mix-blend-mode:multiply}
+.hparmi b,.hqui b{padding:3px 14px;font:700 17px/1.25 Faustina,serif}.hparmi .on b,.hqui .on{background:var(--sepia);color:#f3ead2}.hparmi small{font-size:15px;color:var(--sepia2)}
+.carnet .hrep{display:block;background:#4a2c180d;width:100%;padding:12px 18px;text-align:left}.hrep b{display:block;font-size:22px;line-height:1.25}.carnet .hrep:hover{background:#4a2c181f}.carnet .hrep.on{background:var(--sepia);color:#f3ead2}.hrep+.hrep{margin-top:6px}
+/* le départ */
+.carnet .hintro{font-size:22px;line-height:1.35}
+.htete{display:flex;align-items:flex-end;justify-content:space-between;margin-top:16px;padding-bottom:8px;border-bottom:1px solid #4a2c1833}#campagne .sheet .htete h2{margin:0;padding:0;border:0}.htete .chevs{color:var(--bengara)}.htete .chevs .v{color:var(--sepia);opacity:.28}
+.hcartes{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px 12px;align-content:center;padding-top:10px}
+.hc{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;text-align:center}
+.hqui{display:grid;justify-items:center;gap:4px;padding:0!important}.hqui b{font-size:22px}
+.hc:not(.part) .hpor{filter:grayscale(.55) opacity(.5);mix-blend-mode:multiply}.hc:not(.part) button:hover .hpor{filter:none}
+.harme{display:grid;place-items:center;width:min(100%,210px);height:34px}.harme .wart{max-height:34px;object-fit:contain;mix-blend-mode:multiply}.harme .wart.yumi{height:22px}.hanom{line-height:1.2}
+.hplaie{color:#a02a20;font-weight:700;font-size:15px;line-height:1.2}.hplaie::before{content:"";display:inline-block;width:10px;height:13px;margin-right:6px;vertical-align:-1px;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}.hplaie.cic{color:var(--sepia2);font-weight:400}.hplaie.cic::before{display:none}
+.harmes{display:flex;gap:2px}.carnet .harmes .wc{display:grid;place-items:center;width:32px;height:28px;padding:0;border-radius:6px;opacity:.6}.harmes .wc:hover{background:#4a2c1812;opacity:1}.carnet .harmes .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}
+.carnet .hrend{position:absolute;right:6%;top:0;z-index:2;width:30px;height:30px;padding:0;border-radius:50%;font-size:22px;line-height:1;opacity:.55}.hrend:hover{background:#4a2c1818;opacity:1}
+.carnet .hnomme{margin-top:4px;padding:5px 14px;border-radius:4px;background:var(--sepia);color:#f3ead2;font-weight:700}.hnomme:hover{filter:brightness(1.2)}
+.henvoi{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:center}#campagne .sheet .henvoi h2{margin:0;padding:0;border:0;white-space:nowrap}
+.htuiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.carnet .htuiles button{position:relative;display:flex;align-items:center;gap:8px;height:58px;padding:0 28px 0 12px;border-radius:4px;background:#fbf3df;box-shadow:0 1px 0 #fff inset,0 2px 5px #4a2c1840,0 0 1px #4a2c1880;font-weight:700;white-space:nowrap}
+.htuiles button::after{content:"+";position:absolute;right:11px;top:50%;transform:translateY(-52%);font-size:22px;opacity:.7}.carnet .htuiles button:hover:not(:disabled){background:#fffdf6}.carnet .htuiles button:disabled{background:#4a2c180d;box-shadow:none;color:#4a2c1873}.htuiles button:disabled::after{content:none}.htuiles button:disabled .rank{color:inherit}
+.hreste{display:flex;align-items:center;min-height:58px;color:var(--sepia2)}
+#campagne .carnet .foot{margin-top:8px}#campagne .carnet .ped{font-size:17px}#campagne .carnet .ped.manque,#campagne .carnet .ped .btn{color:#a02a20;font-weight:700}
+/* beaucoup d'hommes : deux rangées, portraits réduits */
+.carnet .hcartes:has(.hc:nth-child(7)){--por:104px}.hcartes:has(.hc:nth-child(7)) .harme{display:none}.hcartes:has(.hc:nth-child(7)) .hqui b{font-size:17px}
+@media(max-width:1599px),(max-height:899px){
+#campagne .sheet:has(.carnet){padding:22px 40px 14px}.carnet{--por:118px}#campagne .sheet .carnet h1{font-size:32px}.carnet .hintro,.carnet .hrecit{font-size:17px}.carnet .hrecit{margin-top:12px}.hqui b,.hrep b{font-size:17px}#campagne .sheet .hnom{font-size:32px}
+.hdeux{gap:36px}.hgrand{gap:22px}.hpor.geant{--por:min(300px,42vh,22vw)}.hparmi{--por:82px;gap:6px}.hparmi button{width:100px}.hcote h2+*{margin-bottom:14px}.carnet .hrep{padding:7px 12px}
+.htete{margin-top:6px}.hcartes{gap:4px 8px;padding-top:4px}.carnet .hcartes:has(.hc:nth-child(7)){--por:72px}.carnet .htuiles button{height:44px;font-size:15px;padding:0 20px 0 8px;gap:5px}.htuiles .trp{width:26px;height:26px}.hreste{min-height:44px}.henvoi{gap:14px}.hnoms{margin-top:4px}.hrang{font-size:15px;gap:5px}
+.htitre{left:40px;top:62px}.htitre h1{font-size:32px}.htitre p:last-child{font-size:17px}#campagne .hmenu{left:34px;top:16px}#campagne .hband{padding:8px 40px 12px;gap:18px}.hgens>div{gap:4px}.hg{width:66px}.hgens dl{max-width:300px;font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.hvue,.hfl{transition:none}}
+/* fin de la partie : une ligne par année ; beaucoup de morts en quatre ans, donc portraits et noms seuls au-delà de seize */
+#campagne .chronfin.ans{columns:2;column-gap:40px;list-style:none;padding:0}.chronfin.ans b{display:inline-block;min-width:150px}
+#campagne .memfin.serre{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:4px 10px}#campagne .memfin.serre .portrait{width:34px!important;height:34px!important}#campagne .memfin.serre small{display:none}
+/* la plus petite fenêtre permise (1 100 × 600) : l'arme garde son nom, sans dessin ; portraits encore réduits */
+@media(max-height:719px),(max-width:1279px){
+#campagne .sheet:has(.carnet){width:calc(100vw - 120px);height:calc(100vh - 20px);padding:12px 26px 8px}.hhaut{gap:16px}.hpage{margin-top:2px}.carnet{--por:88px;line-height:1.3}.carnet .hintro{font-size:15px}.htete{margin-top:2px;padding-bottom:3px}.harme{display:none}.hc{gap:1px}.hrang{gap:3px}#campagne .hrang .et{font-size:15px;gap:0}.hanom{font-size:15px}
+.carnet .hcartes:has(.hc:nth-child(7)){--por:52px;gap:2px 6px}.carnet .htuiles button{height:36px;padding:0 6px;gap:3px;justify-content:center}.htuiles button::after,.htuiles .rank{display:none}.htuiles .trp{width:20px;height:20px}#campagne .sheet .henvoi h2{font-size:17px}.hreste{min-height:28px;font-size:15px}
+.hpor.geant{--por:min(200px,34vh)}.hdeux{gap:22px}.hgrand{gap:14px}.hparmi{--por:52px;gap:2px}.hparmi button{width:88px}.hparmi b{padding:1px 6px;font-size:15px}.hcote h2+*{margin-bottom:6px}#campagne .carnet .foot{margin-top:2px}.carnet .hnoms button{height:30px}#campagne .hfl{width:50px}.hfl svg{width:24px;height:48px}
+.hg{width:56px}#campagne .hband{gap:10px;padding:6px 20px 8px}#campagne .hg .portrait{width:44px!important;height:44px!important}.htitre{left:20px}#campagne .hmenu{left:14px}
+}
