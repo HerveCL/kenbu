@@ -5,6 +5,8 @@
 import './campagne.css';
 import './camp.css';
 import './arrivee.css';
+import { estJeune, rencontrer, type Faits, type LieuUsage } from '../engine/usages';
+import { ouvrirNote, poserLigne, retirerNote, usagesMasques } from './usages';
 import * as A from '../engine/annees';
 import { MAX_RENOM, aGarder } from '../engine/armesClan';
 import { leur } from './armesTexte';
@@ -111,7 +113,7 @@ let armeSel: number | null = null, armesDe: Screen = 'camp';
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
 let pending: (ReturnType<typeof C.outcome> & { before: Member[] }) | null = null;
-let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, recruitWpn: WeaponKey = 'katana', /** troupe choisie dans « Recruter » */ recrueType: C.Recrue = 'soldat', sanctMsg = '';
+let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, recruitWpn: WeaponKey = 'katana', /** troupe choisie dans « Recruter » */ recrueType: C.Recrue = 'soldat', sanctMsg = '', /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
 const root = () => document.getElementById('campagne')!;
 const save = () => { if (c) { if (c.status === 'en_cours') store.set(cle(c.genre), JSON.stringify(c)); else store.del(cle(c.genre)); } };
 
@@ -168,21 +170,27 @@ function launch(g: Game) {
 }
 /** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
 function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }
-function show() { const el = root(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
+function show() { const el = root(); retirerNote(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
 export function hideCampaign() { if (marche) couper(); host.village(null); root().hidden = true; }
 
 function draw() {
   if (!c) return;
   if (screen === 'carte') return drawMap();
-  if (screen === 'arrivee') return drawArrival();
-  if (screen === 'bilan') return drawBilan();
-  if (screen === 'camp') return drawCamp();
+  if (screen === 'arrivee') { drawArrival(); return usage('arrivee'); }
+  if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.prise || (pending!.won && !pending!.goal) }); }
+  if (screen === 'camp') { drawCamp(); usage('camp', faits); faits = {}; return; }
   if (screen === 'sanctuaire') return drawSanctuary();
   if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
-  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return; }
+  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return usage('carnet'); }
   if (screen === 'armes') return sheet(ratelierHtml(c, armeSel));
   if (screen === 'arme') { sheet(ficheHtml(c, armeSel)); fleches(); return; }
   drawEnd();
+}
+/** La petite ligne « Usage : … » au bas du papier, quand c'est le moment d'une note (Hervé, 26/12/2026) ; rien si le joueur les a masquées. */
+function usage(ou: LieuUsage, f: Faits = {}) {
+  if (usagesMasques()) return;
+  const n = c!.usages?.length || 0, u = rencontrer(c!, ou, f); if (c!.usages!.length > n) save();
+  if (u) poserLigne(root().querySelector(ou === 'carnet' ? '.hnoms' : '.foot .ped'), u);
 }
 /** Flèches dans la marge, hors du papier. */
 const fleches = () => root().querySelectorAll('.hfl').forEach(f => root().append(f));
@@ -643,6 +651,7 @@ function onClick(e: Event) {
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
+    case 'usage': ouvrirNote(b); return;
     case 'home': save(); host.village(null); root().hidden = true; host.home(); return;
     case 'camp': jouer('C11'); armOpen = kitFrom = null; screen = 'camp'; show(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; screen = 'carte'; save(); show(); return;
@@ -690,14 +699,14 @@ function onClick(e: Event) {
     case 'kitFrom': jouer('B1'); armOpen = null; kitFrom = d.cid ? cid : null; show(); return;
     case 'giveKit': act(() => { C.giveKit(cc, kitFrom!, cid); kitFrom = null; }, 'C13'); return;
     case 'arms': jouer('B1'); armOpen = armOpen === cid ? null : cid; show(); return;
-    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; }, 'C15'); return;
+    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; faits = { sabre: /^(wakizashi|katana|nodachi)$/.test(d.wpn!) }; }, 'C15'); return;
     case 'nommer': act(() => C.nommer(cc, cid), 'C17'); return;
     case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
     case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid), 'C18'); return; }
     case 'rwpn': jouer('B7'); recruitWpn = d.wpn as WeaponKey; show(); return;
     case 'rtype': jouer('B7'); recrueType = d.type as C.Recrue; show(); return;
     case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
-    case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, recruitWpn); cc.log.push(m.name + ' rejoint ton clan.'); }, 'C16'); return;
+    case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, recruitWpn); cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => C.buyKit(cc), 'C13'); return;
     case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
