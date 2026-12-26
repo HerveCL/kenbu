@@ -16,6 +16,7 @@
 #accueil .accnote{border-radius:3px;background:#b8332a;color:#fff;font:700 17px/1.35 Faustina,serif}
 
 /* écran peu haut : titre et entrées resserrés */
+@media(max-height:820px){#accueil .acckanji{width:min(24vw,34vh,300px)}#accueil .accbtns{margin-top:14px;gap:0}#accueil .accbtns button{min-height:41px}#accueil .accbtns button.primary{height:58px}}
 @media(max-height:720px){#accueil .acckanji{width:200px}#accueil .accname{font-size:32px}#accueil .accbtns{margin-top:8px;gap:0}#accueil .accbtns button{min-height:38px}#accueil .accbtns button.primary{height:54px}#accueil .accou{position:relative;margin-bottom:4px}}
 
 /* ---------- page Options ---------- */

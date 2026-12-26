@@ -24,7 +24,7 @@ export function cadrage(W: number, H: number) {
   const k = Math.min(W / VUE.w, (H - BANDEAU) / VUE.h);
   return { k, x: VUE.x - (W / k - VUE.w) / 2, y: VUE.y };
 }
-const lisse = (p: P[]) => {
+export const lisse = (p: P[]) => {
   const m = (a: P, b: P) => `${((a[0] + b[0]) / 2).toFixed(1)} ${((a[1] + b[1]) / 2).toFixed(1)}`, at = (i: number) => p[i % p.length];
   return `M${m(at(0), at(1))}${p.map((_, i) => `Q${at(i + 1).map(n => n.toFixed(1)).join(' ')} ${m(at(i + 1), at(i + 2))}`).join('')}Z`;
 };
