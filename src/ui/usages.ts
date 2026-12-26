@@ -1,17 +1,18 @@
 /* Usages du temps des samouraïs (Hervé, 26/12/2026 ; textes et moments dans src/engine/usages.ts) : discrets, pour qui veut en savoir plus.
- * Une petite ligne soulignée au bas du papier, « Usage : la corde qui se mange » : rien ne s'ouvre tout seul, rien n'est à fermer. Un clic montre la note,
- * le clic suivant, n'importe où, la fait partir et compte normalement. Toutes celles qu'on a croisées, lues ou non, se retrouvent dans « Les usages » du menu. */
+ * Une petite ligne soulignée au bas du papier, « Au temps des samouraïs : la corde qui se mange » : rien ne s'ouvre tout seul, rien n'est à fermer. Un clic montre la note,
+ * le clic suivant, n'importe où, la fait partir et compte normalement. Toutes celles qu'on a croisées, lues ou non, se retrouvent dans la page du même nom, au menu.
+ * Aucun réglage pour les masquer (Hervé, 26/12/2026 au soir) : personne n'est obligé de les lire. */
 import './usages.css';
 import { USAGES, type Usage, type UsageKey } from '../engine/usages';
 
 const CLE = 'kenbu.usages.v1';
-interface Garde { vus: UsageKey[]; masques?: boolean }
+/** Le même nom partout : menu, page et petite ligne. */
+export const TITRE = 'Au temps des samouraïs';
+interface Garde { vus: UsageKey[] }
 function lire(): Garde { try { const g = JSON.parse(localStorage.getItem(CLE) || 'null') as Garde | null; return g && Array.isArray(g.vus) ? g : { vus: [] }; } catch { return { vus: [] }; } }
 function garder(g: Garde) { try { localStorage.setItem(CLE, JSON.stringify(g)); } catch { /* stockage indisponible : on continue sans */ } }
 /** Notes déjà croisées, dans n'importe quelle campagne, dans l'ordre de la page. */
 export const usagesVus = () => { const { vus } = lire(); return USAGES.filter(u => vus.includes(u.cle)); };
-export const usagesMasques = () => !!lire().masques;
-export const masquerUsages = (oui: boolean) => garder({ ...lire(), masques: oui });
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 /** Espaces insécables : jamais un signe seul en début de ligne. */
@@ -20,8 +21,8 @@ const fr = (s: string) => esc(s).replace(/ ([;:?!»])/g, '\u00a0$1').replace(/«
 // ---------- la petite ligne et sa note ----------
 export function poserLigne(la: Element | null, u: Usage) {
   if (!la) return;
-  const g = lire(); if (!g.vus.includes(u.cle)) garder({ ...g, vus: [...g.vus, u.cle] });
-  la.insertAdjacentHTML('beforeend', `<button class="usage" data-act="usage" data-usage="${u.cle}" aria-expanded="false">Usage\u00a0: ${u.titre.charAt(0).toLowerCase() + u.titre.slice(1)}</button>`);
+  const { vus } = lire(); if (!vus.includes(u.cle)) garder({ vus: [...vus, u.cle] });
+  la.insertAdjacentHTML('beforeend', `<button class="usage" data-act="usage" data-usage="${u.cle}" aria-expanded="false">${TITRE}\u00a0: ${u.titre.charAt(0).toLowerCase() + u.titre.slice(1)}</button>`);
 }
 let note: HTMLElement | null = null, ligne: HTMLElement | null = null;
 export function retirerNote() {
@@ -43,7 +44,7 @@ export function ouvrirNote(b: HTMLElement) {
   document.addEventListener('pointerdown', dehors, true); document.addEventListener('keydown', touche, true);
 }
 
-// ---------- la page « Les usages » du menu ----------
+// ---------- la page du menu ----------
 let page: HTMLElement | null = null, liste: Usage[] = [], choisi = 0, retour: string | null = null;
 function fiche() {
   const u = liste[choisi];
@@ -69,8 +70,8 @@ export function ouvrirUsages(origine?: string, toutes = false) {
   liste = toutes ? USAGES : usagesVus(); if (!liste.length) return;
   choisi = 0; retour = origine || null; const reste = USAGES.length - liste.length;
   page = document.createElement('div'); page.id = 'usages'; page.className = 'depart';
-  page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', 'Les usages');
-  page.innerHTML = `<div class="usliste"><h2>Les usages</h2>${liste.map((u, i) => `<button data-u="${i}">${u.titre}</button>`).join('')}${reste ? `<p>${reste > 1 ? `${reste} autres se rencontrent` : 'Un autre se rencontre'} en campagne.</p>` : ''}</div><div class="usfiche" aria-live="polite"></div><button class="usfermer" data-fermer>Fermer</button>`;
+  page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', TITRE);
+  page.innerHTML = `<div class="usliste"><h2>${TITRE}</h2>${liste.map((u, i) => `<button data-u="${i}">${u.titre}</button>`).join('')}${reste ? `<p>${reste > 1 ? `${reste} autres se rencontrent` : 'Un autre se rencontre'} en campagne.</p>` : ''}</div><div class="usfiche" aria-live="polite"></div><button class="usfermer" data-fermer>Fermer</button>`;
   page.addEventListener('click', e => {
     const b = (e.target as Element).closest<HTMLElement>('[data-u],[data-fermer]'); if (!b) return;
     if (b.dataset.fermer !== undefined) fermer(); else choisir(+b.dataset.u!);

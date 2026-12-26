@@ -5,7 +5,7 @@ import type { UnitType } from './board';
 import type { Campaign } from './campaign';
 
 export type UsageKey = 'coupes' | 'lame' | 'corde' | 'dents' | 'sandales' | 'porte' | 'nom' | 'lettre';
-export interface Usage { cle: UsageKey; titre: string; /** grand signe de la page « Les usages » */ kanji: string; texte: string }
+export interface Usage { cle: UsageKey; titre: string; /** grand signe de la page du menu */ kanji: string; texte: string }
 export const USAGES: Usage[] = [
   { cle: 'coupes', titre: 'Trois coupes avant le départ', kanji: '盃', texte: 'Avant de partir au combat, le chef buvait du saké en trois fois, avec un morceau d\'ormeau séché, une châtaigne et une algue. Dits à la suite, leurs noms formaient un jeu de mots : frapper, vaincre, se réjouir.' },
   { cle: 'sandales', titre: 'Des sandales pour les chevaux', kanji: '馬', texte: 'Les chevaux ne portaient pas de fers mais des sandales, tressées en paille de riz. Elles s\'usaient vite et coûtaient très peu. Ces chevaux étaient petits, environ un mètre trente au garrot, et leurs cavaliers descendaient souvent de selle pour se battre.' },

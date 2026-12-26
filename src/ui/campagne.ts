@@ -6,7 +6,7 @@ import './campagne.css';
 import './camp.css';
 import './arrivee.css';
 import { estJeune, rencontrer, type Faits, type LieuUsage } from '../engine/usages';
-import { ouvrirNote, poserLigne, retirerNote, usagesMasques } from './usages';
+import { ouvrirNote, poserLigne, retirerNote } from './usages';
 import * as A from '../engine/annees';
 import { MAX_RENOM, aGarder } from '../engine/armesClan';
 import { leur } from './armesTexte';
@@ -186,9 +186,8 @@ function draw() {
   if (screen === 'arme') { sheet(ficheHtml(c, armeSel)); fleches(); return; }
   drawEnd();
 }
-/** La petite ligne « Usage : … » au bas du papier, quand c'est le moment d'une note (Hervé, 26/12/2026) ; rien si le joueur les a masquées. */
+/** La petite ligne « Au temps des samouraïs : … » au bas du papier, quand c'est le moment d'une note (Hervé, 26/12/2026). */
 function usage(ou: LieuUsage, f: Faits = {}) {
-  if (usagesMasques()) return;
   const n = c!.usages?.length || 0, u = rencontrer(c!, ou, f); if (c!.usages!.length > n) save();
   if (u) poserLigne(root().querySelector(ou === 'carnet' ? '.hnoms' : '.foot .ped'), u);
 }

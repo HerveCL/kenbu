@@ -1,5 +1,5 @@
 /* Usages du temps (Hervé, 26/12/2026) : une petite ligne au bas du papier, rien ne s'ouvre tout seul ; un clic montre la note, le clic suivant la fait partir et compte
-   normalement ; une seule par étape ; la page du menu ne montre que celles qu'on a croisées ; tout peut se masquer. Mise en page à trois tailles. Photos : shots/usages-*.png */
+   normalement ; une seule par étape ; la page du menu ne montre que celles qu'on a croisées ; aucun réglage ne les masque. Mise en page à trois tailles. Photos : shots/usages-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome } from './serveur.mjs';
@@ -13,8 +13,8 @@ async function tour(width, height) {
   const photo = async nom => { await page.waitForFunction(() => [...document.querySelectorAll('.campagne img,#usages img')].every(i => i.complete)); await page.screenshot({ path: `shots/usages-${nom}-${width}.png` }); };
   /** La ligne tient dans le papier sans rien couvrir ; la note s'ouvre au-dessus d'elle, entière à l'écran. */
   const ligne = async (nom, titre) => {
-    if (!await page.waitForSelector('.usage', { timeout: 5000 }).catch(() => null)) { dit(nom + ' : pas de ligne « Usage »'); return; }
-    if (!(await texte('.usage')).includes(titre)) dit(`${nom} : « ${await texte('.usage')} » au lieu de « ${titre} »`);
+    if (!await page.waitForSelector('.usage', { timeout: 5000 }).catch(() => null)) { dit(nom + ' : pas de petite ligne'); return; }
+    if (await texte('.usage') !== `Au temps des samouraïs\u00a0: ${titre}`) dit(`${nom} : « ${await texte('.usage')} » au lieu de « ${titre} »`);
     if (await page.$('.unote')) dit(nom + ' : la note s\'ouvre toute seule');
     await page.click('.usage'); await photo(nom);
     const r = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), l = q('.usage'), p = q('.sheet'), n = q('.unote'), croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
@@ -39,12 +39,12 @@ async function tour(width, height) {
   await etape('bataille', 'camp', { r: 'defaite' }); await ligne('defaite', 'la corde qui se mange');
   await etape('bataille', 'camp', { r: 'victoire' }); if (await page.$('.usage')) dit('une note sans raison au camp');
   await click('.ct [data-act=arms]'); await click('.ct .wc[data-wpn=wakizashi]'); await ligne('sabre', 'la lame raccourcie');
-  // masquées dans les Options : plus de ligne, plus d'entrée au menu ; remontrées, la page ne donne que celles qu'on a croisées
+  // aucun réglage pour les masquer (Hervé, 26/12/2026) ; un ancien réglage « masqués » est oublié
   await click('[data-act=map]'); await page.waitForSelector('.cmapcv'); await click('[data-act=home]'); await page.click('#aOpt'); await page.click('[data-onglet=partie]'); await page.screenshot({ path: `shots/usages-options-${width}.png` });
   const b = await page.evaluate(() => { const o = document.querySelector('.opage'); return o.scrollHeight > o.clientHeight + 1; }); if (b && height > 700) dit('l\'onglet Partie des Options défile');
-  await page.click('[data-regle="usages:non"]'); await page.click('#setDone'); if (await page.$('#aUsages')) dit('masqués, « Les usages » restent au menu');
-  await click('#aCampResume'); await page.waitForSelector('.cmapcv'); await etape('bataille', 'bilan').catch(() => {}); await page.evaluate(() => window.kenbuDebug.campDebug.goto('camp')); if (await page.$('.usage')) dit('masqués, une ligne apparaît encore');
-  await page.reload(); await page.click('#aOpt'); await page.click('[data-onglet=partie]'); if (await page.getAttribute('[data-regle="usages:non"]', 'aria-checked') !== 'true') dit('le réglage n\'est pas gardé'); await page.click('[data-regle="usages:oui"]'); await page.click('#setDone');
+  if (await page.$('[data-regle^="usages:"]')) dit('un réglage masque encore les notes');
+  await page.evaluate(() => { const k = 'kenbu.usages.v1', g = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...g, masques: true })); }); await page.reload();
+  if (await texte('#aUsages') !== 'Au temps des samouraïs') dit('entrée du menu : ' + await texte('#aUsages'));
   await page.screenshot({ path: `shots/usages-menu-${width}.png` }); await page.click('#aUsages'); const n = await page.locator('.usliste button').count(); if (n !== 5) dit(n + ' notes dans la page au lieu des 5 croisées');
   await photo('page'); const av = await texte('.usfiche h1'); await page.keyboard.press('ArrowDown'); if (await texte('.usfiche h1') === av) dit('flèches sans effet dans la page'); await page.keyboard.press('Escape');
   if (await page.$('#usages') || await page.evaluate(() => document.activeElement.id) !== 'aUsages') dit('Échap ne ramène pas au menu');
