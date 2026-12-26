@@ -5,6 +5,8 @@
 import './campagne.css';
 import './camp.css';
 import './arrivee.css';
+import * as A from '../engine/annees';
+import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
 import { ABREGE, embleme } from './bandeau';
@@ -90,12 +92,16 @@ export function readCampaign(genre?: Genre): Campaign | null {
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
   playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu): void;
+  /** L'hiver à Mikawa : montre ces hommes dans le village en relief, derrière l'écran de campagne ; `pret` quand l'image est là. null : c'est fini. */
+  village(hommes: Member[] | null, pret?: () => void): void;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin';
+type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet';
+/** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
+let page: Page = 'morts', mort = 0;
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
@@ -109,6 +115,12 @@ export function initCampaign(h: CampHost) {
   const el = root();
   el.addEventListener('click', onClick);
   for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
+  // le carnet se feuillette aussi au clavier ; Échap le referme et ramène au village
+  document.addEventListener('keydown', e => {
+    if (screen !== 'carnet' || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    const s = e.key === 'Escape' ? '[data-act=village]' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres' : ''; if (!s) return;
+    e.preventDefault(); el.querySelector<HTMLElement>(s)?.click();
+  }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
 }
 export const active = () => !!c && !root().hidden;
@@ -124,6 +136,7 @@ export function resumeCampaign(genre?: Genre) {
   c = readCampaign(genre); if (!c) return;
   try {
     if (c.current) { launch(C.battle(c)); return; }
+    if (c.hiver) { ouvrirHiver(); return; }
     screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : C.sansTaisho(c) ? 'camp' : 'carte'; selId = null; show(); jouer('C1', { dans: 200 });
   } catch (e) { // jamais d'écran vide sans explication : retour à l'accueil, la sauvegarde n'est pas touchée
     console.error(e); c = null; root().hidden = true;
@@ -148,8 +161,10 @@ function launch(g: Game) {
   }
   host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key, lieuProvince(c.seed, n.step));
 }
-function show() { const el = root(); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
-export function hideCampaign() { if (marche) couper(); root().hidden = true; }
+/** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
+function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }
+function show() { const el = root(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
+export function hideCampaign() { if (marche) couper(); host.village(null); root().hidden = true; }
 
 function draw() {
   if (!c) return;
@@ -158,6 +173,8 @@ function draw() {
   if (screen === 'bilan') return drawBilan();
   if (screen === 'camp') return drawCamp();
   if (screen === 'sanctuaire') return drawSanctuary();
+  if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
+  if (screen === 'carnet') { sheet(carnetHtml(c, page, mort)); root().querySelectorAll('.hfl').forEach(f => root().append(f)); return; } // flèches dans la marge, hors du papier
   drawEnd();
 }
 
@@ -303,7 +320,7 @@ function drawMap() {
   const steps = C.stepsOf(cc), jour = jourDe(cc.path.length - 1), sais = saisonDu(jour);
   // le rouleau : date, et les étapes rangées par saison
   const saisons = SAISONS.map(s => `<div class="${s === sais ? 'n' : s.jour < sais.jour ? 'd' : ''}"><b title="${s.nom}">${s.kanji}</b><span class="dots">${Array.from({ length: steps }, (_, i) => i).filter(i => saisonDu(jourEtape(i, steps)) === s).map(i => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('')}</span></div>`).join('');
-  const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
+  const memo = A.mortsDeLAnnee(cc).map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
   // écran peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
@@ -316,7 +333,7 @@ function drawMap() {
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
-  const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2"><b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
+  const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">Année ${cc.annee || 1} · <b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
   const chron = `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
   const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button><span class="cmode">${cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
@@ -445,11 +462,11 @@ function drawBilan() {
       ${tag}<div class="ev"><span class="evt">${ev}</span>${gain ? ` <b>+${gain} XP</b>` : ''}</div>${up ? `<span class="up">${up}</span>` : ''}${W ? `<div class="wd2"><b>Blessure : ${esc(W.name.toLowerCase())}</b><span>${esc(capF(W.effect))}</span></div>` : ''}</div>`;
   }).join('');
   // le taishō mort : son second prend le commandement, sinon le joueur nomme un survivant au camp (Hervé, 26/12/2026) ; rien à en dire si la route s'arrête là
-  const perdu = !o.members.length || n.kind === 'chateau', releve = o.lordDead && C.second(cc, o.members);
-  const end = !o.members.length ? `<p class="grave">Ton armée est anéantie : ${ici} s'achève.</p>` : !o.lordDead || perdu || derniere ? '' : `<p class="grave">${releve ? `Ton taishō est mort. ${esc(releve.name)} prend le commandement.` : 'Ton taishō est mort. Au camp, tu nommeras un survivant à sa place.'}</p>`;
+  const perdu = !o.members.length || n.kind === 'chateau', hiver = perdu && C.suite(cc, o.won && n.kind === 'chateau') === 'hiver', releve = o.lordDead && C.second(cc, o.members);
+  const end = !o.members.length ? `<p class="grave">Ton armée est anéantie : ${cc.genre ? ici + ' s\'achève' : 'l\'année est perdue'}.</p>` : !o.won && n.kind === 'chateau' && !cc.genre ? '<p class="grave">Le château a tenu : l\'année est perdue.</p>' : !o.lordDead || perdu || derniere ? '' : `<p class="grave">${releve ? `Ton taishō est mort. ${esc(releve.name)} prend le commandement.` : 'Ton taishō est mort. Au camp, tu nommeras un survivant à sa place.'}</p>`;
   // une bataille perdue est une retraite : le bouton dit que la campagne continue, sauf quand elle s'arrête là (Hervé, 23/12/2026)
   const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">${perdu ? 'Accepter la défaite' : 'Battre en retraite'}</button>`
-    : `<button class="btn main" data-act="accept">${perdu || derniere ? `Voir la fin de ${ici}` : o.won ? 'Aller au camp' : 'Battre en retraite'}</button>`;
+    : `<button class="btn main" data-act="accept">${hiver ? 'Rentrer à Mikawa' : perdu || derniere ? `Voir la fin de ${ici}` : o.won ? 'Aller au camp' : 'Battre en retraite'}</button>`;
   sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? (o.goal ? (n.goal === 'col' ? 'Le col est à toi, l\'ennemi se retire.' : 'Ton taishō est passé.') : `Le clan ${esc(n.clan)} est vaincu.`) : `Le clan ${esc(n.clan)} tient la province.`}${cc.genre ? '' : ` Étape ${n.step + 1} sur ${C.stepsOf(cc)}.`}${o.canRetry ? `${cc.genre ? ' Tu' : ' Mode Normal : tu'} peux recommencer cette bataille une fois, ton clan comme avant.` : ''}</p></div></div>
     <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
@@ -597,8 +614,8 @@ function drawEnd() {
   const cc = c!, won = cc.status === 'gagnee';
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const wins = Object.values(cc.results).filter(r => r === 'victoire').length, defs = Object.values(cc.results).filter(r => r === 'defaite').length;
-  sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${cc.genre ? (won ? 'Les trois provinces sont à toi' : 'La conquête s\'achève') : won ? 'Ōmi est à toi' : 'La campagne s\'achève'}</h1><p>${cc.genre && won ? 'Mikawa, Suruga, Shinano et Ise portent les couleurs de ton clan.' : won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Ōmi est à ton clan.` : esc(cc.lostWhy || '')}</p></div></div>
-    <div class="loot">${cc.genre ? `<span class="c">Batailles livrées <b>${cc.path.length}</b></span>` : `<span class="c">Victoires <b>${wins}</b></span><span class="c">Défaites <b>${defs}</b></span>`}<span class="c">Koku <b>${cc.koku}</b></span>${cc.genre ? `<span class="c">Provinces prises <b>${C.prises(cc).length} sur ${cc.nodes.length}</b></span>` : `<span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span>`}</div>
+  sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${cc.genre ? (won ? 'Les trois provinces sont à toi' : 'La conquête s\'achève') : won ? 'Quatre années gagnées' : 'Le shogun reprend tes terres'}</h1><p>${cc.genre && won ? 'Mikawa, Suruga, Shinano et Ise portent les couleurs de ton clan.' : won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Le clan garde ses terres.` : esc(cc.lostWhy || '')}</p></div></div>
+    <div class="loot">${cc.genre ? `<span class="c">Batailles livrées <b>${cc.path.length}</b></span>` : `<span class="c">Années gagnées <b>${(cc.annees || []).filter(a => a.gagnee).length} sur ${C.ANNEES}</b></span><span class="c">Dernière année <b>${plural(wins, 'victoire')}, ${plural(defs, 'défaite')}</b></span>`}<span class="c">Koku <b>${cc.koku}</b></span>${cc.genre ? `<span class="c">Provinces prises <b>${C.prises(cc).length} sur ${cc.nodes.length}</b></span>` : `<span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span>`}</div>
     <h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
     ${memo ? `<h2>Morts au combat <small>戦死者</small></h2><div class="memfin">${memo}</div>` : ''}
     <div class="foot"><span class="ped"></span><button class="btn main" data-act="end">Retour à l'accueil</button></div>`);
@@ -615,7 +632,7 @@ function onClick(e: Event) {
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
-    case 'home': save(); root().hidden = true; host.home(); return;
+    case 'home': save(); host.village(null); root().hidden = true; host.home(); return;
     case 'camp': jouer('C11'); armOpen = kitFrom = null; screen = 'camp'; show(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; screen = 'carte'; save(); show(); return;
     case 'go': {
@@ -637,7 +654,20 @@ function onClick(e: Event) {
       screen = cc.rest?.kind === 'sanctuaire' ? 'sanctuaire' : 'camp'; save(); show(); return;
     }
     case 'retry': { const g = C.retry(cc); pending = null; launch(g); return; }
-    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; if (cc.hiver) { save(); ouvrirHiver(); return; } screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    // l'hiver à Mikawa (Hervé, 26/12/2026)
+    case 'carnet': jouer('C1'); screen = 'carnet'; show(); return;
+    case 'village': jouer('C1'); screen = 'hiver'; show(); return;
+    case 'page': page = PAGES.find(p => p === d.p)!; jouer('B1'); show(); return;
+    case 'mort': jouer('B1'); mort = +d.i!; show(); return;
+    case 'adieu': act(() => A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cc.hiver!.adieu?.eleve ?? A.eleves(cc)[0]?.cid ?? null : null), 'B1'); return;
+    case 'eleve': act(() => A.repondre(cc, 'oui', cid), 'B1'); return;
+    case 'choisir': act(() => A.choisir(cc, cid), 'B1'); return;
+    case 'appeler': act(() => A.appeler(cc, d.type as S.UnitType), 'C16'); return;
+    case 'rendre': act(() => A.renvoyer(cc, cid), 'C18'); return;
+    case 'armeNeuf': act(() => A.armer(cc, cid, d.wpn as WeaponKey), 'C15'); return;
+    case 'nommerHiver': act(() => A.nommerHiver(cc, cid), 'C17'); return;
+    case 'printemps': act(() => { A.partir(cc); screen = 'carte'; selId = null; }, 'C1'); return;
     case 'heal': act(() => C.heal(cc, cid, d.w as S.WoundKey), 'C14'); return;
     case 'kitFrom': jouer('B1'); armOpen = null; kitFrom = d.cid ? cid : null; show(); return;
     case 'giveKit': act(() => { C.giveKit(cc, kitFrom!, cid); kitFrom = null; }, 'C13'); return;
@@ -663,10 +693,11 @@ function onClick(e: Event) {
 }
 /** « La galerie » pour une recrue qui n'a pas encore combattu (Hervé, 23/12/2026) ; les morts du clan ne reviennent pas. */
 function galerie(cid: number) {
-  const cc = c!, m = cc.clan.find(x => x.cid === cid)!, pris = new Map<string, string>();
+  const cc = c!, siens = A.hommes(cc), m = siens.find(x => x.cid === cid)!, pris = new Map<string, string>();
   cc.memorial.forEach(d => { if (portraitValide(0, d.type, d.portrait)) pris.set(cleVisage(0, d.type, d.portrait), `${d.name}, tombé au combat (${d.province})`); });
-  visages(cc.clan.filter(x => x !== m)).forEach(k => pris.set(k, 'Déjà dans ton clan'));
-  ouvrirGalerie({ owner: 0, type: m.type, lire: () => m, pris, visage: n => { C.choisirVisage(cc, cid, n); save(); }, nom: n => { const r = C.renommerRecrue(cc, cid, n); save(); return r; }, fermer: () => show() }, `.bvisage[data-cid="${cid}"]`);
+  (cc.retires || []).forEach(d => { if (portraitValide(0, d.type, d.portrait)) pris.set(cleVisage(0, d.type, d.portrait), `${d.name} a quitté l'armée`); });
+  visages(siens.filter(x => x !== m)).forEach(k => pris.set(k, 'Déjà dans ton clan'));
+  ouvrirGalerie({ owner: 0, type: m.type, lire: () => m, pris, visage: n => { (cc.hiver ? A.visageNouveau : C.choisirVisage)(cc, cid, n); save(); }, nom: n => { const r = (cc.hiver ? A.nommerNouveau : C.renommerRecrue)(cc, cid, n); save(); return r; }, fermer: () => show() }, `.bvisage[data-cid="${cid}"]`);
 }
 /** Renvoyer un pion demande un second clic (bouton qui change de texte), sans fenêtre du navigateur. */
 function confirmDismiss(b: HTMLButtonElement, name: string) {

@@ -1,0 +1,116 @@
+/* Kenbu – l'hiver à Mikawa, entre deux années du clan (Hervé, 26/12/2026) : on arrive dans le village sous la neige, puis trois pages du carnet
+ * de Kamon, qu'on feuillette comme les règles (« Les morts », « Les adieux », « Le départ »). Les règles sont dans src/engine/annees.ts ;
+ * ici, seulement les écrans : campagne.ts reçoit les clics (`data-act`) et redessine. Le village est le vrai plateau en relief, vu de près
+ * (`village` dans main.ts) ; tant qu'il n'est pas prêt, ou sans relief, l'image du même lieu tient sa place. */
+import './hiver.css';
+import * as A from '../engine/annees';
+import * as S from '../engine/board';
+import { ANNEES, capFor, type Campaign, type Member } from '../engine/campaign';
+import { titreArme } from './armeTexte';
+import { boutonVisage } from './galerie';
+import { chevIcon, kokuIcon, rankIcon, troupeIcon } from './pictos';
+import { portraitHtml } from './portraits';
+import { weaponPicto } from './weaponArt';
+import { weaponImg } from './weaponImages';
+import imgVillage from '../assets/campagne/hiver-mikawa.webp';
+
+export type Page = 'morts' | 'adieux' | 'depart';
+export const PAGES: Page[] = ['morts', 'adieux', 'depart'];
+const NOM_PAGE: Record<Page, string> = { morts: 'Les morts', adieux: 'Les adieux', depart: 'Le départ' };
+
+// ---------- textes du carnet : Kamon écrit, à la première personne (directeur de la narration ; accord d'Hervé attendu) ----------
+const NOMBRE = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+const batailles = (n: number) => `${NOMBRE[n] || n} bataille${n > 1 ? 's' : ''}`;
+/** Ce que Kamon a fait pour le mort : une phrase différente pour chacun des morts d'une même année. */
+export const DERNIERS_SOINS = [
+  'Ses compagnons ont rapporté une mèche de ses cheveux. Le temple de Mikawa la garde.',
+  'Sa famille a reçu du riz pour l\'hiver.',
+  'Il est enterré au bord de la route. Un moine a écrit son nom sur une planche.',
+  'Son casque est revenu sans lui. Je l\'ai fait poser dans la grande salle, avec les autres.',
+  'Nous n\'avons pas pu emporter son corps. Les paysans du lieu l\'ont enterré, et j\'ai payé les prières.',
+  'J\'ai recopié son nom dans le registre du temple.',
+];
+export function texteMort(d: Campaign['memorial'][number], place: number): string {
+  const n = d.batailles || 0;
+  return [`${d.name} est tombé en ${d.province}.`, d.type === 'roi' ? 'Il menait mon armée.' : '', n === 1 ? 'C\'était sa première bataille.' : n > 1 ? `Il avait livré ${batailles(n)} sous mes couleurs.` : '', DERNIERS_SOINS[place % DERNIERS_SOINS.length]].filter(Boolean).join(' ');
+}
+const SUITES: Record<Exclude<S.WoundKey, 'cicatrice'>, string> = { bras: 'ne lève plus le bras droit', jambe: 'ne marche plus sans bâton', cotes: 'ne respire plus sans douleur', oeil: 'ne voit plus que d\'un œil' };
+export function texteAdieu(m: Member, reponse?: 'oui' | 'non', eleve?: string): string {
+  const plaie = m.wounds.find((w): w is Exclude<S.WoundKey, 'cicatrice'> => w !== 'cicatrice'), n = m.batailles || 0;
+  const debut = plaie ? `${m.name} ${SUITES[plaie]}. Il demande à quitter l'armée.` : `${m.name} ${n > 1 ? `a livré ${batailles(n)} sous mes couleurs` : 'me sert depuis longtemps'}. Il demande à quitter l'armée. Il ne l'a demandé qu'une fois.`;
+  return debut + (reponse === 'oui' ? ` J'ai accepté. Il garde sa maison et sa part de riz.${eleve ? ` Cet hiver, il apprend son métier à ${eleve}.` : ''}` : reponse === 'non' ? ' J\'ai refusé. Il a salué, puis il est retourné à son poste.' : '');
+}
+const PERSONNE = { morts: 'Aucun homme n\'est mort cette année. Je n\'ai rien à écrire sur cette page.', adieux: 'Aucun homme n\'a demandé à quitter l\'armée cet hiver.' };
+
+// ---------- morceaux communs ----------
+const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
+const etoiles = (xp: number) => { const n = S.level(xp); return `<span class="et" role="img" aria-label="Niveau ${n}">${[2, 3, 4].map(k => `<i class="${k > n ? 'v' : ''}">${k > n ? '☆' : '★'}</i>`).join('')}</span>`; };
+const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang">${rankIcon(m.type, 14)}${S.TYPES[m.type].name}${etoiles(m.xp || 0)}</span>`;
+const date = (c: Campaign) => `Fin de la ${A.ORDINAL[(c.annee || 1) - 1]} année, sur ${NOMBRE[ANNEES]}`;
+const levee = (c: Campaign) => { const n = A.leveeDepart(c), cap = capFor(0); return `<span class="hlev"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= n ? 'v' : ''}">${chevIcon(17)}</i>`).join('')}</span>Levée : <b>${n} sur ${cap}</b></span>`; };
+/** Plaies qui restent, une goutte vermillon et des mots. */
+const PLAIE: Record<S.WoundKey, string> = { bras: 'Bras, ATT −1', jambe: 'Jambe, MVT −1', cotes: 'Côtes, PV −2', oeil: 'Œil, INI −1', cicatrice: 'Cicatrice' };
+const PARTIE: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: '' };
+
+// ---------- le village ----------
+export function villageHtml(c: Campaign): string {
+  const h = c.hiver!, tous = A.hommes(c), pret = !A.empeche(c), part = pret ? A.partants(c) : [], reste = pret ? A.disponibles(c).filter(m => !part.includes(m)) : [];
+  const gens = (titre: string, l: Member[], cls = '') => (l.length ? `<div class="hgens ${cls}"><h3>${titre}</h3><div>${l.map(m => `<div class="hg">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 60)}<b>${esc(m.name)}</b>${rankIcon(m.type, 13)}</div>`).join('')}</div></div><div class="sep"></div>` : '');
+  const gueris = h.gueris.map(g => { const m = tous.find(x => x.cid === g.cid); return m ? `${esc(m.name)} (${PARTIE[g.wound]})` : ''; }).filter(Boolean);
+  const faits = [gueris.length ? `<dt>Guéris</dt><dd>${gueris.join(', ')}</dd>` : '', `<dt>Trésor</dt><dd>${h.garde} koku ${kokuIcon(15)}${h.donne ? `, ${h.donne} donnés au village` : ''}</dd>`].join('');
+  const bilan = h.gagnee ? `Année gagnée : le château du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))} Encore une, et le shogun reprend les terres du clan.`;
+  return `<div class="hvue" style="background-image:url(${imgVillage})"></div>
+    <div class="htitre"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><p>${date(c)}</p><p>${bilan}</p></div>
+    <div class="cband hband">${pret ? gens('Partent au printemps', part) + gens('Restent à Mikawa', reste, 'reste') : gens('De retour à Mikawa', tous) || '<div class="hgens"><h3>De retour à Mikawa</h3><p>Aucun homme n\'est rentré.</p></div><div class="sep"></div>'}
+      <div class="hgens faits"><h3>Pendant l'hiver</h3><dl>${faits}</dl></div>
+      <div class="hfin">${pret ? levee(c) + '<button class="camp" data-act="carnet">Le carnet</button><button class="go" data-act="printemps">Partir au printemps</button>' : '<button class="go" data-act="carnet">Ouvrir le carnet</button>'}</div></div>
+    <button class="cbtn hmenu" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button>`;
+}
+
+// ---------- le carnet ----------
+const grand = (m: { type: S.UnitType; portrait?: number; name: string; xp?: number }, texte: string, cls = '') => `<div class="hgrand">${por(m, 'geant ' + cls)}<div><h2 class="hnom">${esc(m.name)}</h2>${rang(m)}<p class="hrecit">${fr(texte)}</p></div></div>`;
+const vide = (t: string) => `<p class="hrecit seul">${fr(t)}</p>`;
+/** Choix d'un homme parmi plusieurs : petit portrait et nom, le choisi en sépia plein. */
+const parmi = (l: { type: S.UnitType; portrait?: number; name: string }[], on: (i: number) => boolean, data: (i: number) => string, sous: (i: number) => string, dit: string, cls = '') => `<div class="hparmi" role="radiogroup" aria-label="${dit}">${l.map((m, i) => `<button class="${on(i) ? 'on' : ''}" ${data(i)} role="radio" aria-checked="${on(i)}">${por(m, cls)}<b>${esc(m.name)}</b><small>${sous(i)}</small></button>`).join('')}</div>`;
+
+function pageMorts(c: Campaign, choisi: number) {
+  const l = A.mortsDeLAnnee(c); if (!l.length) return vide(PERSONNE.morts);
+  const k = Math.min(choisi, l.length - 1);
+  return `<div class="hdeux${l.length > 1 ? '' : ' un'}">${grand(l[k], texteMort(l[k], k + c.seed), 'mort')}${l.length > 1 ? `<div class="hcote"><h2>${plural(l.length, 'homme')} cette année</h2>${parmi(l, i => i === k, i => `data-act="mort" data-i="${i}"`, i => `Tombé en ${esc(l[i].province)}`, 'Les morts de l\'année', 'mort')}</div>` : ''}</div>`;
+}
+function pageAdieux(c: Campaign) {
+  const a = c.hiver!.adieu; if (!a) return vide(PERSONNE.adieux);
+  const jeunes = A.eleves(c), e = a.eleve != null ? A.homme(c, a.eleve) : null;
+  const reponse = (r: 'oui' | 'non', t: string, x: string) => `<button class="hrep${a.reponse === r ? ' on' : ''}" data-act="adieu" data-r="${r}" role="radio" aria-checked="${a.reponse === r}"><b>${t}</b><span>${x}</span></button>`;
+  return `<div class="hdeux">${grand(a.homme, texteAdieu(a.homme, a.reponse, e?.name))}<div class="hcote"><h2>Ta réponse</h2><div class="hreps" role="radiogroup" aria-label="Ta réponse">
+      ${reponse('oui', 'Le laisser partir', 'Il ne combattra plus. Avant le printemps, il forme un jeune, qui gagne sa première étoile.')}${reponse('non', 'Le garder dans l\'armée', a.raison === 'blesse' ? 'Il garde ses étoiles, et sa blessure.' : 'Il garde ses trois étoiles et pourra repartir au printemps.')}</div>
+      ${a.reponse === 'oui' ? `<h2>Qui forme-t-il ?</h2>${jeunes.length ? parmi(jeunes, i => jeunes[i].cid === a.eleve, i => `data-act="eleve" data-cid="${jeunes[i].cid}"`, i => S.TYPES[jeunes[i].type].name, 'Celui qu\'il forme') : '<p>Tous tes hommes ont déjà une étoile. Il formera le premier homme que le domaine t\'enverra.</p>'}` : ''}</div></div>`;
+}
+function pageDepart(c: Campaign) {
+  const l = A.disponibles(c), part = A.partants(c), libre = A.placeDepart(c), chef = A.sansChef(c), trop = l.filter(m => !m.neuf).reduce((s, m) => s + S.TYPES[m.type].cost, 0) > capFor(0);
+  const cartes = l.map(m => {
+    const on = part.includes(m), qui = `data-cid="${m.cid}"`, non = !on && S.TYPES[m.type].cost > libre;
+    const armes = m.neuf ? `<div class="harmes">${S.WEAPON_KEYS.map(k => `<button class="wc${m.weapon === k ? ' on' : ''}" data-act="armeNeuf" ${qui} data-wpn="${k}" title="${titreArme({ type: m.type, weapon: k })}" aria-label="${titreArme({ type: m.type, weapon: k })}">${weaponPicto(k, 22)}</button>`).join('')}</div>` : '';
+    const plaies = m.wounds.map(w => `<span class="hplaie${w === 'cicatrice' ? ' cic' : ''}">${PLAIE[w]}</span>`).join('');
+    return `<div class="hc${on ? ' part' : ''}">${m.neuf ? `<div class="hqui">${por(m, '', boutonVisage(`data-act="visage" ${qui}`, m.name))}<b class="on">${esc(m.name)}</b></div>`
+      : `<button class="hqui" data-act="choisir" ${qui} aria-pressed="${on}" title="${non ? 'La levée ne suffit pas : laisse d\'abord un homme au village' : on ? 'Il part. Un clic : il reste au village' : 'Il reste. Un clic : il part'}">${por(m)}<b class="${on ? 'on' : ''}">${esc(m.name)}</b></button>`}
+      ${m.neuf ? `<button class="hrend" data-act="rendre" ${qui} title="Rendre ${esc(m.name)} au domaine" aria-label="Rendre ${esc(m.name)} au domaine">×</button>` : ''}
+      ${rang(m)}<span class="harme">${weaponImg(m.weapon, '', 'wart')}</span><span class="hanom">${S.WEAPONS[m.weapon].name}</span>${armes}${plaies}
+      ${chef && !m.neuf ? `<button class="hnomme" data-act="nommerHiver" ${qui}>Nommer taishō</button>` : ''}</div>`;
+  }).join('');
+  const tuiles = libre > 0 ? `<div class="henvoi"><h2>Le domaine peut envoyer</h2><div class="htuiles">${S.TYPE_KEYS.map(t => { const non = S.TYPES[t].cost > libre; return `<button data-act="appeler" data-type="${t}" ${non ? 'disabled title="La levée ne suffit pas"' : `title="${S.TYPES[t].long}, sans expérience"`}>${troupeIcon(t, 34)}<span>${S.TYPES[t].name}</span>${rankIcon(t, 14)}</button>`; }).join('')}</div></div>` : '<p class="hreste">Ceux qui restent gardent leurs étoiles et leur arme. Ils pourront partir une autre année.</p>';
+  const non = A.empeche(c);
+  return `<p class="hintro">Le domaine fournit ${capFor(0)} de levée chaque printemps. ${trop ? 'Tout le monde ne peut pas repartir.' : 'Il envoie gratuitement les hommes qui manquent.'}${chef ? ' Ton armée n\'a plus de taishō : nomme un de tes hommes, ou demande un taishō au domaine.' : ''}</p>
+    <div class="htete"><h2>Qui part ?</h2>${levee(c)}</div><div class="hcartes" style="--n:${Math.max(6, Math.ceil(l.length / 2))}">${cartes}</div>${tuiles}
+    <div class="foot"><span class="ped${non ? ' manque' : ''}">${non ? fr(non) : libre ? `Il te reste ${libre} de levée.` : ''}</span><button class="btn main" data-act="printemps" ${non ? 'disabled' : ''}>Partir au printemps</button></div>`;
+}
+const FLECHE = { avant: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', apres: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };
+export function carnetHtml(c: Campaign, page: Page, mort: number): string {
+  const i = PAGES.indexOf(page), fl = (k: 'avant' | 'apres', p?: Page) => (p ? `<button class="hfl ${k}" data-act="page" data-p="${p}" aria-label="${NOM_PAGE[p]}"><svg viewBox="0 0 40 80" aria-hidden="true"><path d="${FLECHE[k]}"/></svg></button>` : '');
+  return `<div class="carnet p-${page}"><div class="hhaut"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><span>${date(c)}</span><button class="btn" data-act="village">Retour au village</button></div>
+    <div class="hpage">${page === 'morts' ? pageMorts(c, mort) : page === 'adieux' ? pageAdieux(c) : pageDepart(c)}</div>
+    <div class="hnoms">${PAGES.map(p => `<button class="${p === page ? 'on' : ''}" data-act="page" data-p="${p}" ${p === page ? 'aria-current="page"' : ''}>${NOM_PAGE[p]}</button>`).join('')}</div></div>${fl('avant', PAGES[i - 1])}${fl('apres', PAGES[i + 1])}`;
+}

@@ -247,7 +247,33 @@ function attendreBataille() {
     jouable: () => !want3d() || !!b3d,
   }, () => { chargee = true; render(); });
 }
+/** L'hiver à Mikawa (campagne) : les hommes du clan devant les fermes, sur le vrai plateau vu de près, au crépuscule sous la neige.
+ *  Une partie à part, jamais jouée : la bataille et les sauvegardes n'en savent rien. */
+let hiverMikawa: { g: S.Game; hommes: { cid: number; type: S.UnitType; weapon: S.WeaponKey; xp: number }[] } | null = null;
+/** Où se tiennent les hommes (case, regard en degrés : 0 = vers le joueur), les premiers au premier rang ; au-delà de huit, les autres sont dans les fermes. */
+const PLACES: [number, number, number][] = [[-3, 0, 20], [-2, 0, -25], [-3, 1, 5], [-1, -1, -30], [-4, 1, 35], [-2, 1, -10], [-1, 0, -20], [-2, -1, 10]];
+const VUE_HIVER = { pos: [-9.4, 2.5, 9] as [number, number, number], cible: [-4.6, 1.25, -6] as [number, number, number], fov: 30 };
+function drawVillage() {
+  const h = hiverMikawa!, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
+  S.useGame(h.g); b3d.setVisible(true);
+  b3d.update({ terrainKey: 'hiver-mikawa', radius: S.radius(), shape: h.g.shape || 'hex', cells: S.CELLS.slice(), terrain: h.g.terrain, pays: h.g.pays, zone: S.zoneOf, sel: null, marks: [],
+    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, q: PLACES[i][0], r: PLACES[i][1], guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, regard: PLACES[i][2] * Math.PI / 180 })) });
+  b3d.cadrer(VUE_HIVER);
+}
+function village(hommes: NonNullable<typeof hiverMikawa>['hommes'] | null, pret?: () => void) {
+  document.body.classList.toggle('hiver-mikawa', !!hommes);
+  if (!hommes) { if (hiverMikawa) { hiverMikawa = null; b3d?.cadrer(null); b3d?.setVisible(false); } return; }
+  hiverMikawa = { g: S.newGame({ seed: 5, size: boardSize, shape: 'allonge', pays: 'plaine' }), hommes }; const moi = hiverMikawa;
+  poserHeure('crepuscule'); poserSaison('hiver'); poserLieu('hameau'); ensure3d(); drawVillage();
+  // l'image du village tient la place tant que le relief n'est pas entièrement posé
+  let images = -1; const attendre = () => {
+    if (hiverMikawa !== moi) return; if (b3d && !$('boardwrap').classList.contains('v3d') && want3d()) drawVillage();
+    if (b3d && want3d() && b3d.figurines !== 'charge' && b3d.objets !== 'charge') { if (images < 0) images = b3d.frames; b3d.poke(); if (b3d.frames >= images + 3) { pret?.(); return; } }
+    if (want3d()) setTimeout(attendre, 60);
+  }; attendre();
+}
 function drawBoard() {
+  if (hiverMikawa) { ensure3d(); drawVillage(); return; }
   ensure3d(); attendreBataille();
   const use = !!b3d && want3d();
   $('boardwrap').classList.toggle('v3d', use);
@@ -638,7 +664,7 @@ function campSetupPage(pts: number) {
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
-    gauche: `<p>${Camp.STEPS} étapes jusqu'au château d'Ōmi. Ton clan garde son expérience et ses blessures. Si ton taishō meurt, un survivant prend sa place.</p>
+    gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. L'hiver, ton clan rentre à Mikawa et choisit qui repartira. Deux années perdues de suite, et le shogun reprend tes terres.</p>
       <img class="dchat" src="${imgOmi}" alt="">
       <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
@@ -1393,7 +1419,7 @@ initCampaign({
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },
-  home(note) { showAccueil(note); },
+  village, home(note) { showAccueil(note); },
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();

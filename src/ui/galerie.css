@@ -18,9 +18,9 @@
 .vis.on .dpor::before,.vis.on:hover:not(:disabled) .dpor::before{background:linear-gradient(#8f453638,#8f45365c);opacity:1}.vis.on b{background:var(--sepia);color:var(--papier)}
 .vis.pris .portrait{opacity:.3}.vis.pris b{font-weight:400;color:var(--sepia2)}
 /* bouton posé sur un portrait dont le visage se choisit encore : un petit crayon, plus net au survol */
-.depart .bvisage,.campement .bvisage{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--sepia);cursor:pointer}
+:is(.depart,.campement,.carnet) .bvisage{position:absolute;inset:0;z-index:1;width:100%;height:100%;min-height:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--sepia);cursor:pointer}
 .bvisage .crayon{position:absolute;left:0;top:2px;opacity:.6;transition:opacity .15s}.bvisage:hover .crayon,.bvisage:focus-visible .crayon{opacity:1}
-:is(.dpor,.cpor):has(>.bvisage:hover)::before{filter:brightness(.8) saturate(1.3)}
+:is(.dpor,.cpor,.hpor):has(>.bvisage:hover)::before{filter:brightness(.8) saturate(1.3)}
 @media(max-width:1279px){.gal{column-gap:6px}}
 @media(max-height:820px){#galerie .recit{font-size:17px}}
 @media(max-height:700px){#galerie .un>.dpor{--c:min(100%,26vh)}#galerie .drang{margin:2px 0 8px}#galerie .recit{line-height:1.28}}

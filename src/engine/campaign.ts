@@ -71,7 +71,7 @@ export const XP_CONQUETE = [0, 1, 2];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite dans ce sanctuaire (absente : pas encore visité) */ event?: SanctuaryEvent }
-export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
+export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
 export interface Hiver {
@@ -92,7 +92,7 @@ export interface Campaign {
   /** Troupes à qui le joueur a confié un kit (cid) ; voir porteurs(), qui complète et corrige cette liste. */
   porteurs?: number[];
   /** `annee` : année de sa mort (absente : la première) ; `xp`, `cid` : pour la page « Les morts » de l'hiver */
-  memorial: { name: string; type: UnitType; province: string; portrait?: number; annee?: number; xp?: number; weapon?: WeaponKey; /** mort une année d'avant */ vieux?: boolean }[];
+  memorial: { name: string; type: UnitType; province: string; portrait?: number; annee?: number; xp?: number; weapon?: WeaponKey; batailles?: number; /** mort une année d'avant */ vieux?: boolean }[];
   /** Les années du clan (Hervé, 26/12/2026 ; annees.ts). Année en cours, de 1 à 4 (absente : la première). */
   annee?: number;
   /** Années perdues à la suite : à la deuxième, le shogun reprend les terres. */
@@ -200,7 +200,7 @@ export function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () =>
   const siens = [...c.clan, ...(c.village || [])], pris = visages(siens), noms = siens.map(m => m.name);
   const p = portraitValide(0, type, portrait) && !pris.has(cleVisage(0, type, portrait)) ? portrait : pickPortrait(0, type, pris, rand, visages(partis(c)));
   const n = name && !noms.some(m => m.toLowerCase() === name.toLowerCase()) ? name : nomLibre(0, type, p, noms, rand);
-  const m: Member = { cid: c.nextCid++, type, weapon, name: n, portrait: p, xp, wounds: [] };
+  const m: Member = { cid: c.nextCid++, type, weapon, name: n, portrait: p, xp, wounds: [], batailles: 0 };
   c.clan.push(m);
   return m;
 }
@@ -382,6 +382,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   const kits = g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0);
   const res: Outcome = { won, goal: won && !!g.objective?.met, koku: 0, recolte: 0, kills: 0, kits, porteurs: g.units.filter(u => u.owner === 0 && u.kit).map(u => u.cid!), wounded: [], dead: [], lordDead: false, canRetry: false };
   members.forEach(m => {
+    if (m.batailles !== undefined) m.batailles++;
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
     if (alive) { m.xp = alive.xp; return; }
     const rep = reports.find(r => r.dead.some(d => d.owner === 0 && d.cid === m.cid));
@@ -393,7 +394,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
       m.wounds.push(w);
       if (m.wounds.length <= MAX_WOUNDS) { res.wounded.push({ name: m.name, wound: w }); return; }
     }
-    res.dead.push({ name: m.name, type: m.type, portrait: m.portrait, xp: m.xp, weapon: m.weapon });
+    res.dead.push({ name: m.name, type: m.type, portrait: m.portrait, xp: m.xp, weapon: m.weapon, ...(m.batailles !== undefined ? { batailles: m.batailles } : {}) });
     (m as Member & { gone?: boolean }).gone = true;
   });
   res.kills = reports.reduce((a, r) => a + r.dead.filter(d => d.owner === 1).length, 0);
@@ -431,10 +432,12 @@ function finir(c: Campaign, gagnee: boolean, why?: string) {
   const annee = c.annee ||= 1; if (why) c.log.push(why);
   (c.annees ||= []).push({ annee, gagnee, rival: c.nodes.find(n => n.kind === 'chateau')!.clan! });
   c.perdues = gagnee ? 0 : (c.perdues || 0) + 1;
-  if (gagnee && annee >= ANNEES) { c.status = 'gagnee'; return; }
+  if (gagnee && annee >= ANNEES) { c.status = 'gagnee'; c.log.push('Quatre années gagnées : les terres du clan lui restent.'); return; }
   if (c.perdues >= 2) { c.status = 'perdue'; c.lostWhy = 'Deux années perdues de suite : le shogun reprend les terres du clan.'; c.log.push(c.lostWhy); return; }
   entrerHiver(c, gagnee, why);
 }
+/** Ce qui suivrait la fin de cette année, gagnée ou perdue : l'hiver à Mikawa, ou la fin de la partie. */
+export const suite = (c: Campaign, gagnee: boolean): 'hiver' | 'fin' => (c.genre || (gagnee ? (c.annee || 1) >= ANNEES : (c.perdues || 0) >= 1) ? 'fin' : 'hiver');
 function lose(c: Campaign, why: string) { c.status = 'perdue'; c.lostWhy = why; c.log.push(why); }
 /** Mode normal : une bataille perdue peut être recommencée une fois, clan, koku et kits remis comme avant. */
 export function retry(c: Campaign): Game {
