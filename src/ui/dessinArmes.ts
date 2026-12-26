@@ -7,7 +7,11 @@ import { rng } from '../engine/board';
 import P from './armesPieces.json';
 
 const IMG = import.meta.glob('../assets/armes-clan/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const img = (genre: keyof typeof P, i: number) => IMG[`../assets/armes-clan/${genre}-${i}.webp`];
+type Genre = keyof typeof P;
+/** Hauteur et largeur de chaque planche ; tous les objets d'un genre y sont rangés l'un sous l'autre (le jeu en ligne n'accepte que 512 fichiers). */
+const PLANCHE = Object.fromEntries((Object.keys(P) as Genre[]).map(g => [g, { w: Math.max(...P[g].map(p => p.w)), h: Math.max(...P[g].map(p => p.t + p.h)) + 4 }])) as Record<Genre, { w: number; h: number }>;
+/** Un objet de la planche, découpé et posé en (x, y) à l'échelle k. */
+const piece = (g: Genre, i: number, x = 0, y = 0, k = 1) => { const p = P[g][i], s = PLANCHE[g]; return `<svg x="${x}" y="${y}" width="${p.w * k}" height="${p.h * k}" viewBox="0 ${p.t} ${p.w} ${p.h}"><image href="${IMG[`../assets/armes-clan/${g}.webp`]}" width="${s.w}" height="${s.h}"/></svg>`; };
 const YUMI = ['nu', 'noire', 'shigeto', 'nurigome', 'rouge', 'spirale'], KANABO = ['bandes', 'ruban', 'tete', 'pointes', 'barre', 'clous'];
 
 /** Longueur et hauteur de la lame, selon l'arme. */
@@ -41,9 +45,9 @@ function lame(forge: Forge, L: number, h: number): string {
 }
 /** L'arme entière, dans son repère. */
 function corps(a: Arme): string {
-  if (!estLame(a.type)) { const g = a.type === 'yumi' ? 'yumi' : 'kanabo', i = (g === 'yumi' ? YUMI : KANABO).indexOf(a.facture), p = P[g][i]; return `<image href="${img(g, i)}" width="${p.w}" height="${p.h}"/>`; }
+  if (!estLame(a.type)) { const g = a.type === 'yumi' ? 'yumi' : 'kanabo', i = (g === 'yumi' ? YUMI : KANABO).indexOf(a.facture); return piece(g, i); }
   const { L, h } = LAME[a.type], p = P.poignees[a.poignee!], k = 0.6;
-  return `<g transform="rotate(-2)"><g transform="rotate(3.43)">${lame(a.facture as Forge, L, h)}</g><image href="${img('poignees', a.poignee!)}" x="${1 - p.w * k}" y="${-p.y * k}" width="${p.w * k}" height="${p.h * k}"/></g>`;
+  return `<g transform="rotate(-2)"><g transform="rotate(3.43)">${lame(a.facture as Forge, L, h)}</g>${piece('poignees', a.poignee!, 1 - p.w * k, -p.y * k, k)}</g>`;
 }
 type Cadre = [number, number, number, number];
 /** Cadre serré sur l'arme, et cadre commun à tous les sabres (même échelle dans une liste). */
@@ -60,4 +64,4 @@ export function loupeSvg(a: Arme): string {
   const x = a.type === 'wakizashi' ? 120 : 180, v: Cadre = !p ? (a.type === 'nodachi' ? [300, -26, 150, 48] : [x, -24, 150, 48]) : a.type === 'yumi' ? [455, p.h - 58, 190, 61] : [p.w - 330, p.h / 2 - 52, 325, 104];
   return `<svg class="loupe" viewBox="${v.join(' ')}" aria-hidden="true">${corps(a)}</svg>`;
 }
-export const gardeImg = (a: Arme) => (a.garde === undefined ? '' : `<img class="garde" src="${img('gardes', a.garde)}" alt="">`);
+export const gardeImg = (a: Arme) => { if (a.garde === undefined) return ''; const p = P.gardes[a.garde]; return `<svg class="garde" viewBox="0 0 ${p.w} ${p.h}" aria-hidden="true">${piece('gardes', a.garde)}</svg>`; };

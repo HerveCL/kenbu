@@ -1,6 +1,7 @@
-"""Pièces des armes du clan : découpe les quatre planches d'Hervé (Gemini, 26/12/2026), fond et ombre peinte retirés, une image par objet.
+"""Pièces des armes du clan : découpe les quatre planches d'Hervé (Gemini, 26/12/2026), fond et ombre peinte retirés, puis range les objets
+l'un sous l'autre dans une seule image par genre (le jeu en ligne n'accepte que 512 fichiers).
 Usage : python3 tools/armes/planches.py <dossier des planches>  (« six poignées.png », « six masses.png », « gardes.png », « 6 yumi.png »)
-Écrit src/assets/armes-clan/*.webp et src/ui/armesPieces.json (taille de chaque image ; pour une poignée, hauteur du milieu du laiton, où la lame s'emboîte).
+Écrit src/assets/armes-clan/*.webp et src/ui/armesPieces.json (taille et place `t` de chaque objet dans sa planche ; pour une poignée, hauteur du milieu du laiton, où la lame s'emboîte).
 Les lames ne sont pas des images : src/ui/dessinArmes.ts les dessine, trempe par trempe."""
 import json, sys, os
 import numpy as np
@@ -31,10 +32,9 @@ def fond_blanc(a):
 def boites(o):
     lab, _ = nd.label(o[..., 3] > 0); return [s for i, s in enumerate(nd.find_objects(lab)) if (lab[s] == i + 1).sum() > 3000]
 
-pieces = {'poignees': [], 'gardes': [], 'yumi': [], 'kanabo': []}
+pieces = {'poignees': [], 'gardes': [], 'yumi': [], 'kanabo': []}; objets = {g: [] for g in pieces}; JOUR = 4 # écart entre deux objets
 def ecrire(genre, i, a, **plus):
-    im = Image.fromarray(a, 'RGBA'); im.save(os.path.join(SORTIE, f'{genre}-{i}.webp'), quality=88, method=6, alpha_quality=95)
-    pieces[genre].append({'w': im.width, 'h': im.height, **plus})
+    t = sum(o.shape[0] + JOUR for o in objets[genre]); objets[genre].append(a); pieces[genre].append({'w': a.shape[1], 'h': a.shape[0], 't': t, **plus})
 os.makedirs(SORTIE, exist_ok=True)
 P = ouvre('six poignées.png')
 # chaque poignée : ses lignes sur la planche, et la colonne où finit le laiton (la lame peinte au-delà est remplacée par la nôtre)
@@ -47,4 +47,8 @@ G = sans_fond(ouvre('gardes.png'), True)
 for i, s in enumerate(sorted(boites(G), key=lambda s: (s[0].start // 250, s[1].start))): ecrire('gardes', i, G[s])
 Y = fond_blanc(ouvre('6 yumi.png'))
 for i, s in enumerate(sorted(boites(Y), key=lambda s: s[0].start)): ecrire('yumi', i, Y[s])
+for g, l in objets.items():
+    p = np.zeros((sum(a.shape[0] + JOUR for a in l), max(a.shape[1] for a in l), 4), np.uint8)
+    for a, m in zip(l, pieces[g]): p[m['t']:m['t'] + a.shape[0], :a.shape[1]] = a
+    Image.fromarray(p, 'RGBA').save(os.path.join(SORTIE, g + '.webp'), quality=88, method=6, alpha_quality=95)
 json.dump(pieces, open(os.path.join(R, 'src/ui/armesPieces.json'), 'w'), separators=(',', ':')); print({k: len(v) for k, v in pieces.items()})
