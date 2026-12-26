@@ -190,6 +190,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
 
   // 0) écran d'accueil (images d'Hervé) : fond, titre 剣舞, « Bataille rapide » ; pas de « Reprendre » sans sauvegarde
   await checkAccueil(page, vp.name, false);
+  await page.evaluate(() => { window.kenbuFast = true; }); // sans vent dans les herbes derrière les pages : le dessin continu, sans carte graphique, bloquait le rechargement plus bas sur GitHub (26/12/2026)
   // 1) première visite : la page du clan présente les cinq troupes, les règles ne s'ouvrent plus d'elles-mêmes (Hervé, 26/12/2026) ; elles restent dans le menu
   await page.click('#aHelp');
   if (await page.isHidden('#modal')) note(vp.name, '« Règles du jeu » ne s\'ouvre pas depuis le menu');
