@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { auteurs, licences } from '../vite.config';
 import { pageApropos, pageLicences } from '../src/ui/apropos';
@@ -11,8 +12,9 @@ describe('licences livrées avec le jeu', () => {
     expect(t).toContain('The above copyright notice and this permission notice shall be included');
   });
   it('« À propos » et « Licences » : fiction, IA, tous les auteurs, textes de licence', () => {
-    expect(auteurs.sons.length).toBe(73); expect(auteurs.decors.length).toBe(13);
-    expect(pageApropos()).toContain('œuvre de fiction'); expect(pageApropos()).toContain('intelligences artificielles'); expect(pageApropos()).toContain('73 auteurs'); expect(pageApropos()).toContain('Hervé Clairet');
+    const csv = readFileSync('tools/sons/licences.csv', 'utf8').trim().split('\n').slice(1).map(l => l.split(';')[4].trim()); // compté dans la liste : elle grandit avec les sons
+    expect(auteurs.sons.length).toBeGreaterThan(50); expect(auteurs.sons.length).toBe(new Set(csv).size); expect(auteurs.decors.length).toBe(13);
+    expect(pageApropos()).toContain('œuvre de fiction'); expect(pageApropos()).toContain('intelligences artificielles'); expect(pageApropos()).toContain(`${auteurs.sons.length} auteurs`); expect(pageApropos()).toContain('Hervé Clairet');
     const l = pageLicences(); for (const a of [...auteurs.sons, ...auteurs.decors]) expect(l).toContain(a.replace(/&/g, '&amp;'));
     expect(l).toContain('SIL OPEN FONT LICENSE'); expect(l).toMatch(/three\.js authors/i); expect(licences()).toContain(auteurs.sons[0]);
   });
