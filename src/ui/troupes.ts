@@ -11,7 +11,7 @@ export const PRESENTE: Record<S.UnitType, [string, string]> = {
   cavalier: ['Le cavalier', 'Rapide, il frappe plus fort quand il charge. Les marais le ralentissent.'],
   soldat: ['Le fantassin', 'Fragile quand il est seul. Deux ashigaru côte à côte se protègent.'],
   monomi: ['L\'éclaireur', 'Il découvre les armes cachées et s\'écarte d\'un ennemi sans être frappé.'],
-  hatamoto: ['Le garde du corps', 'Lent mais résistant. Il prend un coup à la place d\'un allié.'],
+  hatamoto: ['Le garde du corps', 'Lent mais résistant. Il protège les alliés qui le touchent.'],
 };
 const portrait = (t: S.UnitType) => `<span class="dpor">${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 120, false, true)}</span>`;
 const texte = (t: S.UnitType) => `<b>${PRESENTE[t][0]}</b><span>${PRESENTE[t][1]}</span>`;
