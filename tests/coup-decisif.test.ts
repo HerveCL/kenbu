@@ -5,7 +5,16 @@ import { bruitsDe, decisif, dureeDe, etatA, genreDe, Pantin, plansDe, SCENES, sc
 import type { UnitType } from '../src/engine/board';
 
 const h = (id: number, owner: 0 | 1, type: UnitType) => ({ id, owner, type });
-const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref'], TOUTES = Object.keys(SCENES) as Scene[];
+const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref', 'cheval'], TOUTES = Object.keys(SCENES) as Scene[];
+
+/** Un petit homme en croix, os renommés comme Mixamo, bras tournés autrement que l'original. */
+const homme = () => {
+  const P: [string, string, number[]][] = [['Hips', '', [0, 1, 0]], ['Spine', 'Hips', [0, 0.1, 0]], ['Spine1', 'Spine', [0, 0.1, 0]], ['Spine2', 'Spine1', [0, 0.1, 0]], ['Neck', 'Spine2', [0, 0.15, 0]], ['Head', 'Neck', [0, 0.1, 0]]];
+  for (const [c, s] of [['Left', 1], ['Right', -1]] as const) P.push([c + 'Shoulder', 'Spine2', [0.05 * s, 0.1, 0]], [c + 'Arm', c + 'Shoulder', [0.12 * s, 0, 0]], [c + 'ForeArm', c + 'Arm', [0.2 * s, -0.15, 0]], [c + 'Hand', c + 'ForeArm', [0.2 * s, -0.1, 0]], [c + 'UpLeg', 'Hips', [0.1 * s, -0.05, 0]], [c + 'Leg', c + 'UpLeg', [0, -0.42, 0]], [c + 'Foot', c + 'Leg', [0, -0.43, 0]], [c + 'ToeBase', c + 'Foot', [0, -0.08, 0.12]]);
+  const os = new Map<string, THREE.Bone>(), racine = new THREE.Group(), corps = new THREE.Group(); corps.name = 'corps'; racine.add(corps);
+  const bones = P.map(([n, p, t]) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(t); (os.get(p) || corps).add(b); os.set(n, b); return { n, p: P.findIndex(x => x[0] === p), t, r: [0, 0, 0, 1], s: [1, 1, 1] }; });
+  return { racine, os, pantin: new Pantin(racine, { data: { bones } } as never) };
+};
 
 describe('coup décisif : quand', () => {
   const moi = h(1, 0, 'soldat');
@@ -26,10 +35,10 @@ describe('coup décisif : quand', () => {
 });
 
 describe('coup décisif : scènes', () => {
-  it('l\'éclaireur frappe vite et de face, les cavaliers gardent leur geste', () => {
+  it('l\'éclaireur frappe vite et de face, le cavalier a ses scènes à cheval', () => {
     expect(genreDe({ type: 'monomi', weapon: 'wakizashi' }, { type: 'roi' })).toBe('bref');
     expect(genreDe({ type: 'soldat', weapon: 'katana' }, { type: 'cavalier' })).toBe('bref');
-    expect(genreDe({ type: 'cavalier', weapon: 'kanabo' }, { type: 'roi' })).toBe('bref');
+    expect(genreDe({ type: 'cavalier', weapon: 'kanabo' }, { type: 'roi' })).toBe('cheval');
     expect(genreDe({ type: 'roi', weapon: 'nodachi' }, { type: 'soldat' })).toBe('duel');
     expect(genreDe({ type: 'hatamoto', weapon: 'kanabo' }, { type: 'soldat' })).toBe('kanabo');
     expect(genreDe({ type: 'monomi', weapon: 'yumi' }, { type: 'soldat' })).toBe('fleche');
@@ -56,7 +65,16 @@ describe('coup décisif : scènes', () => {
 });
 
 describe('coup décisif : jamais toujours la même scène (Hervé, 26/12/2026)', () => {
-  it('plusieurs scènes pour chaque genre', () => { expect(GENRES.map(g => scenesDe(g).length)).toEqual([6, 4, 3, 2]); });
+  it('plusieurs scènes pour chaque genre', () => { expect(GENRES.map(g => scenesDe(g).length)).toEqual([6, 4, 3, 2, 2]); });
+  it('les deux scènes du cavalier ne se ressemblent pas (Hervé, 26/12/2026 : de face et de côté étaient les mêmes)', () => {
+    const [g, c] = (['galop', 'cabre'] as const).map(s => plansDe(s, 1.15)), max = (p: typeof g, k: 'va' | 'cabre') => Math.max(...p.map(x => x.f(1, 0)[k] ?? 0));
+    expect(max(g, 'va')).toBeGreaterThan(2); expect(max(g, 'cabre')).toBe(0); expect(max(c, 'cabre')).toBeGreaterThan(0.8); expect(max(c, 'va')).toBe(0);
+  });
+  it('estocade : frappée de la main qui tient le sabre, la lame reste plantée avant la chute (Hervé, 26/12/2026 : on ne la voyait pas)', () => {
+    const p = plansDe('estoc', 1.15), noms = p.map(x => x.nom); expect(noms.indexOf('plante')).toBe(noms.indexOf('estampe') + 1); expect(p.find(x => x.nom === 'plante')!.ms).toBeGreaterThanOrEqual(800);
+    const { racine, os, pantin } = homme(), avant = (t: number, n: string) => { pantin.appliquer(pantin.pose('estoc', t), pantin.hanches('estoc', t)[1]); racine.updateMatrixWorld(true); return os.get(n)!.getWorldPosition(new THREE.Vector3()).z - os.get('Hips')!.getWorldPosition(new THREE.Vector3()).z; };
+    expect(avant(1.06, 'RightHand')).toBeGreaterThan(avant(1.06, 'LeftHand') + 0.2); expect(avant(1.06, 'RightHand')).toBeGreaterThan(avant(0.6, 'RightHand') + 0.3);
+  });
   it('jamais deux fois de suite la même, et toutes finissent par passer', () => {
     let n = 1; const hasard = () => (n = n * 16807 % 2147483647) / 2147483647;
     for (const g of GENRES) { const vues: string[] = []; for (let i = 0; i < 60; i++) { const s = tirer(g, vues, undefined, hasard); expect(SCENES[s].genre).toBe(g); expect(s).not.toBe(vues.at(-1)); vues.push(s); } expect(new Set(vues).size).toBe(scenesDe(g).length); }
@@ -69,14 +87,6 @@ describe('coup décisif : jamais toujours la même scène (Hervé, 26/12/2026)',
 });
 
 describe('gestes repris par les figurines', () => {
-  /** Un petit homme en croix, os renommés comme Mixamo, bras tournés autrement que l'original. */
-  const homme = () => {
-    const P: [string, string, number[]][] = [['Hips', '', [0, 1, 0]], ['Spine', 'Hips', [0, 0.1, 0]], ['Spine1', 'Spine', [0, 0.1, 0]], ['Spine2', 'Spine1', [0, 0.1, 0]], ['Neck', 'Spine2', [0, 0.15, 0]], ['Head', 'Neck', [0, 0.1, 0]]];
-    for (const [c, s] of [['Left', 1], ['Right', -1]] as const) P.push([c + 'Shoulder', 'Spine2', [0.05 * s, 0.1, 0]], [c + 'Arm', c + 'Shoulder', [0.12 * s, 0, 0]], [c + 'ForeArm', c + 'Arm', [0.2 * s, -0.15, 0]], [c + 'Hand', c + 'ForeArm', [0.2 * s, -0.1, 0]], [c + 'UpLeg', 'Hips', [0.1 * s, -0.05, 0]], [c + 'Leg', c + 'UpLeg', [0, -0.42, 0]], [c + 'Foot', c + 'Leg', [0, -0.43, 0]], [c + 'ToeBase', c + 'Foot', [0, -0.08, 0.12]]);
-    const os = new Map<string, THREE.Bone>(), racine = new THREE.Group(), corps = new THREE.Group(); corps.name = 'corps'; racine.add(corps);
-    const bones = P.map(([n, p, t]) => { const b = new THREE.Bone(); b.name = n; b.position.fromArray(t); (os.get(p) || corps).add(b); os.set(n, b); return { n, p: P.findIndex(x => x[0] === p), t, r: [0, 0, 0, 1], s: [1, 1, 1] }; });
-    return { racine, os, pantin: new Pantin(racine, { data: { bones } } as never) };
-  };
   it('debout en garde, il est droit ; à la fin de sa chute, il est couché', () => {
     const { racine, os, pantin } = homme(), haut = (n: string) => { racine.updateMatrixWorld(true); return os.get(n)!.getWorldPosition(new THREE.Vector3()).y; };
     pantin.appliquer(pantin.pose('duelV', 3.45), pantin.hanches('duelV', 3.45)[1]); expect(haut('Head')).toBeGreaterThan(1.2); expect(haut('LeftFoot')).toBeLessThan(0.35);

@@ -11,7 +11,7 @@ export const COUPS: { titre: string; essais: Essai[] }[] = [
     { id: 'descendant', nom: 'En travers', scene: 'descendant', qui: 'soldat', arme: 'katana', contre: 'roi' },
     { id: 'passe', nom: 'En passant', scene: 'passe', qui: 'soldat', arme: 'wakizashi', contre: 'soldat' },
     { id: 'genou', nom: 'À genoux', scene: 'genou', qui: 'hatamoto', arme: 'katana', contre: 'monomi' },
-    { id: 'estoc', nom: 'Estocade', scene: 'estoc', qui: 'roi', arme: 'wakizashi', contre: 'roi' }] },
+    { id: 'estoc', nom: 'Estocade', scene: 'estoc', qui: 'roi', arme: 'katana', contre: 'roi' }] },
   { titre: 'Au kanabō', essais: [
     { id: 'kanabo', nom: 'Coup de pied', scene: 'kanabo', qui: 'soldat', arme: 'kanabo', contre: 'soldat' },
     { id: 'tour', nom: 'Tour complet', scene: 'tour', qui: 'soldat', arme: 'kanabo', contre: 'monomi' },
@@ -24,7 +24,7 @@ export const COUPS: { titre: string; essais: Essai[] }[] = [
   { titre: 'Éclaireur et cavalier', essais: [
     { id: 'bref', nom: 'Éclaireur, de face', scene: 'bref', qui: 'monomi', arme: 'wakizashi', contre: 'soldat' },
     { id: 'brefCote', nom: 'Éclaireur, de côté', scene: 'brefCote', qui: 'monomi', arme: 'wakizashi', contre: 'roi' },
-    { id: 'cavalier', nom: 'Cavalier, de face', scene: 'bref', qui: 'cavalier', arme: 'katana', contre: 'soldat' },
-    { id: 'cavalierCote', nom: 'Cavalier, de côté', scene: 'brefCote', qui: 'cavalier', arme: 'katana', contre: 'roi' }] },
+    { id: 'galop', nom: 'Cavalier au galop', scene: 'galop', qui: 'cavalier', arme: 'katana', contre: 'soldat' },
+    { id: 'cabre', nom: 'Cheval cabré', scene: 'cabre', qui: 'cavalier', arme: 'katana', contre: 'roi' }] },
 ];
 export const ESSAIS = COUPS.flatMap(c => c.essais);

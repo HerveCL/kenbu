@@ -1,8 +1,8 @@
 /* Kenbu – coup décisif (Hervé, 26/12/2026) : quand le dernier ennemi d'un combat ou un chef tombe, la mort est mise en scène.
    Quelques plans courts, puis l'image se fige en estampe, barrée d'un seul trait vermillon, et l'homme tombe. Une fois par combat,
    environ 5 s, un clic la passe, réglage dans Options > Partie. Affichage seulement : le coup est déjà joué par les règles.
-   Quatre genres selon l'arme et la troupe : duel au sabre, kanabō, flèche (gestes Mixamo, src/assets/coups/, préparés par
-   tools/objets/coups.mjs), et « bref » : le coup du jeu, vu de face (éclaireur, cavaliers). Chaque genre a plusieurs scènes (SCENES),
+   Cinq genres selon l'arme et la troupe : duel au sabre, kanabō, flèche (gestes Mixamo, src/assets/coups/, préparés par
+   tools/objets/coups.mjs), « cheval » : le cavalier au galop ou son cheval cabré, et « bref » : le coup du jeu, vu de face (éclaireur, contre un cavalier). Chaque genre a plusieurs scènes (SCENES),
    tirées au hasard sans revoir les dernières (Hervé, 26/12/2026 : « ne pas toujours mettre les mêmes »).
    Les gestes sont gardés sans figurine : rotation de chaque os par rapport à son repos ; chaque figurine les prend d'après sa propre
    pose de repos (Pantin). Le temps de la scène suit l'horloge de l'arène ; le vent ralentit avec l'action et s'arrête avec l'estampe. */
@@ -15,7 +15,7 @@ import { Developpe, type Rendu } from './estampeVivante';
 import { COUP, IMPACT, jouer, lot, type Bruit } from './son';
 import { angleDiff } from './marche';
 
-export type Genre = 'duel' | 'kanabo' | 'fleche' | 'bref';
+export type Genre = 'duel' | 'kanabo' | 'fleche' | 'bref' | 'cheval';
 interface Homme { id: number; owner: Player; type: UnitType }
 /** Ce coup mérite-t-il une scène ? Un seul homme touché, et il meurt : dernier ennemi du joueur, ou un chef, dans un camp comme dans l'autre. */
 export function decisif(c: { frappeur: Homme | null; blesses: number; morts: Homme[]; restants: Homme[] }): Homme | null {
@@ -25,13 +25,14 @@ export function decisif(c: { frappeur: Homme | null; blesses: number; morts: Hom
 /** Scène selon l'arme et les troupes ; `tir` : la figurine a un vrai geste d'archer. */
 export function genreDe(a: { type: UnitType; weapon: WeaponKey }, v: { type: UnitType }, tir = true): Genre {
   if (a.weapon === 'yumi') return tir ? 'fleche' : 'bref';
-  if (a.type === 'monomi' || a.type === 'cavalier' || v.type === 'cavalier') return 'bref'; // l'éclaireur : un coup rapide, de face (Hervé, 26/12/2026)
+  if (a.type === 'cavalier') return 'cheval';
+  if (a.type === 'monomi' || v.type === 'cavalier') return 'bref'; // l'éclaireur : un coup rapide, de face (Hervé, 26/12/2026)
   return a.weapon === 'kanabo' ? 'kanabo' : 'duel';
 }
 
 // ---------- scènes ----------
 /** Une scène « libre » : un coup seul de Mixamo (`geste`, qui porte à `T`), placé pour que la lame touche ; l'autre est en garde, puis tombe. */
-interface Libre { geste: NomGeste; T: number; /** passe à côté de sa cible en la coupant, et s'arrête derrière elle */ passe?: boolean }
+interface Libre { geste: NomGeste; T: number; /** passe à côté de sa cible en la coupant, et s'arrête derrière elle */ passe?: boolean; /** la lame traverse le corps et ressort dans le dos */ perce?: boolean }
 interface Fiche { genre: Genre; /** chute de l'homme à pied */ chute?: NomGeste; libre?: Libre; /** trait vermillon : trois points autour du corps, l'attaquant à gauche, sur une image de 720 de haut */ trait?: P3x2 }
 type P3x2 = [number, number][];
 const fiche = <T extends string>(x: Record<T, Fiche>) => x;
@@ -41,7 +42,7 @@ export const SCENES = fiche({
   descendant: { genre: 'duel', chute: 'chuteD', libre: { geste: 'descendant', T: 0.6 }, trait: [[-270, -230], [60, -80], [240, 200]] },
   passe: { genre: 'duel', chute: 'chuteF', libre: { geste: 'bas', T: 0.92, passe: true }, trait: [[-250, 70], [120, -60], [470, -10]] },
   genou: { genre: 'duel', chute: 'chuteG', libre: { geste: 'genou', T: 0.4 }, trait: [[-320, 120], [20, 190], [340, 30]] },
-  estoc: { genre: 'duel', chute: 'chute', libre: { geste: 'estoc', T: 0.7 }, trait: [[-370, 30], [0, -4], [400, -40]] },
+  estoc: { genre: 'duel', chute: 'chute', libre: { geste: 'estoc', T: 1.06, perce: true }, trait: [[125, -48], [260, -84], [470, -56]] },
   kanabo: { genre: 'kanabo' },
   tour: { genre: 'kanabo', chute: 'chuteP', libre: { geste: 'tour', T: 1 }, trait: [[-360, -40], [40, -190], [390, 20]] },
   balayage: { genre: 'kanabo', chute: 'chuteD', libre: { geste: 'balayage', T: 0.92 }, trait: [[-370, 70], [0, -90], [380, -30]] },
@@ -51,6 +52,8 @@ export const SCENES = fiche({
   flecheGenoux: { genre: 'fleche', chute: 'chuteF' },
   bref: { genre: 'bref', chute: 'chute' },
   brefCote: { genre: 'bref', chute: 'chuteG' },
+  galop: { genre: 'cheval', chute: 'chuteG', trait: [[-330, 40], [30, -70], [400, -20]] },
+  cabre: { genre: 'cheval', chute: 'chuteP', trait: [[-60, -270], [-22, -40], [-70, 180]] },
 });
 export type Scene = keyof typeof SCENES;
 export const scenesDe = (g: Genre) => (Object.keys(SCENES) as Scene[]).filter(s => SCENES[s].genre === g);
@@ -79,7 +82,7 @@ interface Etat {
   /** vue du jeu, poussée vers les deux hommes (0 à 1) */ jeu?: number;
   /** temps du geste (s) : attaquant, victime (null : encore en garde) */ a?: number; b?: number | null;
   cam?: Cam; flou?: number; /** flou du décor : plein au-dessus de sol[0], nul sous sol[1] (part de la hauteur) */ sol?: [number, number]; vig?: number; /** longueur du sillage de la lame (s) */ lame?: number;
-  encre?: number; trait?: number; /** vitesse du vent */ vent: number; /** flèche en vol (0 à 1) */ vol?: number; plantee?: boolean; /** arme du vaincu couchée au sol */ aTerre?: boolean; /** retour à la pose du jeu (0 à 1) */ retour?: number;
+  encre?: number; trait?: number; /** vitesse du vent */ vent: number; /** flèche en vol (0 à 1) */ vol?: number; plantee?: boolean; /** arme du vaincu couchée au sol */ aTerre?: boolean; /** cavalier : où est son cheval le long de l'axe (0 = la victime), cheval cabré (0 à 1), bras : levé (0), au contact (1), derrière lui (2) */ va?: number; cabre?: number; bras?: number; /** retour à la pose du jeu (0 à 1) */ retour?: number;
 }
 export interface Plan { nom: string; ms: number; f: (u: number, s: number) => Etat }
 const S = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, L = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -92,8 +95,8 @@ const retour = (a: number, b: number): Plan => ({ nom: 'retour', ms: 450, f: u =
 const fige = (a: number, b: number, cam: Cam): Plan => ({ nom: 'estampe', ms: ESTAMPE, f: (_, s) => ({ a, b, cam, encre: Math.min(1, s / 0.1), trait: Math.min(1, s / 0.18), plantee: true, vent: 0 }) });
 
 /** Plans d'une scène. `D` : distance entre les deux cases ; `T` : moment où porte le coup du jeu (s) ; `m` : agrandissement quand un cavalier est là. */
-export function plansDe(scene: Scene, D: number, T = 0.66, m = 1): Plan[] {
-  const f = SCENES[scene], g: Genre = f.genre; if (f.libre) return plansLibres(scene, f.libre.T, CHUTES[f.chute!]!.fin);
+export function plansDe(scene: Scene, D: number, T = 0.66, m = 1, contreCheval = false): Plan[] {
+  const f = SCENES[scene], g: Genre = f.genre; if (g === 'cheval') return plansCheval(scene, contreCheval); if (f.libre) return plansLibres(scene, f.libre.T, CHUTES[f.chute!]!.fin);
   if (g === 'duel') { const cote = autour(PI - 0.3, 3.55, 1.95, 0.68); return [entree,
     { nom: 'garde', ms: 650, f: u => ({ a: L(3.9, 4.5, u), b: L(3.9, 4.5, u), cam: mel(autour(PI - 0.35, 4.3, 2.2, 0.72), autour(PI - 0.2, 4, 2.1, 0.72), u), flou: 2.2, sol: [0.38, 0.62], lame: 0.1, vig: 0.32, vent: 0.9 }) },
     { nom: 'elan', ms: 850, f: u => ({ a: L(4.5, 5.04, u), b: L(4.5, 5.04, u), cam: mel(autour(PI + 1.05, 3.2, 1.75, 0.85, -0.25, 26), autour(PI + 1, 2.9, 1.7, 0.85, -0.25, 26), S(u)), flou: 3.5, sol: [0.45, 0.75], lame: 0.08, vig: 0.4, vent: 0.6 }) },
@@ -139,6 +142,26 @@ export function plansDe(scene: Scene, D: number, T = 0.66, m = 1): Plan[] {
     { nom: 'coup', ms: 700, f: u => ({ a: L(T * 0.45, T, u), b: u < 0.9 ? null : L(0, 0.06, (u - 0.9) / 0.1), cam: cote, flou: 3, sol: [0.4, 0.66], lame: 0.09, vig: 0.36, vent: 0.7 }) },
     fige(T, 0.06, cote), chute, retour(T * 1.6, 2.3)];
 }
+/** Le cavalier (Hervé, 26/12/2026 : ses deux scènes étaient les mêmes) : il fond sur l'homme au galop et le fauche en passant, ou son cheval se cabre et le renverse.
+ *  Repère de la victime ; il passe toujours avec elle sur sa droite, du côté du sabre. */
+function plansCheval(scene: Scene, monte: boolean): Plan[] {
+  const c = (p: P3, v: P3, fov = 32): Cam => ({ p, v, fov });
+  if (scene === 'galop') { // contre un autre cavalier : de plus loin, et de l'avant, sinon le cheval du vaincu cache tout
+    const K = monte ? [c([-2.9, 3.3, 1.75], [-0.75, -0.35, 1.05], 38), c([-2.7, 3, 1.7], [-0.2, -0.35, 1.05], 38)] as const : [c([1.7, 3.1, 1.05], [-0.65, -0.2, 0.98], 36), c([2.1, 2.5, 1], [-0.2, -0.25, 0.98], 34)] as const;
+    const E0 = monte ? [c([2.7, 1.9, 1.75], [-1.6, -0.5, 1.05], 34), c([2.5, 1.7, 1.65], [-1.3, -0.5, 1.1], 36)] as const : [c([1.55, 0.75, 0.95], [-1.6, -0.2, 1.02], 30), c([1.4, 0.7, 0.9], [-1.4, -0.22, 1.05], 32)] as const; return [entree,
+    { nom: 'elan', ms: 1000, f: u => ({ a: L(0, 0.1, u), b: null, va: L(-4.1, -1.9, u), bras: 0, cam: mel(E0[0], E0[1], S(u)), flou: 2.2, sol: [0.4, 0.75], vig: 0.4, vent: 0.9 }) },
+    { nom: 'coup', ms: 800, f: u => ({ a: L(0.1, 0.16, u), b: u < 0.94 ? null : L(0, 0.05, (u - 0.94) / 0.06), va: L(-1.9, -0.42, u), bras: S((u - 0.45) / 0.55), cam: mel(K[0], K[1], u), flou: 3, sol: [0.42, 0.7], lame: 0.03, vig: 0.38, vent: 0.5 }) },
+    fige2(fige(0.16, 0.05, K[1]), { va: -0.42, bras: 1 }),
+    { nom: 'chute', ms: 1700, f: u => ({ a: L(0.16, 0.24, u), b: L(0.06, 2.4, u ** 1.1), va: L(-0.42, 3.3, u ** 0.85), bras: 1 + S(u / 0.22), cam: mel(c([-2.5, 0.95, 0.85], [0.5, -0.1, 0.85], 34), c([-2.8, 1.1, 1.05], [0.5, -0.1, 0.6], 34), S(u)), flou: 1.8, sol: [0.35, 0.65], vig: 0.34, vent: 1 }) },
+    retour(0.24, 2.45)]; }
+  const K = [c([-0.55, 3.9, 0.85], [-0.75, 0, 1.12], 36), c([-0.45, 3.7, 0.85], [-0.65, 0, 1.12], 35)] as const; return [entree,
+    { nom: 'elan', ms: 1050, f: u => ({ a: L(0, 0.08, u), b: null, va: L(-2.1, -1.5, S(u / 0.7)), cabre: S((u - 0.4) / 0.6), bras: 0, cam: mel(c([1.35, 1, 0.62], [-1.2, -0.1, 1.1], 36), c([1.2, 0.9, 0.55], [-1.2, -0.1, 1.35], 40), S(u)), flou: 2.2, sol: [0.4, 0.75], vig: 0.4, vent: 0.8 }) },
+    { nom: 'coup', ms: 750, f: u => ({ a: L(0.08, 0.1, u), b: u < 0.92 ? null : L(0, 0.05, (u - 0.92) / 0.08), va: L(-1.5, -0.8, u ** 1.4), cabre: L(1, 0.88, S(u)), bras: 0, cam: mel(K[0], K[1], u), flou: 3, sol: [0.42, 0.7], vig: 0.38, vent: 0.4 }) },
+    fige2(fige(0.1, 0.05, K[1]), { va: -0.8, cabre: 0.88, bras: 0 }),
+    { nom: 'chute', ms: 1500, f: u => ({ a: L(0.1, 0.2, u), b: L(0.06, 1.25, u ** 1.05), va: -0.8, cabre: 0.88 * (1 - S((u - 0.12) / 0.4)), bras: S((u - 0.3) / 0.4) * 0.6, cam: mel(c([0.1, 3.7, 1.35], [0.1, 0, 0.85], 37), c([0.4, 4, 1.6], [0.45, 0, 0.6], 36), S(u)), flou: 2, sol: [0.3, 0.55], vig: 0.32, vent: 1 }) },
+    retour(0.2, 1.3)];
+}
+const fige2 = (p: Plan, plus: Partial<Etat>): Plan => ({ ...p, f: (u, s) => ({ ...p.f(u, s), ...plus }) });
 /** Plans des coups seuls, dans le repère de la victime : l'attaquant vient de −x. */
 function plansLibres(scene: Scene, T: number, fin: number): Plan[] {
   const c = (p: P3, v: P3, fov = 30): Cam => ({ p, v, fov });
@@ -148,17 +171,20 @@ function plansLibres(scene: Scene, T: number, fin: number): Plan[] {
     descendant: [[0, 0.42, 1.05], [c([-2.7, 1.5, 1.75], [-0.1, 0, 0.75], 31), c([-2.4, 1.6, 1.6], [-0.2, 0, 0.8], 30)], [c([0.8, 3, 1.3], [-0.5, 0, 0.88], 32), c([0.7, 2.9, 1.25], [-0.48, 0, 0.88], 31)], [c([-1.6, 2.5, 1.6], [-0.2, 0, 0.7], 32), c([-1.4, 2.6, 1.7], [0.05, -0.5, 0.4], 32)], 700],
     passe: [[0.1, 0.72, 1.45], [c([1.9, 0.8, 1.35], [-1, 0, 0.75], 33), c([1.7, 0.75, 1.25], [-0.9, 0, 0.78], 30)], [c([-0.2, 3.5, 1.2], [-0.2, 0, 0.8], 32), c([0.45, 3.3, 1.15], [0.4, 0, 0.8], 32)], [c([-2.7, 1.1, 1], [0.1, 0, 0.72], 32), c([-3, 1.2, 1.05], [0.1, 0, 0.6], 32)], 800],
     genou: [[0, 0.2, 0.75], [c([-1.5, 2.7, 0.7], [-0.7, 0, 0.82], 35), c([-1.3, 2.6, 0.72], [-0.65, 0, 0.84], 33)], [c([0.25, 3.2, 0.95], [-0.5, 0, 0.82], 33), c([0.15, 3.1, 0.92], [-0.48, 0, 0.82], 32)], [c([-1.1, 3.4, 1.6], [-0.3, 0, 0.7], 32), c([-0.9, 3.8, 1.95], [-0.2, 0.3, 0.4], 32)], 750],
-    estoc: [[0.15, 0.5, 0.86], [c([-3, 1.7, 1.5], [-0.3, 0, 0.85], 32), c([-2.7, 1.7, 1.4], [-0.3, 0, 0.9], 30)], [c([-0.5, 3, 1.1], [-0.5, 0, 0.9], 32), c([-0.45, 2.85, 1.08], [-0.48, 0, 0.9], 31)], [c([1.4, 2.8, 1.3], [-0.2, 0, 0.75], 34), c([1.6, 3, 1.5], [0.1, 0, 0.55], 34)], 750],
+    estoc: [[0.3, 0.8, 1.86], [c([1.15, 1.35, 1.2], [-1.05, 0, 0.88], 33), c([1, 1.25, 1.12], [-1, 0, 0.92], 30)], [c([-0.35, 2.75, 1.1], [-0.42, 0, 0.9], 32), c([-0.12, 2.55, 1.08], [-0.2, 0, 0.9], 31)], [c([-0.5, 3.2, 1.3], [-0.1, 0, 0.75], 32), c([-0.1, 3.5, 1.5], [0.15, 0, 0.5], 32)], 900],
     tour: [[0.25, 0.78, 1.5], [c([1.2, 1.5, 1.25], [-0.9, 0, 0.8], 34), c([1.05, 1.4, 1.2], [-0.85, 0, 0.85], 32)], [c([-0.6, 3.1, 1.2], [-0.4, 0, 0.85], 32), c([-0.5, 3, 1.15], [-0.35, 0, 0.85], 31)], [c([-0.9, 3.4, 1.5], [0.35, 0, 0.75], 34), c([-0.5, 3.7, 1.7], [0.75, 0, 0.45], 34)], 850],
     balayage: [[0.25, 0.76, 1.4], [c([-2.3, 1.7, 1.75], [0, 0, 0.75], 31), c([-2, 1.75, 1.6], [-0.1, 0, 0.8], 30)], [c([0.6, 3, 0.95], [-0.5, 0, 0.92], 33), c([0.5, 2.9, 0.92], [-0.48, 0, 0.92], 32)], [c([0.9, 2.9, 1.4], [-0.25, 0, 0.75], 33), c([0.8, 2.7, 1.5], [-0.1, -0.5, 0.45], 33)], 800],
     masse: [[0.35, 1.12, 1.78], [c([-1.7, 2.6, 0.75], [-1, 0, 0.9], 34), c([-1.5, 2.5, 0.75], [-0.9, 0, 0.95], 33)], [c([1.6, 2.2, 1.3], [-0.45, 0, 0.92], 34), c([1.5, 2.1, 1.25], [-0.42, 0, 0.92], 33)], [c([-0.6, 3.4, 1.6], [0, 0, 0.55]), c([-0.3, 3.7, 1.85], [0.3, 0, 0.38])], 900],
   };
   const [[t0, t1, t2], E, K, H, ms] = F[scene]!, long = fin > 2.2 ? 1750 : fin < 1.5 ? 1300 : 1450;
+  // estocade (Hervé, 26/12/2026 : on ne voyait pas la lame se planter) : vue de trois quarts dos, la pointe ressort, l'homme se plie dessus, puis elle se retire et il tombe
+  const plante: Plan[] = SCENES[scene].libre?.perce ? [{ nom: 'plante', ms: 1000, f: u => ({ a: u < 0.45 ? L(T, T + 0.14, u / 0.45) : L(T + 0.14, 1.5, (u - 0.45) / 0.55), b: L(0.05, 0.24, S(u)), cam: mel(c([1.35, 1.5, 1.25], [-0.15, 0, 0.88], 32), c([1.25, 1.65, 1.2], [-0.2, 0, 0.85], 32), S(u)), flou: 2.4, sol: [0.4, 0.7], vig: 0.36, vent: 0.7 }) }] : [];
+  const a0 = plante.length ? 1.5 : T, b0 = plante.length ? 0.24 : 0.06;
   return [entree,
     { nom: 'elan', ms, f: u => ({ a: L(t0, t1, u), b: null, cam: mel(E[0], E[1], S(u)), flou: 2.6, sol: [0.4, 0.7], lame: 0.08, vig: 0.38, vent: 0.7 }) },
     { nom: 'coup', ms: 700, f: u => ({ a: L(t1, T, u), b: u < 0.92 ? null : L(0, 0.05, (u - 0.92) / 0.08), cam: mel(K[0], K[1], u), flou: 3, sol: [0.42, 0.7], lame: 0.1, vig: 0.38, vent: 0.4 }) },
-    fige(T, 0.05, K[1]),
-    { nom: 'chute', ms: long, f: u => ({ a: L(T, t2, Math.min(1, u * 1.6)), b: L(0.06, fin, u ** 1.08), cam: mel(H[0], H[1], S(u)), flou: 2, sol: [0.3, 0.55], vig: 0.32, vent: 1 }) },
+    fige(T, 0.05, K[1]), ...plante,
+    { nom: 'chute', ms: long, f: u => ({ a: L(a0, t2, Math.min(1, u * 1.6)), b: L(b0, fin, u ** 1.08), cam: mel(H[0], H[1], S(u)), flou: 2, sol: [0.3, 0.55], vig: 0.32, vent: 1 }) },
     retour(t2, fin + 0.05)];
 }
 export const dureeDe = (p: Plan[]) => p.reduce((s, x) => s + x.ms, 0);
@@ -176,6 +202,9 @@ export function bruitsDe(scene: Scene, plans: Plan[], arme: WeaponKey, v: UnitTy
   const pc = plans.find(p => p.nom === 'chute')!, touche = () => { const s = v === 'cavalier' ? 1.25 : CHUTES[nom!]!.sol; let u = 0; while (u < 1 && (pc.f(u, 0).b ?? 0) < s) u += 0.02; return Math.min(u, 0.95) * pc.ms; }; // le corps touche le sol
   const fin = [{ k: 'A20', dans: coup, force: 0.7 }, { k: cri, dans: chute + 60 }, { k: 'A16', dans: chute + (scene === 'duel' ? 1330 : scene === 'kanabo' ? 700 : touche()), surPic: true }] as const;
   if (g === 'fleche') return [{ k: 'A5', dans: debutDe(plans, 'corde') + 150 }, { k: 'A6', dans: debutDe(plans, 'visee') + 450, surPic: true }, { k: 'A10', dans: coup - 130, surPic: true }, ...fin];
+  if (g === 'cheval') { const pas = Array.from({ length: scene === 'galop' ? 7 : 2 }, (_, i) => ({ k: 'D5' as Bruit, dans: debutDe(plans, 'elan') + 40 + i * 230, force: 0.8 }));
+    return scene === 'galop' ? [...pas, { k: COUP[arme], dans: coup - 60, surPic: true }, { k: IMPACT[arme], dans: coup, surPic: true }, ...fin, ...[0, 1, 2, 3].map(i => ({ k: 'D5' as Bruit, dans: chute + 80 + i * 240, force: 0.6 - i * 0.12 }))]
+      : [...pas, { k: 'A17', dans: debutDe(plans, 'elan') + 520, force: 0.9 }, { k: IMPACT.kanabo, dans: coup, surPic: true }, ...fin, { k: 'D5', dans: chute + 760 }]; }
   if (libre) return [{ k: g === 'duel' ? 'A25' : 'D7', dans: 300, force: 0.5 }, { k: 'D7', dans: debutDe(plans, 'elan') + 250, surPic: true, force: 0.7 }, { k: COUP[arme], dans: coup - 60, surPic: true }, { k: IMPACT[arme], dans: coup, surPic: true }, ...fin];
   if (g === 'kanabo') return [{ k: 'A12', dans: debutDe(plans, 'pied') + 380, surPic: true }, { k: 'A14', dans: debutDe(plans, 'pied') + 420, force: 0.8 }, { k: 'D7', dans: debutDe(plans, 'genoux') + 80 }, { k: COUP[arme], dans: coup - 60, surPic: true }, { k: IMPACT[arme], dans: coup, surPic: true }, ...fin];
   return [{ k: g === 'duel' ? 'A25' : 'D7', dans: 300, force: 0.5 }, { k: g === 'duel' ? COUP[arme] : 'D7', dans: debutDe(plans, g === 'duel' ? 'garde' : 'coup') + 350, surPic: true, force: 0.7 }, { k: arme === 'yumi' ? 'A7' : COUP[arme], dans: coup - 60, surPic: true }, { k: IMPACT[arme], dans: coup, surPic: true }, ...fin];
@@ -244,6 +273,49 @@ export class Pantin {
   }
 }
 
+/** Un os tourné pour que `de` aille vers `vers` (directions dans le monde). */
+function orienter(o: THREE.Object3D, de: THREE.Vector3, vers: THREE.Vector3) {
+  const R = new THREE.Quaternion().setFromUnitVectors(de.normalize(), vers.clone().normalize()), w = o.getWorldQuaternion(new THREE.Quaternion()).premultiply(R);
+  o.quaternion.copy(o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); o.updateWorldMatrix(false, true);
+}
+const GALOP = Object.fromEntries(Object.entries(DONNEES.galop.os).map(([n, v]) => [n, i16(v)]));
+/** Cavalier et cheval : galop, cheval cabré, bras du sabre. Les os reprennent leur pose avec `rendre`. */
+export class Monture {
+  private os = new Map<string, THREE.Object3D>(); private repos: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[] = []; private corps: THREE.Object3D;
+  constructor(private racine: THREE.Object3D) {
+    this.corps = racine.getObjectByName('corps')!; this.repos.push({ o: this.corps, q: this.corps.quaternion.clone(), p: this.corps.position.clone() });
+    racine.traverse(o => { if (!(o as THREE.Bone).isBone) return; const n = o.name.replace(/_\d+$/, '').replace(/[^A-Za-z]/g, ''); if (!this.os.has(n)) this.os.set(n, o); this.repos.push({ o, q: o.quaternion.clone(), p: o.position.clone() }); });
+  }
+  get complet() { return Object.keys(GALOP).every(n => this.os.has(n)); }
+  rendre() { this.repos.forEach(x => { x.o.quaternion.copy(x.q); x.o.position.copy(x.p); }); }
+  /** `foulee` : nombre de foulées faites. */
+  galoper(foulee: number) {
+    const N = DONNEES.galop.n, k = ((foulee % 1) + 1) % 1 * N, i = Math.floor(k) % N, b = new THREE.Quaternion();
+    for (const [n, v] of Object.entries(GALOP)) this.os.get(n)?.quaternion.fromArray(v, i * 4).normalize().slerp(b.fromArray(v, (i + 1) % N * 4).normalize(), k - Math.floor(k));
+    this.corps.position.y += 0.05 * Math.sin(foulee * 2 * PI); // le corps monte et descend à chaque foulée
+  }
+  /** Debout sur ses pattes arrière, qui restent posées où elles étaient ; les pattes avant se replient devant lui. */
+  cabrer(k: number, t: number) {
+    if (k <= 0) return; const X = new THREE.Vector3(1, 0, 0), tourne = (n: string, a: number) => { this.os.get(n)?.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(X, a * k)); }, pied = () => { this.racine.updateMatrixWorld(true); return ['rearToeL', 'rearToeR'].map(n => this.os.get(n)!.getWorldPosition(new THREE.Vector3())).reduce((a, b) => a.add(b)).multiplyScalar(0.5); };
+    const avant = pied(), bat = 0.16 * Math.sin(t * 9);
+    this.corps.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(X, -0.72 * k));
+    for (const c of ['L', 'R']) { const s = c === 'L' ? 1 : -1; tourne('rearUpr' + c, 0.3); tourne('rearLwr' + c, 0.42); tourne('rearHorselink' + c, -0.12); tourne('frontUpr' + c, -0.5 + s * bat); tourne('frontLwr' + c, -0.45 - s * 0.12); tourne('frontLeg' + c, 1.35 + s * (0.2 - bat)); tourne('frontHorselink' + c, 0.5); }
+    tourne('neck', 0.22);
+    const m = pied(), e = avant.sub(m); this.corps.position.add(e.applyQuaternion(this.corps.parent!.getWorldQuaternion(new THREE.Quaternion()).invert()).divideScalar(this.corps.parent!.getWorldScale(new THREE.Vector3()).x)); this.racine.updateMatrixWorld(true);
+  }
+  /** Bras droit : la main à `m` (longueurs de bras depuis l'épaule ; avant, droite, haut), la lame vers `l`. */
+  sabrer(w: THREE.Object3D | null, m: P3, l: P3, axe: THREE.Vector3, flanc: THREE.Vector3) {
+    const [A, E, H] = ['RightArm', 'RightForeArm', 'RightHand'].map(n => this.os.get(n)); if (!A || !E || !H) return; this.racine.updateMatrixWorld(true);
+    const P = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()), dir = ([a, b, c]: P3) => new THREE.Vector3().addScaledVector(axe, a).addScaledVector(flanc, b).setY(c), a = P(A), e = P(E), h = P(H), l1 = a.distanceTo(e), l2 = e.distanceTo(h);
+    const v = dir(m).multiplyScalar(l1 + l2), d = Math.min(v.length(), (l1 + l2) * 0.985); v.normalize(); // coude : vers le dehors et le bas
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), c = dir([-0.5, 0.7, -0.6]); c.addScaledVector(v, -c.dot(v)).normalize();
+    const coude = a.clone().addScaledVector(v, x).addScaledVector(c, y), main = a.clone().addScaledVector(v, d);
+    orienter(A, e.sub(a), coude.clone().sub(a)); orienter(E, P(H).sub(P(E)), main.sub(P(E))); if (w) orienter(H, w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(w.localToWorld(new THREE.Vector3())), dir(l));
+  }
+}
+/** Bras du cavalier : levé, au contact, derrière lui ; main puis lame (avant, droite, haut). */
+const BRAS: [P3, P3][] = [[[-0.15, 0.35, 0.85], [-0.55, 0.15, 0.85]], [[0.5, 0.7, -0.42], [0.5, 0.85, -0.12]], [[-0.55, 0.62, -0.3], [-0.85, 0.45, 0.12]]];
+
 // ---------- la scène ----------
 export interface Acteur { id: number; obj: THREE.Group; /** sa case */ to: THREE.Vector3; type: UnitType; weapon: WeaponKey; af: AnimFig; ctl: AnimCtl }
 export interface Lieu { scene: THREE.Scene; camera: THREE.PerspectiveCamera; figures: THREE.Group; /** repères à cacher */ caches: THREE.Object3D[]; obstacles: { x: number; z: number }[]; hauteur: (x: number, z: number) => number; demi: { x: number; z: number }; nuit: boolean; vent: (dt: number) => void }
@@ -266,34 +338,40 @@ export class CoupDecisif {
   /** début (heure de l'arène) */ t0 = 0;
   /** pour les tests et l'interface */ plan = '';
   private axe: THREE.Vector3; private flanc: THREE.Vector3; private origine: THREE.Vector3; private milieu: THREE.Vector3; private dir: number; private cote = 1;
+  private monture: Monture | null = null;
   private pa: Pantin | null; private pv: Pantin | null; private ma: Meneur; private mv: Meneur; private D: number; private T = 0;
   private trait3d = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
   private traces: { t: number; a: THREE.Vector3; b: THREE.Vector3 }[] = [];
   private depart: { p: THREE.Vector3; q: THREE.Quaternion; fov: number; near: number };
   private vu: { o: THREE.Object3D; v: boolean }[] = [];
-  private recul: number | null = null; private repos: { pose: Pose; h: THREE.Vector3; cap: number } | null = null;
+  private recul: number | null = null; private ecart = 0; private repos: { pose: Pose; h: THREE.Vector3; cap: number } | null = null;
   private vol: THREE.Group | null = null; private vise: { de: THREE.Vector3; d: THREE.Vector3; long: number; k: number; tot: number; plante: THREE.Matrix4 } | null = null;
   private armeV: THREE.Object3D | null; private armeV0 = new THREE.Matrix4();
   private dernier = -1; private taire: (() => void) | null = null; private etat: Etat = { vent: 1 };
   constructor(private a: Acteur, private v: Acteur, private l: Lieu, private image: Developpe, choix: (g: Genre, ok: (s: Scene) => boolean) => Scene) {
     const d = v.to.clone().sub(a.to); d.y = 0; this.D = d.length(); this.axe = d.normalize(); this.flanc = new THREE.Vector3(-this.axe.z, 0, this.axe.x); this.dir = Math.atan2(this.axe.x, this.axe.z);
     this.genre = genreDe(a, v, !!a.af.clips.shoot); this.milieu = a.to.clone().add(v.to).multiplyScalar(0.5);
-    this.scene = choix(this.genre, s => this.tient(s)); this.fiche = SCENES[this.scene];
+    const cheval = this.genre === 'cheval' && a.af.horse ? new Monture(a.obj) : null;
+    if (this.genre === 'cheval' && !(cheval?.complet && scenesDe('cheval').some(s => this.tient(s)))) this.genre = 'bref'; // pas la place de galoper ni de se cabrer : le coup du jeu
+    this.scene = choix(this.genre, s => this.tient(s)); this.fiche = SCENES[this.scene]; if (this.fiche.genre === 'cheval') this.genre = 'cheval';
     const monte = !!a.af.horse || !!v.af.horse, T = a.ctl.secondes('attack') * PORTE(a.type);
-    this.plans = plansDe(this.scene, this.D, T, monte ? 1.3 : 1); this.duree = dureeDe(this.plans);
-    this.origine = this.scene === 'duel' ? this.milieu : this.genre === 'kanabo' || this.fiche.libre ? v.to : a.to;
+    this.plans = plansDe(this.scene, this.D, T, monte ? 1.3 : 1, !!v.af.horse); this.duree = dureeDe(this.plans);
+    this.origine = this.scene === 'duel' ? this.milieu : this.genre === 'kanabo' || this.genre === 'cheval' || this.fiche.libre ? v.to : a.to;
     this.pa = a.af.horse ? null : new Pantin(a.obj, a.af); this.pv = v.af.horse ? null : new Pantin(v.obj, v.af);
     this.ma = new Meneur(a.ctl, () => a.ctl.play(this.genre === 'fleche' ? 'shoot' : 'attack', 0, this.genre === 'fleche' ? LACHER : undefined));
     this.mv = new Meneur(v.ctl, () => v.ctl.play('death'));
     const c = l.camera; this.depart = { p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, near: c.near };
     this.armeV = this.arme(v); if (this.armeV) { this.armeV.updateMatrix(); this.armeV0.copy(this.armeV.matrix); }
     this.trait3d.name = 'sillage'; this.trait3d.frustumCulled = false; this.trait3d.renderOrder = 7; this.trait3d.visible = false; l.scene.add(this.trait3d);
-    this.cote = a.af.horse && this.genre === 'bref' ? 1 : this.choisirCote(); // à cheval, il frappe sur sa droite
+    this.monture = this.fiche.genre === 'cheval' ? cheval : null;
+    this.cote = a.af.horse && (this.genre === 'bref' || this.genre === 'cheval') ? 1 : this.choisirCote(); // à cheval, il frappe sur sa droite
     this.T = T;
   }
   /** Cette scène tient-elle ici ? Personne ne tombe dans un rocher, ni sur l'archer quand il est tout près. */
   private tient(s: Scene) {
-    const f: Fiche = SCENES[s], n = f.chute; if (!n || this.v.af.horse) return true; if (s === 'flecheGenoux' && this.D < 2.2) return false;
+    const f: Fiche = SCENES[s], n = f.chute; if (s === 'cabre' && this.v.af.horse) return false; // deux chevaux nez à nez : ils se traverseraient
+    if (s === 'galop' && this.l.obstacles.some(o => { const r = new THREE.Vector3(o.x, 0, o.z).sub(this.v.to), x = r.dot(this.axe); return x > -3.4 && x < 2.8 && Math.abs(r.dot(this.flanc) + 0.5) < 0.75; })) return false;
+    if (!n || this.v.af.horse) return true; if (s === 'flecheGenoux' && this.D < 2.2) return false;
     const [x, z] = ({ chute: [0, -1.1], chuteG: [0.95, 0], chuteD: [-1.3, 0], chuteF: [0, 1.3], chuteP: [0, -1.4] } as Partial<Record<NomGeste, [number, number]>>)[n]!, p = this.v.to.clone().addScaledVector(this.axe, -z).addScaledVector(this.flanc, x);
     return !this.l.obstacles.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.75);
   }
@@ -301,7 +379,7 @@ export class CoupDecisif {
   private pt(p: P3, cote = this.cote) { return this.origine.clone().setY(0).addScaledVector(this.axe, p[0]).addScaledVector(this.flanc, p[1] * cote).setY(p[2]); }
   /** Le coup peut se filmer des deux côtés : on garde celui où rien ne gêne, plutôt au-dessus des cases que dans les fourrés. */
   private choisirCote() {
-    const gene = (c: number) => { let s = c < 0 ? 0.3 : 0;
+    const gene = (c: number) => { let s = c < 0 !== !!this.fiche.libre?.perce ? 0.3 : 0; // estocade : du côté où son propre sabre ne cache pas la lame
       for (const p of this.plans) for (const u of [0, 1]) { const e = p.f(u, u * p.ms / 1000); if (!e.cam) continue;
         const o = this.pt(e.cam.p, c), d = this.milieu.clone().sub(o).setY(0), n = d.length(); d.normalize();
         for (const x of this.l.obstacles) { const r = new THREE.Vector3(x.x - o.x, 0, x.z - o.z), k = r.dot(d); if (k > -0.4 && k < n && r.addScaledVector(d, -k).length() < 0.62) s += 1; }
@@ -338,7 +416,7 @@ export class CoupDecisif {
       if (genre === 'duel') { this.placer(a, this.milieu, dir - PI / 2, (ha[0] - 0.92) * s, ha[2] * s); this.placer(v, this.milieu, dir - PI / 2, (hv[0] - 0.92) * s, hv[2] * s); } // le duel se joue le long de x, son milieu à 0,92
       else { this.placer(a, v.to.clone().addScaledVector(this.axe, -2.66 * s), dir, ha[0] * s, ha[2] * s); this.placer(v, v.to.clone().addScaledVector(this.axe, 0.33 * s * S((e.b! - 1.28) / 0.4)), dir + PI, hv[0] * s, hv[2] * s); } // il recule sous le coup de pied
     } else {
-      if (this.fiche.libre) this.frapper(e.a, this.fiche.libre); else { this.ma.aller(Math.min(e.a, genre === 'fleche' ? 1.42 : 9)); this.placer(a, a.to, dir - (genre === 'fleche' ? this.fig(a).userData.shootYaw as number || 0 : 0));
+      if (this.monture) this.chevaucher(e); else if (this.fiche.libre) this.frapper(e.a, this.fiche.libre); else { this.ma.aller(Math.min(e.a, genre === 'fleche' ? 1.42 : 9)); this.placer(a, a.to, dir - (genre === 'fleche' ? this.fig(a).userData.shootYaw as number || 0 : 0));
       if (genre === 'bref') this.elancer(e.a); }
       if (pv) { // en garde, puis il tombe
         const nom = this.fiche.chute!, k = pv.ht * this.ech(v);
@@ -351,21 +429,30 @@ export class CoupDecisif {
     a.obj.updateMatrixWorld(true); this.coucherArme(!!e.aTerre && this.scene === 'kanabo'); v.obj.updateMatrixWorld(true);
     if (genre === 'fleche') this.tirer(e);
     if (e.retour) { // le vainqueur reprend sa place et sa pose
-      const k = this.fiche.libre ? 1 : e.retour, f = this.fig(a); // coup seul : l'image change de plan, il est déjà à sa place
+      this.monture?.rendre(); const k = this.fiche.libre || this.monture ? 1 : e.retour, f = this.fig(a); // coup seul : l'image change de plan, il est déjà à sa place
       a.obj.position.lerp(a.to, k); f.rotation.y += angleDiff(f.rotation.y, this.repos.cap) * k;
       if (pa) { this.repos.pose.forEach((q, n) => pa.os.get(n)?.quaternion.slerp(q, k)); pa.os.get('Hips')?.position.lerp(this.repos.h, k); }
     }
   }
+  /** Cavalier : où est son cheval, son allure, son bras. */
+  private chevaucher(e: Etat) {
+    const { a, v, D } = this, m = this.monture!, va = e.va ?? -D, galop = this.scene === 'galop'; m.rendre(); this.ma.aller(e.a!);
+    this.placer(a, v.to.clone().addScaledVector(this.axe, va).addScaledVector(this.flanc, galop ? (v.af.horse ? -0.85 : -0.56) : -0.1), this.dir); if (e.retour) return;
+    if (galop) m.galoper(va / 1.5); else m.cabrer(e.cabre || 0, e.va! * 6);
+    const b = e.bras || 0, i = Math.min(1, Math.floor(b)), k = b - i, mix = (j: 0 | 1) => BRAS[i][j].map((x, n) => L(x, BRAS[i + 1][j][n], k)) as P3; if (this.a.weapon !== 'yumi') m.sabrer(this.arme(a), mix(0), mix(1), this.axe, this.flanc);
+  }
   /** Coup seul de Mixamo : l'attaquant est placé pour que le milieu de sa lame touche au moment du coup, quelle que soit l'arme. */
-  private frapper(t: number, { geste: n, T, passe }: Libre) {
+  private frapper(t: number, { geste: n, T, passe, perce }: Libre) {
     const { a, v, dir } = this, pa = this.pa!, s = this.ech(a) * pa.ht;
     const poser = (t: number, o: THREE.Vector3) => { const h = pa.hanches(n, t); pa.appliquer(pa.pose(n, t), h[1]); this.placer(a, o, dir, h[0] * s, h[2] * s); };
     if (this.recul === null) {
       poser(T, v.to); a.obj.updateMatrixWorld(true); const w = this.arme(a), p = w ? w.localToWorld(new THREE.Vector3(0, this.longueur(w) * 0.6, 0)).sub(v.to).dot(this.axe) : 1, hanches = pa.hanches(n, T)[2] * s;
-      this.recul = passe ? hanches : Math.max(hanches + 0.98, Math.min(hanches + 1.18, p + 0.08));
+      const bout = w ? w.localToWorld(new THREE.Vector3(0, this.longueur(w), 0)).sub(v.to) : null;
+      this.ecart = perce && bout ? -bout.dot(this.flanc) : 0; // la lame passe au milieu du corps
+      this.recul = passe ? hanches : perce && bout ? bout.dot(this.axe) - 0.34 : Math.max(hanches + 0.98, Math.min(hanches + 1.18, p + 0.08));
     }
     const o = v.to.clone().addScaledVector(this.axe, -this.recul); if (passe) o.addScaledVector(this.axe, 1.9 * S((t - T + 0.62) / 0.85) - 0.95).addScaledVector(this.flanc, -0.5);
-    poser(t, o);
+    if (perce) o.addScaledVector(this.flanc, this.ecart); poser(t, o);
   }
   private longueur(w: THREE.Object3D) { let l = 0; w.traverse(o => { const g = (o as THREE.Mesh).geometry; if (g) { if (!g.boundingBox) g.computeBoundingBox(); l = Math.max(l, g.boundingBox!.max.y); } }); return l; }
   /** Coup du jeu : ici, l'homme avance vraiment sur sa cible, et le cavalier passe à sa hauteur, elle sur sa droite. */
@@ -434,7 +521,7 @@ export class CoupDecisif {
   /** Dessine l'image de cet instant. */
   dessiner(r: THREE.WebGLRenderer) {
     const { e, l } = { e: this.etat, l: this.l }, c = l.camera, acteurs = [this.a.obj, this.v.obj, ...(this.vol ? [this.vol] : [])], caches: THREE.Object3D[] = [];
-    if (e.cam) { const D = c.position.distanceTo(this.milieu); l.figures.children.forEach(o => { if (acteurs.includes(o as THREE.Group) || !o.visible) return; if (o.position.distanceTo(c.position) < D + 0.9 || o.position.distanceTo(this.milieu) < 1.3) { o.visible = false; caches.push(o); } }); }
+    if (e.cam) { const D = c.position.distanceTo(this.milieu); l.figures.children.forEach(o => { if (acteurs.includes(o as THREE.Group) || !o.visible) return; const x = o.position.clone().sub(this.v.to).setY(0); if (o.position.distanceTo(c.position) < D + 0.9 || this.scene === 'galop' && Math.abs(x.dot(this.flanc)) < 1.2 || o.position.distanceTo(this.milieu) < 1.3) { o.visible = false; caches.push(o); } }); }
     const R: Rendu = { flou: e.flou || 0, sol: e.sol || [0, 0], vig: e.vig || 0, encre: e.encre || 0, trait: e.trait || 0, clair: l.nuit && e.cam ? 1.35 : 1, courbe: e.encre ? this.courbe() : null };
     this.image.dessiner(r, l.scene, c, e.cam ? R : null, acteurs, this.trait3d.visible ? this.trait3d : null, this.milieu);
     caches.forEach(o => { o.visible = true; });
@@ -443,7 +530,7 @@ export class CoupDecisif {
   finir(passe: boolean) {
     if (passe) this.taire?.();
     const c = this.l.camera, d = this.depart; c.fov = d.fov; c.near = d.near; c.position.copy(d.p); c.quaternion.copy(d.q); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    this.vu.forEach(x => { x.o.visible = x.v; }); this.vu = []; if (this.vol) this.l.figures.remove(this.vol); this.l.scene.remove(this.trait3d); this.trait3d.geometry.dispose(); this.trait3d.material.dispose(); this.image.vider();
+    this.vu.forEach(x => { x.o.visible = x.v; }); this.vu = []; if (this.vol) this.l.figures.remove(this.vol); this.l.scene.remove(this.trait3d); this.trait3d.geometry.dispose(); this.trait3d.material.dispose(); this.image.vider(); this.monture?.rendre();
     this.a.obj.position.copy(this.a.to); this.fig(this.a).rotation.y = this.dir;
     if (passe || !this.repos) this.v.obj.visible = false;
   }

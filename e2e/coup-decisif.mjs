@@ -55,14 +55,14 @@ for (const [nom, arme, y] of [['kanabo', 'kanabo', 3], ['fleche', 'yumi', 1]]) {
 }
 // 4. ton chef tombe sous le coup de l'adversaire : lui aussi attend la fin de la scène
 await scene([['roi', 'katana', 2, 4, { hp: 1 }], ['soldat', 'katana', 5, 7]], [['cavalier', 'katana', 2, 3]], { actif: 951 });
-await page.evaluate(() => window.kenbuDebug.reprendreArene()); v = await plan('chute', 'chef', true); if (!/^bref/.test(v.jouees)) note('ton chef', JSON.stringify(v)); await page.keyboard.press('Enter'); await finie();
+await page.evaluate(() => window.kenbuDebug.reprendreArene()); v = await plan('chute', 'chef', true); if (!/^(galop|cabre)$/.test(v.jouees)) note('ton chef', JSON.stringify(v)); await page.keyboard.press('Enter'); await finie();
 
 // les autres scènes (Hervé, 26/12/2026 : plusieurs variations) : chacune se joue en entier, les deux hommes bien dans l'image quand elle se fige (à l'arc, le vaincu seul : gros plan)
-for (const [nom, type, arme, y, contre = 'soldat'] of [['puissant', 'roi', 'nodachi', 3], ['descendant', 'soldat', 'katana', 3], ['passe', 'soldat', 'wakizashi', 3], ['genou', 'hatamoto', 'katana', 3], ['estoc', 'roi', 'wakizashi', 3], ['tour', 'soldat', 'kanabo', 3], ['balayage', 'roi', 'kanabo', 3], ['masse', 'hatamoto', 'kanabo', 3], ['flecheFace', 'soldat', 'yumi', 1], ['flecheGenoux', 'monomi', 'yumi', 1], ['brefCote', 'monomi', 'wakizashi', 3], ['brefCote', 'cavalier', 'katana', 3, 'roi'], ['brefCote', 'soldat', 'katana', 3, 'cavalier']]) {
+for (const [nom, type, arme, y, contre = 'soldat'] of [['puissant', 'roi', 'nodachi', 3], ['descendant', 'soldat', 'katana', 3], ['passe', 'soldat', 'wakizashi', 3], ['genou', 'hatamoto', 'katana', 3], ['estoc', 'roi', 'wakizashi', 3], ['tour', 'soldat', 'kanabo', 3], ['balayage', 'roi', 'kanabo', 3], ['masse', 'hatamoto', 'kanabo', 3], ['flecheFace', 'soldat', 'yumi', 1], ['flecheGenoux', 'monomi', 'yumi', 1], ['brefCote', 'monomi', 'wakizashi', 3], ['galop', 'cavalier', 'katana', 3, 'cavalier'], ['cabre', 'cavalier', 'nodachi', 3, 'roi'], ['brefCote', 'soldat', 'katana', 3, 'cavalier']]) {
   await scene([[type, arme, 2, 4]], [[contre, 'katana', 2, y, { hp: 1 }]]); await vouloir(nom); await frapper(951); await plan('entree', null, true);
   const r = await page.evaluate(() => { const a = window.kenbuArena3d, c = a.film.c; delete c.avancer; let t = c.t0, bon = 0, vus = null; const plans = new Set(), ecran = x => { const p = x.obj.position.clone(); p.y += 0.8; p.project(a.camera); return [p.x, p.y].map(v => +v.toFixed(2)); };
     for (; t < c.t0 + c.duree; t += 40) { if (!c.avancer(t)) break; plans.add(c.plan); if (c.plan === 'estampe' && !vus) vus = [ecran(c.a), ecran(c.v)]; bon += [c.a.obj, c.v.obj].every(o => Number.isFinite(o.position.x + o.position.y + o.position.z)) ? 0 : 1; } c.avancer = () => true; return { s: c.scene, plans: [...plans].join(), bon, vus }; });
-  if (r.s !== nom || r.bon || !/^entree,.*coup,estampe,chute,retour$/.test(r.plans) || !r.vus || (arme === 'yumi' ? r.vus[1] : r.vus.flat()).some(v => Math.abs(v) > 0.95)) note(nom, JSON.stringify(r));
+  if (r.s !== nom || r.bon || !/^entree,.*coup,estampe,(plante,)?chute,retour$/.test(r.plans) || !r.vus || (arme === 'yumi' ? r.vus[1] : r.vus.flat()).some(v => Math.abs(v) > 0.95)) note(nom, JSON.stringify(r));
   await page.mouse.click(500, 300); await finie();
 }
 // sans rien imposer : jamais deux fois de suite la même
