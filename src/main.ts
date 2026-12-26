@@ -786,7 +786,8 @@ function turnTag() {
   el.classList.toggle('warn', show && S.DRAW_TURNS - g.calm <= 10);
   // rouleau de l'objectif (campagne), dès le placement ; pas dans l'arène
   const ob = $('objectif'); ob.hidden = arena !== null || !g.objective || (g.phase !== 'play' && g.phase !== 'placement');
-  ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc);
+  const aPlacer = g.phase === 'placement' && !!placing?.length;
+  ob.classList.toggle('grand', aPlacer); ob.innerHTML = ob.hidden ? '' : goalScroll(g, esc, aPlacer);
 }
 /** PC : pion sélectionné, à gauche du bandeau (portrait, nom, vie en lames, chiffres nus), puis la chip du terrain où il se trouve. */
 function selChip() {
