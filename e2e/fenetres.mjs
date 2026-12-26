@@ -104,6 +104,9 @@ async function tour(width, height) {
   if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Automatiques' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
   await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
   await click('#menu'); await click('#aOpt'); for (const o of ['son', 'affichage', 'raccourcis', 'langue', 'partie']) { await click(`[data-onglet=${o}]`); await verifie('options-' + o, '#modalBody', 1); }
+  await click('[data-onglet=apropos]'); await verifie('options-apropos', '#modalBody', 1); await click('#voirLicences');
+  if (!/SIL OPEN FONT LICENSE[^]*three\.js authors/i.test(await page.textContent('.opage'))) note('licences' + suf, 'textes de licence absents'); await page.screenshot({ path: `shots/fenetres-licences${suf}.png` });
+  await click('#finLicences'); if (!/œuvre de fiction/.test(await page.textContent('.opage'))) note('licences' + suf, '« Retour » ne ramène pas à « À propos »');
   await click('[data-onglet=affichage]'); if (await page.textContent('#modal [data-regle^="vmode:"].on') !== 'Plan simple') note('options' + suf, 'vue du plateau mal montrée'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
   const regl = await page.evaluate(() => ({ ouvert: !document.getElementById('modal').hidden, on: [...document.querySelectorAll('#modal .dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), s: JSON.parse(localStorage.getItem('kenbu.settings.v1')) }));
   if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));

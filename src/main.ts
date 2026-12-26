@@ -14,14 +14,15 @@ import * as S from './engine/board';
 import * as Arena from './engine/arena';
 import type { Game, Unit, ClanEntry, CombatReport, Combat, KanaboMode, Player, TerrainKey } from './engine/board';
 import type { ArenaState } from './engine/arena';
-import { token, kamon, kamonIcon, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, levee, bonusIcon, troupeIcon } from './ui/pictos';
+import { token, TEAM, CLAN_NAME, shieldIcon, rankIcon, topMarks, chevIcon, levee, bonusIcon, troupeIcon } from './ui/pictos';
 import { decide } from './ui/pick';
 import { curseurArme, weaponPicto } from './ui/weaponArt';
 import { statPicto, terrainPicto } from './ui/statPictos';
 import { turnTagText } from './ui/turnTag';
 import { ORBIT_KEY } from './ui/zoomPan';
 import { poserEtiquettes } from './ui/etiquettes';
-import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, type Essai } from './ui/son';
+import { jouer, volumeSons, reglerVolume, vus as sonsVus, sonPret, optionsSon, reglerSon, essayerSon, forceVoix, type Essai } from './ui/son';
+import { dejaVue, jouerOuverture } from './ui/ouverture';
 import { pickTheme, THEME_KEY } from './ui/theme';
 { // ambiance de couleur (essai) : avant le premier affichage
   const k = pickTheme(location.search, localStorage.getItem(THEME_KEY));
@@ -32,7 +33,7 @@ import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { motArme, phraseClan, titreArme } from './ui/armeTexte';
 import { survolCase } from './ui/survolCase';
 import { weaponImg } from './ui/weaponImages';
-import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, etoiles, chiffres } from './ui/bandeau';
+import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, emblemeTitre, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
@@ -48,6 +49,7 @@ import imgDefaite from './assets/fin/defaite.webp';
 import { boutonVisage, ouvrirGalerie } from './ui/galerie';
 import { ouvrirUsages, TITRE as TITRE_USAGES, usagesVus } from './ui/usages';
 import { ouvrirClans } from './ui/clans';
+import { pageApropos, pageLicences } from './ui/apropos';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
@@ -650,7 +652,7 @@ function departPage(o: { titre: string; gauche: string; cap: number; chef: boole
   const manque = nameMsg || o.manque;
   return `<div class="depart" role="dialog" aria-modal="true" aria-label="${o.titre}"><div class="dfond"></div><div class="dpage">
     <div class="dreg"><h2>${o.titre}</h2>${o.gauche}</div>
-    <div class="dclan"><div class="dtete"><h3>${kamonIcon(0, 26)}Ton clan</h3><span class="dban">${rangChev(o.cap, 20, reste)}<span><small>Levée :</small> ${pts} sur ${o.cap}</span></span></div>
+    <div class="dclan"><div class="dtete"><h3>${emblemeTitre(0, 26)}Ton clan</h3><span class="dban">${rangChev(o.cap, 20, reste)}<span><small>Levée :</small> ${pts} sur ${o.cap}</span></span></div>
       ${recruter}${clan.length ? `<div class="dgrille">${pions}${libres}</div>` : presentation(o.vide)}</div>
     <div class="dpied">${manque ? `<span class="manque" role="alert">${esc(manque)}</span>` : ''}${o.pied}</div></div></div>`;
 }
@@ -667,7 +669,7 @@ function campSetupPage(pts: number) {
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
     gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. Deux années perdues de suite, et le shogun reprend tes terres.</p>
       <img class="dchat" src="${imgOmi}" alt="">
-      <h3>${kamonIcon(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
+      <h3>${emblemeTitre(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });
 }
@@ -706,6 +708,7 @@ function optionsContenu(o: Onglet) {
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
   if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`;
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
+  if (o === 'apropos') return pageApropos();
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
 }
 function showOptions(o: Onglet = onglet) {
@@ -1301,7 +1304,7 @@ function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
   else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
   if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
   const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
-  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), ...(!usagesVus().length ? [] : [b('aUsages', TITRE_USAGES)]), b('aHelp', 'Règles du jeu'), b('aOpt', 'Options'));
+  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), ...(!usagesVus().length ? [] : [b('aUsages', TITRE_USAGES)]), b('aHelp', 'Règles du jeu'), b('aIntro', 'Revoir l\'introduction'), b('aOpt', 'Options'));
   l.push(b('aQuit', 'Quitter'));
   return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
 }
@@ -1329,6 +1332,7 @@ $('accueil').addEventListener('click', e => {
   if (b.id === 'aClans') { ouvrirClans('#aClans'); return; }
   if (b.id === 'aUsages') { ouvrirUsages('#aUsages'); return; }
   if (b.id === 'aHelp') { showTuto(0); return; }
+  if (b.id === 'aIntro') { jouerOuverture(forceVoix()); return; }
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
@@ -1349,6 +1353,7 @@ $('modal').addEventListener('click', e => {
   if (b.dataset.bonus) return; // schéma rejoué par la page des règles
   if (b.dataset.chapitre) { showTuto(+b.dataset.chapitre); return; }
   if (b.id === 'tSkip') { $('modal').hidden = true; $('modalBody').innerHTML = ''; return; } // vidé : le film s'arrête
+  if (b.id === 'voirLicences' || b.id === 'finLicences') { const p = document.querySelector<HTMLElement>('.opage')!, voir = b.id === 'voirLicences'; p.innerHTML = voir ? pageLicences() : pageApropos(); p.scrollTop = 0; $(voir ? 'finLicences' : 'voirLicences').focus(); return; }
   if (b.id === 'sonEssai') { b.disabled = true; $('sonDit').textContent = 'Écoute…'; void essayerSon().then(r => { const d = document.getElementById('sonDit'); if (d) d.textContent = DIT_ESSAI[r]; b.disabled = false; }); return; }
   if (b.dataset.onglet) { showOptions(b.dataset.onglet as Onglet); return; }
   if (b.id === 'guideGo') { lancerGuide(); return; }
@@ -1374,7 +1379,7 @@ window.kenbuDebug = { campDebug, get vueFixe() { return !!b3d?.vueFixe; }, get c
     if (!indemnes) g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
-  }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, kamon, TEAM, portraitsLoaded, portraitCount,
+  }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, TEAM, portraitsLoaded, portraitCount,
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
@@ -1425,4 +1430,6 @@ initCampaign({
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
+// l'ouverture : une seule fois, au tout premier lancement (?ouverture la rejoue)
+if (qs.has('ouverture') || !dejaVue() && !qs.has('notuto') && !qs.has('essai')) jouerOuverture(forceVoix());
 if (qs.get('essai') === 'decors') ouvrirAtelier();

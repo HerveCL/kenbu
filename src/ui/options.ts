@@ -8,6 +8,7 @@ export const ONGLETS = [
   { id: 'partie', kj: '戦', t: 'Partie' },
   { id: 'raccourcis', kj: '鍵', t: 'Raccourcis' },
   { id: 'langue', kj: '語', t: 'Langue' },
+  { id: 'apropos', kj: '者', t: 'À propos' },
 ] as const;
 export type Onglet = typeof ONGLETS[number]['id'];
 
