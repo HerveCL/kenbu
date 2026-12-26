@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard, vnoise } from '../src/ui/nature3d';
 import { abordsDe, PONT_BOUT } from '../src/ui/abords';
+import { DEBARCADERE, enceinte, LAC_Y, rive } from '../src/ui/fortLac';
 import { FONDS, LIEUX_BATAILLE, lieuPartie, lieuProvince, lireLieu } from '../src/ui/lieux';
 import { orbitDir, TILT_BAS } from '../src/ui/zoomPan';
 import { setSaison } from '../src/ui/saisons';
@@ -19,7 +20,7 @@ const cadreDe = (cells: S.Hex[]) => { const l = cells.map(c => ({ x: toWorld(c.q
 
 test('abords : aucune case ne bouge, ni chemin ni torrent sur les cases, même avec une grille plus grande', () => {
   S.setSize(5, 'allonge');
-  for (const cells of [S.CELLS.slice(), grande]) for (const lieu of LIEUX_BATAILLE) {
+  for (const cells of [S.CELLS.slice(), grande]) for (const lieu of [...LIEUX_BATAILLE, 'fort'] as const) {
     const { l, cadre } = cadreDe(cells), a = abordsDe(lieu, cadre, vnoise);
     for (const c of l) for (let k = 0; k < 13; k++) { // centre et tour de chaque case
       const x = c.x + (k ? Math.cos(k * Math.PI / 6) * 0.95 : 0), z = c.z + (k ? Math.sin(k * Math.PI / 6) * 0.95 : 0), d = Math.min(...l.map(q => Math.hypot(x - q.x, z - q.z)));
@@ -68,4 +69,22 @@ test('ferme et pont de Meshy : modèles légers et fins, lumière sur les fenêt
   assert.ok(devant > 20 && cote > 10, `barreaux : ${devant} devant, ${cote} sur le côté`);
   const q = P.attributes.position; let m = -1e9, haut = 0; for (let i = 0; i < q.count; i++) m = Math.max(m, q.getX(i)); for (let i = 0; i < q.count; i++) if (q.getX(i) > m - 0.03 && Math.abs(q.getZ(i)) < 0.3) haut = Math.max(haut, q.getY(i));
   assert.ok(Math.abs(haut - PONT_BOUT) < 0.05, 'bout du tablier à ' + haut.toFixed(3));
+});
+test('fort d\'Ōmi (Hervé, 26/12/2026) : lac et fort hors des cases, rien ne flotte ni ne se noie, dans les quatre saisons', () => {
+  S.setSize(5, 'allonge'); const cells = S.CELLS.slice(), { l, cadre } = cadreDe(cells), a = abordsDe('fort', cadre, vnoise), loin = (x: number, z: number) => Math.min(...l.map(c => Math.hypot(x - c.x, z - c.z)));
+  for (const s of ['printemps', 'ete', 'automne', 'hiver'] as const) for (const pays of ['plaine', 'riziere'] as const) {
+    setSaison(s); const n = natureBoard({ cells, terrain: S.makeTerrain(42, true), pays, zone: S.zoneOf, sx: SX, objets: true, lieu: 'fort' }), g = n.group.getObjectByName('abords')!, un = (k: string) => n.poses.filter(p => p.k === k);
+    assert.strictEqual(un('fort-porte').length, 1); assert.strictEqual(un('fort-tour').length, 2); assert.strictEqual(un('fort-logis').length, 1); assert.strictEqual(un('pont').length, 1);
+    for (const p of [...un('fort-porte'), ...un('fort-tour'), ...un('fort-logis'), ...un('pont')]) assert.ok(loin(p.x, p.z) > 2.2, p.k + ' trop près des cases');
+    for (const p of [...un('fort-porte'), ...un('fort-tour'), ...un('fort-logis')]) assert.ok(p.y > LAC_Y + 0.15, p.k + ' les pieds dans l\'eau');
+    const [porte] = un('fort-porte'), [pont] = un('pont'); assert.ok(porte.z > cadre.fond - 1.5, 'porte hors de la vue habituelle'); assert.ok(n.height(pont.x, pont.z) < LAC_Y - 0.2, 'pas d\'eau sous le pont');
+    assert.strictEqual(n.feux.length, 2); // corbeilles à feu, allumées le soir
+    for (const p of n.poses.filter(p => ['pin', 'pin2', 'pin3', 'matsu', 'cedre-jeune', 'cedre-loin', 'arbre', 'bambou', 'falaise', 'dresse'].includes(p.k))) assert.ok(n.height(p.x, p.z) > LAC_Y - 0.05 || loin(p.x, p.z) < 1.3, `${p.k} dans le lac en ${(p.x - cadre.cx).toFixed(1)}, ${(p.z - cadre.fond).toFixed(1)}`);
+    let f = 0; g.traverse(o => { const q = (o as THREE.Mesh).geometry; if (q) { f += (q.index ? q.index.count : q.attributes.position.count) / 3; for (const v of q.attributes.position.array) if (!Number.isFinite(v)) assert.fail('point perdu'); } }); assert.ok(f < 70000, f + ' facettes');
+  }
+  for (const c of l) assert.ok(rive(c.x - cadre.cx, c.z - cadre.fond) > 1.5 && enceinte(c.x - cadre.cx, c.z - cadre.fond) < -1.2, 'lac ou fort sur une case'); assert.ok(a.chemin(cadre.cx + DEBARCADERE[0], cadre.fond + DEBARCADERE[1]) < 0.4, 'le pont ne mène pas au chemin');
+}, 60000);
+test('fort d\'Ōmi : réservé à la bataille du château, visible dans l\'atelier, modèles légers et fins', () => {
+  assert.ok(FONDS.some(f => f.id === 'fort')); assert.ok(!(LIEUX_BATAILLE as string[]).includes('fort')); assert.strictEqual(lireLieu('?lieu=fort'), 'fort'); assert.match(readFileSync('src/ui/campagne.ts', 'utf8'), /n\.kind === 'chateau' \? 'fort'/);
+  for (const [n, max] of [['porte', 45000], ['tour', 26000], ['logis', 43000]] as const) { const g = forme(JSON.parse(readFileSync(`src/assets/decor/fort-${n}.json`, 'utf8'))), f = g.index!.count / 3; assert.ok(f > 20000 && f < max, `${n} : ${f} facettes`); assert.ok(existsSync(`src/assets/decor/fort-${n}.webp`)); }
 });
