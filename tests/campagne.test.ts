@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
+import * as An from '../src/engine/annees';
 import { visages } from '../src/engine/names';
 import { cleVisage, KAMON, nbVisages, personnage } from '../src/engine/personnages';
 // Mode campagne (fiche « Kenbu – Mode campagne », choix d'Hervé le 21/12/2026). Mesures longues : SIM=1 N=100 npx vitest run tests/campagne.test.ts (résultats dans /tmp/sim.txt) ; FROM=31 et AI=normal pour partager une mesure entre plusieurs lancements
@@ -366,10 +367,9 @@ test('Kamon raconte, il ne combat pas (Hervé, 26/12/2026) : jamais proposé ni 
 
 const byGoal: Record<string, { n: number; won: number; met: number; turns: number }> = {};
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
-function campaign(seed: number, ai: S.AiLevel = 'normal') {
-  const c = C.newCampaign({ seed, ai, clan: CLAN });
+function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN })) {
   let battles = 0, wins = 0, guard = 0;
-  while (c.status === 'en_cours' && guard++ < 20) {
+  while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
     const opts = C.choices(c);
     const wounded = c.clan.some(m => m.wounds.length);
     const nd = opts.find(n => wounded && n.kind === 'village') || opts.find(n => n.kind === 'bataille') || opts[0];
@@ -388,7 +388,7 @@ function campaign(seed: number, ai: S.AiLevel = 'normal') {
       }
     } else if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* pas de place */ } }
     // camp : soins, puis recrues
-    if (c.status !== 'en_cours') break;
+    if (c.status !== 'en_cours' || c.hiver) break;
     c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
     while (c.status === 'en_cours' && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
@@ -423,9 +423,30 @@ test('une campagne complète se joue jusqu\'au bout', () => {
   const N = +(process.env.N || 40), from = +(process.env.FROM || 1);
   for (const ai of (process.env.AI ? [process.env.AI] : ['facile', 'normal']) as S.AiLevel[]) {
     let won = 0, b = 0, w = 0, dead = 0, koku = 0, releves = 0;
-    for (let i = from; i < from + N; i++) { const r = campaign(i, ai); if (r.c.status === 'gagnee') won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; releves += r.c.log.filter(l => / devient taishō| prend le commandement/.test(l)).length; }
+    for (let i = from; i < from + N; i++) { const r = campaign(i, ai); if (r.c.hiver?.gagnee) won++; b += r.battles; w += r.wins; dead += r.c.memorial.length; koku += r.c.koku; releves += r.c.log.filter(l => / devient taishō| prend le commandement/.test(l)).length; }
     out(`campagne contre ${ai} (N=${N} dès ${from}) : gagnées ${Math.round(100 * won / N)} %, batailles ${(b / N).toFixed(1)} dont gagnées ${Math.round(100 * w / Math.max(1, b))} %, morts ${(dead / N).toFixed(1)}, taishō remplacés ${(releves / N).toFixed(1)}, koku restant ${(koku / N).toFixed(0)}`);
     Object.entries(byGoal).filter(([k]) => k.startsWith(ai + ' ')).forEach(([k, s]) => out(`  ${k} : ${s.n} batailles, gagnées ${Math.round(100 * s.won / s.n)} %, objectif rempli ${Math.round(100 * s.met / s.n)} %, ${(s.turns / s.n).toFixed(1)} tours`));
+  }
+}, 3600000);
+/** L'hiver du joueur simulé : il garde ses vétérans, laisse partir les blessés, complète la levée. */
+export function hiverIA(c: C.Campaign) {
+  const a = c.hiver!.adieu; if (a) An.repondre(c, a.raison === 'veteran' ? 'non' : 'oui', An.eleves(c)[0]?.cid ?? null);
+  if (An.sansChef(c)) { const l = An.disponibles(c).sort((x, y) => y.xp - x.xp); if (l.length) An.nommerHiver(c, l[0].cid); else An.appeler(c, 'roi', 'katana'); }
+  An.disponibles(c).sort((x, y) => y.xp - x.xp).forEach(m => { if (!c.hiver!.partent.includes(m.cid) && S.TYPES[m.type].cost <= An.placeDepart(c)) An.choisir(c, m.cid); });
+  while (An.placeDepart(c) > 0) An.appeler(c, An.placeDepart(c) >= 2 ? 'cavalier' : 'soldat', An.placeDepart(c) >= 2 ? 'yumi' : 'nodachi');
+  An.partir(c);
+}
+(process.env.SIM ? test : test.skip)('mesures : les années du clan', () => {
+  const N = +(process.env.N || 20), from = +(process.env.FROM || 1), ai = (process.env.AI || 'normal') as S.AiLevel, fin = +(process.env.FIN || 4), sortie = process.env.SORTIE || '/tmp/annees.txt';
+  if (process.env.XPAN) JSON.parse(process.env.XPAN).forEach((x: number, k: number) => { C.XP_ANNEE[k] = x; }); // essayer une autre force des ennemis
+  for (let i = from; i < from + N; i++) {
+    let r = campaign(i, ai), k = 0; const c = r.c;
+    while (k++ < 12) {
+      const b = c.annees![c.annees!.length - 1], suite = c.annees!.length > 1 && !c.annees![c.annees!.length - 2].gagnee;
+      appendFileSync(sortie, JSON.stringify({ i, an: b.annee, gagnee: b.gagnee, rejouee: suite, batailles: r.battles, gagnees: r.wins, xp: c.clan.map(m => m.xp), village: (c.village || []).length, koku: c.koku, status: c.status }) + '\n');
+      if (c.status !== 'en_cours' || b.annee >= fin) break;
+      hiverIA(c); r = campaign(i + c.annees!.length * 1000, ai, c);
+    }
   }
 }, 3600000);
 
