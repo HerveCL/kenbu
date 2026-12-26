@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import DONNEES from '../src/assets/coups/coups.json';
-import { bruitsDe, decisif, dureeDe, etatA, genreDe, Pantin, plansDe, SCENES, scenesDe, tirer, type Genre, type Scene } from '../src/ui/coupDecisif';
+import { BRAS, bruitsDe, decisif, dureeDe, etatA, genreDe, Monture, Pantin, plansDe, SCENES, scenesDe, tirer, type Genre, type Scene } from '../src/ui/coupDecisif';
 import type { UnitType } from '../src/engine/board';
 
 const h = (id: number, owner: 0 | 1, type: UnitType) => ({ id, owner, type });
@@ -95,4 +95,21 @@ describe('gestes repris par les figurines', () => {
   it('à la fin de chaque chute, il est à terre', () => {
     for (const s of TOUTES) { const n = (SCENES[s] as { chute?: 'chute' }).chute; if (!n) continue; const { racine, os, pantin } = homme(), p = plansDe(s, 2.5), b = p.at(-1)!.f(0, 0).b!; pantin.appliquer(pantin.pose(n, b), pantin.hanches(n, b)[1]); racine.updateMatrixWorld(true); expect(os.get('Hips')!.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(0.45); }
   });
+});
+
+// Hervé, 26/12/2026 : dans ses deux scènes, le cavalier ne tenait pas son sabre (poignée à côté du poing, lame du côté du petit doigt, poignet tordu)
+describe('le cavalier tient son sabre', () => {
+  const X = new THREE.Vector3(0, 0, 1), Z = new THREE.Vector3(-1, 0, 0);
+  ['levé', 'au contact', 'derrière lui'].forEach((nom, n) => it('bras ' + nom, () => { const [m, l] = BRAS[n];
+    const { racine, os } = homme(), main = os.get('RightHand')!, coude = os.get('RightForeArm')!, w = new THREE.Group(); w.position.set(0, 0.085, 0.02); w.quaternion.set(0.3, 0.1, 0.5, 0.8).normalize(); main.add(w);
+    const q0 = w.quaternion.clone(), p0 = w.position.clone(), h0 = main.quaternion.clone(), mt = new Monture(racine); mt.sabrer(w, m, l, X, Z); racine.updateMatrixWorld(true);
+    const dans = (v: THREE.Vector3) => v.applyQuaternion(w.quaternion), lame = dans(new THREE.Vector3(0, 1, 0)), monde = lame.clone().applyQuaternion(main.getWorldQuaternion(new THREE.Quaternion())), voulu = new THREE.Vector3().addScaledVector(X, l[0]).addScaledVector(Z, l[1]).setY(l[2]).normalize();
+    expect(monde.dot(voulu)).toBeGreaterThan(0.999); // la lame va où la scène le demande
+    expect(lame.x).toBeLessThan(-0.5); expect(lame.z).toBeGreaterThan(0.5); // côté pouce de cette main
+    expect(dans(new THREE.Vector3(1, 0, 0)).y).toBeGreaterThan(0.9); // le tranchant du côté des doigts
+    expect(w.position.y).toBeGreaterThan(0.13); // au creux des doigts, pas contre le poignet
+    const doigts = new THREE.Vector3(0, 1, 0).applyQuaternion(main.getWorldQuaternion(new THREE.Quaternion())), bras = main.getWorldPosition(new THREE.Vector3()).sub(coude.getWorldPosition(new THREE.Vector3())).normalize();
+    expect(THREE.MathUtils.radToDeg(doigts.angleTo(bras))).toBeLessThan(60); // poignet jamais cassé
+    mt.rendre(); expect(w.quaternion.angleTo(q0)).toBeLessThan(1e-6); expect(w.position.distanceTo(p0)).toBeLessThan(1e-9); expect(main.quaternion.angleTo(h0)).toBeLessThan(1e-6); // après la scène, la prise du jeu revient
+  }));
 });

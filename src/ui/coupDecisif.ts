@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import DONNEES from '../assets/coups/coups.json';
 import type { Player, UnitType, WeaponKey } from '../engine/board';
-import type { AnimCtl, AnimFig } from './anim3d';
+import { GRIP, type AnimCtl, type AnimFig } from './anim3d';
 import { fleche, trainee } from './arc3d';
 import { Developpe, type Rendu } from './estampeVivante';
 import { COUP, IMPACT, jouer, lot, type Bruit } from './son';
@@ -279,15 +279,19 @@ function orienter(o: THREE.Object3D, de: THREE.Vector3, vers: THREE.Vector3) {
   o.quaternion.copy(o.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); o.updateWorldMatrix(false, true);
 }
 const GALOP = Object.fromEntries(Object.entries(DONNEES.galop.os).map(([n, v]) => [n, i16(v)]));
+/** Du repère « lame, tranchant » à celui des armes du jeu : lame en +y, tranchant en +x (côté bombé). */
+const TRANCHANT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)));
+/** Creux du poing des deux cavaliers (repère de leur main droite, comme `GRIP`) : leurs doigts se referment plus loin du poignet que ceux des figurines à pied. */
+const CREUX = (() => { const y = new THREE.Vector3(0, 1, 0).addScaledVector(GRIP.r.axis, -GRIP.r.axis.y).normalize(); return GRIP.r.at.clone().addScaledVector(y, 0.07).addScaledVector(GRIP.r.axis.clone().cross(y), -0.043); })();
 /** Cavalier et cheval : galop, cheval cabré, bras du sabre. Les os reprennent leur pose avec `rendre`. */
 export class Monture {
-  private os = new Map<string, THREE.Object3D>(); private repos: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[] = []; private corps: THREE.Object3D;
+  private os = new Map<string, THREE.Object3D>(); private repos: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[] = []; private corps: THREE.Object3D; private prise: { w: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 } | null = null;
   constructor(private racine: THREE.Object3D) {
     this.corps = racine.getObjectByName('corps')!; this.repos.push({ o: this.corps, q: this.corps.quaternion.clone(), p: this.corps.position.clone() });
     racine.traverse(o => { if (!(o as THREE.Bone).isBone) return; const n = o.name.replace(/_\d+$/, '').replace(/[^A-Za-z]/g, ''); if (!this.os.has(n)) this.os.set(n, o); this.repos.push({ o, q: o.quaternion.clone(), p: o.position.clone() }); });
   }
   get complet() { return Object.keys(GALOP).every(n => this.os.has(n)); }
-  rendre() { this.repos.forEach(x => { x.o.quaternion.copy(x.q); x.o.position.copy(x.p); }); }
+  rendre() { this.repos.forEach(x => { x.o.quaternion.copy(x.q); x.o.position.copy(x.p); }); if (this.prise) { this.prise.w.quaternion.copy(this.prise.q); this.prise.w.position.copy(this.prise.p); } }
   /** `foulee` : nombre de foulées faites. */
   galoper(foulee: number) {
     const N = DONNEES.galop.n, k = ((foulee % 1) + 1) % 1 * N, i = Math.floor(k) % N, b = new THREE.Quaternion();
@@ -310,11 +314,21 @@ export class Monture {
     const v = dir(m).multiplyScalar(l1 + l2), d = Math.min(v.length(), (l1 + l2) * 0.985); v.normalize(); // coude : vers le dehors et le bas
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), c = dir([-0.5, 0.7, -0.6]); c.addScaledVector(v, -c.dot(v)).normalize();
     const coude = a.clone().addScaledVector(v, x).addScaledVector(c, y), main = a.clone().addScaledVector(v, d);
-    orienter(A, e.sub(a), coude.clone().sub(a)); orienter(E, P(H).sub(P(E)), main.sub(P(E))); if (w) orienter(H, w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(w.localToWorld(new THREE.Vector3())), dir(l));
+    orienter(A, e.sub(a), coude.clone().sub(a)); orienter(E, P(H).sub(P(E)), main.sub(P(E))); if (w) this.empoigner(w, E, H, dir(l));
+  }
+  /** Le sabre passe dans le poing, la lame du côté du pouce, et le poignet prolonge l'avant-bras (Hervé, 26/12/2026 : il ne tenait pas son sabre).
+   *  La prise du jeu convient à sa pose d'attente, pas à un bras levé : la lame y sort du côté du petit doigt. `rendre` la remet. */
+  private empoigner(w: THREE.Object3D, E: THREE.Object3D, H: THREE.Object3D, lame: THREE.Vector3) {
+    if (!this.prise) this.prise = { w, q: w.quaternion.clone(), p: w.position.clone() }; const Y = new THREE.Vector3(0, 1, 0), g = GRIP.r.axis.clone().negate(); w.position.copy(CREUX).multiplyScalar(this.prise.p.length() / GRIP.r.at.length());
+    const repere = (a: THREE.Vector3, b: THREE.Vector3) => { const y = b.clone().addScaledVector(a, -b.dot(a)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, y, a.clone().cross(y))); };
+    w.quaternion.copy(repere(g, Y)).multiply(TRANCHANT);
+    const bras = H.getWorldPosition(new THREE.Vector3()).sub(E.getWorldPosition(new THREE.Vector3())).normalize(), but = repere(lame.normalize(), bras).multiply(repere(g, Y).invert()), monde = () => E.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(but);
+    const q = monde(), os = H.position.clone().normalize(), t = os.dot(new THREE.Vector3(q.x, q.y, q.z)), tour = new THREE.Quaternion(os.x * t, os.y * t, os.z * t, q.w).normalize(); if (tour.w < 0) tour.set(-tour.x, -tour.y, -tour.z, -tour.w); // l'avant-bras prend sa part de la torsion, sinon le poignet se vrille
+    E.quaternion.multiply(new THREE.Quaternion().slerp(tour, 0.65)); E.updateWorldMatrix(false, true); H.quaternion.copy(monde()); H.updateWorldMatrix(false, true);
   }
 }
 /** Bras du cavalier : levé, au contact, derrière lui ; main puis lame (avant, droite, haut). */
-const BRAS: [P3, P3][] = [[[-0.15, 0.35, 0.85], [-0.55, 0.15, 0.85]], [[0.5, 0.7, -0.42], [0.5, 0.85, -0.12]], [[-0.55, 0.62, -0.3], [-0.85, 0.45, 0.12]]];
+export const BRAS: [P3, P3][] = [[[-0.15, 0.35, 0.85], [-0.9, 0.12, 0.48]], [[0.5, 0.7, -0.42], [0.12, 0.98, 0.08]], [[-0.55, 0.62, -0.3], [0, 0.82, 0.57]]];
 
 // ---------- la scène ----------
 export interface Acteur { id: number; obj: THREE.Group; /** sa case */ to: THREE.Vector3; type: UnitType; weapon: WeaponKey; af: AnimFig; ctl: AnimCtl }
