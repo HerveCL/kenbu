@@ -6,18 +6,18 @@ import * as A from '../src/engine/arena';
 const U = (id, owner, type, weapon, extra) => Object.assign({ id, owner, type, weapon, q: 0, r: 0, xp: 0, leftZone: true, revealed: false }, extra || {});
 const combat = (att, def, terrain) => ({ q: 0, r: 0, terrain: terrain || 'plaine', att, def });
 
-test('arène 6×8 : défenseurs en haut, attaquants en bas, obstacles jamais sur les rangées de départ, passage toujours possible', () => {
+test('arène 6×10 : défenseurs en haut, attaquants en bas, obstacles jamais sur les rangées de départ, passage toujours possible', () => {
   for (const t of ['plaine', 'bambou', 'colline', 'riziere']) for (let seed = 1; seed < 40; seed++) {
     const a = A.create(combat([U(1, 0, 'soldat', 'katana'), U(2, 0, 'soldat', 'katana'), U(3, 0, 'soldat', 'katana')], [U(9, 1, 'roi', 'katana')], t), { seed });
-    a.obs.forEach(k => { const [x, y] = k.split(',').map(Number); assert.ok(y >= 1 && y <= 6 && x >= 0 && x < 6); });
+    a.obs.forEach(k => { const [x, y] = k.split(',').map(Number); assert.ok(y >= 1 && y <= A.H - 2 && x >= 0 && x < 6); });
     assert.ok(a.fighters.filter(f => f.side === 'def').every(f => f.y === 0));
-    assert.ok(a.fighters.filter(f => f.side === 'att').every(f => f.y === 7));
+    assert.ok(a.fighters.filter(f => f.side === 'att').every(f => f.y === A.H - 1));
     if (t === 'bambou') assert.ok(a.obs.size >= 5);
   }
 });
 
-test('arène de 6 cases de large et 8 de long (choix d\'Hervé) : jusqu\'à 4 combattants par camp sur leur rangée, sans doublon ni sortie', () => {
-  assert.strictEqual(A.W, 6); assert.strictEqual(A.H, 8);
+test('arène de 6 cases de large et 10 de long (choix d\'Hervé, 26/12/2026) : jusqu\'à 4 combattants par camp sur leur rangée, sans doublon ni sortie', () => {
+  assert.strictEqual(A.W, 6); assert.strictEqual(A.H, 10);
   for (let n = 1; n <= 4; n++) {
     const att = Array.from({ length: n }, (_, i) => U(10 + i, 0, 'soldat', 'katana')), def = Array.from({ length: n }, (_, i) => U(20 + i, 1, 'soldat', 'katana'));
     const a = A.create(combat(att, def), { seed: n });
@@ -26,17 +26,26 @@ test('arène de 6 cases de large et 8 de long (choix d\'Hervé) : jusqu\'à 4 co
   }
   // un pion peut traverser toute la longueur jusqu'à l'autre bout
   const a = A.create(combat([U(1, 0, 'cavalier', 'katana')], [U(2, 1, 'soldat', 'katana')]), { seed: 3 });
-  a.obs.clear(); const f = A.fighter(a, 1); f.x = 0; f.y = 7; f.move = 20;
+  a.obs.clear(); const f = A.fighter(a, 1); f.x = 0; f.y = A.H - 1; f.move = 20;
   assert.ok(A.reach(a, f).has('5,0'));
-  assert.ok(!A.reach(a, f).has('6,0') && !A.reach(a, f).has('0,8'));
+  assert.ok(!A.reach(a, f).has('6,0') && !A.reach(a, f).has('0,' + A.H));
+});
+
+test('arène de 10 de long : les obstacles gardent leur densité, et un cavalier au katana met au moins deux tours entiers à atteindre l\'archer d\'en face', () => {
+  for (const t of ['plaine', 'bambou', 'colline', 'riziere']) {
+    let n = 0; for (let seed = 1; seed <= 300; seed++) n += A.create(combat([U(1, 0, 'soldat', 'katana')], [U(9, 1, 'roi', 'katana')], t), { seed }).obs.size;
+    const [lo, hi] = A.OBST[t], prevu = (lo + hi) / 2 * A.W * A.H / 48; assert.ok(Math.abs(n / 300 - prevu) < 0.45, `${t} : ${n / 300} obstacles, ${prevu} prévus`);
+  }
+  const a = A.create(combat([U(1, 0, 'soldat', 'yumi')], [U(2, 1, 'cavalier', 'katana')]), { seed: 1 }); a.obs.clear();
+  const archer = A.fighter(a, 1), cav = A.fighter(a, 2); assert.ok(A.dist(archer, cav) - 1 >= cav.move * 2, 'il lui faut toute la longueur de deux marches (sur 8 de long, il lui en restait)');
 });
 
 test('le clan du joueur commence toujours en bas, même quand il défend', () => {
   for (let seed = 1; seed < 40; seed++) {
     const a = A.create(combat([U(9, 1, 'roi', 'katana')], [U(1, 0, 'soldat', 'katana', { q: 0, r: 0, leftZone: false }), U(2, 0, 'soldat', 'katana')]), { seed });
-    assert.ok(a.fighters.filter(f => f.owner === 0).every(f => f.y === 7), 'joueur en bas');
+    assert.ok(a.fighters.filter(f => f.owner === 0).every(f => f.y === A.H - 1), 'joueur en bas');
     assert.ok(a.fighters.filter(f => f.owner === 1).every(f => f.y === 0), 'IA en haut');
-    a.obs.forEach(k => { const y = +k.split(',')[1]; assert.ok(y >= 1 && y <= 6); });
+    a.obs.forEach(k => { const y = +k.split(',')[1]; assert.ok(y >= 1 && y <= A.H - 2); });
   }
 });
 
@@ -104,7 +113,7 @@ test('attaque au contact dans les 6 directions, et seulement là', () => {
 test('ligne de tir : la même dans les deux sens, sur toute l\'arène', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const a = A.create(combat([U(1, 0, 'soldat', 'yumi')], [U(2, 1, 'soldat', 'yumi')], 'bambou'), { seed });
-    for (let i = 0; i < 48; i++) for (let j = 0; j < 48; j++) { const p = { x: i % 6, y: i / 6 | 0 }, q = { x: j % 6, y: j / 6 | 0 }; assert.strictEqual(A.los(a, p, q), A.los(a, q, p), `${p.x},${p.y} ↔ ${q.x},${q.y}`); }
+    for (let i = 0; i < A.W * A.H; i++) for (let j = 0; j < A.W * A.H; j++) { const p = { x: i % 6, y: i / 6 | 0 }, q = { x: j % 6, y: j / 6 | 0 }; assert.strictEqual(A.los(a, p, q), A.los(a, q, p), `${p.x},${p.y} ↔ ${q.x},${q.y}`); }
   }
 });
 

@@ -50,7 +50,7 @@ import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { ArGrid } from './hexmath';
-import { dist, neighbors } from '../engine/arena';
+import { dist, neighbors, W, H } from '../engine/arena';
 import { drape, Bag } from './nature3d';
 import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM } from './board3d';
 
@@ -169,7 +169,7 @@ export class Arena3D {
   /** Pion qui garde encore la main à l'écran, ou null : le bandeau le montre aussi. */
   tenuId(key: string) { return this.tenu && key === this.key && !this.opts.fast() ? this.montre : null; }
   private key = '';
-  private g: ArGrid = { w: 6, h: 8 };
+  private g: ArGrid = { w: W, h: H };
   private raf = 0;
   private dirty = false;
   private visible = true;
@@ -246,7 +246,7 @@ export class Arena3D {
     this.sun.position.set(-9, 11, -7); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02;
-    Object.assign(this.sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 60 });
+    Object.assign(this.sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 60 });
     this.sun.shadow.camera.updateProjectionMatrix();
     const hemi = new THREE.HemisphereLight(0xc4ccd8, 0x4a3a2a, 1.7);
     this.scene.add(this.sun, this.sun.target, hemi);
@@ -632,13 +632,13 @@ export class Arena3D {
       return new THREE.SpriteMaterial({ fog: false, map: tex, transparent: true, depthWrite: false });
     });
   }
-  /** Pictos d'un pion : son état (ordre reçu, garde, côte à côte, rempart), et ce qui renforce le coup visé (la charge, deux contre un). */
+  /** Pictos d'un pion : son état (ordre reçu, garde, côte à côte, rempart), et ce qui renforce le coup visé (lame de renom, charge, deux contre un). */
   private bonusDe(f: ArenaFig): { etat: BonusPicto[]; effet: BonusPicto[] } {
     const vus = this.visee?.touches.find(t => t.id === f.id)?.why || [];
     const why = this.visee?.de ? vus.filter(k => k !== 'deux') : vus; // deux contre un : seulement quand les deux guerriers touchent vraiment l'ennemi, pas avant d'avoir avancé (Hervé, 25/12/2026)
     const garde = f.garde && (!this.visee?.touches.some(t => t.id === f.id) || why.includes('garde')); // le coup visé passe à travers : son picto s'efface
     return { etat: [...(f.ordre ? ['ordre' as const] : []), ...(this.ordres?.vise === f.id ? ['ordre' as const] : []), ...(garde ? ['garde' as const] : []), ...(f.cote && !why.includes('deux') ? ['cote' as const] : []), /* à deux contre un, il ne protège plus */ ...(f.rempart ? ['rempart' as const] : [])],
-      effet: (['deux', 'charge'] as const).filter(k => why.includes(k)) };
+      effet: (['renom', 'deux', 'charge'] as const).filter(k => why.includes(k)) };
   }
   /** Barre de PV (PV montrés : ceux d'avant le coup tant que le coup n'a pas porté, Hervé 21/12/2026). */
   private hpMesh(f: ArenaFig, hp: number) {

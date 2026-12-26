@@ -70,7 +70,7 @@ p = await souris(2, 5); await page.mouse.click(p.x, p.y); if ((await etat()).hp 
 
 // 3. bandeau le plus chargé du garde du corps (garde, repli, soin), aux largeurs de fenêtre courantes
 for (const [w, h] of [[1920, 1080], [1600, 900], [1366, 768], [1280, 720], [1100, 620]]) { await page.setViewportSize({ width: w, height: h });
-  await scene([['hatamoto', 'katana', 3, 6, { name: 'Kanbei', hp: 5, kit: 1, engage: true }], ['roi', 'katana', 3, 5], ['monomi', 'wakizashi', 5, 5]], garde[1]); await page.waitForTimeout(300); await range(w + ' px'); await photo('bandeau-' + w); }
+  await scene([['hatamoto', 'katana', 3, 8, { name: 'Kanbei', hp: 5, kit: 1, engage: true }], ['roi', 'katana', 3, 5], ['monomi', 'wakizashi', 5, 5]], garde[1]); await page.waitForTimeout(300); await range(w + ' px'); await photo('bandeau-' + w); }
 await page.setViewportSize({ width: 1600, height: 900 });
 
 await browser.close(); stop();

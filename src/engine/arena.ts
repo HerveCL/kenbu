@@ -1,9 +1,10 @@
-/* Kenbu – arène de combat tactique 6×8, cases hexagonales (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
+/* Kenbu – arène de combat tactique 6×10, cases hexagonales (sans affichage). 6 cases de large, 10 de long : les clans se font face sur la longueur
+   (Hervé, 14/12/2026 ; 10 au lieu de 8 le 26/12/2026 : un cavalier touchait l'archer dès le 2e tour une fois sur deux). */
 import { rng, level, stats, guarded, malus, maitre, replisOuverts, VALEUR, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
-export const W = 6, H = 8;
+export const W = 6, H = 10;
 export interface Pos { x: number; y: number }
 /* Cases hexagonales, comme sur le plateau (choix d'Hervé, 22/12/2026) : 6 voisines pour marcher, frapper, repousser et tirer.
    Une case se repère toujours par x (rangée en largeur) et y (en longueur) ; les rangées x impaires sont décalées d'une demi-case. */
@@ -21,6 +22,7 @@ export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2, 
 export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 1, nodachi: -1, kanabo: 0, yumi: 0 };
 /** Mouvement donné par l'arme à cette troupe : le nodachi ne ralentit pas le kiba-musha (arme familière). */
 export const mvtArme = (type: UnitType, weapon: WeaponKey) => malus(type, weapon, WMOVE[weapon]);
+/** Obstacles par terrain, comptés pour l'arène de 48 cases d'origine ; `create` garde la même densité quand elle s'agrandit. */
 export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL = VALEUR;
 const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
@@ -42,6 +44,8 @@ export interface Fighter extends Pos {
   bord: number;
   /** A déjà frappé ou été touché pendant ce combat (condition du repli). */
   engage?: boolean;
+  /** Lame de renom qui n'a pas encore frappé dans ce combat : DÉG +1. */
+  renom?: boolean;
   /** Taishō : a déjà donné son ordre pendant ce combat. */
   aOrdonne?: boolean;
   /** Sorti de l'arène par le bord de son camp, vivant. */
@@ -71,10 +75,10 @@ export interface ArenaState {
 }
 /** dmg = total exact des PV que la cible perdra (choc du kanabō compris) ; bump = dont 1 PV de choc ;
  *  also = second ennemi touché par le nodachi (avec ses dégâts). bump et also n'existent que s'ils s'appliquent ;
- *  why = ce qui change ce coup (charge, deux contre un, côte à côte, rempart, garde), déjà compté dans dmg ;
+ *  why = ce qui change ce coup (charge, deux contre un, côte à côte, rempart, garde, lame de renom), déjà compté dans dmg ;
  *  riposte = PV que l'attaquant perdra en retour, si la cible est en garde et survit. */
 export interface Target { id: number; dmg: number; kill: boolean; melee: boolean; bump?: number; also?: { id: number; dmg: number; kill: boolean }; why?: Why[]; riposte?: number }
-export type Why = 'charge' | 'deux' | 'cote' | 'rempart' | 'garde';
+export type Why = 'charge' | 'deux' | 'cote' | 'rempart' | 'garde' | 'renom';
 export type Action = { type: 'move'; x: number; y: number } | { type: 'attack'; id: number } | { type: 'soin'; id: number } | { type: 'garde' } | { type: 'ordre'; id: number } | { type: 'repli' } | { type: 'pass' };
 
 /** Nombre de cases entre deux cases. */
@@ -103,7 +107,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
   for (let tries = 0; tries < 50; tries++) {
     obs = new Set();
     const [lo, hi] = OBST[terrain];
-    const n = lo + Math.floor(rand() * (hi - lo + 1));
+    const n = Math.round((lo + Math.floor(rand() * (hi - lo + 1))) * W * H / 48);
     while (obs.size < n) obs.add(ck(Math.floor(rand() * W), 1 + Math.floor(rand() * (H - 2))));
     if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * W), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
     if (connected(obs)) break;
@@ -124,7 +128,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon], bord = side === 'def' ? defRow : H - 1 - defRow;
     return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: Math.max(1, st.hp - (u.perdu || 0)), max: st.hp, move: Math.max(1, mv),
-      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: bord, bord };
+      bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), ...(u.renom ? { renom: true } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: bord, bord };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
   const A: ArenaState = { terrain, obs, fighters: F, round: 0, order: [], idx: -1, active: null, moved: false, log: [], winner: null, kanabo: opts.kanabo || 'B', ...(opts.ai ? { ai: opts.ai } : {}), ...(opts.style ? { style: opts.style } : {}), ...(opts.repli?.length ? { repli: opts.repli.slice() } : {}) };
@@ -249,6 +253,7 @@ const riposteDe = (A: ArenaState, t: Fighter, f: Fighter, pos: Pos) => coup(A, t
  *  contre une garde qui tient, pas de charge et le coup est divisé par deux (au profit de celui qui se garde, 1 au moins). */
 function coup(A: ArenaState, f: Fighter, t: Fighter, melee: boolean, pos: Pos, elan?: number[][]): { dmg: number; why: Why[] } {
   let dmg = dmgOf(f, t, melee); const why: Why[] = [], deux = aDeux(A, f, t);
+  if (f.renom) { dmg++; why.push('renom'); }
   if (melee && deux) { dmg++; why.push('deux'); }
   else if (!deux && !f.pierce && dmg > 1 && coteACote(A, t)) { dmg--; why.push('cote'); }
   if (!f.pierce && dmg > 1 && rempart(A, t)) { dmg--; why.push('rempart'); }
@@ -351,11 +356,12 @@ export function doAttack(A: ArenaState, id: number) {
   const degats = new Map(hits.map(h => [h.id, coup(A, f, h, tg.melee, f, f.elan).dmg])); // comptés avant de frapper : le premier coup ne change pas le second
   const parts = hits.map(h => { const d = degats.get(h.id)!; h.hp -= d; if (h.hp <= 0) f.kills++; return name(h) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + hpTxt(h); });
   if (tg.melee) hits.forEach(h => { delete h.garde; }); // la garde ne vaut que pour le premier coup
+  delete f.renom; // le premier coup est donné
   const verb = tg.why?.includes('charge') ? (hits.length > 1 ? ' charge et balaie ' : ' charge ') : !tg.melee ? ' tire au yumi sur ' : hits.length > 1 ? ' balaie d\'un coup de nodachi ' : ' frappe ';
   A.log.push(cap(name(f)) + verb + parts.join(' et ') + '.');
   if (f.push && t.hp > 0) push(A, f, t, tient);
   if (tient && t.hp > 0) { // il a tenu : il rend le coup
-    const d = riposteDe(A, t, f, f); f.hp -= d; if (f.hp <= 0) t.kills++; A.riposte = { par: t.id, sur: f.id, dmg: d };
+    const d = riposteDe(A, t, f, f); delete t.renom; f.hp -= d; if (f.hp <= 0) t.kills++; A.riposte = { par: t.id, sur: f.id, dmg: d };
     A.log.push(cap(name(t)) + ' était en garde et riposte : ' + d + ' dégât' + (d > 1 ? 's' : '') + ' pour ' + name(f) + hpTxt(f) + '.');
   }
   nextActive(A);

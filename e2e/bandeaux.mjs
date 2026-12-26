@@ -75,7 +75,7 @@ await arene(); await page.waitForFunction(() => window.kenbuArena3d.figurines ==
 { const t = await place('#aPass'); if (!t || Math.abs(t.x - fin.x) > 45) note('arène', '« Terminer » pas au même endroit que « Finir le tour » ' + JSON.stringify({ t, fin })); }
 // la vue d'ensemble laisse la dernière rangée au-dessus de la partie sombre
 await page.keyboard.press('Space'); await page.waitForTimeout(150);
-{ const y = await page.evaluate(() => { const c = [0, 7].flatMap(x => [0, 5].map(y => window.kenbuArena3d.cellScreen(y, x)?.y ?? 0)); return { bas: Math.max(...c), H: innerHeight, bar: document.getElementById('actionbar').getBoundingClientRect().top }; }); if (y.bas > y.bar - 0.05 * y.H) note('arène', 'dernière rangée sous l\'encre ' + JSON.stringify(y)); }
+{ const y = await page.evaluate(() => { const c = [0, window.kenbuDebug.Arena.H - 1].flatMap(x => [0, 5].map(y => window.kenbuArena3d.cellScreen(y, x)?.y ?? 0)); return { bas: Math.max(...c), H: innerHeight, bar: document.getElementById('actionbar').getBoundingClientRect().top }; }); if (y.bas > y.bar - 0.05 * y.H) note('arène', 'dernière rangée sous l\'encre ' + JSON.stringify(y)); }
 await photo('arene-ensemble');
 const signes = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .steps .sg')].map(e => e.className.replace('sg ', '')).join());
 const s0 = await signes(), but0 = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); return d.Arena.assauts(A, f).size > 0; });

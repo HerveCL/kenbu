@@ -16,7 +16,7 @@ async function tour(width, height, relief) {
     await page.waitForFunction(b => [...document.querySelectorAll(b + ' img')].every(i => i.complete), boite); await page.mouse.move(3, height / 3); await page.waitForTimeout(80); await page.screenshot({ path: `shots/hiver-${nom}-${width}.png` });
     const r = await page.evaluate(boite => {
       const f = document.querySelector(boite), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
-      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.hintro,.htete,.hc,.henvoi,.hreste,.foot,.hnoms,.hgens,.hfin,.hgrand,.hcote,.htitre,.hrep')].filter(vu);
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.hintro,.htete,.hc,.henvoi,.hreste,.foot,.hnoms,.hgens,.hfin,.hgrand,.hcote,.htitre,.hrep,.arcarnet,.artete,.arqui,.arliste,.arfiche,.arforge,.argrand,.artrois,.arquoi,.arhaut,.arl')].filter(vu);
       const croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
       return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
         dehors: [...txt, ...f.querySelectorAll('button')].filter(e => { const q = e.getBoundingClientRect(); return vu(e) && !e.closest('.hfl') && (q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.bottom > innerHeight || q.right > innerWidth); }).map(mot),
@@ -26,13 +26,17 @@ async function tour(width, height, relief) {
     }, boite);
     for (const k of ['petits', 'dehors', 'coupes', 'croises']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
   };
-  const camp = f => page.evaluate(f), texte = s => page.textContent(s).catch(() => '');
+  const camp = (f, x) => page.evaluate(f, x), texte = s => page.textContent(s).catch(() => '');
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   // dernière étape : un vétéran et un mort dans le clan, puis le château
   const chateau = async plus => { await page.evaluate(plus => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.koku = 50;
     c.clan[1].xp = 11; c.clan[1].batailles = 7; c.clan.slice(2).forEach(m => { m.xp = 0; }); c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Kai', batailles: 3 });
     if (plus) { const T = ['roi', 'cavalier', 'soldat', 'hatamoto', 'monomi', 'soldat', 'soldat'], P = [2, 5, 3, 7, 4, 8, 9]; c.village = T.map((type, i) => ({ cid: 50 + i, type, weapon: 'nodachi', name: 'Kagemi' + 'abcdefg'[i], portrait: P[i], xp: 4, wounds: i % 3 ? [] : ['bras', 'cotes'], batailles: 4 }));
+      const H = (name, portrait, fin, x = {}) => ({ name, type: 'soldat', portrait, annee: 1, batailles: 11, fin, ...x }), R = (id, type, facture, x) => ({ id, type, facture, qualite: 'commande', ...x }); // râtelier : l'arme du premier mort, celle d'un chef, un yumi et un kanabō
+      c.nextArme = 900; c.surnoms = ['Sasa no yuki']; c.memorial.forEach(d => { d.vieux = true; }); c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Shimotsuke', batailles: 11, arme: 801, xp: 6 });
+      c.ratelier = [R(801, 'katana', 'shimada', { surnom: 'Sasa no yuki', poignee: 3, garde: 1, porteurs: [H('Zenbei', 12, { quoi: 'adieu', annee: 1 }), H('Yahei', 13, { quoi: 'change', annee: 1 }), H('Kisuke', 14, { quoi: 'change', annee: 1 }), H('Goro', 11, { quoi: 'mort', province: 'Shimotsuke', step: 4, annee: 1 })] }),
+        R(802, 'nodachi', 'odawara', { poignee: 5, garde: 5, porteurs: [H('Genba', 1, { quoi: 'pris', province: 'Shimotsuke', annee: 1 }, { clan: 'Kurogane', type: 'roi' })] }), R(803, 'yumi', 'nurigome', { porteurs: [H('Yahei', 13, { quoi: 'change', annee: 1 })] }), R(804, 'kanabo', 'ruban', { porteurs: [H('Zenbei', 14, { quoi: 'change', annee: 1 })] })];
       for (let i = 0; i < 9; i++) c.memorial.push({ name: 'Yoichi', type: 'soldat', portrait: 12 + i % 6, province: 'Shimotsuke', batailles: i }); }
     d.goto('carte'); }, plus); await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await page.waitForSelector('[data-act=accept]'); };
   await chateau(false);
@@ -66,9 +70,24 @@ async function tour(width, height, relief) {
   }
   // beaucoup de monde : dix hommes, dix morts
   await chateau(true); await click('[data-act=accept]'); await page.waitForSelector('.htitre'); await verifie('monde-village', '#campagne'); await click('.hband [data-act=carnet]'); await verifie('monde-morts', '.campagne .sheet');
+  // l'arme du mort : on la confie, on la reprend, on la confie encore
+  const confiee = () => camp(() => (window.kenbuDebug.campDebug.c.hiver.armes || []).map(x => x.arme + ':' + x.cid).join()), porte = await page.$eval('.arqui button:nth-child(3)', b => b.dataset.cid);
+  if (!/Sasa no yuki/.test(await texte('.arcarnet h3')) || !await page.$('.argarde.on')) dit('l\'arme du mort n\'est pas montrée au râtelier'); await click('.arqui button:nth-child(3)'); if (await confiee() !== '801:' + porte || !await page.$('.arqui .on')) dit('arme pas confiée : ' + await confiee()); await verifie('monde-morts-arme', '.campagne .sheet');
+  await click('.argarde'); if (await confiee()) dit('arme pas reprise'); await click(`.arqui [data-cid="${porte}"]`);
   await click('.hnoms [data-p=adieux]'); if (await page.$('[data-r=oui]')) await click('[data-r=oui]'); await verifie('monde-adieux', '.campagne .sheet'); await click('.hnoms [data-p=depart]'); await verifie('monde-depart', '.campagne .sheet');
-  const part = await page.$$eval('.hc.part', l => l.length); await click('.hc.part .hqui[data-act=choisir]'); if (await page.$$eval('.hc.part', l => l.length) !== part - 1) dit('un clic ne laisse pas un homme au village'); await verifie('monde-place', '.campagne .sheet');
+  const part = await page.$$eval('.hc.part', l => l.length), chef = await page.$eval('.hc.part .hqui[data-act=choisir]', b => b.dataset.cid); await click('.hc.part .hqui[data-act=choisir]'); if (await page.$$eval('.hc.part', l => l.length) !== part - 1) dit('un clic ne laisse pas un homme au village'); await verifie('monde-place', '.campagne .sheet');
+  // les armes du clan : la liste, une autre arme au clavier, sa fiche en pleine page qu'on feuillette, et Échap qui ramène pas à pas au carnet
+  if (!await page.$('.harmeb[data-arme="801"]')) dit('le départ ne montre pas l\'arme confiée'); await click('.harmc'); await page.waitForSelector('.arliste'); await verifie('armes', '.campagne .sheet'); const nom = () => texte('.arfiche .hnom, .seule h1'), n0 = await nom();
+  await page.keyboard.press('ArrowDown'); if (await nom() === n0) dit('la flèche du bas ne change pas d\'arme'); await click('.arl[data-arme="801"]'); await verifie('armes-confier', '.campagne .sheet'); await click('.arfiche .arvue'); await page.waitForSelector('.seule');
+  if (await nom() !== 'Sasa no yuki' || !/Goro/.test(await texte('.arpor')) || !await page.$('.seule .garde')) dit('fiche incomplète'); await verifie('arme-katana', '.campagne .sheet'); await page.keyboard.press('ArrowRight'); if (await nom() === 'Sasa no yuki') dit('la fiche ne se feuillette pas'); await verifie('arme-suivante', '.campagne .sheet');
+  await page.keyboard.press('Escape'); await page.waitForSelector('.arliste').catch(() => dit('Échap ne ramène pas aux armes')); for (const id of [803, 804]) { await click(`.arl[data-arme="${id}"]`); await click('.arfiche .arpres'); await page.waitForSelector('.seule'); await verifie('arme-' + id, '.campagne .sheet'); await click('[data-act=armesListe]'); }
+  await page.keyboard.press('Escape'); await page.waitForSelector('.p-depart').catch(() => dit('Échap ne ramène pas au carnet'));
+  await click(`.hqui[data-act=choisir][data-cid="${chef}"]`); // sans son taishō, l'armée ne part pas
   await click('.hhaut [data-act=village]'); await page.waitForSelector('.htitre'); await verifie('monde-village-pret', '#campagne');
+  // au printemps, il la porte ; au camp, la même page sans rien à confier
+  await camp(() => { const c = window.kenbuDebug.campDebug.c; if (c.hiver.adieu && !c.hiver.adieu.reponse) c.hiver.adieu.reponse = 'non'; }); await click('.hband [data-act=printemps]'); await page.waitForSelector('.cmapcv');
+  if (!await camp(cid => { const c = window.kenbuDebug.campDebug.c, m = [...c.clan, ...c.village].find(m => m.cid === +cid); return m?.arme?.id === 801 && m.weapon === 'katana' && m.arme.porteurs.at(-1).name === m.name; }, porte)) dit('l\'arme confiée n\'est pas portée au printemps');
+  await camp(() => window.kenbuDebug.campDebug.goto('camp')); await click('.foot [data-act=armes]'); await page.waitForSelector('.arliste'); if (await page.$('.arqui')) dit('on confie une arme en pleine marche'); await verifie('armes-camp', '.campagne .sheet'); await click('[data-act=armesFermer]'); await page.waitForSelector('.campement').catch(() => dit('« Fermer » ne ramène pas au camp')); if (width > 1100) await verifie('camp', '.campagne .sheet'); // en 1100, la page du camp défile
   await page.close(); console.log(width, 'fini');
 }
 await Promise.all([tour(1920, 1080, true), tour(1366, 768, false), tour(1100, 600, false)]);
