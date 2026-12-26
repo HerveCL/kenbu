@@ -35,7 +35,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-pc/.test(a.src)) note(name, 'accueil : mauvaise image de fond ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== (withSave ? 'aResume,' : '') + 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== 'aCamp,aProvNew,' + (withSave ? 'aResume,' : '') + 'aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }

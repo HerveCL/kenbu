@@ -25,13 +25,13 @@ const range = async (page, nom, sceaux) => {
 };
 for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 600]]) { // mise en page du menu, avec toutes ses entrées
   const nom = 'menu-' + width, page = await ouvrir({ width, height }, { viewMode: '2d' });
-  await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
+  await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProvNew,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   // une campagne commencée, puis une partie en cours
   if (await page.$('.lien')) note(nom, 'lien « en commencer une autre » sans campagne'); await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.keyboard.press('Escape'); if (!await page.isVisible('#accueil') || !/^aCampResume,/.test(await ids(page))) note(nom, 'Échap sur la carte ne ramène pas au menu ' + await ids(page));
   await commencer(page); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar'));
   const avant = await etat(page); await page.evaluate(() => { window.kenbuPC = { quitter() { window.quitte = 1; }, plein(v) { window.pl = v; }, estPlein: () => !!window.pl }; });
-  await page.click('#menu'); if (await ids(page) !== 'aBack,aCampResume,aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées en pleine partie : ' + await ids(page));
+  await page.click('#menu'); if (await ids(page) !== 'aBack,aNew,aCampResume,aCamp,aProvNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées en pleine partie : ' + await ids(page));
   await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)); await page.mouse.move(5, 5); await page.screenshot({ path: `shots/${nom}.png` });
   await range(page, nom, 1);
   // « Découvrir » se déplie à la place du menu, sans fenêtre (choix D d'Hervé, 26/12/2026) ; « Retour » et Échap y ramènent, Échap ne quitte pas le menu
@@ -53,7 +53,10 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.keyboard.press('Escape'); if (await page.isVisible('#accueil') || await etat(page) !== avant) note(nom, 'Échap dans le menu ne ramène pas exactement à la partie');
   // une autre partie depuis le menu : l'ancienne se reprend toujours
   await page.keyboard.press('Escape'); await page.click('#aNew'); if (!await page.isVisible('#randClan')) note(nom, '« Bataille rapide » ne mène pas à la composition du clan');
-  await page.keyboard.press('Escape'); if (!/^aResume,/.test(await ids(page))) note(nom, 'la partie laissée n\'est plus proposée ' + await ids(page));
+  // la partie quittée et la campagne commencée se présentent de la même façon : même texte, où on en est dessous, même lien (Hervé, 26/12/2026)
+  const formes = () => page.evaluate(() => ['aCampResume', 'aResume'].map(id => { const b = document.getElementById(id), c = b && getComputedStyle(b), d = b?.nextElementSibling; return b && [c.font, c.color, c.backgroundColor, b.className, d.className, d.querySelector('.lien')?.textContent].join('|'); }));
+  await page.keyboard.press('Escape'); if (!/aResume,/.test(await ids(page))) note(nom, 'la partie laissée n\'est plus proposée ' + await ids(page));
+  const fo = await formes(); if (!fo[0] || fo[0] !== fo[1] || await page.$('#accueil .primary')) note(nom, 'parties en cours présentées différemment : ' + fo.join(' / ')); await range(page, nom + ' en cours', 0); await page.screenshot({ path: `shots/${nom}-en-cours.png` });
   await page.click('#aResume'); if (await etat(page) !== avant) note(nom, 'la partie laissée ne se reprend pas'); await page.close();
 }
 

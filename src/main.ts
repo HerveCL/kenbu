@@ -1297,23 +1297,23 @@ function hideAccueil() {
   $('accueil').hidden = true;
   if (menuEnJeu) { menuEnJeu = false; (document.activeElement as HTMLElement | null)?.blur(); for (const fn of enAttente.splice(0)) fn(); }
 }
-interface Entree { id: string; t: string; dit?: string; lien?: Entree; sep?: boolean }
+interface Entree { id: string; t: string; dit?: string; lien?: string; sceau?: boolean; sep?: boolean }
 let decouvre = false; // « Découvrir » est déplié à la place du menu
-/** Une entrée par ligne : la première porte le sceau ; sous une entrée, où on en est et, au besoin, un petit lien ; `sep` : un filet avant la ligne. */
-const lignesMenu = (l: Entree[], sceau = true) => l.map((x, i) => { const p = sceau && !i, sous = p || x.lien;
-  return `${x.sep ? '<span class="accsep"></span>' : ''}<button${p ? ' class="primary"' : ''} id="${x.id}">${x.t}${x.dit && !sous ? `<small>${x.dit}</small>` : ''}</button>${sous && x.dit ? `<span class="accou">${x.dit}${x.lien ? ` · <button class="lien" id="${x.lien.id}">${x.lien.t}</button>` : ''}</span>` : ''}`; }).join('');
-/** Le menu principal : jouer d'abord, puis « Découvrir », « Options » et « Quitter » (choix D d'Hervé, 26/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
+/** Une entrée par ligne ; dessous, où on en est et un petit lien pour en commencer une autre ; `sceau` : seulement pour revenir au jeu en pause ; `sep` : un filet avant la ligne. */
+const lignesMenu = (l: Entree[]) => l.map(x => `${x.sep ? '<span class="accsep"></span>' : ''}<button${x.sceau ? ' class="primary"' : ''} id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}${x.lien ? ` · <button class="lien" id="${x.lien}">en commencer une autre</button>` : ''}</span>` : ''}`).join('');
+/** Le menu principal : jouer d'abord, puis « Découvrir », « Options » et « Quitter » (choix D d'Hervé, 26/12/2026). Les trois façons de jouer ont toujours la même forme (cohérence
+    demandée par Hervé, 26/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement et tient lieu de la ligne du jeu en pause. */
 function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>): Entree[] {
-  const l: Entree[] = [], dansCampagne = menuEnJeu && campBattle && !campagneEnCours()?.genre, dansProvinces = menuEnJeu && campBattle && !!campagneEnCours()?.genre;
+  const p = readCampaign('provinces'), pause = !menuEnJeu ? '' : !campBattle ? 'rapide' : campagneEnCours()?.genre ? 'provinces' : 'campagne';
   const pions = (x: Game) => x.phase === 'placement' ? 'placement des pions' : `tour ${Math.floor(x.turnCount / 2) + 1}, ${[0, 1].map(o => x.units.filter(u => u.owner === o).length).join(' pions contre ')}`;
-  if (menuEnJeu) l.push({ id: 'aBack', t: campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', dit: arena ? 'combat en cours' : pions(g) });
-  else if (s) l.push({ id: 'aResume', t: 'Reprendre la partie', dit: pions(s.g) });
-  // une campagne en cours : en commencer une autre n'est plus qu'un petit lien sous « Reprendre »
-  if (cs && !dansCampagne) l.push({ id: 'aCampResume', t: 'Reprendre la campagne', dit: `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`, lien: { id: 'aCamp', t: 'en commencer une autre' } });
-  else l.push({ id: 'aCamp', t: cs ? 'Nouvelle campagne' : 'Campagne' });
-  const p = readCampaign('provinces');
-  if (!dansProvinces) l.push({ id: 'aProv', t: 'Les trois provinces', dit: p ? `en cours, ${Camp.prises(p).length} sur 3` : '' });
-  l.push({ id: 'aNew', t: 'Bataille rapide' }, { id: 'aDecouvrir', t: 'Découvrir', sep: true }, { id: 'aOpt', t: 'Options' }, { id: 'aQuit', t: 'Quitter' });
+  /** Une façon de jouer : commencée, le clic la reprend et le lien en commence une autre ; sinon le clic la commence. */
+  const jeu = (t: string, neuf: string, reprise: string, dit: string | null | undefined | false): Entree => dit ? { id: reprise, t, dit, lien: neuf } : { id: neuf, t };
+  const l: Entree[] = [
+    ...(pause !== 'campagne' ? [jeu('Campagne', 'aCamp', 'aCampResume', cs && `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`)] : []),
+    ...(pause !== 'provinces' ? [jeu('Les trois provinces', 'aProvNew', 'aProv', p && `${Camp.prises(p).length} prise${Camp.prises(p).length > 1 ? 's' : ''} sur 3`)] : []),
+    ...(pause !== 'rapide' ? [jeu('Bataille rapide', 'aNew', 'aResume', s && pions(s.g))] : []),
+    { id: 'aDecouvrir', t: 'Découvrir', sep: true }, { id: 'aOpt', t: 'Options' }, { id: 'aQuit', t: 'Quitter' }];
+  if (pause) l.unshift({ id: 'aBack', t: 'Reprendre', sceau: true, dit: `${{ rapide: 'bataille rapide', provinces: 'les trois provinces', campagne: 'campagne' }[pause]}, ${arena ? 'combat en cours' : pions(g)}`, lien: { rapide: 'aNew', provinces: 'aProvNew', campagne: 'aCamp' }[pause] });
   return l;
 }
 /** « Découvrir » : tout ce qui se lit ou se regarde. Toute nouvelle page de ce genre s'ajoute ici, jamais au menu lui-même. */
@@ -1321,7 +1321,7 @@ const menuDecouvrir = (): Entree[] => [{ id: 'aHelp', t: 'Règles du jeu' }, { i
 /** Le menu se déplie sur place : les lignes de « Découvrir » remplacent celles du menu, sans fenêtre ; « Retour » ou Échap y ramène. */
 function deplier(oui: boolean) {
   decouvre = oui; const el = document.querySelector<HTMLElement>('#accueil .accbtns'); if (!el) return;
-  el.innerHTML = oui ? `<h2 class="acctit">Découvrir</h2>${lignesMenu(menuDecouvrir(), false)}` : lignesMenu(menuPrincipal(readSave(), readCampaign()));
+  el.innerHTML = oui ? `<h2 class="acctit">Découvrir</h2>${lignesMenu(menuDecouvrir())}` : lignesMenu(menuPrincipal(readSave(), readCampaign()));
   el.classList.remove('change'); void el.offsetWidth; el.classList.add('change');
   $(oui ? 'aHelp' : 'aDecouvrir').focus();
 }
@@ -1359,8 +1359,8 @@ $('accueil').addEventListener('click', e => {
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
   if (b.id === 'aCampResume') { resumeCampaign(); return; }
-  if (b.id === 'aProv' && readCampaign('provinces')) { resumeCampaign('provinces'); return; }
-  conquete = b.id === 'aProv'; campSetup = conquete || b.id === 'aCamp';
+  if (b.id === 'aProv') { resumeCampaign('provinces'); return; }
+  conquete = b.id === 'aProvNew'; campSetup = conquete || b.id === 'aCamp';
   if (campSetup) { newGame(); preloadCampaign(); }
   newChosen = true; render();
 });

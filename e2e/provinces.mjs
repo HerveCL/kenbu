@@ -34,7 +34,7 @@ async function conquete(width, height) {
     await page.evaluate(([w, n]) => window.kenbuDebug.campFinish(w, n, 0, !w), [gagne, morts]); await page.waitForSelector('.bil'); };
 
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await photo('menu');
-  await page.click('#aProv'); if (await page.isEnabled('#toCamp')) dit('départ', 'on peut partir sans clan'); await photo('depart'); await partir();
+  await page.click('#aProvNew'); if (await page.isEnabled('#toCamp')) dit('départ', 'on peut partir sans clan'); await photo('depart'); await partir();
   await carte('debut'); if (!/Attaquer Suruga/.test(await txt('.go'))) dit('debut', 'Suruga n\'est pas choisie au départ');
   // choisir une autre terre, par son nom puis par son dessin
   await page.click('.pnom:has-text("Shinano")'); if (!/Attaquer Shinano/.test(await txt('.go'))) dit('choix', 'clic sur le nom sans effet');
@@ -44,16 +44,16 @@ async function conquete(width, height) {
   await page.click('[data-act=accept]'); await page.waitForSelector('.campement'); await photo('camp'); if (!/Le camp d'Ise/.test(await txt('#campagne h1'))) dit('camp', await txt('#campagne h1')); await page.click('[data-act=map]');
   if ((await carte('une-prise')).prises !== 1) dit('une-prise', 'la province prise ne change pas de main');
   // reprise depuis le menu, sans toucher à la grande campagne
-  await page.click('[data-act=home]'); if (!/en cours, 1 sur 3/.test(await txt('#aProv')) || await page.$('#aCampResume')) dit('menu', 'reprise mal annoncée : ' + await txt('.accbtns')); await photo('menu-en-cours');
+  await page.click('[data-act=home]'); if (!/1 prise sur 3/.test(await txt('#aProv + .accou')) || await page.$('#aCampResume')) dit('menu', 'reprise mal annoncée : ' + await txt('.accbtns')); await photo('menu-en-cours');
   await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aProv'); await page.waitForSelector('.pcarte');
   // une défaite : second essai proposé, puis retraite ; la province reste à prendre
   await page.click('.pnom:has-text("Shinano")'); await livrer(false); await photo('defaite'); await page.click('[data-act=retry]'); await page.waitForSelector('#autoPlace'); await page.evaluate(() => window.kenbuDebug.campFinish(false, 0, 0, true)); await page.waitForSelector('.bil'); await page.click('[data-act=accept]'); await page.click('[data-act=map]');
   if ((await carte('retraite')).prises !== 1) dit('retraite', 'province perdue comptée comme prise');
   await page.click('.pnom:has-text("Shinano")'); await livrer(true, 0, 'Yukishiro colline'); if (!/Récolte de tes provinces/.test(await txt('.ledger')) || !/\+20 koku/.test(await txt('.ledger'))) dit('bilan 2', await txt('.ledger')); await page.click('[data-act=accept]'); await page.click('[data-act=map]'); await carte('deux-prises');
   await livrer(true, 0, 'Mitsuboshi plaine'); if (!/Voir la fin de la conquête/.test(await txt('.foot'))) dit('fin', await txt('.foot')); await page.click('[data-act=accept]'); await photo('fin'); if (!/Batailles livrées 4/.test(await txt('.loot'))) dit('fin', await txt('.loot')); if (!/Les trois provinces sont à toi/.test(await txt('#campagne h1'))) dit('fin', await txt('#campagne h1'));
-  await page.click('[data-act=end]'); if (/en cours/.test(await txt('#aProv'))) dit('fin', 'la conquête finie est encore proposée');
+  await page.click('[data-act=end]'); if (await page.$('#aProv')) dit('fin', 'la conquête finie est encore proposée');
   // recommencer : un second clic, puis la composition du clan
-  await page.click('#aProv'); await partir(); await page.click('[data-act=recommencer]'); if (!await page.isVisible('.pcarte')) dit('recommencer', 'efface dès le premier clic'); await page.click('[data-act=recommencer]'); if (!await page.isVisible('#toCamp') || !/trois provinces/.test(await txt('.dreg h2'))) dit('recommencer', 'pas de retour à la composition');
+  await page.click('#aProvNew'); await partir(); await page.click('[data-act=recommencer]'); if (!await page.isVisible('.pcarte')) dit('recommencer', 'efface dès le premier clic'); await page.click('[data-act=recommencer]'); if (!await page.isVisible('#toCamp') || !/trois provinces/.test(await txt('.dreg h2'))) dit('recommencer', 'pas de retour à la composition');
   await page.click('#campBack'); await page.click('#aNew'); if (await page.isVisible('#guideNon')) await page.click('#guideNon'); await photo('rapide'); if (!/Bataille rapide/.test(await txt('.dreg h2'))) dit('rapide', await txt('.dreg h2'));
   await page.close();
 }
