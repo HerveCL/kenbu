@@ -5,8 +5,8 @@ declare const __LICENCES__: { sons: string[]; decors: string[]; textes: { nom: s
 const sur = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export const FICTION = 'Kenbu est une œuvre de fiction. Les clans, les personnages et les événements de cette histoire sont inventés. Les provinces, les lieux, les titres, les armes et les coutumes viennent du Japon du XVIe siècle, parfois adaptés pour le jeu. Les prénoms sont ceux de l\'époque. Toute ressemblance avec des personnes ou des familles ayant existé serait involontaire.';
-/** Quand elles seront dans le jeu, ajouter « les musiques » et « la voix » à la deuxième phrase. */
-export const IA = 'Kenbu a été imaginé et dirigé par une seule personne, avec l\'aide d\'intelligences artificielles. Les images, les modèles 3D, le code et les textes ont été créés avec ces outils, puis choisis, corrigés et adaptés pour le jeu. Aucune IA ne crée de contenu pendant que tu joues.';
+/** « la voix » est celle de l'ouverture du jeu. Quand elles seront dans le jeu, ajouter « les musiques ». */
+export const IA = 'Kenbu a été imaginé et dirigé par une seule personne, avec l\'aide d\'intelligences artificielles. Les images, les modèles 3D, la voix, le code et les textes ont été créés avec ces outils, puis choisis, corrigés et adaptés pour le jeu. Aucune IA ne crée de contenu pendant que tu joues.';
 
 export const pageApropos = () => `<div class="oprop"><h3>Une œuvre de fiction</h3><p>${FICTION}</p>
   <h3>Fait avec l'aide de l'IA</h3><p>${IA}</p>
