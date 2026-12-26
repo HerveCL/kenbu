@@ -21,7 +21,7 @@ const NEIGE_PART: Record<string, number> = { herbes: 0.55, buisson: 0.6, roseaux
 export function modele(k: string): string | null {
   const hiver = saisonOn() === 'hiver';
   return ({ pin: 'pin', pin2: 'cedre', 'cedre-jeune': 'cedre-jeune', 'cedre-loin': 'cedre-loin', pin3: 'pinhaut', matsu: 'matsu', pinroche: 'pinroche', souche: 'souche', souche2: 'souche2', tronc: 'tronc', troncmousse: 'troncmousse', rochers: 'rochers', dalle: 'dalle', dresse: 'dresse', falaise: 'falaise', pierres: 'pierres',
-    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', temple: 'temple', ferme: 'ferme', pont: 'pont', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
+    'dresse-petit': 'dresse-petit', 'falaise-petit': 'falaise-petit', 'pierres-petit': 'pierres-petit', 'rochers-petit': 'rochers-petit', arbre: 'arbre', saule: 'saule', cerisier: 'cerisier', roseaux: 'roseaux', buisson: 'buisson', herbes: 'herbes', temple: 'temple', ferme: 'ferme', pont: 'pont', 'fort-porte': 'fort-porte', 'fort-tour': 'fort-tour', 'fort-logis': 'fort-logis', susuki: hiver ? 'herbes' : null } as Record<string, string | null>)[k] ?? null;
 }
 
 interface Fichier { v: 2 | 3; /** couleur par sommet, puis sorte (0 bois, 128 cœur du feuillage, 255 bouquet) : pins refaits */ col?: string; size: [number, number, number]; big: boolean; pos: string; uv: string; nor: string; idx: string }
@@ -70,6 +70,8 @@ const LUEUR: Record<string, string> = {
   f = devant * (step(.188, ax) * step(ax, .312) * step(.265, v.y) * step(v.y, .36) + step(ax, .13) * step(.275, v.y) * step(v.y, .337)) + cote * step(.113, v.z) * step(v.z, .232) * step(.265, v.y) * step(v.y, .36);`),
   ferme: LUMIERE(`float mur = step(.28, abs(v.z)) * step(abs(v.z), .43), cote = step(.54, ax) * step(ax, .65),
   f = mur * (step(.272, v.x) * step(v.x, .4) * step(.18, v.y) * step(v.y, .29) + step(-.356, v.x) * step(v.x, -.25) * step(.22, v.y) * step(v.y, .285)) + cote * step(-.025, v.z) * step(v.z, .14) * step(.18, v.y) * step(v.y, .285);`),
+  // logis du fort d'Ōmi : fenêtres tendues de papier clair, éclairées du dedans
+  'fort-logis': `totalEmissiveRadiance += vec3(1., .5, .17) * uFenetres * .8 * step(.185, vLieu.y) * step(vLieu.y, .305) * smoothstep(.45, .65, dot(texture2D(map, vMapUv).rgb, vec3(.3, .59, .11)));`,
 };
 
 /** Peinture ramenée aux teintes de l'estampe : tons assourdis, pierres au même gris. */
@@ -82,7 +84,7 @@ function teintes(n: string) {
   ${n === 'herbes' ? 'a = uPlante * (.4 + 1.05 * l0);' : ''}
   ${n === 'buisson' ? 'a = mix(uPlante * (.35 + 1.25 * l0), vec3(.86, .83, .74), step(1. - .16 * uFleurs, fract(sin(dot(floor(vOu * 17.), vec3(12.99, 78.23, 37.72))) * 43758.5)));' : ''}
   ${n === 'pont' ? 'a = pow(mix(vec3(dot(a, vec3(.3, .59, .11))), a, .85), vec3(.8)) * 1.02;' : ''}
-  ${n === 'temple' || n === 'ferme' ? 'a = mix(vec3(dot(a, vec3(.3, .59, .11))), a, 1.3) * .86;' : ''}
+  ${n === 'temple' || n === 'ferme' || n.startsWith('fort-') ? 'a = mix(vec3(dot(a, vec3(.3, .59, .11))), a, 1.3) * .86;' : ''}
   ${pierreDuSol(n)}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2));`;
 }

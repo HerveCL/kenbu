@@ -228,6 +228,7 @@ export function natureBoard(v: NatureBoardIn) {
   const herbesAbords = (l: readonly number[]) => { const vers = new THREE.Color({ printemps: 0x5c6c34, ete: 0x5d6b35, automne: 0x55502f, hiver: 0x9c9c94 }[saisonOn()]);
     return [...l, ...l].map((c, i) => new THREE.Color(c).lerp(vers, i % 2 ? 0.8 : 0.55).multiplyScalar(0.88).getHex()); };
   const MOUSSE_AUTOMNE = new THREE.Color(0x6e6b45);
+  const LEVEE = new THREE.Color(0x5e5140); // flanc de la levée du fort d'Ōmi : terre battue, la neige n'y tient que par plaques
   const TERRE_CHEMIN = new THREE.Color(saisonOn() === 'hiver' ? 0x9a948a : 0xa08a66);
   // sol : grille régulière, couleurs par terrain
   const W = Math.max(...xs) - Math.min(...xs) + (ab ? 52 : 34), D = Math.max(...zs) - Math.min(...zs) + (ab ? 44 : 30), step = ab ? 0.19 : 0.13;
@@ -249,7 +250,7 @@ export function natureBoard(v: NatureBoardIn) {
       tmp.multiplyScalar(1 - (saisonOn() === 'automne' ? 0.26 : 0.14) * dehors); if (saisonOn() === 'automne') tmp.lerp(MOUSSE_AUTOMNE, dehors * 0.45);
       if (f.dmin > 0.9 && f.dmin < 4) { const w = { plaine: 0, bambou: 0, colline: 0, riziere: 0 } as Record<TerrainKey, number>; let s = 0; for (const c of cells) { const d = Math.hypot(x - c.x, z - c.z); if (d < 5) { const q = 1 / (d * d * d * d); w[c.t] += q; s += q; } } // mélange des cases voisines, sans couture
         const e = (1 - smooth(1.3, 3.2, f.dmin + (vnoise(x * 0.8, z * 0.8, 53) - 0.5) * 1.8)) * smooth(0.9, 1.1, f.dmin); (['bambou', 'riziere', 'colline'] as const).forEach(t => tmp.lerp(t === 'bambou' ? TON.bambooFloor : t === 'riziere' ? TON.shore : TON.rock2, e * smooth(0.25, 0.8, w[t] / s + (vnoise(x * 1.7, z * 1.7, 58) - 0.5) * 0.3) * (t === 'colline' ? 0.6 : 0.8))); }
-      const ch = ab.chemin(x, z), ri = ab.riviere(x, z), terre = TERRE_CHEMIN.clone().multiplyScalar(0.9 + vnoise(x * 3, z * 3, 52) * 0.25); tmp.lerp(TON.mud, (1 - smooth(0.9, 1.7, ri)) * 0.8);
+      const ch = ab.chemin(x, z), ri = ab.riviere(x, z), terre = TERRE_CHEMIN.clone().multiplyScalar(0.9 + vnoise(x * 3, z * 3, 52) * 0.25); tmp.lerp(TON.mud, (1 - smooth(0.9, 1.7, ri)) * 0.8); if (ab.terre(x, z)) tmp.lerp(LEVEE, ab.terre(x, z) * (saisonOn() === 'hiver' ? 0.25 + 0.75 * smooth(0.36, 0.52, vnoise(x * 3.4, z * 3.4, 57)) : 1));
       tmp.lerp(terre, (1 - smooth(0.34, 0.62, ch)) * smooth(0.9, 1.15, f.dmin) * (saisonOn() === 'hiver' ? 0.55 : 0.92)); }
     if (f.bam) tmp.lerp(TON.bambooFloor, f.bam);
     if (f.mount) tmp.lerp(vnoise(x * 2.3, z * 2.3, 3) > 0.5 ? TON.rock : TON.rock2, smooth(0.15, 0.6, f.mount));
@@ -281,7 +282,7 @@ export function natureBoard(v: NatureBoardIn) {
     const w = new THREE.Mesh(mergeGeometries(g, false)!, new THREE.MeshToonMaterial({ color: E.INK.water, gradientMap: E.toonRamp() })); w.name = 'eau'; w.receiveShadow = true; out.add(w); }
 
   // reliefs (estampe) : rochers taillés et pins sur les collines, bambous, roseaux et nénuphars ; en couronne autour du centre
-  const hero: G[] = [], inked: G[] = [], poses: Pose[] = [], M = !!v.objets, nen: E.Nenuphar[] = [];
+  const hero: G[] = [], inked: G[] = [], poses: Pose[] = [], feux: { x: number; y: number; z: number; h: number }[] = [] /* corbeilles à feu du fort d'Ōmi */, M = !!v.objets, nen: E.Nenuphar[] = [];
   /** Bambous et roseaux devant le centre de chaque case (côté caméra) : rendus transparents quand un pion est dans la case. */
   const fronts = new Map<string, THREE.Mesh>();
   /** Troncs, fougères, iris (Meshy, Hervé 20/12/2026) dans une case : petits (à l'échelle de la case), jamais au centre ni devant lui
@@ -446,11 +447,11 @@ export function natureBoard(v: NatureBoardIn) {
       const zc = cells.filter(c => v.zone(c.q, c.r) === p && c.t === 'plaine').sort((a, b) => a.z - b.z);
       [zc[0], zc[zc.length - 1]].filter(Boolean).forEach((c, i) => { const x = c.x + (i ? 0.5 : -0.5) * SX, z = c.z - 0.62; poses.push({ k: 'lanterne', x, y: hf(x, z) - 0.02, z, h: 0.8, rot: 0.3 }); });
     }
-    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf, vnoise, { galets: v.roche, vagues: v.marais?.vagues, soleil: v.marais?.soleil }); out.add(c.group); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise }, paysDe(v.terrain, v.pays))); }
+    if (ab && v.lieu) { const c = construire(v.lieu, cadre, ab, hf, vnoise, { galets: v.roche, vagues: v.marais?.vagues, soleil: v.marais?.soleil }); out.add(c.group); feux.push(...c.feux); poses.push(...c.poses, ...planter(v.lieu, cadre, ab, { info, bruit: vnoise }, paysDe(v.terrain, v.pays))); }
     const back = Math.min(...zs) - 1.7; poses.push({ k: 'torii', x: cx, y: hf(cx, back) - 0.05, z: back, h: 1.5, rot: 0 });
   }
   // pas de décor autour du plateau (forêt, camps retirés à la demande d'Hervé le 14/12/2026)
-  return { group: out, height: hf, fronts, poses };
+  return { group: out, height: hf, fronts, poses, feux };
 }
 
 // ---------------------------------------------------------------- arène
