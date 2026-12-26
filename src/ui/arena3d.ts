@@ -233,7 +233,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** après chaque dessin : ce qui est posé par-dessus suit la caméra */ onDraw?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null) => void; /** à chaque dessin : ce qui flotte au-dessus des pions */ onEtiquettes?: (l: Etiquette[]) => void; /** coup décisif : l'écran s'efface (vrai), puis revient */ onScene?: (on: boolean) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** après chaque dessin : ce qui est posé par-dessus suit la caméra */ onDraw?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null) => void; /** à chaque dessin : ce qui flotte au-dessus des pions */ onEtiquettes?: (l: Etiquette[]) => void; /** coup décisif : l'écran s'efface (vrai), puis revient */ onScene?: (on: boolean) => void; /** estampe d'un coup décisif, entière à l'écran ; `dernier` : plus aucun ennemi debout */ onEstampe?: (toile: HTMLCanvasElement, frappeur: number, dernier: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -820,7 +820,7 @@ export class Arena3D {
   private riposteMontree: { par: number; sur: number; coup: number; rendu: number } | null = null;
   riposteVue() { return this.riposteMontree; }
   // ---------- coup décisif (Hervé, 26/12/2026 ; coupDecisif.ts) ----------
-  private film: { c: CoupDecisif; on: boolean; rendu: boolean; /** ce que les règles ont décidé depuis : montré à la fin de la scène */ v: ArenaView3D; apres: (() => void)[]; victime: number } | null = null;
+  private film: { c: CoupDecisif; on: boolean; rendu: boolean; /** image gardée */ garde?: boolean; frappeur: number; /** ce que les règles ont décidé depuis : montré à la fin de la scène */ v: ArenaView3D; apres: (() => void)[]; victime: number } | null = null;
   private filme = ''; private developpe: Developpe | null = null; private ventRetard = 0;
   /** Vaincus d'un coup décisif : ils restent un instant à terre, puis s'effacent. */
   private gisants: { e: FigEntry; fin: number; mats: THREE.Material[] | null }[] = [];
@@ -843,7 +843,7 @@ export class Arena3D {
     const vent0 = E.WIND.uTime.value; let vent = 0;
     const c = new CoupDecisif(acteur(p.id, a, aa, ca), acteur(m.id, e, av, cv), { scene: this.scene, camera: this.camera, figures: this.figGroup, caches, obstacles: v.obs.map(k => { const [x, y] = k.split(',').map(Number); return arWorld(x, y, n); }), hauteur: hf, demi: { x: ex / 2, z: ez / 2 }, nuit: heureOn() === 'nuit',
       vent: dt => { vent += dt / 1000; E.WIND.uTime.value = vent0 + vent; if (this.eauFixe === null) EAU_TEMPS.value = vent0 + vent; } }, this.developpe ??= new Developpe(), (g, ok) => this.sceneVoulue || choisirScene(g, ok));
-    this.film = { c, on: false, rendu: false, v, apres: [], victime: m.id }; this.scenesJouees.push(c.scene);
+    this.film = { c, on: false, rendu: false, frappeur: p.id, v, apres: [], victime: m.id }; this.scenesJouees.push(c.scene);
     e.hpAt = { t0: Infinity, old: e.hp }; // ses PV ne bougent qu'à la fin
     this.tenu = true; this.montre = p.id; this.fxUntil = maintenant() + this.walkLeft() + c.duree; this.request(); return true;
   }
@@ -857,7 +857,9 @@ export class Arena3D {
     }
     if (!f.c.avancer(now)) { this.finirScene(false); return false; }
     if (f.c.plan === 'retour' && !f.rendu) { f.rendu = true; this.opts.onScene?.(false); }
-    this.dessiner(); this.frames++; return true;
+    this.dessiner(); this.frames++;
+    if (f.c.entiere && !f.garde) { f.garde = true; const o = f.v.figs.find(x => x.id === f.frappeur)?.owner; this.opts.onEstampe?.(this.canvas, f.frappeur, !f.v.figs.some(x => x.owner !== o)); } // tout de suite après le dessin : la toile est encore pleine
+    return true;
   }
   private finirScene(passe: boolean) {
     const f = this.film; if (!f) return; this.film = null; this.ecouter(false); f.c.finir(passe);

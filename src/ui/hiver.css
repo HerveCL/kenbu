@@ -6,7 +6,7 @@ html[data-pc=N] body.hiver-mikawa .boardwrap::after{display:none}
 .campagne.hiver{background:none;color:#e9dfc8}
 .hvue{position:absolute;inset:0;z-index:-1;background:#14110f center/cover;transition:opacity .8s}.hvue.vif{opacity:0}
 .campagne.hiver::before{content:"";position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 66vw max(46vh,380px) at 0 0,#141210f0 25%,#141210a8 58%,#14121000)}
-.htitre{position:absolute;left:56px;top:78px;max-width:760px;font:400 17px/1.45 Faustina,serif;color:#e9dfc8}.htitre p{margin:2px 0 0}.htitre p:last-child{font-size:22px;line-height:1.35;margin-top:10px}
+.htitre{position:absolute;left:56px;top:78px;max-width:760px;font:400 17px/1.45 Faustina,serif;color:#e9dfc8}.htitre p{margin:2px 0 0}.htitre p:last-of-type{font-size:22px;line-height:1.35;margin-top:10px}
 .htitre h1{margin:0;font:700 42px/1.1 Faustina,serif}.htitre .kj,.carnet .kj{margin-left:10px;font:400 32px/1 "Shippori Mincho",serif;opacity:.75}
 #campagne .hmenu{position:absolute;left:50px;top:22px;height:36px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:#e9dfc8;font:400 17px/1 Faustina,serif}
 #campagne .hband{display:flex;align-items:center;justify-content:flex-start;gap:28px;padding:12px 56px 16px}
@@ -65,7 +65,7 @@ html[data-pc=N] body.hiver-mikawa .boardwrap::after{display:none}
 #campagne .sheet:has(.carnet){padding:22px 40px 14px}.carnet{--por:118px}#campagne .sheet .carnet h1{font-size:32px}.carnet .hintro,.carnet .hrecit{font-size:17px}.carnet .hrecit{margin-top:12px}.hqui b,.hrep b{font-size:17px}#campagne .sheet .hnom{font-size:32px}
 .hdeux{gap:36px}.hgrand{gap:22px}.hpor.geant{--por:min(300px,42vh,22vw)}.hparmi{--por:82px;gap:6px}.hparmi button{width:100px}.hcote h2+*{margin-bottom:14px}.carnet .hrep{padding:7px 12px}
 .htete{margin-top:6px}.hcartes{gap:4px 8px;padding-top:4px}.carnet .hcartes:has(.hc:nth-child(7)){--por:72px}.carnet .htuiles button{height:44px;font-size:15px;padding:0 20px 0 8px;gap:5px}.htuiles .trp{width:26px;height:26px}.hreste{min-height:44px}.henvoi{gap:14px}.hnoms{margin-top:4px}.hrang{font-size:15px;gap:5px}
-.htitre{left:40px;top:62px}.htitre h1{font-size:32px}.htitre p:last-child{font-size:17px}#campagne .hmenu{left:34px;top:16px}#campagne .hband{padding:8px 40px 12px;gap:18px}.hgens>div{gap:4px}.hg{width:66px}.hgens dl{max-width:300px;font-size:15px}
+.htitre{left:40px;top:62px}.htitre h1{font-size:32px}.htitre p:last-of-type{font-size:17px}#campagne .hmenu{left:34px;top:16px}#campagne .hband{padding:8px 40px 12px;gap:18px}.hgens>div{gap:4px}.hg{width:66px}.hgens dl{max-width:300px;font-size:15px}
 }
 @media(prefers-reduced-motion:reduce){.hvue,.hfl{transition:none}}
 /* fin de la partie : une ligne par année ; beaucoup de morts en quatre ans, donc portraits et noms seuls au-delà de seize */

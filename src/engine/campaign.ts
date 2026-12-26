@@ -11,6 +11,7 @@ import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visage
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, porteurActuel, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
+import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
 
 export const STEPS = 8;
@@ -113,9 +114,11 @@ export interface Campaign {
   hiver?: Hiver;
   /** Bilan des années finies, clans rivaux et chefs ennemis déjà rencontrés les années d'avant. */
   annees?: { annee: number; gagnee: boolean; rival: string }[]; anciensChefs?: string[];
+  /** La chronique (chronique.ts) : faits de l'année en cours, années finies, et nom sous lequel les images des coups décisifs sont rangées. */
+  chronique?: Fait[]; chroniques?: Chronique[]; cle?: number;
   status: 'en_cours' | 'gagnee' | 'perdue'; lostWhy?: string;
   /** Bataille en cours : nœud, clan avant la bataille (pour la recommencer en mode normal) et si elle a déjà été recommencée. */
-  current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean };
+  current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean; /** dernier coup décisif de la bataille : une image en reste ; `heros` : celui de nos hommes qui a mis fin à ce combat */ coup?: { nous: boolean; heros?: string } };
   /** Lieu sans combat où le clan se trouve (prix du village, événement du sanctuaire). */
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
   /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
@@ -217,7 +220,7 @@ export function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () =>
 const REPLACED: Record<string, string> = { Owari: 'Ise', Mino: 'Echizen', Iga: 'Tamba' };
 /** Remet à jour une campagne sauvegardée avec une ancienne carte : sans cela, elle ne pouvait plus être dessinée ni reprise (Hervé, 22/12/2026). */
 export function repair(c: Campaign): Campaign {
-  sansRepetition(c); equiper(c); // campagne commencée avant les armes transmises (26/12/2026)
+  sansRepetition(c); equiper(c); if (!c.genre) c.cle ??= c.seed; retrouver(c); // campagne commencée avant les armes transmises (26/12/2026)
   if (!c.current) c.kits = kitsApres(c.kits); // campagne commencée avant les kits offerts (25/12/2026)
   const old = Object.keys(REPLACED).filter(p => c.nodes.some(n => n.province === p));
   if (!old.length) return c;
@@ -308,7 +311,7 @@ export function enter(c: Campaign, id: number): Game | null {
       rest.event = n.event = pick(RENCONTRES.filter(e => !events.has(e)), rng(c.seed * 71 + id));
     }
     sansRepetition(c);
-    c.rest = rest; c.step++; c.results[id] = 'halte';
+    c.rest = rest; c.step++; c.results[id] = 'halte'; noter(c, n);
     c.log.push(n.province + ' : ' + (n.kind === 'village' ? 'village, soins à moitié prix' : 'sanctuaire'));
     return null;
   }
@@ -440,7 +443,7 @@ function prendre(c: Campaign, n: MapNode, p: NonNullable<Outcome['prise']>) {
 }
 /** Applique le résultat. Fin de campagne si toute l'armée tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
-  const n = node(c, c.current!.node);
+  const n = node(c, c.current!.node), coup = c.current!.coup, avant = new Set((c.ratelier || []).map(a => a.id)), menait = c.clan.find(m => m.cid === c.lord)?.name;
   const tombes = o.dead.map(d => c.clan.find(m => m.name === d.name)?.arme);
   c.clan = o.members; c.clan.forEach(m => { delete m.neuf; if (m.arme) porteurActuel(m.arme)!.batailles++; });
   o.dead.forEach((d, i) => { const arme = armeDuMort(c, n, tombes[i], d.xp || 0, o.won); c.memorial.push({ ...d, province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) }); });
@@ -448,10 +451,16 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
+  if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!);
+  const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;
+  noter(c, n, {
+    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.prise ? { chef: o.prise.name } : {}),
+    ...(o.lordDead ? { taisho: menait } : {}), ...(heros ? { heros } : {}), ...(coup ? { image: true } : {}), ...(n.kind === 'chateau' || !c.clan.length ? { fin: true } : {}), armes: (c.ratelier || []).filter(a => !avant.has(a.id)).map(a => a.id),
+  });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');
   if (o.lordDead) { const s = second(c); if (s) { c.lord = s.cid; c.log.push(s.name + ' prend le commandement.'); } }
   if (c.genre && !choices(c).length) { c.status = 'gagnee'; c.log.push('Les trois provinces sont à toi.'); }
-  if (n.kind === 'chateau') { if (o.won) { c.log.push('Le château du clan ' + n.clan + ' est pris.'); if (!c.genre) lameDuChateau(c, n.clan!); finir(c, true); } else finir(c, false, 'Le château a tenu.'); }
+  if (n.kind === 'chateau') { if (o.won) { c.log.push('Le château du clan ' + n.clan + ' est pris.'); finir(c, true); } else finir(c, false, 'Le château a tenu.'); }
 }
 /** Trésor gardé pendant l'hiver ; le reste nourrit le village. */
 export const TRESOR_HIVER = 20;
@@ -459,7 +468,7 @@ export const TRESOR_HIVER = 20;
 function finir(c: Campaign, gagnee: boolean, why?: string) {
   if (c.genre) return lose(c, why!);
   const annee = c.annee ||= 1; if (why) c.log.push(why);
-  (c.annees ||= []).push({ annee, gagnee, rival: c.nodes.find(n => n.kind === 'chateau')!.clan! });
+  clore(c, gagnee); (c.annees ||= []).push({ annee, gagnee, rival: c.nodes.find(n => n.kind === 'chateau')!.clan! });
   c.perdues = gagnee ? 0 : (c.perdues || 0) + 1;
   if (gagnee && annee >= ANNEES) { c.status = 'gagnee'; c.log.push('Quatre années gagnées : les terres du clan lui restent.'); return; }
   if (c.perdues >= 2) { c.status = 'perdue'; c.lostWhy = 'Deux années perdues de suite : le shogun reprend les terres du clan.'; c.log.push(c.lostWhy); return; }

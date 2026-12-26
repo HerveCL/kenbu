@@ -58,7 +58,7 @@ import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -206,7 +206,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onEstampe: garderCoup, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -1095,6 +1095,10 @@ function finDeCombat() {
   gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
     id => { const f = Arena.fighter(A!, id)!; return a3d && want3d() ? a3d.dessusPion(id) : plan(acx(f.x), acy(f.x, f.y) - 24); },
     c => (a3d && want3d() ? a3d.cellScreen(c.x, c.y) : plan(acx(c.x), acy(c.x, c.y))));
+}
+/** L'estampe d'un coup décisif reste dans la chronique de la campagne (Hervé, 26/12/2026). */
+function garderCoup(toile: HTMLCanvasElement, frappeur: number, dernier: boolean) {
+  const f = campBattle && !atelier && arena && arena.A.fighters.find(x => x.id === frappeur); if (f) coupDecisif(toile, f.owner === 0, dernier ? f.name : undefined);
 }
 function bilanCampagne() { finPlateau = null; campBattle = false; loadSettings(); $('modal').hidden = true; finDeCombat(); battleOver(g, campReports); }
 /** Fin du combat : le cri ou le tambour vient après le dernier geste. */

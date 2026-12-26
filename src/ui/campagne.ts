@@ -10,6 +10,9 @@ import { MAX_RENOM, aGarder } from '../engine/armesClan';
 import { leur } from './armesTexte';
 import { ficheHtml, ratelierHtml } from './armes';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
+import { chroniqueHtml, lienChronique, poserImages } from './chronique';
+import { AN_1, anReel, cleImage } from '../engine/chronique';
+import { copier, garder, menage } from './estampes';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
 import { ABREGE, embleme, emblemeTitre } from './bandeau';
@@ -102,7 +105,9 @@ export interface CampHost {
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'arme';
+type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'arme' | 'chronique';
+/** La chronique : année qu'on lit, écran où l'on revient (null : la suite de l'année), et si le rouleau doit encore s'ouvrir. */
+let chroK = 0, chroDe: Screen | null = null, chroOuvre = false;
 /** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
 let page: Page = 'morts', mort = 0;
 /** Les armes du clan : celle qu'on regarde, et l'écran où l'on revient en fermant. */
@@ -122,8 +127,8 @@ export function initCampaign(h: CampHost) {
   for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
   // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
-    if (!['carnet', 'armes', 'arme'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
-    const s = e.key === 'Escape' ? '[data-act=village],[data-act=armesFermer],[data-act=armesListe]' : e.key === 'ArrowUp' ? '.arl:has(+.on)' : e.key === 'ArrowDown' ? '.arl.on+.arl' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres' : ''; if (!s) return;
+    if (!['carnet', 'armes', 'arme', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    const s = e.key === 'Escape' ? '[data-act=village],[data-act=armesFermer],[data-act=armesListe],[data-act=chroFermer]' : e.key === 'ArrowUp' ? '.arl:has(+.on)' : e.key === 'ArrowDown' ? '.arl.on+.arl' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres' : ''; if (!s) return;
     e.preventDefault(); el.querySelector<HTMLElement>(s)?.click();
   }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
@@ -133,6 +138,7 @@ export const current = () => c;
 /** Nouvelle campagne à partir du clan composé (levée de 6 au plus, un taishō au moins). */
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel, genre?: Genre) {
   c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre });
+  if (!genre) { c.cle = Date.now(); void menage(c.cle); }
   c.log.push('Ton clan prend les armes en Mikawa.');
   save(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
 }
@@ -156,7 +162,7 @@ export function battleOver(g: Game, reports: CombatReport[]) {
   jouer('C5', { dans: 350 }); if (pending.members.length < pending.before.length) jouer('C19', { dans: 1100 });
 }
 function launch(g: Game) {
-  if (!c) return;
+  if (!c) return; if (c.current) delete c.current.coup; // recommencée ou reprise : l'image d'avant ne compte plus
   save();
   const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit, renom: u.renom }));
   g.units = g.units.filter(u => u.owner !== 0);
@@ -166,11 +172,18 @@ function launch(g: Game) {
   }
   host.playBattle(g, entries, c.ai, heureProvince(c.seed, n.step, n.id), saisonDu(jourEtape(n.step, C.stepsOf(c))).key, lieuProvince(c.seed, n.step));
 }
+/** Un coup décisif vient de se figer : son estampe ira dans la chronique. Un coup du joueur passe avant ceux de l'ennemi ; le dernier efface les autres. */
+export function coupDecisif(toile: HTMLCanvasElement, nous: boolean, heros?: string) {
+  if (!c?.current || c.genre || (c.current.coup?.nous && !nous)) return;
+  c.current.coup = { nous, ...(nous && heros ? { heros } : {}) }; void garder(cleImage(c, anReel(c), nodeOf(c.current.node).step), copier(toile));
+}
 /** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
 function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }
 function show() { const el = root(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
 export function hideCampaign() { if (marche) couper(); host.village(null); root().hidden = true; }
 
+/** Le rouleau s'ouvre sur la dernière année écrite ; `de` : l'écran où l'on revient. */
+function lireChronique(de: Screen | null) { chroDe = de; chroK = c!.chroniques!.length - 1; chroOuvre = true; screen = 'chronique'; show(); }
 function draw() {
   if (!c) return;
   if (screen === 'carte') return drawMap();
@@ -182,6 +195,7 @@ function draw() {
   if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return; }
   if (screen === 'armes') return sheet(ratelierHtml(c, armeSel));
   if (screen === 'arme') { sheet(ficheHtml(c, armeSel)); fleches(); return; }
+  if (screen === 'chronique') { const el = root(); el.innerHTML = chroniqueHtml(c, chroK, chroOuvre); void poserImages(el); return; }
   drawEnd();
 }
 /** Flèches dans la marge, hors du papier. */
@@ -342,7 +356,7 @@ function drawMap() {
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
   const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
-  const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">Année ${cc.annee || 1} · <b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
+  const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">${cc.genre ? '' : anReel(cc) + ' · '}<b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
   const chron = `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
   const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button><span class="cmode">${cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
@@ -620,14 +634,13 @@ function drawSanctuary() {
     <div class="foot"><span class="ped"></span><span class="fb">${btns}</span></div>`);
 }
 
-const ORD = ['Première', 'Deuxième', 'Troisième', 'Quatrième'];
 function drawEnd() {
   const cc = c!, won = cc.status === 'gagnee';
   const memo = cc.memorial.map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 52, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const wins = Object.values(cc.results).filter(r => r === 'victoire').length, defs = Object.values(cc.results).filter(r => r === 'defaite').length;
   sheet(`<div class="res"><img class="sealbig" src="${won ? imgVictoire : imgDefaite}" alt=""><div><h1>${cc.genre ? (won ? 'Les trois provinces sont à toi' : 'La conquête s\'achève') : won ? 'Quatre années gagnées' : 'Le shogun reprend tes terres'}</h1><p>${cc.genre && won ? 'Mikawa, Suruga, Shinano et Ise portent les couleurs de ton clan.' : won ? `Le château du clan ${esc(cc.nodes.find(x => x.kind === 'chateau')!.clan)} est pris. Le clan garde ses terres.` : esc(cc.lostWhy || '')}</p></div></div>
     <div class="loot">${cc.genre ? `<span class="c">Batailles livrées <b>${cc.path.length}</b></span>` : `<span class="c">Années gagnées <b>${(cc.annees || []).filter(a => a.gagnee).length} sur ${C.ANNEES}</b></span><span class="c">Dernière année <b>${plural(wins, 'victoire')}, ${plural(defs, 'défaite')}</b></span>`}<span class="c">Koku <b>${cc.koku}</b></span>${cc.genre ? `<span class="c">Provinces prises <b>${C.prises(cc).length} sur ${cc.nodes.length}</b></span>` : `<span class="c">Mode <b>${cc.mode === 'honneur' ? 'Honneur' : 'Normal'}</b></span>`}</div>
-    ${cc.genre ? `<h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : `<h2>Tes années</h2><ol class="chronfin ans">${(cc.annees || []).map(a => `<li><b>${ORD[a.annee - 1]} année</b> ${a.gagnee ? `gagnée, château du clan ${esc(a.rival)} pris` : 'perdue'}</li>`).join('')}</ol>`}
+    ${cc.genre ? `<h2>Chronique</h2><ol class="chronfin">${cc.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : `<h2>Tes années</h2><ol class="chronfin ans">${(cc.annees || []).map((a, i) => `<li><b>${AN_1 + i}</b> ${a.gagnee ? `gagnée, château du clan ${esc(a.rival)} pris` : 'perdue'}</li>`).join('')}</ol>${lienChronique(cc)}`}
     ${memo ? `<h2>Morts au combat <small>戦死者</small></h2><div class="memfin${cc.memorial.length > 16 ? ' serre' : ''}">${memo}</div>` : ''}
     <div class="foot"><span class="ped"></span><button class="btn main" data-act="end">Retour à l'accueil</button></div>`);
 }
@@ -638,6 +651,7 @@ function act(fn: () => void, son?: Bruit) { try { fn(); if (son) jouer(son); } c
 const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', chateau: 'C10' };
 function onClick(e: Event) {
   if (marche) { marche(); return; }
+  const r = root().querySelector('.ouvre'); if (chroOuvre) { chroOuvre = false; if (r?.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { r.classList.remove('ouvre'); return; } } // un clic montre le rouleau entier
   const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b || b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
@@ -665,7 +679,11 @@ function onClick(e: Event) {
       screen = cc.rest?.kind === 'sanctuaire' ? 'sanctuaire' : 'camp'; save(); show(); return;
     }
     case 'retry': { const g = C.retry(cc); pending = null; launch(g); return; }
-    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; if (cc.hiver) { save(); ouvrirHiver(); return; } screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; if (!cc.genre && (cc.hiver || cc.status !== 'en_cours')) { save(); lireChronique(null); jouer('C1', { dans: 500 }); return; } screen = cc.status === 'en_cours' ? 'camp' : 'fin'; save(); show(); return;
+    // la chronique de l'année (Hervé, 26/12/2026)
+    case 'chronique': jouer('C1'); lireChronique(screen); return;
+    case 'chroAn': jouer('B1'); chroK = +d.k!; show(); return;
+    case 'chroFermer': jouer('C1'); if (!chroDe) { if (cc.hiver) ouvrirHiver(); else { screen = 'fin'; show(); } return; } screen = chroDe; show(); return;
     // l'hiver à Mikawa (Hervé, 26/12/2026)
     case 'carnet': jouer('C1'); screen = 'carnet'; show(); return;
     case 'village': jouer('C1'); screen = 'hiver'; show(); return;

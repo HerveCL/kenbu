@@ -399,6 +399,8 @@ export class CoupDecisif {
     this.l.caches.forEach(cacher); this.l.figures.children.forEach(x => x.children.forEach(o => { if (o.name !== 'figurine') cacher(o); })); // vie, emblème : de tous les pions
     this.taire = lot(() => bruitsDe(this.scene, this.plans, this.a.weapon, this.v.type).forEach(b => jouer(b.k, b)));
   }
+  /** L'estampe est entière, trait compris : c'est l'image que garde la chronique. */
+  get entiere() { return this.plan === 'estampe' && this.etat?.trait === 1; }
   /** Avance jusqu'à `now` ; faux quand la scène est finie. */
   avancer(now: number): boolean {
     const ms = now - this.t0; if (ms >= this.duree) return false;
