@@ -30,7 +30,7 @@ const ARME: Record<S.WeaponKey, string> = {
   katana: 'Équilibré et mobile, sans point faible.',
   nodachi: 'Touche aussi un 2ᵉ ennemi au contact<br>En forêt : DÉG −1',
   kanabo: 'Ignore la DÉF et repousse d\'une case<br>Cible bloquée : 1 PV de plus perdu',
-  yumi: `Tire à 2–${portee('plaine')} cases (${portee('bambou')} en forêt)<br>Au contact : DÉG 1`,
+  yumi: `Grand arc : tire à 2–${portee('plaine')} cases (${portee('bambou')} en forêt)<br>Au contact : DÉG 1`,
 };
 const familieres = () => (['cavalier', 'soldat'] as const).map(t => `${LE[S.FAMILIERE[t]!]} pour un ${S.TYPES[t].name.toLowerCase()}`).join(', ');
 const nomme = (t: S.UnitType) => S.TYPES[t].name.toLowerCase();
