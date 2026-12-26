@@ -3,11 +3,11 @@
  * Deux cadrages du même dessin (Hervé, 22/12/2026 : casque entier et buste, sur tous les écrans), découpés par tools/portraits/personnages.py :
  *   portraits/ = tout le buste (fenêtres de papier) ; portraits-petits/<clan>.webp = plus serré sur le visage (bandeaux), une planche par clan :
  *   le jeu en ligne n'accepte que 512 fichiers. Un petit portrait est une image vide dont le fond montre sa case de la planche (places : portraitsPlaces.json).
- * Grands bustes de Shiranami, Akagiri et Homura : portraits-reunis/<clan>-<rang>.webp.
+ * Grands bustes de Shiranami, Akagiri et Homura : portraits-reunis/<clan>-<rang>.webp ; leur seigneur, seul de son rang, reste dans portraits/.
  * Tant qu'un portrait manque, on affiche le sceau du rang dans le même cadre (rien ne bouge quand l'image arrive). */
 import type { Player, UnitType } from '../engine/board';
 import { dessin } from '../engine/personnages';
-import { SEIGNEURS_PAR } from '../engine/personnages';
+import { CLANS_ADVERSES, SEIGNEURS_PAR } from '../engine/personnages';
 import { aspectAdverse, auChangement } from './blason';
 import { sealHtml } from './pictos';
 import planche from './portraitsPlaces.json';
@@ -21,7 +21,7 @@ const plancheDe = (clan: string) => PLANCHES[`../assets/portraits-petits/${clan}
 export function portraitFichier(owner: Player, type: UnitType, n: number): string {
   const d = dessin(type, n);
   if (d.type !== 'roi') return `${owner ? aspectAdverse() : 'hishi'}-${d.type}-${d.n + 1}`;
-  return `${owner ? ['mitsuboshi', 'kurogane', 'yukishiro'][Math.floor(d.n / SEIGNEURS_PAR)] : 'hishi'}-roi-${d.n % SEIGNEURS_PAR + 1}`;
+  return `${owner ? CLANS_ADVERSES[Math.floor(d.n / SEIGNEURS_PAR)].toLowerCase() : 'hishi'}-roi-${d.n % SEIGNEURS_PAR + 1}`;
 }
 
 /** Adresse du grand buste, ou null s'il n'est pas encore dessiné. */
@@ -46,8 +46,8 @@ export function grandeCase(fichier: string): { url: string; position: string; ta
    (bug vu par Hervé le 19/12/2026 sur les portraits du clan adverse, qu'on ne voit qu'en partie). */
 const kept = new Map<string, HTMLImageElement>();
 /** Adresses sans doublon : un même dessin sert parfois aux deux clans (fantassin n° 19). */
-const RENFORT = /\/(kurogane|yukishiro)-/;
-const petits = ['hishi', 'mitsuboshi'].map(plancheDe), bustes = [...new Set(Object.entries(FILES).filter(([f]) => !RENFORT.test(f)).map(([, u]) => u))];
+const LANCEMENT = /\/(hishi|mitsuboshi)-/;
+const petits = ['hishi', 'mitsuboshi'].map(plancheDe), bustes = [...new Set(Object.entries(FILES).filter(([f]) => LANCEMENT.test(f)).map(([, u]) => u))];
 const MAX_TRIES = 4;
 /** Nombre de portraits chargés, et attendus : ceux du lancement et ceux du clan rival rencontré (pour les tests du navigateur). */
 export const portraitsLoaded = () => [...kept.values()].filter(i => i.complete && i.naturalWidth > 0).length;

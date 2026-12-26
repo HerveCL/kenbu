@@ -1,14 +1,14 @@
-"""Portraits des personnages (Hervé, 23 et 26/12/2026) : 19 fantassins, 9 cavaliers, 6 éclaireurs et 6 gardes du corps communs à tous les clans, 4 seigneurs par clan (3 pour Kurogane et Yukishiro).
+"""Portraits des personnages (Hervé, 23 et 26/12/2026) : 19 fantassins, 9 cavaliers, 6 éclaireurs et 6 gardes du corps communs à tous les clans, 4 seigneurs par clan (3 pour Kurogane et Yukishiro, 1 pour Shiranami, Akagiri et Homura).
 
   python3 tools/portraits/personnages.py <dossier kenbu du projet> [dossier de sortie]
 
-Les dessins (Gemini) sont dans sources/personnages/ (portraits-gemini/, monomi-hatamoto/). Tous, sauf les seigneurs, portent des cordons BLEUS, que ce script reteint
+Les dessins (Gemini) sont dans sources/personnages/ (portraits-gemini/, monomi-hatamoto/, seigneurs-trois-clans/). Tous, sauf les seigneurs, portent des cordons BLEUS, que ce script reteint
 à la couleur de chaque clan ; les seigneurs sont dessinés pour leur clan. Ordre des numéros = src/engine/personnages.ts.
 Deux cadrages par portrait (Hervé, 22/12/2026 : casque entier et buste, sans bord coupé net) :
   portraits/<clan>-<rang>-<n>.webp        tout le dessin (fenêtres de papier) ;
   portraits-petits/<clan>.webp            plus serré sur le visage (bandeaux), réunis en une planche par clan : le jeu en ligne n'accepte que 512 fichiers.
 Places dans la planche : src/ui/portraitsPlaces.json, écrit par ce script (cases de `case` px, `cols` par rangée ; `marge` : bords prolongés, rien du voisin ne bave).
-  portraits-reunis/<clan>-<rang>.webp  Shiranami, Akagiri et Homura : grands bustes réunis par rang, cinq par rangée, pour la même raison.
+  portraits-reunis/<clan>-<rang>.webp  Shiranami, Akagiri et Homura : grands bustes réunis par rang, cinq par rangée, pour la même raison (leur seigneur, seul de son rang, reste dans portraits/).
 Le fond reste blanc : le jeu fond le dessin dans le papier (mix-blend-mode: multiply).
 """
 import json
@@ -22,7 +22,7 @@ SRC = Path(sys.argv[1]) / 'sources/personnages/portraits-gemini'
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parents[2] / 'src/assets'
 N, GRAND, PETIT, MARGE, COLS = 800, 640, 192, 4, 8
 CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98), 'kurogane': (150, 105, 45), 'yukishiro': (214, 212, 202), 'shiranami': (56, 112, 106), 'akagiri': (104, 56, 88), 'homura': (170, 96, 40)}
-REUNIS, GRANDS = ('shiranami', 'akagiri', 'homura'), {}  # sans seigneurs dessinés pour l'instant
+REUNIS, GRANDS = ('shiranami', 'akagiri', 'homura'), {}
 # petit cadrage : côté du carré, en part de la hauteur du dessin
 SERRE = {'soldat': .84, 'cavalier': .82, 'monomi': .84, 'hatamoto': .82, 'roi': .84}
 PETITS = {c: {} for c in CLANS}
@@ -120,7 +120,7 @@ def ecrire(im, nom):
     t = np.where(m[y0 + int(h * .2):y0 + int(h * .45)])[1]; tete = (np.percentile(t, 2) + np.percentile(t, 98)) / 2
     c = int(h * SERRE[nom.split('-')[1]]); o = Image.new('RGB', (c, c), 'white'); o.paste(im, (-int(tete - c / 2), -int(y0 - c * .05)))
     clan, homme = nom.split('-', 1); [(OUT / d).mkdir(parents=True, exist_ok=True) for d in ('portraits', 'portraits-reunis')]; g = im.resize((GRAND, GRAND), Image.LANCZOS)
-    if clan in REUNIS: GRANDS.setdefault(nom.rsplit('-', 1)[0], []).append(g)
+    if clan in REUNIS and not homme.startswith('roi'): GRANDS.setdefault(nom.rsplit('-', 1)[0], []).append(g)
     else: g.save(OUT / 'portraits' / f'{nom}.webp', quality=84, method=6)
     PETITS[clan][homme] = o.resize((PETIT, PETIT), Image.LANCZOS)
 
@@ -159,6 +159,8 @@ hm, r = planche('seigneurs-hishi-mitsuboshi', 3, 2), planche('refait-seigneurs-h
 R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], r[0], hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2], croissant]}
 ky, k = planche('seigneurs-kurogane-yukishiro', 3, 2), planche('refait-seigneurs-k', 2, 1)
 R |= {'kurogane': [k[0], k[1], ky[2]], 'yukishiro': [planche('variante-seigneur-10', 1, 1)[0], ky[4], ky[5]]}
+# un seul seigneur chacun, casque sobre (Hervé, 26/12/2026 : ni objet ni oreilles d'animal sur un casque)
+R |= {c: [seul(f'../seigneurs-trois-clans/{c}-roi-1{s}')] for c, s in (('shiranami', '-sobre'), ('akagiri', '-sobre'), ('homura', ''))}
 
 SANS = {'soldat-15': [(.36, .8, .84, 1)], 'cavalier-1': [(.68, .86, .78, .93)]}  # lavis bleu du fer, à laisser tel quel
 for clan, col in CLANS.items():

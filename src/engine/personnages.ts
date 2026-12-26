@@ -53,9 +53,9 @@ const GARDES: Personnage[] = [
   { nom: 'Heizo', histoire: 'Il gardait la porte d\'un château en Kai. Un soir de pluie, il a refusé d\'ouvrir à un cavalier qui ne connaissait pas le mot de passe. C\'était le seigneur, qui rentrait de la chasse et a dû dormir dans une grange. Le lendemain, le seigneur en a fait son garde du corps. Il a aussi appris le mot de passe.' },
   { nom: 'Shozo', histoire: 'Il rit fort, connaît le nom de tout le monde et passe pour un distrait. Pendant un banquet, il a remarqué qu\'un serviteur avait les mains d\'un homme d\'épée. Il l\'a arrêté avant qu\'il n\'approche de son chef, puis il a fini son bol. Quand il salue quelqu\'un, il regarde toujours ses mains.' },
 ];
-/** Seigneurs du camp adverse : dix numéros par clan (Mitsuboshi dès 0, Kurogane dès 10, Yukishiro dès 20). */
+/** Seigneurs du camp adverse : dix numéros par clan (Mitsuboshi dès 0, Kurogane dès 10, Yukishiro dès 20, Shiranami dès 30, Akagiri dès 40, Homura dès 50). */
 export const SEIGNEURS_PAR = 10;
-const CLANS_ADVERSES = ['Mitsuboshi', 'Kurogane', 'Yukishiro'];
+export const CLANS_ADVERSES = ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami', 'Akagiri', 'Homura'];
 /** Seigneurs : chacun appartient à un seul clan (Hishi, puis les clans adverses). */
 const SEIGNEURS: Record<Player, Personnage[]> = {
   0: [
@@ -72,8 +72,8 @@ const SEIGNEURS: Record<Player, Personnage[]> = {
   ],
 };
 
-/** Seigneurs de Kurogane et de Yukishiro (vies approuvées par Hervé le 24/12/2026), rencontrés en campagne seulement. */
-const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
+/** Seigneurs des autres clans adverses, dans l'ordre de CLANS_ADVERSES (vies approuvées par Hervé : Kurogane et Yukishiro le 24/12/2026, un seul homme pour Shiranami, Akagiri et Homura le 26/12/2026). */
+const SEIGNEURS_RIVAUX: Personnage[][] = [
   [
     { nom: 'Ienaga', histoire: 'Son château a tenu onze mois de siège. Il pesait lui-même la ration de riz de chaque famille, y compris la sienne, et a fait exécuter un intendant qui en avait caché. Depuis, il mange beaucoup et ne laisse jamais un grain au fond du bol.' },
     { nom: 'Genba', histoire: 'Il a pris trois forteresses sans combattre, en promettant la vie sauve à ceux qui ouvriraient les portes. Il a tenu parole deux fois. Il reçoit les messagers avec le sourire, les nourrit bien et retient le nom de leurs enfants.' },
@@ -84,8 +84,11 @@ const SEIGNEURS_FER_ET_NEIGE: Personnage[][] = [
     { nom: 'Jibu', histoire: 'Il a succédé à son père à seize ans, et ses conseillers pensaient diriger à sa place. Il a demandé les comptes des greniers : il manquait un tiers du riz. Deux conseillers se sont enfuis dans la nuit. Il a gardé leurs fils auprès de lui et leur apprend à compter.' },
     { nom: 'Shuzen', histoire: 'Il dresse lui-même ses faucons et les relâche au bout de trois hivers. Son frère servait le clan d\'en face, de l\'autre côté du fleuve. Pendant dix ans, ils se sont envoyé des oiseaux. Le dernier est revenu seul, le lendemain de la bataille.' },
   ],
+  [{ nom: 'Tatewaki', histoire: 'Son clan vit du péage des bateaux. Un navire qui a payé hisse un pavillon, et plus personne n\'y touche. Un jour, ses deux neveux en ont pillé un quand même. Il a remboursé la cargaison, puis confié les neveux au marchand, qui les a fait ramer jusqu\'à l\'automne. À terre, il dort mal.' }],
+  [{ nom: 'Kageyu', histoire: 'À quinze ans, il a vu deux armées se battre un jour entier pour une colline. Son père y est mort, et la colline n\'a servi à personne. Depuis, il ne cherche que le chef d\'en face. Il envoie d\'abord un peintre vendre des éventails dans son camp, et l\'homme revient avec son portrait. Il a gardé tous les portraits.' }],
+  [{ nom: 'Daizen', histoire: 'Il a pris un fort en y mettant le feu. Le vent a tourné, et il a perdu quarante des siens. Il a écrit lui-même aux quarante familles. Depuis, il interdit les torches pendant un assaut et fait enfoncer les portes à coups d\'épaule. Il passe toujours le premier. On ne compte plus ses côtes cassées.' }],
 ];
-SEIGNEURS_FER_ET_NEIGE.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
+SEIGNEURS_RIVAUX.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
 
 /** Kamon, seigneur du clan Hishi : il raconte la campagne et ne combat pas (Hervé, 26/12/2026). Son visage ne se choisit plus ; une partie commencée avec lui le garde. */
 export const KAMON = 1;

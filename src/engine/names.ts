@@ -38,7 +38,7 @@ export function pickPortrait(owner: Player, type: UnitType, pris: Set<string>, r
   const all = reserve(owner, type, clan), libres = all.filter(i => !pris.has(cleVisage(owner, type, i)));
   const neufs = libres.filter(i => !evites.has(cleVisage(owner, type, i)));
   // plus aucun seigneur nouveau pour l'ennemi : un kiba-musha promu mène l'armée, plutôt qu'un mort qui revient (Hervé, 24/12/2026)
-  if (owner === 1 && type === 'roi' && !neufs.length && evites.size) {
+  if (owner === 1 && type === 'roi' && !neufs.length) {
     const promus = reserve(owner, 'cavalier').filter(i => { const k = cleVisage(owner, 'cavalier', i); return !pris.has(k) && !evites.has(k); });
     if (promus.length) return PROMU + promus[Math.floor(rand() * promus.length)];
   }
