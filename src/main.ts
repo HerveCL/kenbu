@@ -171,7 +171,7 @@ function resumeGame() {
 
 /** Bataille rapide : l'adversaire est tiré de la partie, comme le pays, la saison et l'heure (Hervé, 24/12/2026). */
 const clanPartie = (sd: number) => { const r = S.rng(sd * 7919 + 9); r(); r(); return Camp.CONQUETE[Math.floor(r() * Camp.CONQUETE.length)].clan; };
-/** ?adversaire=Kurogane|Yukishiro|Mitsuboshi : clan affronté en bataille rapide, pour les essais et les captures. */
+/** ?adversaire=Kurogane|Yukishiro|Shiranami|Akagiri|Homura|Mitsuboshi : clan affronté en bataille rapide, pour les essais et les captures. */
 const clanEssai = new URLSearchParams(location.search).get('adversaire') || undefined;
 function newGame(sd?: number) {
   if (atelier) { quitterAtelier(); return; } // fin d'une partie jouée dans l'atelier

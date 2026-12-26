@@ -8,7 +8,7 @@ import { TYPE_KEYS, type Player, type UnitType } from '../engine/board';
 import { toonRamp } from './estampe3d';
 import { rendu } from './leger';
 import { angleDiff } from './marche';
-import { auChangement, estPale } from './blason';
+import { auChangement, signesEncre } from './blason';
 import { TEAM } from './pictos';
 
 const URLS = import.meta.glob('../assets/etendards/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -37,7 +37,7 @@ export function onde(u: number, v: number, t: number, w: number, elan = 0): [num
 /** Étoiles de niveau cousues sur la toile, sous le sigle (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
  *  toile qui les portent (entre le sigle du taishō, le plus bas, et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
 export const ETOILES = { de: 17, a: 20, rayon: 0.155, pas: 0.3 };
-/** Or sur les toiles colorées, encre sur la toile blanche, où l'or se perdrait. */
+/** Or sur les toiles colorées, encre sur les toiles claires (Yukishiro, Homura), où l'or se perdrait. */
 export const COUL_ETOILES = ['#efc65c', '#2a2b30'];
 const cache = new Map<string, unknown>();
 const got = <T,>(k: string, f: () => T): T => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k) as T; };
@@ -177,7 +177,7 @@ export function lotFanions(pret: () => void, max = 24) {
         v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.setXYZ(k * N + i, v.x, v.y, v.z);
         v.fromBufferAttribute(Q, i).applyNormalMatrix(nm); nor.setXYZ(k * N + i, v.x, v.y, v.z);
         uv.setXY(k * N + i, (f.col + 0.01 + 0.98 * U.getX(i)) / COLS, U.getY(i)); // un cheveu en dedans : la toile voisine ne déborde pas
-        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col >= NT && estPale(1) ? 1 : 0)) / 2);
+        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col >= NT && signesEncre(1) ? 1 : 0)) / 2);
       }
     }
     bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = uvE.needsUpdate = true;

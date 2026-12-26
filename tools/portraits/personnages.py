@@ -8,6 +8,7 @@ Deux cadrages par portrait (Hervé, 22/12/2026 : casque entier et buste, sans bo
   portraits/<clan>-<rang>-<n>.webp        tout le dessin (fenêtres de papier) ;
   portraits-petits/<clan>.webp            plus serré sur le visage (bandeaux), réunis en une planche par clan : le jeu en ligne n'accepte que 512 fichiers.
 Places dans la planche : src/ui/portraitsPlaces.json, écrit par ce script (cases de `case` px, `cols` par rangée ; `marge` : bords prolongés, rien du voisin ne bave).
+  portraits-reunis/<clan>-<rang>.webp  Shiranami, Akagiri et Homura : grands bustes réunis par rang, cinq par rangée, pour la même raison.
 Le fond reste blanc : le jeu fond le dessin dans le papier (mix-blend-mode: multiply).
 """
 import json
@@ -20,7 +21,8 @@ from scipy import ndimage as nd
 SRC = Path(sys.argv[1]) / 'sources/personnages/portraits-gemini'
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).parents[2] / 'src/assets'
 N, GRAND, PETIT, MARGE, COLS = 800, 640, 192, 4, 8
-CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98), 'kurogane': (150, 105, 45), 'yukishiro': (214, 212, 202)}
+CLANS = {'hishi': (143, 69, 54), 'mitsuboshi': (62, 77, 98), 'kurogane': (150, 105, 45), 'yukishiro': (214, 212, 202), 'shiranami': (56, 112, 106), 'akagiri': (104, 56, 88), 'homura': (170, 96, 40)}
+REUNIS, GRANDS = ('shiranami', 'akagiri', 'homura'), {}  # sans seigneurs dessinés pour l'instant
 # petit cadrage : côté du carré, en part de la hauteur du dessin
 SERRE = {'soldat': .84, 'cavalier': .82, 'monomi': .84, 'hatamoto': .82, 'roi': .84}
 PETITS = {c: {} for c in CLANS}
@@ -117,8 +119,10 @@ def ecrire(im, nom):
     # axe de la tête : milieu du dessin dans le quart sous le sommet du casque
     t = np.where(m[y0 + int(h * .2):y0 + int(h * .45)])[1]; tete = (np.percentile(t, 2) + np.percentile(t, 98)) / 2
     c = int(h * SERRE[nom.split('-')[1]]); o = Image.new('RGB', (c, c), 'white'); o.paste(im, (-int(tete - c / 2), -int(y0 - c * .05)))
-    (OUT / 'portraits').mkdir(parents=True, exist_ok=True); im.resize((GRAND, GRAND), Image.LANCZOS).save(OUT / 'portraits' / f'{nom}.webp', quality=84, method=6)
-    clan, homme = nom.split('-', 1); PETITS[clan][homme] = o.resize((PETIT, PETIT), Image.LANCZOS)
+    clan, homme = nom.split('-', 1); [(OUT / d).mkdir(parents=True, exist_ok=True) for d in ('portraits', 'portraits-reunis')]; g = im.resize((GRAND, GRAND), Image.LANCZOS)
+    if clan in REUNIS: GRANDS.setdefault(nom.rsplit('-', 1)[0], []).append(g)
+    else: g.save(OUT / 'portraits' / f'{nom}.webp', quality=84, method=6)
+    PETITS[clan][homme] = o.resize((PETIT, PETIT), Image.LANCZOS)
 
 
 def planches():
@@ -129,6 +133,10 @@ def planches():
         o = Image.new('RGB', (COLS * c, lignes * c), 'white')
         for h, x in p.items(): o.paste(img(np.pad(np.asarray(x), ((MARGE, MARGE), (MARGE, MARGE), (0, 0)), mode='edge')), (places[h] % COLS * c, places[h] // COLS * c))
         o.save(OUT / 'portraits-petits' / f'{clan}.webp', quality=88, method=6)
+    for nom, L in GRANDS.items():
+        o = Image.new('RGB', (5 * GRAND, -(-len(L) // 5) * GRAND), 'white')
+        for i, x in enumerate(L): o.paste(x, (i % 5 * GRAND, i // 5 * GRAND))
+        o.save(OUT / 'portraits-reunis' / f'{nom}.webp', quality=84, method=6)
     f = OUT / ('../ui' if len(sys.argv) < 3 else '.') / 'portraitsPlaces.json'
     f.write_text(json.dumps({'case': PETIT, 'marge': MARGE, 'cols': COLS, 'lignes': lignes, 'places': places}, separators=(',', ':')) + '\n')
 
@@ -158,5 +166,5 @@ for clan, col in CLANS.items():
         for i, x in L.items(): ecrire(x if (rang, i) == ('soldat', 19) else teinte(x, col, SANS.get(f'{rang}-{i}', ())), f'{clan}-{rang}-{i}')  # n° 19 : cordons ivoire, jamais reteints
     for rang, L, bleu in (('monomi', M, (262, .10, .56)), ('hatamoto', H, (280, .13, .36))):
         for i, x in L.items(): ecrire(teinte_pale(x, col, *bleu), f'{clan}-{rang}-{i}')
-    for i, x in enumerate(R[clan], 1): ecrire(x, f'{clan}-roi-{i}')
+    for i, x in enumerate(R.get(clan, []), 1): ecrire(x, f'{clan}-roi-{i}')
 planches()

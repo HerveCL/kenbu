@@ -1,6 +1,7 @@
 """Étendards des pions du plateau (Hervé, 23/12/2026) : teint la toile de chanvre et y peint l'emblème du clan, les chevrons de rang
 et, dessous, le sigle de la troupe (choix d'Hervé, 25/12/2026 ; tracés de src/ui/pictosBonus.ts), et le liseré du bas ; toile écrue sans signe pour les étendards d'objectif (le jeu y écrit le kanji).
 Images d'origine (Gemini) dans le dossier du projet, kenbu/sources/etendards/ : toile.jpg et signes.jpg (losange, trois points, chevron).
+Signes de Shiranami, Akagiri et Homura (choix d'Hervé, 26/12/2026), emblème et bas de toile : signes-<clan>.png, même dossier.
 Usage : python3 tools/etendards/tisser.py <dossier des images> src/assets/etendards"""
 import re
 import sys
@@ -18,6 +19,8 @@ ECRU, CREME, ENCRE = (214, 201, 172), (238, 227, 202), (28, 22, 19)
 TEINTES |= {'kurogane': (0x35, 0x31, 0x2f), 'yukishiro': (0xdc, 0xdc, 0xd4)}
 SIGNES = {'kurogane': (0xc2, 0x91, 0x4a), 'yukishiro': (0x2a, 0x2b, 0x30)}
 BANDE = {'yukishiro': 190}
+TEINTES |= {'shiranami': (0x33, 0x52, 0x4f), 'akagiri': (0x55, 0x39, 0x47), 'homura': (0xa8, 0x70, 0x3e)}
+SIGNES['homura'] = (0x24, 0x1c, 0x1a)
 # troupes : chevrons de rang ; le sigle vient juste sous le dernier, et laisse libre la place des étoiles (ETOILES dans etendards3d.ts)
 TROUPES = {'soldat': 1, 'monomi': 1, 'cavalier': 2, 'hatamoto': 2, 'roi': 3}
 CHEVRONS, PAS, SIGLE = 590, 92, 318
@@ -81,15 +84,16 @@ def main(entree, sortie):
         im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize(SORTIE, Image.LANCZOS)
         return im
 
-    for clan, mon in (('hishi', losange), ('mitsuboshi', points), ('kurogane', carre_de_fer(350)), ('yukishiro', cristal(350))):
+    for clan, mon in (('hishi', losange), ('mitsuboshi', points), ('kurogane', carre_de_fer(350)), ('yukishiro', cristal(350)), ('shiranami', None), ('akagiri', None), ('homura', None)):
         for troupe, n in TROUPES.items():
             a = Image.new('L', (W, H), 0)
-            a.paste(mon, ((W - mon.width) // 2, 330 - mon.height // 2))
+            if mon: a.paste(mon, ((W - mon.width) // 2, 330 - mon.height // 2))
+            else: a.paste(Image.open(f'{entree}/signes-{clan}.png'))
             for i in range(n):
                 a.paste(chevron, ((W - chevron.width) // 2, CHEVRONS + i * PAS))
             a.paste(sigle(troupe, SIGLE), ((W - SIGLE) // 2, CHEVRONS + (n - 1) * PAS + chevron.height + 26))
             m = np.array(a, np.float32) / 255
-            m[1802 - BANDE.get(clan, 32):1802] = 1
+            if mon: m[1802 - BANDE.get(clan, 32):1802] = 1
             m = (m * np.clip(t[..., 0] * 1.05, .55, 1))[..., None]
             fond = np.array(TEINTES[clan], np.float32) * t
             signes = np.array(SIGNES.get(clan, CREME), np.float32) * np.clip(t, .5, 1.12)

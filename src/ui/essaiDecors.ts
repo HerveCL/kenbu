@@ -33,7 +33,7 @@ export function atelierDecors(acces: Acces) {
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
 ${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p>
-${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro'].map(c => [c, c]))}
+${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami', 'Akagiri', 'Homura'].map(c => [c, c]))}
 ${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
 <div class="gestes"><button class="lien" data-fait="tirage">Autre tirage</button><button class="lien" data-fait="defile">Tout faire défiler</button><button class="lien" data-fait="ouverture">Revoir l'ouverture</button><button class="lien" data-fait="cacher">Image seule</button><button class="lien" data-fait="mesure">Mesurer la fluidité</button><button class="lien" data-fait="quitter">Quitter l'atelier</button></div>
 <p data-dit role="status"></p></div>`;
