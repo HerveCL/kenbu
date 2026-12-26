@@ -427,7 +427,7 @@ function mapBand(sel: MapNode | null) {
   const ban = fact('Ta levée', `${chevIcon(14)} ${C.clanPoints(cc)} sur ${C.nextCap(cc)}`);
   const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', terrain(sel)) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel)) + ban
     : fact('Terrain', terrain(sel)) + ban;
-  const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3><dl class="pfacts">${chips}</dl>
+  const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3>${C.REPERES[sel.province] ? `<p class="repere">${C.REPERES[sel.province]}</p>` : ''}<dl class="pfacts">${chips}</dl>
     ${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
   const res = `<div class="res"><b>${cc.koku}</b> koku ${kokuIcon(14)}<br>Kits de soin <b>${cc.kits}</b></div>`;
   const go = sel ? `<button class="go" data-act="go">${depart() ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
@@ -568,6 +568,8 @@ const HALTE: Record<'village' | 'sanctuaire', string> = {
   sanctuaire: 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
 };
 const LIEU: Record<'bataille' | 'elite' | 'chateau', string> = { bataille: 'Bataille en', elite: 'Camp retranché en', chateau: 'Dernière bataille, au château d\'' };
+/** « au pied du mont Fuji », à la suite du nom de la province. */
+const repere = (p: string) => { const r = C.REPERES[p]; return r ? `<span class="repere">${r.charAt(0).toLowerCase()}${r.slice(1)}</span>` : ''; };
 /** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, sa vie, puis le combat en quelques lignes
  *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026). Village ou sanctuaire : ce qui t'y attend. */
 function drawArrival() {
@@ -586,7 +588,7 @@ function drawArrival() {
     .map(({ t, k }) => `<span class="foe">${rankIcon(t, 12)} ${k > 1 ? k + ' ' : ''}${S.TYPES[t].name}</span>`).join('');
   const ligne = (k: string, v: string) => `<div><b>${k}</b><span>${v}</span></div>`;
   sheet(`<div class="arr chef"><div class="apor">${portraitHtml({ owner: 1, type: m.type, portrait: m.portrait, name: m.name }, 430, false, true)}</div><div class="txt">
-    <div class="lieu"><span class="kj">${KIND_KJ[n.kind]}</span><span>${LIEU[n.kind]}${n.kind === 'chateau' ? '' : ' '}<b>${esc(n.province)}</b></span><span class="kj pk">${KANJI[n.province] || ''}</span></div>
+    <div class="lieu"><span class="kj">${KIND_KJ[n.kind]}</span><span>${LIEU[n.kind]}${n.kind === 'chateau' ? '' : ' '}<b>${esc(n.province)}</b></span><span class="kj pk">${KANJI[n.province] || ''}</span>${repere(n.province)}</div>
     <h1>${esc(m.name!)}</h1>
     <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
     <p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>

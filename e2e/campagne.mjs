@@ -279,6 +279,17 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     });
     await page.screenshot({ path: `shots/${vp.name}-arrivee-pleine.png` });
     if (cache > 1) note(vp.name, `arrivée : ${cache} px cachés, il faut défiler`);
+    // l'indication la plus longue (Echizen) : sous le nom sur la carte, sur la ligne du lieu à l'arrivée, sans rien couper (Hervé, 26/12/2026)
+    const ind = await page.evaluate(() => {
+      const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k), lire = s => { const e = document.querySelector(s); return e && { t: e.textContent, lignes: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), px: parseFloat(getComputedStyle(e).fontSize) }; };
+      Object.assign(at(2), { province: 'Echizen' }); d.goto('arrivee'); return lire('.campagne .chef .lieu .repere');
+    });
+    await page.screenshot({ path: `shots/${vp.name}-arrivee-indication.png` });
+    if (!ind || !/^près de la vallée fortifiée/.test(ind.t) || ind.lignes !== 1 || ind.px < 15) note(vp.name, 'arrivée : indication de la province absente ou coupée ' + JSON.stringify(ind));
+    await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.path = c.path.slice(0, 2); c.step = 2; c.current = undefined; c.rest = undefined; const n = c.nodes.find(x => x.step === 2); c.nodes.find(x => x.id === c.path[1]).next = [n.id]; d.goto('carte'); });
+    const sur = await page.evaluate(() => { const e = document.querySelector('.cband .prov .repere'), b = document.querySelector('.cband').getBoundingClientRect(), p = document.querySelector('.cband .prov').getBoundingClientRect(); return { t: e?.textContent, dehors: p.bottom > innerHeight + 1 || p.top < b.top - 1 }; });
+    await page.screenshot({ path: `shots/${vp.name}-carte-indication.png` });
+    if (!/^Près de la vallée fortifiée/.test(sur.t || '') || sur.dehors) note(vp.name, 'carte : indication de la province absente ou hors du bandeau ' + JSON.stringify(sur));
   }
   await ctx.close();
 }
