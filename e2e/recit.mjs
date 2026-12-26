@@ -1,0 +1,65 @@
+/* L'histoire de la première année (Hervé, 26/12/2026) : les pages du carnet de Kamon viennent au bon moment, une seule fois ; les réponses coûtent ce qu'elles annoncent ;
+   l'acte en cercle suit les signatures et se relit depuis la carte ; une page ouverte puis le jeu fermé, elle revient. Rien de coupé, rien sous 15 px, un seul sceau,
+   à trois tailles d'écran. Photos : shots/recit-*.png */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const { base, stop } = await serveur(), nav = await lancerChrome(chromium, { recit: true }), erreurs = [];
+async function tour(width, height) {
+  const page = await nav.newPage({ viewport: { width, height } }), dit = m => { erreurs.push(m); console.log('✗', width, ':', m); };
+  page.on('pageerror', e => dit('erreur JS ' + e.message));
+  const click = async s => { await page.waitForSelector(s, { state: 'attached', timeout: 60000 }); await page.evaluate(s => document.querySelector(s).click(), s); };
+  const camp = (f, x) => page.evaluate(f, x), texte = s => page.textContent(s, { timeout: 2000 }).catch(() => '');
+  const verifie = async nom => {
+    await page.waitForFunction(() => [...document.querySelectorAll('.recit img')].every(i => i.complete)); await page.mouse.move(3, height / 3); await page.waitForTimeout(80); await page.screenshot({ path: `shots/recit-${nom}-${width}.png` });
+    const r = await page.evaluate(() => {
+      const f = document.querySelector('.campagne .sheet'), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && !e.closest('svg') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.robj,.rgens,figcaption,.rtxt>*,.foot button')].filter(vu);
+      const croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
+      return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
+        dehors: [...txt, ...blocs].filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.bottom > innerHeight || q.right > innerWidth; }).map(mot),
+        coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(mot),
+        croises: blocs.flatMap((x, i) => blocs.slice(i + 1).filter(y => croise(x.getBoundingClientRect(), y.getBoundingClientRect())).map(y => mot(x) + ' / ' + mot(y))),
+        defile: f.scrollHeight > f.clientHeight + 2 ? ['la page défile'] : [],
+        sceaux: [...f.querySelectorAll('button:not(:disabled)')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
+    });
+    for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
+  };
+  /** La page attendue est là : on la photographie, puis on la tourne. */
+  const lire = async (s, touche) => { await page.waitForSelector('.r-' + s, { timeout: 60000 }).catch(() => dit('page absente : ' + s)); await verifie(s); if (touche) await page.keyboard.press(touche); else await click('[data-act=recitSuite]'); await page.waitForSelector('.r-' + s, { state: 'detached', timeout: 10000 }).catch(() => dit('la page ne se tourne pas : ' + s)); };
+  const livrer = async (morts = 0) => { await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(m => window.kenbuDebug.campFinish(true, m, 0), morts); await click('[data-act=accept]'); };
+  const jeu = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, kits: c.kits, clan: c.clan.length, village: (c.village || []).length, vus: c.recit.vus, retirees: c.recit.retirees, double: !!c.recit.double, ecran: window.kenbuDebug.campDebug.screen }; });
+
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', '{"viewMode":"2d"}'); });
+  await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu');
+  await click('.campagne .go'); await page.waitForSelector('.r-ordre');
+  // le jeu fermé sur cette page : elle revient à la reprise
+  await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCampResume'); await lire('ordre', 'Enter'); await livrer();
+  if (await page.$('.r-rentrent .mort')) dit('un mort dans une bataille sans perte'); await lire('rentrent'); await lire('sceaux', 'ArrowRight');
+  await page.waitForSelector('.camp, [data-act=map]'); if ((await jeu()).ecran !== 'camp') dit('pas de camp après les pages'); await click('[data-act=map]'); await lire('lettres');
+  await click('[data-act=acte]'); await page.waitForSelector('.r-acte'); await verifie('acte'); await page.keyboard.press('Escape'); await page.waitForSelector('.r-acte', { state: 'detached' });
+  // une bataille à l'étape 2, contre un clan dont l'héritier posera sa condition
+  await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.nodes.filter(n => n.step === 1).forEach((n, i) => { if (!n.clan || !['bataille', 'elite'].includes(n.kind)) { n.kind = 'bataille'; n.clan = ['Usugumo', 'Homura', 'Aonami'][i]; } }); d.goto('carte'); });
+  await click('.campagne .go'); await lire('rendues'); await livrer(1);
+  // les trois conditions, l'une après l'autre
+  const pose = (condition, double, plus = {}) => camp(([condition, double, plus]) => { const d = window.kenbuDebug.campDebug, c = d.c; c.recit.heritier = { clan: 'Usugumo', mort: false, condition, double, ...plus.h }; c.koku = plus.koku ?? 14; c.kits = 3; d.goto('recit'); }, [condition, double, plus]);
+  await page.waitForSelector('.r-heritier'); await camp(() => { const c = window.kenbuDebug.campDebug.c; while (c.clan.length < 6) c.clan.push({ ...c.clan[1], cid: 60 + c.clan.length, name: 'Kagemi', portrait: 3 + c.clan.length, type: 'soldat' }); });
+  await pose('riz', false, { koku: 3 }); if (!await page.$('.hrep[data-r=oui]:disabled') || !/Il te manque 3 koku/.test(await texte('.hreps'))) dit('condition trop chère sans sa raison'); if (await page.$('[data-act=recitSuite]')) dit('on tourne la page sans avoir répondu'); await verifie('heritier-cher');
+  await pose('soins', true); await click('.hrep[data-r=non]'); if (!/J.ai refusé/.test(await texte('.rsuite'))) dit('refus pas écrit'); await verifie('heritier-non');
+  await pose('riz', true); await click('.hrep[data-r=oui]'); if (!/douze koku/.test(await texte('.rtxt')) || !/une signature retirée/.test(await texte('figcaption'))) dit('l\'acte ne montre pas la signature retirée'); await verifie('heritier-oui');
+  await pose('riz', false, { h: { mort: true } }); await verifie('heritier-mort');
+  await pose('otage', false); await click('.hrep[data-r=oui]'); await click('.hparmi button:last-child'); const av = await jeu(); await lire('heritier'); const ap = await jeu();
+  if (ap.clan !== av.clan - 1 || ap.village !== av.village + 1 || ap.retirees.join() !== 'Usugumo') dit('otage ou signature mal comptés ' + JSON.stringify([av, ap]));
+  // les comptes, puis l'insigne, en rentrant au camp
+  await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.step = 4; c.recit.tues = 11; c.koku = 20; d.goto('camp'); }); await click('[data-act=map]'); await page.waitForSelector('.r-comptes'); await verifie('comptes-attente');
+  await click('.hrep[data-r=deux]'); await verifie('comptes-deux'); await click('.hrep[data-r=nous]'); await lire('comptes'); const cp = await jeu(); if (cp.koku !== 14 || !cp.double) dit('comptes mal réglés ' + JSON.stringify(cp));
+  await lire('insigne'); if ((await jeu()).ecran !== 'carte') dit('après les pages, pas de carte'); await click('[data-act=acte]'); if (!/Usugumo/.test(await texte('.r-acte .rtxt'))) dit('la signature retirée manque sur l\'acte relu');
+  await page.close();
+}
+await Promise.all([[1920, 1080], [1366, 768], [1100, 600]].map(([w, h]) => tour(w, h).catch(e => { erreurs.push(e.message); console.log('✗', w, e.message.slice(0, 400)); })));
+await nav.close(); stop();
+console.log(erreurs.length ? `✗ ${erreurs.length} problème(s)` : '✓ histoire : pages, réponses et acte'); process.exit(erreurs.length ? 1 : 0);

@@ -1,0 +1,114 @@
+/* Kenbu – l'histoire de la première année, « Les signatures » (textes et déroulé acceptés par Hervé, 26/12/2026), sans affichage.
+ * Douze clans ont signé l'acte qui accuse Kamon. Après une victoire, l'héritier du clan battu pose une condition pour retirer sa signature ;
+ * trois signatures retirées affaiblissent le dernier ennemi. Ici : quand chaque scène arrive, et ce que les réponses coûtent. Les textes sont dans src/ui/recit.ts.
+ * Aucune scène tant que l'armée n'a pas de taishō : c'est lui qui parle à Kamon. */
+import { TYPES, rng } from './board';
+import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
+
+export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne';
+export type Condition = 'riz' | 'soins' | 'otage';
+export interface Heritier {
+  clan: string; /** le seigneur est mort au combat : son héritier refuse, sans condition */ mort: boolean;
+  condition: Condition; /** condition deux fois plus lourde */ double: boolean;
+  reponse?: 'oui' | 'non'; /** l'homme laissé en otage (cid) */ otage?: number;
+}
+export interface Recit {
+  vus: Scene[]; /** clans qui ont retiré leur signature */ retirees: string[]; /** ennemis tombés depuis le départ */ tues: number;
+  heritier?: Heritier; /** réponse à « Les comptes » : tout aux maisons des Hishi, ou partagé avec celles d'en face */ comptes?: 'nous' | 'deux';
+  /** le prochain héritier doublera sa condition */ double?: boolean; /** levée de moins à la prochaine bataille */ moins?: boolean;
+}
+export const nouveauRecit = (): Recit => ({ vus: [], retirees: [], tues: 0 });
+
+/** Kurogane garde l'acte et ne se rencontre qu'à la dernière étape ; Yukishiro, le vieil allié, aura sa propre scène à l'étape 7. */
+export const GARDIEN = 'Kurogane', ALLIE = 'Yukishiro';
+export const SIGNATAIRES = CLANS;
+/** Clans qu'on peut rencontrer en route pendant cette histoire. */
+export const enRoute = (c: { recit?: Recit }, clans = CLANS) => (c.recit ? clans.filter(k => k !== GARDIEN && k !== ALLIE) : clans);
+/** Prix d'une condition et des comptes. */
+export const RIZ = 6, SOINS = 1, COMPTES = 6;
+/** Signatures retirées à partir desquelles des hommes refusent de défendre l'acte : levée −1 pour le dernier ennemi. */
+export const ASSEZ = 3;
+export const affaibli = (c: Campaign) => (c.recit?.retirees.length || 0) >= ASSEZ;
+
+/** Un clan déjà affronté ne revient pas : sa place va à un signataire pas encore rencontré. */
+export function sansDoublon(c: Campaign) {
+  if (!c.recit) return;
+  const combat = (n: MapNode) => !!n.clan && n.step > 0 && n.kind !== 'chateau', vus = new Set(c.nodes.filter(n => combat(n) && c.path.includes(n.id)).map(n => n.clan!));
+  c.nodes.filter(n => combat(n) && !c.path.includes(n.id) && vus.has(n.clan!)).forEach(n => {
+    const libres = enRoute(c).filter(k => !vus.has(k)), pres = c.nodes.filter(x => x !== n && Math.abs(x.step - n.step) <= 1).map(x => x.clan);
+    const mieux = libres.filter(k => !pres.includes(k)), l = mieux.length ? mieux : libres;
+    if (l.length) n.clan = l[Math.floor(rng(c.seed * 89 + n.id)() * l.length)];
+  });
+}
+/** Le seigneur ennemi tombé au combat : mort ou relevé, comme nos hommes dans un combat perdu. */
+export const seigneurMort = (c: Campaign, n: MapNode) => rng(c.seed * 211 + n.id * 17 + (c.current?.retried ? 5 : 0))() >= SURVIVE.lost;
+
+/** Hommes que l'héritier peut garder en otage : tous, sauf celui qui mène l'armée. */
+export const otages = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord);
+/** Après une bataille : compte les morts d'en face et, après une victoire en route, prépare la rencontre avec l'héritier. */
+export function apresBataille(c: Campaign, n: MapNode, o: { won: boolean; kills: number; seigneurMort?: boolean }) {
+  const r = c.recit; if (!r) return;
+  r.tues += o.kills; delete r.moins; delete r.heritier;
+  if (!o.won || n.step === 0 || n.kind === 'chateau') return;
+  const mort = !!o.seigneurMort, double = !mort && !!r.double;
+  // un otage de plus n'aurait pas de sens : deux fois plus lourd, ce sera du riz ou des soins
+  const l: Condition[] = ['riz', 'soins', ...(!double && c.clan.length > 2 && otages(c).length ? ['otage' as const] : [])];
+  if (double) delete r.double;
+  r.heritier = { clan: n.clan!, mort, double, condition: l[Math.floor(rng(c.seed * 401 + n.id)() * l.length)] };
+}
+export const prix = (h: Heritier) => (h.condition === 'riz' ? RIZ : SOINS) * (h.double ? 2 : 1);
+/** Ce qui manque pour accepter la condition (0 : rien). */
+export const manque = (c: Campaign, h: Heritier) => (h.condition === 'otage' ? (otages(c).length ? 0 : 1) : Math.max(0, prix(h) - (h.condition === 'riz' ? c.koku : c.kits)));
+
+/** Réponse à l'héritier, qu'on peut reprendre tant qu'on n'a pas continué. */
+export function repondreHeritier(c: Campaign, reponse: 'oui' | 'non', otage?: number) {
+  const h = c.recit?.heritier; if (!h || h.mort) throw new Error('Personne n\'attend de réponse');
+  if (reponse === 'oui' && manque(c, h)) throw new Error('Tu ne peux pas remplir cette condition');
+  if (reponse === 'oui' && h.condition === 'otage') {
+    const l = otages(c), m = l.find(x => x.cid === otage) || l.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost || a.xp - b.xp)[0];
+    h.otage = m.cid;
+  } else delete h.otage;
+  h.reponse = reponse;
+}
+export function repondreComptes(c: Campaign, reponse: 'nous' | 'deux') { if (!c.recit) throw new Error('Pas de comptes à régler'); c.recit.comptes = reponse; }
+/** Koku versés aux familles : ce que le trésor permet. */
+export const comptesDus = (c: Campaign) => Math.min(COMPTES, c.koku);
+
+/** Pages qui attendent : `arrivee` (avant la fenêtre de la province), `camp` (en rentrant au camp), `route` (avant la carte). */
+export function sceneDue(c: Campaign, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
+  const r = c.recit; if (!r || c.status !== 'en_cours' || c.hiver) return null;
+  const neuf = (s: Scene) => !r.vus.includes(s);
+  if (lieu === 'arrivee') return c.path.length === 1 && neuf('ordre') ? 'ordre' : c.path.length === 2 && neuf('rendues') ? 'rendues' : null;
+  if (c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used)) return null;
+  if (c.step >= 1 && neuf('rentrent')) return 'rentrent';
+  if (c.step >= 1 && neuf('sceaux')) return 'sceaux';
+  if (r.heritier) return 'heritier';
+  if (c.step >= 3 && neuf('comptes') && (c.koku >= COMPTES || c.step >= 4)) return 'comptes';
+  if (c.step >= 4 && neuf('insigne')) return 'insigne';
+  return lieu === 'route' && c.step === 1 && neuf('lettres') ? 'lettres' : null;
+}
+/** Il manque une réponse du joueur avant de tourner la page. */
+export const attend = (c: Campaign, s: Scene) => (s === 'heritier' ? !c.recit!.heritier!.mort && !c.recit!.heritier!.reponse : s === 'comptes' && !c.recit!.comptes);
+/** La page est tournée : elle ne revient plus, et la réponse donnée prend effet. */
+export function tourner(c: Campaign, s: Scene) {
+  const r = c.recit!; if (attend(c, s)) throw new Error('Kamon attend ta réponse');
+  if (s === 'heritier') {
+    const h = r.heritier!; delete r.heritier;
+    if (h.reponse !== 'oui') { c.log.push(`Le clan ${h.clan} garde sa signature.`); return; }
+    if (h.condition === 'riz') c.koku -= prix(h);
+    else if (h.condition === 'soins') c.kits -= prix(h);
+    else { // l'otage attend l'hiver hors de l'armée, comme les hommes restés au village
+      const m = c.clan.find(x => x.cid === h.otage)!; c.clan = c.clan.filter(x => x !== m); (c.village ||= []).push(m);
+      c.porteurs = c.porteurs?.filter(x => x !== m.cid); c.log.push(`${m.name} reste en otage jusqu'à l'hiver.`);
+    }
+    r.retirees.push(h.clan); c.log.push(`Le clan ${h.clan} retire sa signature.`); return;
+  }
+  r.vus.push(s);
+  if (s === 'comptes') { c.koku -= comptesDus(c); if (r.comptes === 'nous') r.double = true; else r.moins = true; }
+}
+
+/** Levée −1 : si l'armée est trop grande pour ce qui reste, un homme demeure à la ferme pendant la prochaine bataille, le moins aguerri et jamais le taishō. */
+export function resteALaFerme(c: Campaign): Member | null {
+  if (!c.recit?.moins || clanPoints(c) <= nextCap(c)) return null;
+  return otages(c).sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost || a.xp - b.xp || b.cid - a.cid)[0] || null;
+}

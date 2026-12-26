@@ -147,7 +147,7 @@ export function partir(c: Campaign) {
   c.annee = h.gagnee ? an + 1 : an;
   c.seed = (c.seed * 31 + 1009 + c.annees!.length * 7) % 99991 + 1;
   c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival));
-  c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
+  c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.recit = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
   equiper(c);
   c.log.push(`Printemps de la ${ORDINAL[c.annee - 1]} année : ton clan reprend la route.`);
 }
