@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hex, Player, TerrainKey } from '../engine/board';
+import { W, H } from '../engine/arena';
 import { toWorld, TOP, WATER_Y, ARENA_TOP, arCell, arWorld, AR_CASE } from './hexmath';
 import * as E from './estampe3d';
 import { eauVivante } from './eau3d';
@@ -811,19 +812,19 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   /** Le sol du dehors continue sur les cases (Hervé, 26/12/2026 : trop de différence entre le décor et l'arène), en plus ras : herbe courte par plaques,
    *  presque absente le long des bords de case (de fins sillons qui dessinent la grille), petites pierres (fougères basses en forêt) près des bords, jamais au milieu. */
   function solDesCases() {
-    const g = { w: 6, h: 8 }, P = terrain === 'plaine', hiver = saisonOn() === 'hiver';
+    const g = { w: W, h: H }, k8 = W * H / 48 /* même densité quelle que soit la taille */, P = terrain === 'plaine', hiver = saisonOn() === 'hiver';
     /** Case sous un point : son numéro + 1 et la distance à son bord. */
     const sous = (x: number, z: number) => { const c = arCell(x, z, g); if (!c) return null; const w = arWorld(c.x, c.y, g), dx = Math.abs(x - w.x), dz = Math.abs(z - w.z);
       return { i: c.x * g.h + c.y + 1, bord: AR_CASE / 2 - Math.max(dx, dx / 2 + dz * Math.sqrt(3) / 2) }; };
     if (o.herbes !== false) {
       const seuil = P ? 0.3 : terrain === 'bambou' ? 0.42 : terrain === 'colline' ? 0.55 : 0.56, tons = P ? E.SECHE : terrain === 'colline' ? [...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)] : E.VERTE;
-      const m = E.tallGrass(P ? 15000 : 9000, rr => { const x = (rr() - 0.5) * (ex + 2.4), z = (rr() - 0.5) * (ez + 2.4), d = dEdge(x, z), c = sous(x, z); if (!c && d > 0.9) return null;
+      const m = E.tallGrass(Math.round((P ? 15000 : 9000) * k8), rr => { const x = (rr() - 0.5) * (ex + 2.4), z = (rr() - 0.5) * (ez + 2.4), d = dEdge(x, z), c = sous(x, z); if (!c && d > 0.9) return null;
         const n = vnoise(x * 0.95 + 3, z * 0.95, 41) * 0.65 + vnoise(x * 2.6, z * 2.6, 42) * 0.35; if (n < seuil - (c ? 0 : 0.12) || (n < seuil + 0.12 && rr() < 0.55)) return null;
         if (c && c.bord < 0.045 && rr() < 0.88) return null;
         return [x, hf(x, z) - 0.008 + (wet ? 0.02 : 0), z, (P ? 0.1 : 0.085) + smooth(seuil, 0.85, n) * 0.05 + smooth(-0.9, 0.5, d) * 0.05, 1.5, c ? c.i : 0]; }, 23, herbesDeSaison(tons), undefined, 6, 2);
       m.name = 'herbesCases'; out.add(m);
     }
-    for (let i = 0, n = 0; i < 400 && n < (terrain === 'colline' ? 34 : wet ? 12 : 20); i++) {
+    for (let i = 0, n = 0; i < 400 && n < (terrain === 'colline' ? 34 : wet ? 12 : 20) * k8; i++) {
       const x = (R(i, 301) - 0.5) * ex, z = (R(i, 302) - 0.5) * ez, c = sous(x, z); if (!c || c.bord > 0.17 || c.bord < 0.03) continue; n++;
       if (terrain === 'bambou' && !hiver) { poses.push({ k: 'fougere-petite', x, y: hf(x, z) - 0.01, z, h: 0.13 + R(i, 303) * 0.07, rot: R(i, 304) * 6.28, surCase: true, ...SANS_TRAIT }); continue; }
       const h = 0.045 + R(i, 305) * 0.05; poses.push({ k: 'pierres-petit', x, y: hf(x, z) - h * 0.3, z, h, rot: R(i, 306) * 6.28, sx: 0.9 + R(i, 307) * 0.6, sz: 0.9 + R(i, 308) * 0.6, surCase: true }); } // une seule sorte par arène, étirée et tournée : chaque sorte de plus coûte trois dessins à chaque image

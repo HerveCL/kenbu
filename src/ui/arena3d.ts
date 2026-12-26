@@ -50,7 +50,7 @@ import * as E from './estampe3d';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { ArGrid } from './hexmath';
-import { dist, neighbors } from '../engine/arena';
+import { dist, neighbors, W, H } from '../engine/arena';
 import { drape, Bag } from './nature3d';
 import { CAM_TILT, hash, paint, merge, canvasTex, woodTex, groundTex, pawnProfile, TERRAIN_COL, RANK_COL, TEAM, FACE_CAM } from './board3d';
 
@@ -169,7 +169,7 @@ export class Arena3D {
   /** Pion qui garde encore la main à l'écran, ou null : le bandeau le montre aussi. */
   tenuId(key: string) { return this.tenu && key === this.key && !this.opts.fast() ? this.montre : null; }
   private key = '';
-  private g: ArGrid = { w: 6, h: 8 };
+  private g: ArGrid = { w: W, h: H };
   private raf = 0;
   private dirty = false;
   private visible = true;
