@@ -462,9 +462,16 @@ function vueCalmee() { const b = !!arena && !!souris && (a3d!.walkLeft() > 0 || 
 $('arena3d').addEventListener('pointermove', e => { const p = e as PointerEvent; if (p.pointerType !== 'mouse') return; souris = p.buttons ? null : { x: p.clientX, y: p.clientY }; suivreSouris(); });
 ['pointerleave', 'wheel'].forEach(n => $('arena3d').addEventListener(n, () => { souris = null; suivreSouris(); }, { passive: true }));
 // ---------- première bataille guidée ----------
+/** Bataille guidée lancée par l'administrateur (F9) : les petits papiers des bonus reviennent tous, comme pour un nouveau joueur, sans toucher à ceux du vrai joueur. */
+let essaiGuide = false, bonusEssai: string | null = null;
+function essayerGuide(question: boolean) {
+  quitterAtelier(); essaiGuide = true;
+  if (question) demanderGuide(); else lancerGuide();
+}
+function demanderGuide() { $('modalBody').className = 'card'; $('modalBody').innerHTML = choixDebut(); $('modal').hidden = false; }
 function lancerGuide() {
   if (atelier) quitterAtelier();
-  store.set(DEJA_JOUE, '1'); campSetup = conquete = false; newGame(BATAILLE.seed); newChosen = true;
+  store.set(DEJA_JOUE, '1'); campSetup = conquete = false; newGame(BATAILLE.seed); newChosen = true; if (essaiGuide) bonusEssai = '';
   $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
   avant = { aiLevel, combatMode }; aiLevel = BATAILLE.ai; combatMode = 'arene'; guide = new Guide();
   poserHeure(BATAILLE.heure); poserSaison(BATAILLE.saison); poserLieu(BATAILLE.lieu);
@@ -473,7 +480,7 @@ function lancerGuide() {
 }
 function quitterGuide() {
   if (!guide) return;
-  guide = null; clearTimeout(guideAttente); if (avant) ({ aiLevel, combatMode } = avant); avant = null; $('papier').hidden = true; $('papier').innerHTML = '';
+  guide = null; bonusEssai = null; clearTimeout(guideAttente); if (avant) ({ aiLevel, combatMode } = avant); avant = null; $('papier').hidden = true; $('papier').innerHTML = '';
 }
 /** Montre le papier de l'étape en cours, ou l'efface dès que le geste est fait. */
 function suivreGuide() {
@@ -483,7 +490,7 @@ function suivreGuide() {
   const reste = arena && !window.kenbuFast ? Math.max(gestLeft(), camWait(), pionTenu() !== null ? 100 : 0) : 0;
   if (reste) guideAttente = window.setTimeout(suivreGuide, reste + 100);
   const e = guide.suivre({ g, aPlacer: placing?.length || 0, choisi: sel !== null, busy: busy || !!reste || ordonne !== null, arene: arena }), el = $('papier');
-  if (guide.vues.has('garde') && !reglesVues().includes('garde')) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), 'garde'].join()); // déjà expliquée : son autre papier ne vient plus
+  if (guide.vues.has('garde') && !reglesVues().includes('garde')) noterRegle('garde'); // déjà expliquée : son autre papier ne vient plus
   if (!e || (reste && e === 'fin')) { delete el.dataset.etape; if (!papier) { el.hidden = true; el.innerHTML = ''; el.classList.remove('guide'); } return; }
   retirerPapier();
   const h = papierGuide(e, placing?.[0], arena ? Arena.fighter(arena.A, arena.A.active)?.weapon : undefined), neuf = el.dataset.etape !== e;
@@ -497,7 +504,8 @@ function suivreGuide() {
     Une seule fois par règle, une seule par tour de pion ; le clic suivant l'efface, et il ne bloque aucune case. */
 const BONUS_KEY = 'kenbu.bonus.v1', LU = 1500;
 let papier: { regle: Bonus; pion: number; t0: number } | null = null, papierTour = '', papierAttente = 0;
-const reglesVues = () => (store.get(BONUS_KEY) || '').split(',');
+const reglesVues = () => (bonusEssai ?? store.get(BONUS_KEY) ?? '').split(',');
+function noterRegle(b: Bonus) { const l = [...reglesVues().filter(Boolean), b].join(); if (bonusEssai !== null) bonusEssai = l; else store.set(BONUS_KEY, l); }
 function poserPapier() {
   clearTimeout(papierAttente);
   const v = arena, f = v && !v.done && !v.A.winner && !v.auto && !busy ? Arena.fighter(v.A, v.A.active) : null;
@@ -515,7 +523,7 @@ function poserPapier() {
 /** Efface le papier ; s'il n'est resté qu'un instant, le joueur n'a pas pu le lire : il reviendra à un autre tour. */
 function retirerPapier(lu = false) {
   clearTimeout(papierAttente); if (!papier) return;
-  if (lu || performance.now() - papier.t0 >= LU) store.set(BONUS_KEY, [...reglesVues().filter(Boolean), papier.regle].join());
+  if (lu || performance.now() - papier.t0 >= LU) noterRegle(papier.regle);
   papier = null; $('papier').hidden = true; $('papier').innerHTML = '';
 }
 document.addEventListener('pointerdown', e => { if (papier && !(e.target as Element).closest('#papier button')) retirerPapier(); }, { capture: true });
@@ -1296,7 +1304,7 @@ $('accueil').addEventListener('click', e => {
   if (b.id === 'aOpt') { showOptions(); return; }
   if (b.id === 'aQuit') { quitter(); return; }
   if (b.id === 'aBack') { hideAccueil(); return; }
-  if (b.id === 'aNew' && !store.get(DEJA_JOUE) && !qs.has('notuto')) { $('modalBody').className = 'card'; $('modalBody').innerHTML = choixDebut(); $('modal').hidden = false; return; } // un joueur qui n'a jamais joué
+  if (b.id === 'aNew' && !store.get(DEJA_JOUE) && !qs.has('notuto')) { demanderGuide(); return; } // un joueur qui n'a jamais joué
   if (g.phase !== 'setup' && b.id !== 'aResume') newGame(); // une autre partie : ce qui restait à jouer dans l'ancienne est annulé (elle reste sauvegardée au début de son tour)
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
@@ -1368,7 +1376,7 @@ function ouvrirAtelier() {
       g.phase = 'play'; g.turn = 0;
     },
     dessiner(l) { if (l.arene) (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(l.arene); else render(); },
-    quitter: quitterAtelier,
+    quitter: quitterAtelier, guide: essayerGuide,
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
 function quitterAtelier() {
