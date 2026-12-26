@@ -57,6 +57,8 @@
 .campement .cret{position:absolute;right:0;top:-2px;padding:4px;border-radius:4px;opacity:.35;white-space:nowrap}.campement .ct:hover .cret,.campement .cret:focus-visible{opacity:.8}.campement .cret:hover{background:#4a2c1812;opacity:1}
 .campement .cret.sure{opacity:1!important;background:#b8332a;color:#fff;font-weight:700;padding:3px 12px}
 /* recruter et s'équiper */
+/* le taishō est mort : une phrase à la place du recrutement, le geste est sur chaque survivant */
+#campagne .campement .vacant{margin:14px 0 20px}#campagne .campement .vacant h2{display:block;border:0;font-size:22px;margin:0}#campagne .campement .vacant p{font-size:22px;margin:4px 0 0}
 .campement .crec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;padding-top:6px}
 .campement .it{--c:104px;display:flex;align-items:center;gap:14px;min-width:0;min-height:112px}.campement .it .cg{flex:none}.campement .it .carmes{grid-template-columns:repeat(5,32px);gap:2px}
 .campement .off .cpor{mix-blend-mode:multiply;filter:grayscale(.5) opacity(.5)}.campement .off .cinf{opacity:.8}
@@ -88,3 +90,5 @@
 .campement .rtypes .on{background:var(--sepia);color:#f3ead2;font-weight:700}.campement .rtypes .on .rank{color:inherit}
 .campement .rarme{display:flex;align-items:center;gap:14px;min-height:34px;margin-top:4px}
 @media(max-width:1500px){.campement .rtypes button{font-size:15px;height:32px;gap:5px;padding:0 3px}}
+/* relève du taishō : la page finit sur les troupes, il lui faut une marge en bas (le détail d'un chiffre, au survol, dépassait) */
+#campagne .sheet:has(.vacant){padding-bottom:56px}

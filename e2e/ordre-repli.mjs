@@ -1,4 +1,4 @@
-/* L'ordre du daimyō et le repli (Hervé, 25/12/2026) à l'écran : signe « Ordre », allié désigné qui joue tout de suite ; signe « Repli », bord du camp montré au survol, le pion sort à pied et reste vivant. */
+/* L'ordre du taishō et le repli (Hervé, 25/12/2026) à l'écran : signe « Ordre », allié désigné qui joue tout de suite ; signe « Repli », bord du camp montré au survol, le pion sort à pied et reste vivant. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { serveur, lancerChrome, LEGER } from './serveur.mjs';
@@ -45,7 +45,7 @@ let p = await vise(902); m = await montre(); let v = await vu(); if (m.ordres?.v
 await vise(951); if ((await vu()).sabre) note('ordre', 'un ennemi est visé pendant le choix');
 await page.keyboard.press('Escape'); if ((await montre()).ordres || !await page.$eval('#accueil', e => e.hidden)) note('ordre', 'Échap ne renonce pas'); if ((await etat()).active !== 901) note('ordre', 'renoncer finit le tour');
 await click('#aOrdre'); p = await vise(902); await page.mouse.click(p.x, p.y); await page.waitForSelector('#aPass:not([disabled])'); let e = await etat(); v = await vu();
-if (e.active !== 902 || !/902:ordre/.test(v.pictos)) note('ordre', 'l\'allié ne joue pas tout de suite ' + JSON.stringify({ e, v })); if (await page.$('#aOrdre')) note('ordre', 'signe montré à un autre que le daimyō'); await photo('ordre-joue');
+if (e.active !== 902 || !/902:ordre/.test(v.pictos)) note('ordre', 'l\'allié ne joue pas tout de suite ' + JSON.stringify({ e, v })); if (await page.$('#aOrdre')) note('ordre', 'signe montré à un autre que le taishō'); await photo('ordre-joue');
 if (!await page.evaluate(() => window.kenbuDebug.arena.A.log.some(l => /donne un ordre : .*Kanbei joue tout de suite/.test(l)))) note('ordre', 'rien dans le journal');
 await page.evaluate(() => { const A = window.kenbuDebug.arena.A; A.active = 901; window.kenbuDebug.render(); }); if (await page.$('#aOrdre')) note('ordre', 'deux ordres dans le même combat');
 // par le portrait de la file

@@ -42,7 +42,7 @@ export interface Fighter extends Pos {
   bord: number;
   /** A déjà frappé ou été touché pendant ce combat (condition du repli). */
   engage?: boolean;
-  /** Daimyō : a déjà donné son ordre pendant ce combat. */
+  /** Taishō : a déjà donné son ordre pendant ce combat. */
   aOrdonne?: boolean;
   /** Sorti de l'arène par le bord de son camp, vivant. */
   replie?: boolean;
@@ -64,7 +64,7 @@ export interface ArenaState {
   passage?: { id: number; par: number[] };
   /** Dernière riposte d'un guerrier en garde (pour l'image) : `par` a rendu `dmg` à `sur` ; effacée par l'action suivante. */
   riposte?: { par: number; sur: number; dmg: number };
-  /** Pendant le tour donné par un ordre : le daimyō et l'allié qui joue tout de suite. */
+  /** Pendant le tour donné par un ordre : le taishō et l'allié qui joue tout de suite. */
   ordre?: { par: number; a: number };
   /** Pions qui ont le droit de se replier pendant ce combat (un seul homme par camp et par bataille). */
   repli?: number[];
@@ -381,8 +381,8 @@ export function doGarde(A: ArenaState) {
   oublier(A); f.garde = true; f.gardeA = A.round;
   A.log.push(cap(name(f)) + ' se met en garde.'); nextActive(A);
 }
-// ---------- l'ordre du daimyō et le repli (Hervé, 25/12/2026) ----------
-/** Alliés à qui ce daimyō peut donner un ordre : une fois par combat, où qu'ils soient. */
+// ---------- l'ordre du taishō et le repli (Hervé, 25/12/2026) ----------
+/** Alliés à qui ce taishō peut donner un ordre : une fois par combat, où qu'ils soient. */
 export const aOrdonner = (A: ArenaState, f: Fighter) => (f.type === 'roi' && !f.aOrdonne ? alive(A, f.side).filter(o => o.id !== f.id) : []);
 /** Donne un ordre à la place d'attaquer : l'allié joue tout de suite un tour entier, en plus du sien. */
 export function doOrdre(A: ArenaState, id: number) {

@@ -12,8 +12,8 @@ export const BONUS: Record<Bonus, { nom: string; effet: string; phrase: string; 
   cote: { nom: 'Côte à côte', effet: 'DÉF +1', phrase: 'Deux ashigaru voisins se protègent, sauf à deux contre un.', alt: 'Deux ashigaru sur des cases voisines ont chacun un bouclier.' },
   garde: { nom: 'La garde', effet: 'Coup ÷ 2', phrase: 'Au lieu de frapper : premier coup au contact divisé par deux, puis riposte. Jamais deux tours de suite.', alt: 'Un guerrier en garde encaisse un coup réduit de moitié, puis riposte.' },
   quitter: { nom: 'Quitter un ennemi', effet: 'Un coup reçu', phrase: 'Si son INI est égale ou plus forte, il te frappe quand tu t\'éloignes.', alt: 'Un guerrier s\'éloigne d\'un ennemi, qui le frappe.' },
-  ordre: { nom: 'L\'ordre', effet: 'Un tour de plus', phrase: 'Une fois par combat, au lieu d\'attaquer, ton daimyō fait jouer un allié tout de suite.', alt: 'Un daimyō désigne un allié, qui avance et frappe aussitôt.' },
-  rempart: { nom: 'Le rempart', effet: 'DÉF +1', phrase: 'Tout allié à côté de ton hatamoto est mieux défendu, même à deux contre un.', alt: 'Un daimyō et un ashigaru, à côté d\'un garde du corps, ont chacun un bouclier.' },
+  ordre: { nom: 'L\'ordre', effet: 'Un tour de plus', phrase: 'Une fois par combat, au lieu d\'attaquer, ton taishō fait jouer un allié tout de suite.', alt: 'Un taishō désigne un allié, qui avance et frappe aussitôt.' },
+  rempart: { nom: 'Le rempart', effet: 'DÉF +1', phrase: 'Tout allié à côté de ton hatamoto est mieux défendu, même à deux contre un.', alt: 'Un taishō et un ashigaru, à côté d\'un garde du corps, ont chacun un bouclier.' },
   monomi: { nom: 'L\'éclaireur', effet: 'Insaisissable', phrase: 'Le monomi quitte un ennemi sans être frappé. Sur le plateau, il découvre l\'arme des ennemis voisins.', alt: 'Un éclaireur s\'éloigne d\'un ennemi sans recevoir de coup.' },
   repli: { nom: 'Le repli', effet: 'Un homme sauvé', phrase: 'Il sort par le bord de ton camp, s\'il a déjà combattu. Un seul par bataille, et sans XP.', alt: 'Un guerrier blessé quitte le combat par le bord de son camp.' },
 };

@@ -1,4 +1,4 @@
-// Caractère des clans ennemis (choix B d'Hervé le 22/12/2026) : leur armée et leur façon de jouer, sans bonus ni renommée de plus.
+// Caractère des clans ennemis (choix B d'Hervé le 22/12/2026) : leur armée et leur façon de jouer, sans bonus ni levée de plus.
 import { describe, expect, it } from 'vitest';
 import * as A from '../src/engine/arena';
 import * as S from '../src/engine/board';
@@ -23,7 +23,7 @@ describe('clans ennemis', () => {
     C.CLANS.forEach(k => expect(CARACTERES[k], k).toBeTruthy());
     (Object.keys(STYLE_TEXTE) as S.Style[]).forEach(s => expect(C.CLANS.filter(k => CARACTERES[k].style === s).length).toBe(4));
   });
-  it('armée : ses armes préférées dominent, mais pas de renommée en plus', () => {
+  it('armée : ses armes préférées dominent, mais pas de levée en plus', () => {
     C.CLANS.forEach(k => {
       const l = armees(k), car = CARACTERES[k], pions = l.flatMap(x => x.e);
       l.forEach(x => expect(x.e.reduce((a, e) => a + S.TYPES[e.type].cost, 0)).toBe(C.enemyPoints(x.n)));
@@ -47,7 +47,7 @@ describe('clans ennemis', () => {
     expect(jouer('charge')).toBeGreaterThan(0);
     expect(jouer('garde', S.GARDE_TOURS)).toBeGreaterThan(0);
   });
-  it('un clan qui vise le seigneur s\'en approche plutôt que du pion faible', () => {
+  it('un clan qui vise le taishō s\'en approche plutôt que du pion faible', () => {
     const roi = { q: -4, r: 2 }, sol = { q: 1, r: -3 }, dep: [S.UnitType, number, number][] = [['cavalier', 2, 1]];
     const d = (style?: S.Style) => { const g = partie(style, [['roi', roi.q, roi.r], ['soldat', sol.q, sol.r]], dep); S.aiPlan(g).forEach(p => S.move(g, p.id, p.q, p.r)); return S.dist(g.units.find(u => u.owner === 1)!, roi); };
     expect(d('chasse')).toBeLessThan(d());

@@ -56,7 +56,7 @@ async function tour(width, height) {
       return { trop: Math.round(bas - c.top), fl: fl.join(), fermer: document.querySelector('.rfermer').getBoundingClientRect().bottom > z.top + 6 }; });
     if (m.trop > 0) regles(`chapitre ${i} : le contenu passe ${m.trop} px sous les noms des chapitres`); if (m.fl !== (i === 1 || i === 9 ? 'true' : 'true,true')) regles(`chapitre ${i} : flèches ${m.fl}`);
     if (m.fermer) regles('« Fermer » touche la page');
-    if (i === 2 && !/6 de renommée\s+Dépense-les pour composer ton clan : un daimyō en vaut 3, un kiba-musha ou un hatamoto 2, un ashigaru ou un monomi 1\.$/.test(await page.textContent('.rintro'))) regles('phrase de la renommée (mots d\'Hervé, 24/12/2026) changée');
+    if (i === 2 && !/Ta levée est de 6\s*\.\s+Dépense-la pour composer ton armée : un taishō en vaut 3, un kiba-musha ou un hatamoto 2, un ashigaru ou un monomi 1\.$/.test(await page.textContent('.rintro'))) regles('phrase de la levée (mots d\'Hervé, 24/12/2026) changée');
     if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
       const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
       const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
@@ -90,12 +90,12 @@ async function tour(width, height) {
     await page.click('.dpion .dret >> nth=1'); await page.hover('[data-add=soldat]'); if (await vus() !== 'bulle-soldat') note('troupes' + suf, 'pas de petit papier au survol : ' + await vus());
     await page.click('[data-add=cavalier]'); if (await vus()) note('troupes' + suf, 'le petit papier cache l\'homme qu\'on vient de recruter');
     for (const k of ['roi', 'cavalier', 'soldat', 'monomi', 'hatamoto']) { await page.hover(`[data-add=${k}]`, { force: true }); await page.waitForTimeout(500); const v = await vus(); if (v !== 'bulle-' + k) note('troupes' + suf, `survol de ${k} : « ${v} »`);
-      const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { dedans: q.left >= p.left && q.right <= p.right, raison: /renommée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
+      const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { dedans: q.left >= p.left && q.right <= p.right, raison: /levée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
       if (!r.dedans) note('troupes' + suf, k + ' : petit papier hors de la page'); if (r.raison !== r.non) note('troupes' + suf, k + ' : raison mal dite');
       if (k === 'roi' || k === 'hatamoto') await page.screenshot({ path: `shots/fenetres-troupe-${k}${suf}.png` }); }
     await page.mouse.move(5, 5); if (await vus()) note('troupes' + suf, 'le petit papier reste sans la souris');
   }
-  if (!/1 de renommée/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
+  if (!/il t'en reste 1/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
   for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
   await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]');
@@ -124,10 +124,10 @@ async function tour(width, height) {
   if ((await page.textContent('[data-act=accept]')).trim() !== 'Battre en retraite') note('bilan-defaite', 'le bouton ne dit pas que la campagne continue');
   await click('[data-act=retry]'); await page.waitForFunction(() => window.kenbuDebug.campBattle && !document.querySelector('[data-act=retry]')?.offsetParent);
   await page.evaluate(() => { window.kenbuDebug.campFinish(true, 1, 2); }); await page.waitForSelector('[data-act=accept]'); await verifie('bilan', S, 1);
-  // la renommée passe de 6 à 7 après la 2e bataille : annoncé dans le bilan, et seulement là (Hervé, 23/12/2026)
-  if (await page.$('.ledger .ren')) note('bilan' + suf, 'renommée annoncée trop tôt');
-  await page.evaluate(() => { const d = window.kenbuDebug.campDebug, n = d.c.nodes.find(n => n.id === d.c.current.node); n.step = 1; d.goto('bilan'); }); await verifie('bilan-renommee', S, 1);
-  if (!/Ta renommée grandit\s*6 → 7/.test(await page.textContent('.ledger .ren').catch(() => ''))) note('bilan' + suf, 'renommée qui grandit pas annoncée');
+  // la levée passe de 6 à 7 après la 2e bataille : annoncé dans le bilan, et seulement là (Hervé, 23/12/2026)
+  if (await page.$('.ledger .ren')) note('bilan' + suf, 'levée annoncée trop tôt');
+  await page.evaluate(() => { const d = window.kenbuDebug.campDebug, n = d.c.nodes.find(n => n.id === d.c.current.node); n.step = 1; d.goto('bilan'); }); await verifie('bilan-levee', S, 1);
+  if (!/Ta levée grandit\s*6 → 7/.test(await page.textContent('.ledger .ren').catch(() => ''))) note('bilan' + suf, 'levée qui grandit pas annoncée');
   await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.nodes.find(n => n.id === d.c.current.node).step = 0; d.goto('bilan'); }); await click('[data-act=accept]'); await page.waitForTimeout(1700); await verifie('camp', S, 1);
   if (await page.$('.neuf')) note('camp', 'surlignage jaune encore là (retiré par Hervé, 22/12/2026)');
   await click('[data-act=map]'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-carte-choix${suf}.png` }); await click('.campagne [data-act=camp]');
@@ -136,6 +136,15 @@ async function tour(width, height) {
   if (!/^Le camp de/.test(await page.textContent(S + ' h1'))) note('camp', 'titre du camp après une victoire');
   await va('camp-retraite', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.results[c.path[c.path.length - 1]] = 'defaite'; d.goto('camp'); }, 1);
   if (!/^Retraite de/.test(await page.textContent(S + ' h1'))) note('camp-retraite', 'le titre ne parle pas de retraite');
+  // le taishō est mort (Hervé, 26/12/2026) : un survivant prend sa place, gratuitement ; aucun autre geste ni marche avant ; le bilan l'annonce
+  const avant = await page.evaluate(() => JSON.stringify(window.kenbuDebug.campDebug.c));
+  await va('camp-releve', () => { const d = window.kenbuDebug.campDebug, c = d.c, l = c.clan.find(m => m.cid === c.lord); c.clan = c.clan.filter(m => m !== l).slice(0, 2); /* un kiba-musha et un ashigaru : 6 de levée avec lui */ c.memorial.push({ name: l.name, type: 'roi', portrait: l.portrait, province: 'Mikawa' }); d.goto('camp'); }, 0);
+  const rel = await page.evaluate(() => { const f = document.querySelector('.campagne .sheet'), c = window.kenbuDebug.campDebug.c; return { n: f.querySelectorAll('[data-act=nommer]').length, autres: [...f.querySelectorAll('[data-act]')].map(b => b.dataset.act).filter(a => a !== 'nommer').join(), hommes: c.clan.length, koku: c.koku, nom: c.clan[1].name, h: f.querySelector('.vacant h2')?.textContent }; });
+  if (rel.n !== rel.hommes || rel.autres || !/ton taishō, est mort en Mikawa/.test(rel.h || '')) note('camp-releve' + suf, 'relève mal présentée ' + JSON.stringify(rel));
+  await page.click('[data-act=nommer] >> nth=1');
+  const nv = await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c, l = c.clan.find(m => m.cid === c.lord); return { nom: l?.name, type: l?.type, koku: c.koku, ecran: d.screen, vacant: !!document.querySelector('.vacant'), marche: !!document.querySelector('.campagne [data-act=map]') }; });
+  if (nv.nom !== rel.nom || nv.type !== 'roi' || nv.koku !== rel.koku || nv.ecran !== 'camp' || nv.vacant || !nv.marche) note('camp-releve' + suf, 'la relève n\'a pas pris le commandement ' + JSON.stringify(nv)); await verifie('camp-releve-faite', S, 1);
+  await page.evaluate(av => { const d = window.kenbuDebug.campDebug, c = d.c; for (const k of Object.keys(c)) delete c[k]; Object.assign(c, JSON.parse(av)); }, avant);
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
   // refuser ce que propose un sanctuaire ramène droit à la carte ; accepter montre le résultat (Hervé, 24/12/2026 : la seconde fenêtre « Tu poursuis ta route » faisait doublon)
   for (const event of ['ronin', 'offrande', 'rumeur']) for (const oui of [false, true]) {

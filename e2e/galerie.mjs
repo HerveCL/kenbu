@@ -7,7 +7,7 @@ import { serveur, lancerChrome } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
 const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
-const NB = { roi: 4, cavalier: 9, soldat: 19 };
+const NB = { roi: 3 /* sans Kamon, qui raconte (Hervé, 26/12/2026) */, cavalier: 9, soldat: 19 };
 
 async function tour(width, height) {
   const ctx = await browser.newContext({ viewport: { width, height } }); ctx.setDefaultTimeout(process.env.CI ? 90000 : 30000);

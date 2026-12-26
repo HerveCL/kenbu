@@ -1,6 +1,6 @@
 /* Kenbu – moteur de la campagne (sans affichage). Fiche « Kenbu – Mode campagne (proposition) », choix d'Hervé le 21/12/2026 :
  * 8 étapes (6 au départ, 8 depuis le 21/12/2026 au soir : trop court) sur une carte mixte (1re bataille et château fixes, provinces du milieu tirées au hasard), vraies provinces et clans inventés,
- * clan qui dure (XP, blessures, mort définitive), koku, mort du seigneur = fin de la campagne, mode Honneur en option.
+ * clan qui dure (XP, blessures, mort définitive), koku, un taishō qui la mène et qu'un survivant remplace s'il meurt, mode Honneur en option.
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
 import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
@@ -8,7 +8,7 @@ import {
 } from './board';
 import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
-import { cleVisage, PROMU, portraitValide } from './personnages';
+import { cleVisage, portraitPromu, portraitValide } from './personnages';
 
 export const STEPS = 8;
 /** Nombre d'étapes d'une campagne : celui de sa carte (les campagnes commencées avec 6 étapes se finissent en 6). */
@@ -73,7 +73,7 @@ const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
 export interface Campaign {
   version: 1; /** « Les trois provinces » ; absent : la grande campagne */ genre?: 'provinces'; seed: number; mode: 'normal' | 'honneur'; ai: AiLevel;
   nodes: MapNode[]; path: number[]; step: number;
-  clan: Member[]; lord: number; nextCid: number; koku: number; kits: number;
+  clan: Member[]; /** celui qui mène l'armée (cid) ; absent du clan : il est mort, un survivant doit être nommé (sansTaisho) */ lord: number; nextCid: number; koku: number; kits: number;
   /** Troupes à qui le joueur a confié un kit (cid) ; voir porteurs(), qui complète et corrige cette liste. */
   porteurs?: number[];
   memorial: { name: string; type: UnitType; province: string; portrait?: number }[];
@@ -150,12 +150,12 @@ const provincesAPrendre = (): MapNode[] => CONQUETE.map((p, id) => ({ id, step: 
 export const prises = (c: Campaign) => c.nodes.filter(n => c.results[n.id] === 'victoire');
 
 // ---------- début ----------
-/** Nouvelle campagne. Le clan doit valoir 6 points au plus et compter au moins un daimyō : le premier est le seigneur, sa mort met fin à la campagne. */
+/** Nouvelle campagne. Le clan doit valoir 6 points au plus et compter au moins un taishō : le premier mène l'armée ; s'il meurt, un survivant le remplace. */
 export function newCampaign(opts: { seed?: number; mode?: 'normal' | 'honneur'; ai?: AiLevel; clan: ClanEntry[]; genre?: 'provinces' }): Campaign {
   const seed = opts.seed || 1;
   const pts = opts.clan.reduce((a, e) => a + cost(e.type), 0);
   if (pts > capFor(0)) throw new Error('Clan trop grand pour la campagne');
-  if (!opts.clan.some(e => e.type === 'roi')) throw new Error('Il faut un daimyō pour mener la campagne');
+  if (!opts.clan.some(e => e.type === 'roi')) throw new Error('Il faut un taishō pour mener l\'armée');
   const c: Campaign = {
     version: 1, seed, mode: opts.mode || 'normal', ai: opts.ai || 'normal', nodes: opts.genre ? provincesAPrendre() : makeMap(seed), path: [], step: 0,
     clan: [], lord: 0, nextCid: 1, koku: 0, kits: KITS_START, memorial: [], status: 'en_cours', log: [], results: {}, ...(opts.genre ? { genre: opts.genre } : {}),
@@ -201,7 +201,7 @@ export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k =
 
 /** Points de l'armée ennemie : le plafond de l'étape, +1 en élite et pour tenir un col. */
 export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.goal === 'col' ? 1 : 0);
-/** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : troupes et armes selon le caractère du clan, points du plafond, au plus un daimyō, des vétérans au fil des étapes. */
+/** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : troupes et armes selon le caractère du clan, points du plafond, au plus un taishō, des vétérans au fil des étapes. */
 export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const rand = rng(c.seed * 9173 + n.id * 31 + 5);
   const steps = stepsOf(c);
@@ -210,7 +210,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
   if (n.kind === 'chateau' || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
   while (pts > 0) {
-    // un hatamoto au plus, et seulement s'il a un daimyō à garder ; deux monomi au plus
+    // un hatamoto au plus, et seulement s'il a un taishō à garder ; deux monomi au plus
     const garde = out[0]?.type === 'roi' && !out.some(e => e.type === 'hatamoto'), vus = out.filter(e => e.type === 'monomi').length;
     const type: UnitType = pts >= 2 && garde && rand() < car.hatamoto ? 'hatamoto' : pts >= 2 && rand() < car.cavalier ? 'cavalier' : vus < 2 && rand() < car.monomi ? 'monomi' : 'soldat';
     out.push({ type, weapon: arme() }); pts -= cost(type);
@@ -258,6 +258,7 @@ function sansRepetition(c: Campaign) {
 export function enter(c: Campaign, id: number): Game | null {
   const n = choices(c).find(x => x.id === id);
   if (!n) throw new Error('Province hors du chemin');
+  if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
   c.path.push(id); c.rest = undefined; c.gains = undefined;
   if (!isFight(n.kind)) {
@@ -274,8 +275,8 @@ export function enter(c: Campaign, id: number): Game | null {
   c.current = { node: id, before: JSON.parse(JSON.stringify(c.clan)), beforeKoku: c.koku, beforeKits: c.kits, retried: false };
   return battle(c);
 }
-/** Qui porte les kits de soin (cid → nombre) : un par troupe, d'abord celles choisies au camp, puis le seigneur et les plus précieuses
- *  (Hervé, 23/12/2026 : voir qui porte un kit et pouvoir le confier à un autre). Un clan plus petit que ses kits en donne deux au seigneur. */
+/** Qui porte les kits de soin (cid → nombre) : un par troupe, d'abord celles choisies au camp, puis le taishō et les plus précieuses
+ *  (Hervé, 23/12/2026 : voir qui porte un kit et pouvoir le confier à un autre). Un clan plus petit que ses kits en donne deux au taishō. */
 export function porteurs(c: Campaign): Map<number, number> {
   const choisis = (c.porteurs || []).flatMap(cid => c.clan.filter(m => m.cid === cid));
   const autres = c.clan.filter(m => !choisis.includes(m)).sort((a, b) => ((b.cid === c.lord ? 1 : 0) - (a.cid === c.lord ? 1 : 0)) || (VALEUR[b.type] - VALEUR[a.type]) || (a.cid - b.cid));
@@ -308,7 +309,7 @@ export function armeeEnnemie(c: Campaign, n: MapNode): (ClanEntry & Identity)[] 
   fillIdentities<Identity>([...c.clan, ...armee], rng(c.seed * 389 + n.id * 31 + 5), evites, n.clan);
   return armee;
 }
-/** Celui qui mène une armée : son daimyō, sinon l'homme de plus haut rang ; à égalité, le premier. */
+/** Celui qui mène une armée : son taishō, sinon l'homme de plus haut rang ; à égalité, le premier. */
 export const chef = <T extends { type: UnitType }>(armee: T[]): T => armee.reduce((a, b) => (cost(b.type) > cost(a.type) ? b : a));
 /** Pose l'armée ennemie et l'objectif de la bataille. */
 function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
@@ -372,7 +373,11 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
 }
 /** Kits du clan après une bataille : ceux qui restent, complétés à 2. */
 export const kitsApres = (restants: number) => Math.min(MAX_KITS, Math.max(KITS_START, restants));
-/** Applique le résultat. Fin de campagne si le seigneur meurt, si tout le clan tombe, ou si le château n'est pas pris. */
+/** Le taishō est mort : un second taishō, s'il y en a un, prend aussitôt le commandement ; sinon le joueur nomme un survivant au camp (Hervé, 26/12/2026). */
+export const second = (c: Campaign, members: Member[] = c.clan) => members.find(m => m.type === 'roi' && m.cid !== c.lord);
+/** L'armée n'a plus de chef : rien d'autre ne se fait au camp, ni aucune marche, avant qu'un survivant soit nommé. */
+export const sansTaisho = (c: Campaign) => c.status === 'en_cours' && !c.current && !c.clan.some(m => m.cid === c.lord);
+/** Applique le résultat. Fin de campagne si toute l'armée tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node);
   c.clan = o.members; c.clan.forEach(m => { delete m.neuf; });
@@ -380,8 +385,8 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
-  if (o.lordDead || !c.clan.some(m => m.cid === c.lord)) return lose(c, 'Ton seigneur est mort.');
-  if (!c.clan.length) return lose(c, 'Ton clan est anéanti.');
+  if (!c.clan.length) return lose(c, 'Ton armée est anéantie.');
+  if (o.lordDead) { const s = second(c); if (s) { c.lord = s.cid; c.log.push(s.name + ' prend le commandement.'); } }
   if (c.genre && !choices(c).length) { c.status = 'gagnee'; c.log.push('Les trois provinces sont à toi.'); }
   if (n.kind === 'chateau') { if (o.won) { c.status = 'gagnee'; c.log.push('Le château du clan ' + n.clan + ' est pris.'); } else lose(c, 'Le château a tenu.'); }
 }
@@ -408,7 +413,7 @@ export function visible(c: Campaign): MapNode[] {
 // ---------- le camp ----------
 /** Fige les porteurs actuels : recruter ou promouvoir une troupe ne lui passe pas le kit d'une autre. */
 const figer = (c: Campaign) => { c.porteurs = [...porteurs(c).keys()]; };
-function ouvert(c: Campaign) { if (c.status !== 'en_cours' || c.current) throw new Error('Le camp est fermé pendant une bataille'); }
+function ouvert(c: Campaign) { if (c.status !== 'en_cours' || c.current) throw new Error('Le camp est fermé pendant une bataille'); if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō'); }
 function pay(c: Campaign, price: number) {
   ouvert(c);
   if (c.koku < price) throw new Error('Pas assez de koku');
@@ -421,7 +426,7 @@ export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.s
 /** Troupes qu'on peut recruter au camp. */
 export type Recrue = Exclude<UnitType, 'roi'>;
 export function recruit(c: Campaign, type: Recrue, weapon: WeaponKey): Member {
-  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La renommée du clan ne suffit pas');
+  if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La levée du clan ne suffit pas');
   pay(c, PRICES[type]);
   const m = join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919)); m.neuf = true;
   return m;
@@ -434,10 +439,18 @@ export function choisirVisage(c: Campaign, cid: number, portrait: number) {
 export function renommerRecrue(c: Campaign, cid: number, nom: string): string { const m = recrue(c, cid); return renommer(m, nom, c.clan.filter(o => o !== m)); }
 export function promote(c: Campaign, cid: number) {
   const m = member(c, cid);
-  if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir daimyō');
-  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('La renommée du clan ne suffit pas');
+  if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir taishō');
+  if (clanPoints(c) + 1 > nextCap(c)) throw new Error('La levée du clan ne suffit pas');
   pay(c, PRICES.promotion);
-  m.type = 'roi'; if (m.portrait < PROMU) m.portrait += PROMU; // il change de rang, pas de visage
+  m.portrait = portraitPromu(m.type, m.portrait); m.type = 'roi'; // il change de rang, pas de visage
+}
+/** Un survivant prend la place du taishō mort : gratuit, n'importe quel homme ; il garde son nom, son visage, son arme et son expérience (Hervé, 26/12/2026).
+ *  Sa part de la levée tient toujours : la place du mort est libre. */
+export function nommer(c: Campaign, cid: number) {
+  if (!sansTaisho(c)) throw new Error('Ton armée a déjà un taishō');
+  const m = member(c, cid);
+  if (m.type !== 'roi') { m.portrait = portraitPromu(m.type, m.portrait); m.type = 'roi'; }
+  c.lord = cid; delete m.neuf; c.log.push(m.name + ' devient taishō.');
 }
 export function heal(c: Campaign, cid: number, wound: WoundKey) {
   const m = member(c, cid), i = m.wounds.indexOf(wound);
@@ -461,10 +474,10 @@ export function giveKit(c: Campaign, from: number, to: number) {
   if (k.get(to)) throw new Error('Cette troupe porte déjà un kit');
   c.porteurs = [...k.keys()].map(cid => (cid === from ? to : cid));
 }
-/** Renvoyer un pion (gratuit) pour faire de la place ; jamais le seigneur. */
+/** Renvoyer un pion (gratuit) pour faire de la place ; jamais celui qui mène l'armée. */
 export function dismiss(c: Campaign, cid: number) {
-  if (cid === c.lord) throw new Error('On ne renvoie pas son seigneur');
-  member(c, cid); figer(c); c.clan = c.clan.filter(m => m.cid !== cid);
+  if (cid === c.lord) throw new Error('On ne renvoie pas celui qui mène l\'armée');
+  ouvert(c); member(c, cid); figer(c); c.clan = c.clan.filter(m => m.cid !== cid);
 }
 /** Sanctuaire : offrande (+8 koku), rōnin (un kiba-musha de niveau 2 rejoint le clan pour 6 koku, s'il y a la place), rumeur (armée de la prochaine bataille connue). */
 export const RONIN_PRICE = 6, OFFERING = 8;

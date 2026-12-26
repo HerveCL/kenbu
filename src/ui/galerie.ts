@@ -4,7 +4,7 @@
 import './galerie.css';
 import { TYPES, type Player, type UnitType } from '../engine/board';
 import { NAME_MAX } from '../engine/names';
-import { cleVisage, nbVisages, personnage } from '../engine/personnages';
+import { cleVisage, personnage, reserve } from '../engine/personnages';
 import { rankIcon } from './pictos';
 import { portraitHtml } from './portraits';
 
@@ -28,7 +28,7 @@ let page: HTMLElement | null = null, ouverte: Galerie | null = null, refus = '',
 
 function dessiner() {
   const o = ouverte!, { name, portrait } = o.lire(), T = TYPES[o.type], por = (n: number, taille: number) => `<span class="dpor">${portraitHtml({ owner: o.owner, type: o.type, portrait: n }, taille, false, true)}</span>`;
-  const visages = Array.from({ length: nbVisages(o.owner, o.type) }, (_, n) => {
+  const visages = reserve(o.owner, o.type).map(n => {
     const p = personnage(o.owner, o.type, n), on = n === portrait, raison = on ? '' : o.pris.get(cleVisage(o.owner, o.type, n)) || '';
     return `<button class="vis${on ? ' on' : ''}${raison ? ' pris' : ''}" data-n="${n}" role="radio" aria-checked="${on}" ${raison ? 'disabled' : ''} title="${esc(raison || p.histoire)}">${por(n, 120)}<b>${p.nom}</b></button>`;
   }).join('');
