@@ -37,7 +37,7 @@ async function noOverflow(page, name, what) {
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
   page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
-  await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1');
+  await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.ouverture.v1', '1');
     localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '2d', aiLevel: 'facile' })); } });
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
