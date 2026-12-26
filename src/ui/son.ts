@@ -43,6 +43,9 @@ export function reglerVolume(v: number) {
 /** L'oreille entend mal les petits écarts en haut de l'échelle : courbe au carré. */
 const gain = () => opt.muet ? 0 : (volume / 100) ** 2 * 1.4;
 
+/** Force d'une voix enregistrée (l'ouverture), qui suit les mêmes réglages : volume, « Couper tout ». */
+export const forceVoix = () => permis() ? Math.min(1, gain()) : 0;
+
 /** Sons joués ou prévus (tests) : bruitage, extrait, délai avant le début (ms). */
 export const vus: { k: Bruit; f: string; dans: number; pic: number }[] = [];
 let ctx: AudioContext | null = null, sortie: GainNode | null = null, limiteur: AudioNode | null = null;
