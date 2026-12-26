@@ -60,7 +60,7 @@ await duel('arc', { arme: 'yumi', moi: [1, 5], en: [4, 4], suivant: 1, types: ['
 // un cavalier qui reste tourné vers le fond : la croupe de son cheval passe derrière sa barre de PV (GitHub, 25/12/2026 : barre cachée)
 { await page.evaluate(() => { window.kenbuFast = true; window.kenbuDebug.arenaTest('plaine'); }); await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
   const r = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, vus = []; A.obs.clear();
-    for (const [o, cx, cy] of [[0, 2, 4], [1, 2, 4], [0, 5, 1], [1, 5, 6]]) { const f = A.fighters.find(x => x.owner === o && x.id !== A.active); f.type = 'cavalier'; A.fighters.forEach((x, i) => { x.x = i % 6; x.y = cy < 4 ? 7 : 0; }); f.x = cx; f.y = cy; d.render(); a.renderNow(); // assez loin des autres
+    for (const [o, cx, cy] of [[0, 2, 4], [1, 2, 4], [0, 5, 1], [1, 5, 6]]) { const f = A.fighters.find(x => x.owner === o && x.id !== A.active); f.type = 'cavalier'; A.fighters.forEach((x, i) => { x.x = i % 6; x.y = cy < 4 ? d.Arena.H - 1 : 0; }); f.x = cx; f.y = cy; d.render(); a.renderNow(); // assez loin des autres
       for (let i = 0; i < 12; i++) { const e = a.figs.get(f.id); e.restYaw = e.face = i * Math.PI / 6; d.render(); a.overview(); a.renderNow(); a.scene.updateMatrixWorld(true); const v = a.shown().figs.find(x => x.id === f.id); if (Math.abs(Math.sin((a.yawOf(f.id) - e.face) / 2)) > 0.05) vus.push('pas tourné ' + i * 30); if (!v.hpVisible) vus.push(`camp ${o}, case ${cx},${cy}, ${i * 30}° : ${v.hpBy}`); } }
     return vus; });
   if (r.length) note('cavalier tourné', 'barre de PV cachée ' + r.join(' ; ')); }

@@ -361,7 +361,7 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
   const a = decide(g, sel, unitId, cell);
   if (a.kind === 'place') {
     if (placing && placing.length) {
-      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, a.q, a.r, { name: placing[0].name, portrait: placing[0].portrait, xp: placing[0].xp, wounds: placing[0].wounds, cid: placing[0].cid, kit: placing[0].kit }); placing.shift(); } catch { /* case invalide : on ignore */ }
+      try { S.addUnit(g, 0, placing[0].type, placing[0].weapon, a.q, a.r, { name: placing[0].name, portrait: placing[0].portrait, xp: placing[0].xp, wounds: placing[0].wounds, cid: placing[0].cid, kit: placing[0].kit, renom: placing[0].renom }); placing.shift(); } catch { /* case invalide : on ignore */ }
       render();
     }
   } else if (a.kind === 'move') {

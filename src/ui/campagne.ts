@@ -6,6 +6,9 @@ import './campagne.css';
 import './camp.css';
 import './arrivee.css';
 import * as A from '../engine/annees';
+import { MAX_RENOM, aGarder } from '../engine/armesClan';
+import { leur } from './armesTexte';
+import { ficheHtml, ratelierHtml } from './armes';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
@@ -99,9 +102,11 @@ export interface CampHost {
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet';
+type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'arme';
 /** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
 let page: Page = 'morts', mort = 0;
+/** Les armes du clan : celle qu'on regarde, et l'écran où l'on revient en fermant. */
+let armeSel: number | null = null, armesDe: Screen = 'camp';
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
@@ -115,10 +120,10 @@ export function initCampaign(h: CampHost) {
   const el = root();
   el.addEventListener('click', onClick);
   for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
-  // le carnet se feuillette aussi au clavier ; Échap le referme et ramène au village
+  // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
-    if (screen !== 'carnet' || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
-    const s = e.key === 'Escape' ? '[data-act=village]' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres' : ''; if (!s) return;
+    if (!['carnet', 'armes', 'arme'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    const s = e.key === 'Escape' ? '[data-act=village],[data-act=armesFermer],[data-act=armesListe]' : e.key === 'ArrowUp' ? '.arl:has(+.on)' : e.key === 'ArrowDown' ? '.arl.on+.arl' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres' : ''; if (!s) return;
     e.preventDefault(); el.querySelector<HTMLElement>(s)?.click();
   }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
@@ -153,7 +158,7 @@ export function battleOver(g: Game, reports: CombatReport[]) {
 function launch(g: Game) {
   if (!c) return;
   save();
-  const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit }));
+  const entries = g.units.filter(u => u.owner === 0).map(u => ({ type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, xp: u.xp, wounds: u.wounds, cid: u.cid, kit: u.kit, renom: u.renom }));
   g.units = g.units.filter(u => u.owner !== 0);
   root().hidden = true; const id = c.current!.node, n = c.nodes.find(x => x.id === id)!;
   if (c.genre) { // tout est une surprise : saison, heure et lieu changent d'une bataille à l'autre
@@ -174,9 +179,13 @@ function draw() {
   if (screen === 'camp') return drawCamp();
   if (screen === 'sanctuaire') return drawSanctuary();
   if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
-  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); root().querySelectorAll('.hfl').forEach(f => root().append(f)); return; } // flèches dans la marge, hors du papier
+  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return; }
+  if (screen === 'armes') return sheet(ratelierHtml(c, armeSel));
+  if (screen === 'arme') { sheet(ficheHtml(c, armeSel)); fleches(); return; }
   drawEnd();
 }
+/** Flèches dans la marge, hors du papier. */
+const fleches = () => root().querySelectorAll('.hfl').forEach(f => root().append(f));
 
 // ---------- carte ----------
 type St = 'victoire' | 'defaite' | 'halte' | 'choix' | 'but' | 'vu';
@@ -448,12 +457,13 @@ function drawBilan() {
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
     + line('Trésor du clan', `${cc.koku} → <em>${cc.koku + o.koku}</em> koku`, 'tot')
     + line('Kits de soin', o.kits < C.KITS_START && !fini ? `${o.kits} → ${C.KITS_START}` : String(Math.min(C.MAX_KITS, o.kits)), 'kits')
+    + (o.prise ? line('Arme du chef vaincu', S.WEAPONS[o.prise.weapon].name) : '') + (o.won && n.kind === 'chateau' && !cc.genre && (cc.renoms || 0) < MAX_RENOM ? line('Trouvée au château', 'Une lame de renom') : '')
     + (cap1 > cap0 && !fini ? line(o.won ? 'Ta levée grandit' : 'Ta levée', `${cap0} → ${cap1}`, 'kits ren') : '');
   const cards = o.before.map(b => {
     const after = o.members.find(m => m.cid === b.cid), dead = !after, wnd = o.wounded.find(w => w.name === b.name);
     const m = after || b, gain = after ? after.xp - b.xp : 0, up = after && lvOf(after) > lvOf(b) ? `${etoilesCamp(lvOf(after), lvOf(b))} ${bonusNiveaux(lvOf(b), lvOf(after))}` : '';
     let ev: string;
-    if (dead) ev = `Mort au combat en ${esc(n.province)}.`;
+    if (dead) ev = `Mort au combat en ${esc(n.province)}.${o.won && b.arme && S.level(o.dead.find(d => d.name === b.name)?.xp || 0) >= 2 ? ` ${esc(leur(b.arme))} revient au clan.` : ''}`;
     else if (wnd) ev = `Tombé au combat, relevé par ses compagnons.`;
     else ev = 'A survécu au combat.';
     const tag = dead ? '<span class="tag dead">† Mort</span>' : wnd ? '<span class="tag saved">Relevé, blessé</span>' : '<span class="tag ok">Indemne</span>';
@@ -516,8 +526,8 @@ function drawCamp() {
     const P = vie(m), pv = `<div class="gx vie"><span class="lib">PV</span><span class="lam" role="img" aria-label="${P.pv} points de vie" title="${P.pv} points de vie${P.perdus ? `, ${P.perdus} de moins à cause d'une blessure` : ''}">${seg(P.pv) + seg(P.perdus, 'p')}</span><b>${P.pv}</b></div>`;
     // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
     const arme = armOpen === m.cid && !donne && !vacant ? armes(m.type, m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
-      : ligne(weaponPicto(m.weapon, 22), S.WEAPONS[m.weapon].name + (S.maitre(m) ? ' ' + embleme(0) : ''), vacant ? `<button class="cg confier" data-act="nommer" ${qui}>Nommer taishō</button>` : donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
-        : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: 'Changer d\'arme', non: pauvre(C.PRICES.arme) }), '', motArme(m) ? titreArme(m) : '');
+      : ligne(weaponPicto(m.weapon, 22), (m.arme?.surnom || S.WEAPONS[m.weapon].name) + (S.maitre(m) ? ' ' + embleme(0) : ''), vacant ? `<button class="cg confier" data-act="nommer" ${qui}>Nommer taishō</button>` : donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
+        : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: m.arme && aGarder(m.arme, m.xp) ? `Changer d'arme, ${m.arme.surnom || 'la sienne'} ira au râtelier` : 'Changer d\'arme', non: pauvre(C.PRICES.arme) }), '', motArme(m) || m.arme?.surnom ? titreArme(m) : '');
     // le kit se voit sur le portrait de son porteur ; un clic le passe à une autre troupe (choix B d'Hervé, 23/12/2026 : « Confier » laissait croire qu'il n'était pas distribué)
     const choisi = donne && m.cid === kitFrom, clic = !vacant && (choisi || (preneur && !donne));
     const dit = `${esc(m.name)} porte ${nk > 1 ? nk + ' kits' : 'un kit'} de soin`;
@@ -548,7 +558,7 @@ function drawCamp() {
     <div class="crec">${recrue}
       <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus</span></div>
       ${geste({ act: 'kit', verbe: 'Acheter', prix: C.PRICES.kit, titre: 'Acheter un kit', non: kitNon })}</div></div>
-    <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`}`);
+    <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${cc.genre ? '' : '<button class="btn" data-act="armes">Les armes du clan</button>'}${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`}`);
 }
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
@@ -660,6 +670,13 @@ function onClick(e: Event) {
     case 'carnet': jouer('C1'); screen = 'carnet'; show(); return;
     case 'village': jouer('C1'); screen = 'hiver'; show(); return;
     case 'page': page = PAGES.find(p => p === d.p)!; jouer('B1'); show(); return;
+    // les armes du clan
+    case 'armes': jouer('C1'); if (screen !== 'arme') armesDe = screen; armeSel = d.arme ? +d.arme : null; screen = 'armes'; show(); return;
+    case 'arme': jouer('B1'); armeSel = +d.arme!; show(); return;
+    case 'fiche': jouer('C1'); if (screen !== 'armes') armesDe = screen; armeSel = +d.arme!; screen = 'arme'; show(); return;
+    case 'armesListe': jouer('C1'); screen = 'armes'; show(); return;
+    case 'armesFermer': jouer('C1'); screen = armesDe; show(); return;
+    case 'confier': act(() => A.confier(cc, +d.arme!, d.cid ? cid : null), 'C15'); return;
     case 'mort': jouer('B1'); mort = +d.i!; show(); return;
     case 'adieu': act(() => A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cc.hiver!.adieu?.eleve ?? (A.eleves(cc).find(m => m.type !== 'roi') || A.eleves(cc)[0])?.cid ?? null : null), 'B1'); return;
     case 'eleve': act(() => A.repondre(cc, 'oui', cid), 'B1'); return;

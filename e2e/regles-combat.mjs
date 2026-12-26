@@ -114,6 +114,12 @@ await page.evaluate(() => { const A = window.kenbuDebug.arena.A; window.kenbuDeb
 p = await vise(951); v = await vu(); if (!v.v?.touches.find(t => t.id === 901)?.kill) note('garde', 'mort par riposte pas annoncée'); await page.mouse.click(p.x, p.y); if (await pvDe(901) > 0) note('garde', 'il survit à la riposte');
 await page.waitForFunction(() => window.kenbuArena3d.fxLeft() === 0); await photo('garde-mort');
 
+// lame de renom (Hervé, 26/12/2026) : DÉG +1 et sa garde de sabre à côté des dégâts, au premier coup seulement
+await scene([['roi', 'katana', 2, 3], ['soldat', 'katana', 0, 7]], [['roi', 'katana', 2, 4], ['soldat', 'katana', 5, 0]]); const sansLame = (await vise(951), await vu()).v?.touches[0].dmg;
+await page.evaluate(() => { window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901).renom = true; window.kenbuDebug.render(); }); p = await vise(951); v = await vu(); if (v.v?.touches[0].dmg !== sansLame + 1 || v.pictos !== '951:renom') note('lame de renom', JSON.stringify([sansLame, v])); await photo('renom');
+await page.mouse.click(p.x, p.y); if (await page.evaluate(() => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 901).renom)) note('lame de renom', 'compte encore au deuxième coup');
+await page.waitForFunction(() => window.kenbuArena3d.fxLeft() === 0);
+
 // 5. papier « au bon moment » (Hervé, 25/12/2026) : la règle s'explique la première fois qu'elle compte, une seule fois, sans gêner un clic
 const papier = () => page.evaluate(() => { const p = document.getElementById('papier'); return p.hidden ? '' : p.querySelector('h3').textContent; });
 const attend = async (nom, m) => { await page.waitForFunction(n => !document.getElementById('papier').hidden && document.querySelector('#papier h3').textContent === n, nom, { timeout: 15000 }).catch(async () => note('papier', `${m} : « ${await papier()} » au lieu de « ${nom} »`)); };

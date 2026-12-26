@@ -3,7 +3,8 @@
  * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
 import { type UnitType, type WeaponKey, TYPES, level, rng } from './board';
-import { type Campaign, type Hiver, type Member, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
+import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
+import { type Campaign, type Hiver, type Member, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
 import { changerVisage, renommer } from './names';
 import { portraitPromu } from './personnages';
 
@@ -19,7 +20,7 @@ const plaie = (m: Member) => m.wounds.findIndex(w => w !== 'cicatrice');
 export const mortsDeLAnnee = (c: Campaign) => c.memorial.filter(d => !d.vieux);
 
 export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
-  c.clan.push(...(c.village || []).splice(0)); c.village = [];
+  c.clan.push(...(c.village || []).splice(0)); c.village = []; equiper(c);
   const gueris: Hiver['gueris'] = [];
   c.clan.forEach(m => { delete m.neuf; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
@@ -48,9 +49,43 @@ export function repondre(c: Campaign, reponse: 'oui' | 'non', eleve: number | nu
   if (reponse === 'oui') { if (eleve !== null && !eleves(c).some(m => m.cid === eleve)) throw new Error('Cet homme a déjà une étoile'); }
   a.reponse = reponse; a.eleve = reponse === 'oui' ? eleve : undefined;
   if (reponse === 'oui') h.partent = h.partent.filter(cid => cid !== a.cid);
+  // l'arme de celui qui reste ne se confie plus ; celui qui part n'en reçoit pas
+  h.armes = h.armes?.filter(x => (reponse === 'oui' ? x.cid !== a.cid : x.arme !== homme(c, a.cid).arme?.id));
 }
 /** Hommes entre lesquels choisir au printemps : tous, sauf celui dont on a accepté l'adieu. */
 export const disponibles = (c: Campaign) => hommes(c).filter(m => !(c.hiver?.adieu?.reponse === 'oui' && c.hiver.adieu.cid === m.cid));
+
+// ---------- les armes ----------
+/** L'arme que laisse celui dont on accepte l'adieu, avec le surnom qu'elle gagne ; rien tant qu'il n'a pas de réponse. */
+export function armeAdieu(c: Campaign): Arme | null {
+  const a = c.hiver?.adieu; if (a?.reponse !== 'oui') return null;
+  const m = homme(c, a.cid); if (!m.arme) return null;
+  const x: Arme = JSON.parse(JSON.stringify(m.arme)), nom = surnomPour(c, x, m.xp, { saison: 'hiver' });
+  if (nom) x.surnom = nom; return rendre(x, { quoi: 'adieu', annee: c.annee || 1 });
+}
+/** Armes que le joueur peut confier cet hiver : celles du râtelier, et celle de l'homme qui part. */
+export const aConfier = (c: Campaign): Arme[] => { const a = armeAdieu(c); return [...(a ? [a] : []), ...(c.ratelier || [])]; };
+/** À qui cette arme est confiée pour le printemps (cid) ; null : elle reste au râtelier. */
+export const confieeA = (c: Campaign, arme: number) => c.hiver?.armes?.find(x => x.arme === arme)?.cid ?? null;
+/** L'arme qu'un homme portera au printemps : celle qu'on lui confie, sinon la sienne. */
+export const armeDe = (c: Campaign, m: Member): Arme | undefined => { const x = c.hiver?.armes?.find(y => y.cid === m.cid); return (x && aConfier(c).find(a => a.id === x.arme)) || m.arme; };
+/** Confie une arme à un homme, ou la remet au râtelier (null). Une arme par homme, un homme par arme ; repris autant de fois qu'on veut jusqu'au départ. */
+export function confier(c: Campaign, arme: number, cid: number | null) {
+  const h = hiver(c); if (!aConfier(c).some(a => a.id === arme)) throw new Error('Cette arme n\'est pas au râtelier');
+  if (cid !== null && !disponibles(c).some(m => m.cid === cid)) throw new Error('Cet homme n\'est plus au clan');
+  h.armes = (h.armes || []).filter(x => x.arme !== arme && x.cid !== cid);
+  if (cid !== null) h.armes.push({ arme, cid });
+}
+/** Le printemps : celui qui part laisse son arme, puis chacun prend celle qu'on lui confie ; la sienne va au râtelier si elle le mérite. */
+function distribuer(c: Campaign, parti: Member | null) {
+  const an = c.annee || 1, l = c.hiver!.armes || [];
+  if (parti?.arme) armeDuPartant(c, parti, 'hiver', true);
+  l.forEach(({ arme, cid }) => {
+    const m = hommes(c).find(x => x.cid === cid), i = (c.ratelier || []).findIndex(a => a.id === arme); if (!m || i < 0 || (m.neuf && !c.hiver!.partent.includes(cid))) return;
+    const [a] = c.ratelier!.splice(i, 1); if (m.arme) ranger(c, m.arme, m.xp, { quoi: 'change', annee: an });
+    confierA(a, m, c.hiver!.gagnee ? an + 1 : an);
+  });
+}
 
 // ---------- le départ ----------
 export const partants = (c: Campaign) => disponibles(c).filter(m => hiver(c).partent.includes(m.cid));
@@ -71,12 +106,13 @@ export function appeler(c: Campaign, type: UnitType, weapon: WeaponKey = 'katana
 }
 const nouveau = (c: Campaign, cid: number) => { hiver(c); const m = homme(c, cid); if (!m.neuf) throw new Error('Un guerrier qui a combattu garde son arme et son visage'); return m; };
 /** Renvoie au domaine un homme qu'il vient d'envoyer. */
-export function renvoyer(c: Campaign, cid: number) { nouveau(c, cid); c.clan = c.clan.filter(m => m.cid !== cid); c.hiver!.partent = c.hiver!.partent.filter(x => x !== cid); }
-export function armer(c: Campaign, cid: number, weapon: WeaponKey) { nouveau(c, cid).weapon = weapon; }
+export function renvoyer(c: Campaign, cid: number) { nouveau(c, cid); c.clan = c.clan.filter(m => m.cid !== cid); const h = c.hiver!; h.partent = h.partent.filter(x => x !== cid); h.armes = h.armes?.filter(x => x.cid !== cid); }
+export function armer(c: Campaign, cid: number, weapon: WeaponKey) { nouveau(c, cid).weapon = weapon; const h = c.hiver!; h.armes = h.armes?.filter(x => x.cid !== cid); equiper(c); }
 export function visageNouveau(c: Campaign, cid: number, portrait: number) {
   const m = nouveau(c, cid); changerVisage(m, portrait, [...hommes(c).filter(o => o !== m), ...partis(c).map(d => ({ type: d.type, portrait: d.portrait }))], rng(c.seed * 29 + cid * 103 + portrait));
+  equiper(c);
 }
-export function nommerNouveau(c: Campaign, cid: number, nom: string): string { const m = nouveau(c, cid); return renommer(m, nom, hommes(c).filter(o => o !== m)); }
+export function nommerNouveau(c: Campaign, cid: number, nom: string): string { const m = nouveau(c, cid), n = renommer(m, nom, hommes(c).filter(o => o !== m)); equiper(c); return n; }
 /** Le clan n'a plus aucun taishō : un survivant peut en prendre la place, comme pendant la marche, ou le domaine en envoie un. */
 export const sansChef = (c: Campaign) => !!c.hiver && !disponibles(c).some(m => m.type === 'roi');
 export function nommerHiver(c: Campaign, cid: number) {
@@ -102,6 +138,7 @@ export function partir(c: Campaign) {
     c.log.push(`${vieux.name} quitte l'armée.`);
     if (e && level(e.xp) < 2) { e.xp = 2; c.log.push(`${e.name} a appris de ${vieux.name} : première étoile.`); }
   }
+  distribuer(c, a?.reponse === 'oui' ? homme(c, a.cid) : null);
   const part = partants(c), reste = disponibles(c).filter(m => !part.includes(m)); // `part` lu avant de toucher aux listes
   c.clan = part; c.village = reste.filter(m => !m.neuf);
   c.lord = (part.find(m => m.cid === c.lord && m.type === 'roi') || part.find(m => m.type === 'roi')!).cid;
@@ -111,6 +148,7 @@ export function partir(c: Campaign) {
   c.seed = (c.seed * 31 + 1009 + c.annees!.length * 7) % 99991 + 1;
   c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival));
   c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
+  equiper(c);
   c.log.push(`Printemps de la ${ORDINAL[c.annee - 1]} année : ton clan reprend la route.`);
 }
 export const ORDINAL = ['première', 'deuxième', 'troisième', 'quatrième'];

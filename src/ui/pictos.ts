@@ -83,7 +83,7 @@ export const levee = (n: number) => `${n} de levée`;
 
 /** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule ; ordre = main qui lève l'éventail de guerre, repli = homme qui s'en va, courbé.
  *  Silhouette à la couleur du texte. */
-const TRACES = { ...TRACE_BONUS, /** rempart, à côté d'un hatamoto : l'écusson du bonus de défense ; le sigle du hatamoto ferait prendre cet allié pour l'un d'eux */ rempart: { w: 26, h: 35, d: 'M0 0H26V15Q26 28 13 35Q0 28 0 15Z' }, /** l'éclaireur : son sigle aussi */ monomi: TRACE_TROUPES.monomi };
+const TRACES = { ...TRACE_BONUS, /** lame de renom : une garde de sabre, la fente de la lame au milieu et une ouverture de chaque côté */ renom: { w: 100, h: 100, d: 'M50 1A49 49 0 1 1 49.9 1ZM50 24C45 24 44 28 43.5 34L40 72H60L56.5 34C56 28 55 24 50 24ZM30 32C16 38 16 62 30 68C34 60 34 40 30 32ZM70 32C84 38 84 62 70 68C66 60 66 40 70 32Z' }, /** rempart, à côté d'un hatamoto : l'écusson du bonus de défense ; le sigle du hatamoto ferait prendre cet allié pour l'un d'eux */ rempart: { w: 26, h: 35, d: 'M0 0H26V15Q26 28 13 35Q0 28 0 15Z' }, /** l'éclaireur : son sigle aussi */ monomi: TRACE_TROUPES.monomi };
 export type BonusPicto = keyof typeof TRACES;
 export function bonusIcon(k: BonusPicto, px: number): string {
   const { w, h, d } = TRACES[k];
