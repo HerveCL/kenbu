@@ -1,6 +1,7 @@
 /* Atelier des décors (module d'administrateur) : lavis d'encre sombre, textes nus, choix en crème plein, gestes en texte souligné. */
 #atelier{position:fixed;left:14px;top:92px;z-index:7;width:360px;box-sizing:border-box;padding:12px 14px;background:#171513eb;color:#e9dfc8;font:15px/1.35 Faustina,serif}
-#atelier .tete{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+#atelier .tete{display:flex;justify-content:space-between;align-items:center}
+#atelier .tete [data-page]{font-size:17px}
 #atelier h2{margin:5px 0 2px;font:700 15px/1.2 Faustina,serif;color:#cdc2ab;letter-spacing:0;text-transform:none}
 #atelier .g{display:flex;flex-wrap:wrap;gap:2px}
 #atelier button{min-height:27px;margin:0;padding:0 8px;border:0;border-radius:3px;background:none;box-shadow:none;color:#e9dfc8;font:700 15px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;cursor:pointer}
@@ -11,7 +12,11 @@
 #atelier .gestes{display:grid;grid-template-columns:1fr 1fr;margin:10px -8px 0}
 #atelier p{margin:4px 0 0}#atelier [data-dit]{min-height:20px}#atelier .note{color:#cdc2ab}
 #atelier [hidden]{display:none}
+/* coups décisifs : ni bandeau ni panneau pendant la scène */
+body.en-scene #atelier{visibility:hidden}
+body.atelier-coup :is(header,#actionbar,#turntag,#etiquettes,#figtip){visibility:hidden!important}
+body.atelier-coup #actionbar *{visibility:hidden!important}
 /* image seule : plus rien par-dessus le décor */
 body.atelier-nu :is(#atelier,header,#actionbar,#turntag,#overview,#frise,#figtip,#legend,#panel){visibility:hidden!important}
 body.atelier-nu #actionbar *{visibility:hidden!important}
-html[data-pc=N] body.atelier-nu .boardwrap::after{display:none}
+html[data-pc=N] body:is(.atelier-nu,.atelier-coup) .boardwrap::after{display:none}

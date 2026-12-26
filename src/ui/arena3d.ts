@@ -33,6 +33,8 @@ const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.ani
 import { coup, marcher, jouer } from './son';
 import { fleche, trainee, volMs, FLECHE, EN_VOL } from './arc3d';
 import { maintenant } from './horloge';
+import { choisirScene, CoupDecisif, decisif, type Scene } from './coupDecisif';
+import { Developpe } from './estampeVivante';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
 export { TURN_MS, angleDiff };
@@ -77,7 +79,7 @@ export interface ArenaFig {
 }
 /** Un pion dans l'arène : sa figurine, sa case, et les gestes en cours. */
 type FigEntry = { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } };
-export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] }; /** un guerrier en garde (`par`) a rendu le coup à `sur` */ riposte?: { par: number; sur: number }; /** repliés : ils sortent à pied par le bord de leur camp */ replies?: { id: number; x: number; y: number; bord: number }[] }
+export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] }; /** un guerrier en garde (`par`) a rendu le coup à `sur` */ riposte?: { par: number; sur: number }; /** le coup décisif peut être mis en scène (réglage du joueur, combat joué à la main) */ scenes?: boolean; /** repliés : ils sortent à pied par le bord de leur camp */ replies?: { id: number; x: number; y: number; bord: number }[] }
 /** Ennemi visé (Hervé, 25/12/2026) : ce que chaque ennemi touché perdrait, la case d'où part le coup et le chemin pour y aller (vide si le pion frappe sur place) ; `elan` : les deux cases d'où part la charge. */
 export interface Visee3D { id: number; touches: { id: number; dmg: number; kill: boolean; why?: string[] }[]; de: { x: number; y: number } | null; elan: { x: number; y: number }[]; why: string[] }
 /** `id`, `cell` : pion et case exactement sous le doigt ; `near` : pion dont la silhouette est sous la souris quand `id` est vide. */
@@ -231,7 +233,7 @@ export class Arena3D {
     return out;
   }
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** après chaque dessin : ce qui est posé par-dessus suit la caméra */ onDraw?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null) => void; /** à chaque dessin : ce qui flotte au-dessus des pions */ onEtiquettes?: (l: Etiquette[]) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** après chaque dessin : ce qui est posé par-dessus suit la caméra */ onDraw?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null) => void; /** à chaque dessin : ce qui flotte au-dessus des pions */ onEtiquettes?: (l: Etiquette[]) => void; /** coup décisif : l'écran s'efface (vrai), puis revient */ onScene?: (on: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -817,8 +819,69 @@ export class Arena3D {
   /** Dernière riposte montrée, pour les tests : l'impact du premier coup, puis celui de la riposte. */
   private riposteMontree: { par: number; sur: number; coup: number; rendu: number } | null = null;
   riposteVue() { return this.riposteMontree; }
+  // ---------- coup décisif (Hervé, 26/12/2026 ; coupDecisif.ts) ----------
+  private film: { c: CoupDecisif; on: boolean; rendu: boolean; /** ce que les règles ont décidé depuis : montré à la fin de la scène */ v: ArenaView3D; apres: (() => void)[]; victime: number } | null = null;
+  private filme = ''; private developpe: Developpe | null = null; private ventRetard = 0;
+  /** Vaincus d'un coup décisif : ils restent un instant à terre, puis s'effacent. */
+  private gisants: { e: FigEntry; fin: number; mats: THREE.Material[] | null }[] = [];
+  /** Pour les tests : scène en cours (plan montré), et combien ont été jouées. */
+  sceneVue() { return { genre: this.film?.c.genre ?? null, plan: this.film?.on ? this.film.c.plan : null, duree: this.film?.c.duree ?? 0, jouees: this.scenesJouees }; }
+  private scenesJouees: string[] = [];
+  /** pour les essais : impose une scène */ sceneVoulue: Scene | null = null;
+  /** `fn` tout de suite, ou à la fin de la scène en cours. */
+  apresScene(fn: () => void) { if (this.film) this.film.apres.push(fn); else fn(); }
+  enScene() { return !!this.film; }
+  /** Ce coup ouvre-t-il une scène ? Une seule par combat, entre deux figurines animées, sur grand écran. */
+  private ouvrirScene(v: ArenaView3D): boolean {
+    const p = this.prevActive, a = p && this.figs.get(p.id); if (!v.scenes || !p || !a?.f || !this.big || !this.visible || this.filme === v.key || v.key !== this.key || v.passage && v.passage.id === p.id || v.riposte || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const homme = ([id, e]: [number, FigEntry]) => ({ id, owner: e.owner, type: e.f!.type }), reste = new Set(v.figs.map(f => f.id));
+    const m = decisif({ frappeur: homme([p.id, a]), blesses: v.figs.filter(f => { const e = this.figs.get(f.id); return e && f.hp < e.hp; }).length, morts: [...this.figs].filter(([id, e]) => e.f && !reste.has(id) && !v.replies?.some(r => r.id === id)).map(homme), restants: v.figs });
+    const e = m && this.figs.get(m.id), aa = this.animFor(a.f), av = e && this.animFor(e.f!), ca = ctlOf(a.obj), cv = e && ctlOf(e.obj); if (!e || !aa || !av || !ca || !cv) return false;
+    this.filme = v.key; const n = this.g, hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP), { ex, ez } = arSize(n);
+    const caches: THREE.Object3D[] = [this.zoneGroup, this.markGroup, this.ordreGroup, this.repliGroup, this.viseeGroup]; this.scene.traverse(o => { if (/^grille/.test(o.name)) caches.push(o); });
+    const acteur = (id: number, x: FigEntry, af: typeof aa, ctl: AnimCtl) => ({ id, obj: x.obj, to: x.to, type: x.f!.type, weapon: x.f!.weapon, af, ctl });
+    const vent0 = E.WIND.uTime.value; let vent = 0;
+    const c = new CoupDecisif(acteur(p.id, a, aa, ca), acteur(m.id, e, av, cv), { scene: this.scene, camera: this.camera, figures: this.figGroup, caches, obstacles: v.obs.map(k => { const [x, y] = k.split(',').map(Number); return arWorld(x, y, n); }), hauteur: hf, demi: { x: ex / 2, z: ez / 2 }, nuit: heureOn() === 'nuit',
+      vent: dt => { vent += dt / 1000; E.WIND.uTime.value = vent0 + vent; if (this.eauFixe === null) EAU_TEMPS.value = vent0 + vent; } }, this.developpe ??= new Developpe(), (g, ok) => this.sceneVoulue || choisirScene(g, ok));
+    this.film = { c, on: false, rendu: false, v, apres: [], victime: m.id }; this.scenesJouees.push(c.scene);
+    e.hpAt = { t0: Infinity, old: e.hp }; // ses PV ne bougent qu'à la fin
+    this.tenu = true; this.montre = p.id; this.fxUntil = maintenant() + this.walkLeft() + c.duree; this.request(); return true;
+  }
+  /** Une image de la scène ; elle attend que l'attaquant soit arrivé. Faux : rien à montrer pour l'instant. */
+  private jouerScene(now: number): boolean {
+    const f = this.film; if (!f) return false;
+    if (!f.on) {
+      if (this.walkLeft() > 0 || [...this.figs.values()].some(e => e.walk)) return false;
+      f.on = true; this.glide = null; this.placeCam(); this.opts.onScene?.(true); this.poserPortee({ ...this.last!, reach: [] }); f.c.commencer(now); this.fxUntil = now + f.c.duree; // aucune zone montrée, ni celle du pion suivant, ni celle d'un pion survolé
+      this.ecouter(true);
+    }
+    if (!f.c.avancer(now)) { this.finirScene(false); return false; }
+    if (f.c.plan === 'retour' && !f.rendu) { f.rendu = true; this.opts.onScene?.(false); }
+    this.dessiner(); this.frames++; return true;
+  }
+  private finirScene(passe: boolean) {
+    const f = this.film; if (!f) return; this.film = null; this.ecouter(false); f.c.finir(passe);
+    if (f.on && !f.rendu) this.opts.onScene?.(false);
+    this.ventRetard = performance.now() / 1000 - E.WIND.uTime.value; // l'herbe repart d'où elle s'était arrêtée
+    const e = this.figs.get(f.victime), now = maintenant(), a = this.prevActive && this.figs.get(this.prevActive.id);
+    if (e) { this.figs.delete(f.victime); if (passe) this.figGroup.remove(e.obj); else { e.obj.children.forEach(o => { if (o.name !== 'figurine') o.visible = false; }); this.gisants.push({ e, fin: now + 1100, mats: null }); } }
+    if (a) { a.sig = ''; a.face = a.restYaw = f.c.cap; a.faceNext = a.aim = a.fx = undefined; }
+    this.prevActive = null; this.fxUntil = now; this.tenu = false; this.montre = null; this.placeCam();
+    this.update(f.v); this.opts.onImpact?.(); f.apres.forEach(fn => fn());
+  }
+  /** Un clic ou une touche passe la scène ; ce clic ne fait rien d'autre. */
+  private passer = (ev: Event) => {
+    const k = (ev as KeyboardEvent).key; if (k && !['Escape', 'Enter', ' '].includes(k)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); this.finirScene(true);
+    if (!k) { const stop = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener('click', stop, { capture: true, once: true }); addEventListener('pointerup', () => setTimeout(() => removeEventListener('click', stop, true), 60), { capture: true, once: true }); }
+  };
+  private ecouter(on: boolean) { for (const e of ['pointerdown', 'keydown']) if (on) addEventListener(e, this.passer, true); else removeEventListener(e, this.passer, true); }
   update(v: ArenaView3D) {
-    this.viser(null); this.ordonner(null); this.montrerRepli(null); this.last = v;
+    this.viser(null); this.ordonner(null); this.montrerRepli(null);
+    if (this.film && v.key === this.key) { this.film.v = v; return; }
+    if (this.film) { this.film.apres = []; this.finirScene(true); }
+    if (this.ouvrirScene(v)) return;
+    this.last = v;
     // nouveau combat : vue d'ensemble, et on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
     // « tombait » une seconde au début : bug vu par Hervé le 19/12/2026 ; les numéros des pions repartent de zéro à chaque combat)
     const fresh = v.key !== this.key;
@@ -826,7 +889,7 @@ export class Arena3D {
       this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
-      this.partants.forEach(p => this.figGroup.remove(p.e.obj)); this.partants = [];
+      [...this.partants, ...this.gisants].forEach(p => this.figGroup.remove(p.e.obj)); this.partants = []; this.gisants = [];
       this.finVol(); this.prevActive = null; this.parked = null; this.fxUntil = 0; this.montre = null; this.tenu = false; this.suites = []; this.riposteMontree = null;
     }
     const fast = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1120,7 +1183,8 @@ export class Arena3D {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     const now = maintenant();
-    let moving = false;
+    if (this.jouerScene(now)) { this.raf = requestAnimationFrame(() => this.frame()); return; }
+    let moving = !!this.film;
     // respiration au repos sur PC (figurines), à cadence réduite ; rien quand le joueur demande moins de mouvements
     const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const reel = performance.now(); // le vent et l'eau gardent leur rythme quand le combat automatique est accéléré
@@ -1173,6 +1237,7 @@ export class Arena3D {
         e.wasWalking = walk !== null;
       } else if (e.fx || walk !== null || idleTick || e.wasWalking) { const on = pose(p, now, id * 1.7, breathe && !!e.obj.getObjectByName('corps'), e.fx, walk); if (on) moving = true; else e.fx = undefined; e.wasWalking = walk !== null; }
     });
+    this.gisants = this.gisants.filter(p => { moving = true; if (now < p.fin) { const k = (p.fin - now) / 600; if (k < 1) this.fondre(p, k); return true; } this.figGroup.remove(p.e.obj); p.mats?.forEach(m => m.dispose()); return false; });
     this.dying = this.dying.filter(d => {
       if (now >= d.fx.t0) { const hb = d.obj.getObjectByName('hp'); if (hb?.visible) { hb.visible = false; const em = d.obj.getObjectByName('embleme'); if (em) em.visible = false; this.dirty = true; this.opts.onImpact?.(); } }
       // l'attaquant abattu par la riposte avant d'avoir pu se tourner (machine lente, GitHub, 23/12/2026) finit de faire face à sa cible en tombant
@@ -1189,7 +1254,7 @@ export class Arena3D {
       } else { const p = animPart(d.obj); if (p && pose(p, now, 0, false, d.fx, null)) { moving = true; return true; } }
       this.figGroup.remove(d.obj); this.dirty = true; return false; });
     if (this.volerFleche(now)) moving = true;
-    if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000; } // herbes hautes au vent (arène de plaine)
+    if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000 - this.ventRetard; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000 - this.ventRetard; } // herbes hautes au vent (arène de plaine)
     if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.dying.forEach(d => d.obj.traverse(o => { if (o.name.startsWith('act')) o.visible = false; })); this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
@@ -1226,7 +1291,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
+  private dessiner() { this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {
