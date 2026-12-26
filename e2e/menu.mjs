@@ -16,7 +16,7 @@ const etat = page => page.evaluate(() => { const d = window.kenbuDebug, A = d.ar
 const ids = page => page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
 const commencer = async page => { await page.click('#aNew'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); };
 
-for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640]]) { // mise en page du menu, avec toutes ses entrées
+for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 600]]) { // mise en page du menu, avec toutes ses entrées
   const nom = 'menu-' + width, page = await ouvrir({ width, height }, { viewMode: '2d' });
   await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProv,aNew,aClans,aHelp,aIntro,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   // une campagne commencée, puis une partie en cours
