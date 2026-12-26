@@ -321,7 +321,8 @@ const objectif = async ([kind, [width, height]]) => {
   // pendant le placement, le rouleau s'ouvre en grand : consigne sur le papier, aucune case où poser un homme dessous (choix A d'Hervé, 26/12/2026)
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard); await page.waitForTimeout(700);
   const gr = await page.evaluate(() => { const d = window.kenbuDebug, q = s => document.querySelector(s), p = q('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(q('#objectif .otx'));
-    const marge = Math.min(...[...r.getClientRects()].filter(x => x.width).map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom)));
+    // 28 px : le papier dessiné est plus étroit que le fond (Hervé, 26/12/2026)
+    const marge = Math.min(...[...r.getClientRects()].filter(x => x.width).map(x => Math.min(x.left - p.left - 26, p.right - x.right - 26, x.top - p.top, p.bottom - x.bottom)));
     const o = q('#objectif').getBoundingClientRect(), sous = [...d.S.CELLS].filter(c => d.S.zoneOf(c.q, c.r) === 0).map(c => window.kenbu3d.screenOf(c.q, c.r)).filter(s => s.x < p.right + 12 && s.x > o.left && s.y < p.bottom + 12 && s.y > o.top).length;
     return { grand: q('#objectif').classList.contains('grand'), t: q('#objectif .oe').textContent, w: o.width, marge, sous, px: parseFloat(getComputedStyle(q('#objectif .oe')).fontSize), aide: q('#objectif .btip').textContent }; });
   if (!gr.grand || gr.w < 330 || gr.marge < 2 || gr.sous || gr.px < 15 || !(kind === 'col' ? /pendant 6 tours/ : /bord opposé/).test(gr.t) || !/Vaincre toute l'armée.*5 koku/.test(gr.aide)) note(name, 'rouleau ouvert en grand ' + JSON.stringify(gr));
@@ -335,10 +336,10 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Le col est à toi', 'Une seule case suffit'] : ['Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Le col est à toi', 'Une seule case suffit'] : ['Encore 8 cases', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
-      const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
-      const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
+      const b = [...r.getClientRects()].filter(x => x.width); // au moins 8 px de papier à gauche et à droite (Hervé, 26/12/2026 : la phrase touchait les bords), 1 px en haut et en bas
+      const m = Math.min(...b.map(x => Math.min(x.left - p.left - 7, p.right - x.right - 7, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
     e.textContent = garde; return out; }, kind);
   if (deborde.length) note(name, 'le texte du rouleau dépasse du papier : ' + deborde.join(' ; '));
   // on remplit l'objectif puis on finit le tour comme le ferait le joueur
