@@ -3,13 +3,14 @@
 import type { Player, UnitType } from './board';
 import { cleVisage, personnage, portraitValide, PROMU, reserve } from './personnages';
 
-/** Prénoms japonais de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé. */
+/** Prénoms du XVIe siècle, de 3 à 6 lettres, sans accent : de secours, quand le nom d'un personnage est déjà pris par un pion que le joueur a renommé.
+ * Noms de rang (Jiro), noms en -bei, -suke, -zo, titres de cour devenus noms (Sakon) ; jamais de prénom moderne (Hervé, 26/12/2026). */
 export const NAMES = [
-  'Ren', 'Kai', 'Ryo', 'Jin', 'Sho', 'Ken', 'Rei', 'Gen', 'Tadao', 'Hiro', 'Taro', 'Isao', 'Kenji', 'Daiki', 'Haru',
-  'Yuto', 'Sota', 'Riku', 'Akio', 'Goro', 'Ichiro', 'Jiro', 'Saburo', 'Shiro', 'Kazuo', 'Masao', 'Noboru', 'Osamu',
-  'Rokuro', 'Satoru', 'Takeo', 'Toshio', 'Yasuo', 'Yoshi', 'Kenta', 'Daigo', 'Hideo', 'Kaoru', 'Makoto', 'Minoru',
-  'Nobu', 'Raiden', 'Ryota', 'Seiji', 'Shinji', 'Tetsu', 'Torao', 'Yuki', 'Kota', 'Genji', 'Hayato', 'Ikki', 'Juzo',
-  'Kanbei', 'Kohei', 'Mamoru', 'Naoki', 'Masa', 'Sakon', 'Senta', 'Shin', 'Tokuma', 'Ukyo', 'Yahei', 'Zenbei',
+  'Taro', 'Jiro', 'Saburo', 'Shiro', 'Goro', 'Rokuro', 'Kuro', 'Juro', 'Yoichi', 'Genta', 'Genji', 'Heita', 'Senta',
+  'Isuke', 'Kisuke', 'Kasuke', 'Yasuke', 'Tosuke', 'Jinbei', 'Zenbei', 'Kanbei', 'Seibei', 'Tobei', 'Kihei', 'Rihei',
+  'Yahei', 'Gohei', 'Jihei', 'Kahei', 'Sahei', 'Mohei', 'Juzo', 'Genzo', 'Heizo', 'Shozo', 'Kyuzo', 'Shinza', 'Mataza',
+  'Gonza', 'Sakon', 'Ukon', 'Ukyo', 'Sakyo', 'Hyogo', 'Geki', 'Tanomo', 'Shuri', 'Kamon', 'Shuzen', 'Genba', 'Danjo',
+  'Gyobu', 'Oribe', 'Jibu', 'Mondo',
 ];
 
 export const NAME_MIN = 3, NAME_MAX = 6;
