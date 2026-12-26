@@ -16,7 +16,7 @@ async function tour(width, height, relief) {
     await page.waitForFunction(b => [...document.querySelectorAll(b + ' img')].every(i => i.complete), boite); await page.mouse.move(3, height / 3); await page.waitForTimeout(80); await page.screenshot({ path: `shots/hiver-${nom}-${width}.png` });
     const r = await page.evaluate(boite => {
       const f = document.querySelector(boite), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
-      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.hintro,.htete,.hc,.henvoi,.hreste,.foot,.hnoms,.hgens,.hfin,.hgrand,.hcote,.htitre,.hrep,.arcarnet,.artete,.arqui,.arliste,.arfiche,.arforge,.argrand,.artrois,.arquoi,.arhaut,.arl')].filter(vu);
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.hintro,.htete,.hc,.henvoi,.hreste,.foot,.hnoms,.hnoms button,.hgens,.hfin,.hgrand,.hcote,.htitre,.hrep,.arcarnet,.artete,.arqui,.arliste,.arfiche,.arforge,.argrand,.artrois,.arquoi,.arhaut,.arl')].filter(vu);
       const croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
       return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
         dehors: [...txt, ...f.querySelectorAll('button')].filter(e => { const q = e.getBoundingClientRect(); return vu(e) && !e.closest('.hfl') && (q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.bottom > innerHeight || q.right > innerWidth); }).map(mot),
@@ -49,7 +49,7 @@ async function tour(width, height, relief) {
   }
   await verifie('village', '#campagne'); await click('.hband [data-act=carnet]');
   // les morts, puis les flèches de la marge et celles du clavier
-  await page.waitForSelector('.p-morts'); await verifie('morts', '.campagne .sheet'); if (!/Goro est tombé en Kai\. Il avait livré trois batailles/.test(await texte('.hrecit'))) dit('le mort de l\'année n\'est pas raconté');
+  await page.waitForSelector('.p-morts'); await verifie('morts', '.campagne .sheet'); if (!/une lettre du camp/.test(await texte('.hnoms .usage'))) dit('pas de ligne « Usage » dans le carnet'); if (!/Goro est tombé en Kai\. Il avait livré trois batailles/.test(await texte('.hrecit'))) dit('le mort de l\'année n\'est pas raconté');
   await page.keyboard.press('ArrowRight'); await page.waitForSelector('.p-adieux').catch(() => dit('flèche droite sans effet')); await page.click('.hfl.avant'); await page.waitForSelector('.p-morts').catch(() => dit('flèche de la marge sans effet'));
   await click('.hnoms [data-p=depart]'); await page.waitForSelector('.p-depart'); if (!await page.$('.foot .main:disabled') || !/attend ta réponse/.test(await texte('.foot'))) dit('on peut partir sans avoir répondu à celui qui demande'); await verifie('depart-attente', '.campagne .sheet');
   await click('.foot [data-p=adieux]'); await page.waitForSelector('.p-adieux'); await verifie('adieux', '.campagne .sheet');
