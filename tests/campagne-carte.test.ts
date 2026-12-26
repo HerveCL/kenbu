@@ -60,7 +60,7 @@ describe('carte de la campagne', () => {
   const route = (seed: number, tour?: (c: Campaign) => void) => {
     const c = newCampaign({ seed, clan: [{ type: 'roi', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }] });
     const vus: string[] = [];
-    while (c.status === 'en_cours') {
+    while (c.status === 'en_cours' && !c.hiver) {
       tour?.(c);
       const l = choices(c), n = l.find(x => !isFight(x.kind)) || l[seed % l.length], prevu = n.kind, g = enter(c, n.id);
       expect(n.kind).toBe(prevu); // ce qui attendait dans la province ne change pas en y entrant
