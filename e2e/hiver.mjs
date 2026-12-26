@@ -1,0 +1,77 @@
+/* L'hiver à Mikawa (années du clan, Hervé, 26/12/2026) : le château pris, on rentre au village (le vrai relief, sans rien de la bataille), on feuillette les trois
+   pages du carnet, on répond à celui qui demande à partir, on choisit qui repart, et l'année suivante commence sur une carte neuve ; la bataille d'après retrouve
+   sa vue. Rien de coupé, rien sous 15 px, un seul sceau, à trois tailles d'écran et avec beaucoup de monde. Photos : shots/hiver-*.png */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+
+mkdirSync('shots', { recursive: true });
+const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
+async function tour(width, height, relief) {
+  const page = await nav.newPage({ viewport: { width, height } }), dit = m => { erreurs.push(m); console.log('✗', width, ':', m); }; page.setDefaultTimeout(process.env.CI ? 90000 : 30000);
+  page.on('pageerror', e => dit('erreur JS ' + e.message));
+  const click = async s => { await page.waitForSelector(s, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).click(), s); };
+  /** Mise en page d'un écran : tout tient dans l'image, rien ne se superpose ni ne se coupe, une seule police, rien sous 15 px, un sceau au plus. */
+  const verifie = async (nom, boite) => {
+    await page.waitForFunction(b => [...document.querySelectorAll(b + ' img')].every(i => i.complete), boite); await page.mouse.move(3, height / 3); await page.waitForTimeout(80); await page.screenshot({ path: `shots/hiver-${nom}-${width}.png` });
+    const r = await page.evaluate(boite => {
+      const f = document.querySelector(boite), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.hintro,.htete,.hc,.henvoi,.hreste,.foot,.hnoms,.hgens,.hfin,.hgrand,.hcote,.htitre,.hrep')].filter(vu);
+      const croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
+      return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
+        dehors: [...txt, ...f.querySelectorAll('button')].filter(e => { const q = e.getBoundingClientRect(); return vu(e) && !e.closest('.hfl') && (q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.bottom > innerHeight || q.right > innerWidth); }).map(mot),
+        coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(mot),
+        croises: blocs.flatMap((x, i) => blocs.slice(i + 1).filter(y => !x.contains(y) && !y.contains(x) && croise(x.getBoundingClientRect(), y.getBoundingClientRect())).map(y => mot(x) + ' / ' + mot(y))),
+        sceaux: [...f.querySelectorAll('button:not(:disabled)')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
+    }, boite);
+    for (const k of ['petits', 'dehors', 'coupes', 'croises']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
+  };
+  const camp = f => page.evaluate(f), texte = s => page.textContent(s).catch(() => '');
+  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  // dernière étape : un vétéran et un mort dans le clan, puis le château
+  const chateau = async plus => { await page.evaluate(plus => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.koku = 50;
+    c.clan[1].xp = 11; c.clan[1].batailles = 7; c.clan.slice(2).forEach(m => { m.xp = 0; }); c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Kai', batailles: 3 });
+    if (plus) { const T = ['roi', 'cavalier', 'soldat', 'hatamoto', 'monomi', 'soldat', 'soldat'], P = [2, 5, 3, 7, 4, 8, 9]; c.village = T.map((type, i) => ({ cid: 50 + i, type, weapon: 'nodachi', name: 'Kagemi' + 'abcdefg'[i], portrait: P[i], xp: 4, wounds: i % 3 ? [] : ['bras', 'cotes'], batailles: 4 }));
+      for (let i = 0; i < 9; i++) c.memorial.push({ name: 'Yoichi', type: 'soldat', portrait: 12 + i % 6, province: 'Shimotsuke', batailles: i }); }
+    d.goto('carte'); }, plus); await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await page.waitForSelector('[data-act=accept]'); };
+  await chateau(false);
+  if ((await texte('[data-act=accept]')).trim() !== 'Rentrer à Mikawa') dit('le bilan ne dit pas qu\'on rentre à Mikawa'); await click('[data-act=accept]'); await page.waitForSelector('.htitre');
+  const c1 = await camp(() => { const c = window.kenbuDebug.campDebug.c; return { hiver: !!c.hiver, koku: c.koku, donne: c.hiver?.donne, n: c.clan.length, vet: c.hiver?.adieu?.homme.name }; });
+  if (!c1.hiver || c1.koku !== 20 || !(c1.donne > 0) || c1.n !== 3) dit('hiver mal commencé ' + JSON.stringify(c1));
+  if (relief) { // le vrai village : le relief prend la place de l'image, sans rien de la bataille par-dessus
+    await page.waitForSelector('.hvue.vif', { state: 'attached', timeout: 240000 }).catch(() => dit('le village en relief n\'arrive pas')); await page.waitForTimeout(900);
+    const reste = await page.evaluate(() => [...document.querySelectorAll('header,#actionbar,#overview,#panel,#legend')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').map(e => e.id || e.tagName)); if (reste.length) dit('restes de la bataille au village : ' + reste);
+  }
+  await verifie('village', '#campagne'); await click('.hband [data-act=carnet]');
+  // les morts, puis les flèches de la marge et celles du clavier
+  await page.waitForSelector('.p-morts'); await verifie('morts', '.campagne .sheet'); if (!/Goro est tombé en Kai\. Il avait livré trois batailles/.test(await texte('.hrecit'))) dit('le mort de l\'année n\'est pas raconté');
+  await page.keyboard.press('ArrowRight'); await page.waitForSelector('.p-adieux').catch(() => dit('flèche droite sans effet')); await page.click('.hfl.avant'); await page.waitForSelector('.p-morts').catch(() => dit('flèche de la marge sans effet'));
+  await click('.hnoms [data-p=depart]'); await page.waitForSelector('.p-depart'); if (!await page.$('.foot .main:disabled') || !/attend ta réponse/.test(await texte('.foot'))) dit('on peut partir sans avoir répondu à celui qui demande'); await verifie('depart-attente', '.campagne .sheet');
+  await click('.foot [data-p=adieux]'); await page.waitForSelector('.p-adieux'); await verifie('adieux', '.campagne .sheet');
+  await click('[data-act=adieu][data-r=non]'); if (!/J'ai refusé/.test(await texte('.hrecit'))) dit('refus pas écrit'); await click('[data-act=adieu][data-r=oui]'); if (!/J'ai accepté/.test(await texte('.hrecit')) || !await page.$('.hparmi .on')) dit('accord ou élève absent'); await verifie('adieux-oui', '.campagne .sheet');
+  // le départ : le vétéran n'est plus là, le domaine envoie un homme, on lui choisit une arme et un visage
+  await click('.hnoms [data-p=depart]'); await page.waitForSelector('.p-depart'); if ((await texte('.hcartes')).includes(c1.vet)) dit('celui qui part à la retraite est encore proposé');
+  await click('[data-act=appeler][data-type=cavalier]'); await page.waitForSelector('.hc .harmes'); await click('.harmes [data-wpn=kanabo]'); if (!/6 sur 6/.test(await texte('.hlev'))) dit('levée pas remplie'); await verifie('depart', '.campagne .sheet');
+  await click('.hc .bvisage'); await page.waitForSelector('#galerie'); await page.keyboard.press('Escape'); await page.waitForSelector('#galerie', { state: 'detached' }); if (!await page.$('.p-depart')) dit('Échap dans la galerie quitte aussi le carnet');
+  await page.keyboard.press('Escape'); await page.waitForSelector('.htitre').catch(() => dit('Échap ne ramène pas au village')); if (!/Partent au printemps/.test(await texte('.hband')) || !await page.$('.hband [data-act=printemps]')) dit('le village ne montre pas ceux qui partent'); await verifie('village-pret', '#campagne');
+  // fermer le jeu en plein hiver : on revient au village, avec ses choix
+  await page.reload(); await page.evaluate(() => { window.kenbuFast = true; [...document.querySelectorAll('button')].find(b => /Reprendre la campagne/.test(b.textContent)).click(); }); await page.waitForSelector('.hband [data-act=printemps]').catch(() => dit('la reprise ne ramène pas au village'));
+  await click('.hband [data-act=printemps]'); await page.waitForSelector('.cmapcv');
+  const c2 = await camp(() => { const c = window.kenbuDebug.campDebug.c; return { an: c.annee, step: c.step, hiver: !!c.hiver, armes: c.clan.map(m => m.weapon).join(), corps: document.body.className, rouleau: document.querySelector('.t2')?.textContent, morts: document.querySelectorAll('.mf').length, eleve: c.clan.some(m => m.xp === 2) }; });
+  if (c2.an !== 2 || c2.step || c2.hiver || !c2.armes.includes('kanabo') || /hiver-mikawa/.test(c2.corps) || !/^Année 2/.test(c2.rouleau) || c2.morts || !c2.eleve) dit('deuxième année mal commencée ' + JSON.stringify(c2)); await page.screenshot({ path: `shots/hiver-carte-${width}.png` });
+  if (relief) { // la bataille d'après a retrouvé ses cases et sa caméra
+    await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle && document.querySelector('#boardwrap').classList.contains('v3d')); await page.waitForTimeout(1500); await page.screenshot({ path: `shots/hiver-bataille-${width}.png` });
+    const v = await page.evaluate(() => window.kenbuDebug.vueFixe); if (v !== false) dit('la bataille garde la vue du village'); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForTimeout(300);
+  }
+  // beaucoup de monde : dix hommes, dix morts
+  await chateau(true); await click('[data-act=accept]'); await page.waitForSelector('.htitre'); await verifie('monde-village', '#campagne'); await click('.hband [data-act=carnet]'); await verifie('monde-morts', '.campagne .sheet');
+  await click('.hnoms [data-p=adieux]'); if (await page.$('[data-r=oui]')) await click('[data-r=oui]'); await verifie('monde-adieux', '.campagne .sheet'); await click('.hnoms [data-p=depart]'); await verifie('monde-depart', '.campagne .sheet');
+  const part = await page.$$eval('.hc.part', l => l.length); await click('.hc.part .hqui[data-act=choisir]'); if (await page.$$eval('.hc.part', l => l.length) !== part - 1) dit('un clic ne laisse pas un homme au village'); await verifie('monde-place', '.campagne .sheet');
+  await click('.hhaut [data-act=village]'); await page.waitForSelector('.htitre'); await verifie('monde-village-pret', '#campagne');
+  await page.close(); console.log(width, 'fini');
+}
+await Promise.all([tour(1920, 1080, true), tour(1366, 768, false), tour(1100, 600, false)]);
+await nav.close(); stop();
+if (erreurs.length) { console.log(erreurs.length + ' problème(s)'); process.exit(1); }
+console.log('L\'hiver à Mikawa : tout est bon.');

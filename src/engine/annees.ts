@@ -1,0 +1,118 @@
+/* Kenbu – les années du clan (sept règles acceptées par Hervé, 26/12/2026), sans affichage.
+ * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : une blessure guérit, un homme peut demander à partir,
+ * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
+ * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
+import { type UnitType, type WeaponKey, TYPES, level, rng } from './board';
+import { type Campaign, type Hiver, type Member, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
+import { changerVisage, renommer } from './names';
+import { portraitPromu } from './personnages';
+
+const cout = (l: Member[]) => l.reduce((a, m) => a + TYPES[m.type].cost, 0);
+/** Tous les hommes du clan pendant l'hiver : ceux qui rentrent de la marche, puis ceux du village. */
+export const hommes = (c: Campaign): Member[] => [...c.clan, ...(c.village || [])];
+export const homme = (c: Campaign, cid: number): Member => { const m = hommes(c).find(x => x.cid === cid); if (!m) throw new Error('Cet homme n\'est plus au clan'); return m; };
+const hiver = (c: Campaign): Hiver => { if (!c.hiver) throw new Error('Ce n\'est pas l\'hiver'); return c.hiver; };
+/** Trois étoiles : le dernier niveau. */
+export const veteran = (m: Member) => level(m.xp) >= 4;
+const plaie = (m: Member) => m.wounds.findIndex(w => w !== 'cicatrice');
+/** Morts de l'année qui s'achève. */
+export const mortsDeLAnnee = (c: Campaign) => c.memorial.filter(d => !d.vieux);
+
+export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
+  c.clan.push(...(c.village || []).splice(0)); c.village = [];
+  const gueris: Hiver['gueris'] = [];
+  c.clan.forEach(m => { delete m.neuf; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
+  const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
+  c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; c.gains = undefined;
+  const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [] };
+  // un seul homme par hiver : un vétéran de trois étoiles, ou un homme encore blessé
+  const l = c.clan.filter(m => veteran(m) || plaie(m) >= 0);
+  if (l.length) { const m = l[Math.floor(rng(c.seed * 97 + 13)() * l.length)]; h.adieu = { cid: m.cid, raison: plaie(m) >= 0 ? 'blesse' : 'veteran', homme: JSON.parse(JSON.stringify(m)) }; }
+  h.partent = proposer(c);
+}
+/** Départ proposé : un taishō (celui qui menait l'armée d'abord), puis les plus aguerris que la levée permet. */
+function proposer(c: Campaign): number[] {
+  const rang = (m: Member) => (m.cid === c.lord ? 100 : 0) + m.xp - m.wounds.length * 3;
+  const l = hommes(c).sort((a, b) => rang(b) - rang(a)), chef = l.find(m => m.type === 'roi'), out: Member[] = chef ? [chef] : [];
+  const place = capFor(0) - (chef ? 0 : TYPES.roi.cost); // sans taishō, on garde sa place
+  l.forEach(m => { if (m.type !== 'roi' && cout(out) + TYPES[m.type].cost <= place) out.push(m); });
+  return out.map(m => m.cid);
+}
+
+// ---------- les adieux ----------
+/** Jeunes que le partant peut former : ceux qui n'ont pas encore d'étoile. */
+export const eleves = (c: Campaign) => hommes(c).filter(m => level(m.xp) < 2 && m.cid !== c.hiver?.adieu?.cid);
+/** Réponse du joueur, qu'il peut reprendre jusqu'au départ. `eleve` : celui qui gagne sa première étoile ; null : le premier homme que le domaine enverra. */
+export function repondre(c: Campaign, reponse: 'oui' | 'non', eleve: number | null = null) {
+  const h = hiver(c), a = h.adieu; if (!a) throw new Error('Personne ne demande à partir');
+  if (reponse === 'oui') { if (eleve !== null && !eleves(c).some(m => m.cid === eleve)) throw new Error('Cet homme a déjà une étoile'); }
+  a.reponse = reponse; a.eleve = reponse === 'oui' ? eleve : undefined;
+  if (reponse === 'oui') h.partent = h.partent.filter(cid => cid !== a.cid);
+}
+/** Hommes entre lesquels choisir au printemps : tous, sauf celui dont on a accepté l'adieu. */
+export const disponibles = (c: Campaign) => hommes(c).filter(m => !(c.hiver?.adieu?.reponse === 'oui' && c.hiver.adieu.cid === m.cid));
+
+// ---------- le départ ----------
+export const partants = (c: Campaign) => disponibles(c).filter(m => hiver(c).partent.includes(m.cid));
+export const leveeDepart = (c: Campaign) => cout(partants(c));
+export const placeDepart = (c: Campaign) => capFor(0) - leveeDepart(c);
+/** Fait partir un homme, ou le laisse au village. */
+export function choisir(c: Campaign, cid: number) {
+  const h = hiver(c), m = disponibles(c).find(x => x.cid === cid); if (!m) throw new Error('Cet homme n\'est plus au clan');
+  if (h.partent.includes(cid)) { h.partent = h.partent.filter(x => x !== cid); return; }
+  if (TYPES[m.type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas : laisse d\'abord un homme au village');
+  h.partent.push(cid);
+}
+/** Le domaine envoie un homme sans expérience, gratuitement, comme au premier départ. */
+export function appeler(c: Campaign, type: UnitType, weapon: WeaponKey = 'katana'): Member {
+  const h = hiver(c); if (TYPES[type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas');
+  const m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151)); m.neuf = true; h.partent.push(m.cid);
+  return m;
+}
+const nouveau = (c: Campaign, cid: number) => { hiver(c); const m = homme(c, cid); if (!m.neuf) throw new Error('Un guerrier qui a combattu garde son arme et son visage'); return m; };
+/** Renvoie au domaine un homme qu'il vient d'envoyer. */
+export function renvoyer(c: Campaign, cid: number) { nouveau(c, cid); c.clan = c.clan.filter(m => m.cid !== cid); c.hiver!.partent = c.hiver!.partent.filter(x => x !== cid); }
+export function armer(c: Campaign, cid: number, weapon: WeaponKey) { nouveau(c, cid).weapon = weapon; }
+export function visageNouveau(c: Campaign, cid: number, portrait: number) {
+  const m = nouveau(c, cid); changerVisage(m, portrait, [...hommes(c).filter(o => o !== m), ...partis(c).map(d => ({ type: d.type, portrait: d.portrait }))], rng(c.seed * 29 + cid * 103 + portrait));
+}
+export function nommerNouveau(c: Campaign, cid: number, nom: string): string { const m = nouveau(c, cid); return renommer(m, nom, hommes(c).filter(o => o !== m)); }
+/** Le clan n'a plus aucun taishō : un survivant peut en prendre la place, comme pendant la marche, ou le domaine en envoie un. */
+export const sansChef = (c: Campaign) => !!c.hiver && !disponibles(c).some(m => m.type === 'roi');
+export function nommerHiver(c: Campaign, cid: number) {
+  if (!sansChef(c)) throw new Error('Ton clan a déjà un taishō');
+  const h = hiver(c), m = homme(c, cid); m.portrait = portraitPromu(m.type, m.portrait); m.type = 'roi';
+  h.partent = [cid, ...h.partent.filter(x => x !== cid)];
+  while (cout(partants(c)) > capFor(0)) h.partent.pop();
+}
+/** Pourquoi on ne peut pas encore partir ; chaîne vide : tout est prêt. */
+export function empeche(c: Campaign): string {
+  const h = hiver(c);
+  if (h.adieu && !h.adieu.reponse) return `${h.adieu.homme.name} attend ta réponse.`;
+  if (!partants(c).some(m => m.type === 'roi')) return 'Il faut un taishō pour mener l\'armée.';
+  return '';
+}
+/** Le printemps : l'adieu s'applique, l'année suivante commence (la même si celle-ci est perdue) sur une nouvelle carte. */
+export function partir(c: Campaign) {
+  const non = empeche(c); if (non) throw new Error(non);
+  const h = hiver(c), a = h.adieu, an = c.annee || 1, tous = hommes(c);
+  if (a?.reponse === 'oui') {
+    const vieux = homme(c, a.cid), e = tous.find(m => m.cid === a.eleve) || tous.find(m => m.neuf); // élève rendu au domaine : le premier homme envoyé le remplace
+    (c.retires ||= []).push({ name: vieux.name, type: vieux.type, portrait: vieux.portrait });
+    c.log.push(`${vieux.name} quitte l'armée.`);
+    if (e && level(e.xp) < 2) { e.xp = 2; c.log.push(`${e.name} a appris de ${vieux.name} : première étoile.`); }
+  }
+  const part = partants(c), reste = disponibles(c).filter(m => !part.includes(m)); // `part` lu avant de toucher aux listes
+  c.clan = part; c.village = reste.filter(m => !m.neuf);
+  c.lord = (part.find(m => m.cid === c.lord && m.type === 'roi') || part.find(m => m.type === 'roi')!).cid;
+  c.memorial.forEach(d => { d.vieux = true; });
+  c.anciensChefs = [...(c.anciensChefs || []), ...Object.values(c.chefs || {}).flat()].slice(-CHEFS_RETENUS);
+  c.annee = h.gagnee ? an + 1 : an;
+  c.seed = (c.seed * 31 + 1009 + c.annees!.length * 7) % 99991 + 1;
+  c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival));
+  c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
+  c.log.push(`Printemps de la ${ORDINAL[c.annee - 1]} année : ton clan reprend la route.`);
+}
+export const ORDINAL = ['première', 'deuxième', 'troisième', 'quatrième'];
+/** Chefs ennemis qu'on ne revoit pas : assez pour deux années. Au-delà, il ne resterait plus de visage neuf. */
+const CHEFS_RETENUS = 14;
