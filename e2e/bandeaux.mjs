@@ -73,6 +73,10 @@ const fin = await place('#endTurn');
 const arene = async (t = 'plaine') => { await page.evaluate(t => window.kenbuDebug.arenaTest(t), t); await page.waitForSelector('#aPass'); };
 await arene(); await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok'); await verifie('arène', 1); await photo('arene');
 { const t = await place('#aPass'); if (!t || Math.abs(t.x - fin.x) > 45) note('arène', '« Terminer » pas au même endroit que « Finir le tour » ' + JSON.stringify({ t, fin })); }
+// un nom de huit lettres (Tatewaki, seigneur de Shiranami) tient dans la fiche, à toutes les tailles
+{ await page.evaluate(() => { window.kenbuDebug.arena.A.fighters.forEach(f => { f.nom0 = f.name; f.name = 'Tatewaki'; }); window.kenbuDebug.render(); });
+  for (const [width, height] of [[1100, 700], [1366, 768], [1920, 1080]]) { await page.setViewportSize({ width, height }); if ((await page.locator('#asheet', { hasText: 'Tatewaki' }).count()) !== 1) note('arène ' + width, 'nom long absent de la fiche'); await verifie('arène, nom long ' + width, 1); await photo('arene-nom-long-' + width); }
+  await page.evaluate(() => { window.kenbuDebug.arena.A.fighters.forEach(f => { f.name = f.nom0; }); window.kenbuDebug.render(); }); }
 // la vue d'ensemble laisse la dernière rangée au-dessus de la partie sombre
 await page.keyboard.press('Space'); await page.waitForTimeout(150);
 { const y = await page.evaluate(() => { const c = [0, window.kenbuDebug.Arena.H - 1].flatMap(x => [0, 5].map(y => window.kenbuArena3d.cellScreen(y, x)?.y ?? 0)); return { bas: Math.max(...c), H: innerHeight, bar: document.getElementById('actionbar').getBoundingClientRect().top }; }); if (y.bas > y.bar - 0.05 * y.H) note('arène', 'dernière rangée sous l\'encre ' + JSON.stringify(y)); }

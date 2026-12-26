@@ -1,10 +1,11 @@
 /* Kenbu – les cinq troupes se présentent sur la page du clan (choix A d'Hervé, 26/12/2026 : un joueur qui n'a jamais joué arrive droit ici
    et ne sait pas ce qu'est un taishō ou un ashigaru). Clan vide : cinq colonnes, chacune sous sa tuile ; ensuite, un petit papier au survol d'une tuile. */
 import * as S from '../engine/board';
+import { PROPRE } from '../engine/personnages';
 import { portraitHtml } from './portraits';
 
 /** Le visage qui représente chaque troupe : ici et dans les règles. */
-export const VISAGE: Record<S.UnitType, number> = { roi: 0, cavalier: 1, hatamoto: 4, soldat: 1, monomi: 2 };
+export const VISAGE: Record<S.UnitType, number> = { roi: 0, cavalier: 1, hatamoto: PROPRE, soldat: 1, monomi: PROPRE };
 /** Le métier en français, puis ce qui rend la troupe différente, sans chiffre. */
 export const PRESENTE: Record<S.UnitType, [string, string]> = {
   roi: ['Le général', 'Le plus fort et le plus solide. Une fois par combat, il donne un ordre et un allié rejoue.'],

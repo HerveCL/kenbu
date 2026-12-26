@@ -26,7 +26,7 @@ test('fanion : le bord de la hampe et le haut restent tenus, le bas du bord libr
 });
 
 test('étendards : une toile par clan et par troupe (chevrons et sigle, Hervé, 25/12/2026), une écrue pour les objectifs', () => {
-  for (const f of [...['hishi', 'mitsuboshi', 'kurogane', 'yukishiro'].flatMap(c => TYPE_KEYS.map(t => `${c}-${t}`)), 'ecru']) assert.ok(existsSync(`src/assets/etendards/${f}.webp`), f);
+  for (const f of [...['hishi', 'mitsuboshi', 'kurogane', 'yukishiro', 'shiranami', 'akagiri', 'homura'].flatMap(c => TYPE_KEYS.map(t => `${c}-${t}`)), 'ecru']) assert.ok(existsSync(`src/assets/etendards/${f}.webp`), f);
 });
 
 test('plateau : marche plus lente que dans l\'arène, dont le rythme ne change pas', () => assert.ok(PLATEAU_STEP_MS === 800 && STEP_MS === 560));
@@ -38,5 +38,5 @@ test('étoiles de niveau : trois tiennent sur la toile, sous le sigle de la trou
   assert.ok(v - r > 0.685 && v + r < 0.848, 'touchent le sigle ou la bande du bas');
   assert.ok(ETOILES.rayon * 2 < (ETOILES.a - ETOILES.de) / 24 * 3.7, 'coupées par le bord de leur bande');
   const lum = (h: string) => [1, 3, 5].reduce((a, i, k) => a + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0);
-  for (const [toile, c] of [['#8F4536', 0], ['#3E4D62', 0], ['#35312f', 0], ['#e4e4dc', 1]] as const) assert.ok(Math.abs(lum(toile) - lum(COUL_ETOILES[c])) > 90, 'illisibles en noir et blanc sur ' + toile);
+  for (const [toile, c] of [['#8F4536', 0], ['#3E4D62', 0], ['#35312f', 0], ['#e4e4dc', 1], ['#33524f', 0], ['#553947', 0], ['#b57b43', 1]] as const) assert.ok(Math.abs(lum(toile) - lum(COUL_ETOILES[c])) > 90, 'illisibles en noir et blanc sur ' + toile);
 });

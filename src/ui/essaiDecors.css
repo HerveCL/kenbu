@@ -3,6 +3,7 @@
 #atelier .tete{display:flex;justify-content:space-between;align-items:center}
 #atelier .tete [data-page]{font-size:17px}
 #atelier h2{margin:5px 0 2px;font:700 15px/1.2 Faustina,serif;color:#cdc2ab;letter-spacing:0;text-transform:none}
+#atelier h2:has(+[aria-label="Caméra"]){float:left;margin:0;line-height:27px} /* sur la même ligne que ses choix : le panneau reste au-dessus du bandeau */
 #atelier .g{display:flex;flex-wrap:wrap;gap:2px}
 #atelier button{min-height:27px;margin:0;padding:0 8px;border:0;border-radius:3px;background:none;box-shadow:none;color:#e9dfc8;font:700 15px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;cursor:pointer}
 #atelier button:hover{background:#e9dfc824}
