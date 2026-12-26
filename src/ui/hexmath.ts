@@ -65,7 +65,7 @@ export function outline(cells: Hex[], m: number) {
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
 
-// ---------- arène (6×8 cases hexagonales, choix d'Hervé du 22/12/2026) ----------
+// ---------- arène (6×10 cases hexagonales, choix d'Hervé des 22 et 26/12/2026) ----------
 /** Grille de l'arène : w rangées en profondeur (x), h cases en longueur (y, d'un clan à l'autre). Toujours posée en longueur :
  *  le clan du joueur (y = h - 1) à gauche, l'adversaire à droite ; les rangées x impaires sont décalées d'une demi-case vers la gauche. */
 export interface ArGrid { w: number; h: number }

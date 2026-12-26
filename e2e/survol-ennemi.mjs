@@ -25,7 +25,10 @@ for (const terrain of terrains) {
   await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d; return a.figurines === 'ok' && a.objets !== 'charge' && a.solsLoaded >= 2 && !A.winner && d.Arena.fighter(A, A.active).owner === 0; });
   // un ennemi avancé au milieu, gêné par un pion d'Hervé collé à lui
   const p = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, a = window.kenbuArena3d, foe = A.fighters.find(f => f.owner === 1), moi = A.fighters.find(f => f.owner === 0 && f.id !== A.active) || A.fighters.find(f => f.owner === 0);
-    A.obs.delete('2,3'); A.obs.delete('2,4'); foe.x = 2; foe.y = 3; moi.x = 2; moi.y = 4; d.render(); a.overview(); a.renderNow();
+    A.obs.delete('2,3'); A.obs.delete('2,4');
+    // un ennemi a pu jouer avant et se trouver déjà là : il prend la place laissée, jamais deux pions sur une case
+    const poser = (f, x, y) => { const la = A.fighters.find(o => o !== f && o.x === x && o.y === y); if (la) [la.x, la.y] = [f.x, f.y]; [f.x, f.y] = [x, y]; };
+    poser(foe, 2, 3); poser(moi, 2, 4); d.render(); a.overview(); a.renderNow();
     const sur = f => { const h = a.headScreen(f.id), c = a.cellScreen(f.x, f.y); return { id: f.id, joue: f.id === A.active, x: h.x * 0.6 + c.x * 0.4, y: h.y * 0.6 + c.y * 0.4 }; };
     return { foe: sur(foe), moi: sur(moi), cases: [...d.Arena.reach(A, foe).keys()].sort(), casesMoi: [...d.Arena.reach(A, moi).keys()].sort() }; });
   await vide(); if (await zone()) note(terrain, 'zone montrée sans survol');

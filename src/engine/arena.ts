@@ -1,9 +1,10 @@
-/* Kenbu – arène de combat tactique 6×8, cases hexagonales (sans affichage). 6 cases de large, 8 de long : les clans se font face sur la longueur (choix d'Hervé, 14/12/2026). */
+/* Kenbu – arène de combat tactique 6×10, cases hexagonales (sans affichage). 6 cases de large, 10 de long : les clans se font face sur la longueur
+   (Hervé, 14/12/2026 ; 10 au lieu de 8 le 26/12/2026 : un cavalier touchait l'archer dès le 2e tour une fois sur deux). */
 import { rng, level, stats, guarded, malus, maitre, replisOuverts, VALEUR, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
-export const W = 6, H = 8;
+export const W = 6, H = 10;
 export interface Pos { x: number; y: number }
 /* Cases hexagonales, comme sur le plateau (choix d'Hervé, 22/12/2026) : 6 voisines pour marcher, frapper, repousser et tirer.
    Une case se repère toujours par x (rangée en largeur) et y (en longueur) ; les rangées x impaires sont décalées d'une demi-case. */
@@ -21,6 +22,7 @@ export const MOVE: Record<UnitType, number> = { roi: 2, cavalier: 3, soldat: 2, 
 export const WMOVE: Record<WeaponKey, number> = { wakizashi: 1, katana: 1, nodachi: -1, kanabo: 0, yumi: 0 };
 /** Mouvement donné par l'arme à cette troupe : le nodachi ne ralentit pas le kiba-musha (arme familière). */
 export const mvtArme = (type: UnitType, weapon: WeaponKey) => malus(type, weapon, WMOVE[weapon]);
+/** Obstacles par terrain, comptés pour l'arène de 48 cases d'origine ; `create` garde la même densité quand elle s'agrandit. */
 export const OBST: Record<TerrainKey, [number, number]> = { plaine: [0, 1], bambou: [5, 7], colline: [2, 3], riziere: [1, 2] };
 const VAL = VALEUR;
 const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
@@ -103,7 +105,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
   for (let tries = 0; tries < 50; tries++) {
     obs = new Set();
     const [lo, hi] = OBST[terrain];
-    const n = lo + Math.floor(rand() * (hi - lo + 1));
+    const n = Math.round((lo + Math.floor(rand() * (hi - lo + 1))) * W * H / 48);
     while (obs.size < n) obs.add(ck(Math.floor(rand() * W), 1 + Math.floor(rand() * (H - 2))));
     if (defGuarded) { let k = 0; while (k < 2) { const cell = ck(Math.floor(rand() * W), guardRow); if (!obs.has(cell)) { obs.add(cell); k++; } } }
     if (connected(obs)) break;

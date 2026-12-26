@@ -4,6 +4,8 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
 import * as S from '../src/engine/board';
+import { W, H } from '../src/engine/arena';
+import { CASES_MAX } from '../src/ui/estampe3d';
 import { natureBoard, natureArena, solVersion, solPoids, SOL_PEINT } from '../src/ui/nature3d';
 import { existsSync } from 'node:fs';
 import { toWorld, arCell, arSize, arWorld, AR_CASE } from '../src/ui/hexmath';
@@ -50,19 +52,20 @@ test('fond peint : le sol du plateau se perd dans la brume loin des cases, pas s
 const inGrid = (p: { x: number; z: number }, ex: number, ez: number) => Math.abs(p.x) < ex / 2 && Math.abs(p.z) < ez / 2;
 // Hervé, 26/12/2026 : trop de différence entre le décor et l'arène, un sol naturel avec des herbes, où les cases se lisent toujours
 test('arène : herbe rase et petites pierres sur les cases, rien de haut ni au milieu', () => {
-  const { ex, ez } = arSize({ w: 6, h: 8 });
+  const { ex, ez } = arSize({ w: W, h: H });
+  assert.ok(CASES_MAX >= W * H, 'une teinte pour chaque case : sinon l\'herbe devient noire (26/12/2026, arène passée de 8 à 10 cases)');
   for (const t of ['plaine', 'bambou', 'colline', 'riziere'] as const) {
     const a = natureArena(ex, ez, t, { style: 'sol', fondu: true }), m = a.getObjectByName('herbesCases') as THREE.InstancedMesh, cas = m.geometry.attributes.aCase, mt = new THREE.Matrix4(), p = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion();
     let dedans = 0, bord = 0; const vues = new Set<number>();
-    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mt); mt.decompose(p, q, s); const c = arCell(p.x, p.z, { w: 6, h: 8 });
-      assert.strictEqual(cas.getX(i), c ? c.x * 8 + c.y + 1 : 0, t + ' : chaque touffe connaît sa case, pour en prendre la teinte'); if (!c) continue;
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, mt); mt.decompose(p, q, s); const c = arCell(p.x, p.z, { w: W, h: H });
+      assert.strictEqual(cas.getX(i), c ? c.x * H + c.y + 1 : 0, t + ' : chaque touffe connaît sa case, pour en prendre la teinte'); if (!c) continue;
       dedans++; vues.add(cas.getX(i)); assert.ok(s.y < 0.26, t + ' : herbe trop haute sur une case ' + s.y.toFixed(2));
-      const w = arWorld(c.x, c.y, { w: 6, h: 8 }), dx = Math.abs(p.x - w.x), dz = Math.abs(p.z - w.z); if (AR_CASE / 2 - Math.max(dx, dx / 2 + dz * Math.sqrt(3) / 2) < 0.045) bord++; }
-    assert.ok(dedans > 1500 && vues.size >= 40, `${t} : sol trop nu (${dedans} touffes, ${vues.size} cases)`);
+      const w = arWorld(c.x, c.y, { w: W, h: H }), dx = Math.abs(p.x - w.x), dz = Math.abs(p.z - w.z); if (AR_CASE / 2 - Math.max(dx, dx / 2 + dz * Math.sqrt(3) / 2) < 0.045) bord++; }
+    assert.ok(dedans > 31 * W * H && vues.size >= W * H * 5 / 6, `${t} : sol trop nu (${dedans} touffes, ${vues.size} cases)`);
     assert.ok(bord / dedans < 0.05, t + ' : les bords des cases doivent rester dégagés ' + (bord / dedans).toFixed(3)); // 16 % de la surface
     const poses = (a.userData.poses as any[]).filter(o => o.surCase); assert.ok(poses.length >= 8, t + ' : petites pierres au bord des cases');
     assert.equal(new Set(poses.map(o => o.k)).size, 1, t + ' : une seule sorte d\'objet sur les cases (GitHub, 26/12/2026 : quatre sortes de pierres faisaient dépasser les 120 dessins par image)');
-    for (const o of poses) { const c = arCell(o.x, o.z, { w: 6, h: 8 })!, w = arWorld(c.x, c.y, { w: 6, h: 8 }); assert.ok(o.h <= 0.2 && Math.hypot(o.x - w.x, o.z - w.z) > 0.35, `${t} : ${o.k} trop haut ou au milieu d'une case`); }
+    for (const o of poses) { const c = arCell(o.x, o.z, { w: W, h: H })!, w = arWorld(c.x, c.y, { w: W, h: H }); assert.ok(o.h <= 0.2 && Math.hypot(o.x - w.x, o.z - w.z) > 0.35, `${t} : ${o.k} trop haut ou au milieu d'une case`); }
     assert.ok(!natureArena(ex, ez, t, { style: 'sol', herbes: false }).getObjectByName('herbesCases'), '?herbes=non les retire');
   }
 });

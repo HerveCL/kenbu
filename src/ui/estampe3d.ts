@@ -279,8 +279,8 @@ export const VERTE = [0x5f6e3e, 0x6e7c48, 0x56643a, 0x7d8650];
 export const WIND = { uTime: { value: 0 } };
 /** Pions dans les herbes du plateau (x, z, rayon, force) : elles s'écartent sous leurs pas (Hervé, 23/12/2026). */
 export const PAS_MAX = 12;
-/** Cases de l'arène (6 × 8) vues par l'herbe qui y pousse : teinte de la zone montrée (rgb, force) et herbe couchée (0 à 1), pour que la case se lise à travers les brins (Hervé, 26/12/2026). */
-export const CASES_MAX = 48;
+/** Cases de l'arène (6 × 10, autant que `W` × `H`) vues par l'herbe qui y pousse : teinte de la zone montrée (rgb, force) et herbe couchée (0 à 1), pour que la case se lise à travers les brins (Hervé, 26/12/2026). */
+export const CASES_MAX = 60;
 export const TEINTE_CASE = { value: Array.from({ length: CASES_MAX }, () => new THREE.Vector4()) }, COUCHE_CASE = { value: new Array<number>(CASES_MAX).fill(0) };
 /** Touffe à semer : x, y, z, hauteur, puis si besoin largeur (1 = normale) et case de l'arène (numéro + 1, 0 = hors des cases). */
 export type Touffe = [number, number, number, number, number?, number?];
