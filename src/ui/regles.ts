@@ -95,7 +95,7 @@ export function reglesHtml(i: number): string {
   const scene = c.film ? `<div class="rfilm" style="background-image:url('${fichier(c.film + '-debut.webp')}')"><video data-film="${c.film}" src="${fichier(c.film + '.webm')}" muted loop playsinline preload="auto" aria-hidden="true"></video></div>` : `<div class="rfilm"><img src="${c.image}" alt=""></div>`;
   const bonus = () => `<div class="rpage"><div class="rgrand"><div class="rschema"></div><p class="rphrase"></p></div><div>${titre}<ol class="suit bonus">${ORDRE.map(b => `<li data-regle="${b}"><button data-bonus="${b}"><b><span>${BONUS[b].nom}${b === 'quitter' ? '' : bonusIcon(b, 26)}</span><i>${lie(BONUS[b].effet)}</i></b></button></li>`).join('')}</ol></div></div>`;
   return `<button id="tSkip" class="rfermer">Fermer</button>
-    ${c.schemas ? bonus() : c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol></div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
+    ${c.schemas ? bonus() : c.phrases ? `<div class="rpage">${scene}<div>${titre}<ol class="${c.film ? 'suit' : ''}">${c.phrases.map((p, k) => `<li class="${k ? '' : 'on'}">${p}</li>`).join('')}</ol>${i ? '' : '<button id="guideGo" class="rguide">Apprendre en jouant une bataille guidée</button>'}</div></div>` : `<div class="rpage large">${titre}${c.corps!()}</div>`}
     <nav class="rchap" aria-label="Chapitres">${CHAPITRES.map((x, k) => `<button data-chapitre="${k}"${k === i ? ' class="on" aria-current="page"' : ''}>${x.nom}</button>`).join('')}</nav>
     ${i > 0 ? fleche('tPrev', 'Chapitre précédent') : ''}${i < CHAPITRES.length - 1 ? fleche('tNext', 'Chapitre suivant') : ''}`;
 }

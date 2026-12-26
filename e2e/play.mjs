@@ -226,7 +226,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.click('#tSkip');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'tutoriel ne se ferme pas');
   if (await page.isHidden('#accueil')) note(vp.name, 'fermer les règles ouvertes depuis le menu ne ramène pas au menu');
-  await page.click('#aNew');
+  await page.click('#aNew'); await page.click('#guideNon'); // toute première visite : « Apprendre en jouant » ou « Composer mon clan » (e2e/guide.mjs)
   if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la première visite');
   if (await page.locator('.dpres [data-pres]').count() !== 5) note(vp.name, 'les cinq troupes ne se présentent pas à la première visite');
