@@ -1,0 +1,69 @@
+/* La chronique de l'année (Hervé, 26/12/2026) : le coup décisif d'une bataille de campagne laisse son estampe ; à la fin de l'année le rouleau s'ouvre seul, un clic le
+   montre entier, « Fermer » mène à l'hiver ; on le relit depuis le village, une année après l'autre. Rien de coupé, rien sous 15 px, aucun sceau à cliquer,
+   à trois tailles d'écran. CHRO_IMAGES=dossier : remplit les huit étapes avec c0.jpg à c7.jpg. Photos : shots/chronique-*.png */
+import { chromium } from 'playwright';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { serveur, lancerChrome } from './serveur.mjs';
+mkdirSync('shots', { recursive: true });
+const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [], IM = process.env.CHRO_IMAGES;
+const images = IM ? Array.from({ length: 8 }, (_, i) => `${IM}/c${i}.jpg`).map(f => existsSync(f) ? readFileSync(f).toString('base64') : '') : [];
+async function tour(width, height, relief) {
+  const ctx = await nav.newContext({ viewport: { width, height } }), page = await ctx.newPage(), dit = m => { erreurs.push(m); console.log('✗', width, ':', m); }; page.setDefaultTimeout(process.env.CI ? 120000 : 45000);
+  page.on('pageerror', e => dit('erreur JS ' + e.message)); page.on('console', m => { if (/chronique non gardée/.test(m.text())) dit(m.text()); });
+  const click = async s => { await page.waitForSelector(s, { state: 'attached' }); await page.evaluate(s => document.querySelector(s).click(), s); }, texte = s => page.textContent(s).catch(() => '');
+  const verifie = async nom => {
+    await page.waitForFunction(() => [...document.querySelectorAll('.chro img')].every(i => i.complete) && [...document.querySelectorAll('.chro canvas')].every(c => c.classList.contains('la'))); await page.waitForTimeout(500); await page.screenshot({ path: `shots/chronique-${nom}-${width}.png` });
+    const r = await page.evaluate(() => {
+      const f = document.querySelector('.chfeuille'), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 50)} »`;
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.chhaut,h2,.chim,.chtx,.chbas,.chbas p,figure,h3,.chtx p,.chmorts')].filter(vu), croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
+      return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(mot),
+        dehors: [...txt, ...f.querySelectorAll('.chc,.chbas')].filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1; }).map(mot), coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(mot),
+        croises: blocs.flatMap((x, i) => blocs.slice(i + 1).filter(y => !x.contains(y) && !y.contains(x) && !(x.matches('.chim') && y.matches('.chim')) && croise(x.getBoundingClientRect(), y.getBoundingClientRect())).map(y => mot(x) + ' / ' + mot(y))),
+        images: [...f.querySelectorAll('.chim')].filter(e => e.getBoundingClientRect().height < 60).map(e => e.getBoundingClientRect().height + ' px'), boutons: [...f.querySelectorAll('button')].map(b => b.textContent).join() };
+    });
+    for (const k of ['petits', 'dehors', 'coupes', 'croises', 'images']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 6).join(' | ')}`); if (r.boutons !== 'Fermer') dit(`${nom} : boutons ${r.boutons}`);
+  };
+  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
+  await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.waitForSelector('.cmapcv'); if (!/^1538/.test(await texte('.t2'))) dit('la carte ne dit pas 1538 : ' + await texte('.t2'));
+  await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
+  if (relief) { // un vrai coup décisif dans la bataille de campagne : son image est gardée, avec le nom de celui qui a frappé
+    await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
+    await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await page.waitForFunction(() => { const a = window.kenbuArena3d; return a.figurines === 'ok' && a.objets !== 'charge' && !!window.kenbuDebug.arena; });
+    await page.evaluate(() => { const d = window.kenbuDebug, a = window.kenbuArena3d, u = (id, owner, name) => ({ id, owner, type: 'roi', weapon: 'katana', q: 0, r: 0, xp: 0, leftZone: true, revealed: true, name, portrait: id % 3 }), nom = d.campDebug.c.clan[0].name;
+      const A = d.Arena.create({ q: 0, r: 0, terrain: 'plaine', att: [u(901, 0, nom)], def: [u(951, 1, 'Genba')] }, { seed: 3, kanabo: 'B' }); A.obs.clear(); Object.assign(d.Arena.fighter(A, 901), { x: 2, y: 4 }); Object.assign(d.Arena.fighter(A, 951), { x: 2, y: 3, hp: 1 });
+      A.active = 901; A.idx = A.order.indexOf(901); A.moved = false; d.arena.A = A; d.arena.prev = null; d.arena.auto = false; d.arena.done = false; d.render(); a.overview(); a.renderNow(); a.sceneVoulue = 'duel'; window.kenbuFast = false;
+      const dessiner = a.dessiner; a.dessiner = function () { if (this.film?.on && !this.film.c.entiere) return; dessiner.call(this); }; // sans carte graphique : on ne dessine que l'estampe
+      d.Arena.doAttack(A, 951); d.reprendreArene(); });
+    await page.waitForFunction(() => window.kenbuDebug.campDebug.c.current?.coup).catch(() => dit('le coup décisif ne laisse rien')); await page.waitForFunction(() => !window.kenbuArena3d.enScene()); await page.evaluate(() => { window.kenbuFast = true; });
+    const h = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return [c.current.coup, c.clan[0].name]; }); if (!h[0].nous || h[0].heros !== h[1]) dit('héros du coup ' + JSON.stringify(h));
+  }
+  await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForSelector('.campagne.camp');
+  const f0 = await page.evaluate(() => window.kenbuDebug.campDebug.c.chronique[0]); if (!!f0.image !== !!relief || f0.province !== 'Mikawa' || !f0.phrase) dit('premier fait ' + JSON.stringify(f0));
+  // le milieu de l'année est écrit d'avance, avec les phrases les plus longues ; la dernière bataille est vraiment jouée
+  const an = async (chargee) => { await page.evaluate(chargee => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined;
+    const H = (name, portrait) => ({ name, type: 'soldat', portrait }), F = (step, province, clan, phrase, x = {}) => ({ step, province, kind: 'bataille', clan, won: true, morts: [], blesses: 0, phrase, ...x });
+    if (chargee) c.chronique = [c.chronique[0], F(1, 'Suruga', 'Mitsuboshi', 'coup1', { heros: 'Zenbei' }), { step: 2, province: 'Izu', kind: 'village', morts: [], blesses: 0, phrase: 'village' }, F(3, 'Shimotsuke', 'Shiranami', 'un1', { morts: [H('Goro', 11)] }), F(4, 'Hida', 'Tsukikage', 'chef2', { chef: 'Genba', kind: 'elite' }),
+      F(5, 'Echizen', 'Yukishiro', 'perdue2', { won: false, morts: [H('Yahei', 13), H('Kagemitsu', 12)] }), F(6, 'Harima', 'Karasuba', 'des2', { morts: [H('Yoichi', 9), H('Matagoro', 8), H('Genta', 7)] })];
+    if (chargee) { const A = (id, type, facture, x) => ({ id, type, facture, qualite: 'commande', ...x }); c.ratelier = [A(801, 'katana', 'shimada', { poignee: 3, garde: 1, porteurs: [{ name: 'Goro', type: 'soldat', annee: 1, batailles: 3, fin: { quoi: 'mort', province: 'Shimotsuke', annee: 1 } }] }), A(802, 'nodachi', 'odawara', { poignee: 5, garde: 5, porteurs: [{ name: 'Genba', type: 'roi', clan: 'Tsukikage', annee: 1, batailles: 0, fin: { quoi: 'pris', province: 'Shimotsuke', annee: 1 } }] })]; c.nextArme = 900; c.renoms = 2; c.chronique[3].armes = [801, 802]; }
+    d.goto('carte'); }, chargee); await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); };
+  await an(true);
+  if (images.length) await page.evaluate(async im => { const c = window.kenbuDebug.campDebug.c, t = await new Promise(r => { const o = indexedDB.open('kenbu.chronique', 1); o.onupgradeneeded = () => o.result.createObjectStore('images'); o.onsuccess = () => r(o.result); }), s = t.transaction('images', 'readwrite').objectStore('images');
+    im.forEach((b, i) => { if (b) s.put(new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))], { type: 'image/jpeg' }), `${c.cle}/1538/${i}`); }); c.chronique.forEach((f, i) => { if (f.won !== undefined && im[i]) f.image = true; }); if (im[7]) c.current.coup = { nous: true }; }, images);
+  await click('[data-act=accept]'); await page.waitForSelector('.chro.ouvre'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/chronique-ouvre-${width}.png` });
+  await page.evaluate(() => document.getAnimations().forEach(a => { a.currentTime = 700; a.pause(); })); await page.evaluate(() => { document.getAnimations().forEach(a => a.play()); document.querySelector('.chfeuille').click(); }); if (await page.$('.ouvre')) dit('un clic ne montre pas le rouleau entier');
+  if (!/^Chronique de l'année 1538$/.test(await texte('.chro h1')) || !/Sept|Six batailles gagnées, une perdue/.test(await texte('.chhaut p'))) dit('titre ou résumé ' + await texte('.chhaut')); if (await page.$$eval('.chc', l => l.length) !== 8) dit('il manque des étapes'); if (relief && !await page.$('.chim canvas')) dit('l\'estampe n\'est pas montrée');
+  await verifie('1538');
+  await page.keyboard.press('Escape'); await page.waitForSelector('.htitre').catch(() => dit('« Fermer » ne mène pas à l\'hiver')); if (!/1538/.test(await texte('.htitre'))) dit('l\'hiver ne dit pas l\'année'); await page.screenshot({ path: `shots/chronique-village-${width}.png` });
+  // relire depuis le village
+  await click('.htitre .chlien'); await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfeuille'); await click('.chfermer'); await page.waitForSelector('.htitre').catch(() => dit('relire ne ramène pas au village'));
+  // l'année suivante : une autre feuille, et les flèches de l'une à l'autre
+  await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; if (c.hiver.adieu) c.hiver.adieu.reponse = 'non'; }); await click('.hband [data-act=carnet]'); await click('.hnoms [data-p=depart]'); await click('.foot [data-act=printemps]'); await page.waitForSelector('.cmapcv'); if (!/^1539/.test(await texte('.t2'))) dit('la carte ne dit pas 1539');
+  await an(false); await click('[data-act=accept]'); await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); }); if (!/1539/.test(await texte('.chro h1'))) dit('deuxième chronique ' + await texte('.chro h1')); await verifie('1539');
+  await page.keyboard.press('ArrowLeft'); if (!/1538/.test(await texte('.chro h1')) || await page.$('.ouvre')) dit('la flèche gauche ne montre pas 1538'); await verifie('relue');
+  await ctx.close(); console.log(width, 'fini');
+}
+await Promise.all([tour(1920, 1080, true), tour(1366, 768, false), tour(1100, 600, false)]);
+await nav.close(); stop();
+if (erreurs.length) { console.log(erreurs.length + ' problème(s)'); process.exit(1); }
+console.log('La chronique du clan : tout est bon.');

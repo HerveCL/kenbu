@@ -1,0 +1,39 @@
+/* Kenbu – la chronique de l'année, un rouleau de papier entre ses deux bâtons (chronique.ts). Design system : Faustina 42 / 22 / 17 / 15, papier, « Fermer » seul. */
+.chro{--m:32px;--b:56px;--x:128px;position:absolute;inset:0;color:var(--sepia);font:400 17px/1.35 Faustina,serif}.chro.plus{--m:84px;--x:172px}
+.chro :is(h1,h2,h3,p,figure){margin:0}
+.chombre{position:absolute;inset:22px calc(var(--m) + var(--b)/2);box-shadow:0 14px 40px #000c}
+.chfeuille{position:absolute;inset:22px calc(var(--m) + var(--b)/2);box-sizing:border-box;padding:28px calc(var(--x) - var(--m) - var(--b)/2) 22px;display:flex;flex-direction:column;background:url(../assets/campagne/papier.webp) center/124% 128%;border:solid #5a3a2c;border-width:12px 0}
+/* le papier s'enroule : une ombre le long de chaque bâton */
+.chfeuille::before{content:"";position:absolute;inset:0 28px;pointer-events:none;background:linear-gradient(90deg,#3a241566,#3a241500 26px calc(100% - 26px),#3a241566)}
+.chhaut{position:relative;display:flex;align-items:baseline;gap:28px}.chro h1{font:700 42px/1.1 Faustina,serif;white-space:nowrap}.chhaut p{font-size:22px;line-height:1.2}
+#campagne .chfermer,#campagne .chlien{min-height:0;padding:4px 2px;border:0;background:none;box-shadow:none;color:inherit;font:700 17px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;text-shadow:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
+#campagne .chfermer{margin-left:auto}#campagne :is(.chfermer,.chlien):hover{text-decoration-thickness:2px}:is(.chfermer,.chlien):focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.chgr{position:relative;flex:1;min-height:0;display:grid;grid-template:auto minmax(0,1fr) auto minmax(0,1fr)/repeat(4,minmax(0,1fr));gap:4px 32px;margin-top:14px}
+.chro h2{display:flex;align-items:center;gap:18px;font:700 22px/1.2 Faustina,serif}.chro h2::after{content:"";flex:1;height:1px;background:#4a2c1855}
+.chc{min-width:0;min-height:0;display:flex;flex-direction:column}
+/* l'estampe se fond dans le papier : ses blancs disparaissent, ses bords s'effacent */
+.chim{flex:1;min-height:0;margin:0 -14px;position:relative}.chim :is(canvas,img){position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:multiply}
+.chim canvas{object-fit:cover;-webkit-mask:linear-gradient(90deg,#0000,#000 9% 91%,#0000),linear-gradient(#0000,#000 10% 90%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect;opacity:0;transition:opacity .4s}.chim canvas.la{opacity:1}
+.chim img{object-fit:contain;padding:12px 0;box-sizing:border-box}
+.chtx{flex:none;display:flex;gap:14px;min-height:132px;padding-top:2px}.chtx>div:not(.chmorts){flex:1;min-width:0}.chsc{flex:none;width:42px;height:42px;mix-blend-mode:multiply}
+.chro h3{font:700 22px/1.1 Faustina,serif;margin-bottom:5px}.chro h3 span{font:400 17px/1.1 Faustina,serif;white-space:nowrap}
+.chmorts{flex:none;display:flex;gap:6px}.chmorts span{display:grid;justify-items:center;align-content:start}.chmorts b{font-size:15px;line-height:1.2;white-space:nowrap}
+#campagne .chmorts .portrait{width:74px!important;height:74px!important;border:0;background:none;filter:grayscale(1);opacity:.85;mix-blend-mode:multiply}#campagne .n2 .portrait{width:60px!important;height:60px!important}
+.chbas{position:relative;display:flex;align-items:flex-end;gap:44px;margin-top:6px;min-height:58px}.chbas p{flex:1;font-size:22px;line-height:1.25;align-self:center}.chro figure{flex:none;width:250px}.chro figure .armec{width:100%;height:34px}.chro figcaption{line-height:1.2}
+#campagne .chro .hfl.avant{left:2px}#campagne .chro .hfl.apres{right:2px}
+/* les bâtons : bois sombre, papier enroulé, liserés bruns */
+.chb{position:absolute;top:0;bottom:0;width:var(--b);filter:drop-shadow(0 6px 12px #0009);background:
+  linear-gradient(90deg,#33201a,#6d4837 36%,#2c1b15) 0 22px/100% 12px no-repeat,linear-gradient(90deg,#33201a,#6d4837 36%,#2c1b15) 0 calc(100% - 22px)/100% 12px no-repeat,
+  linear-gradient(90deg,#7d6a48,#e6d6b2 36%,#d3c096 62%,#6f5c3a) 0 50%/100% calc(100% - 44px) no-repeat,linear-gradient(90deg,#1d120b,#6b462b 35%,#3a2415 70%,#150d08) 50% 50%/40px calc(100% - 6px) no-repeat}
+.chb.g{left:var(--m)}.chb.d{right:var(--m)}
+/* il s'ouvre depuis le milieu ; un clic le montre entier */
+.ouvre .chfeuille{animation:chfeuille 1.8s cubic-bezier(.65,0,.35,1) both}.ouvre .chombre{animation:chombre 1.8s cubic-bezier(.65,0,.35,1) both}.ouvre .chb.g{animation:chg 1.8s cubic-bezier(.65,0,.35,1) both}.ouvre .chb.d{animation:chd 1.8s cubic-bezier(.65,0,.35,1) both}
+@keyframes chfeuille{0%{clip-path:inset(0 calc(50% - var(--b)/2))}to{clip-path:inset(0)}}@keyframes chombre{0%{transform:scaleX(.04)}}
+@keyframes chg{0%{transform:translateX(calc(50vw - var(--m) - var(--b)))}}@keyframes chd{0%{transform:translateX(calc(-50vw + var(--m) + var(--b)))}}
+@media(prefers-reduced-motion:reduce){.ouvre :is(.chfeuille,.chombre,.chb){animation:none}}
+@media(max-width:1599px),(max-height:899px){
+.chro{--m:18px;--b:40px;--x:84px;font-size:15px}.chro.plus{--m:58px;--x:116px}.chro h1{font-size:32px}:is(.chhaut,.chbas) p{font-size:17px}.chfeuille{padding-top:12px;padding-bottom:10px}.chgr{margin-top:6px;gap:2px 24px}.chro h2{font-size:17px}.chro h3{font-size:17px;margin-bottom:2px}.chro h3 span{font-size:15px}
+.chtx{gap:10px;min-height:98px}.chsc{width:32px;height:32px}#campagne .chmorts .portrait{width:52px!important;height:52px!important}#campagne .n2{display:none}.chim img{padding:6px 0}.chbas{min-height:48px;gap:28px}.chro figure{width:200px}.chro figure .armec{height:26px}
+#campagne .chro .hfl{width:50px}.chro .hfl svg{width:24px;height:48px}}
+/* la plus petite fenêtre permise (1 100 × 600) : les morts gardent leur nom, sans portrait */
+@media(max-height:719px),(max-width:1279px){.chro{--x:72px;line-height:1.2}.chro.plus{--m:46px;--x:98px}.chro h1{font-size:22px}.chfeuille{padding-top:4px;padding-bottom:4px}.chbas{min-height:40px;margin-top:0}.chgr{gap:0 18px;margin-top:0}.chtx{gap:6px;min-height:80px}.chsc{width:24px;height:24px}#campagne .chmorts{display:none}}

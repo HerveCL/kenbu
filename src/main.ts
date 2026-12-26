@@ -8,6 +8,7 @@ import './ui/depart.css';
 import './ui/bandeau.css';
 import './ui/fenetres.css';
 import './ui/chargement.css';
+import './ui/coupDecisif.css';
 import { chargement, enChargement } from './ui/chargement';
 import { avancement } from './ui/charger';
 import * as S from './engine/board';
@@ -57,7 +58,7 @@ import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -135,7 +136,7 @@ let guide: Guide | null = null, avant: { aiLevel: S.AiLevel; combatMode: CombatM
 const DEJA_JOUE = 'kenbu.tuto.v1';
 
 /** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
-let atelier: { fermer(): void } | true | null = null, decorNo = 0;
+let atelier: { fermer(): void } | true | null = null, decorNo = 0, coupEssai = false; // coupEssai : coup décisif joué par l'atelier, sans étendard, ni gains, ni suite
 
 // ---------- sauvegarde locale ----------
 const store = {
@@ -205,7 +206,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onEstampe: garderCoup, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -410,7 +411,7 @@ const ARRET_CIBLE = 700; // ms
 let survole: number | null = null, survoleT0 = 0, arretCible = 0, portraitSurvole: number | null = null, zoneSig = '';
 function zoneSurvol() {
   if (!a3d) return;
-  const A = arena && !arena.done && !arena.A.winner ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
+  const A = arena && !arena.done && !arena.A.winner && !a3d.enScene() ? arena.A : null, id = portraitSurvole ?? survole, f = A && id !== null ? Arena.fighter(A, id) : null;
   const vise = portraitSurvole === null && id !== null && assauts().has(id) && performance.now() - survoleT0 < ARRET_CIBLE;
   const vu = A && f && !(f.owner === 0 && f.id === A.active) && Arena.debout(f) && !vise && a3d.bigView() && !a3d.enMarche(f.id) ? f : null;
   const sig = vu ? [arenaKey(A!), vu.id, vu.move, ...A!.fighters.map(o => (Arena.debout(o) ? o.x + ',' + o.y : '-'))].join() : '';
@@ -704,7 +705,8 @@ function optionsContenu(o: Onglet) {
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
     + '<h3>Image</h3>' + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
-  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`;
+  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`
+    + ouiNon('Coups décisifs', 'scenes', c.scenes, 'Une courte scène quand un chef ou le dernier ennemi tombe ; un clic la passe');
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
   if (o === 'apropos') return pageApropos();
   return ligne('Langue du jeu', 'langue', [{ v: 'fr', t: 'Français' }], 'fr') + '<p class="petit">Les autres langues viendront avec leur traduction complète.</p>';
@@ -990,6 +992,7 @@ function regler(id: string, v: string) {
   else if (id === 'fond') reglerSon({ fondMuet: v === 'oui' });
   else if (id === 'invx') reglerCommandes({ invX: v === 'oui' });
   else if (id === 'invy') reglerCommandes({ invY: v === 'oui' });
+  else if (id === 'scenes') reglerCommandes({ scenes: v === 'oui' });
   else if (id === 'vitesse') reglerCommandes({ vitesse: v as Vitesse });
   else if (id === 'plein') plein(v === 'oui');
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) { aiLevel = v as S.AiLevel; if (avant) avant.aiLevel = aiLevel; }
@@ -1084,7 +1087,7 @@ function nextArena() {
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
 function finDeCombat() {
   if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
-  const v = arena && (arena.done || arena.A.winner) ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
+  const v = !coupEssai && arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
   const koku = () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
@@ -1092,6 +1095,10 @@ function finDeCombat() {
   gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
     id => { const f = Arena.fighter(A!, id)!; return a3d && want3d() ? a3d.dessusPion(id) : plan(acx(f.x), acy(f.x, f.y) - 24); },
     c => (a3d && want3d() ? a3d.cellScreen(c.x, c.y) : plan(acx(c.x), acy(c.x, c.y))));
+}
+/** L'estampe d'un coup décisif reste dans la chronique de la campagne (Hervé, 26/12/2026). */
+function garderCoup(toile: HTMLCanvasElement, frappeur: number, dernier: boolean) {
+  const f = campBattle && !atelier && arena && arena.A.fighters.find(x => x.id === frappeur); if (f) coupDecisif(toile, f.owner === 0, dernier ? f.name : undefined);
 }
 function bilanCampagne() { finPlateau = null; campBattle = false; loadSettings(); $('modal').hidden = true; finDeCombat(); battleOver(g, campReports); }
 /** Fin du combat : le cri ou le tambour vient après le dernier geste. */
@@ -1110,18 +1117,26 @@ function afterCombats() {
   } else if (g.winner !== null && !guide) store.del(SAVE_KEY);
   if (g.winner !== null || (reports.length && combatMode === 'auto')) showReports(combatMode === 'auto' ? reports : [], turnWho); else beginTurn();
 }
+/** Coup décisif (Hervé, 26/12/2026) : tant que sa scène se joue, le combat attend ; `suite` reprend à la fin, ou dès qu'un clic la passe. */
+function enScene(suite: () => void) {
+  if (!a3d?.enScene()) return false;
+  busy = true; const n = partieNo, A = arena?.A, ici = () => n === partieNo && arena?.A === A; // combat remplacé entre-temps : la suite ne doit pas s'y jouer
+  a3d.apresScene(() => { if (ici()) setTimeout(() => { if (ici()) suite(); }); }); return true;
+}
 function arenaTick() {
   if (!arena) return;
   const A = arena.A;
-  if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first) arenaWon(A); return; }
+  if (A.winner && !arena.done) render(); // le dernier coup est montré : il ouvre peut-être une scène
+  if (enScene(arenaTick)) return;
+  if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first && !coupEssai) arenaWon(A); return; }
   const f = Arena.fighter(A, A.active)!;
   if (f.owner === 0 && !arena.auto) {
     // le pion précédent finit son attaque avant que la main passe : case, zone et cibles ne s'affichent qu'après (Hervé, 23/12/2026)
     const reste = wait(gestLeft());
-    if (reste > 0) { busy = true; render(); plusTard(() => { if (arena?.A === A) arenaTick(); }, reste + 30); return; }
-    busy = false; render(); jouer('A21', { dans: 150 }); return;
+    if (reste > 0) { busy = true; render(); if (enScene(arenaTick)) return; plusTard(() => { if (arena?.A === A) arenaTick(); }, reste + 30); return; }
+    busy = false; render(); if (enScene(arenaTick)) return; jouer('A21', { dans: 150 }); return;
   }
-  busy = true; render();
+  busy = true; render(); if (enScene(arenaTick)) return;
   const acts = Arena.aiChoose(A), waited = aiWaitFrom();
   let first = true;
   const run = () => {
@@ -1132,14 +1147,14 @@ function arenaTick() {
     if (!a || A.active !== f.id) return arenaTick(); // plus rien à faire, ou tombé en quittant un ennemi
     if (a.type === 'soin') soigner(() => Arena.apply(A, a), a.id); else Arena.apply(A, a);
     if (A.winner) return arenaTick();
-    render();
+    render(); if (enScene(run)) return;
     // après un coup, on laisse finir le geste de l'attaquant, puis le coup reçu ou la chute (Hervé, 19/12/2026)
     plusTard(run, wait(a.type === 'move' ? Math.max(450, gestLeft() + 150) : Math.max(650, gestLeft() + 250)));
   };
   plusTard(run, wait(Math.max(arena.auto ? AI_PAUSE / 2 : AI_PAUSE, gestLeft() + (arena.auto ? 300 : 600), camWait())));
 }
 function endArena() {
-  if (!arena) return;
+  if (!arena || coupEssai) return;
   const lv = new Map(g.units.map(u => [u.id, S.level(u.xp || 0)]));
   reports.push(S.applyCombat(g, arena.c, Arena.result(arena.A)));
   if (g.units.some(u => u.owner === 0 && S.level(u.xp || 0) > (lv.get(u.id) || 1))) jouer('P7', { dans: 300 });
@@ -1164,7 +1179,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), scenes: (coupEssai || commandes.scenes && !atelier) && !view.auto && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
@@ -1376,6 +1391,8 @@ window.kenbuDebug = { campDebug, get vueFixe() { return !!b3d?.vueFixe; }, get c
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
     g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, TEAM, portraitsLoaded, portraitCount,
+  /** Tests : l'adversaire (ou le combat automatique) reprend la main dans une arène posée à la main. */
+  reprendreArene: () => arenaTick(),
   /** Captures : ouvre une arène du terrain voulu avec 3 pions de chaque camp. */
   arenaTest(t: TerrainKey) { const me = g.units.filter(u => u.owner === 0).slice(0, 3), en = g.units.filter(u => u.owner === 1).slice(0, 3); combatMode = 'arene'; queue = [{ q: me[0].q, r: me[0].r, terrain: t, att: me, def: en } as unknown as typeof queue[number]]; nextArena(); } };
 // Ancien nom du jeu (Shobu) : on reprend les réglages et la partie en cours une seule fois.
@@ -1399,18 +1416,29 @@ function ouvrirAtelier() {
   import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
     vue: () => (arena ? a3d : b3d),
     montrer(l, sd, adversaire) {
-      nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
+      finCoup(); nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
       g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape, pays: l.domine }); g.clan = adversaire; g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
       for (const o of [0, 1] as const) S.autoPlace(g, o, S.TYPE_KEYS.map(type => ({ type, weapon: armes[Math.floor(rand() * armes.length)] })), rand);
       g.phase = 'play'; g.turn = 0;
     },
     dessiner(l) { if (l.arene) (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(l.arene); else render(); },
+    // deux hommes au milieu, sans rocher autour d'eux ; le vaincu n'a plus qu'un PV : le coup passe par les vraies règles
+    poserCoup(l, e) {
+      const u = (id: number, owner: S.Player, type: S.UnitType, weapon: S.WeaponKey) => ({ id, owner, type, weapon, q: 0, r: 0, xp: 0, leftZone: true, revealed: true, name: S.TYPES[type].name, portrait: 0 }) as S.Unit;
+      const c = { q: 0, r: 0, terrain: l.arene!, att: [u(901, 0, e.qui, e.arme)], def: [u(951, 1, e.contre, 'katana')] } as unknown as typeof queue[number], A = Arena.create(c, { seed, kanabo }), [a, v] = [901, 951].map(id => Arena.fighter(A, id)!);
+      a.x = v.x = Arena.W >> 1; a.y = (Arena.H >> 1) + (e.loin ? 1 : 0); v.y = a.y - (e.loin || 1); v.hp = 1;
+      for (const k of [...A.obs]) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - a.x) <= 2 && y >= v.y - 2 && y <= a.y + 2) A.obs.delete(k); }
+      A.active = a.id; A.idx = A.order.indexOf(a.id); arenaNo++; arena = { c, A, prev: null, done: false }; coupEssai = busy = true; document.body.classList.add('atelier-coup'); suivreCadence(); render();
+    },
+    jouerCoup(e) { if (!arena || !a3d || !coupEssai) return false; a3d.sceneVoulue = e.scene; Arena.doAttack(arena.A, 951); arenaTick(); return a3d.enScene(); },
     quitter: quitterAtelier, guide: essayerGuide,
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
+/** Fin d'un coup décisif de l'atelier : le jeu tire de nouveau ses scènes lui-même. */
+function finCoup() { coupEssai = false; document.body.classList.remove('atelier-coup'); if (a3d) a3d.sceneVoulue = null; }
 function quitterAtelier() {
   if (!atelier || atelier === true) return;
-  atelier.fermer(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
+  atelier.fermer(); finCoup(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
 }
 document.addEventListener('keydown', e => { if (e.key !== 'F9' || e.repeat) return; e.preventDefault(); if (atelier) quitterAtelier(); else ouvrirAtelier(); });
 newGame(+(qs.get('seed') || 0) || undefined);
