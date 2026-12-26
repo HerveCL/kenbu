@@ -79,7 +79,7 @@ export function sealHtml(type: UnitType, owner: Player, size = 34, dim = false):
 }
 
 /** Rang des pions (choix d'Hervé le 14/12/2026 : chevrons militaires), pour les joueurs qui ne lisent pas les noms japonais :
- *  daimyō 3, kiba-musha et hatamoto 2, ashigaru et monomi 1 chevron (autant que la renommée demandée). */
+ *  taishō 3, kiba-musha et hatamoto 2, ashigaru et monomi 1 chevron (autant que la levée demandée). */
 export const RANK: Record<UnitType, number> = { roi: 3, cavalier: 2, hatamoto: 2, soldat: 1, monomi: 1 };
 export function rankIcon(t: UnitType, px = 14): string {
   const n = RANK[t], y0 = (18 - (5 * (n - 1) + 6)) / 2 + 5.5;
@@ -87,13 +87,13 @@ export function rankIcon(t: UnitType, px = 14): string {
   return `<svg class="rank" width="${px}" height="${Math.round(px * 18 / 14)}" viewBox="0 0 14 18" role="img" aria-label="Rang ${n} sur 3"><g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter">${paths}</g></svg>`;
 }
 
-/** Renommée du clan (Hervé, 23/12/2026, à la place des « bannières ») : elle dit combien de troupes te suivent ;
+/** Levée du clan (Hervé, 26/12/2026, à la place de la « renommée ») : elle dit combien de troupes te suivent ;
  *  chaque troupe en demande autant que ses chevrons (`TYPES` dans board.ts). Son signe : un chevron seul, `px` de large. */
 export function chevIcon(px = 14): string {
-  return `<svg class="chev" width="${px}" height="${Math.round(px * 9 / 14)}" viewBox="0 0 14 9" role="img" aria-label="Renommée"><path d="M1.5 7 L7 2.4 L12.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>`;
+  return `<svg class="chev" width="${px}" height="${Math.round(px * 9 / 14)}" viewBox="0 0 14 9" role="img" aria-label="Levée"><path d="M1.5 7 L7 2.4 L12.5 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="miter"/></svg>`;
 }
-/** « 3 de renommée ». */
-export const renommee = (n: number) => `${n} de renommée`;
+/** « 3 de levée ». */
+export const levee = (n: number) => `${n} de levée`;
 
 /** Bonus de combat (images d'Hervé, choisies le 25/12/2026) : cavalier au galop, buste entre deux sabres, deux chapeaux épaule contre épaule ; ordre = main qui lève l'éventail de guerre, repli = homme qui s'en va, courbé.
  *  Silhouette à la couleur du texte. */

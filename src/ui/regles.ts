@@ -6,7 +6,7 @@ import './regles.css';
 import * as S from '../engine/board';
 import * as Arena from '../engine/arena';
 import type { ArenaState } from '../engine/arena';
-import { bonusIcon, chevIcon, rankIcon, renommee, shieldIcon, troupeIcon } from './pictos';
+import { bonusIcon, chevIcon, rankIcon, levee, shieldIcon, troupeIcon } from './pictos';
 import { statPicto, terrainPicto } from './statPictos';
 import { terrainPlateau, terrainCombat } from './terrainText';
 import { weaponImg } from './weaponImages';
@@ -35,9 +35,9 @@ const ARME: Record<S.WeaponKey, string> = {
 const familieres = () => (['cavalier', 'soldat'] as const).map(t => `${LE[S.FAMILIERE[t]!]} pour un ${S.TYPES[t].name.toLowerCase()}`).join(', ');
 const nomme = (t: S.UnitType) => S.TYPES[t].name.toLowerCase();
 const TROUPE: Record<S.UnitType, string> = {
-  roi: 'Le seigneur et sa garde : la troupe la plus solide.',
+  roi: 'Le général et sa garde : la troupe la plus solide.',
   cavalier: 'Une poignée de samouraïs à cheval : rapides, mais gênés par les marais.',
-  hatamoto: 'La garde du seigneur : lente, elle renforce tout allié à côté d\'elle.',
+  hatamoto: 'La garde du général : lente, elle renforce tout allié à côté d\'elle.',
   soldat: 'Une bande de fantassins : fragiles, mais nombreux.',
   monomi: 'Des éclaireurs : vifs, ils découvrent les armes et quittent un ennemi sans risque.',
 };
@@ -46,13 +46,13 @@ function armes(): string {
   const effet = (k: S.WeaponKey) => { const e = WEAPON_EFFET[k]; return e ? `<span class="eff" data-eff="${e}" title="${EFFET_NAME[e]}">${effetPicto(e, 20)}</span>` : ''; };
   return `<div class="rarmes"><div class="wrow rtete"><span></span><span></span><span>${statPicto('dmg', 20)}DÉG</span><span>${statPicto('init', 20)}INI</span><span>${statPicto('move', 20)}MVT</span><span>${statPicto('def', 20)}DÉF</span></div>
     ${S.WEAPON_KEYS.map(k => { const w = S.WEAPONS[k]; return `<div class="wrow"><span class="rimg">${weaponImg(k, w.name, 'wimg')}</span><div><b>${w.name}</b><span>${effet(k)}${lie(ARME[k])}</span></div><i>${w.dmg}</i><i>${sgn(w.init)}</i><i>${sgn(Arena.WMOVE[k])}</i><i>${sgn(w.defMod || 0)}</i></div>`; }).join('')}</div>
-    <p class="rnote"><b>Arme familière :</b> ${familieres()} ; elle perd son défaut.<br><b>Arme du clan :</b> ${LE[S.armeDuClan({ owner: 0 })]} pour un daimyō Hishi ; ${lie('DÉG +1')}.</p>`;
+    <p class="rnote"><b>Arme familière :</b> ${familieres()} ; elle perd son défaut.<br><b>Arme du clan :</b> ${LE[S.armeDuClan({ owner: 0 })]} pour un taishō Hishi ; ${lie('DÉG +1')}.</p>`;
 }
 /** Les six abréviations (Hervé, 24/12/2026) : le mot entier est écrit ici seulement ; partout ailleurs, l'abréviation puis le chiffre, « DÉG +1 ». */
 const LEGENDE = `<p class="rleg">${([['hp', 'PV', 'points de vie'], ['att', 'ATT', 'attaque'], ['def', 'DÉF', 'défense'], ['dmg', 'DÉG', 'dégâts de l\'arme'], ['init', 'INI', 'initiative'], ['move', 'MVT', 'mouvement']] as const).map(([k, a, n]) => `<span>${statPicto(k, 18)}<b>${a}</b> ${n}</span>`).join('')}</p>`;
 function clan(): string {
   return `<div class="rtrois cinq">${(['roi', 'cavalier', 'hatamoto', 'soldat', 'monomi'] as const).map(t => { const T = S.TYPES[t];
-    return `<div>${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 170, false, true)}<h3>${T.long.replace(/ (\S+)$/, '<br>$1')}</h3><p class="rrang">${rankIcon(t, 16)}${troupeIcon(t, 22)}${renommee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
+    return `<div>${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 170, false, true)}<h3>${T.long.replace(/ (\S+)$/, '<br>$1')}</h3><p class="rrang">${rankIcon(t, 16)}${troupeIcon(t, 22)}${levee(T.cost)}</p>${chiffres([[T.hp, 'PV'], [T.att, 'Attaque'], [T.def, 'Défense'], [T.init, 'Initiative']])}<p>${TROUPE[t]}</p></div>`; }).join('')}</div>
     ${LEGENDE}
     <p class="rnote"><b>Expérience :</b> un pion qui survit à ses combats gagne des étoiles : PV +2, puis ATT +1, puis DÉF +1.<br><b>Armes cachées :</b> ton adversaire ne connaît l'arme d'un pion qu'après l'avoir combattu, et toi non plus.</p>`;
 }
@@ -65,7 +65,7 @@ export const CHAPITRES: Chapitre[] = [
     'Ton clan est en rouge, celui de l\'adversaire en bleu.',
     'Pour attaquer, entre sur la case d\'un ennemi.',
     `Les pions collés à cette case, des deux camps, viennent en renfort : ${S.MAX_ATT} par camp au plus. Reste groupé.`] },
-  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ton clan a <b>6 de renommée</b> ${chevIcon(18)} Dépense-les pour composer ton clan : un ${nomme('roi')} en vaut ${S.TYPES.roi.cost}, un ${nomme('cavalier')} ou un ${nomme('hatamoto')} ${S.TYPES.cavalier.cost}, un ${nomme('soldat')} ou un ${nomme('monomi')} ${S.TYPES.soldat.cost}.`, corps: clan },
+  { nom: 'Ton clan', titre: 'Compose ton clan', intro: `Ta levée est de <b>6</b> ${chevIcon(18)}. Dépense-la pour composer ton armée : un ${nomme('roi')} en vaut ${S.TYPES.roi.cost}, un ${nomme('cavalier')} ou un ${nomme('hatamoto')} ${S.TYPES.cavalier.cost}, un ${nomme('soldat')} ou un ${nomme('monomi')} ${S.TYPES.soldat.cost}.`, corps: clan },
   { nom: 'Les armes', titre: 'Les armes', intro: 'PV perdus = DÉG de l\'arme + ATT − DÉF de la cible (au moins 1). La plus forte INI joue en premier.', corps: armes },
   { nom: 'Le placement', titre: 'Place tes pions', film: 'placement', phrases: [
     'Clique sur une case de ta zone, au bord rouge, pour y poser un pion.',
@@ -84,7 +84,7 @@ export const CHAPITRES: Chapitre[] = [
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
     'Tes pions gardent leur expérience, leurs armes et leurs blessures d\'une bataille à l\'autre.',
     'Entre deux batailles, le camp te permet de soigner, de recruter et de t\'équiper, contre des koku.',
-    'Protège ton seigneur : s\'il meurt, la campagne s\'arrête.'] },
+    'Si ton taishō meurt, tu choisis au camp un survivant qui prend sa place.'] },
 ];
 
 const FLECHE = { tPrev: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', tNext: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };

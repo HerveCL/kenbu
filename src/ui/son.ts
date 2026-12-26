@@ -151,7 +151,7 @@ export function jouer(k: Bruit, o: { dans?: number; surPic?: boolean; force?: nu
   });
 }
 
-/** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes ; l'armure du daimyō cliquette. */
+/** Une marche : deux pas par case à pied, une foulée par case à cheval, au rythme des jambes ; l'armure du taishō cliquette. */
 export function marcher(cases: TerrainKey[], type: UnitType, step: number, attente = 0) {
   cases.forEach((t, i) => {
     const k = pas(t, type);

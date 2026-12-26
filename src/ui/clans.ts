@@ -1,8 +1,8 @@
 /* « Les clans » (choix B « La carte des clans » d'Hervé, 26/12/2026, avec la bannière du clan en plus) : à gauche, la carte ancienne où chaque clan
- * est posé sur sa terre ; à droite, la bannière du clan choisi, son histoire et ses seigneurs. Ouverte depuis le menu principal ; rien à décider, donc aucun sceau. */
+ * est posé sur sa terre ; à droite, la bannière du clan choisi, son histoire et ses seigneurs (Hishi : Kamon, puis les taishō qu'on peut choisir). Ouverte depuis le menu principal ; rien à décider, donc aucun sceau. */
 import './clans.css';
 import { CLANS_DU_JEU } from '../engine/clansHistoires';
-import { personnage, reserve } from '../engine/personnages';
+import { KAMON, personnage, reserve } from '../engine/personnages';
 import imgCarte from '../assets/campagne/carte.webp';
 import hishi from '../assets/clans/hishi.webp';
 import mitsuboshi from '../assets/clans/mitsuboshi.webp';
@@ -41,11 +41,11 @@ function marquer() {
 }
 function fiche() {
   const c = CLANS_DU_JEU[choisi], owner = c.nom === 'Hishi' ? 0 : 1;
-  const seigneurs = reserve(owner, 'roi', c.nom).map(n => `<div><span class="dpor">${portraitHtml({ owner, type: 'roi', portrait: n }, 128, false, true)}</span><b>${personnage(owner, 'roi', n).nom}</b></div>`).join('');
+  const seigneurs = [...(owner ? [] : [KAMON]), ...reserve(owner, 'roi', c.nom)].map(n => `<div><span class="dpor">${portraitHtml({ owner, type: 'roi', portrait: n }, 128, false, true)}</span><b>${personnage(owner, 'roi', n).nom}</b></div>`).join('');
   page!.style.setProperty('--clan', owner ? BLASONS[aspectDe(c.nom)].papier : '#8f4536');
   page!.querySelector('.clban')!.innerHTML = `<img src="${BANNIERES[c.nom]}" alt="Bannière du clan ${c.nom} : ${c.embleme}">`;
   page!.querySelector('.clfiche')!.innerHTML = `<p class="cllieu">${c.province} <span class="kj">${c.kanji}</span></p><h1>${c.nom}, ${c.embleme}</h1>
-    <div class="clhist">${c.histoire.map(p => `<p>${esc(p)}</p>`).join('')}</div><h2>Ses seigneurs</h2><div class="clsei">${seigneurs}</div>`;
+    <div class="clhist">${c.histoire.map(p => `<p>${esc(p)}</p>`).join('')}</div><h2>${owner ? 'Ses seigneurs' : 'Son seigneur et ses taishō'}</h2><div class="clsei">${seigneurs}</div>`;
 }
 function choisir(i: number) { if (i === choisi) return; choisi = i; marquer(); fiche(); }
 function fermer() {

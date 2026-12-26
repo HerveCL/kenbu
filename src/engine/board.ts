@@ -27,14 +27,14 @@ export interface Unit extends Hex {
   kit?: number;
   /** PV perdus dans les combats de cette bataille : ils ne reviennent qu'à la fin de la bataille (Hervé, 25/12/2026), sauf avec un kit de soin. */
   perdu?: number;
-  /** Clan d'un pion ennemi, pour l'arme de son daimyō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
+  /** Clan d'un pion ennemi, pour l'arme de son taishō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
   clan?: string;
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
 export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
 /** Batailles à objectif de la campagne (Hervé, 21/12/2026). L'objectif est toujours celui du joueur (camp 0) ; battre toute l'armée ennemie gagne aussi.
- *  col : tenir les deux cases de montagne du centre ; escorte : mener le seigneur au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.) */
+ *  col : tenir les deux cases de montagne du centre ; escorte : mener le taishō au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.) */
 export type ObjectiveKind = 'col' | 'escorte';
 export interface Objective {
   kind: ObjectiveKind;
@@ -42,13 +42,13 @@ export interface Objective {
   cells: string[];
   /** Tours à tenir et tours déjà tenus, comptés à la fin du tour de l'adversaire ; ils n'ont pas besoin de se suivre. */
   need: number; done: number;
-  /** Escorte : numéro du seigneur dans le clan de campagne. */
+  /** Escorte : numéro du taishō dans le clan de campagne. */
   lord?: number;
   /** Vrai si la bataille a été gagnée en remplissant l'objectif. */
   met?: boolean;
 }
 export interface Stats { hp: number; att: number; def: number; init: number; dmg: number }
-/** Manière de se battre d'un clan ennemi de la campagne : il charge, attend dans sa zone, ou vise le seigneur (choix d'Hervé, 22/12/2026). */
+/** Manière de se battre d'un clan ennemi de la campagne : il charge, attend dans sa zone, ou vise le taishō (choix d'Hervé, 22/12/2026). */
 export type Style = 'charge' | 'garde' | 'chasse';
 export interface Game {
   size: number; seed: number; terrainOn: boolean; terrain: Record<string, TerrainKey>;
@@ -84,14 +84,14 @@ export const MOVES = 3, MAX_ATT = 3, DRAW_TURNS = 30;
 // nom long là où il y a de la place (fiche du pion, aide, tutoriel). Les clés roi/cavalier/soldat restent pour les sauvegardes.
 // PV : 18, 12 et 7 (Hervé, 24/12/2026, au lieu de 14, 9 et 6) : un ashigaru sur quatre tombait d'un seul coup.
 export const TYPES: Record<UnitType, { cost: number; hp: number; att: number; def: number; init: number; name: string; long: string; glyph: string }> = {
-  roi: { cost: 3, hp: 18, att: 3, def: 2, init: 3, name: 'Daimyō', long: 'Seigneur daimyō', glyph: '王' },
+  roi: { cost: 3, hp: 18, att: 3, def: 2, init: 3, name: 'Taishō', long: 'Général taishō', glyph: '王' },
   cavalier: { cost: 2, hp: 12, att: 2, def: 1, init: 4, name: 'Kiba-musha', long: 'Cavalier kiba-musha', glyph: '騎' },
   soldat: { cost: 1, hp: 7, att: 1, def: 1, init: 2, name: 'Ashigaru', long: 'Fantassin ashigaru', glyph: '兵' },
   // les deux troupes de l'étape 3 (Hervé, 25/12/2026)
   monomi: { cost: 1, hp: 7, att: 1, def: 0, init: 4, name: 'Monomi', long: 'Éclaireur monomi', glyph: '見' },
   hatamoto: { cost: 2, hp: 11, att: 2, def: 2, init: 1, name: 'Hatamoto', long: 'Garde du corps hatamoto', glyph: '旗' },
 };
-/** Valeur d'une troupe pour l'IA et l'ordre des renforts : la renommée qu'elle demande. */
+/** Valeur d'une troupe pour l'IA et l'ordre des renforts : la levée qu'elle demande. */
 export const VALEUR = Object.fromEntries(Object.entries(TYPES).map(([k, t]) => [k, t.cost])) as Record<UnitType, number>;
 export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: number; cleave?: boolean; pierce?: boolean; bow?: boolean; defMod?: number; glyph: string }> = {
   wakizashi: { name: 'Wakizashi', dmg: 2, init: 2, defMod: 1, glyph: '短' }, // parade +1 DÉF (Hervé, 21/12/2026 : wakizashi trop faible)
@@ -110,7 +110,7 @@ export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?
 export const FAMILIERE: Partial<Record<UnitType, WeaponKey>> = { cavalier: 'nodachi', soldat: 'yumi' };
 /** Un malus d'arme, effacé si l'arme est familière à cette troupe. */
 export const malus = (type: UnitType, weapon: WeaponKey, v: number) => (FAMILIERE[type] === weapon ? Math.max(0, v) : v);
-/** Arme du clan d'un pion : +1 dégât pour son daimyō seulement. */
+/** Arme du clan d'un pion : +1 dégât pour son taishō seulement. */
 export const armeDuClan = (u: { owner?: Player; clan?: string }): WeaponKey => ARME_CLAN[u.owner === 1 ? u.clan || 'Mitsuboshi' : 'Hishi'] || ARME_CLAN.Mitsuboshi;
 export const maitre = (u: { type: UnitType; weapon: WeaponKey; owner?: Player; clan?: string }) => u.type === 'roi' && u.weapon === armeDuClan(u);
 /** Points de mouvement pour entrer sur une case de ce terrain (le cavalier peut payer plus, ex. marais). */
@@ -308,7 +308,7 @@ export function placeOn(g: Game, owner: Player, clan: ClanEntry[], cells: Hex[])
   if (free.length < clan.length) throw new Error('Pas assez de cases pour ce clan');
   clan.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, anywhere: true }));
 }
-/** Clan tiré au hasard ; avec un nom de clan, son daimyō porte l'arme du clan. */
+/** Clan tiré au hasard ; avec un nom de clan, son taishō porte l'arme du clan. */
 export function randomClan(rand: () => number, clan?: string): ClanEntry[] {
   const combos: UnitType[][] = [['roi', 'cavalier', 'soldat'], ['cavalier', 'cavalier', 'soldat', 'soldat'], ['roi', 'soldat', 'soldat', 'soldat'],
     ['cavalier', 'cavalier', 'cavalier'], ['cavalier', 'soldat', 'soldat', 'soldat', 'soldat'], ['roi', 'roi'], ['soldat', 'soldat', 'soldat', 'soldat', 'soldat', 'soldat'],
@@ -371,7 +371,7 @@ export const pasLibres = (g: Game) => g.objective?.kind === 'col';
 export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || pasLibres(g) || !canMoveAny(g));
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
-/** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le daimyō ennemi Ren » (sans nom : « ton kiba-musha »). */
+/** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le taishō ennemi Ren » (sans nom : « ton kiba-musha »). */
 export const unitLabel = (u: { owner: Player; type: UnitType; name?: string }) =>
   (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : (TYPES[u.type].name[0] === 'A' ? 'l\'' : 'le ') + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
@@ -486,12 +486,12 @@ export const holds = (o: Objective, units: Unit[]) => {
   const sur = (p: Player) => o.cells.filter(k => units.some(u => u.owner === p && key(u.q, u.r) === k)).length, n = aTenir(o, units);
   return n > 0 && sur(1) === 0 && sur(0) >= n;
 };
-/** Cases qui restent au seigneur escorté jusqu'au bord opposé ; null s'il est tombé (il faut alors battre l'ennemi). */
+/** Cases qui restent au taishō escorté jusqu'au bord opposé ; null s'il est tombé (il faut alors battre l'ennemi). */
 export function escortLeft(o: Objective, units: Unit[]): number | null {
   const lord = units.find(u => u.owner === 0 && u.cid === o.lord); if (!lord) return null;
   return Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return dist(lord, { q, r }); }));
 }
-/** Fin d'un tour : avance l'objectif. Tenir se compte après le tour de l'adversaire (il a pu répondre) ; l'escorte gagne dès que le seigneur arrive. */
+/** Fin d'un tour : avance l'objectif. Tenir se compte après le tour de l'adversaire (il a pu répondre) ; l'escorte gagne dès que le taishō arrive. */
 function checkObjective(g: Game): boolean {
   const o = g.objective; if (!o || !g.units.some(u => u.owner === 0)) return false;
   if (o.kind === 'escorte') { if (escortLeft(o, g.units) === 0) o.met = true; }
@@ -568,7 +568,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       if (res.attWin) score -= 5 * VAL[u.type] * threat;
       else res.dead.filter(d => d.owner !== me).forEach(d => { score += 1.5 * VAL[d.type] * threat; });
     });
-    // proie : le pion le plus faible, ou le plus haut placé pour un clan qui vise le seigneur
+    // proie : le pion le plus faible, ou le plus haut placé pour un clan qui vise le taishō
     const target = foes.slice().sort((a, b) => (VAL[a.type] - VAL[b.type]) * (style === 'chasse' ? -1 : 1))[0];
     if (style === 'garde' && !s.objective && g.turnCount < GARDE_TOURS) { // il garde sa zone et son bonus de défense
       mine.forEach(u => { if (zoneOf(u.q, u.r) !== me) score -= 5; }); // il ne sort que pour un combat qui rapporte davantage
@@ -586,7 +586,7 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       const d = escortLeft(o, units); if (d === null) return { score: hero ? -15 : 25, hunt: 1 };
       if (d === 0) return { score: sign * 900, hunt: 1 };
       if (hero) return { score: -2.5 * d, hunt: 0.3 };
-      // l'ennemi se met entre le seigneur et le bord, au plus près de lui
+      // l'ennemi se met entre le taishō et le bord, au plus près de lui
       const lord = foes.find(u => u.cid === o.lord)!;
       return { score: 1.5 * d - (d <= MOVES ? 6 : 0) - mine.reduce((a, u) => a + 0.8 * dist(u, lord), 0), hunt: 0.2 };
     }

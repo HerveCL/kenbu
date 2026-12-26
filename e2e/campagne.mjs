@@ -47,9 +47,9 @@ async function noOverflow(page, name, what) {
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
   await page.click('[data-add="cavalier"]'); await page.click('[data-add="soldat"]');
-  if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans daimyō');
+  if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans taishō');
   await page.click('[data-add="roi"]');
-  if (!(await page.isEnabled('#toCamp'))) note(name, '« Partir en campagne » inactif avec un daimyō et 6 points');
+  if (!(await page.isEnabled('#toCamp'))) note(name, '« Partir en campagne » inactif avec un taishō et 6 points');
   await page.click('[data-cmode="honneur"]'); await page.click('[data-cmode="normal"]');
   await page.click('#toCamp');
   await page.waitForSelector('.cmapcv[data-painted]');
@@ -181,7 +181,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     const fixe = async quoi => { if (await places('.drec button') !== tuiles) note(vp.name, 'départ (' + quoi + ') : « Recruter » a bougé depuis la page vide'); const p = await places(); repere ||= p; if (p !== repere) note(vp.name, 'départ (' + quoi + ') : les troupes ou « Recruter » ont bougé : ' + p.split(' | ').map((x, i) => [repere.split(' | ')[i], x]).filter(([a, b]) => a !== b).map(l => l.join(' -> ')).join(', ')); };
     for (let i = 0; i < 6; i++) { await page.click('[data-add="soldat"]'); await page0(`${i + 1} pions`); await fixe(`${i + 1} pions`); }
     if (await page.locator('[data-add]:enabled').count()) note(vp.name, 'départ : on peut encore recruter, clan complet');
-    if (!/daimyō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');
+    if (!/taishō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');
     await page.screenshot({ path: `shots/${vp.name}-depart.png` });
     for (let i = 0; i < 6; i++) await page.click('.dret');
   }
@@ -305,7 +305,7 @@ const objectif = async ([kind, [width, height]]) => {
   if (v.w < 200 || v.cut.length || v.under.length || v.pions.length) note(name, 'rouleau mal posé ' + JSON.stringify(v));
   // le texte reste sur le papier, quelle que soit la phrase (Hervé, 23/12/2026 : il dépassait parfois)
   const deborde = await page.evaluate(k => { const e = document.querySelector('#objectif .oe'), garde = e.textContent, out = [];
-    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi', 'Une seule case suffit'] : ['Place ton seigneur à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton seigneur est tombé : bats l\'ennemi']) {
+    for (const t of k === 'col' ? ['Garde les deux cases du col', 'Le col est à toi', 'Une seule case suffit'] : ['Place ton taishō à l\'avant', 'Encore 8 cases pour Masamune', 'Masamune est arrivé au bord', 'Ton taishō est tombé : bats l\'ennemi']) {
       e.textContent = t; const p = document.querySelector('#objectif .opap').getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(document.querySelector('#objectif .otx'));
       const b = [...r.getClientRects()].filter(x => x.width); // marge d'un pixel avec le bord du papier
       const m = Math.min(...b.map(x => Math.min(x.left - p.left, p.right - x.right, x.top - p.top, p.bottom - x.bottom))); if (m < 1) out.push(t + ' : ' + m.toFixed(1)); }
@@ -330,7 +330,7 @@ const objectif = async ([kind, [width, height]]) => {
     await page.screenshot({ path: `shots/${name}-seul.png` });
     await page.click('#endTurn'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 1 || window.kenbuDebug.game.turnCount > 0);
   }
-  if (kind === 'escorte') { // fin du tour : le seigneur est au bord, la bataille est gagnée
+  if (kind === 'escorte') { // fin du tour : le taishō est au bord, la bataille est gagnée
     await page.evaluate(() => { const g = window.kenbuDebug.game; g.phase = 'play'; g.turn = 0; g.movesLeft = 0; window.kenbuDebug.render(); });
     await page.click('#endTurn'); await page.click('#bFin'); await page.waitForSelector('[data-act=accept]');
     const led = await page.textContent('.campagne .ledger'); if (!/Objectif rempli : escorte/.test(led)) note(name, 'bilan : objectif rempli absent ' + led);

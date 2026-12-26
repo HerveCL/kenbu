@@ -16,7 +16,7 @@ const f = (a: A.ArenaState, id: number) => A.fighter(a, id)!;
 const vise = (a: A.ArenaState, id: number) => A.targets(a, f(a, a.active)).find(t => t.id === id);
 
 describe('le monomi', () => {
-  it('7 PV, vif, sans défense, pour 1 de renommée ; à l\'arc, sa DÉF ne passe pas sous zéro', () => {
+  it('7 PV, vif, sans défense, pour 1 de levée ; à l\'arc, sa DÉF ne passe pas sous zéro', () => {
     expect(S.TYPES.monomi).toMatchObject({ cost: 1, hp: 7, att: 1, def: 0, init: 4 }); expect(A.MOVE.monomi).toBe(3);
     expect(S.stats({ type: 'monomi', weapon: 'yumi' }).def).toBe(0);
   });
@@ -44,7 +44,7 @@ describe('le monomi', () => {
 });
 
 describe('le hatamoto', () => {
-  it('11 PV, solide et lent, pour 2 de renommée', () => {
+  it('11 PV, solide et lent, pour 2 de levée', () => {
     expect(S.TYPES.hatamoto).toMatchObject({ cost: 2, hp: 11, att: 2, def: 2, init: 1 }); expect(A.MOVE.hatamoto).toBe(2);
   });
   /** L'ennemi (11) frappe l'allié n° 2 ; le hatamoto (1) est à côté de lui, ou loin. */
@@ -73,14 +73,14 @@ describe('le hatamoto', () => {
     const a = rempart(true), pv = f(a, 2).hp, d = degats(a), sans = degats(rempart(false)); f(a, 1).hp = 0; expect(degats(a)).toBe(sans); f(a, 1).hp = 11;
     A.doAttack(a, 2); expect(f(a, 2).hp).toBe(pv - d);
   });
-  it('sans rien à frapper, celui de l\'adversaire reste à côté de son daimyō', () => {
+  it('sans rien à frapper, celui de l\'adversaire reste à côté de son taishō', () => {
     const a = scene([['roi', 'katana', 2, 7]], [['hatamoto', 'katana', 4, 1], ['roi', 'katana', 2, 1]], 11), act = A.aiChoose(a, 'normal')[0];
     expect(act).toMatchObject({ type: 'move' }); expect(A.dist(act as A.Pos & typeof act, f(a, 12))).toBe(1);
   });
 });
 
 describe('au camp', () => {
-  it('les deux troupes se recrutent, un daimyō non ; mêmes prix que l\'ashigaru et le kiba-musha', () => {
+  it('les deux troupes se recrutent, un taishō non ; mêmes prix que l\'ashigaru et le kiba-musha', () => {
     expect([C.PRICES.monomi, C.PRICES.hatamoto]).toEqual([C.PRICES.soldat, C.PRICES.cavalier]);
     const c = C.newCampaign({ seed: 4, clan: [{ type: 'roi', weapon: 'katana' }], ai: 'normal', mode: 'normal' }); c.koku = 40;
     expect(C.recruit(c, 'hatamoto', 'katana').type).toBe('hatamoto'); expect(C.recruit(c, 'monomi', 'yumi').type).toBe('monomi'); expect(C.clanPoints(c)).toBe(6);

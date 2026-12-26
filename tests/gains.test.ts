@@ -49,7 +49,7 @@ it('points de vie au camp : au maximum, avec ceux de l\'étoile, et ceux qu\'enl
 });
 it('caractéristiques au camp : type, étoiles, arme et blessures, comme au combat ; comparaison avec une autre arme', () => {
   const lire = (m: Parameters<typeof caracteristiques>[0], a?: S.WeaponKey) => caracteristiques(m, a).map(k => [k.v, k.base, k.arme, k.plaie].join());
-  expect(lire({ type: 'roi', weapon: 'katana', xp: 6, wounds: ['jambe', 'cotes'] })).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '3,3,0,0', '2,2,1,-1']); // katana du clan : +1 dégât pour le daimyō
+  expect(lire({ type: 'roi', weapon: 'katana', xp: 6, wounds: ['jambe', 'cotes'] })).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '3,3,0,0', '2,2,1,-1']); // katana du clan : +1 dégât pour le taishō
   expect(lire({ type: 'cavalier', weapon: 'wakizashi', xp: 0, wounds: ['oeil'] })).toEqual(['2,2,0,0', '2,1,1,0', '2,0,2,0', '5,4,2,-1', '4,3,1,0']);
   expect(lire({ type: 'roi', weapon: 'katana', xp: 6 }, 'nodachi')).toEqual(['4,4,0,0', '2,2,0,0', '4,0,4,0', '2,3,-1,0', '1,2,-1,0']);
   // jamais sous 1 pas : la blessure à la jambe n'enlève alors rien, le chiffre n'est pas rouge

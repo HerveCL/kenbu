@@ -1,13 +1,13 @@
 /* Kenbu – les cinq troupes se présentent sur la page du clan (choix A d'Hervé, 26/12/2026 : un joueur qui n'a jamais joué arrive droit ici
-   et ne sait pas ce qu'est un daimyō ou un ashigaru). Clan vide : cinq colonnes, chacune sous sa tuile ; ensuite, un petit papier au survol d'une tuile. */
+   et ne sait pas ce qu'est un taishō ou un ashigaru). Clan vide : cinq colonnes, chacune sous sa tuile ; ensuite, un petit papier au survol d'une tuile. */
 import * as S from '../engine/board';
 import { portraitHtml } from './portraits';
 
 /** Le visage qui représente chaque troupe : ici et dans les règles. */
-export const VISAGE: Record<S.UnitType, number> = { roi: 1, cavalier: 1, hatamoto: 4, soldat: 1, monomi: 2 };
+export const VISAGE: Record<S.UnitType, number> = { roi: 0, cavalier: 1, hatamoto: 4, soldat: 1, monomi: 2 };
 /** Le métier en français, puis ce qui rend la troupe différente, sans chiffre. */
 export const PRESENTE: Record<S.UnitType, [string, string]> = {
-  roi: ['Le seigneur', 'Le plus fort et le plus solide. Une fois par combat, il donne un ordre et un allié rejoue.'],
+  roi: ['Le général', 'Le plus fort et le plus solide. Une fois par combat, il donne un ordre et un allié rejoue.'],
   cavalier: ['Le cavalier', 'Rapide, il frappe plus fort quand il charge. Les marais le ralentissent.'],
   soldat: ['Le fantassin', 'Fragile quand il est seul. Deux ashigaru côte à côte se protègent.'],
   monomi: ['L\'éclaireur', 'Il découvre les armes cachées et s\'écarte d\'un ennemi sans être frappé.'],

@@ -35,7 +35,7 @@ export function onde(u: number, v: number, t: number, w: number, elan = 0): [num
 }
 
 /** Étoiles de niveau cousues sur la toile, sous le sigle (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
- *  toile qui les portent (entre le sigle du daimyō, le plus bas, et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
+ *  toile qui les portent (entre le sigle du taishō, le plus bas, et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
 export const ETOILES = { de: 17, a: 20, rayon: 0.155, pas: 0.3 };
 /** Or sur les toiles colorées, encre sur la toile blanche, où l'or se perdrait. */
 export const COUL_ETOILES = ['#efc65c', '#2a2b30'];

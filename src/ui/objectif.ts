@@ -7,8 +7,8 @@ import imgRouleau from '../assets/campagne/cartouche.webp';
 export const GOAL: Record<ObjectiveKind, { name: string; kanji: string; /** rouleau */ short: string; /** fenêtre d'arrivée et aide */ long: string }> = {
   col: { name: 'Tenir le col', kanji: '峠', short: 'Garde les deux cases du col',
     long: `Garde un pion sur chacune des deux montagnes du milieu, même après le tour de l'ennemi, pendant ${HOLD.col} tours, pas forcément de suite. Tu peux finir ton tour sans bouger. S'il ne te reste qu'un guerrier, une montagne suffit, si l'ennemi n'est pas sur l'autre.` },
-  escorte: { name: 'Escorte', kanji: '道', short: 'Mène ton seigneur au bord opposé',
-    long: 'L\'ennemi barre la route au milieu du plateau. Mène ton seigneur sur une case du bord opposé.' },
+  escorte: { name: 'Escorte', kanji: '道', short: 'Mène ton taishō au bord opposé',
+    long: 'L\'ennemi barre la route au milieu du plateau. Mène ton taishō sur une case du bord opposé.' },
 };
 export const GOAL_ALT = 'Vaincre toute l\'armée ennemie gagne aussi la bataille.';
 export const GOAL_BONUS = `+${OBJECTIVE_KOKU} koku si l'objectif est rempli`;
@@ -19,8 +19,8 @@ export function goalState(g: Game): string {
   const o = g.objective!;
   if (o.kind === 'col') return holds(o, g.units) ? 'Le col est à toi' : g.phase === 'placement' ? GOAL.col.short : aTenir(o, g.units) === 1 ? 'Une seule case suffit' : '';
   const lord = g.units.find(u => u.owner === 0 && u.cid === o.lord), left = escortLeft(o, g.units);
-  if (g.phase === 'placement' && !lord) return 'Place ton seigneur à l\'avant';
-  return left === null || !lord ? 'Ton seigneur est tombé : bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')} pour ${lord.name}`;
+  if (g.phase === 'placement' && !lord) return 'Place ton taishō à l\'avant';
+  return left === null || !lord ? 'Ton taishō est tombé : bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')} pour ${lord.name}`;
 }
 /** Rouleau de l'objectif, réduit d'un tiers (Hervé, 23/12/2026) : titre, tours tenus (ronds), où on en est ; la consigne entière au survol. */
 export function goalScroll(g: Game, esc: (s: string) => string): string {

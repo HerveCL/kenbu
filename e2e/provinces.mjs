@@ -40,7 +40,7 @@ async function conquete(width, height) {
   await page.click('.pnom:has-text("Shinano")'); if (!/Attaquer Shinano/.test(await txt('.go'))) dit('choix', 'clic sur le nom sans effet');
   const pt = await page.evaluate(() => { const n = document.querySelector('.pnom.on').getBoundingClientRect(); const ise = [...document.querySelectorAll('.pnom')].find(e => /Ise/.test(e.textContent)).getBoundingClientRect(); return { x: ise.left + ise.width / 2 - 20, y: ise.bottom + 14, n: n.top }; });
   await page.mouse.click(pt.x, pt.y); if (!/Attaquer Ise/.test(await txt('.go'))) dit('choix', 'clic sur la terre sans effet');
-  await livrer(true, 0, 'Kurogane riziere'); await photo('bilan'); const b = await txt('.ledger'); if (!/Récolte d'Ise/.test(b) || !/\+12 koku/.test(b) || !/6 → 7/.test(b)) dit('bilan', 'récolte ou renommée absente : ' + b);
+  await livrer(true, 0, 'Kurogane riziere'); await photo('bilan'); const b = await txt('.ledger'); if (!/Récolte d'Ise/.test(b) || !/\+12 koku/.test(b) || !/6 → 7/.test(b)) dit('bilan', 'récolte ou levée absente : ' + b);
   await page.click('[data-act=accept]'); await page.waitForSelector('.campement'); await photo('camp'); if (!/Le camp d'Ise/.test(await txt('#campagne h1'))) dit('camp', await txt('#campagne h1')); await page.click('[data-act=map]');
   if ((await carte('une-prise')).prises !== 1) dit('une-prise', 'la province prise ne change pas de main');
   // reprise depuis le menu, sans toucher à la grande campagne

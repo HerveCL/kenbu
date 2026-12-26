@@ -11,12 +11,12 @@ test('liste des noms : 3 à 6 lettres, sans doublon, assez pour deux clans de 6 
   assert.ok(N.NAMES.length >= 12);
 });
 
-test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs par clan, bien plus que dans un clan de 6 points', () => {
-  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[4, 9, 19, 19, 9], [4, 9, 19, 19, 9]]);
+test('réserve de visages : 19 fantassins, 9 cavaliers, 4 seigneurs par clan (3 pour Hishi : Kamon ne combat pas), bien plus que dans un clan de 6 points', () => {
+  assert.deepStrictEqual(([0, 1] as const).map(o => S.TYPE_KEYS.map(t => P.nbVisages(o, t))), [[3, 9, 19, 19, 9], [4, 9, 19, 19, 9]]);
   for (const o of [0, 1] as const) for (const t of S.TYPE_KEYS) assert.ok(P.nbVisages(o, t) >= Math.floor(6 / S.TYPES[t].cost));
 });
 
-const TOUS = [0, 1].flatMap(o => S.TYPE_KEYS.flatMap(t => Array.from({ length: P.nbVisages(o as S.Player, t) }, (_, n) => ({ o: o as S.Player, t, n }))));
+const TOUS = [0, 1].flatMap(o => S.TYPE_KEYS.flatMap(t => [...P.reserve(o as S.Player, t), ...(!o && t === 'roi' ? [P.KAMON] : [])].map(n => ({ o: o as S.Player, t, n }))));
 test('personnages : chacun a un nom à lui (3 à 6 lettres) et une courte vie, sans son nom (le joueur peut le changer)', () => {
   const hommes = new Map(TOUS.map(x => [P.cleVisage(x.o, x.t, x.n), P.personnage(x.o, x.t, x.n)]));
   assert.strictEqual(hommes.size, 19 + 9 + 4 + 4);
@@ -69,7 +69,7 @@ test('chaque partie : noms tous différents et aucun visage en double, les deux 
     S.autoPlace(g, 1, S.randomClan(rand), rand);
     const names = g.units.map(u => u.name!.toLowerCase());
     assert.strictEqual(new Set(names).size, names.length, 'seed ' + seed);
-    g.units.forEach(u => { assert.ok(u.portrait! >= 0 && u.portrait! < P.nbVisages(u.owner, u.type)); assert.strictEqual(u.name, P.personnage(u.owner, u.type, u.portrait!).nom); });
+    g.units.forEach(u => { assert.ok(P.reserve(u.owner, u.type).includes(u.portrait!)); assert.strictEqual(u.name, P.personnage(u.owner, u.type, u.portrait!).nom); });
     assert.strictEqual(N.visages(g.units).size, g.units.length, 'seed ' + seed);
   }
 });
@@ -113,15 +113,15 @@ test('ancienne sauvegarde sans noms : chaque pion en reçoit un, rien d\'autre n
   assert.strictEqual(JSON.stringify(old.units.map(u => [u.id, u.q, u.r, u.type, u.weapon])), before);
 });
 
-test('déroulé de l\'arène et du combat rapide : les pions sont nommés (« ton kiba-musha Kenji », « le daimyō ennemi Ren »)', () => {
+test('déroulé de l\'arène et du combat rapide : les pions sont nommés (« ton kiba-musha Kenji », « le taishō ennemi Ren »)', () => {
   const U = (id: number, owner: S.Player, type: S.UnitType, name: string) => ({ id, owner, type, weapon: 'katana', name, q: 0, r: 0, xp: 0, leftZone: true, revealed: false, attacking: false, moved: 0 }) as S.Unit;
   const st = A.create({ q: 0, r: 0, terrain: 'plaine', att: [U(1, 0, 'cavalier', 'Kenji')], def: [U(2, 1, 'roi', 'Ren')] }, { seed: 4 });
   A.autoResolve(st);
   const hits = st.log.filter(l => / frappe /.test(l));
   assert.ok(hits.length > 0);
-  hits.forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le daimyō ennemi Ren|Le daimyō ennemi Ren frappe ton kiba-musha Kenji)/, l));
+  hits.forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le taishō ennemi Ren|Le taishō ennemi Ren frappe ton kiba-musha Kenji)/, l));
   const sim = S.simulate([U(1, 0, 'cavalier', 'Kenji')], [U(2, 1, 'roi', 'Ren')], 'plaine');
-  sim.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le daimyō ennemi Ren|Le daimyō ennemi Ren frappe ton kiba-musha Kenji)/, l));
+  sim.log.filter(l => / frappe /.test(l)).forEach(l => assert.match(l, /^(Ton kiba-musha Kenji frappe le taishō ennemi Ren|Le taishō ennemi Ren frappe ton kiba-musha Kenji)/, l));
 });
 
 test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réserve>', async () => {
@@ -131,7 +131,7 @@ test('fichiers de portraits bien nommés : <clan>-<rang>-<numéro dans la réser
   files.forEach(f => {
     const m = /^(hishi|mitsuboshi|kurogane|yukishiro)-(soldat|cavalier|roi)-(\d+)\.(webp|png|jpg)$/.exec(f);
     assert.ok(m, 'nom de portrait inattendu : ' + f);
-    assert.ok(+m![3] >= 1 && +m![3] <= P.nbVisages(m![1] === 'hishi' ? 0 : 1, m![2] as S.UnitType, m![1][0].toUpperCase() + m![1].slice(1)), 'numéro hors réserve : ' + f);
+    assert.ok(+m![3] >= 1 && +m![3] <= (m![1] === 'hishi' && m![2] === 'roi' ? 4 /* Kamon garde son portrait, page « Les clans » */ : P.nbVisages(m![1] === 'hishi' ? 0 : 1, m![2] as S.UnitType, m![1][0].toUpperCase() + m![1].slice(1))), 'numéro hors réserve : ' + f);
   });
 });
 
@@ -154,14 +154,14 @@ test('Kurogane et Yukishiro : trois seigneurs à eux, jamais ceux d\'un autre cl
     for (const t of S.TYPE_KEYS) for (let n = 1; n <= P.nbVisages(1, t, clan); n++) dossiers.forEach(files => assert.ok(files.includes(`${clan.toLowerCase()}-${t === 'roi' ? t : P.dessin(t, 0).type}-${n}.webp`), `${clan}-${t}-${n}`));
     for (let seed = 1; seed < 60; seed++) { const [u] = N.fillIdentities([{ owner: 1, type: 'roi' }] as N.Identity[], S.rng(seed), undefined, clan); assert.ok(P.reserve(1, 'roi', clan).includes(u.portrait!)); }
   }
-  assert.strictEqual(P.nbVisages(1, 'roi', 'Hayate'), 4); assert.strictEqual(P.nbVisages(0, 'roi', 'Kurogane'), 4);
+  assert.strictEqual(P.nbVisages(1, 'roi', 'Hayate'), 4); assert.strictEqual(P.nbVisages(0, 'roi', 'Kurogane'), 3);
   const tous = [0, 1].flatMap(o => [undefined, 'Kurogane', 'Yukishiro'].flatMap(c => P.reserve(o as S.Player, 'roi', c).map(n => P.personnage(o as S.Player, 'roi', n).nom)));
-  assert.strictEqual(new Set(tous).size, 14);
+  assert.strictEqual(new Set(tous).size, 13);
 });
 
 test('noms des troupes (choix d\'Hervé) : court en partie, long dans l\'aide et la fiche', () => {
   const S2 = S;
-  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Daimyō', 'Kiba-musha', 'Ashigaru', 'Monomi', 'Hatamoto']);
-  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Seigneur daimyō', 'Cavalier kiba-musha', 'Fantassin ashigaru', 'Éclaireur monomi', 'Garde du corps hatamoto']);
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].name), ['Taishō', 'Kiba-musha', 'Ashigaru', 'Monomi', 'Hatamoto']);
+  assert.deepStrictEqual(S2.TYPE_KEYS.map(t => S2.TYPES[t].long), ['Général taishō', 'Cavalier kiba-musha', 'Fantassin ashigaru', 'Éclaireur monomi', 'Garde du corps hatamoto']);
   S2.TYPE_KEYS.forEach(t => assert.ok(S2.TYPES[t].name.length <= 10, 'nom court pour les boutons et les bandeaux'));
 });

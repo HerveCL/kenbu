@@ -66,7 +66,7 @@ const HP_DEVANT_CHEVAL = 1.1;
 const devantDe = (f: { type: UnitType }) => (f.type === 'cavalier' ? HP_DEVANT_CHEVAL : HP_DEVANT);
 export interface ArenaFig {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
-  active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** en garde : picto au-dessus de lui, jusqu'à son prochain tour ou au premier coup */ garde?: boolean; /** à côté d'un hatamoto (rempart) : écusson au-dessus de lui, en permanence */ rempart?: boolean; /** joue sur l'ordre de son daimyō : éventail au-dessus de lui pendant ce tour */ ordre?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
+  active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** en garde : picto au-dessus de lui, jusqu'à son prochain tour ou au premier coup */ garde?: boolean; /** à côté d'un hatamoto (rempart) : écusson au-dessus de lui, en permanence */ rempart?: boolean; /** joue sur l'ordre de son taishō : éventail au-dessus de lui pendant ce tour */ ordre?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
   /** Niveau d'expérience : une étoile par niveau gagné. */
   level?: number;
 }
@@ -1070,7 +1070,7 @@ export class Arena3D {
   }
   // ---------- l'ordre et le repli (Hervé, 25/12/2026) ----------
   private ordres: { ids: number[]; vise: number | null } | null = null;
-  /** Le daimyō choisit l'allié qui jouera tout de suite : la case de chacun est cernée de clair, l'éventail se pose au-dessus de celui que la souris désigne */
+  /** Le taishō choisit l'allié qui jouera tout de suite : la case de chacun est cernée de clair, l'éventail se pose au-dessus de celui que la souris désigne */
   ordonner(z: { ids: number[]; vise: number | null } | null) {
     if (JSON.stringify(z) === JSON.stringify(this.ordres)) return;
     this.ordres = z; this.ordreGroup.clear();
