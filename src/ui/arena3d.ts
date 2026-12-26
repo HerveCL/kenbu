@@ -33,7 +33,7 @@ const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.ani
 import { coup, marcher, jouer } from './son';
 import { fleche, trainee, volMs, FLECHE, EN_VOL } from './arc3d';
 import { maintenant } from './horloge';
-import { CoupDecisif, decisif } from './coupDecisif';
+import { choisirScene, CoupDecisif, decisif, type Scene } from './coupDecisif';
 import { Developpe } from './estampeVivante';
 import { TURN_MS, TURN_STEPS, angleDiff, gridPath, walkAt, walkMs, turnToward, STEP_MS, type Walk } from './marche';
 /** Temps pour un demi-tour de l'attaquant vers sa cible (ms) : il se tourne d'abord, puis frappe (TURN_MS, marche.ts). */
@@ -820,6 +820,7 @@ export class Arena3D {
   /** Pour les tests : scène en cours (plan montré), et combien ont été jouées. */
   sceneVue() { return { genre: this.film?.c.genre ?? null, plan: this.film?.on ? this.film.c.plan : null, duree: this.film?.c.duree ?? 0, jouees: this.scenesJouees }; }
   private scenesJouees: string[] = [];
+  /** pour les essais : impose une scène */ sceneVoulue: Scene | null = null;
   /** `fn` tout de suite, ou à la fin de la scène en cours. */
   apresScene(fn: () => void) { if (this.film) this.film.apres.push(fn); else fn(); }
   enScene() { return !!this.film; }
@@ -834,8 +835,8 @@ export class Arena3D {
     const acteur = (id: number, x: FigEntry, af: typeof aa, ctl: AnimCtl) => ({ id, obj: x.obj, to: x.to, type: x.f!.type, weapon: x.f!.weapon, af, ctl });
     const vent0 = E.WIND.uTime.value; let vent = 0;
     const c = new CoupDecisif(acteur(p.id, a, aa, ca), acteur(m.id, e, av, cv), { scene: this.scene, camera: this.camera, figures: this.figGroup, caches, obstacles: v.obs.map(k => { const [x, y] = k.split(',').map(Number); return arWorld(x, y, n); }), hauteur: hf, demi: { x: ex / 2, z: ez / 2 }, nuit: heureOn() === 'nuit',
-      vent: dt => { vent += dt / 1000; E.WIND.uTime.value = vent0 + vent; if (this.eauFixe === null) EAU_TEMPS.value = vent0 + vent; } }, this.developpe ??= new Developpe());
-    this.film = { c, on: false, rendu: false, v, apres: [], victime: m.id }; this.scenesJouees.push(c.genre);
+      vent: dt => { vent += dt / 1000; E.WIND.uTime.value = vent0 + vent; if (this.eauFixe === null) EAU_TEMPS.value = vent0 + vent; } }, this.developpe ??= new Developpe(), (g, ok) => this.sceneVoulue || choisirScene(g, ok));
+    this.film = { c, on: false, rendu: false, v, apres: [], victime: m.id }; this.scenesJouees.push(c.scene);
     e.hpAt = { t0: Infinity, old: e.hp }; // ses PV ne bougent qu'à la fin
     this.tenu = true; this.montre = p.id; this.fxUntil = maintenant() + this.walkLeft() + c.duree; this.request(); return true;
   }

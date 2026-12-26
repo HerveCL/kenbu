@@ -19,6 +19,11 @@ const GESTES = [
   ['coup-final-katana/duel-gagnant', 'duelA', 3.4, 7.5], ['coup-final-katana/duel-perdant', 'duelV', 3.4, 7.5],
   ['coup-final-kanabo/attaquant', 'kanaboA', 1.1, 4.8], ['coup-final-kanabo/victime', 'kanaboV', 1.1, 4.8, true],
   ['coup-final-katana/chute-arriere', 'chute', 0, 2.4],
+  // variations (Hervé, 26/12/2026 : ne pas toujours voir les mêmes) : un coup seul, accordé à une chute par le jeu
+  ['coups-varies/sabre-puissant', 'puissant', 0.3, 1.8], ['coups-varies/sabre-descendant', 'descendant', 0, 1.2], ['coups-varies/sabre-bas', 'bas', 0.1, 1.5],
+  ['coups-varies/sabre-genou', 'genou', 0, 1], ['coups-varies/sabre-estoc', 'estoc', 0.1, 1.7],
+  ['coups-varies/lourd-tour', 'tour', 0.2, 1.9], ['coups-varies/lourd-balayage', 'balayage', 0.1, 1.6],
+  ['coups-varies/chute-gauche', 'chuteG', 0, 2.6], ['coups-varies/chute-droite', 'chuteD', 0, 2.7], ['coups-varies/chute-face', 'chuteF', 0, 2.8], ['coups-varies/chute-projete', 'chuteP', 0, 1.35],
 ];
 const wp = x => x.getWorldPosition(new T.Vector3()), wq = x => x.getWorldQuaternion(new T.Quaternion());
 const autre = k => k.replace(/^(Left|Right)/, c => (c === 'Left' ? 'Right' : 'Left'));

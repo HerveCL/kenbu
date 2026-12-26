@@ -122,3 +122,5 @@ Gestes Mixamo à deux (FBX déposés dans `kenbu/sources/figurines-animees/geste
 interdit de redistribuer ses fichiers bruts). `node tools/objets/coups.mjs <ce dossier>` écrit `src/assets/coups/coups.json` : à chaque image,
 la rotation de chaque os par rapport à son repos et la place des hanches, sans aucune figurine. Le jeu (`Pantin` dans `src/ui/coupDecisif.ts`)
 les pose sur n'importe quelle figurine à pied d'après sa propre pose de repos. Un geste de plus s'ajoute dans la liste de `coups.mjs`.
+Les variations du 26/12/2026 (dossier `coups-varies`) sont des gestes seuls : sept attaques (Great Sword Power / Downward / Low / Crouching Slash, Standing Torch Melee Attack Stab,
+Standing Melee Attack 360 High et Horizontal) et quatre chutes (Standing React Death Left / Right / Forward, Flying Back Death), accordées entre elles par `SCENES` (`src/ui/coupDecisif.ts`).

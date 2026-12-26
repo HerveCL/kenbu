@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import DONNEES from '../src/assets/coups/coups.json';
-import { bruitsDe, decisif, dureeDe, etatA, genreDe, Pantin, plansDe, type Genre } from '../src/ui/coupDecisif';
+import { bruitsDe, decisif, dureeDe, etatA, genreDe, Pantin, plansDe, SCENES, scenesDe, tirer, type Genre, type Scene } from '../src/ui/coupDecisif';
 import type { UnitType } from '../src/engine/board';
 
 const h = (id: number, owner: 0 | 1, type: UnitType) => ({ id, owner, type });
-const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref'];
+const GENRES: Genre[] = ['duel', 'kanabo', 'fleche', 'bref'], TOUTES = Object.keys(SCENES) as Scene[];
 
 describe('coup décisif : quand', () => {
   const moi = h(1, 0, 'soldat');
@@ -36,21 +36,36 @@ describe('coup décisif : scènes', () => {
     expect(genreDe({ type: 'roi', weapon: 'yumi' }, { type: 'soldat' }, false)).toBe('bref');
   });
   it('durent environ 5 s, part et finit sur la vue du jeu, une seule estampe', () => {
-    for (const g of GENRES) for (const D of [1.15, 4]) {
+    for (const g of TOUTES) for (const D of [1.15, 4]) {
       const p = plansDe(g, D), d = dureeDe(p); expect(d).toBeGreaterThan(4000); expect(d).toBeLessThan(6000);
       expect(etatA(p, 0).e.jeu).toBe(0); expect(etatA(p, d).e.jeu).toBeCloseTo(0); expect(p.filter(x => x.nom === 'estampe').length).toBe(1);
     }
   });
   it('le vent s\'arrête dans l\'estampe et ne dépasse jamais sa vitesse', () => {
-    for (const g of GENRES) { const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const { nom, e } = etatA(p, t); expect(e.vent).toBeLessThanOrEqual(1); if (nom === 'estampe') expect(e.vent).toBe(0); } }
+    for (const g of TOUTES) { const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const { nom, e } = etatA(p, t); expect(e.vent).toBeLessThanOrEqual(1); if (nom === 'estampe') expect(e.vent).toBe(0); } }
   });
   it('l\'action ne revient pas en arrière (un raccord d\'une image au plus), et reste dans les gestes préparés', () => {
     const G = DONNEES.gestes, fin = (n: keyof typeof G) => G[n].t0 + G[n].n / DONNEES.fps;
-    for (const g of GENRES) { let a = -1; const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const x = etatA(p, t).e.a; if (x === undefined) continue; expect(x).toBeGreaterThanOrEqual(a - 0.05); a = x; } if (g === 'duel') expect(a).toBeLessThanOrEqual(fin('duelA')); if (g === 'kanabo') expect(a).toBeLessThanOrEqual(fin('kanaboA')); }
+    for (const g of TOUTES) { let a = -1; const p = plansDe(g, 2.5); for (let t = 0; t < dureeDe(p); t += 25) { const x = etatA(p, t).e.a; if (x === undefined) continue; expect(x).toBeGreaterThanOrEqual(a - 0.05); a = x; } const l = SCENES[g] as { libre?: { geste: keyof typeof G; T: number }; chute?: keyof typeof G };
+      if (g === 'duel') expect(a).toBeLessThanOrEqual(fin('duelA')); if (g === 'kanabo') expect(a).toBeLessThanOrEqual(fin('kanaboA')); if (l.libre) expect(a).toBeLessThanOrEqual(fin(l.libre.geste) + 0.001);
+      if (l.chute) expect(Math.max(...p.map(x => x.f(1, x.ms / 1000).b ?? 0))).toBeLessThanOrEqual(fin(l.chute) + 0.001); }
   });
   it('le coup s\'entend au moment où l\'image se fige', () => {
-    for (const g of GENRES) { const p = plansDe(g, 4), b = bruitsDe(g, p, g === 'fleche' ? 'yumi' : g === 'kanabo' ? 'kanabo' : 'katana', 'soldat'); let t = 0; for (const x of p) { if (x.nom === 'estampe') break; t += x.ms; } expect(b.some(x => Math.abs(x.dans - t) <= 140)).toBe(true); expect(Math.max(...b.map(x => x.dans))).toBeLessThan(dureeDe(p)); }
+    for (const g of TOUTES) { const p = plansDe(g, 4), b = bruitsDe(g, p, SCENES[g].genre === 'fleche' ? 'yumi' : SCENES[g].genre === 'kanabo' ? 'kanabo' : 'katana', 'soldat'); let t = 0; for (const x of p) { if (x.nom === 'estampe') break; t += x.ms; } expect(b.some(x => Math.abs(x.dans - t) <= 140)).toBe(true); expect(Math.max(...b.map(x => x.dans))).toBeLessThan(dureeDe(p)); }
   });
+});
+
+describe('coup décisif : jamais toujours la même scène (Hervé, 26/12/2026)', () => {
+  it('plusieurs scènes pour chaque genre', () => { expect(GENRES.map(g => scenesDe(g).length)).toEqual([6, 4, 3, 2]); });
+  it('jamais deux fois de suite la même, et toutes finissent par passer', () => {
+    let n = 1; const hasard = () => (n = n * 16807 % 2147483647) / 2147483647;
+    for (const g of GENRES) { const vues: string[] = []; for (let i = 0; i < 60; i++) { const s = tirer(g, vues, undefined, hasard); expect(SCENES[s].genre).toBe(g); expect(s).not.toBe(vues.at(-1)); vues.push(s); } expect(new Set(vues).size).toBe(scenesDe(g).length); }
+  });
+  it('une scène qui ne tient pas sur ce terrain est écartée, sauf s\'il n\'en reste aucune', () => {
+    for (let i = 0; i < 10; i++) expect(tirer('duel', [], s => s === 'genou', () => i / 10)).toBe('genou');
+    expect(tirer('duel', ['genou'], s => s === 'genou')).toBeDefined(); expect(scenesDe('kanabo')).toContain(tirer('kanabo', [], () => false));
+  });
+  it('un enregistrement abîmé ne gêne pas', () => { expect(scenesDe('bref')).toContain(tirer('bref', ['nimporte', 'quoi'])); });
 });
 
 describe('gestes repris par les figurines', () => {
@@ -66,5 +81,8 @@ describe('gestes repris par les figurines', () => {
     const { racine, os, pantin } = homme(), haut = (n: string) => { racine.updateMatrixWorld(true); return os.get(n)!.getWorldPosition(new THREE.Vector3()).y; };
     pantin.appliquer(pantin.pose('duelV', 3.45), pantin.hanches('duelV', 3.45)[1]); expect(haut('Head')).toBeGreaterThan(1.2); expect(haut('LeftFoot')).toBeLessThan(0.35);
     pantin.appliquer(pantin.pose('chute', 2.3), pantin.hanches('chute', 2.3)[1]); expect(haut('Head')).toBeLessThan(0.5); expect(haut('Hips')).toBeLessThan(0.4);
+  });
+  it('à la fin de chaque chute, il est à terre', () => {
+    for (const s of TOUTES) { const n = (SCENES[s] as { chute?: 'chute' }).chute; if (!n) continue; const { racine, os, pantin } = homme(), p = plansDe(s, 2.5), b = p.at(-1)!.f(0, 0).b!; pantin.appliquer(pantin.pose(n, b), pantin.hanches(n, b)[1]); racine.updateMatrixWorld(true); expect(os.get('Hips')!.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(0.45); }
   });
 });
