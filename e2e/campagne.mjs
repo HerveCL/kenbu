@@ -286,6 +286,10 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     });
     await page.screenshot({ path: `shots/${vp.name}-arrivee-indication.png` });
     if (!ind || !/^près de la vallée fortifiée/.test(ind.t) || ind.lignes !== 1 || ind.px < 15) note(vp.name, 'arrivée : indication de la province absente ou coupée ' + JSON.stringify(ind));
+    // au château, la phrase du lieu est la plus longue : elle ne serre pas les kanji (bug trouvé par fenetres.mjs, 26/12/2026)
+    const serre = await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(x => x.step === 2), k = n.kind, p = n.province; Object.assign(n, { kind: 'chateau', province: 'Ōmi' }); d.goto('arrivee');
+      const l = document.querySelector('.campagne .chef .lieu'), r = [...l.querySelectorAll('.kj')].some(e => e.scrollWidth > e.clientWidth + 1) || l.getBoundingClientRect().height > 30; Object.assign(n, { kind: k, province: p }); return r; });
+    if (serre) note(vp.name, 'arrivée au château : la ligne du lieu est serrée ou passe à la ligne');
     await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.path = c.path.slice(0, 2); c.step = 2; c.current = undefined; c.rest = undefined; const n = c.nodes.find(x => x.step === 2); c.nodes.find(x => x.id === c.path[1]).next = [n.id]; d.goto('carte'); });
     const sur = await page.evaluate(() => { const e = document.querySelector('.cband .prov .repere'), b = document.querySelector('.cband').getBoundingClientRect(), p = document.querySelector('.cband .prov').getBoundingClientRect(); return { t: e?.textContent, dehors: p.bottom > innerHeight + 1 || p.top < b.top - 1 }; });
     await page.screenshot({ path: `shots/${vp.name}-carte-indication.png` });

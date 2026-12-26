@@ -5,7 +5,7 @@
 .chef .apor{position:relative;flex:none;width:min(430px,48vh);aspect-ratio:1}
 .chef .apor::before{content:"";position:absolute;inset:7% 2% 1%;background:var(--aigo);opacity:.27;-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 #campagne .chef .apor .portrait{position:relative;width:100%!important;height:100%!important;border:0;background:none;box-shadow:none;overflow:visible;mix-blend-mode:multiply}
-.chef .lieu{display:flex;align-items:baseline;gap:10px;font:400 17px/1.3 Faustina,serif;color:var(--sepia2)}.chef .lieu b{color:var(--sepia)}.chef .lieu .kj{font:800 17px/1 "Shippori Mincho",serif;color:var(--red)}.chef .lieu .pk{color:var(--sepia2)}
+.chef .lieu{display:flex;align-items:baseline;gap:10px;font:400 17px/1.3 Faustina,serif;color:var(--sepia2)}.chef .lieu b{color:var(--sepia)}.chef .lieu .kj{font:800 17px/1 "Shippori Mincho",serif;color:var(--red)}.chef .lieu .pk{color:var(--sepia2)}.chef .lieu>:not(.repere){flex:none}
 #campagne .chef h1{margin:2px 0 0;font:700 42px/1.1 Faustina,serif}
 .chef .titre{display:flex;align-items:center;gap:9px;margin-top:6px;font:400 17px/1.3 Faustina,serif;color:var(--aigo)}.chef .titre .mon{flex:none;width:24px;height:24px}
 #campagne .arr.chef .recit{max-width:none;margin:14px 0 16px;font-size:22px;line-height:1.36;text-wrap:pretty}
