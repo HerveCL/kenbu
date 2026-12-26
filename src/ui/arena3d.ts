@@ -1200,12 +1200,12 @@ export class Arena3D {
       if (e.hpAt) { if (now >= e.hpAt.t0) { e.hpAt = undefined; if (e.f) this.setBar(e.obj, e.f, e.f.hp); this.dirty = true; this.opts.onImpact?.(); } else moving = true; }
       let walk: number | null = null;
       let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
-      let chemin = 0, recule = false;
+      let chemin = 0, longueur = 0, recule = false;
       if (e.walk && now < e.walk.t0) { moving = true; if (now >= e.walk.t0 - PIVOT_MS) heading = walkAt(e.walk, e.walk.t0).yaw; } // il attend le coup de l'ennemi qu'il quitte, ou se tourne avant de partir
       else if (e.walk) {
         const w = walkAt(e.walk, now); e.obj.position.set(w.pos.x, w.pos.y, w.pos.z);
         if (!e.obj.getObjectByName('corps')) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.12; // pion en bois : un petit bond par case
-        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; chemin = w.steps * AR_CASE; }
+        if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; walk = w.steps / 2; heading = w.yaw; chemin = w.steps * AR_CASE; longueur = (e.walk.pts.length - 1) * AR_CASE; }
       }
       if (e.tween && now < e.tween.t0) { e.obj.position.copy(e.tween.from); moving = true; } // recul en attente du coup
       else if (e.tween) {
@@ -1233,7 +1233,7 @@ export class Arena3D {
       const ctl = ctlOf(e.obj);
       if (ctl) { // figurine animée (Meshy) : vrais gestes (coup, tir, coup reçu) à la place des mouvements d'ensemble
         const marche = walk !== null && !recule; // repoussé, il ne marche pas : il glisse sous le coup
-        ctl.loop(marche ? 'prudent' : e.f?.garde ? 'garde' : 'idle'); if (marche) ctl.avancer(chemin);
+        ctl.loop(marche ? 'prudent' : e.f?.garde ? 'garde' : 'idle'); if (marche) ctl.avancer(chemin, longueur);
         if (e.fx && e.fxOn !== e.fx && !marche) { e.fxOn = e.fx; ctl.play(e.fx.kind === 'touche' && e.f?.garde ? 'garde' : FX_ROLE[e.fx.kind], Math.max(0, e.fx.t0 - now), e.fx.lacher); } // en garde, il pare
         if (turnDir) ctl.turn(turnDir);
         if (e.fx || walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { const on = ctl.update(now) || (!!e.fx && (now < e.fx.t0 || e.fxOn !== e.fx)); if (on) moving = true; else e.fx = undefined; }

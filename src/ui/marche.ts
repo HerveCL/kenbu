@@ -61,6 +61,9 @@ export function walkAt(w: Walk, now: number) {
   return { pos, yaw: Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, dz) : null, cell: f, steps: x, done: u >= 1 };
 }
 
+/** Longueur au sol d'un chemin. */
+export const cheminDe = (p: P3[]) => p.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - p[i].x, q.z - p[i].z), 0);
+
 /** Écart d'angle ramené entre -π et π. */
 export const angleDiff = (a: number, b: number) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
 
