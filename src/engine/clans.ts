@@ -25,11 +25,11 @@ export const CARACTERES: Record<string, Caractere> = {
   Homura: { style: 'charge', roi: 0.5, cavalier: 0.5, hatamoto: 0.4, monomi: 0.1, armes: ['kanabo', 'nodachi'], texte: 'frappe avec des massues et de grands sabres' },
   // ils attendent
   Kagaribi: { style: 'garde', roi: 0.5, cavalier: 0.2, hatamoto: 0.5, monomi: 0.3, armes: ['yumi'], texte: 'compte beaucoup d\'archers' },
-  Yukishiro: { style: 'garde', roi: 1, cavalier: 0.3, hatamoto: 0.8, monomi: 0.1, armes: ['katana', 'yumi'], texte: 'suit toujours un daimyō bien gardé, avec des sabres et des arcs' },
+  Yukishiro: { style: 'garde', roi: 1, cavalier: 0.3, hatamoto: 0.8, monomi: 0.1, armes: ['katana', 'yumi'], texte: 'suit toujours un daimyō bien gardé, avec des sabres et des yumi' },
   Kurogane: { style: 'garde', roi: 0.4, cavalier: 0.4, hatamoto: 0.6, monomi: 0.1, armes: ['kanabo', 'nodachi', 'katana'], texte: 'aime les armes lourdes, massues et grands sabres' },
   Mizuchi: { style: 'garde', roi: 0.5, cavalier: 0.6, hatamoto: 0.4, monomi: 0.2, armes: ['nodachi', 'yumi'], texte: 'mêle grands sabres et archers' },
   // ils visent le seigneur
-  Tsukikage: { style: 'chasse', roi: 0.4, cavalier: 0.6, hatamoto: 0.2, monomi: 0.7, armes: ['wakizashi', 'yumi'], texte: 'envoie des éclaireurs, au wakizashi ou à l\'arc' },
+  Tsukikage: { style: 'chasse', roi: 0.4, cavalier: 0.6, hatamoto: 0.2, monomi: 0.7, armes: ['wakizashi', 'yumi'], texte: 'envoie des éclaireurs, au wakizashi ou au yumi' },
   Akagiri: { style: 'chasse', roi: 0.4, cavalier: 0.3, hatamoto: 0.2, monomi: 0.5, armes: ['wakizashi'], texte: 'se bat au wakizashi, au plus près' },
   Karasuba: { style: 'chasse', roi: 0.5, cavalier: 0.85, hatamoto: 0.2, monomi: 0.5, armes: ['wakizashi', 'katana'], texte: 'envoie des cavaliers aux lames rapides' },
   Usugumo: { style: 'chasse', roi: 0.5, cavalier: 0.7, hatamoto: 0.2, monomi: 0.4, armes: ['yumi', 'katana'], texte: 'aime les cavaliers archers' },

@@ -18,5 +18,5 @@ export function terrainPlateau(t: TerrainKey): string[] {
 }
 /** Effets en combat ; le nombre d'obstacles n'est plus écrit (« pas nécessaire », Hervé le 15/12/2026). */
 export function terrainCombat(t: TerrainKey): string[] {
-  return [...COMBAT[t], `Arc : portée ${bowRange({ terrain: t } as ArenaState)}`];
+  return [...COMBAT[t], `Yumi : portée ${bowRange({ terrain: t } as ArenaState)}`];
 }

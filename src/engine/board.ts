@@ -98,7 +98,7 @@ export const WEAPONS: Record<WeaponKey, { name: string; dmg: number; init: numbe
   katana: { name: 'Katana', dmg: 3, init: 0, glyph: '刀' },
   nodachi: { name: 'Nodachi', dmg: 4, init: -1, cleave: true, glyph: '太' },
   kanabo: { name: 'Kanabō', dmg: 3, init: -2, pierce: true, glyph: '棒' },
-  yumi: { name: 'Arc', dmg: 2, init: 0, bow: true, defMod: -1, glyph: '弓' },
+  yumi: { name: 'Yumi', dmg: 2, init: 0, bow: true, defMod: -1, glyph: '弓' },
 };
 export const TERRAINS: Record<TerrainKey, { name: string; cost: number; costCav?: number; volleys: number }> = {
   plaine: { name: 'Plaine', cost: 1, volleys: 1 },
@@ -401,7 +401,7 @@ export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainK
       if (t.hp <= 0) a.kills++;
       return nm(t) + ' : ' + d + ' dégât' + (d > 1 ? 's' : '') + (t.hp <= 0 ? ', il tombe' : ' (reste ' + t.hp + ' PV)');
     });
-    const verb = !melee ? ' tire à l\'arc avant le contact sur ' : targets.length > 1 ? ' balaie d\'un seul coup de nodachi ' : ' frappe ';
+    const verb = !melee ? ' tire au yumi avant le contact sur ' : targets.length > 1 ? ' balaie d\'un seul coup de nodachi ' : ' frappe ';
     log.push(cap(nm(a)) + verb + parts.join(' et ') + '.');
   };
   // tirs à distance avant le contact
