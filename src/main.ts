@@ -135,7 +135,7 @@ let guide: Guide | null = null, avant: { aiLevel: S.AiLevel; combatMode: CombatM
 const DEJA_JOUE = 'kenbu.tuto.v1';
 
 /** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
-let atelier: { fermer(): void } | true | null = null, decorNo = 0;
+let atelier: { fermer(): void } | true | null = null, decorNo = 0, coupEssai = false; // coupEssai : coup décisif joué par l'atelier, sans étendard, ni gains, ni suite
 
 // ---------- sauvegarde locale ----------
 const store = {
@@ -1059,7 +1059,7 @@ function nextArena() {
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
 function finDeCombat() {
   if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
-  const v = arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
+  const v = !coupEssai && arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
   const koku = () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
@@ -1096,7 +1096,7 @@ function arenaTick() {
   const A = arena.A;
   if (A.winner && !arena.done) render(); // le dernier coup est montré : il ouvre peut-être une scène
   if (enScene(arenaTick)) return;
-  if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first) arenaWon(A); return; }
+  if (A.winner) { const first = !arena.done; arena.done = true; busy = false; render(); if (first && !coupEssai) arenaWon(A); return; }
   const f = Arena.fighter(A, A.active)!;
   if (f.owner === 0 && !arena.auto) {
     // le pion précédent finit son attaque avant que la main passe : case, zone et cibles ne s'affichent qu'après (Hervé, 23/12/2026)
@@ -1122,7 +1122,7 @@ function arenaTick() {
   plusTard(run, wait(Math.max(arena.auto ? AI_PAUSE / 2 : AI_PAUSE, gestLeft() + (arena.auto ? 300 : 600), camWait())));
 }
 function endArena() {
-  if (!arena) return;
+  if (!arena || coupEssai) return;
   const lv = new Map(g.units.map(u => [u.id, S.level(u.xp || 0)]));
   reports.push(S.applyCombat(g, arena.c, Arena.result(arena.A)));
   if (g.units.some(u => u.owner === 0 && S.level(u.xp || 0) > (lv.get(u.id) || 1))) jouer('P7', { dans: 300 });
@@ -1147,7 +1147,7 @@ function drawArena() {
   if (a3d) a3d.setVisible(use3d);
   if (use3d && a3d) {
     $('board').innerHTML = '';
-    a3d.update({ key: arenaKey(A), scenes: commandes.scenes && !view.auto && !atelier && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
+    a3d.update({ key: arenaKey(A), scenes: (coupEssai || commandes.scenes && !atelier) && !view.auto && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
         return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
@@ -1383,18 +1383,29 @@ function ouvrirAtelier() {
   import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
     vue: () => (arena ? a3d : b3d),
     montrer(l, sd, adversaire) {
-      nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
+      finCoup(); nouvellePartie(); decorNo++; seed = sd; campBattle = campSetup = false; clan = []; placing = null; sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true; $('modal').hidden = true; combatMode = 'arene'; viewMode = '3d'; const rand = S.rng(sd * 31 + 7), armes = Object.keys(S.WEAPONS) as S.WeaponKey[];
       g = S.newGame({ seed: sd, terrain: true, size: boardSize, shape: boardShape, pays: l.domine }); g.clan = adversaire; g.kanabo = kanabo; g.rules = { renfort }; S.useGame(g);
       for (const o of [0, 1] as const) S.autoPlace(g, o, S.TYPE_KEYS.map(type => ({ type, weapon: armes[Math.floor(rand() * armes.length)] })), rand);
       g.phase = 'play'; g.turn = 0;
     },
     dessiner(l) { if (l.arene) (window.kenbuDebug as { arenaTest(t: TerrainKey): void }).arenaTest(l.arene); else render(); },
+    // deux hommes au milieu, sans rocher autour d'eux ; le vaincu n'a plus qu'un PV : le coup passe par les vraies règles
+    poserCoup(l, e) {
+      const u = (id: number, owner: S.Player, type: S.UnitType, weapon: S.WeaponKey) => ({ id, owner, type, weapon, q: 0, r: 0, xp: 0, leftZone: true, revealed: true, name: S.TYPES[type].name, portrait: 0 }) as S.Unit;
+      const c = { q: 0, r: 0, terrain: l.arene!, att: [u(901, 0, e.qui, e.arme)], def: [u(951, 1, e.contre, 'katana')] } as unknown as typeof queue[number], A = Arena.create(c, { seed, kanabo }), [a, v] = [901, 951].map(id => Arena.fighter(A, id)!);
+      a.x = v.x = Arena.W >> 1; a.y = (Arena.H >> 1) + (e.loin ? 1 : 0); v.y = a.y - (e.loin || 1); v.hp = 1;
+      for (const k of [...A.obs]) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - a.x) <= 2 && y >= v.y - 2 && y <= a.y + 2) A.obs.delete(k); }
+      A.active = a.id; A.idx = A.order.indexOf(a.id); arenaNo++; arena = { c, A, prev: null, done: false }; coupEssai = busy = true; document.body.classList.add('atelier-coup'); suivreCadence(); render();
+    },
+    jouerCoup(e) { if (!arena || !a3d || !coupEssai) return false; a3d.sceneVoulue = e.scene; Arena.doAttack(arena.A, 951); arenaTick(); return a3d.enScene(); },
     quitter: quitterAtelier, guide: essayerGuide,
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
+/** Fin d'un coup décisif de l'atelier : le jeu tire de nouveau ses scènes lui-même. */
+function finCoup() { coupEssai = false; document.body.classList.remove('atelier-coup'); if (a3d) a3d.sceneVoulue = null; }
 function quitterAtelier() {
   if (!atelier || atelier === true) return;
-  atelier.fermer(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
+  atelier.fermer(); finCoup(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();
 }
 document.addEventListener('keydown', e => { if (e.key !== 'F9' || e.repeat) return; e.preventDefault(); if (atelier) quitterAtelier(); else ouvrirAtelier(); });
 newGame(+(qs.get('seed') || 0) || undefined);
