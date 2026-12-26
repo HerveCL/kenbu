@@ -29,8 +29,7 @@ export function atelierDecors(acces: Acces) {
   const choix = (t: string, k: string, l: [string, string][]) => `<h2>${t}</h2><div class="g" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-${k}="${v}">${n}</button>`).join('')}</div>`;
   const nom = (x: Lieu): [string, string] => [x.id, x.nom];
   el.innerHTML = `<div class="tete"><b>Atelier des décors</b><button class="lien" data-fait="reduire" aria-expanded="true">Réduire</button></div><div data-corps>
-<h2>Première bataille guidée</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button></div>
-<h2>Au temps des samouraïs</h2><div class="g"><button class="lien" data-fait="usages">Lire toutes les notes</button></div>
+<h2>Première bataille guidée, notes sur les samouraïs</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button><button class="lien" data-fait="usages">Notes</button></div>
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
 ${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p>
