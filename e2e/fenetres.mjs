@@ -20,11 +20,14 @@ async function tour(width, height) {
       const f = document.querySelector(boite); if (!f) return null;
       const b = f.getBoundingClientRect(), cs = getComputedStyle(f), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
       const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())), kanji = e => /^[\u3000-\u9fff\s]+$/.test(e.textContent), dit = e => (e.className?.baseVal ?? e.className) + ' « ' + e.textContent.trim().slice(0, 24) + ' »';
+      // dans un dessin SVG agrandi, scrollWidth ne veut rien dire : le texte est coupé s'il sort du dessin
+      const coupe = e => { const d = e.ownerSVGElement; if (!d) return getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2;
+        const q = e.getBoundingClientRect(), r = d.getBoundingClientRect(); return q.left < r.left - 1 || q.right > r.right + 1 || q.top < r.top - 1 || q.bottom > r.bottom + 1; };
       const rouge = e => /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor);
       return { cadre: getComputedStyle(f, '::after').boxShadow !== 'none' && getComputedStyle(f, '::after').display !== 'none' || cs.borderTopWidth !== '0px',
         papier: /papier/.test(cs.backgroundImage), hors: b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1, defile: [f, ...f.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map(dit),
         petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) * (e.getScreenCTM?.()?.a ?? 1) < 14.9).map(dit), police: txt.filter(e => !kanji(e) && !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(dit), italique: txt.filter(e => getComputedStyle(e).fontStyle === 'italic').map(dit),
-        coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(dit), dehors: txt.filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left || q.right > b.right + 1; }).map(dit),
+        coupes: txt.filter(coupe).map(dit), dehors: txt.filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left || q.right > b.right + 1; }).map(dit),
         sceaux: [...f.querySelectorAll('button')].filter(e => vu(e) && rouge(e)).length, bleme: [...f.querySelectorAll('button:disabled')].filter(e => vu(e) && rouge(e)).length };
     }, boite);
     if (!r) return note(nom + suf, 'fenêtre absente');
@@ -45,6 +48,8 @@ async function tour(width, height) {
     if (await page.$('#modalBody video') && !await page.waitForFunction(() => { const v = document.querySelector('#modalBody video'); return v && !v.paused && v.currentTime > .2; }, null, { timeout: process.env.CI ? 60000 : 15000 }).catch(() => null)) regles('film arrêté au chapitre ' + i + ' ' + JSON.stringify(await page.evaluate(() => { const v = document.querySelector('#modalBody video'); return v && { pause: v.paused, temps: v.currentTime, pret: v.readyState, reseau: v.networkState, cache: document.hidden }; })));
     await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img')].every(m => m.complete && m.naturalWidth)).catch(() => regles('image absente au chapitre ' + i));
     await page.waitForTimeout(350); await verifie('regles-' + i, '#modalBody', 0);
+    // les mots des schémas, chacun pendant sa scène : le premier passage ne montrait que celui où tombait la photo (26/12/2026)
+    if (i === 8) for (const b of ['cote', 'rempart', 'monomi']) { await click(`button[data-bonus="${b}"]`); await page.waitForSelector('.sch text.def'); await verifie('regles-8-' + b, '#modalBody', 0); }
     const m = await page.evaluate(() => { const f = document.getElementById('modalBody').getBoundingClientRect(), z = document.querySelector('.rpage').getBoundingClientRect(), c = document.querySelector('.rchap').getBoundingClientRect();
       const bas = Math.max(...[...document.querySelectorAll('.rpage *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom));
       const fl = [...document.querySelectorAll('.rfl')].map(b => { const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return b.contains(document.elementFromPoint(x, y)) && (x < f.left || x > f.right); });
