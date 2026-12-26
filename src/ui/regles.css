@@ -68,3 +68,12 @@
 .papier button{pointer-events:auto;margin-top:8px;padding:4px 0;border:0;border-radius:0;background:none;box-shadow:none;color:#4a2c18;font:700 15px/1.2 Faustina,serif;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}.papier button:hover{background:none;text-decoration-thickness:2px}
 @media(max-width:1279px),(max-height:719px){.papier{left:16px;width:420px;padding:14px 18px;grid-template-columns:150px minmax(0,1fr);gap:16px}}
 @media(prefers-reduced-motion:reduce){.papier{animation:none}}
+/* première bataille guidée (Hervé, 26/12/2026 ; guide.ts) : le même petit papier, avec le dessin de ce dont il parle */
+.modal .regles .rguide{margin-top:14px;padding:6px 0;min-height:36px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font:700 17px/1.2 Faustina,serif;text-align:left;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}.modal .regles .rguide:hover{background:#4a2c1812;text-decoration-thickness:2px}
+/* en haut au milieu, sur une bande : en bas à gauche, il couvrait les cases où l'on pose ses hommes */
+.papier.guide{top:10px;bottom:auto!important;left:50%;transform:translateX(-50%);width:640px;padding:10px 24px 10px 14px;grid-template-columns:118px minmax(0,1fr);gap:18px}
+.papier.guide>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;align-items:baseline}.papier.guide p{grid-column:1/-1}.papier.guide button{grid-area:1/2;margin:0}
+.gdes{display:flex;justify-content:center;align-items:center;gap:2px;height:84px;color:#4a2c18}.gdes .portrait{border:0;background:none;box-shadow:none;overflow:visible;mix-blend-mode:multiply}.gdes .trp{color:#8f4536}
+.gdes svg+svg{margin-left:-18px}.gdes .trp+.trp{margin-left:0}
+.papier.guide .gxp{margin:0;font-size:32px;color:var(--gain,#4b6b2f)}
+@media(max-width:1279px),(max-height:719px){.papier.guide{top:6px;width:580px;padding:4px 18px 4px 10px;gap:12px}}
