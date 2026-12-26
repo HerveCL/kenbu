@@ -1088,7 +1088,8 @@ function afterCombats() {
 /** Coup décisif (Hervé, 26/12/2026) : tant que sa scène se joue, le combat attend ; `suite` reprend à la fin, ou dès qu'un clic la passe. */
 function enScene(suite: () => void) {
   if (!a3d?.enScene()) return false;
-  busy = true; const n = partieNo; a3d.apresScene(() => { if (n === partieNo) setTimeout(() => { if (n === partieNo) suite(); }); }); return true;
+  busy = true; const n = partieNo, A = arena?.A, ici = () => n === partieNo && arena?.A === A; // combat remplacé entre-temps : la suite ne doit pas s'y jouer
+  a3d.apresScene(() => { if (ici()) setTimeout(() => { if (ici()) suite(); }); }); return true;
 }
 function arenaTick() {
   if (!arena) return;
