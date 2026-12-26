@@ -213,9 +213,9 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     }
     if (i === 0) {
       await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
-      // camp : tout tient sans faire défiler sur PC ; les armes d'une recrue ne se choisissent que si la recrue est possible
+      // camp : tout tient sans faire défiler sur PC ; quatre troupes et le kit en tuiles, la raison sur le papier de celles qu'on ne peut pas prendre
       const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
-        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campagne .it.rec')].filter(it => it.querySelector('[data-act=recruit]').disabled && it.querySelector('[data-act=rwpn]')).length }; });
+        return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campement .dtuile')].filter(t => { const b = t.querySelector('button'), i = b.querySelector('.px'), n = b.querySelector('span:not(.rank)'); return b.disabled !== !!t.querySelector('.dbulle em') || b.scrollWidth > b.clientWidth + 1 || i.getBoundingClientRect().right > b.getBoundingClientRect().right - 24 || n.scrollWidth > n.clientWidth + 1; }).map(t => t.dataset.tuile), n: document.querySelectorAll('.campement .dtuile').length }; });
       if (!vp.mini && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
       // gestes et prix alignés d'une ligne et d'une troupe à l'autre, rien qui se chevauche (Hervé, 23/12/2026)
       await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; m[0].wounds = ['bras', 'cicatrice']; m[1].wounds = ['jambe', 'cotes']; d.goto('camp'); });
@@ -233,7 +233,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       const kp = await porte(); await page.click('.campement [data-act=kitFrom]'); await noOverflow(page, vp.name, 'camp, kit à confier'); await page.screenshot({ path: `shots/${vp.name}-camp-confier.png` });
       await page.click('.campement [data-act=giveKit] >> nth=0'); const kq = await porte();
       if (!kp[0] || kp[1] || kq[0] || !kq[1]) note(vp.name, 'camp : le kit confié ne change pas de porteur ' + JSON.stringify([kp, kq]));
-      if (cp.bad) note(vp.name, 'camp : armes d\'une recrue impossible encore cliquables');
+      if (cp.bad.length || cp.n !== 5) note(vp.name, 'camp : tuiles coupées ou sans raison ' + JSON.stringify(cp));
     }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }

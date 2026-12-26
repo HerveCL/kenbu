@@ -549,11 +549,12 @@ export function heal(c: Campaign, cid: number, wound: WoundKey) {
   pay(c, healPrice(c));
   m.wounds.splice(i, 1);
 }
+/** Changer d'arme ; gratuit pour une recrue qui n'a pas encore combattu : son arme fait partie du recrutement, comme l'hiver (26/12/2026). */
 export function rearm(c: Campaign, cid: number, weapon: WeaponKey) {
   const m = member(c, cid);
   if (m.weapon === weapon) return;
-  pay(c, PRICES.arme);
-  if (m.arme) ranger(c, m.arme, m.xp, { quoi: 'change', annee: c.annee || 1 }); // une arme qui a une histoire attend l'hiver au râtelier
+  pay(c, m.neuf ? 0 : PRICES.arme);
+  if (m.arme && !m.neuf) ranger(c, m.arme, m.xp, { quoi: 'change', annee: c.annee || 1 }); // une arme qui a une histoire attend l'hiver au râtelier
   m.weapon = weapon; equiper(c);
 }
 export function buyKit(c: Campaign) {
