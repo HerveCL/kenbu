@@ -27,10 +27,12 @@ export interface Unit extends Hex {
   kit?: number;
   /** PV perdus dans les combats de cette bataille : ils ne reviennent qu'à la fin de la bataille (Hervé, 25/12/2026), sauf avec un kit de soin. */
   perdu?: number;
+  /** Campagne : il porte une lame de renom, DÉG +1 au premier coup de chaque combat. */
+  renom?: boolean;
   /** Clan d'un pion ennemi, pour l'arme de son taishō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
   clan?: string;
 }
-export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number }
+export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; /** porte une lame de renom (campagne) */ renom?: boolean }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
 export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
 /** Batailles à objectif de la campagne (Hervé, 21/12/2026). L'objectif est toujours celui du joueur (camp 0) ; battre toute l'armée ennemie gagne aussi.
@@ -258,7 +260,7 @@ export function newGame(opts: { seed?: number; size?: number; terrain?: boolean;
     winner: null, draw: false, phase: 'setup', log: [],
   };
 }
-export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; /** escorte : pion posé hors de sa zone */ anywhere?: boolean } = {}): Unit {
+export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKey, q: number, r: number, ident: { name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; renom?: boolean; /** escorte : pion posé hors de sa zone */ anywhere?: boolean } = {}): Unit {
   if (!inBoard(q, r) || (!ident.anywhere && zoneOf(q, r) !== owner)) throw new Error('Case hors de la zone de départ');
   if (g.units.some(u => u.q === q && u.r === r)) throw new Error('Case occupée');
   const u: Unit = { id: g.nextId++, owner, type, weapon, q, r, xp: 0, leftZone: false, revealed: false, attacking: false, moved: 0 };
@@ -269,6 +271,7 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (ident.wounds && ident.wounds.length) u.wounds = ident.wounds.slice();
   if (ident.cid !== undefined) u.cid = ident.cid;
   if (ident.kit) u.kit = ident.kit;
+  if (ident.renom) u.renom = true;
   if (zoneOf(q, r) !== owner) u.leftZone = true;
   g.units.push(u);
   fillIdentities(g.units, rng(((g.seed || 1) * 131 + u.id * 17) >>> 0), undefined, g.clan);
@@ -300,13 +303,13 @@ export function autoPlace(g: Game, owner: Player, clan: ClanEntry[], rand?: () =
     free.sort((a, b) => (gap(a) - gap(b)) || (Math.abs(a.r) - Math.abs(b.r)) || (rand ? rand() - 0.5 : 0));
   } else free.sort((a, b) => (Math.abs(a.r - front) - Math.abs(b.r - front)) || (Math.abs(a.q + a.r / 2) - Math.abs(b.q + b.r / 2)) || (rand ? rand() - 0.5 : 0));
   const order = clan.slice().sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost);
-  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit }));
+  order.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, renom: c.renom }));
 }
 /** Pose un clan sur des cases choisies, même hors de sa zone (batailles à objectif) : la première case pour le premier pion. */
 export function placeOn(g: Game, owner: Player, clan: ClanEntry[], cells: Hex[]) {
   const free = cells.filter(c => !g.units.some(u => u.q === c.q && u.r === c.r));
   if (free.length < clan.length) throw new Error('Pas assez de cases pour ce clan');
-  clan.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, anywhere: true }));
+  clan.forEach((c, i) => addUnit(g, owner, c.type, c.weapon, free[i].q, free[i].r, { name: c.name, portrait: c.portrait, xp: c.xp, wounds: c.wounds, cid: c.cid, kit: c.kit, renom: c.renom, anywhere: true }));
 }
 /** Clan tiré au hasard ; avec un nom de clan, son taishō porte l'arme du clan. */
 export function randomClan(rand: () => number, clan?: string): ClanEntry[] {
