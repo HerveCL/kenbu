@@ -42,9 +42,10 @@ await attend(['B2'], 'bouton principal'); await attend(['P5|P6'], 'début du tou
 await page.waitForFunction(() => window.kenbuArena3d); await vider();
 await page.evaluate(() => { window.kenbuFast = false; window.kenbuDebug.arenaTest('colline'); window.kenbuFast = true; }); await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
 await attend(['A20'], 'début du combat');
+// il a des PV de reste : dans 2 à 3 % des tirages, un cavalier l'a déjà chargé, et il mourait en s'éloignant, sans faire un pas (26/12/2026)
 // un pion marche, puis frappe un ennemi amené à côté de lui (positions posées par le test : pas besoin d'attendre toute l'approche)
 await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A; return d.Arena.fighter(A, A.active).owner === 0 && window.kenbuArena3d.fxLeft() === 0; });
-await rapide(false); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; d.Arena.doMove(A, c.x, c.y); d.render(); });
+await rapide(false); await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), c = [...d.Arena.reach(A, f).values()][0]; f.hp = 30; d.Arena.doMove(A, c.x, c.y); d.render(); });
 await attend(['D2|D5'], 'pas');
 await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0);
 await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), e = A.fighters.find(o => o.owner === 1 && o.hp > 0);

@@ -42,7 +42,7 @@ async function noOverflow(page, name, what) {
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aCamp,aProv,aNew,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aCamp,aProv,aNew,aClans,aHelp,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
