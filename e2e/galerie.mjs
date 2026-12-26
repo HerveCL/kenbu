@@ -67,7 +67,7 @@ async function tour(width, height) {
   // éclaireur et garde du corps : leurs six visages à eux (26/12/2026) ; quand les six sont morts, ceux des fantassins et des cavaliers prennent la relève
   for (const t of ['monomi', 'hatamoto']) for (const secours of [false, true]) {
     await page.evaluate(([t, secours]) => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.clan = d.c.clan.slice(0, 2); d.c.memorial = secours ? Array.from({ length: 6 }, (_, i) => ({ name: 'Mort', type: t, province: 'Kai', portrait: 50 + i })) : []; d.goto('camp'); }, [t, secours]);
-    await page.click(`.campement [data-act=rtype][data-type=${t}]`); await page.click('.campement [data-act=recruit]'); await page.click('.campement .bvisage'); await verifie(t + (secours ? '-secours' : ''), t + (secours ? '-secours' : ''));
+    await page.click(`.campement [data-act=recruit][data-type=${t}]`); await page.click('.campement .bvisage'); await verifie(t + (secours ? '-secours' : ''), t + (secours ? '-secours' : ''));
     const s = await src(); if (!s.includes(secours ? { monomi: 'hishi-soldat', hatamoto: 'hishi-cavalier' }[t] : 'hishi-' + t)) dit(t, 'visage inattendu : ' + s); await page.click('#galerie [data-fermer]');
   }
   await ctx.close();
