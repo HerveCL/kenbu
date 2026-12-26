@@ -71,7 +71,7 @@ export class Guide {
 /** Dessin à gauche du papier : la chose dont il parle, telle que le joueur la voit à l'écran. */
 function dessin(e: Etape, homme?: S.ClanEntry, arme?: S.WeaponKey): string {
   if (e === 'pose') return homme ? portraitHtml({ ...homme, owner: 0 }, 88, false, true) : '';
-  if (e === 'avance') return statPicto('move', 60).repeat(S.MOVES);
+  if (e === 'avance') return statPicto('move', 60, 'pas').repeat(S.MOVES);
   if (e === 'groupe') return (['roi', 'cavalier', 'soldat'] as const).map(t => troupeIcon(t, 38)).join('');
   if (e === 'attaque') return SCEAU_ATTAQUE.replace(/width="\d+" height="\d+"/, 'width="64" height="64"');
   if (e === 'frappe') return weaponPicto(arme || 'katana', 84);

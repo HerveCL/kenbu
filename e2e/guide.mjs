@@ -84,6 +84,7 @@ try {
     const libre = async quand => { const n1 = await page.evaluate(() => { const q = document.getElementById('papier').getBoundingClientRect(); return window.kenbu3d.last.cells.filter(c => { const p = window.kenbu3d.screenOf(c.q, c.r); return p.x > q.left && p.x < q.right && p.y > q.top && p.y < q.bottom; }).length; }); ok(!n1, `${n} ${quand} : ${n1} case(s) sous le papier`); };
     await libre('pose');
     await page.click('#autoPlace'); await page.click('#start'); await juge('avance');
+    ok(await page.evaluate(() => [...document.querySelectorAll('#papier .gdes svg')].every(x => x.getBoundingClientRect().height > 50)), 'les trois paires de sandales se voient');
     await libre('avance');
     // un ennemi à portée : dès que « Reste groupé » a servi, un pion qui peut l'attaquer est choisi et les deux lames se voient
     await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, S = d.S, u = g.units.find(x => x.owner === 0), e = g.units.find(x => x.owner === 1); d.guide.vues.add('avance'); d.guide.vues.add('groupe');
