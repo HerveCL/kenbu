@@ -2,6 +2,7 @@
  * 8 étapes (6 au départ, 8 depuis le 21/12/2026 au soir : trop court) sur une carte mixte (1re bataille et château fixes, provinces du milieu tirées au hasard), vraies provinces et clans inventés,
  * clan qui dure (XP, blessures, mort définitive), koku, un taishō qui la mène et qu'un survivant remplace s'il meurt, mode Honneur en option.
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
+import type { LieuUsage, UsageKey } from './usages';
 import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
   TYPES, VALEUR, WEAPON_KEYS, WOUND_KEYS, CELLS, autoPlace, dist, key, level, newGame, placeOn, rng, zoneOf,
@@ -124,6 +125,8 @@ export interface Campaign {
   gains?: { koku: number; apres: number };
   /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
   chefs?: Record<number, string[]>;
+  /** Usages du temps déjà présentés dans cette partie, avec l'étape et l'écran (usages.ts). */
+  usages?: { cle: UsageKey; etape: string; ou: LieuUsage }[];
   /** Traces de la campagne sur la carte : résultat de chaque province traversée. */
   results: Record<number, 'victoire' | 'defaite' | 'halte'>;
   log: string[];

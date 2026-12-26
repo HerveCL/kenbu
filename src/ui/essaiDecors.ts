@@ -22,7 +22,7 @@ export function suivant(lieu: string, saison: Saison): [string, Saison] {
 }
 
 type Camera = Vue & { objets?: string; orbit(yaw: number, tilt: number): void; overview(): void; ouvrir?(): void; figurines?: string; enScene?(): boolean };
-export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner */ montrer(l: Lieu, seed: number, clan: string): void; dessiner(l: Lieu): void; vue(): Camera | null; quitter(): void; /** pose les deux hommes d'un coup décisif dans l'arène de ce lieu */ poserCoup(l: Lieu, e: Essai): void; /** joue la scène posée ; faux : elle ne peut pas se jouer */ jouerCoup(e: Essai): boolean; /** première bataille guidée, comme pour un nouveau joueur ; `question` : depuis la page qui la propose */ guide(question: boolean): void }
+export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner */ montrer(l: Lieu, seed: number, clan: string): void; dessiner(l: Lieu): void; vue(): Camera | null; quitter(): void; /** pose les deux hommes d'un coup décisif dans l'arène de ce lieu */ poserCoup(l: Lieu, e: Essai): void; /** joue la scène posée ; faux : elle ne peut pas se jouer */ jouerCoup(e: Essai): boolean; /** première bataille guidée, comme pour un nouveau joueur ; `question` : depuis la page qui la propose */ guide(question: boolean): void; /** toutes les notes « usages », même pas encore rencontrées */ usages(): void }
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export function atelierDecors(acces: Acces) {
@@ -32,7 +32,7 @@ export function atelierDecors(acces: Acces) {
   const nom = (x: Lieu): [string, string] => [x.id, x.nom];
   el.innerHTML = `<div class="tete"><div class="g" role="group" aria-label="Que veux-tu voir ?"><button data-page="decors">Décors</button><button data-page="coups">Coups décisifs</button></div><button class="lien" data-fait="reduire" aria-expanded="true">Réduire</button></div><div data-corps>
 <div data-seul="coups">${COUPS.map(c => choix(c.titre, 'coup', c.essais.map(e => [e.id, e.nom]))).join('')}</div>
-<div data-seul="decors"><h2>Première bataille guidée</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button></div>
+<div data-seul="decors"><h2>Première bataille guidée, notes sur les samouraïs</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button><button class="lien" data-fait="usages">Notes</button></div>
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}</div>${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
 <div data-seul="decors">${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p></div>
@@ -105,6 +105,7 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro'].map(c => [
     else if (d.fait === 'cacher') nu(true);
     else if (d.fait === 'quitter') acces.quitter();
     else if (d.fait === 'guide' || d.fait === 'question') acces.guide(d.fait === 'question');
+    else if (d.fait === 'usages') acces.usages();
     else if (d.fait === 'mesure') {
       const bs = [...el.querySelectorAll('button')], n = tour; bs.forEach(x => { x.disabled = true; }); dire('Mesure en cours…');
       try { const v = await pret(); if (v && n === tour) { const m = await mesurer(v, heureOn(), 3000); dire(`${m.ips} images par seconde, ${m.ms.toFixed(1).replace('.', ',')} ms : ${avis(m.ms)}.`); } else dire('Le décor tarde à venir, recommence.'); }
