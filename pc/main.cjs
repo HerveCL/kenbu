@@ -12,6 +12,15 @@ protocol.registerSchemesAsPrivileged([
 
 // Carte graphique : toujours la plus puissante sur les portables à deux puces.
 app.commandLine.appendSwitch('force_high_performance_gpu');
+// Le jeu ne va jamais sur internet : pas de recherche de modules du navigateur.
+app.commandLine.appendSwitch('disable-component-update');
+
+// Une seule fenêtre à la fois : deux jeux ouverts se partageraient les mêmes parties gardées.
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', () => {
+  const [w] = BrowserWindow.getAllWindows();
+  if (w) { if (w.isMinimized()) w.restore(); w.focus(); }
+});
 
 const JEU = path.join(__dirname, 'jeu');
 
@@ -25,6 +34,7 @@ function fenetre() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       backgroundThrottling: false,
+      spellcheck: false, // sinon le correcteur d'orthographe va chercher un dictionnaire sur internet
       autoplayPolicy: 'no-user-gesture-required', // la voix de l'ouverture part sans attendre un clic
     },
   });
@@ -42,6 +52,7 @@ function fenetre() {
 }
 
 app.whenReady().then(() => {
+  if (!app.hasSingleInstanceLock()) return;
   Menu.setApplicationMenu(null);
   protocol.handle('app', (req) => {
     const u = new URL(req.url);

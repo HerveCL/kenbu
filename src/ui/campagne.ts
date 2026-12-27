@@ -10,7 +10,7 @@ import { ouvrirNote, poserLigne, retirerNote } from './usages';
 import * as A from '../engine/annees';
 import { MAX_RENOM, aGarder } from '../engine/armesClan';
 import { leur } from './armesTexte';
-import { ficheHtml, ratelierHtml } from './armes';
+import { armesHtml, toutesHtml } from './armes';
 import * as R from '../engine/recit';
 import { acteHtml, recitHtml } from './recit';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
@@ -102,7 +102,7 @@ export interface CampHost {
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'arme' | 'chronique' | 'recit' | 'acte';
+type Screen = 'carte' | 'arrivee' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'toutes' | 'chronique' | 'recit' | 'acte';
 /** La chronique : année qu'on lit, écran où l'on revient (null : la suite de l'année), et si le rouleau doit encore s'ouvrir. */
 let chroK = 0, chroDe: Screen | null = null, chroOuvre = false;
 /** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
@@ -129,8 +129,8 @@ export function initCampaign(h: CampHost) {
   el.addEventListener('pointermove', e => { if (muette && !(e.target as Element).closest('.dtuile.muet')) { muette = ''; el.querySelector('.dtuile.muet')?.classList.remove('muet'); } });
   // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
-    if (!['carnet', 'armes', 'arme', 'acte', 'recit', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
-    const s = e.key === 'Escape' ? '[data-act=village],[data-act=armesFermer],[data-act=armesListe],.r-acte [data-act=map],[data-act=chroFermer]' : e.key === 'ArrowUp' ? '.arl:has(+.on)' : e.key === 'ArrowDown' ? '.arl.on+.arl' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres,[data-act=recitSuite]' : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? '[data-act=recitSuite]' : ''; if (!s) return;
+    if (!['carnet', 'armes', 'toutes', 'acte', 'recit', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    const s = e.key === 'Escape' ? '.artoutes .arhaut [data-act=armesRetour],[data-act=village],[data-act=armesFermer],.r-acte [data-act=map],[data-act=chroFermer]' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres,[data-act=recitSuite]' : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? '[data-act=recitSuite]' : ''; if (!s) return;
     e.preventDefault(); el.querySelector<HTMLElement>(s)?.click();
   }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
@@ -210,8 +210,8 @@ function draw() {
   if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return usage('carnet'); }
   if (screen === 'recit') return sheet(recitHtml(c, scene!, ici().province));
   if (screen === 'acte') return sheet(acteHtml(c));
-  if (screen === 'armes') return sheet(ratelierHtml(c, armeSel));
-  if (screen === 'arme') { sheet(ficheHtml(c, armeSel)); fleches(); return; }
+  if (screen === 'armes') { sheet(armesHtml(c, armeSel)); fleches(); return; }
+  if (screen === 'toutes') return sheet(toutesHtml(c, armeSel));
   if (screen === 'chronique') { const el = root(); el.innerHTML = chroniqueHtml(c, chroK, chroOuvre); void poserImages(el); return; }
   drawEnd();
 }
@@ -718,10 +718,10 @@ function onClick(e: Event) {
     case 'village': jouer('C1'); screen = 'hiver'; show(); return;
     case 'page': page = PAGES.find(p => p === d.p)!; jouer('B1'); show(); return;
     // les armes du clan
-    case 'armes': jouer('C1'); if (screen !== 'arme') armesDe = screen; armeSel = d.arme ? +d.arme : null; screen = 'armes'; show(); return;
+    case 'armes': jouer('C1'); armesDe = screen; armeSel = d.arme ? +d.arme : null; screen = 'armes'; show(); return;
     case 'arme': jouer('B1'); armeSel = +d.arme!; show(); return;
-    case 'fiche': jouer('C1'); if (screen !== 'armes') armesDe = screen; armeSel = +d.arme!; screen = 'arme'; show(); return;
-    case 'armesListe': jouer('C1'); screen = 'armes'; show(); return;
+    case 'toutes': jouer('C1'); screen = 'toutes'; show(); return;
+    case 'armesRetour': jouer('C1'); if (d.arme) armeSel = +d.arme; screen = 'armes'; show(); return;
     case 'armesFermer': jouer('C1'); screen = armesDe; show(); return;
     case 'confier': act(() => A.confier(cc, +d.arme!, d.cid ? cid : null), 'C15'); return;
     case 'mort': jouer('B1'); mort = +d.i!; show(); return;
@@ -770,4 +770,4 @@ function confirmDismiss(b: HTMLButtonElement, name: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, goto(s: Screen) { screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, goto(s: Screen) { screen = s; show(); } };
