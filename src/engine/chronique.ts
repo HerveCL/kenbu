@@ -14,6 +14,8 @@ export interface Fait {
   clan?: string; won?: boolean; goal?: ObjectiveKind; morts: Homme[]; blesses: number; chef?: string; taisho?: string;
   /** Celui de nos hommes qui a donné le coup décisif, et s'il en reste une image. */
   heros?: string; image?: boolean;
+  /** Morts dans une embuscade, en marchant vers cette province. */
+  enRoute?: Homme[];
   /** Dernière bataille de l'année : le château, ou l'armée morte. */
   fin?: boolean;
   /** Armes entrées au clan ce jour-là. */
@@ -78,12 +80,13 @@ export function resume(a: Chronique): [string, string] {
 // ---------- tenir la chronique ----------
 export function noter(c: Campaign, n: MapNode, x: Partial<Fait> = {}) {
   if (c.genre) return;
-  const l = c.chronique ||= [], f: Fait = { step: n.step, province: n.province, kind: n.kind, ...(n.kind === 'village' || n.kind === 'sanctuaire' ? {} : { clan: n.clan }), morts: [], blesses: 0, ...x };
+  const l = c.chronique ||= [], f: Fait = { step: n.step, province: n.province, kind: n.kind, ...(n.kind === 'village' || n.kind === 'sanctuaire' ? {} : { clan: n.clan }), morts: [], blesses: 0, ...x }, pieges = (c.embuscades || []).filter(e => e.step === n.step).flatMap(e => e.morts);
+  if (pieges.length) f.enRoute = pieges;
   f.phrase = choisirPhrase(f, l.map(y => y.phrase), rng(c.seed * 233 + n.id * 41)); l.push(f);
 }
 /** Fin de l'année, avant l'hiver : `c.annees` ne la compte pas encore. */
 export function clore(c: Campaign, gagnee: boolean) {
-  const faits = c.chronique || [], ids = faits.flatMap(f => f.armes || []), prix = (a: Arme) => (a.qualite === 'renom' ? 2 : a.surnom ? 1 : 0), morts = faits.reduce((n, f) => n + f.morts.length, 0);
+  const faits = c.chronique || [], ids = faits.flatMap(f => f.armes || []), prix = (a: Arme) => (a.qualite === 'renom' ? 2 : a.surnom ? 1 : 0), morts = faits.reduce((n, f) => n + f.morts.length, 0) + (c.embuscades || []).reduce((n, e) => n + e.morts.length, 0);
   const armes = toutes(c).filter(a => ids.includes(a.id)).sort((a, b) => prix(b) - prix(a) || ids.indexOf(b.id) - ids.indexOf(a.id)).slice(0, 2);
   (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, partis: morts + c.clan.length, rentres: c.clan.length, armes })));
   c.chronique = undefined;

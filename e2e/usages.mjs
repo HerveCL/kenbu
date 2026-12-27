@@ -13,7 +13,8 @@ async function tour(width, height) {
   const photo = async nom => { await page.waitForFunction(() => [...document.querySelectorAll('.campagne img,#usages img')].every(i => i.complete)); await page.screenshot({ path: `shots/usages-${nom}-${width}.png` }); };
   /** La ligne tient dans le papier sans rien couvrir ; la note s'ouvre au-dessus d'elle, entière à l'écran. */
   const ligne = async (nom, titre) => {
-    if (!await page.waitForSelector('.usage', { timeout: 5000 }).catch(() => null)) { dit(nom + ' : pas de petite ligne'); return; }
+    // attente habituelle : 5 s ne suffisaient pas toujours sur GitHub, la ligne arrivait ensuite (27/12/2026)
+    if (!await page.waitForSelector('.usage').catch(() => null)) { dit(nom + ' : pas de petite ligne'); return; }
     if (await texte('.usage') !== `Au temps des samouraïs\u00a0: ${titre}`) dit(`${nom} : « ${await texte('.usage')} » au lieu de « ${titre} »`);
     if (await page.$('.unote')) dit(nom + ' : la note s\'ouvre toute seule');
     await page.click('.usage'); await photo(nom);

@@ -19,6 +19,7 @@ const PLACES: Record<string, number> = planche.places, VIDE = 'data:image/gif;ba
 const plancheDe = (clan: string) => PLANCHES[`../assets/portraits-petits/${clan}.webp`];
 /** Nom du fichier d'un portrait, sans son dossier : les hommes du camp adverse portent les cordons du clan rencontré ; ses seigneurs sont à lui. */
 export function portraitFichier(owner: Player, type: UnitType, n: number): string {
+  if (owner && aspectAdverse() === 'bandits') return `bandits-bande-${n + 1}`; // hommes sans clan : neuf visages à eux
   const d = dessin(type, n);
   if (d.type !== 'roi') return `${owner ? aspectAdverse() : 'hishi'}-${d.type}-${d.n + 1}`;
   return `${owner ? CLANS_ADVERSES[Math.floor(d.n / SEIGNEURS_PAR)].toLowerCase() : 'hishi'}-roi-${d.n % SEIGNEURS_PAR + 1}`;
@@ -28,13 +29,13 @@ export function portraitFichier(owner: Player, type: UnitType, n: number): strin
 export const portraitUrl = (owner: Player, type: UnitType, n: number): string | null => FILES[`../assets/portraits/${portraitFichier(owner, type, n)}.webp`] || null;
 /** Fond qui montre la case d'un petit portrait, en pourcentages : juste à toutes les tailles. */
 export function caseDe(fichier: string): { url: string; position: string; taille: string } | null {
-  const [clan] = fichier.split('-', 1), k = PLACES[fichier.slice(clan.length + 1)], url = plancheDe(clan); if (k === undefined || !url) return null;
-  const { case: c, marge, cols, lignes } = planche, pas = c + 2 * marge, pc = (x: number) => +(x * 100).toFixed(4) + '%';
+  const [clan] = fichier.split('-', 1), bandit = clan === 'bandits', k = bandit ? +fichier.split('-')[2] - 1 : PLACES[fichier.slice(clan.length + 1)], url = plancheDe(clan); if (k === undefined || !url) return null;
+  const { case: c, marge, cols } = planche, lignes = bandit ? 2 : planche.lignes, pas = c + 2 * marge, pc = (x: number) => +(x * 100).toFixed(4) + '%';
   return { url, position: `${pc((k % cols * pas + marge) / (cols * pas - c))} ${pc((Math.floor(k / cols) * pas + marge) / (lignes * pas - c))}`, taille: `${pc(cols * pas / c)} ${pc(lignes * pas / c)}` };
 }
 
 /** Grands bustes de Shiranami, Akagiri et Homura : une planche par rang, cinq par rangée, cases jointives (même limite de 512 fichiers). */
-const GRAND_COLS = 5, EN_RANG: Partial<Record<string, number>> = { soldat: 19, cavalier: 9, monomi: 6, hatamoto: 6 };
+const GRAND_COLS = 5, EN_RANG: Partial<Record<string, number>> = { soldat: 19, cavalier: 9, monomi: 6, hatamoto: 6, /** hommes sans clan */ bande: 9 };
 export function grandeCase(fichier: string): { url: string; position: string; taille: string } | null {
   const [clan, rang, no] = fichier.split('-'), url = GRANDES[`../assets/portraits-reunis/${clan}-${rang}.webp`], k = +no - 1, n = EN_RANG[rang]; if (!url || !n || k >= n) return null;
   const lignes = Math.ceil(n / GRAND_COLS), pc = (x: number) => +(x * 100).toFixed(4) + '%';

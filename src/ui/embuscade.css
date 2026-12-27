@@ -1,0 +1,15 @@
+/* Ouverture d'une embuscade : encre du bas, chef sur un disque de papier, deux lignes ; aucun panneau, rien à cliquer. */
+#guet { position: fixed; inset: 0; z-index: 30; pointer-events: none; font-family: Faustina, serif; color: #f3ead2; }
+#guet::before { content: ""; position: absolute; inset: 0; background: #0f0d0c; transition: opacity .9s; }
+#guet::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0f0d0ccc, #0f0d0c00 26%), linear-gradient(0deg, #141210f6 clamp(120px, 15.5vh, 170px), #14121000 calc(clamp(120px, 15.5vh, 170px) + 9vh)); opacity: 0; transition: opacity .9s; }
+#guet.ouvert::before { opacity: 0; }
+#guet.ouvert::after { opacity: 1; }
+#guet .gbande { position: absolute; z-index: 1; left: 5vw; bottom: clamp(8px, 1.6vh, 18px); display: flex; align-items: center; gap: 26px; }
+#guet .gbande .portrait { flex: none; border-radius: 50%; overflow: hidden; background: #cfc4a9; }
+#guet h2 { margin: 0; font-size: 42px; line-height: 1.1; font-weight: 700; color: inherit; }
+#guet p { margin: 6px 0 0; font-size: 22px; line-height: 1.3; }
+#guet { transition: opacity .6s; }
+#guet.parti { opacity: 0; }
+@media (max-height: 800px) { #guet h2 { font-size: 32px; } #guet p { font-size: 17px; } #guet .gbande { zoom: .85; } }
+/* petit bilan : trois hommes au plus, toujours sur une seule rangée */
+#campagne.embuscade .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px; }
