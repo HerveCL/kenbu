@@ -13,8 +13,7 @@ import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
 import type { Robe } from './robes';
-import { REGLAGES, campDe } from './aspectFig';
-import { type Adverse, adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
+import { type Adverse, adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, TRAIT, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
 
 export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde' | 'galop';
 /** Ce que fait la figurine entre deux gestes. */
@@ -100,13 +99,13 @@ export function animOn() {
 const unb64 = (s: string) => typeof atob === 'function' ? Uint8Array.from(atob(s), c => c.charCodeAt(0)) : new Uint8Array((globalThis as unknown as { Buffer: { from(s: string, e: string): Uint8Array } }).Buffer.from(s, 'base64'));
 const f32 = (s: string) => new Float32Array(unb64(s).slice().buffer);
 
-/** Contour à l'encre qui suit le corps animé : la coque est gonflée après le calcul du squelette. */
-function outlineMat(w: number, camp: Player) {
+/** Contour à l'encre qui suit le corps animé : la coque est gonflée après le calcul du squelette. Fin (choix d'Hervé, 27/12/2026 : le trait d'avant,
+ *  deux fois plus épais, mangeait les détails des armures) ; reculé d'un rien (`RECUL`), il ne perce plus en éclats noirs dans les plis. */
+export const RECUL = 0.04;
+export function outlineMat(w: number) {
   const m = new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide });
-  m.onBeforeCompile = sh => { sh.uniforms.uTrait = REGLAGES[camp].uTrait; sh.vertexShader = 'uniform vec2 uTrait;\n' + sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w.toFixed(5)} * uTrait.x;`)
-    .replace('#include <project_vertex>', `#include <project_vertex>
-  if (uTrait.x <= 0.) gl_Position = vec4(2., 2., 2., 1.); // sans contour
-  else if (uTrait.y > 0.) { vec4 recul = projectionMatrix * (mvPosition - vec4(0., 0., uTrait.y, 0.)); gl_Position.z = recul.z / recul.w * gl_Position.w; }`); };
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w.toFixed(5)};`)
+    .replace('#include <project_vertex>', `#include <project_vertex>\n  vec4 recul = projectionMatrix * (mvPosition - vec4(0., 0., ${RECUL.toFixed(3)}, 0.)); gl_Position.z = recul.z / recul.w * gl_Position.w;`); };
   m.customProgramCacheKey = () => 'kenbu-outline-' + w;
   return m;
 }
@@ -201,7 +200,7 @@ export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null
     });
     clips[role] = new THREE.AnimationClip(role, c.d, tracks);
   });
-  return { key, geo: g, teinte: adverseDe(key), mat: figMaterial(map, relief, adverseDe(key)), outline: outlineMat(0.006 * d.size[1], campDe(key)), data: d, clips, ibm, H: d.size[1] };
+  return { key, geo: g, teinte: adverseDe(key), mat: figMaterial(map, relief, adverseDe(key)), outline: outlineMat(TRAIT * d.size[1]), data: d, clips, ibm, H: d.size[1] };
 }
 
 const URLS = import.meta.glob('../assets/figurines-anim/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -223,7 +222,7 @@ export function loadAnimFigs(): Promise<AnimLib> {
   return cache;
 }
 /** Le même cheval, harnaché pour un camp : seule sa matière change. */
-function seller(h: AnimFig, teinte: Adverse): AnimFig { const m = h.mat as THREE.MeshToonMaterial; return { ...h, teinte, mat: figMaterial(m.map, m.normalMap, teinte), outline: outlineMat(0.006 * h.data.size[1], campDe(teinte || '')) }; }
+function seller(h: AnimFig, teinte: Adverse): AnimFig { const m = h.mat as THREE.MeshToonMaterial; return { ...h, teinte, mat: figMaterial(m.map, m.normalMap, teinte) }; }
 /** Cavaliers (Hervé, 21/12/2026) : le cavalier et son cheval sont deux figurines animées (« cavalier-<clan> », « cheval-<clan> »),
  *  réunies ici ; un cavalier sans son cheval (ou l'inverse) n'est pas animé : la figurine fixe reste. */
 export function pairHorses(lib: AnimLib): AnimLib {
@@ -313,7 +312,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   if (opts.plateau) { const a = act('walk'); if (a) a.timeScale = PLATEAU_PAS; g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
-    const w = weaponMesh(opts.weapon, opts.owner), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
+    const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
     if (hand) {
       let unit = 1; for (let o: THREE.Object3D | null = hand; o && o !== riderBox; o = o.parent) unit *= o.scale.x; // os en centimètres (cavalier Meshy)
       w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at).divideScalar(unit);

@@ -28,7 +28,7 @@ describe('robe des chevaux (Hervé, 27/12/2026) : brun ou pommelé, jamais la co
       const g = buildAnimFigure(af, { type: 'cavalier', owner: o, radius: 0.4, lines: 2, lacquer: 0, top: 0, plateau: true }); expect(g.userData.anim.horse()).toBe('idle');
       for (const m of [af.horse!.mat, af.horse!.matPlateau!] as THREE.MeshToonMaterial[]) {
         const sh = { uniforms: {} as Record<string, unknown>, fragmentShader: THREE.ShaderLib.toon.fragmentShader, vertexShader: '' }; m.onBeforeCompile(sh as never, null as never);
-        expect(sh.fragmentShader.includes('float cuir'), 'harnais').toBe(true); expect(sh.fragmentShader).not.toMatch(/uRobe|uToile|uSombre/); expect(Object.keys(sh.uniforms).sort()).toEqual(m === af.horse!.matPlateau ? ['uCordons', 'uPart', 'uPlateau'] : ['uCordons', 'uPart']); // uPlateau : clarté de la peinture sur le plateau, pas une couleur
+        expect(sh.fragmentShader.includes('float cuir'), 'harnais').toBe(true); expect(sh.fragmentShader).not.toMatch(/uRobe|uToile|uSombre/); expect(Object.keys(sh.uniforms).sort()).toEqual(['uCordons', 'uPart']);
       }
     }
   });

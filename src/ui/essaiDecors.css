@@ -13,10 +13,6 @@
 #atelier .gestes{display:grid;grid-template-columns:1fr 1fr;margin:10px -8px 0}
 #atelier p{margin:4px 0 0}#atelier [data-dit]{min-height:20px;white-space:pre-line}#atelier .note{color:#cdc2ab}
 #atelier [hidden]{display:none}
-/* figurines : titres sur la ligne de leurs choix, pour laisser voir les deux hommes et le bandeau */
-#atelier .tete{gap:6px}#atelier .tete .g{flex-wrap:nowrap}#atelier .tete button{padding:0 6px;white-space:nowrap}
-#atelier.figs h2{float:left;margin:0 4px 0 0;line-height:27px}#atelier.figs h2:has(+:is([data-camp],[aria-label^="À "])){float:none;margin:6px 0 0;line-height:1.2}
-#atelier.figs .g button{padding:0 6px}
 /* coups décisifs : ni bandeau ni panneau pendant la scène */
 body.en-scene #atelier{visibility:hidden}
 body.atelier-coup :is(header,#actionbar,#turntag,#etiquettes,#figtip){visibility:hidden!important}

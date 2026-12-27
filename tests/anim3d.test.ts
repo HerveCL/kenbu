@@ -3,8 +3,8 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
-import { FIG_H } from '../src/ui/figurines3d';
+import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, outlineMat, RECUL, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
+import { FIG_H, TRAIT } from '../src/ui/figurines3d';
 
 const DIR = 'src/assets/figurines-anim/';
 const all = readdirSync(DIR).filter(f => f.endsWith('.json'));
@@ -228,4 +228,11 @@ test('cavalier fin : il suit le squelette comme la version animée (mêmes conto
       }
     }
   }
+});
+
+test('trait fin (choix d’Hervé, 27/12/2026) : contour moitié moins épais qu’avant, reculé dans les plis, branché sur le dessin de three.js', () => {
+  assert.strictEqual(TRAIT, 0.003); assert.ok(RECUL > 0);
+  const sh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: '', uniforms: {} };
+  outlineMat(TRAIT).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+  assert.match(sh.vertexShader, /normalize\(objectNormal\) \* 0\.00300;/); assert.match(sh.vertexShader, /gl_Position\.z = recul\.z/);
 });

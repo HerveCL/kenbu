@@ -504,8 +504,6 @@ export class Arena3D {
   /** Le joueur prend la caméra en main (molette, glisser), puis la rend (« Vue d'ensemble », ou dézoom complet) : elle repart au pion suivant. */
   private takeOver() { this.manual = true; this.glide = null; this.held = null; this.free = { x: Math.abs(this.pan.x), z: Math.abs(this.pan.z) }; }
   private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.vuePour = null; this.parked = this.prevActive?.id ?? null; }
-  /** Un réglage partagé des matières a changé (atelier) : refait l'image. */
-  redessiner() { this.request(); }
   /** Retour à la vue d'ensemble de toute l'arène. */
   overview(full = true) {
     this.release();

@@ -7,7 +7,6 @@
    Une figurine absente (pas encore modélisée) laisse le pion en bois ; le clan sans figurine prend celle de l'autre clan.
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
 import type { Robe } from './robes';
-import { aChaqueAspect, ASPECTS, aspectDe, campDe, ombrageDoux, REGLAGES } from './aspectFig';
 import { auChangement, BLASONS, cerneDe } from './blason';
 import * as THREE from 'three';
 import { attendu, insister, jsonDe, nomFichier } from './charger';
@@ -63,21 +62,15 @@ function figRamp() {
   figRampTex = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); figRampTex.minFilter = figRampTex.magFilter = THREE.NearestFilter; figRampTex.needsUpdate = true; return figRampTex;
 }
 /** Matière d'une figurine texturée (sans texture, en test : gris neutre) ; carte de relief des figurines fines (hd.py). */
-/** Contour des armes, un par camp. */
-const lignes = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide }));
 const figMats: THREE.MeshToonMaterial[] = []; let lueur = 0;
-/** Aspect du camp (aspectFig.ts) : ombrage et relief ; le contour et la peinture du plateau lisent leurs propres réglages. */
-const habiller = (m: THREE.MeshToonMaterial) => { const a = ASPECTS[aspectDe(m.userData.camp)]; m.gradientMap = a.doux ? ombrageDoux() : figRamp(); m.normalScale.setScalar(RELIEF * a.relief); };
-aChaqueAspect(() => { figMats.forEach(habiller); lignes.forEach((l, c) => { l.visible = ASPECTS[aspectDe(c as Player)].trait[0] > 0; }); });
 const eclairer = (m: THREE.MeshToonMaterial) => { m.emissive.set(0xffffff).multiplyScalar(lueur); if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } };
 /** Lumière propre des figurines (0 = aucune) : à la nuit tombée, elles restent lisibles sur le décor sombre (ambiance3d.ts). */
 export function figLueur(v: number) { if (v === lueur) return; lueur = v; figMats.forEach(eclairer); }
 /** Copie transparente d'une figurine (pion qui cache une case) : suit la même lumière, un peu moins effacée la nuit. */
-export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null, adverse: Adverse = null, camp: Player = adverse ? campDe(adverse === 'homme' ? '-1' : adverse) : 0) {
+export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | null = null, adverse: Adverse = null) {
   // relief renforcé (×2) : l'ombrage en tons et la peinture de Meshy, déjà ombrée, l'effaçaient presque
   const m = new THREE.MeshToonMaterial({ map, normalMap: relief, normalScale: new THREE.Vector2(RELIEF, RELIEF), color: map ? 0xffffff : 0x9a948a, gradientMap: figRamp(), side: THREE.DoubleSide });
   if (map && adverse) { m.userData.adverse = adverse; m.onBeforeCompile = sh => reteindre(sh, adverse); m.customProgramCacheKey = () => 'adverse-' + adverse; }
-  m.userData.camp = camp; if (aspectDe(camp) !== 'actuel') habiller(m);
   figMats.push(m); if (lueur) eclairer(m); return m;
 }
 /** Figurines du camp adverse (dessinées pour Mitsuboshi) : les cordons et tissus bleus, puis les vêtements ocre, prennent les couleurs du clan
@@ -117,19 +110,21 @@ function reteindre(sh: Sh, adverse: NonNullable<Adverse>) {
 /** Figurines du plateau, deux fois plus petites (Hervé, 23/12/2026) : peinture plus claire, et parties sombres de l'armure tirées vers la
  *  couleur du clan, sinon les daimyō faisaient une tache noire. L'arène garde la peinture d'origine. */
 export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture | null, clan: Player | null, adverse: Adverse = null) {
-  const m = figMaterial(map, relief, adverse, clan ?? undefined); if (!map) return m;
+  const m = figMaterial(map, relief, adverse); if (!map) return m;
   const avant = m.onBeforeCompile;
   const c = clan === null ? null : clan ? '.33, .43, .60' : '.66, .29, .22';
-  m.onBeforeCompile = (sh, r) => { sh.uniforms.uPlateau = REGLAGES[m.userData.camp].uPlateau; sh.fragmentShader = 'uniform vec2 uPlateau;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-  { vec3 a = pow(diffuseColor.rgb, vec3(uPlateau.x / 2.2)); float l = dot(a, vec3(.3, .59, .11));
+  m.onBeforeCompile = (sh, r) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  { vec3 a = pow(diffuseColor.rgb, vec3(.72 / 2.2)); float l = dot(a, vec3(.3, .59, .11));
   a = mix(vec3(l), a, 1.18);
-  ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), ${adverse ? '(1. - uPart) * ' : ''}uPlateau.y * .28 * (1. - smoothstep(.25, .55, l)));` : ''}
+  ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), ${adverse ? '(1. - uPart) * ' : ''}.28 * (1. - smoothstep(.25, .55, l)));` : ''}
   ${adverse === 'homme' ? 'a *= uSombre;' : ''}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`); if (adverse) avant.call(m, sh, r); };
   m.customProgramCacheKey = () => 'plateau-' + clan + adverse; return m;
 }
 let cache: Promise<FigLib> | null = null;
 
+/** Épaisseur du contour à l'encre des figurines, pour 1 de haut (« Trait fin », choix d'Hervé, 27/12/2026 ; 0,006 avant). */
+export const TRAIT = 0.003;
 /** Coque gonflée le long des normales (contour à l'encre, comme les objets du décor). */
 function hull(g: THREE.BufferGeometry, w: number) {
   const base = new THREE.BufferGeometry(); base.setAttribute('position', (g.index ? g.toNonIndexed() : g).attributes.position.clone()); // figurine texturée : indexée
@@ -152,7 +147,7 @@ function mergeByPos(g: THREE.BufferGeometry) {
 export function prepareFig(d: BakedFig, map: THREE.Texture | null = null, cle = ''): Fig {
   const geo = d.uv ? fromBakedTex(d) : fromBaked(d), h = d.hands;
   return {
-    geo, ...(d.uv ? { mat: figMaterial(map, null, adverseDe(cle)) } : {}), outline: hull(geo, 0.006), size: new THREE.Vector3(...d.size),
+    geo, ...(d.uv ? { mat: figMaterial(map, null, adverseDe(cle)) } : {}), outline: hull(geo, TRAIT), size: new THREE.Vector3(...d.size),
     hands: { r: new THREE.Vector3(...(h?.r || [-0.2, 0.45, 0])), l: new THREE.Vector3(...(h?.l || [0.2, 0.45, 0])) },
   };
 }
@@ -267,10 +262,11 @@ export function weaponGeo(w: WeaponKey) {
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
-let toonMat: THREE.MeshToonMaterial | null = null;
-const mats = (camp: Player) => {
+let toonMat: THREE.MeshToonMaterial | null = null, lineMat: THREE.MeshBasicMaterial | null = null;
+const mats = () => {
   if (!toonMat) toonMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
-  return { toon: toonMat, line: lignes[camp] };
+  if (!lineMat) lineMat = new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide });
+  return { toon: toonMat, line: lineMat };
 };
 const cached = (k: string, make: () => THREE.BufferGeometry) => { if (!geoCache.has(k)) geoCache.set(k, make()); return geoCache.get(k)!; };
 
@@ -287,8 +283,8 @@ function boutsDe(g: THREE.BufferGeometry): Bouts {
  *  Sabres et kanabō : tenus à droite, pointés droit devant, perpendiculaires au corps (demande d'Hervé le 18/12/2026).
  *  Yumi : tenu à gauche, debout devant lui. */
 /** Arme seule (contour à l'encre compris), à sa longueur de jeu pour une figurine de 1 de haut, la main (point de prise) à l'origine, le long de +y. */
-export function weaponMesh(w: WeaponKey, camp: Player = 0) {
-  const { toon, line } = mats(camp);
+export function weaponMesh(w: WeaponKey) {
+  const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'arme'; g.userData.weapon = w;
   const geo = cached('w' + w, () => armesMeshy[w] || weaponGeo(w)), ol = cached('wo' + w, () => hull(geo, 0.004));
   if (w === 'yumi') { const b = boutsDe(geo); [geo, ol].forEach(x => { if (!x.morphAttributes.position) souple(x, b); }); }
@@ -354,7 +350,7 @@ export function pionEnAttente(r: number, top: number, sansRond = false) {
 }
 /** Figurine complète : anneau au sol (ou, avec ?socle=oui, socle laqué avec les lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
 export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
-  const { toon, line } = mats(0);
+  const { toon, line } = mats();
   const g = new THREE.Group(); g.name = 'figurine';
   const r = opts.radius, style = opts.style || 'anneau';
   if (style === 'anneau') { // sans socle : la figurine pose les pieds dans l'herbe, sur l'anneau de son clan
