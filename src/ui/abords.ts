@@ -8,6 +8,7 @@ import * as E from './estampe3d';
 import { saisonOn } from './saisons';
 import { coursDuTorrent, pierresDuTorrent, torrent, type TorrentIn } from './torrent3d';
 import type { Lieu } from './lieux';
+import { construireFort, type Feu, DEBARCADERE, enceinte, flanc, rive, solDuLac } from './fortLac';
 import type { ObjetKey, Pose } from './objets3d';
 import type { TerrainKey } from '../engine/board';
 type G = THREE.BufferGeometry;
@@ -19,23 +20,27 @@ const CHEMIN: Record<Lieu, P2[][]> = {
   temple: [[[0, -0.4], [0, -1.7], [0.3, -2.8], [1.8, -3.6], [3.8, -3.5], [5.8, -2.5], [7.2, -1.4], [8.2, -0.5]], [[1.4, -3.7], [-1.6, -4.5], [-5, -4.6], [-8.5, -3.6], [-11.5, -1], [-13, 3], [-16, 8], [-19, 14]], [[-5, -4.6], [-8, -6.8], [-9, -10], [-13, -14], [-14, -20]]],
   hameau: [[[0, -0.4], [0, -1.7], [0.6, -3.2], [1.6, -4], [5, -4.4], [9, -4.6], [12, -2.6], [13.4, 1], [15.5, 5], [19, 10]], [[1.6, -4], [-2, -4.3], [-6, -4.2], [-10, -4.6], [-15, -4], [-26, -6]], [[1.9, -4.1], [2.6, -6.4], [3.4, -9.5], [3, -13], [5, -20]]],
   torrent: [[[0, -0.4], [0, -1.7], [1, -3.2], [3.6, -4.6], [7, -5.4], [10, -7.4], [11, -10], [14, -13]], [[1.4, -3.5], [-3, -3.6], [-5.4, -2.95], [-7.1, -2.65], [-8.75, -3.2], [-10.4, -3.75], [-14, -4.2], [-22, -5]]],
+  fort: [[[0, -0.4], [0, -1.6], [-3, -1.55], [-6.5, -1.5], [-9.5, -0.4], [-13, 1.8], [-20, 5]], [DEBARCADERE, [7.8, 2.5], [9.1, 4.5], [12, 6.4], [20, 9.4]]],
 };
 const EAU: P2[] = [[-3, -15], [-4.4, -11.5], [-6.6, -9], [-7.6, -6.8], [-8.2, -4.8], [-8.9, -2.8], [-11.2, -0.2], [-12, 3], [-14, 6], [-13.5, 10], [-16, 14]];
 const TERRASSE: Record<Lieu, [number, number, number, number, number][]> = { // x, z, hauteur, demi-largeur, demi-profondeur
   temple: [[9.1, -2.1, 0.4, 2.5, 2.4]],
   hameau: [[-3.9, -6.3, 0.5, 2.5, 1.7], [5.6, -6.6, 0.6, 2.5, 1.7], [0.4, -8.8, 0.95, 2.3, 1.8], [10.6, -6.9, 0.8, 2.3, 1.8], [9.5, -1.9, 0.4, 2.3, 2]],
-  torrent: [],
+  torrent: [], fort: [],
 };
 const dseg = (x: number, z: number, l: P2[]) => { let m = 99; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))); m = Math.min(m, Math.hypot(x - ax - ux * t, z - az - uz * t)); } return m; };
 const lisse = (l: P2[], n: number): P2[] => new THREE.CatmullRomCurve3(l.map(a => new THREE.Vector3(a[0], 0, a[1]))).getPoints(n).map(p => [p.x, p.z]);
 /** Grille plus large que les 44 cases d'aujourd'hui : ce qui longe ses côtés s'écarte d'autant. */
 const DEMI = 7.3, ecarter = (l: P2[], demi: number): P2[] => l.map(([x, z]) => [x + Math.sign(x) * Math.max(0, demi - DEMI) * ad(5, 9, Math.abs(x)), z]);
+/** Le lac et son fort glissent d'un bloc quand la grille s'élargit. */
+const plusLarge = (b: Cadre) => Math.max(0, b.demi - DEMI);
 
 export function abordsDe(lieu: Lieu, b: Cadre, bruit: (x: number, z: number, k?: number) => number) {
   const chemins = CHEMIN[lieu].map(l => lisse(ecarter(l, b.demi), 40)), eau = lisse(ecarter(EAU, b.demi), 60), terrasses = TERRASSE[lieu].map(([x, ...t]) => [ecarter([[x, 0]], b.demi)[0][0], ...t]);
-  const loc = (X: number, Z: number): P2 => [X - b.cx, Z - b.fond];
+  const loc = (X: number, Z: number): P2 => [X - b.cx, Z - b.fond], auLac = (X: number, Z: number): P2 => [X - b.cx - plusLarge(b), Z - b.fond];
   const chemin = (X: number, Z: number) => { const [x, z] = loc(X, Z); if (z > 6) return 99; return Math.min(...chemins.map(l => dseg(x, z, l))) + (bruit(X * 1.6, Z * 1.6, 41) - 0.5) * 0.3; };
-  const riviere = (X: number, Z: number) => { if (lieu !== 'torrent') return 99; const [x, z] = loc(X, Z); return dseg(x, z, eau) + (bruit(X * 1.1, Z * 1.1, 42) - 0.5) * 0.5; };
+  /** distance au torrent ; au bord du lac, à sa rive (0,9 : les pieds dans l'eau) */
+  const riviere = (X: number, Z: number) => { if (lieu === 'fort') { const [x, z] = auLac(X, Z); return enceinte(x, z) > -0.1 ? 99 : rive(x, z) + 0.9 + (bruit(X * 1.1, Z * 1.1, 71) - 0.5) * 0.55; } if (lieu !== 'torrent') return 99; const [x, z] = loc(X, Z); return dseg(x, z, eau) + (bruit(X * 1.1, Z * 1.1, 42) - 0.5) * 0.5; };
   const pente = (X: number, Z: number) => { const [x, z] = loc(X, Z), u = -z, s = Math.abs(x) - b.demi;
     let h = ad(2, 13, u) * (lieu === 'hameau' ? 1.9 : 3.4) * (0.72 + bruit(X * 0.13, Z * 0.13, 43) * 0.6);
     h += ad(2.5, 11, s) * (0.5 + bruit(X * 0.15, Z * 0.15, 44) * 2.1) * (lieu === 'torrent' && x < 0 ? 0.35 : 1);
@@ -46,11 +51,14 @@ export function abordsDe(lieu: Lieu, b: Cadre, bruit: (x: number, z: number, k?:
     if (z > 4) h += ad(1.5, 7, dmin) * (bruit(X * 0.3, Z * 0.3, 46) - 0.45) * 0.7; // devant : à peine ondulé
     const c = chemin(X, Z); h -= 0.13 * (1 - ad(0.25, 0.85, c));
     for (const [tx, tz, th, a, p] of terrasses) h += (th - h) * (1 - ad(0.72, 1.35, Math.hypot((x - tx) / a, (z - tz) / p)));
+    if (lieu === 'fort') return solDuLac(...auLac(X, Z), h, bruit) * ad(1.15, 1.9, dmin);
     const r = riviere(X, Z); if (r < 3) h = h * ad(0.6, 3, r) + (h * 0.55 - 0.42) * (1 - ad(0.6, 3, r)) - 0.25 * (1 - ad(0.3, 1, r));
     return h * ad(1.15, 3, dmin);
   };
-  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05 + 0.2 * m); };
-  return { chemin, riviere, relief, libre, chemins, eau };
+  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); if (lieu === 'fort' && enceinte(...auLac(X, Z)) > -m) return false; return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05 + 0.2 * m); };
+  /** terre à nu : le flanc de la levée du fort */
+  const terre = (X: number, Z: number) => lieu === 'fort' ? flanc(...auLac(X, Z)) : 0;
+  return { chemin, riviere, relief, libre, terre, chemins, eau };
 }
 export type Abords = ReturnType<typeof abordsDe>;
 
@@ -72,7 +80,7 @@ const meule = () => [uvs(new THREE.ConeGeometry(0.3, 0.62, 12, 4).translate(0, 0
 /** Hauteur du bout du tablier dans le modèle du pont (1 de haut). */
 export const PONT_BOUT = 0.56;
 export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: number) => number, bruit: (x: number, z: number, k?: number) => number, peintures: TorrentIn = {}) {
-  const eau = a.eau, out = new THREE.Group(); out.name = 'abords'; out.userData.lieu = lieu; const obj: G[] = [], poses: Pose[] = [], S = saisonOn(), hiver = S === 'hiver', r = E.rng(77);
+  const eau = a.eau, out = new THREE.Group(); out.name = 'abords'; out.userData.lieu = lieu; const obj: G[] = [], poses: Pose[] = [], feux: Feu[] = [], S = saisonOn(), hiver = S === 'hiver', r = E.rng(77);
   const loin = (x: number) => ecarter([[x, 0]], b.demi)[0][0]; // comme les terrasses et les chemins, si la grille est plus large
   const pos = (gs: G[], x: number, z: number, rot: number, s: number) => { const X = loin(x) + b.cx, Z = z + b.fond, y = hf(X, Z) - 0.03; gs.forEach(g => obj.push(g.scale(s, s, s).rotateY(rot).translate(X, y, Z))); };
   const lant = (x: number, z: number, h = 0.8) => { const X = x + b.cx, Z = z + b.fond; poses.push({ k: 'lanterne', x: X, y: hf(X, Z) - 0.03, z: Z, h, rot: 0.3 }); };
@@ -85,6 +93,9 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
     ([[-4, -6.4, 0.22, 1.95, 1], [5.6, -6.7, -0.2, 1.85, 1.06], [0.4, -8.9, 1.25, 1.8, 0.92], [10.7, -7, -0.75, 1.75, 0.95], [9.5, -1.9, -0.42, 1.9, 1]] as const).forEach(([x, z, rot, h, sx], i) => { const X = loin(x) + b.cx, Z = z + b.fond; poses.push({ k: 'ferme', x: X, y: hf(X, Z) - 0.03, z: Z, h, rot, sx, teinte: ([[1, 1, 1], [1.06, 1.02, 0.94], [0.92, 0.94, 0.96], [1.02, 1, 0.98], [1, 1, 1]] as const)[i] }); });
     [[-1.4, -5.8], [-0.8, -6.3], [7.9, -5.9]].forEach(([x, z]) => pos(meule(), x, z, 0, 1.1));
     cloture([[-7.4, -5], [-6.5, -5.1], [-5.6, -5.1], [-4.7, -5]]); cloture([[6.6, -5.2], [7.5, -5.3], [8.4, -5.3], [9.3, -5.2]]); lant(1.4, -3.2, 0.7);
+  } else if (lieu === 'fort') {
+    const f = construireFort({ cx: b.cx + plusLarge(b), fond: b.fond, hf, bruit, hiver, vagues: peintures.vagues, soleil: peintures.soleil, bois: (g, k = 1) => { const q = uvs(g, M.bois), c = q.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, k * 0.86, k * 0.97, k * 1.1); obj.push(q); } }); // bois grisé par le temps, comme celui de la porte
+    poses.push(...f.poses); feux.push(...f.feux); out.add(f.eau);
   } else {
     { const X = loin(-8.75) + b.cx, Z = -3.2 + b.fond, h = 1.62, rot = -0.33, bout = (d: number) => hf(X + Math.cos(rot) * d, Z - Math.sin(rot) * d); // pont de Meshy (Hervé, 24/12/2026) : tablier au ras des deux berges, pieds dans l'eau
       poses.push({ k: 'pont', x: X, y: Math.max(bout(-1.6), bout(1.6)) + 0.04 - PONT_BOUT * h, z: Z, h, rot, sz: 0.78 }); }
@@ -97,7 +108,7 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
     mat.onBeforeCompile = sh => { if (hiver) { sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vH = normal.y;'); sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.8,.82,.84), smoothstep(.3,.6,vH));'); } };
     mat.customProgramCacheKey = () => 'kenbu-abords' + hiver;
     const me = new THREE.Mesh(g, mat); me.name = 'clotures'; me.castShadow = me.receiveShadow = true; out.add(me, E.inkOutline(g, 0.014)); }
-  out.traverse(o => { o.raycast = () => {}; }); return { group: out, poses };
+  out.traverse(o => { o.raycast = () => {}; }); return { group: out, poses, feux };
 }
 
 /** Arbres du bois du fond : moins dans un pays qui a déjà ses montagnes, ses étangs ou sa forêt. */

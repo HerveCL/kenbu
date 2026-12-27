@@ -19,7 +19,7 @@ export function goalState(g: Game): string {
   const o = g.objective!;
   if (o.kind === 'col') return holds(o, g.units) ? 'Le col est à toi' : aTenir(o, g.units) === 1 ? 'Une seule case suffit' : '';
   const lord = g.units.find(u => u.owner === 0 && u.cid === o.lord), left = escortLeft(o, g.units);
-  return left === null || !lord ? 'Ton taishō est tombé : bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')} pour ${lord.name}`;
+  return left === null || !lord ? 'Ton taishō est tombé\u00a0: bats l\'ennemi' : left === 0 ? `${lord.name} est arrivé au bord` : `Encore ${n(left, 'case')}`;
 }
 /** Rouleau de l'objectif, réduit d'un tiers (Hervé, 23/12/2026) : titre, tours tenus (ronds), où on en est ; la consigne entière au survol.
  *  Ouvert en grand tant qu'il reste un homme à placer, où il remplace l'explication de la fenêtre d'arrivée (choix A d'Hervé, 26/12/2026). */
