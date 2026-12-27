@@ -2,6 +2,7 @@
    (Hervé, 14/12/2026 ; 10 au lieu de 8 le 26/12/2026 : un cavalier touchait l'archer dès le 2e tour une fois sur deux). */
 import { rng, level, stats, guarded, malus, maitre, replisOuverts, VALEUR, WEAPONS, TERRAINS, unitLabel } from './board';
 import type { AiLevel, Combat, CombatResult, Game, KanaboMode, Player, Resolver, Stats, Style, TerrainKey, Unit, UnitType, WeaponKey } from './board';
+import type { Bande } from './embuscades';
 
 /** Largeur (W, colonnes x) et longueur (H, rangées y) de l'arène ; les clans partent des rangées y = 0 et y = H - 1. */
 export const W = 6, H = 10;
@@ -28,7 +29,7 @@ const VAL = VALEUR;
 const SLOTS = [[2], [1, 4], [0, 2, 4], [0, 2, 3, 5]];
 
 export interface Fighter extends Pos {
-  id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number;
+  id: number; owner: Player; type: UnitType; weapon: WeaponKey; side: 'att' | 'def'; s: Stats; name?: string; portrait?: number; /** homme sans clan d'une embuscade */ bande?: Bande;
   hp: number; max: number; move: number; bow: boolean; /** portée de l'arc en moins (œil blessé, campagne) */ rangeMod?: number; /** kits de soin (campagne) */ kit?: number; cleave: boolean; pierce: boolean; push: boolean; kills: number;
   /** Bonus/malus du terrain et de la zone de départ, déjà comptés dans s et move (pour les flèches de la fiche). */
   mods?: Mods;
@@ -127,7 +128,7 @@ export function create(c: Combat, opts: { seed?: number; kanabo?: KanaboMode; ai
     add('move', Math.max(1, mv + leg) - Math.max(1, MOVE[u.type] + mvtArme(u.type, u.weapon)), T);
     if (leg) add('move', Math.max(1, mv) - Math.max(1, mv + leg), 'blessure');
     const W = WEAPONS[u.weapon], bord = side === 'def' ? defRow : H - 1 - defRow;
-    return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, side, s: st, hp: Math.max(1, st.hp - (u.perdu || 0)), max: st.hp, move: Math.max(1, mv),
+    return { mods, level: level(u.xp), id: u.id, owner: u.owner, type: u.type, weapon: u.weapon, name: u.name, portrait: u.portrait, ...(u.bande ? { bande: u.bande } : {}), side, s: st, hp: Math.max(1, st.hp - (u.perdu || 0)), max: st.hp, move: Math.max(1, mv),
       bow: !!W.bow, ...(eye && W.bow ? { rangeMod: -eye } : {}), ...(u.kit ? { kit: u.kit } : {}), ...(u.renom ? { renom: true } : {}), cleave: !!W.cleave, pierce: !!W.pierce, push: u.weapon === 'kanabo', kills: 0, x: SLOTS[n - 1][i], y: bord, bord };
   };
   const F = c.def.map((u, i) => mk(u, 'def', i, c.def.length)).concat(c.att.map((u, i) => mk(u, 'att', i, c.att.length)));
@@ -236,7 +237,7 @@ const devant = (pos: Pos, t: Pos, elan?: number[][]) => !!elan && dist(pos, t) =
 /** Un allié de l'attaquant touche-t-il déjà la cible ? */
 const aDeux = (A: ArenaState, f: Fighter, t: Fighter) => alive(A, f.side).some(o => o.id !== f.id && dist(o, t) === 1);
 /** Ashigaru qui en touche un autre de son camp. */
-export const coteACote = (A: ArenaState, t: Fighter, pos: Pos = t) => t.type === 'soldat' && alive(A, t.side).some(o => o.id !== t.id && o.type === 'soldat' && dist(o, pos) === 1);
+export const coteACote = (A: ArenaState, t: Fighter, pos: Pos = t) => t.type === 'soldat' && !t.bande && alive(A, t.side).some(o => o.id !== t.id && o.type === 'soldat' && dist(o, pos) === 1);
 /** Bonus « côte à côte » en vigueur : perdu dès que deux ennemis touchent l'ashigaru, car il est alors à deux contre un. */
 export const coteActif = (A: ArenaState, t: Fighter) => coteACote(A, t) && alive(A).filter(o => o.side !== t.side && dist(o, t) === 1).length < 2;
 /** Rempart (choix d'Hervé, 26/12/2026, à la place de « Protéger », qui coûtait l'attaque et ne servait presque jamais) :

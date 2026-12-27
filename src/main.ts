@@ -1,6 +1,9 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
 import { heurePartie, poserHeure } from './ui/heures';
-import { aspectAdverse, poserAdversaire } from './ui/blason';
+import { aspectAdverse, poserAdversaire, SANS_CLAN } from './ui/blason';
+import { PRISE, combat as combatDeRoute, graine, tomber, type Bande } from './engine/embuscades';
+import { newCampaign } from './engine/campaign';
+import { effacerEmbuscade, ouvrirEmbuscade, poserEmbuscade, retirerEmbuscade } from './ui/embuscade';
 import { poserSaison, saisonOn, saisonPartie } from './ui/saisons';
 import { fondOn, lieuPartie, poserLieu } from './ui/lieux';
 import './style.css';
@@ -60,7 +63,7 @@ import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -90,7 +93,7 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
 /** Bataille de campagne finie sur le plateau, sans combat dans l'arène (objectif rempli, combats réglés tout seuls) : l'étendard y dit aussi ce qu'elle rapporte. */
 let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
-function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; quitterGuide(); }
+function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; piege = null; retirerEmbuscade(); quitterGuide(); }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
   setTimeout(() => { if (n !== partieNo) return; if (menuEnJeu) enAttente.push(fn); else fn(); }, ms);
@@ -132,6 +135,8 @@ let campSetup = false, campBattle = false, campReports: CombatReport[] = [], cam
 /** La page de composition ouverte est celle des « Trois provinces » (Hervé, 24/12/2026). */
 let conquete = false;
 
+/** Embuscade en cours (27/12/2026) : un combat de l'arène sans plateau, entre deux provinces ; `fin` le rend à la campagne. */
+let piege: { fin: (units: Unit[], rep: CombatReport) => void } | null = null;
 /** Première bataille guidée (choix C d'Hervé, 26/12/2026 ; src/ui/guide.ts) : jamais enregistrée, et tes réglages (`avant`) reviennent à la fin. */
 let guide: Guide | null = null, avant: { aiLevel: S.AiLevel; combatMode: CombatMode } | null = null, guideAttente = 0;
 /** Ce joueur connaît déjà le jeu : on ne lui propose plus d'apprendre. Même clé que l'ancien tutoriel : qui a déjà joué n'est pas interrogé. */
@@ -242,7 +247,7 @@ let viewTurn = -1, ouverte: S.Game | null = null, chargee = false;
 const plateauPret = () => !want3d() || (!!b3d && b3d.frames > 0 && b3d.figurines !== 'charge' && b3d.objets !== 'charge');
 /** Écran de chargement (Hervé, 24/12/2026) : avant la première bataille seulement, et seulement si quelque chose manque encore. */
 function attendreBataille() {
-  if (chargee || enChargement() || window.kenbuFast || atelier || g.phase === 'setup' || !$('accueil').hidden || !$('campagne').hidden) return;
+  if (chargee || enChargement() || window.kenbuFast || atelier || piege || g.phase === 'setup' || !$('accueil').hidden || !$('campagne').hidden) return;
   if (plateauPret()) { chargee = true; return; }
   let images = -1; // une fois tout reçu, on attend encore deux images dessinées : la première est longue à préparer
   chargement({
@@ -494,6 +499,14 @@ $('arena3d').addEventListener('pointermove', e => { const p = e as PointerEvent;
 // ---------- première bataille guidée ----------
 /** Bataille guidée lancée par l'administrateur (F9) : les petits papiers des bonus reviennent tous, comme pour un nouveau joueur, sans toucher à ceux du vrai joueur. */
 let essaiGuide = false, bonusEssai: string | null = null;
+/** Atelier (F9) : une embuscade, autant de fois qu'on veut ; rien n'est enregistré, et l'accueil revient à la fin. */
+function essayerEmbuscade(bande: Bande) {
+  quitterAtelier(); $('modalBody').innerHTML = ''; combatMode = 'arene';
+  const rand = S.rng(Date.now() % 99991), au = <T>(l: readonly T[]) => l[Math.floor(rand() * l.length)], clan = Names.fillIdentities([{ type: 'roi', weapon: 'katana' }, { type: 'hatamoto', weapon: 'nodachi' }, { type: 'soldat', weapon: 'yumi' }] as ClanEntry[], rand);
+  const c = newCampaign({ seed: Math.floor(rand() * 99990) + 1, mode: 'normal', ai: aiLevel, clan, recit: false }), pays = bande === 'nobushi' ? ['montagne', 'foret'] : ['plaine', 'delta'], n = au(c.nodes.filter(x => x.step > 1 && x.kind !== 'chateau' && (bande === 'chasseurs' || pays.includes(x.relief)))) || c.nodes[1];
+  tomber(c, n.id, bande);
+  jouerEmbuscade(combatDeRoute(c), graine(c), bande, n.province, aiLevel, au(['aube', 'crepuscule'] as const), au(['printemps', 'ete', 'automne', 'hiver'] as const), au(['temple', 'hameau', 'torrent'] as const), () => showAccueil());
+}
 function essayerGuide(question: boolean) {
   quitterAtelier(); essaiGuide = true;
   if (question) demanderGuide(); else lancerGuide();
@@ -805,9 +818,14 @@ function selChip() {
     + chiffres([[st.att, 'Attaque'], [st.def, 'Défense', garde ? '<sup title="Bonus de défense : n\'a jamais quitté sa zone">+1</sup>' : ''], [known ? st.dmg : '?', 'Dégâts'], [known ? st.init : '?', 'Initiative']])
     + `</span><i class="bv"></i>${terrChip(t)}`;
 }
+/** Un combattant dans une phrase : « Goro », « le chef », « un nobushi » ; avec `de` : « de Goro », « du chef », « d'un nobushi ». */
+function nomme(f: { name?: string; type: S.UnitType; bande?: string }, de = false) {
+  const n = f.name || S.TYPES[f.type].name;
+  return f.bande ? (n === 'Chef' ? (de ? 'du chef' : 'le chef') : (de ? 'd\'' : '') + 'un ' + n.toLowerCase()) : (de ? 'de ' : '') + n;
+}
 /** Nom, rang, arme et vie d'un pion dans un bandeau PC. */
-function bidHtml(u: { owner: Player; type: S.UnitType; name?: string }, arme: string, hp: number, max: number, plus = '', total = false) {
-  return `<span class="bid"><span class="bnm"><b class="who">${esc(u.name || S.TYPES[u.type].name)}</b><span class="bty">${rankIcon(u.type, 17)}<span>${S.TYPES[u.type].name}, ${esc(arme.toLowerCase())}</span></span>${plus}</span><span class="bpv">${lames(u.owner, hp, max)}<b title="Points de vie">${hp > 0 ? hp + (total ? `<small>/${max}</small>` : '') : 'tombé'}</b></span></span>`;
+function bidHtml(u: { owner: Player; type: S.UnitType; name?: string; bande?: string }, arme: string, hp: number, max: number, plus = '', total = false) {
+  return `<span class="bid"><span class="bnm"><b class="who">${esc(u.name || S.TYPES[u.type].name)}</b><span class="bty">${u.bande ? '' : rankIcon(u.type, 17)}<span>${u.bande ? 'Sans clan' : S.TYPES[u.type].name}, ${esc(arme.toLowerCase())}</span></span>${plus}</span><span class="bpv">${lames(u.owner, hp, max)}<b title="Points de vie">${hp > 0 ? hp + (total ? `<small>/${max}</small>` : '') : 'tombé'}</b></span></span>`;
 }
 /** Chip du terrain : l'ouvrir montre les effets des quatre terrains. */
 function terrChip(t?: TerrainKey) {
@@ -847,7 +865,7 @@ function arenaBar(bar: HTMLElement) {
 function arenaBand() {
   const p = arenaParts(), view = arena!, A = view.A, { f, mine, s, over } = p, W = S.WEAPONS[s.weapon], hp = Math.max(0, shp(s));
   const mod = (k: Arena.ModKey) => { const m = s.mods?.[k]; return m ? `<em class="${m.v > 0 ? 'up' : 'dn'}" title="${m.v > 0 ? '+' : '−'}${Math.abs(m.v)} : ${esc(m.why)}">${m.v > 0 ? '▲' : '▼'}</em>` : ''; };
-  const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(f.name || S.TYPES[f.type].name)} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, '', true)}`
+  const sheet = `<div class="asheet p${s.owner} ${hp <= 0 ? 'dead' : ''}" id="asheet" data-fig="${s.id}"><button class="bvis" data-fig="${s.id}" aria-label="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}" title="${s.id === A.active ? "Montrer ce pion dans l'arène" : "Revenir au pion qui joue"}">${portraitHtml(s, 96, hp <= 0)}</button>${f && s.id !== f.id ? `<span class="breg">Tu regardes ce pion, ${esc(nomme(f))} joue</span>` : ''}${bidHtml(s, W.name, hp, s.max, '', true)}`
     + chiffres(([['att', 'Attaque'], ['def', 'Défense'], ['dmg', 'Dégâts'], ['move', 'Mouvement']] as [Arena.ModKey, string][]).map(([k, n]) => [statVal(s, k), n, mod(k)])) + '</div>';
   const tile = (id: number) => { const x = Arena.fighter(A, id)!, h = Math.max(0, shp(x)), nom = `${esc(figLine(x))}${h ? '' : ', tombé'}`;
     return `<button class="ftile p${x.owner} ${id === arenaFocus ? 'focus' : ''} ${h ? '' : 'dead'}" data-fig="${id}" aria-label="${nom}" title="${nom} · INI ${x.s.init}"><span class="frk">${portraitHtml(x, 66, !h)}${embleme(x.owner)}</span>${lames(x.owner, h, x.max)}</button>`; };
@@ -858,7 +876,7 @@ function arenaBand() {
   let act: string;
   if (over) act = `<div class="bact fini">${sceau('aNext', 'Continuer')}</div>`;
   else if (view.auto) act = `<div class="bact"><span class="bpas"><b>Ton clan se bat seul</b></span><button id="aMain" class="blien">Reprendre la main</button>${vite}${auto}</div>`;
-  else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour de ${esc(f!.name || S.TYPES[f!.type].name)}` : 'Un instant…'}</b>${f!.owner ? '<span>clan adverse</span>' : ''}</span>${auto}</div>`;
+  else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour ${esc(nomme(f!, true))}` : 'Un instant…'}</b>${f!.owner ? `<span>${f!.bande ? 'sans clan' : 'clan adverse'}</span>` : ''}</span>${auto}</div>`;
   else {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.arme);
     const undo = A.moved && view.prev ? picto('aUndo', ANNULER, 'Annuler le déplacement', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`, 'Retour arrière') : '';
@@ -1089,18 +1107,42 @@ function finishTurn() {
 }
 function nextArena() {
   const c = queue.shift();
+  if (piege && !c) { const { fin } = piege, u = g.units, r = reports[0]; piege = null; campBattle = false; arena = null; loadSettings(); $('modal').hidden = true; finDeCombat(); return fin(u, r); }
   if (!c) { arena = null; return afterCombats(); }
   arenaNo++;
-  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style, repli: S.replisOuverts(g, c) }), prev: null, done: false }; suivreCadence();
+  arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style, repli: piege ? undefined : S.replisOuverts(g, c) }), prev: null, done: false }; suivreCadence();
   if (atelier) { /* l'atelier change d'arène sans cesse : pas de gong à chaque fois */ } else jouer('A20');
+  if (piege) return guetter();
   busy = false; render(); arenaTick();
+}
+/** Un combat de route, sans plateau : trois hommes au plus contre des bandits, puis `fin`. */
+const jouerEmbuscade: CampHost['playEmbuscade'] = (c, graine, bande, province, ai, heure, saison, lieu, fin) => {
+  nouvellePartie(); campBattle = true; piege = { fin }; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai; seed = graine;
+  g = S.newGame({ seed }); g.units = [...c.att, ...c.def]; g.clan = SANS_CLAN; g.kanabo = kanabo; g.phase = 'play'; g.turn = turnWho = 1; S.useGame(g);
+  clan = []; placing = null; sel = null; busy = false; log = []; arena = null; newChosen = true; reports = []; queue = [];
+  hideAccueil(); $('modal').hidden = true;
+  if (combatMode === 'auto') { reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed, { 1: aiLevel })(c, g))); return nextArena(); }
+  poserAdversaire(SANS_CLAN); poserEmbuscade(bande, province); queue = [c]; nextArena();
+};
+/** Embuscade : on attend l'arène en relief derrière l'encre, puis la caméra passe derrière les bandits avant que le combat commence (choix B d'Hervé, 27/12/2026). */
+function guetter() {
+  const A = arena!.A, n = partieNo, ici = () => n === partieNo && arena?.A === A, t0 = performance.now(); busy = true; render();
+  const jouer3 = () => { if (ici()) arenaTick(); };
+  const essai = () => {
+    if (!ici()) return;
+    if (want3d() && !a3d && performance.now() - t0 < 20000) { setTimeout(essai, 100); return; }
+    if (a3d && want3d()) { render(); if (a3d.guet(ouvrirEmbuscade, effacerEmbuscade, jouer3)) return; }
+    if (window.kenbuFast) { retirerEmbuscade(); jouer3(); return; }
+    ouvrirEmbuscade(); setTimeout(() => { if (ici()) { effacerEmbuscade(); jouer3(); } }, 2600); // moins de mouvements, ou plan simple : le texte seul, un instant
+  };
+  essai();
 }
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
 function finDeCombat() {
   if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
   const v = !coupEssai && arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
-  const koku = () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
+  const koku = piege ? () => (gagneCombat(A!) ? { total: PRISE, parEnnemi: 0 } as GainKoku : null) : () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
   const plan = (x: number, y: number) => { const m = ($('board') as unknown as SVGSVGElement).getScreenCTM(); return m && new DOMPoint(x, y).matrixTransform(m); };
   gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
@@ -1192,7 +1234,7 @@ function drawArena() {
     $('board').innerHTML = '';
     a3d.update({ key: arenaKey(A), scenes: (coupEssai || commandes.scenes && !atelier) && !view.auto && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), bande: !!o.bande, garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
     return;
   }
@@ -1227,7 +1269,7 @@ function drawArena() {
 const arenaKey = (A: Arena.ArenaState) => `${arenaNo}|${A.terrain}|${[...A.obs].sort().join(';')}`;
 /** PV montrés : en relief, ceux d'avant le coup tant que l'attaque n'a pas porté (Hervé, 21/12/2026 : les PV baissaient avant l'animation). */
 function shp(o: Arena.Fighter) { return arena && a3d && want3d() ? a3d.shownHp(arenaKey(arena.A), o.id, o.hp) : o.hp; }
-function figLine(o: Arena.Fighter) { return `${o.name ? o.name + ', ' : ''}${S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
+function figLine(o: Arena.Fighter) { return `${o.name ? o.name + ', ' : ''}${o.bande ? 'sans clan' : S.TYPES[o.type].name}${o.owner === 1 ? ' (IA)' : ''} · ${S.WEAPONS[o.weapon].name}`; }
 // Effets du terrain dans l'arène (étiquette posée sur l'arène). Chiffres lus dans les règles.
 let arenaTerrOpen = false;
 /** Étiquette du terrain sous l'arène : la toucher affiche ses effets (ils ne sont plus dans le panneau). */
@@ -1260,8 +1302,8 @@ function arenaParts() {
       : tg.length ? 'Clique sur un ennemi marqué d\'un chiffre rouge : il donne ses PV perdus.' + extra
       : 'Aucun ennemi à portée : termine l\'action.';
     if (!A.moved) { // quitter un ennemi plus vif, ou aussi vif, coûte un coup
-      const vifs = Arena.alive(A).filter(e => Arena.retient(e, f!)).map(e => esc(e.name || S.TYPES[e.type].name));
-      if (vifs.length) hint += ` Si tu t'éloignes de ${vifs.join(' et de ')}, ${vifs.length > 1 ? 'ils te frappent' : 'il te frappe'}.`;
+      const vifs = Arena.alive(A).filter(e => Arena.retient(e, f!)).map(e => esc(nomme(e, true)));
+      if (vifs.length) hint += ` Si tu t'éloignes ${vifs.join(' et ')}, ${vifs.length > 1 ? 'ils te frappent' : 'il te frappe'}.`;
       else if (f!.type === 'cavalier' && !f!.bow && A.terrain !== 'riziere') hint += ' Deux cases en ligne droite avant de frapper : charge, DÉG +1.';
     }
   }
@@ -1462,7 +1504,7 @@ function ouvrirAtelier() {
       A.active = a.id; A.idx = A.order.indexOf(a.id); arenaNo++; arena = { c, A, prev: null, done: false }; coupEssai = busy = true; document.body.classList.add('atelier-coup'); suivreCadence(); render();
     },
     jouerCoup(e) { if (!arena || !a3d || !coupEssai) return false; a3d.sceneVoulue = e.scene; Arena.doAttack(arena.A, 951); arenaTick(); return a3d.enScene(); },
-    quitter: quitterAtelier, guide: essayerGuide, usages: () => ouvrirUsages(undefined, true),
+    quitter: quitterAtelier, guide: essayerGuide, embuscade: essayerEmbuscade, usages: () => ouvrirUsages(undefined, true),
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
 /** Fin d'un coup décisif de l'atelier : le jeu tire de nouveau ses scènes lui-même. */
@@ -1481,6 +1523,7 @@ initCampaign({
     clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },
+  playEmbuscade: jouerEmbuscade,
   village, home(note) { showAccueil(note); },
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });

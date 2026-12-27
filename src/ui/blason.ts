@@ -2,7 +2,8 @@
  *  Shiranami, Akagiri et Homura (Hervé, 26/12/2026) : lune sur la mer, renard, trois langues de feu ; signes de kenbu/sources/etendards/signes-<clan>.png.
  *  Ton camp est toujours Hishi. Le camp adverse prend l'aspect du clan rencontré ; les clans sans dessin à eux gardent celui de Mitsuboshi.
  *  Les tableaux ci-dessous sont partagés par tout l'affichage et changés sur place par `poserAdversaire`. Aucune règle ici. */
-export type Aspect = 'mitsuboshi' | 'kurogane' | 'yukishiro' | 'shiranami' | 'akagiri' | 'homura';
+/** `bandits` : les hommes sans clan des embuscades (Hervé, 27/12/2026) ; toile écrue sale, aucun emblème, un simple trait. */
+export type Aspect = 'mitsuboshi' | 'kurogane' | 'yukishiro' | 'shiranami' | 'akagiri' | 'homura' | 'bandits';
 export interface Blason {
   /** couleur du clan (toile, fond de l'emblème, anneau au sol) et signes posés dessus */
   fond: string; signe: string;
@@ -32,7 +33,11 @@ export const BLASONS: Record<Aspect, Blason> = {
   // signes à l'encre sur toile claire ; cerné d'encre : le brun se perdrait dans l'herbe dorée
   homura: { fond: '#b57b43', signe: '#1c1513', clair: '#d9a866', papier: '#74471c', zone: '#b5702c', rang: '#b5702c', cerne: '#241c1a',
     mon: '<g transform="translate(3.5 3.5) scale(.13)"><path fill="#1c1513" d="M22 98C49 88.1 47.9 68.2 26.3 57.1C16.2 50.9 14.8 43.4 21.3 36C-3.9 44.7 -0.3 59.6 4 70.1C8.3 81.3 7.6 91.8 22 98Z"/><path fill="#1c1513" d="M50 100C17 83.7 18.3 51 44.7 32.7C57 22.5 58.8 10.2 50.9 -2C81.7 12.3 77.3 36.8 72 54.1C66.7 72.5 67.6 89.8 50 100Z"/><path fill="#1c1513" d="M80 98C53 88.7 54.1 70.2 75.7 59.7C85.8 53.9 87.2 47 80.7 40C105.9 48.1 102.3 62 98 71.9C93.7 82.3 94.4 92.2 80 98Z"/></g>', armure: { cordons: [0.74, 0.42, 0.18], toile: [0.27, 0.23, 0.21], robe: [0.27, 0.22, 0.19] } },
+  bandits: { fond: '#544d44', signe: '#cfc3aa', clair: '#cfc3aa', papier: '#544d44', zone: '#544d44', rang: '#6b6256', cerne: '#241c16', bord: '#cfc3aa',
+    mon: '<path d="M4.6 10H15.4" stroke="#cfc3aa" stroke-width="2.4" stroke-linecap="round"/>', armure: { cordons: [0.47, 0.42, 0.34], toile: [0.42, 0.36, 0.28], robe: [0.46, 0.34, 0.26] } },
 };
+/** Nom d'emprunt des hommes sans clan dans une partie (`Game.clan`). */
+export const SANS_CLAN = 'Bandits';
 export const aspectDe = (clan?: string): Aspect => { const k = (clan || '').toLowerCase(); return k in BLASONS ? k as Aspect : 'mitsuboshi'; };
 
 const M = BLASONS.mitsuboshi;
@@ -52,7 +57,7 @@ const suite: ((a: Aspect) => void)[] = [];
 export function auChangement(f: (a: Aspect) => void) { suite.push(f); f(aspect); }
 /** Adversaire de la bataille : son nom et son aspect. `clan` absent (partie simple) : Mitsuboshi. */
 export function poserAdversaire(clan?: string) {
-  CLAN_NAME[1] = 'Clan ' + (clan || 'Mitsuboshi');
+  CLAN_NAME[1] = clan === SANS_CLAN ? 'Sans clan' : 'Clan ' + (clan || 'Mitsuboshi');
   const a = aspectDe(clan); if (a === aspect) return;
   const b = BLASONS[aspect = a];
   TEAM[1] = b.fond; SIGNE[1] = b.signe; CLAIR[1] = b.clair; ZONE[1] = b.zone; RANK_COL[1] = b.rang;

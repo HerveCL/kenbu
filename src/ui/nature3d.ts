@@ -468,7 +468,11 @@ export interface NatureArenaOpts { style?: 'sol' | 'avant'; fondu?: boolean; her
   /** Nénuphars peints (image Gemini d'Hervé, 20/12/2026), à plat sur l'eau du marais ; sans elle, ceux du code. */
   nen?: THREE.Texture;
   /** Eau vivante du marais (essais du 21/12/2026, ?eau=A|B) : style et carte des vagues ; sans elle, l'eau d'avant. */
-  eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color } }
+  eau?: { style: 'A' | 'B'; vagues: THREE.Texture; soleil?: THREE.Vector3; fond?: THREE.Color };
+  /** Embuscade : la caméra commence derrière les bandits, à droite ; aucun arbre ne doit les cacher (embuscades, 27/12/2026). */
+  guet?: boolean }
+/** Arbre ou gros rocher qui cacherait les bandits quand la caméra commence derrière eux. */
+export const devantLeGuet = (p: { x: number; z: number; h: number }, hx: number, hz: number) => p.h > 0.5 && p.x > hx * 0.8 && p.z > -hz * 1.15;
 export interface SolCouche { map: THREE.Texture; normal?: THREE.Texture }
 /** Sols peints (src/assets/sols, LISEZMOI) : noms des fichiers. */
 export type SolNom = 'peint-roche' | 'peint-prairie' | 'peint-mousse' | 'peint-vase';
@@ -650,7 +654,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   }[terrain];
   const base = themed ? C[0] : { plaine: COL.meadow, bambou: COL.bambooFloor, colline: COL.rock, riziere: COL.mud }[terrain];
   const fade = (x: number, z: number) => o.fondu ? 1 - smooth(2.4, 4.2, dEdge(x, z) + (vnoise(x * 0.7, z * 0.7, 71) - 0.5) * 1.2) : 1;
-  const dehors = { hf, dEdge, bruit: vnoise, eau: wet ? Y : undefined }, auLoin = loin ? planterLointain(terrain, hx, hz, o.sol?.variante || 0, dehors) : [], ombre = ombreLointaine(auLoin);
+  const dehors = { hf, dEdge, bruit: vnoise, eau: wet ? Y : undefined }, auLoin = loin ? planterLointain(terrain, hx, hz, o.sol?.variante || 0, dehors).filter(p => !o.guet || !devantLeGuet(p, hx, hz)) : [], ombre = ombreLointaine(auLoin);
   const S = loin ? 48 : 40, geo = new THREE.PlaneGeometry(S, S, S * 5.5, S * 5.5); geo.rotateX(-Math.PI / 2);
   if (loin) { const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 0.5 + (u.getX(i) - 0.5) * S / 40, 0.5 + (u.getY(i) - 0.5) * S / 40); } // plus grand (écran très large, caméra au plus bas), même peinture à la même échelle
   const CS = o.fondu ? 4 : 3, pos = geo.attributes.position, ca = new Float32Array(pos.count * CS), tmp = new THREE.Color();
@@ -806,6 +810,7 @@ export function natureArena(ex: number, ez: number, terrain: TerrainKey, o: Natu
   if (!wet) out.add(E.grass(themed && terrain !== 'plaine' ? 1200 : 2500, rr => { const x = (rr() - 0.5) * (ex + 6), z = (rr() - 0.5) * (ez + 6), dedans = dEdge(x, z) < 0;
     if (dedans && vnoise(x * 1.3, z * 1.3, 5) < 0.62) return null; if (rr() > fade(x, z)) return null; return [x, hf(x, z) - 0.01, z, dedans ? 0.5 : 1.2]; }, 5)); // herbe rase sur les cases, par plaques
   if (loin) { // au-delà : le même pays, sans coupure
+    if (o.guet) for (let i = poses.length - 1; i >= 0; i--) if (devantLeGuet(poses[i], hx, hz)) poses.splice(i, 1);
     poses.push(...auLoin);
     if (terrain !== 'plaine' || o.herbes !== false) out.add(herbesLointaines(terrain, hx, hz, terrain === 'plaine' ? herbesDeSaison(E.SECHE) : terrain === 'colline' ? herbesDeSaison([...E.SECHE.slice(0, 2), ...E.VERTE.slice(0, 2)]) : herbesDeSaison(E.VERTE), dehors));
   }
