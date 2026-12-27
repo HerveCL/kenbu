@@ -60,6 +60,15 @@ async function tour(width, height) {
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.step = 4; c.recit.tues = 11; c.koku = 20; d.goto('camp'); }); await click('[data-act=map]'); await page.waitForSelector('.r-comptes'); await verifie('comptes-attente');
   await click('.hrep[data-r=deux]'); await verifie('comptes-deux'); await click('.hrep[data-r=nous]'); await lire('comptes'); const cp = await jeu(); if (cp.koku !== 14 || !cp.double) dit('comptes mal réglés ' + JSON.stringify(cp));
   await lire('insigne'); if ((await jeu()).ecran !== 'carte') dit('après les pages, pas de carte'); await click('[data-act=acte]'); if (!/Usugumo/.test(await texte('.r-acte .rtxt'))) dit('la signature retirée manque sur l\'acte relu');
+  // les demandes de Mikawa (Hervé, 27/12/2026) : une page du même carnet, la première année et les suivantes, sans l'histoire
+  const mikawa = (step, annee, koku) => camp(([step, annee, koku]) => { const d = window.kenbuDebug.campDebug, c = d.c; c.annee = annee; if (annee > 1) { c.recit = undefined; c.annees = [{ annee: 1, gagnee: true, rival: 'Kurogane' }]; } c.path = [c.nodes[0].id]; for (let s = 1; s < step; s++) c.path.push(c.nodes.find(n => n.step === s).id); c.step = step; c.koku = koku; c.demandes = undefined; if (c.recit) c.recit.vus.push('insigne'); d.goto('camp'); }, [step, annee, koku]);
+  const tresor = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, moins: !!c.demandes?.moins }; });
+  await click('[data-act=map]'); await mikawa(6, 1, 31); await click('[data-act=map]'); await page.waitForSelector('.r-pont,.r-recolte'); const du = await page.$('.r-pont') ? ['pont', 23] : ['recolte', 19];
+  if (!/automne 1538/.test(await texte('.hhaut'))) dit('date de la demande : ' + await texte('.hhaut')); if (await page.$('[data-act=recitSuite]')) dit('on tourne la demande sans avoir répondu'); await click('.hrep[data-r=non]'); await click('.hrep[data-r=oui]'); await lire(du[0]);
+  const t = await tresor(); if (t.koku !== du[1] || t.moins) dit('demande payée mal comptée ' + JSON.stringify(t));
+  await mikawa(4, 2, 5); await click('[data-act=map]'); await page.waitForSelector('.r-recolte'); if (!/été 1539/.test(await texte('.hhaut'))) dit('date de la deuxième année : ' + await texte('.hhaut'));
+  if (!await page.$('.hrep[data-r=oui]:disabled') || !/Il te manque 7 koku/.test(await texte('.hreps'))) dit('demande trop chère sans sa raison'); await click('.hrep[data-r=non]'); await verifie('recolte-non'); await click('[data-act=recitSuite]'); await page.waitForSelector('.cmapcv'); if (!(await tresor()).moins) dit('refus sans effet');
+  await mikawa(6, 2, 31); await click('[data-act=map]'); await page.waitForSelector('.r-pont'); await click('.hrep[data-r=oui]'); await verifie('pont-oui');
   await page.close();
 }
 await Promise.all([[1920, 1080], [1366, 768], [1100, 600]].map(([w, h]) => tour(w, h).catch(e => { erreurs.push(e.message); console.log('✗', w, e.message.slice(0, 400)); })));
