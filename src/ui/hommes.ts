@@ -12,15 +12,19 @@ import { laisse } from './armes';
 import { courte, nomArme } from './armesTexte';
 import { ABREGE } from './bandeau';
 import { armeSvg } from './dessinArmes';
-import { rankIcon } from './pictos';
+import { rankIcon, troupeIcon } from './pictos';
 import { portraitHtml } from './portraits';
 
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 export const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
 export const etoiles = (xp: number) => { const n = S.level(xp); return `<span class="et" role="img" aria-label="Niveau ${n}">${[2, 3, 4].map(k => `<i class="${k > n ? 'v' : ''}">${k > n ? '☆' : '★'}</i>`).join('')}</span>`; };
 export const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang">${rankIcon(m.type, 14)}${S.TYPES[m.type].name}${etoiles(m.xp || 0)}</span>`;
+/** Le même rang quand les hommes sont nombreux : le sigle de la troupe à la place de son nom, qui vient au survol. */
+export const rangSerre = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang" title="${S.TYPES[m.type].name}">${rankIcon(m.type, 14)}${troupeIcon(m.type, 17)}${etoiles(m.xp || 0)}</span>`;
 /** Plaies qui restent, une goutte vermillon et des mots. */
 const PLAIE: Record<S.WoundKey, string> = { bras: 'Bras, ATT −1', jambe: 'Jambe, MVT −1', cotes: 'Côtes, PV −2', oeil: 'Œil, INI −1', cicatrice: 'Cicatrice' };
+/** Les plaies sur une seule ligne, chiffres seuls, là où les hommes sont nombreux ; les mots entiers au survol. Une cicatrice n'enlève rien : au survol seulement. */
+export const plaiesCourtes = (m: Member) => { const l = m.wounds.filter(w => w !== 'cicatrice'); return l.length ? `<span class="hplaie" title="${m.wounds.map(w => PLAIE[w]).join(' ; ')}">${l.map(w => PLAIE[w].split(', ')[1]).join(', ')}</span>` : ''; };
 export const plaies = (m: Member) => m.wounds.map(w => `<span class="hplaie${w === 'cicatrice' ? ' cic' : ''}">${PLAIE[w]}</span>`).join('');
 /** La vie d'un homme, telle que la galerie la raconte. */
 export const histoire = (m: { type: S.UnitType; portrait: number }) => personnage(0, m.type, m.portrait).histoire;

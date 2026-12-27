@@ -14,7 +14,7 @@ import { armeCarnet } from './armes';
 import { courte, nomArme } from './armesTexte';
 import { armeSvg } from './dessinArmes';
 import { boutonVisage } from './galerie';
-import { bandeClan, dernier, esc, histoire, parRang, plaies, por, rang } from './hommes';
+import { bandeClan, dernier, esc, histoire, parRang, plaies, plaiesCourtes, por, rang, rangSerre } from './hommes';
 import { chevIcon, kokuIcon, rankIcon } from './pictos';
 import { portraitHtml } from './portraits';
 import { weaponPicto } from './weaponArt';
@@ -100,20 +100,20 @@ function pageAdieux(c: Campaign) {
 function pageDepart(c: Campaign) {
   const l = A.disponibles(c), part = A.partants(c), reste = l.filter(m => !part.includes(m)), libre = A.placeDepart(c), chef = A.sansChef(c), non = A.empeche(c);
   const arme = (m: Member) => { const a = A.armeDe(c, m); return a ? `<button class="harmeb" data-act="armes" data-arme="${a.id}" title="${esc(nomArme(a))} : voir les armes du clan"><span class="harme">${armeSvg(a, 'centre')}</span><span class="hanom"><b>${esc(a.surnom || S.WEAPONS[a.type].name)}</b><small>${esc(courte(a))}</small></span></button>` : ''; };
-  const carte = (m: Member) => {
+  const carte = (m: Member, court = false, sigle = false) => {
     const on = part.includes(m), qui = `data-cid="${m.cid}"`, trop = !on && S.TYPES[m.type].cost > libre, wc = (k: S.WeaponKey) => `<button class="wc${m.weapon === k ? ' on' : ''}" data-act="armeNeuf" ${qui} data-wpn="${k}" title="${titreArme({ type: m.type, weapon: k })}" aria-label="${titreArme({ type: m.type, weapon: k })}">${weaponPicto(k, 22)}</button>`;
     return `<div class="hc${on ? ' part' : ''}">${m.neuf ? `<div class="hqui">${por(m, '', boutonVisage(`data-act="visage" ${qui}`, m.name))}<button class="hrend" data-act="rendre" ${qui} title="Un clic : ${esc(m.name)} redevient prétendant"><b class="on">${esc(m.name)}</b></button></div>`
       : `<button class="hqui" data-act="choisir" ${qui} aria-pressed="${on}" title="${trop ? 'La levée ne suffit pas : laisse d\'abord un homme à Mikawa' : on ? 'Il part. Un clic : il reste à Mikawa' : 'Il reste. Un clic : il part'}">${por(m)}<b class="${on ? 'on' : ''}">${esc(m.name)}</b></button>`}
-      <div class="hinfos">${rang(m)}${arme(m)}${m.neuf ? `<div class="harmes">${S.WEAPON_KEYS.map(wc).join('')}</div>` : ''}${plaies(m)}
+      <div class="hinfos">${sigle ? rangSerre(m) : rang(m)}${arme(m)}${m.neuf ? `<div class="harmes">${S.WEAPON_KEYS.map(wc).join('')}</div>` : ''}${court ? plaiesCourtes(m) : plaies(m)}
       ${chef && !m.neuf ? `<button class="hnomme" data-act="nommerHiver" ${qui}>Nommer taishō</button>` : ''}</div></div>`;
   };
   const neufs = A.pretendants(c).map(p => { const trop = S.TYPES[p.type].cost > libre;
     return `<div class="hc${trop ? ' non' : ''}"><button class="hqui" data-act="appeler" data-type="${p.type}" ${trop ? 'disabled title="La levée ne suffit pas"' : `title="${esc(histoire(p))}"`}>${por(p)}<b>${esc(p.name)}</b></button><div class="hinfos"><span class="hrang">${rankIcon(p.type, 14)}${S.TYPES[p.type].name}</span></div></div>`; });
   const bloc = (cls: string, titre: string, aCote: string, cartes: string[], rien: string, col: number, t: number) => `<section class="hbloc ${cls}"><div class="htete"><h2>${titre}</h2>${aCote}</div>${cartes.length ? `<div class="hcadre"><div class="hcartes" style="--c:${col};--r:${Math.ceil(cartes.length / col)};--t:${t}">${cartes.join('')}</div></div>` : `<p class="hrien">${rien}</p>`}</section>`;
-  const n = part.length, foule = reste.length > 4;
+  const n = part.length, foule = reste.length > 4, serre = reste.length > 7;
   return `<p class="hintro">${chef ? 'Ton armée n\'a plus de taishō : nomme un de tes hommes, ou prends celui qui se propose.' : 'Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
-    <div class="htrois">${bloc('reste' + (foule ? ' foule' : ''), 'Restent à Mikawa', '', parRang(reste).map(carte), l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.', foule ? (reste.length > 7 ? 2 : 1) : reste.length > 1 ? 2 : 1, 3)}
-      ${bloc('armee', 'Partent au printemps', levee(c), part.map(carte), 'Personne ne part encore.', n > 4 ? 3 : n === 4 ? 2 : Math.max(2, n), part.some(m => m.neuf) ? 5 : 4)}
+    <div class="htrois${serre ? ' serre' : ''}">${bloc('reste' + (foule ? ' foule' : ''), 'Restent à Mikawa', '', parRang(reste).map(m => carte(m, foule, serre)), l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.', foule ? (serre ? 2 : 1) : reste.length > 1 ? 2 : 1, 3)}
+      ${bloc('armee', 'Partent au printemps', levee(c), part.map(m => carte(m)), 'Personne ne part encore.', n > 4 ? 3 : n === 4 ? 2 : Math.max(2, n), part.some(m => m.neuf) ? 5 : 4)}
       ${bloc('neufs', 'Les prétendants', '<span>N\'ont jamais combattu</span>', neufs, '', 2, 2)}</div>
     <div class="foot"><span class="ped${non ? ' manque' : ''}">${c.hiver!.adieu && !c.hiver!.adieu.reponse ? `<button class="btn" data-act="page" data-p="adieux">${fr(non)}</button>` : non ? fr(non) : libre ? `Il te reste ${libre} de levée.` : ''}</span><button class="btn harmc" data-act="armes">Les armes du clan</button><button class="btn main" data-act="printemps" ${non ? 'disabled' : ''}>Partir au printemps</button></div>`;
 }
