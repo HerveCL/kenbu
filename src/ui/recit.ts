@@ -1,9 +1,11 @@
 /* Kenbu – l'histoire de la première année, « Les signatures » : le carnet de Kamon et l'acte signé en cercle (choix A d'Hervé, 26/12/2026,
  * contre un texte posé sur la carte et des scènes peintes). À gauche un objet, à droite ce que Kamon écrit ; un clic tourne la page.
- * Textes acceptés par Hervé le 26/12/2026 : ne rien y changer sans son accord. Quand chaque page arrive et ce que coûtent les réponses : src/engine/recit.ts. */
+ * Les demandes de Mikawa (27/12/2026) se lisent sur la même page, toutes les années.
+ * Textes acceptés par Hervé les 26 et 27/12/2026 : ne rien y changer sans son accord. Quand chaque page arrive et ce que coûtent les réponses : src/engine/recit.ts. */
 import './recit.css';
 import * as S from '../engine/board';
 import { stepsOf, type Campaign } from '../engine/campaign';
+import { anReel } from '../engine/chronique';
 import * as R from '../engine/recit';
 import { jourEtape, saisonDu } from '../engine/temps';
 import { kokuIcon } from './pictos';
@@ -15,7 +17,7 @@ const NOMBRE = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept'
 const nb = (n: number) => NOMBRE[n] || String(n);
 
 // ---------- les textes ----------
-export const TITRE: Record<R.Scene, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne' };
+export const TITRE: Record<R.Scene, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', pont: 'Le pont', recolte: 'La récolte' };
 const ACTE = 'C\'est la copie d\'un acte. À la fin de l\'hiver, un homme a voulu tuer le shogun. Il est mort sans parler, et il portait sur la manche l\'insigne des Hishi. Douze clans m\'accusent de l\'avoir envoyé. Ils ont signé en cercle, pour qu\'on ne sache pas qui a signé le premier. Je connais six de ces sceaux.';
 /** Ce que dit l'héritier de chaque clan. Kurogane et Yukishiro auront leur propre scène. */
 export const RAISON: Record<string, string> = {
@@ -64,10 +66,19 @@ export function texte(c: Campaign, s: R.Scene): string[] {
     case 'insigne': return ['Un moine a demandé à me voir. Il a enterré l\'homme qui a voulu tuer le shogun, et il veut savoir quel nom écrire sur la tombe. Il pensait que je le connaissais. Je ne le connais pas.',
       'Il m\'a laissé l\'insigne que cet homme portait sur la manche. Depuis le printemps, je le croyais faux. J\'ai retourné le tissu, et la couture est celle de nos ateliers, à Mikawa. On a pu nous le voler. L\'homme a pu être l\'un des miens.',
       'Le taishō voulait le brûler avant que quelqu\'un le voie. Je l\'ai gardé. J\'ai envoyé mon meilleur cavalier à Mikawa chercher le registre des insignes. Il y est écrit à qui nous les avons donnés.'];
+    case 'pont': return ['Le chef d\'un village de Mikawa est arrivé au camp après six jours de marche. La crue a emporté le pont. Leur riz est coupé, mais il est sur l\'autre rive, et il pleut encore.',
+      'Il demande de quoi payer des charpentiers et trois bateaux. Il a fait le compte lui-même. Je l\'ai refait, il est juste.'];
+    case 'recolte': return ['Une lettre de Mikawa, écrite par l\'intendant. Il a plu pendant la floraison, et un grain sur trois est vide. Il en a mis une poignée dans la lettre pour que je le voie.',
+      'Quarante maisons n\'auront pas de quoi passer l\'hiver. Onze d\'entre elles m\'ont donné un homme. Il demande que je rende une part du riz déjà versé.'];
   }
 }
+const REPONDU: Record<R.Demande, { oui: string; non: string }> = {
+  pont: { oui: 'J\'ai payé. Il a demandé s\'il pouvait dormir une heure avant de repartir, et il est reparti sans attendre le repas.', non: 'J\'ai refusé. Ils passeront le riz à gué, sac par sac. Un de mes hommes est rentré les aider.' },
+  recolte: { oui: 'J\'ai fait repartir les sacs par la même route. Il m\'a renvoyé un reçu, et rien d\'autre.', non: 'J\'ai répondu que l\'armée avait besoin de ce riz. Un homme a demandé à rentrer pour chasser et couper du bois. Je ne l\'ai pas retenu.' },
+};
 /** La phrase que Kamon ajoute une fois la réponse donnée. */
 export function suite(c: Campaign, s: R.Scene): string {
+  if (R.estDemande(s)) return c.demandes?.reponse ? REPONDU[s][c.demandes.reponse] : '';
   const r = c.recit!;
   if (s === 'heritier') return { oui: 'J\'ai accepté. Il a écrit la rétractation de sa main, et j\'ai rayé un nom de ma liste.', non: 'J\'ai refusé. Il m\'a rendu la lettre, et le nom reste sur ma liste.', '': '' }[r.heritier!.reponse || ''];
   if (s === 'comptes') return { nous: 'Nos maisons ont reçu leur part entière. Aux autres, je n\'ai rien envoyé. Le prochain clan le saura avant notre arrivée.', deux: 'Chaque maison a reçu la moitié, chez nous et en face. Deux familles de Mikawa ont fait dire qu\'elles gardaient leur second fils à la ferme. Je n\'ai puni personne.', '': '' }[r.comptes || ''];
@@ -77,6 +88,8 @@ export function suite(c: Campaign, s: R.Scene): string {
 // ---------- les objets, dessinés par le code ----------
 /** Nom de chaque clan tel qu'il est écrit sur l'acte, dans l'ordre du cercle. */
 export const SIGNES: [string, string][] = [['Hayate', '疾風'], ['Shiranami', '白波'], ['Aonami', '青波'], ['Homura', '焔'], ['Kagaribi', '篝火'], ['Mizuchi', '蛟'], ['Kurogane', '黒鉄'], ['Tsukikage', '月影'], ['Akagiri', '赤霧'], ['Karasuba', '烏羽'], ['Usugumo', '薄雲'], ['Yukishiro', '雪代']];
+/** Papier du village, plus brun que celui des clans. */
+const CROQUIS = '#efe3c6';
 const PAPIER = '#fbf4e2', ENCRE = '#1f1712', SCEAU = '#b8332a';
 const OMBRE = '<filter id="rob" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#3a2412" flood-opacity=".38"/></filter>';
 const FEUILLE = 'M8 14L240 9 470 16 712 10 709 210 714 420 708 614 480 610 250 616 10 611 13 400 7 200Z';
@@ -108,12 +121,30 @@ function comptes(nous: number, eux: number) {
 const insigne = () => svg('L\'insigne des Hishi, un morceau de tissu cousu', `<defs><pattern id="rtis" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1.5H6M1.5 0V6" stroke="#2b0f0a" stroke-opacity=".28" stroke-width="1.4"/><path d="M0 4.5H6M4.5 0V6" stroke="#f0c9b4" stroke-opacity=".13" stroke-width="1.2"/></pattern><filter id="reff"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="13"/></filter></defs>
   <g transform="rotate(-5 360 312)"><g filter="url(#rob)"><path id="rti" d="M150 100L566 92 574 520 148 530Z" fill="#7d3a2e" filter="url(#reff)"/></g><path d="M150 100L566 92 574 520 148 530Z" fill="url(#rtis)" filter="url(#reff)"/><path d="M361 168L488 311 361 454 234 311Z" fill="#e6d8b8"/><path d="M361 168L488 311 361 454 234 311Z" fill="url(#rtis)" opacity=".55"/>
   <path d="M178 126L540 119 547 493 176 502Z" fill="none" stroke="#e6d8b8" stroke-width="4" stroke-dasharray="15 11" stroke-linecap="round" opacity=".85"/></g>`);
+/** Le pont : le croquis du chef du village, deux rives, le tablier rompu au-dessus de la crue ; la partie emportée en bengara. */
+const pont = () => {
+  const eau = [0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${215 + i * 5} ${392 + i * 24}q32-10 66 0t66 0 66 0 66 0" stroke-width="${3 + i % 2}" opacity="${.9 - i * .07}"/>`).join('');
+  const planches = [...[172, 196, 220, 244, 268].map(x => `M${x} ${276 - (x - 150) * .1}v18`), ...[548, 524, 500].map(x => `M${x} ${271 - (572 - x) * .1}v18`)].join('');
+  return svg('Un croquis : le pont rompu entre les deux rives, la partie emportée marquée en rouge', `<path d="M70 30L364 24 652 34 648 312 655 592 360 598 66 590 71 310Z" fill="${CROQUIS}" filter="url(#rob)"/><path d="M71 118L651 112" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/>
+  <g fill="none" stroke="#2b211a" stroke-linecap="round" stroke-linejoin="round"><path d="M84 300C120 292 160 296 196 298 206 330 200 372 216 410 220 460 232 520 226 566M636 296C600 290 560 294 524 298 516 340 522 376 506 412 500 470 494 520 500 566" stroke-width="6"/><path d="M150 278L300 262M152 296L292 282M572 274L470 262M570 292L478 282M322 414l70-22M420 432l58 14" stroke-width="7"/><path d="${planches}M104 298l10-52 12 50M596 294l12-60 14 60" stroke-width="4"/><path d="M236 290V420M282 284V440M488 284V420M340 372l-10 80M408 356l22 92" stroke-width="9"/>${eau}<path d="M318 236C350 214 410 214 444 236M318 226v20M444 226v20" stroke="#8f4536" stroke-width="5"/></g><g class="rtit" fill="#4a2c18" font-size="26" text-anchor="middle"><text x="381" y="196">Emporté</text></g>`);
+};
+/** La récolte : une poignée de grains sur la lettre dépliée ; un sur trois est plat, vide et sans couleur. */
+const recolte = () => {
+  const r = S.rng(77), pris: [number, number][] = []; let grains = '';
+  for (let e = 0; pris.length < 62 && e < 4000; e++) {
+    const x = 200 + r() * 320, y = 190 + r() * 235; if (((x - 360) / 175) ** 2 + ((y - 306) / 125) ** 2 > 1 || pris.some(p => Math.hypot(p[0] - x, p[1] - y) < 27)) continue;
+    grains += `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${(r() * 180).toFixed(0)})">${pris.length % 3 ? '<path d="M-15 0Q0-13 15 0 0 12-15 0Z" fill="#a9824a" stroke="#2b211a" stroke-width="2.4"/><path d="M-10-1Q0-6 10-1" fill="none" stroke="#e9d3a0" stroke-width="2"/>' : `<path d="M-15 0Q0-7 15 0 0 6-15 0Z" fill="${CROQUIS}" stroke="#2b211a" stroke-width="2" opacity=".75"/><path d="M-9 0H9" stroke="#2b211a" stroke-width="1.4" opacity=".6"/>`}</g>`; pris.push([x, y]);
+  }
+  return svg('Une poignée de grains de riz sur une lettre dépliée ; un grain sur trois est vide', `<g transform="rotate(-3 360 312)"><path d="M96 70L620 58 632 552 88 566Z" fill="${CROQUIS}" filter="url(#rob)"/><path d="M270 66L262 560M448 62L456 556M92 232L626 222M90 402L630 394" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/><path d="M273 66L265 560M451 62L459 556M92 235L626 225M90 405L630 397" stroke="#fff" stroke-opacity=".75" stroke-width="2"/><ellipse cx="360" cy="318" rx="186" ry="132" fill="#6b4a2a" opacity=".1"/>${grains}</g>`);
+};
 /** Ceux qui rentrent : l'armée, les morts en noir et blanc. */
 const rappel = (c: Campaign) => { const l = [...c.clan.map(m => ({ type: m.type, portrait: m.portrait, name: m.name, province: '' })), ...c.memorial]; return `<div class="rgens rang${l.length > 4 ? 3 : 2}">${l.map(m => `<div class="${m.province ? 'mort' : ''}"><span class="rpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 200, false, true)}</span><b>${esc(m.name)}</b><small>${m.province ? 'Tombé en ' + esc(m.province) : S.TYPES[m.type].name}</small></div>`).join('')}</div>`; };
 
 const signatures = (l: string[]) => (l.length ? `L'acte : ${nb(l.length)} signature${l.length > 1 ? 's retirées' : ' retirée'} sur douze` : 'L\'acte : douze signatures');
 /** L'objet de la page et ce qu'on en dit dessous. */
 function objet(c: Campaign, s: R.Scene): [string, string] {
+  if (s === 'pont') return [pont(), 'Le croquis du chef du village'];
+  if (s === 'recolte') return [recolte(), 'Un grain sur trois est vide'];
   const r = c.recit!;
   switch (s) {
     case 'ordre': return [ordre(), 'L\'ordre : la place du sceau du shogun est vide'];
@@ -130,7 +161,13 @@ function objet(c: Campaign, s: R.Scene): [string, string] {
 // ---------- les réponses du joueur ----------
 const reponse = (r: string, on: boolean, t: string, x: string, non = '') => `<button class="hrep${on ? ' on' : ''}" data-act="recitRep" data-r="${r}" role="radio" aria-checked="${on}"${non ? ' disabled' : ''}><b>${t}</b><span>${non || x}</span></button>`;
 function reponses(c: Campaign, s: R.Scene): string {
-  const r = c.recit!, tient = (x: string) => `<div class="hreps" role="radiogroup" aria-label="Ta réponse">${x}</div>`;
+  const tient = (x: string) => `<div class="hreps" role="radiogroup" aria-label="Ta réponse">${x}</div>`;
+  if (R.estDemande(s)) {
+    const n = R.DEMANDES[s], rep = c.demandes?.reponse, il = n - c.koku;
+    return tient(reponse('oui', rep === 'oui', s === 'pont' ? 'Payer les charpentiers' : 'Rendre le riz', `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, il > 0 ? `${n} koku ${kokuIcon(15)}. Il te manque ${il} koku.` : '')
+      + reponse('non', rep === 'non', 'Refuser', `Un homme rentre ${s === 'pont' ? 'les aider' : 'nourrir les siens'} : levée −1 à la prochaine bataille.`));
+  }
+  const r = c.recit!;
   if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', r.comptes === 'nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', r.comptes === 'deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
   if (s !== 'heritier' || r.heritier!.mort) return '';
   const h = r.heritier!, n = R.prix(h), il = R.manque(c, h);
@@ -141,10 +178,9 @@ function reponses(c: Campaign, s: R.Scene): string {
 }
 
 // ---------- la page ----------
-const an = (c: Campaign) => 1537 + (c.annee || 1);
 export function recitHtml(c: Campaign, s: R.Scene, province: string): string {
   const [o, leg] = objet(c, s), saison = saisonDu(jourEtape(Math.max(0, c.path.length - 1), stepsOf(c))).nom.toLowerCase(), apres = suite(c, s), attend = R.attend(c, s);
-  return `<div class="carnet recit r-${s}"><div class="hhaut"><h1>${TITRE[s]}</h1><span>${esc(province)}, ${saison} ${an(c)}</span></div>
+  return `<div class="carnet recit r-${s}"><div class="hhaut"><h1>${TITRE[s]}</h1><span>${esc(province)}, ${saison} ${anReel(c)}</span></div>
     <div class="rcorps"><figure>${o}${leg ? `<figcaption>${leg}</figcaption>` : ''}</figure><div class="rtxt">${texte(c, s).map(p => `<p>${fr(p)}</p>`).join('')}${reponses(c, s)}${apres ? `<p class="rsuite">${fr(apres)}</p>` : ''}</div></div>
     <div class="foot"><span class="ped"></span>${attend ? '' : '<button class="btn main" data-act="recitSuite">Continuer</button>'}</div></div>`;
 }

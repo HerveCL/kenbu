@@ -372,10 +372,13 @@ test('Kamon raconte, il ne combat pas (Hervé, 26/12/2026) : jamais proposé ni 
 });
 
 const byGoal: Record<string, { n: number; won: number; met: number; turns: number }> = {};
-/** L'histoire pendant les mesures : RECIT=oui accepte les conditions qu'il peut payer, RECIT=non refuse tout ; les comptes, partagés une fois sur deux. */
+/** L'histoire pendant les mesures : RECIT=oui accepte les conditions qu'il peut payer, RECIT=non refuse tout ; les comptes, partagés une fois sur deux.
+ *  Les demandes de Mikawa : payées quand il le peut, sauf DEMANDES=non (toujours refusées) ou sans (aucune). */
 function pages(c: C.Campaign) {
+  if (process.env.DEMANDES === 'sans') c.demandes = { vues: ['pont', 'recolte'] };
   for (let s; (s = R.sceneDue(c, 'route')); R.tourner(c, s)) {
     if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, process.env.RECIT === 'oui' && !R.manque(c, c.recit!.heritier!) ? 'oui' : 'non');
+    if (R.estDemande(s)) R.repondreDemande(c, process.env.DEMANDES !== 'non' && c.koku >= R.DEMANDES[s] ? 'oui' : 'non');
     if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
   }
 }
