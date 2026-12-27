@@ -39,7 +39,7 @@ export function texte(c: Campaign, s: R.Scene): string[] {
       'J\'ai demandé à voir le sceau du shogun. L\'ordre ne porte que des sceaux de clans. Si mon maître m\'avait appelé, je serais sorti seul et sans arme.',
       'J\'ai fait dire à l\'officier combien d\'hommes j\'avais derrière le mur. Il est resté.'];
     case 'rentrent': {
-      const debut = 'J\'ai attendu au camp. Le taishō, qui mène mes hommes au combat, ', page = 'Demain matin, je recopierai une page de prières, comme les autres jours.';
+      const debut = 'J\'ai suivi la bataille depuis la hauteur. Le taishō, qui mène mes hommes au combat, ', page = 'Demain matin, je recopierai une page de prières, comme les autres jours.';
       if (premiere === 'victoire') return morts ? [debut + 'est venu faire son rapport et il est resté debout. Il m\'a donné les noms de ceux qui sont tombés. Je les ai écrits.', `J'ai ensuite ouvert la liste des veuves et ajouté une ligne pour chaque maison. Demain matin, je recopierai ${nb(1 + morts)} pages de prières.`]
         : [debut + 'est venu me dire que tous étaient rentrés.', page];
       const retraite = debut + 'est revenu à la nuit et m\'a dit que nous devions quitter la place. ';
