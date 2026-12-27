@@ -8,6 +8,8 @@ import { embleme } from './bandeau';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
+import { appliquerLeviers } from './qualite';
+(window as unknown as Record<string, unknown>).kenbuLeviers = appliquerLeviers;
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, type BonusPicto } from './pictos';
 import { weaponPicto } from './weaponArt';

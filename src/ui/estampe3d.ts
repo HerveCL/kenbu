@@ -4,6 +4,7 @@
    nénuphars, touffes d'herbe (un seul appel de dessin). Affichage PC seulement. */
 import { herbesDeSaison, matiereNeige } from './saisons';
 import * as THREE from 'three';
+import { QUALITE, leviers } from './qualite';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type G = THREE.BufferGeometry;
@@ -307,11 +308,11 @@ export function tallGrass(count: number, place: (r: () => number) => Touffe | nu
   }
   const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp(), side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = WIND.uTime; sh.uniforms.uPas = PAS; sh.uniforms.uTeinte = TEINTE_CASE; sh.uniforms.uCouche = COUCHE_CASE;
+    sh.uniforms.uTime = WIND.uTime; sh.uniforms.uQualite = { value: QUALITE }; sh.uniforms.uPas = PAS; sh.uniforms.uTeinte = TEINTE_CASE; sh.uniforms.uCouche = COUCHE_CASE;
     sh.fragmentShader = 'varying vec4 vTeinte;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix( diffuseColor.rgb, vTeinte.rgb, vTeinte.a );');
     sh.vertexShader = `attribute float aCase; uniform vec4 uTeinte[${CASES_MAX}]; uniform float uCouche[${CASES_MAX}]; varying vec4 vTeinte;
-uniform float uTime; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace('#include <project_vertex>', `
-      vTeinte = vec4( 0.0 );
+uniform float uTime; uniform vec2 uQualite; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace('#include <project_vertex>', `
+      vTeinte = vec4( 0.0 ); transformed.xz *= uQualite.x;
       if ( aCase > 0.5 ) { int ic = int( aCase - 0.5 ); vTeinte = uTeinte[ic]; transformed.y *= 1.0 - uCouche[ic] * 0.6; }
       vec4 mvPosition = vec4( transformed, 1.0 );
       #ifdef USE_INSTANCING
@@ -349,6 +350,7 @@ uniform float uTime; uniform vec4 uPas[${PAS_MAX}];\n` + sh.vertexShader.replace
   } };
   semer(count, place, rng(seed), tones); if (plus) semer(plus.count, plus.place, rng(plus.seed), plus.tones);
   mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'herbesHautes';
+  mesh.onBeforeRender = () => { mesh.count = Math.ceil(n * leviers.herbe); };
   mesh.geometry.setAttribute('aCase', new THREE.InstancedBufferAttribute(cases, 1));
   mesh.frustumCulled = false; // le vent déplace les pointes au-delà de la boîte calculée
   mesh.raycast = () => {}; // le toucher passe à travers

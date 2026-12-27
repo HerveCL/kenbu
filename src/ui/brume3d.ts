@@ -4,6 +4,7 @@
  *  Immobile quand le joueur demande moins de mouvements (l'heure du vent n'avance pas). Affichage seulement. */
 import * as THREE from 'three';
 import { WIND } from './estampe3d';
+import { QUALITE } from './qualite';
 import { BRUIT, BRUIT_GLSL } from './bruit';
 
 /** « Nappes au vent » (choix A d'Hervé, 24/12/2026, contre une mer de brume et des bandes d'estampe). */
@@ -21,7 +22,7 @@ export const NAPPES = {
 export const BRUME = new Float32Array(16);
 
 export const BRUME_GLSL = BRUIT_GLSL + `
-uniform vec4 uBrume[4];
+uniform vec4 uBrume[4]; uniform vec2 uQualite;
 float brDensite( vec3 p, vec2 d ) { // p.y : 0 au sol, 1 en haut de la brume ; d : dérive au vent
   vec2 q = p.xz * uBrume[ 3 ].x * vec2( 1., 1.5 );
   float n = bruitLisse( q - d ) * .62 + bruitLisse( q * 2.7 - d * 3.6 + p.y * .9 ) * .38;
@@ -33,10 +34,10 @@ float brumeVue( vec3 P, vec3 oeil ) { // part de brume entre l'œil et le point 
   if ( uBrume[ 0 ].x <= 0. || y >= 1. ) return 0.;
   vec3 v = oeil - P; v /= max( v.y, .25 * length( v ) ); // remonte le regard, par unité de hauteur
   float h = 1. - max( y, -.6 ), s = 0., t = uBrume[ 0 ].y * uBrume[ 3 ].w; vec2 d = vec2( t, t * .22 ) * uBrume[ 3 ].x;
-  for ( int i = 0; i < 2; i ++ ) { float u = ( float( i ) + .5 ) / 2. * h; s += brDensite( vec3( P.x + v.x * u * H, clamp( y + u, 0., 1. ), P.z + v.z * u * H ), d ); } // deux mesures suffisent : la brume est basse et douce
+  for ( int i = 0; i < 2; i ++ ) { if ( float( i ) >= uQualite.y ) break; float u = ( float( i ) + .5 ) / uQualite.y * h; s += brDensite( vec3( P.x + v.x * u * H, clamp( y + u, 0., 1. ), P.z + v.z * u * H ), d ); } // deux mesures suffisent : la brume est basse et douce
   vec2 m = P.xz + v.xz * .5 * h * H; // au milieu du trajet
   float e = length( ( m - uBrume[ 2 ].xy ) / uBrume[ 2 ].zw ) + ( bruitLisse( m * .55 - d * 1.4 + 31. ) - .5 ) * .42; // 1 au bord du champ, bord qui avance et recule
-  return 1. - exp( - s / 2. * mix( uBrume[ 1 ].w, 1., smoothstep( .82, 1.28, e ) ) * h * H * uBrume[ 0 ].x * length( v ) );
+  return 1. - exp( - s / uQualite.y * mix( uBrume[ 1 ].w, 1., smoothstep( .82, 1.28, e ) ) * h * H * uBrume[ 0 ].x * length( v ) );
 }
 `;
 const V0 = 'vFogDepth = - mvPosition.z;', F0 = 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );';
@@ -48,7 +49,7 @@ export function brancherBrume(C: Record<string, string> = THREE.ShaderChunk as u
   C.fog_vertex = C.fog_vertex.replace(V0, V0 + '\n\tvBrumeP = cameraPosition + mvPosition.xyz * mat3( viewMatrix );');
   C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vBrumeP;' + BRUME_GLSL);
   C.fog_fragment = C.fog_fragment.replace(F0, F0 + '\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, uBrume[ 1 ].rgb, brumeVue( vBrumeP, cameraPosition ) );');
-  for (const s of Object.values(THREE.ShaderLib)) if ((s.uniforms as Record<string, unknown>).fogColor) Object.assign(s.uniforms, { uBrume: { value: BRUME }, uBruit: { value: BRUIT } });
+  for (const s of Object.values(THREE.ShaderLib)) if ((s.uniforms as Record<string, unknown>).fogColor) Object.assign(s.uniforms, { uBrume: { value: BRUME }, uBruit: { value: BRUIT }, uQualite: { value: QUALITE } });
   return true;
 }
 brancherBrume();
