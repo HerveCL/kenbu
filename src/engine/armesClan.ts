@@ -1,6 +1,7 @@
 /* Kenbu – les armes du clan (sept règles acceptées par Hervé, 26/12/2026), sans affichage.
  * Chaque arme a sa forge (ou sa laque, ou sa ferrure), sa qualité et la liste de ceux qui l'ont portée. L'arme d'un homme d'au moins une étoile
  * mort dans une bataille gagnée revient au clan, celle d'un chef ennemi tué aussi ; elles attendent au râtelier et se confient l'hiver (annees.ts).
+ * Aucune ne se perd ensuite ; le trésor (`tresor`, Hervé, 27/12/2026) n'est que la vitrine : les dix plus précieuses.
  * Le surnom se gagne quand un porteur de deux étoiles ou plus meurt ou quitte l'armée. Seules les lames de renom comptent au combat :
  * DÉG +1 au premier coup de chaque combat (`renom` dans arena.ts) ; deux au plus en quatre ans, en prenant un château. */
 import { type UnitType, type WeaponKey, level, rng } from './board';
@@ -71,9 +72,25 @@ export function equiper(c: Campaign) {
 /** Toutes les armes du clan : celles que les hommes portent, puis celles du râtelier. */
 export const toutes = (c: Campaign): Arme[] => [...c.clan, ...(c.village || [])].flatMap(m => (m.arme ? [m.arme] : [])).concat(c.ratelier || []);
 /** Une arme qui mérite le râtelier ; une arme ordinaire sans histoire retourne avec celles de tout le monde. */
-export const aGarder = (a: Arme, xp = 0) => !!a.surnom || a.qualite !== 'serie' || a.porteurs.length > 1 || level(xp) >= 2;
+export const aGarder = (a: Arme, xp = 0) => precieuse(a) || !!a.surnom || a.qualite !== 'serie' || a.porteurs.length > 1 || level(xp) >= 2;
 /** Range au râtelier l'arme qu'un homme quitte, si elle le mérite. */
 export function ranger(c: Campaign, a: Arme, xp: number, fin: Fin) { if (aGarder(a, xp)) (c.ratelier ||= []).push(a); return rendre(a, fin); }
+
+// ---------- le trésor ----------
+/** Armes que montre le trésor, au plus (Hervé, 27/12/2026) ; le clan garde aussi toutes les autres. */
+export const MAX_TRESOR = 10;
+/** Batailles, tous porteurs confondus, à partir desquelles une arme ordinaire devient précieuse. */
+export const VIEILLE = 10;
+export const batailles = (a: Arme) => a.porteurs.reduce((n, p) => n + p.batailles, 0);
+/** Chef ennemi à qui on l'a prise. */
+export const prisA = (a: Arme) => a.porteurs.find(p => p.clan);
+/** Une arme de valeur : lame de renom, arme qui a un surnom, prise à un chef ennemi, lame ancienne raccourcie, ou qui a livré au moins dix batailles. */
+export const precieuse = (a: Arme) => !!a.surnom || a.qualite === 'renom' || a.qualite === 'raccourcie' || !!prisA(a) || batailles(a) >= VIEILLE;
+const valeur = (a: Arme) => (a.qualite === 'renom' ? 1000 : 0) + (a.surnom ? 400 : 0) + (a.qualite === 'raccourcie' ? 100 : 0) + (prisA(a) ? (prisA(a)!.type === 'roi' ? 150 : 60) : 0) + batailles(a) * 5;
+/** De la plus précieuse à la plus ordinaire. */
+export const parValeur = (l: Arme[]) => [...l].sort((a, b) => valeur(b) - valeur(a) || a.id - b.id);
+/** Les dix plus précieuses, qu'un homme les porte ou non. */
+export const tresor = (l: Arme[]) => parValeur(l.filter(precieuse)).slice(0, MAX_TRESOR);
 
 // ---------- les surnoms ----------
 /** Surnoms et leur sens ; `quand` : la saison ou la terre où tombe celui qui lui donne son nom. Les lames de renom ont déjà le leur. */
