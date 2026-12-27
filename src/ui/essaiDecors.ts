@@ -34,7 +34,7 @@ export function atelierDecors(acces: Acces) {
   el.innerHTML = `<div class="tete"><div class="g" role="group" aria-label="Que veux-tu voir ?"><button data-page="decors">Décors</button><button data-page="coups">Coups décisifs</button></div><button class="lien" data-fait="reduire" aria-expanded="true">Réduire</button></div><div data-corps>
 <div data-seul="coups">${COUPS.map(c => choix(c.titre, 'coup', c.essais.map(e => [e.id, e.nom]))).join('')}</div>
 <div data-seul="decors"><h2>Première bataille guidée, notes sur les samouraïs</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button><button class="lien" data-fait="usages">Notes</button></div>
-<h2>Embuscade sur la route</h2><div class="g"><button class="lien" data-bande="nobushi">Nobushi</button><button class="lien" data-bande="ronin">Rōnin</button><button class="lien" data-bande="chasseurs">Chasseurs de fuyards</button></div>
+<h2>Embuscade</h2><div class="g" aria-label="Embuscade sur la route"><button class="lien" data-bande="nobushi">Nobushi</button><button class="lien" data-bande="ronin">Rōnin</button><button class="lien" data-bande="chasseurs">Chasseurs</button></div>
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}</div>${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
 ${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
 <div data-seul="decors">${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p></div>
