@@ -56,7 +56,7 @@ export function armesHtml(c: Campaign, choisie: number | null): string {
 }
 /** La petite fenêtre : toutes les armes du clan, celle de chaque homme comprise ; un clic montre la sienne en grand. */
 export function toutesHtml(c: Campaign, choisie: number | null): string {
-  const l = parValeur(lesArmes(c)), t = tresor(l), ou = (a: Arme) => { const p = porteurActuel(a); return p ? `Porté par ${p.name}` : 'Au râtelier'; };
+  const l = parValeur(lesArmes(c)), t = tresor(l), ou = (a: Arme) => { const p = porteurActuel(a), pour = c.hiver ? A.confieeA(c, a.id) : null; return pour !== null ? `Confié à ${A.homme(c, pour)!.name}` : p ? `Porté par ${p.name}` : 'Au râtelier'; };
   const bloc = (titre: string, x: Arme[]) => (x.length ? `<h2>${titre}</h2><div class="artas">${x.map(a => `<button class="arv${a.id === choisie ? ' on' : ''}" data-act="armesRetour" data-arme="${a.id}">${armeSvg(a, 'centre')}<b>${esc(T.nomArme(a))}</b><small>${esc(ou(a))}</small></button>`).join('')}</div>` : '');
   return `<div class="armes artoutes"><div class="arhaut"><h1>Toutes les armes du clan</h1><button class="btn" data-act="armesRetour">Retour au trésor</button></div><div class="ardefile">${bloc('Le trésor', t)}${bloc('Les autres', l.filter(a => !t.includes(a)))}</div></div>`;
 }

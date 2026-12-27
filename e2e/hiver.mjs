@@ -85,6 +85,7 @@ async function tour(width, height, relief) {
   if ((await page.$$('.arbande .arv')).length !== 10) dit('le trésor ne montre pas dix armes'); await page.keyboard.press('ArrowRight'); if (await nom() === n0) dit('la page ne se feuillette pas');
   await click('.arv[data-arme="801"]'); if (await nom() !== 'Sasa no yuki' || !/Goro/.test(await texte('.arpor')) || !await page.$('.arqui .on')) dit('fiche incomplète'); await verifie('armes-confier', '.campagne .sheet');
   await click('[data-act=toutes]'); await page.waitForSelector('.artoutes'); await verifie('armes-toutes', '.campagne .sheet'); const total = await camp(() => { const c = window.kenbuDebug.campDebug.c; return c.clan.length + (c.village || []).length + c.ratelier.length; });
+  if (!/Confié à/.test(await texte('.artas .arv[data-arme="801"]'))) dit('la petite fenêtre oublie l\'arme confiée');
   if ((await page.$$('.artas .arv')).length !== total) dit('la petite fenêtre ne montre pas toutes les armes'); await page.keyboard.press('Escape'); await page.waitForSelector('.arbande').catch(() => dit('Échap ne ramène pas au trésor')); if (await nom() !== 'Sasa no yuki') dit('le retour perd l\'arme regardée');
   for (const id of [803, 804]) { await click('[data-act=toutes]'); await click(`.artas .arv[data-arme="${id}"]`); await page.waitForSelector('.arbande'); await verifie('arme-' + id, '.campagne .sheet'); }
   await page.keyboard.press('Escape'); await page.waitForSelector('.p-depart').catch(() => dit('Échap ne ramène pas au carnet'));
