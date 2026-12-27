@@ -24,7 +24,7 @@
 /* choisir un jeu = tuile de papier avec son image ; ces trois tuiles seulement */
 #accueil{--ti:clamp(290px,19.8vw,380px);--li:clamp(72px,9.6vh,100px)}
 #accueil .tuiles{display:flex;gap:clamp(20px,1.9vw,36px);margin-bottom:clamp(2px,1vh,12px)}
-#accueil .accbtns .tuile{display:grid;justify-items:center;width:var(--ti);height:auto;padding:10px 10px 12px;border-radius:0;background:url(../assets/campagne/papier.webp) center/900px;box-shadow:0 10px 26px -10px #2a1a0c99,0 1px 3px #2a1a0c44;text-decoration:none;text-shadow:none;transition:transform .15s,box-shadow .15s}
+#accueil .accbtns .tuile{display:grid;justify-items:center;align-content:start;width:var(--ti);height:auto;padding:10px 10px 12px;border-radius:0;background:url(../assets/campagne/papier.webp) center/900px;box-shadow:0 10px 26px -10px #2a1a0c99,0 1px 3px #2a1a0c44;text-decoration:none;text-shadow:none;transition:transform .15s,box-shadow .15s}
 #accueil .accbtns .tuile:is(:hover,:focus-visible){background:url(../assets/campagne/papier.webp) center/900px;transform:translateY(-4px);box-shadow:0 18px 34px -12px #2a1a0cbb,0 1px 3px #2a1a0c66}
 .tim{display:block;width:100%;aspect-ratio:760/424;background:url(../assets/accueil/tuiles.webp) 0 0/300% 100% no-repeat}.i-aProv{background-position:50% 0}.i-aNew{background-position:100% 0}
 .tuile b{margin-top:6px;font-size:clamp(22px,1.65vw,32px);line-height:1.15;text-underline-offset:6px}.tuile:is(:hover,:focus-visible) b{text-decoration:underline;text-decoration-thickness:2px}
@@ -50,7 +50,7 @@
 @media(max-height:960px){#accueil .acckanji{width:min(20vw,27vh,280px)}#accueil .accbtns{margin-top:12px;gap:2px}#accueil .accbtns button:not(.tuile,.lgo){min-height:40px}}
 @media(max-height:820px){#accueil .accsub{display:none}#accueil .acckanji{width:170px}#accueil .accname{font-size:32px}#accueil .accbtns button:not(.tuile,.lgo){min-height:38px}#accueil .accbtns button.primary{height:54px}#accueil .accou{margin:0 0 8px}}
 /* le plus petit écran accepté : 1 100 × 600 */
-@media(max-height:700px){#accueil{--ti:min(27vw,42vh);--li:72px;padding-top:8px}#accueil .acckanji{width:134px}#accueil .accbtns{margin-top:6px;gap:0}#accueil .accbtns button:not(.tuile,.lgo){min-height:32px;padding-block:2px}#accueil .accbtns button.primary{height:46px}#accueil .accbtns .tuile{padding:6px 6px 8px}.tuile b{margin-top:2px;font-size:22px}}
+@media(max-height:700px){#accueil{--ti:min(27vw,42vh);--li:72px;padding-top:8px}#accueil .acckanji{width:134px}#accueil .accbtns{margin-top:6px;gap:0}#accueil .accbtns button:not(.tuile,.lgo){min-height:32px;padding-block:2px}#accueil .accbtns button.primary{height:46px}#accueil .accbtns .tuile{padding:6px 6px 8px}.tuile b{margin-top:2px;font-size:22px}#accueil .accbtns .tuile small{font-size:15px;margin-top:2px}}
 
 /* ---------- page Options ---------- */
 .modal .card.opts{max-width:1060px;width:100%;height:min(690px,calc(100vh - 48px));display:flex;flex-direction:column}
