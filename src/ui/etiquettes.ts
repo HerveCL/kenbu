@@ -12,7 +12,7 @@ export const SABRES: Partial<Record<WeaponKey, string>> = { wakizashi: 'wak.', k
 export interface Etiquette {
   id: number; x: number; y: number;
   /** rang, arme et étoiles : pion sous la souris, ou tous tant qu'Alt est tenue */
-  qui: { type: UnitType; owner: Player; weapon: WeaponKey; etoiles: number } | null;
+  qui: { type: UnitType; owner: Player; weapon: WeaponKey; etoiles: number; /** homme sans clan : ni rang ni sigle */ bande?: boolean } | null;
   etat: BonusPicto[];
   coup: { pictos: BonusPicto[]; texte: string } | null;
   /** PV que vient de rendre un kit de soin, montrés un instant */
@@ -22,7 +22,7 @@ const picto = (k: BonusPicto) => bonusIcon(k, 14);
 /** Les deux rectangles d'un guerrier. */
 export function etiquetteHtml(e: Etiquette): string {
   const q = e.qui, abr = q && SABRES[q.weapon];
-  const gauche = (q ? `${rankIcon(q.type, 9)}<span class="arme" title="${WEAPONS[q.weapon].name}">${weaponPicto(q.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${q.etoiles ? `<span class="st" aria-label="${q.etoiles} étoile${q.etoiles > 1 ? 's' : ''}">${'★'.repeat(q.etoiles)}</span>` : ''}` : '') + e.etat.map(picto).join('');
+  const gauche = (q ? `${q.bande ? '' : rankIcon(q.type, 9)}<span class="arme" title="${WEAPONS[q.weapon].name}">${weaponPicto(q.weapon, 14)}${abr ? `<small>${abr}</small>` : ''}</span>${q.etoiles ? `<span class="st" aria-label="${q.etoiles} étoile${q.etoiles > 1 ? 's' : ''}">${'★'.repeat(q.etoiles)}</span>` : ''}` : '') + e.etat.map(picto).join('');
   return (gauche ? `<span class="figtip${q ? ' qui' : ''}${q?.owner ? ' p1' : ''}">${gauche}</span>` : '') + (e.coup ? `<span class="figtip coup">${e.coup.pictos.map(picto).join('')}<b>${e.coup.texte}</b></span>` : '') + (e.soin ? `<span class="figtip coup soigne"><b>+${e.soin} PV</b></span>` : '');
 }
 const posees = new Map<number, { el: HTMLElement; html: string }>();

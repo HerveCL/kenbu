@@ -18,14 +18,20 @@ export function copier(toile: HTMLCanvasElement): HTMLCanvasElement {
   const x = c.getContext('2d', { willReadFrequently: true })!, k = Math.min(toile.width / L, toile.height / H), w = L * k, h = H * k;
   x.imageSmoothingQuality = 'high'; x.drawImage(toile, (toile.width - w) / 2, (toile.height - h) / 2, w, h, 0, 0, L, H); return c;
 }
-export async function garder(cle: string, c: HTMLCanvasElement): Promise<void> {
+/** Images pas encore écrites : sur une machine chargée, le rouleau peut s'ouvrir avant (27/12/2026). */
+const enCours = new Map<string, Promise<void>>();
+export function garder(cle: string, c: HTMLCanvasElement): Promise<void> {
+  const p = ecrire(cle, c, enCours.get(cle)).finally(() => { if (enCours.get(cle) === p) enCours.delete(cle); }); enCours.set(cle, p); return p;
+}
+async function ecrire(cle: string, c: HTMLCanvasElement, avant?: Promise<void>): Promise<void> {
   try {
+    await avant; // deux coups dans la même bataille : le dernier reste
     const x = c.getContext('2d')!, i = x.getImageData(0, 0, L, H), d = i.data, t = PAPIER.map(p => Uint8ClampedArray.from({ length: 256 }, (_, v) => v / p * 1.03 * 255));
     for (let k = 0; k < d.length; k += 4) { d[k] = t[0][d[k]]; d[k + 1] = t[1][d[k + 1]]; d[k + 2] = t[2][d[k + 2]]; } x.putImageData(i, 0, 0);
     const b = await new Promise<Blob | null>(r => c.toBlob(r, 'image/jpeg', 0.85)); if (b) await fini((await table('readwrite')).put(b, cle));
   } catch (e) { console.warn('image de la chronique non gardée', e); }
 }
-export async function lire(cle: string): Promise<Blob | null> { try { return await fini((await table('readonly')).get(cle)) || null; } catch { return null; } }
+export async function lire(cle: string): Promise<Blob | null> { try { await enCours.get(cle); return await fini((await table('readonly')).get(cle)) || null; } catch { return null; } }
 /** Efface les images des campagnes finies ou effacées ; `vivantes` : celles qu'on peut encore reprendre. */
 export async function menage(vivantes: number[]): Promise<void> {
   try { const t = await table('readwrite'), l = await fini(t.getAllKeys()); l.forEach(k => { if (!vivantes.some(v => String(k).startsWith(v + '/'))) t.delete(k); }); } catch { /* rien à effacer */ }

@@ -78,7 +78,10 @@ export interface ArenaFig {
   active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** en garde : picto au-dessus de lui, jusqu'à son prochain tour ou au premier coup */ garde?: boolean; /** à côté d'un hatamoto (rempart) : écusson au-dessus de lui, en permanence */ rempart?: boolean; /** joue sur l'ordre de son taishō : éventail au-dessus de lui pendant ce tour */ ordre?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
   /** Niveau d'expérience : une étoile par niveau gagné. */
   level?: number;
+  /** homme sans clan d'une embuscade : ni rang ni sigle, et sa propre figurine */ bande?: boolean;
 }
+/** Figurine d'un homme sans clan (Hervé, 27/12/2026) : celle de l'éclaireur reteinte, en attendant les siennes (Meshy, après le 16/01/2027). */
+const corpsDe = (f: { type: UnitType; bande?: boolean }): UnitType => (f.bande ? 'monomi' : f.type);
 /** Un pion dans l'arène : sa figurine, sa case, et les gestes en cours. */
 type FigEntry = { obj: THREE.Group; sig: string; to: THREE.Vector3; tween?: { from: THREE.Vector3; t0: number }; cell: { x: number; y: number }; walk?: Walk; hp: number; owner: Player; fx?: Fx; fxOn?: Fx; wasWalking?: boolean; restYaw?: number; aim?: { yaw: number; until: number; faced?: boolean; frames?: number }; f?: ArenaFig; hpAt?: { t0: number; old: number }; /** regard gardé (attaque donnée ou reçue, ennemi voisin en fin de marche) */ face?: number; faceNext?: { yaw: number; t0: number } };
 export interface ArenaView3D { key: string; w: number; h: number; terrain: TerrainKey; obs: string[]; figs: ArenaFig[]; reach: { x: number; y: number }[]; /** frappé en quittant ses ennemis, et par qui */ passage?: { id: number; par: number[] }; /** un guerrier en garde (`par`) a rendu le coup à `sur` */ riposte?: { par: number; sur: number }; /** le coup décisif peut être mis en scène (réglage du joueur, combat joué à la main) */ scenes?: boolean; /** repliés : ils sortent à pied par le bord de leur camp */ replies?: { id: number; x: number; y: number; bord: number }[] }
@@ -109,6 +112,8 @@ function traitDeCharge(c: CanvasRenderingContext2D) {
   const g = c.createLinearGradient(0, 0, 420, 0); g.addColorStop(0, '#000'); g.addColorStop(1, '#0000'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = g; c.fillRect(0, 0, 420, H); c.globalCompositeOperation = 'source-over';
 }
 
+/** Ouverture d'une embuscade : temps passé derrière les bandits, puis à revenir de notre côté ; angle et zoom du début. */
+const GUET_MS = 3200, RETOUR_MS = 1500, GUET_VUE = { yaw: 1.4, tilt: -0.58, zoom: 1.03, x: 2.1, z: 0 };
 /** Taille des figurines dans l'arène par rapport au plateau (une case de l'arène est plus petite). */
 const ARENA_FIG = 0.8;
 /** Trait de la case du pion qui joue, au plus clair de sa respiration. */
@@ -309,7 +314,7 @@ export class Arena3D {
       const VS = SOL_PEINT[v.terrain]; if (fv >= 0 && fv < VS.length) { sv.index = fv; sv.noms = VS[fv]; sv.variante = fv * 131; }
       this.solInfo = st !== 'avant' ? { terrain: v.terrain, index: sv.index, noms: sv.noms, variante: sv.variante } : null;
       const so = st !== 'avant' ? { couches: sv.noms.map(n => this.sol(n, solRepeat(n))), variante: sv.variante } : undefined;
-      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so,
+      const d = natureArena(ex, ez, v.terrain, { style: st, fondu, herbes: herbesOn(), sol: so, guet: v.figs.some(f => f.bande),
         nen: v.terrain === 'riziere' && peinture() ? this.nen() : undefined,
         eau: v.terrain === 'riziere' && so && eauStyle() !== 'avant' ? { style: eauStyle() as 'A' | 'B', vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } : undefined }); this.extra = d; this.floor = classic; this.decor.add(d);
       // fond peint du terrain (Hervé, 20/12/2026), accroché à la caméra
@@ -522,9 +527,9 @@ export class Arena3D {
   // ---------- survol à la souris (PC) : étiquette du pion ----------
   private mouse: { x: number; y: number } | null = null; private hover: number | null = null; private allMarks = false;
   /** Haut de la tête d'un pion, en hauteur dans l'arène (cavalier plus haut). */
-  private topOf(f: { type: UnitType; owner: Player; robe?: Robe }) { return this.figFor(f) || this.enRoute() ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
+  private topOf(f: { type: UnitType; owner: Player; bande?: boolean; robe?: Robe }) { return this.figFor(f) || this.enRoute() ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
   /** Pion sous la souris, le plus proche de la caméra : son contour à l'écran suffit (chercher dans les facettes des figurines fines serait trop lent). */
-  private hovered(): number | null { return this.mouse && this.big ? this.outlineAt(this.mouse.x, this.mouse.y) : null; }
+  private hovered(): number | null { return this.mouse && this.big && !this.guetteurs ? this.outlineAt(this.mouse.x, this.mouse.y) : null; }
   outlineAt(x: number, y: number): number | null {
     let best: number | null = null, d0 = Infinity; const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this.figs.forEach((e, id) => { if (!e.f) return;
@@ -543,7 +548,7 @@ export class Arena3D {
   /** Ce qui flotte au-dessus de chaque pion, et où (voir etiquettes.ts). */
   etiquettes(): Etiquette[] {
     return [...this.figs].flatMap(([id, e]): Etiquette[] => { const f = e.f; if (!f || !this.visible) return [];
-      const qui = this.allMarks || id === this.hover ? { type: f.type, owner: f.owner, weapon: f.weapon, etoiles: (f.level || 1) - 1 } : null, { etat, effet } = this.bonusDe(f);
+      const qui = this.allMarks || id === this.hover ? { type: f.type, owner: f.owner, weapon: f.weapon, etoiles: (f.level || 1) - 1, bande: f.bande } : null, { etat, effet } = this.bonusDe(f);
       const soin = this.soins.get(id);
       if (!qui && !etat.length && !f.target && !soin) return [];
       const s = this.toScreen(e.obj.position.clone().add(new THREE.Vector3(0, this.topOf(f) + (this.animFor(f)?.horse ? 0.12 : 0.06), 0)));
@@ -586,14 +591,14 @@ export class Arena3D {
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
-  private figFor(f: { type: UnitType; owner: Player }) { return this.big ? pickFig(this.figLib, f.type, f.owner) : null; }
+  private figFor(f: { type: UnitType; owner: Player; bande?: boolean }) { return this.big ? pickFig(this.figLib, corpsDe(f), f.owner) : null; }
   /** Figurine en route : le pion attend sans corps, au lieu de montrer l'ancien pion en bois. */
   private enRoute() { return this.big && this.figurines === 'charge'; }
   /** Pour les tests : pions en bois montrés en ce moment (aucun sur PC, même pendant le chargement). */
   bois3d() { return [...this.figs.values()].filter(e => e.obj.getObjectByName('bois')).length; }
   private animLib: AnimLib | null = null;
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
-  private animFor(f: { type: UnitType; owner: Player; robe?: Robe }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner, f.robe) : null; }
+  private animFor(f: { type: UnitType; owner: Player; bande?: boolean; robe?: Robe }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, corpsDe(f), f.owner, f.robe) : null; }
   /** Pour les tests : figurines posées (id, arme tenue). */
   /** Pour les tests : pion → emblème de clan (visible, camp, sous la barre de PV), et rond de couleur encore là ou non (retiré le 24/12/2026). */
   emblemes() { return [...this.figs].map(([id, e]) => { const m = e.obj.getObjectByName('embleme') as THREE.Mesh | undefined, a = e.obj.getObjectByName('anneau'), hp = e.obj.getObjectByName('hp')!, c = m && ((m.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement).getContext('2d')!.getImageData(64, 6, 1, 1).data; return { id, owner: e.owner, rond: !!a && !a.userData.ombre, sous: !!m?.visible && m.position.z > hp.position.z, peint: c ? '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('') : null }; }); }
@@ -717,7 +722,7 @@ export class Arena3D {
     const m3 = new THREE.Mesh(this.got('capg', () => new THREE.CircleGeometry(0.288 * PAWN_W, 32).rotateX(-Math.PI / 2)), capMat);
     m3.position.y = H + 0.003; m1.castShadow = m2.castShadow = true; m1.receiveShadow = true;
     if (fig) { // PC : figurine sur son socle laqué, l'arme en main (tournée vers l'ennemi dans update)
-      const fo = { type: f.type, owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle(), sansRond: true };
+      const fo = { type: corpsDe(f), owner: f.owner, weapon: f.weapon, radius: 0.3 * PAWN_W * ARENA_PAWN / ARENA_FIG, lines: RANK_LINES[f.type], lacquer: new THREE.Color(RANK_COL[f.owner]).getHex(), top: new THREE.Color(TEAM[f.owner]).getHex(), wood, style: socleStyle(), sansRond: true };
       const af = this.animFor(f), fg = af ? buildAnimFigure(af, fo) : buildFigure(fig, fo);
       fg.scale.setScalar(ARENA_FIG); if (f.active && !fg.getObjectByName('anneau')) fg.position.y = 0.08; g.add(fg); // sans socle, l'ombre reste au sol, sous la barre de PV
     } else if (enRoute) g.add(pionEnAttente(0.3 * PAWN_W * ARENA_PAWN, 0, true));
@@ -841,7 +846,7 @@ export class Arena3D {
     const e = m && this.figs.get(m.id), aa = this.animFor(a.f), av = e && this.animFor(e.f!), ca = ctlOf(a.obj), cv = e && ctlOf(e.obj); if (!e || !aa || !av || !ca || !cv) return false;
     this.filme = v.key; const n = this.g, hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP), { ex, ez } = arSize(n);
     const caches: THREE.Object3D[] = [this.zoneGroup, this.markGroup, this.ordreGroup, this.repliGroup, this.viseeGroup]; this.scene.traverse(o => { if (/^grille/.test(o.name)) caches.push(o); });
-    const acteur = (id: number, x: FigEntry, af: typeof aa, ctl: AnimCtl) => ({ id, obj: x.obj, to: x.to, type: x.f!.type, weapon: x.f!.weapon, af, ctl });
+    const acteur = (id: number, x: FigEntry, af: typeof aa, ctl: AnimCtl) => ({ id, obj: x.obj, to: x.to, type: corpsDe(x.f!), weapon: x.f!.weapon, af, ctl });
     const vent0 = E.WIND.uTime.value; let vent = 0;
     const c = new CoupDecisif(acteur(p.id, a, aa, ca), acteur(m.id, e, av, cv), { scene: this.scene, camera: this.camera, figures: this.figGroup, caches, obstacles: v.obs.map(k => { const [x, y] = k.split(',').map(Number); return arWorld(x, y, n); }), hauteur: hf, demi: { x: ex / 2, z: ez / 2 }, nuit: heureOn() === 'nuit',
       vent: dt => { vent += dt / 1000; E.WIND.uTime.value = vent0 + vent; if (this.eauFixe === null) EAU_TEMPS.value = vent0 + vent; } }, this.developpe ??= new Developpe(), (g, ok) => this.sceneVoulue || choisirScene(g, ok));
@@ -876,11 +881,57 @@ export class Arena3D {
   /** Un clic ou une touche passe la scène ; ce clic ne fait rien d'autre. */
   private passer = (ev: Event) => {
     const k = (ev as KeyboardEvent).key; if (k && !['Escape', 'Enter', ' '].includes(k)) return;
-    ev.preventDefault(); ev.stopImmediatePropagation(); this.finirScene(true);
+    ev.preventDefault(); ev.stopImmediatePropagation(); if (this.guetteurs) this.finirGuet(); else this.finirScene(true);
     if (!k) { const stop = (e: Event) => { e.preventDefault(); e.stopImmediatePropagation(); }; addEventListener('click', stop, { capture: true, once: true }); addEventListener('pointerup', () => setTimeout(() => removeEventListener('click', stop, true), 60), { capture: true, once: true }); }
   };
   private ecouter(on: boolean) { for (const e of ['pointerdown', 'keydown']) if (on) addEventListener(e, this.passer, true); else removeEventListener(e, this.passer, true); }
+  // ---------- embuscade vue par ceux qui attendent (choix B d'Hervé, 27/12/2026) ----------
+  private guetteurs: { t0: number | null; demande: number; /** images dessinées une fois tout reçu */ images: number; caches: THREE.Object3D[]; pret: () => void; tourne: () => void; fini: () => void; tournee?: boolean } | null = null;
+  /** La caméra est derrière les bandits pendant que nos hommes arrivent au bout du champ, puis se relève et vient se placer de notre côté. `pret` : la première image est là ;
+   *  `tourne` : la caméra part ; `fini` : au joueur. Un clic ou une touche l'écourte. Faux si elle ne peut pas se jouer (moins de mouvements, plan simple) : le combat commence tout de suite. */
+  guet(pret: () => void, tourne: () => void, fini: () => void): boolean {
+    if (!this.big || !this.visible || !this.last || !figurinesOn() || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    this.guetteurs = { t0: null, demande: maintenant(), images: 0, caches: [], pret, tourne, fini }; this.manual = true; this.glide = null; this.opts.onScene?.(true); this.request(); return true;
+  }
+  /** Pour les tests : où en est l'ouverture d'une embuscade. */
+  guetVu() { const g = this.guetteurs; return g ? (g.t0 === null ? 'attente' : g.tournee ? 'tourne' : 'guet') : null; }
+  /** Photos et tests : l'ouverture s'arrête à ce moment (ms) tant que ce n'est pas vidé. */ guetArret: number | null = null;
+  private avancerGuet(now: number) {
+    const g = this.guetteurs; if (!g) return;
+    if (g.t0 === null) { // on attend les figurines et le décor, jamais plus de douze secondes
+      if ((this.figurines === 'charge' || this.objets === 'charge' || !this.figurines) && now - g.demande < 12000) return;
+      if (g.images++ < 2) return; // la première image complète est longue à préparer : elle ne doit pas manger le début
+      g.t0 = now; this.ecouter(true); this.arriver(now); g.pret();
+    }
+    // ni grille, ni vie, ni case du pion qui joue tant que la caméra n'est pas revenue
+    this.effacerReperes(g);
+    const t = Math.min(now - g.t0, this.guetArret ?? Infinity), k = Math.min(1, Math.max(0, t - GUET_MS) / RETOUR_MS), s = k * k * (3 - 2 * k), avance = Math.min(1, t / GUET_MS) * 0.12;
+    if (k > 0 && !g.tournee) { g.tournee = true; g.tourne(); }
+    this.orbYaw = GUET_VUE.yaw * (1 - s); this.tiltOff = GUET_VUE.tilt * (1 - s); this.zoom = 1 + (GUET_VUE.zoom + avance - 1) * (1 - s); this.pan.set(GUET_VUE.x * (1 - s), 0, GUET_VUE.z * (1 - s)); this.placeCam();
+    if (k >= 1) this.finirGuet();
+  }
+  private effacerReperes(g: { caches: THREE.Object3D[] }) {
+    const cache = (o: THREE.Object3D) => { if (o.visible) { o.visible = false; g.caches.push(o); } };
+    [this.zoneGroup, this.markGroup, this.ordreGroup, this.repliGroup, this.viseeGroup].forEach(cache);
+    this.extra?.traverse(o => { if (/^(grille|socle)/.test(o.name)) cache(o); });
+    this.figGroup.traverse(o => { if (o.name === 'hp' || o.name === 'embleme' || o.name.startsWith('act')) cache(o); });
+  }
+  /** Nos hommes entrent à pied par le bord de leur camp, l'un après l'autre. */
+  private arriver(now: number) {
+    const hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP); let n = 0;
+    this.figs.forEach(e => { if (e.owner !== 0 || !e.f) return;
+      const b = arWorld(e.cell.x, e.cell.y + (e.cell.y > this.g.h / 2 ? 3 : -3), this.g), pts = [0, 1 / 3, 2 / 3].map(k => { const x = b.x + (e.to.x - b.x) * k, z = b.z + (e.to.z - b.z) * k; return new THREE.Vector3(x, Math.max(hf(x, z), ARENA_TOP - 0.1), z); });
+      const retard = 250 + 280 * n++; e.obj.position.copy(pts[0]); e.walk = { pts: [...pts, e.to.clone()], t0: now + retard, step: STEP_MS, elan: ELAN_MS }; marcher(Array(3).fill(this.last!.terrain), e.f.type, STEP_MS, retard + ELAN_MS / 2); });
+  }
+  private finirGuet(annule = false) {
+    const g = this.guetteurs; if (!g) return; this.guetteurs = null; this.ecouter(false); g.caches.forEach(o => { o.visible = true; });
+    this.figs.forEach(e => { if (e.walk) { e.walk = undefined; e.obj.position.copy(e.to); } });
+    this.opts.onScene?.(false); this.release(); this.parked = null; this.zoom = 1; this.pan.set(0, 0, 0); this.orbYaw = this.tiltOff = 0; this.applyView();
+    if (annule) return;
+    if (!g.tournee) g.tourne(); g.fini();
+  }
   update(v: ArenaView3D) {
+    if (this.guetteurs && v.key !== this.key) this.finirGuet(true); // une autre partie commence
     this.viser(null); this.ordonner(null); this.montrerRepli(null);
     if (this.film && v.key === this.key) { this.film.v = v; return; }
     if (this.film) { this.film.apres = []; this.finirScene(true); }
@@ -1189,7 +1240,7 @@ export class Arena3D {
     this.raf = 0;
     const now = maintenant();
     if (this.jouerScene(now)) { this.raf = requestAnimationFrame(() => this.frame()); return; }
-    let moving = !!this.film;
+    let moving = !!this.film || !!this.guetteurs; this.avancerGuet(now);
     // respiration au repos sur PC (figurines), à cadence réduite ; rien quand le joueur demande moins de mouvements
     const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
     const reel = performance.now(); // le vent et l'eau gardent leur rythme quand le combat automatique est accéléré
@@ -1299,7 +1350,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { poserQualite('arene'); this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
+  private dessiner() { poserQualite('arene'); this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.guetteurs ? [] : this.etiquettes()); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

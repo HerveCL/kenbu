@@ -16,6 +16,7 @@ import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveau
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
+import type { Embuscade, EmbuscadePassee } from './embuscades';
 
 export const STEPS = 8;
 /** Nombre d'étapes d'une campagne : celui de sa carte (les campagnes commencées avec 6 étapes se finissent en 6). */
@@ -159,6 +160,8 @@ export interface Campaign {
   verse?: number;
   /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
   chefs?: Record<number, string[]>;
+  /** Embuscade en route (embuscades.ts), jusqu'à la reprise de la marche ; celles de cette année. */
+  embuscade?: Embuscade; embuscades?: EmbuscadePassee[];
   /** Usages du temps déjà présentés dans cette partie, avec l'étape et l'écran (usages.ts). */
   usages?: { cle: UsageKey; etape: string; ou: LieuUsage }[];
   /** Traces de la campagne sur la carte : résultat de chaque province traversée. */
@@ -521,7 +524,7 @@ export const sansTaisho = (c: Campaign) => c.status === 'en_cours' && !c.current
 /** Saison d'une étape de la marche. */
 export const saisonEtape = (c: Campaign, step: number) => saisonDu(jourEtape(step, stepsOf(c))).key;
 /** L'arme d'un mort : elle revient au râtelier si la bataille est gagnée et s'il avait au moins une étoile, ou si elle est précieuse ; deux étoiles, et elle gagne un surnom. Rend son numéro. */
-function armeDuMort(c: Campaign, n: MapNode, a: Arme | undefined, xp: number, gagnee: boolean): number | undefined {
+export function armeDuMort(c: Campaign, n: MapNode, a: Arme | undefined, xp: number, gagnee: boolean): number | undefined {
   if (!a) return undefined;
   porteurActuel(a)!.batailles++; rendre(a, { quoi: 'mort', province: n.province, step: n.step, annee: c.annee || 1 });
   if (level(xp) < 2 && !precieuse(a)) return undefined;
@@ -568,7 +571,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
 /** Trésor gardé pendant l'hiver ; le reste nourrit le village. */
 export const TRESOR_HIVER = 20;
 /** Fin de l'année (Hervé, 26/12/2026) : l'hiver à Mikawa, sauf si le clan a gagné la quatrième année ou perdu deux années de suite. « Les trois provinces » s'arrêtent là. */
-function finir(c: Campaign, gagnee: boolean, why?: string) {
+export function finir(c: Campaign, gagnee: boolean, why?: string) {
   if (c.genre) return lose(c, why!);
   const annee = c.annee ||= 1; if (why) c.log.push(why);
   clore(c, gagnee); (c.annees ||= []).push({ annee, gagnee, rival: c.nodes.find(n => n.kind === 'chateau')!.clan! });

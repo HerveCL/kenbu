@@ -13,6 +13,8 @@ import { deNom, leur, nomArme } from './armesTexte';
 import { couvrirHtml } from './couvrir';
 import { armesHtml, toutesHtml } from './armes';
 import * as R from '../engine/recit';
+import * as E from '../engine/embuscades';
+import { phraseEmbuscade, versProvince } from './embuscade';
 import { acteHtml, recitHtml } from './recit';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { hommesHtml, titre } from './hommes';
@@ -97,6 +99,8 @@ const effacer = () => { if (c) effacerCampagne(c.genre, place); c = null; };
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
   playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu): void;
+  /** Une embuscade sur la route (27/12/2026) : le combat commence tout de suite dans l'arène, vu d'abord par ceux qui attendent ; `fin` reçoit les hommes et le compte rendu. */
+  playEmbuscade(c: S.Combat, graine: number, bande: E.Bande, province: string, ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu, fin: (units: S.Unit[], rep: CombatReport) => void): void;
   /** L'hiver à Mikawa : montre ces hommes dans le village en relief, derrière l'écran de campagne ; `pret` quand l'image est là. null : c'est fini. */
   village(hommes: Member[] | null, pret?: () => void): void;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
@@ -104,7 +108,7 @@ export interface CampHost {
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'toutes' | 'hommes' | 'chronique' | 'recit' | 'acte';
+type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'embuscade' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'toutes' | 'hommes' | 'chronique' | 'recit' | 'acte';
 /** La chronique : année qu'on lit, écran où l'on revient (null : la suite de l'année), et si le rouleau doit encore s'ouvrir. */
 let chroK = 0, chroDe: Screen | null = null, chroOuvre = false;
 /** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
@@ -173,6 +177,7 @@ export function resumeCampaign(genre?: Genre, p = 0) {
   }
 }
 function reprendre(c: Campaign) {
+  if (c.embuscade) { if (!c.embuscade.bilan) return livrerEmbuscade(); screen = 'embuscade'; show(); return; }
   if (c.current && R.sceneDue(c, 'arrivee')) { arrival = C.battle(c); passer('arrivee', 'arrivee'); show(); return; } // fermé pendant la page d'avant la bataille
   if (c.current) { launch(C.battle(c)); return; }
   if (c.hiver) { ouvrirHiver(); return; }
@@ -220,6 +225,7 @@ function draw() {
   if (screen === 'arrivee') { drawArrival(); return usage('arrivee'); }
   if (screen === 'couvrir') { const d = defaite!; return sheet(couvrirHtml(c, nodeOf(c.current!.node), { hommes: C.presents(c, d.g, d.reports), peuvent: C.couvreurs(c, d.g, d.reports).map(m => m.cid), choix: d.choix, sceau: imgDefaite, encore: C.outcome(c, d.g, d.reports).canRetry })); }
   if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.prise || (pending!.won && !pending!.goal) }); }
+  if (screen === 'embuscade') return drawEmbuscade();
   if (screen === 'camp') { drawCamp(); usage('camp', faits); faits = {}; return; }
   if (screen === 'sanctuaire') return drawSanctuary();
   if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
@@ -418,13 +424,45 @@ let vue: { X(x: number): number; Y(y: number): number; sc: number; W: number; eh
 let marche: (() => void) | null = null;
 /** Arrête la marche sans ouvrir l'arrivée (retour à l'accueil). */
 let couper = () => { marche = null; };
+/** Les embuscades ; les essais qui ne portent pas sur elles s'en passent (e2e/serveur.mjs). */
+const embuscadesVoulues = () => { try { return localStorage.getItem('kenbu.embuscades') !== 'non'; } catch { return true; } };
+/** Où l'étendard s'arrête quand on lui barre la route : part du chemin déjà faite. */
+const ARRET = 0.55;
+/** Le clan part de `ici()` ; l'étendard s'arrête en chemin, et l'arène s'ouvre. */
+function embuscade(id: number, bande: E.Bande) {
+  const cc = c!, a = ici(), b = nodeOf(id), k = cc.path.length; E.tomber(cc, id, bande); save(); jouer('C4');
+  marcher(a, b, jourDe(k - 1), jourEtape(k, C.stepsOf(cc), kmRoute(a.province, b.province)), livrerEmbuscade, 0, ARRET);
+}
+function livrerEmbuscade() {
+  const cc = c!, e = cc.embuscade!, n = nodeOf(e.node); root().hidden = true;
+  host.playEmbuscade(E.combat(cc), E.graine(cc), e.bande, n.province, cc.ai, (cc.seed + e.step) % 2 ? 'aube' : 'crepuscule', saisonDu(jourEtape(e.step, C.stepsOf(cc))).key, lieuProvince(cc.seed, e.step),
+    (units, rep) => { if (c !== cc || !cc.embuscade) return; E.regler(cc, units, rep); save(); screen = 'embuscade'; show(); jouer('C5', { dans: 350 }); });
+}
+/** La marche reprend là où elle s'était arrêtée ; si l'armée est morte, l'année est finie. */
+function repartir() {
+  const cc = c!, n = E.reprendre(cc); jouer('C12');
+  if (!n) { save(); if (cc.hiver || cc.status !== 'en_cours') lireChronique(null); return; }
+  if (C.sansTaisho(cc)) { passer('camp', 'camp'); save(); show(); return; }
+  screen = 'carte'; selId = n.id; save(); show(); entrer(n.id, ARRET);
+}
+/** Entre dans la province choisie : la marche (ou ce qu'il en reste), puis la fenêtre d'arrivée, où l'on découvre ce qui attend (Hervé, 21/12/2026). */
+function entrer(id: number, de = 0) {
+  const cc = c!; let g: Game | null = null;
+  try { g = C.enter(cc, id); } catch (err) { msg = (err as Error).message; show(); return; }
+  arrival = g; sanctMsg = ''; save();
+  const n = cc.path.length, b2 = nodeOf(cc.path[n - 1]);
+  const arrive = (dans: number) => { passer('arrivee', 'arrivee'); show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
+  if (n < 2 || cc.genre) { arrive(300); return; } // déjà sur place : pas de marche
+  jouer('C4'); let tot = true; // la marche se joue sur la carte encore affichée, puis la fenêtre d'arrivée s'ouvre
+  marcher(nodeOf(cc.path[n - 2]), b2, jourDe(n - 2), jourDe(n - 1), () => arrive(tot ? 1300 : 200), de); tot = false;
+}
 /** L'étendard suit la route, les jours défilent à côté de lui, les saisons passent (choix C d'Hervé, 22/12/2026). Un clic ou une touche passe à l'arrivée. */
-function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void) {
+function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void, /** part du chemin déjà faite, et où l'on s'arrête */ de = 0, au = 1) {
   const el = root(), st = el.querySelector<HTMLElement>('.cstage'), fl = el.querySelector<HTMLElement>('.drapeau'), v = vue;
   if (!st || !fl || !v || (window as { kenbuFast?: boolean }).kenbuFast || matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
   const pts = route(a.province, b.province).map(([x, y]) => [v.X(x), v.Y(y)]), cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = cum[cum.length - 1], ms = Math.min(4600, Math.max(3000, L * 9)), w = v.eh * RATIO;
+  const L = cum[cum.length - 1], ms = Math.min(4600, Math.max(3000, L * 9)) * Math.max(0.5, au - de), w = v.eh * RATIO;
   el.classList.add('marche');
   const trace = document.createElementNS('http://www.w3.org/2000/svg', 'path'); trace.setAttribute('class', 'r-marche'); trace.setAttribute('stroke-width', String(6.5 * v.sc)); trace.setAttribute('stroke-dasharray', `0.1 ${13 * v.sc}`);
   el.querySelector('.cov')!.append(trace);
@@ -437,7 +475,7 @@ function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void
   marche = fini; addEventListener('keydown', touche);
   const pas = (t: number) => {
     if (marche !== fini) return;
-    t0 ||= t; const k = Math.min(1, (t - t0) / ms), u = k < 0.12 ? k * k / 0.24 / 0.88 : k > 0.88 ? 1 - (1 - k) ** 2 / 0.24 / 0.88 : (k - 0.06) / 0.88, d = u * L; // part et s'arrête en douceur
+    t0 ||= t; const k = Math.min(1, (t - t0) / ms), u = de + (au - de) * (k < 0.12 ? k * k / 0.24 / 0.88 : k > 0.88 ? 1 - (1 - k) ** 2 / 0.24 / 0.88 : (k - 0.06) / 0.88), d = u * L; // part et s'arrête en douceur
     let i = 1; while (i < cum.length - 1 && cum[i] < d) i++;
     const f = (d - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]), x = pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f;
     trace.setAttribute('d', 'M' + [...pts.slice(0, i), [x, y]].map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L'));
@@ -538,6 +576,22 @@ function drawBilan() {
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
 
+/** Bilan d'une embuscade : le même registre, en plus court ; seulement les hommes qui ont combattu. */
+function drawEmbuscade() {
+  const cc = c!, e = cc.embuscade!, b = e.bilan!, n = nodeOf(e.node), line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
+  const cards = b.hommes.map(h => {
+    const m = cc.clan.find(x => x.cid === h.cid)!, W = h.blessure ? S.WOUNDS[h.blessure] : null, gain = h.xp - m.xp, lv = S.level(h.xp), lv0 = lvOf(m);
+    const tag = h.mort ? '<span class="tag dead">† Mort</span>' : W ? '<span class="tag saved">Relevé, blessé</span>' : '<span class="tag ok">Indemne</span>';
+    return `<div class="card${h.mort ? ' fall' : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 104, false, true)}<span class="nm">${esc(m.name)}${h.mort ? ' <span class="cross">†</span>' : ''}</span>${typeTag(m.type, m.cid === cc.lord)}
+      ${tag}<div class="ev"><span class="evt">${h.mort ? `Mort sur la route ${versProvince(esc(n.province))}.` : W ? 'Tombé au combat, relevé par ses compagnons.' : 'A survécu au combat.'}</span>${gain && !h.mort ? ` <b>+${gain} XP</b>` : ''}</div>${!h.mort && lv > lv0 ? `<span class="up">${etoilesCamp(lv, lv0)} ${bonusNiveaux(lv0, lv)}</span>` : ''}${W ? `<div class="wd2"><b>Blessure : ${esc(W.name.toLowerCase())}</b><span>${esc(capF(W.effect))}</span></div>` : ''}</div>`;
+  }).join('');
+  const restent = cc.clan.filter(m => !b.hommes.some(h => h.cid === m.cid && h.mort)), chef = b.hommes.some(h => h.mort && h.cid === cc.lord), releve = chef && C.second(cc, restent);
+  const note = !restent.length ? 'Ton armée est anéantie : l\'année est perdue.' : chef ? (releve ? `Ton taishō est mort. ${esc(releve.name)} prend le commandement.` : 'Ton taishō est mort. Au camp, tu nommeras un survivant à sa place.') : '';
+  sheet(`<div class="res"><img class="sealbig" src="${b.won ? imgVictoire : imgDefaite}" alt="${b.won ? 'Victoire' : 'Défaite'}"><div><h1>${b.won ? 'Embuscade repoussée' : 'Embuscade perdue'}</h1><p>${phraseEmbuscade(e.bande, esc(n.province)).replace('barrent', 'barraient')}</p></div></div>
+    <div class="bil"><div class="ledger"><h2>${b.won ? 'Butin' : 'Trésor'}</h2>${line(b.won ? 'Pris aux bandits' : 'Volé par les bandits', `${b.koku > 0 ? '+' : b.koku ? '−' : ''}${Math.abs(b.koku)} koku`)}${line('Trésor du clan', `${cc.koku} → <em>${cc.koku + b.koku}</em> koku`, 'tot')}${line('Kits de soin', b.kits < C.KITS_START && restent.length ? `${b.kits} → ${C.KITS_START}` : String(Math.min(C.MAX_KITS, b.kits)), 'kits')}</div>
+    <div class="bclan"><h2>Tes hommes après le combat <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${note ? `<p class="grave">${note}</p>` : ''}</div></div>
+    <div class="foot"><span class="ped"></span><span class="fb"><button class="btn main" data-act="repartir">${!restent.length ? 'Rentrer à Mikawa' : chef && !releve ? 'Aller au camp' : 'Reprendre la marche'}</button></span></div>`);
+}
 /** La redevance du shogun, annoncée avant le départ, au camp et sur la carte : il reste le temps de dépenser. */
 const redevanceTxt = (cc: C.Campaign, avant: string) => { const du = C.redevance(cc), fin = ['du printemps', 'de l\'été', 'de l\'automne'][cc.step / 2 - 1];
   return du ? `${avant}<small class="du" title="À la fin de chaque saison, le shogun prend la moitié de ce qui dépasse ${C.REDEVANCE.seuil} koku.">Fin ${fin} : le shogun en prend ${du}</small>` : ''; };
@@ -714,15 +768,9 @@ function onClick(e: Event) {
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;
     case 'go': {
       if (selId === null) return;
-      let g: Game | null = null;
-      try { g = C.enter(cc, selId); } catch (err) { msg = (err as Error).message; show(); return; }
-      // fenêtre d'arrivée : on découvre ici ce qui attend dans la province (Hervé, 21/12/2026)
-      arrival = g; sanctMsg = ''; save();
-      const n = cc.path.length, b2 = nodeOf(cc.path[n - 1]);
-      const arrive = (dans: number) => { passer('arrivee', 'arrivee'); show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
-      if (n < 2 || cc.genre) { arrive(300); return; } // déjà sur place : pas de marche
-      jouer('C4'); let tot = true; // la marche se joue sur la carte encore affichée, puis la fenêtre d'arrivée s'ouvre
-      marcher(nodeOf(cc.path[n - 2]), b2, jourDe(n - 2), jourDe(n - 1), () => arrive(tot ? 1300 : 200)); tot = false; return;
+      const bande = embuscadesVoulues() ? E.guetteurs(cc, selId) : null; // des hommes sans clan barrent la route (27/12/2026)
+      if (bande) embuscade(selId, bande); else entrer(selId);
+      return;
     }
     case 'arrive': {
       const g = arrival; arrival = null;
@@ -730,6 +778,7 @@ function onClick(e: Event) {
       jouer('C11');
       if (cc.rest?.kind === 'sanctuaire') screen = 'sanctuaire'; else passer('camp', 'camp'); save(); show(); return;
     }
+    case 'repartir': repartir(); return;
     case 'couvre': jouer('B1'); defaite!.choix = defaite!.choix === cid ? null : cid; show(); return;
     case 'rentrer': bilan(defaite!.g, defaite!.reports, true, defaite!.choix ?? undefined); jouer('C1'); pleurer(); return;
     case 'retry': { const g = C.retry(cc); pending = null; defaite = null; launch(g); return; }
@@ -798,4 +847,4 @@ function confirmDismiss(b: HTMLButtonElement, name: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); screen = s; show(); } };

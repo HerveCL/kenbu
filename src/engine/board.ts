@@ -1,6 +1,7 @@
 /* Kenbu – moteur de règles du plateau (sans affichage). Partagé par le jeu, les tests et l'IA. */
 import { fillIdentities, cleanName } from './names';
 import { ARME_CLAN } from './clans';
+import type { Bande } from './embuscades';
 
 export type Player = 0 | 1;
 export type UnitType = 'roi' | 'cavalier' | 'soldat' | 'monomi' | 'hatamoto';
@@ -31,6 +32,8 @@ export interface Unit extends Hex {
   renom?: boolean;
   /** Clan d'un pion ennemi, pour l'arme de son taishō (absent = Mitsuboshi ; ton clan est toujours Hishi). */
   clan?: string;
+  /** Embuscade (campagne) : homme sans clan, montré et nommé comme tel ; forces d'un ashigaru, sans son « côte à côte ». */
+  bande?: Bande;
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; /** porte une lame de renom (campagne) */ renom?: boolean }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
@@ -203,7 +206,12 @@ function donnerPays(t: Record<string, TerrainKey>, pays: TerrainKey, seed: numbe
   const rand = rng(seed * 331 + 17), mettre = (c: Hex, k: TerrainKey) => { const m = mirror(c.q, c.r); t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k; };
   const neutres = CELLS.filter(c => zoneOf(c.q, c.r) === -1), moitie = neutres.filter(c => { const m = mirror(c.q, c.r); return c.r < 0 || (c.r === 0 && c.q <= m.q); });
   const autres = moitie.filter(c => t[key(c.q, c.r)] !== 'plaine' && t[key(c.q, c.r)] !== pays);
-  if (pays === 'plaine') { autres.forEach(c => { if (rand() < PAYS_PLAINE) mettre(c, 'plaine'); }); return; }
+  if (pays === 'plaine') {
+    const efface = autres.map(() => rand() < PAYS_PLAINE);
+// jamais un champ tout en plaine (une bataille sur 300 avant le 27/12/2026) : les terrains sont toujours variés
+    if (!autres.length) mettre(moitie[Math.floor(rand() * moitie.length)], 'colline'); else if (efface.every(Boolean)) efface[0] = false;
+    autres.forEach((c, i) => { if (efface[i]) mettre(c, 'plaine'); }); return;
+  }
   autres.forEach(c => { if (rand() < 0.65) mettre(c, pays); });
   const compte = (k: TerrainKey) => neutres.filter(c => t[key(c.q, c.r)] === k).length, but = Math.round(neutres.length * PAYS_PART);
   if (SHAPE === 'allonge') { // une seule bande de plaine : un chemin qui serpente d'un camp à l'autre ; le pays prend le reste
@@ -380,7 +388,7 @@ export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 |
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
 /** Désignation lisible dans les comptes rendus : « ton kiba-musha Kenji », « le taishō ennemi Ren » (sans nom : « ton kiba-musha »). */
-export const unitLabel = (u: { owner: Player; type: UnitType; name?: string }) =>
+export const unitLabel = (u: { owner: Player; type: UnitType; name?: string; bande?: Bande }) => u.bande ? 'le ' + (u.name || 'bandit').toLowerCase() :
   (u.owner === 0 ? 'ton ' + TYPES[u.type].name.toLowerCase() : (TYPES[u.type].name[0] === 'A' ? 'l\'' : 'le ') + TYPES[u.type].name.toLowerCase() + ' ennemi') + (u.name ? ' ' + u.name : '');
 interface SimFighter { u: Unit; side: 'att' | 'def'; s: Stats; hp: number; bow: boolean; cleave: boolean; pierce: boolean; kills: number }
 export function simulate(attackers: Unit[], defenders: Unit[], terrain: TerrainKey, opts: { weaponOf?: (u: Unit) => WeaponKey; nombre?: boolean } = {}) {
