@@ -45,7 +45,7 @@ async function tour(width, height, bande, gagne) {
   if (await page.evaluate(() => getComputedStyle(document.getElementById('actionbar')).opacity) !== '0') dit('le bandeau du combat se voit pendant l\'ouverture');
   // le jeu fermé à ce moment-là : l'embuscade recommence à la reprise
   await page.evaluate(() => { window.kenbuArena3d.guetArret = null; });
-  if (gagne) { await page.reload(); await click('#aCampResume'); await page.waitForFunction(() => window.kenbuArena3d?.guetVu() === 'guet', null, { timeout: 45000 }); await page.mouse.click(width / 2, height / 3); await page.waitForTimeout(100); if (await page.evaluate(() => window.kenbuArena3d.guetVu())) dit('un clic n\'écourte pas l\'ouverture'); }
+  if (gagne) { await page.reload(); await click('#aCont'); await page.waitForFunction(() => window.kenbuArena3d?.guetVu() === 'guet', null, { timeout: 45000 }); await page.mouse.click(width / 2, height / 3); await page.waitForTimeout(100); if (await page.evaluate(() => window.kenbuArena3d.guetVu())) dit('un clic n\'écourte pas l\'ouverture'); }
   else await page.waitForFunction(() => !window.kenbuArena3d.guetVu(), null, { timeout: 60000 });
   await page.waitForSelector('#guet', { state: 'detached', timeout: 10000 }).catch(() => dit('le texte de l\'embuscade reste')); await page.waitForTimeout(900); await photo('combat');
   const bandeau = await page.textContent('#actionbar'); if (/ashigaru.*Nobushi|IA/.test(bandeau) || /Mitsuboshi/.test(bandeau)) dit('un bandit est présenté comme un homme de clan');
