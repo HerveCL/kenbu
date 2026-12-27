@@ -8,13 +8,14 @@ import { embleme } from './bandeau';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
+import { noterImage, poserQualite, surQualite } from './qualite';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, type BonusPicto } from './pictos';
 import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import type { Etiquette } from './etiquettes';
-import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
+import { camGoal, camOn, camAt, camMs, COMBAT_ZOOM, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, obstacleForet, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -262,6 +263,7 @@ export class Arena3D {
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
     this.scene.fog = new THREE.Fog(0xcfc6b0, 1e5, 2e5); // jamais de brouillard au loin ici : il ne sert qu'à la brume au ras du sol (brume3d.ts)
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
+    surQualite(() => this.request());
     surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
     this.scene.add(this.decor, this.figGroup, this.markGroup, this.zoneGroup, this.ordreGroup, this.repliGroup, this.viseeGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
@@ -418,6 +420,8 @@ export class Arena3D {
   private manual = false; // le joueur a zoomé ou déplacé la vue : la caméra ne bouge plus toute seule jusqu'à « Vue d'ensemble »
   private parked: number | null = null; // « Vue d'ensemble » demandée pendant l'action de ce pion : la caméra repart au pion suivant
   private camNow: CamView = OVERVIEW; private camTo: CamView = OVERVIEW;
+  private zoomCombat = COMBAT_ZOOM; // le même d'un bout à l'autre du combat ; il ne baisse que si les cases d'un pion très rapide n'y tiennent pas, et ne remonte pas ensuite
+  private vuePour: number | null = null; // pion pour lequel la vue a été choisie en dernier
   private glide: { from: CamView; t0: number; dur: number } | null = null;
   private held: { id: number; turn: number | null } | null = null; // pion cliqué par le joueur : la vue reste sur lui jusqu'au pion suivant
   private free = { x: 0, z: 0 }; // écart déjà pris par la vue quand le joueur saisit la caméra : pas de saut au premier glissement
@@ -473,14 +477,11 @@ export class Arena3D {
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => dist(f, act!), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
     const { ex, ez } = arSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.cible), ...v.reach].map(at) : [];
-    let to = camGoal(on, around, half, this.camTo);
-    if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
-      const vus = [on, ...around], was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
-      if (to === this.camTo && !this.fits(to, vus)) to = camGoal(on, around, half, OVERVIEW);
-      while (to.zoom > 1 && !this.fits(to, vus)) to = camWider(to, half);
-      this.showCam(was); this.placeCam();
-    }
+    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, cases = act ? v.reach.map(at) : [], autour = [...near, ...foes.filter(f => f.cible)].map(at);
+    const nouveau = (act?.id ?? null) !== this.vuePour; this.vuePour = act?.id ?? null;
+    // cases claires vraiment à l'écran, pas sous le bandeau ; les essais déplacent la caméra : on la remet où elle était
+    const was = this.camNow, to = camGoal(on, cases, autour, half, this.camTo, this.zoomCombat, nouveau, this.turned() ? undefined : (vue, pts) => this.fits(vue, pts));
+    if (on) { this.showCam(was); this.placeCam(); if (!this.turned()) this.zoomCombat = Math.max(1.05, Math.min(this.zoomCombat, to.zoom)); }
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
@@ -507,7 +508,7 @@ export class Arena3D {
   }
   /** Le joueur prend la caméra en main (molette, glisser), puis la rend (« Vue d'ensemble », ou dézoom complet) : elle repart au pion suivant. */
   private takeOver() { this.manual = true; this.glide = null; this.held = null; this.free = { x: Math.abs(this.pan.x), z: Math.abs(this.pan.z) }; }
-  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.parked = this.prevActive?.id ?? null; }
+  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.vuePour = null; this.parked = this.prevActive?.id ?? null; }
   /** Retour à la vue d'ensemble de toute l'arène. */
   overview(full = true) {
     this.release();
@@ -940,7 +941,7 @@ export class Arena3D {
     // « tombait » une seconde au début : bug vu par Hervé le 19/12/2026 ; les numéros des pions repartent de zéro à chaque combat)
     const fresh = v.key !== this.key;
     if (fresh) {
-      this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
+      this.key = v.key; this.zoomCombat = COMBAT_ZOOM; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
       [...this.partants, ...this.gisants].forEach(p => this.figGroup.remove(p.e.obj)); this.partants = []; this.gisants = [];
@@ -1314,6 +1315,7 @@ export class Arena3D {
     if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000 - this.ventRetard; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000 - this.ventRetard; } // herbes hautes au vent (arène de plaine)
     if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.dying.forEach(d => d.obj.traverse(o => { if (o.name.startsWith('act')) o.visible = false; })); this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
+    if (this.visible) noterImage(reel, moving);
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
@@ -1348,7 +1350,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.guetteurs ? [] : this.etiquettes()); this.opts.onDraw?.(); }
+  private dessiner() { poserQualite('arene'); this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.guetteurs ? [] : this.etiquettes()); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {

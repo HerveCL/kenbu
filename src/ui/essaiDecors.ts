@@ -7,6 +7,7 @@ import './essaiDecors.css';
 import { HEURES, HEURE_NOM, heureOn, setHeure, type Heure } from './heures';
 import { SAISONS, SAISON_NOM, saisonOn, setSaison, type Saison } from './saisons';
 import { FONDS, fondOn, setFond, type Fond } from './lieux';
+import { QUALITES, essayerQualite, qualiteOn, type Qualite } from './qualite';
 import { avis, mesurer, type Vue } from './essaiHeures';
 import { COUPS, ESSAIS, type Essai } from './essaiCoups';
 import type { TerrainKey } from '../engine/board';
@@ -36,7 +37,7 @@ export function atelierDecors(acces: Acces) {
 <div data-seul="decors"><h2>Première bataille guidée, notes sur les samouraïs</h2><div class="g"><button class="lien" data-fait="guide">Lancer la bataille</button><button class="lien" data-fait="question">Depuis la question</button><button class="lien" data-fait="usages">Notes</button></div>
 <h2>Embuscade</h2><div class="g" aria-label="Embuscade sur la route"><button class="lien" data-bande="nobushi">Nobushi</button><button class="lien" data-bande="ronin">Rōnin</button><button class="lien" data-bande="chasseurs">Chasseurs</button></div>
 ${choix('Plateau', 'lieu', LIEUX.filter(x => !x.arene).map(nom))}</div>${choix('Arène', 'lieu', LIEUX.filter(x => x.arene).map(nom))}
-${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}
+${choix('Saison', 'saison', SAISONS.map(s => [s, SAISON_NOM[s]]))}${choix('Heure', 'heure', HEURES.map(h => [h, HEURE_NOM[h]]))}${choix('Qualité', 'qualite', QUALITES.map(q => [q.v, q.t]))}
 <div data-seul="decors">${choix('Lieu autour du plateau', 'fond', FONDS.map(f => [f.id, f.nom]))}<p class="note" data-note>Pas encore de lieu autour des arènes.</p></div>
 ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami', 'Akagiri', 'Homura'].map(c => [c, c]))}
 <div data-seul="decors">${choix('Caméra', 'cam', [['haut', 'Habituelle'], ['bas', 'Au plus bas']])}
@@ -45,7 +46,7 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami
   document.body.appendChild(el);
   const $ = (s: string) => el.querySelector(s) as HTMLElement, dire = (t: string) => { $('[data-dit]').textContent = t; };
   const marquer = () => {
-    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), fond: fondOn(), clan, cam: basse ? 'bas' : 'haut', page: coups ? 'coups' : 'decors', coup: essai.id };
+    const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), qualite: qualiteOn(), fond: fondOn(), clan, cam: basse ? 'bas' : 'haut', page: coups ? 'coups' : 'decors', coup: essai.id };
     el.querySelectorAll<HTMLElement>('[data-seul]').forEach(x => { x.hidden = (x.dataset.seul === 'coups') !== coups; });
     for (const k in on) el.querySelectorAll<HTMLButtonElement>(`[data-${k}]`).forEach(b => { b.setAttribute('aria-pressed', String(b.dataset[k] === on[k])); if (k === 'fond') b.disabled = !!lieu.arene; });
     $('[data-note]').hidden = !lieu.arene; $('[data-fait=ouverture]').hidden = coups || !!lieu.arene || fondOn() === 'aucun';
@@ -87,16 +88,17 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami
   // image seule : un clic ou une touche ramène l'interface, sans rien faire d'autre dans le jeu
   const revenir = (e: Event) => { if (!document.body.classList.contains('atelier-nu') || (e as KeyboardEvent).key === 'F9') return; e.preventDefault(); e.stopPropagation(); if (e.type !== 'pointerdown') nu(false); };
   const EV = ['pointerdown', 'click', 'keydown'] as const; EV.forEach(n => window.addEventListener(n, revenir, true));
-  const fermer = () => { tour++; defile = false; nu(false); EV.forEach(n => window.removeEventListener(n, revenir, true)); window.removeEventListener('keydown', echap, true); el.remove(); };
+  const fermer = () => { tour++; essayerQualite(null); defile = false; nu(false); EV.forEach(n => window.removeEventListener(n, revenir, true)); window.removeEventListener('keydown', echap, true); el.remove(); };
   el.addEventListener('click', async e => {
     const b = (e.target as HTMLElement).closest('button'); if (!b) return; b.blur(); // Espace doit rester « Vue d'ensemble »
-    const d = b.dataset; if (d.fait !== 'defile' && d.fait !== 'reduire' && d.fait !== 'cacher' && !d.heure) arreter();
+    const d = b.dataset; if (d.fait !== 'defile' && d.fait !== 'reduire' && d.fait !== 'cacher' && !d.heure && !d.qualite) arreter();
     if (d.page) { if ((d.page === 'coups') !== coups) { coups = !coups; if (coups && !lieu.arene) lieu = LIEUX.find(x => x.arene === lieu.domine)!; void montrer(); } }
     else if (d.coup) void jouer(ESSAIS.find(x => x.id === d.coup)!);
     else if (d.fait === 'suite') { dire('Un clic passe au suivant, Échap arrête.'); void enchainer(); }
     else if (d.lieu) { lieu = LIEUX.find(x => x.id === d.lieu)!; void montrer(); }
     else if (d.saison) { setSaison(d.saison as Saison); void montrer(); }
     else if (d.heure) { setHeure(d.heure as Heure); marquer(); }
+    else if (d.qualite) { essayerQualite(d.qualite as Qualite); marquer(); }
     else if (d.fond) { setFond(d.fond as Fond); void montrer(); }
     else if (d.clan) { clan = d.clan; void montrer(); }
     else if (d.cam) { basse = d.cam === 'bas'; marquer(); const v = acces.vue(); if (v) cadrer(v); }
@@ -110,9 +112,11 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami
     else if (d.fait === 'usages') acces.usages();
     else if (d.bande) acces.embuscade(d.bande as Bande);
     else if (d.fait === 'mesure') {
-      const bs = [...el.querySelectorAll('button')], n = tour; bs.forEach(x => { x.disabled = true; }); dire('Mesure en cours…');
-      try { const v = await pret(); if (v && n === tour) { const m = await mesurer(v, heureOn(), 3000); dire(`${m.ips} images par seconde, ${m.ms.toFixed(1).replace('.', ',')} ms : ${avis(m.ms)}.`); } else dire('Le décor tarde à venir, recommence.'); }
-      finally { bs.forEach(x => { x.disabled = false; }); marquer(); }
+      const bs = [...el.querySelectorAll('button')], n = tour; bs.forEach(x => { x.disabled = true; }); const q = qualiteOn(); dire('Mesure en cours…');
+      try { const v = await pret(); if (v && n === tour) { // les deux modes à la suite, sur la même image
+        const l: string[] = []; for (const x of QUALITES) { dire(`Mesure en cours : ${x.t}…`); essayerQualite(x.v); const m = await mesurer(v, heureOn(), 3000); l.push(`${x.t} : ${m.ips} images/s, ${m.ms.toFixed(1).replace('.', ',')} ms, ${avis(m.ms)}`); }
+        dire(l.join('\n')); } else dire('Le décor tarde à venir, recommence.'); }
+      finally { if (el.isConnected) essayerQualite(q); bs.forEach(x => { x.disabled = false; }); marquer(); }
     }
   });
   void montrer();

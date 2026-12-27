@@ -449,7 +449,7 @@ export function cloneArena(A: ArenaState): ArenaState {
 const GARDE_IA = 0.5;
 /** Attrait, pour le hatamoto de l'IA, d'une case à côté d'un allié (rempart), par allié. */
 const REMPART_IA = 0.6;
-type Choice = { score: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean; ordre?: number; repli?: Sortie };
+type Choice = { score: number; danger: number; c: Pos & { d: number }; pick: Target | null; garde?: boolean; ordre?: number; repli?: Sortie };
 /** Poids d'un ordre pour l'IA : la part de ce que l'allié y gagne qu'elle compte. */
 const ORDRE_IA = 0.9;
 /** Valeur, par rang, d'un homme sauvé par le repli (un ennemi abattu vaut 6 + 4 par rang). */
@@ -493,15 +493,15 @@ function choices(A: ArenaState, f: Fighter, level: AiLevel, seul = false): Choic
     let pos = -0.4 * dist(weakest, c);
     if (f.bow && !easy) pos = nearest === 1 ? -4 : -0.5 * Math.abs(nearest - 3);
     // facile : ne voit pas le danger, se place mal, hésite (bruit)
-    const score = easy ? atk * 0.5 + (pick ? 0 : 0.2 * pos) + rand() * 6 : atk - danger + REMPART_IA * abrites + (pick ? 0 : pos) + c.d * 0.01;
-    const l: Choice[] = [{ score, c, pick }];
-    if (pare) l.push({ score: pare - danger + pos + c.d * 0.01, c, pick: null, garde: true });
-    ordres.forEach(o => l.push({ score: o.v - danger + pos + c.d * 0.01, c, pick: null, ordre: o.id }));
+    const score = easy ? atk * 0.5 + (pick ? 0 : 0.2 * pos) + rand() * 6 : atk - danger + REMPART_IA * abrites + (pick ? 0 : pos) - c.d * 0.01;
+    const l: Choice[] = [{ score, danger, c, pick }];
+    if (pare) l.push({ danger, score: pare - danger + pos - c.d * 0.01, c, pick: null, garde: true });
+    ordres.forEach(o => l.push({ danger, score: o.v - danger + pos - c.d * 0.01, c, pick: null, ordre: o.id }));
     return l;
   });
   // repli : seulement quand les ennemis qui peuvent l'atteindre suffisent à l'abattre avant son prochain tour
   const r = easy || seul ? null : repliDe(A, f), peril = r?.sortie && !r.mortel ? foes.filter(e => { const d = dist(e, f); return d - 1 <= e.move || (e.bow && d <= rangeOf(A, e) + e.move); }).reduce((s, e) => s + dmgOf(e, f, !e.bow), 0) : 0;
-  if (r?.sortie && peril >= f.hp) out.push({ score: REPLI_IA * VAL[f.type] - r.sortie.prix, c: { x: f.x, y: f.y, d: 0 }, pick: null, repli: r.sortie });
+  if (r?.sortie && peril >= f.hp) out.push({ danger: 0, score: REPLI_IA * VAL[f.type] - r.sortie.prix, c: { x: f.x, y: f.y, d: 0 }, pick: null, repli: r.sortie });
   return out;
 }
 /** Valeur d'une fin de combat (ou d'un état) pour le camp « side » : pions debout, pondérés par leur rang et leurs PV. */
@@ -518,6 +518,19 @@ const toActs = (f: Fighter, b: Choice): Action[] => {
   acts.push(b.garde ? { type: 'garde' } : b.ordre !== undefined ? { type: 'ordre', id: b.ordre } : b.pick ? { type: 'attack', id: b.pick.id } : { type: 'pass' });
   return acts;
 };
+/** Danger de moins (en PV) à partir duquel l'IA change de case pour porter le même coup. */
+const DETOUR_IA = 0.5;
+/** Pas de tour pour rien (Hervé, 27/12/2026 : l'ennemi, surtout le cavalier, faisait le tour de sa cible alors qu'il pouvait déjà frapper) :
+ *  le même coup, sur la même cible, part de la case la plus proche, donc sur place s'il est déjà à portée. Il ne bouge davantage que s'il y gagne : dégâts, riposte évitée, tir au lieu du contact, case nettement moins dangereuse. */
+function sansDetour(A: ArenaState, f: Fighter, b: Choice, list: Choice[], easy: boolean): Choice {
+  const p = b.pick; if (!p || !b.c.d) return b;
+  const el = elans(A, f), gain = (t: Target) => t.dmg + (t.kill ? 100 : 0) + (t.also ? t.also.dmg + (t.also.kill ? 100 : 0) : 0) - (t.riposte || 0);
+  return list.filter(x => x.c.d < b.c.d).sort((x, y) => x.c.d - y.c.d || x.danger - y.danger).reduce<Choice | null>((ok, x) => {
+    if (ok || (!easy && x.danger - b.danger >= DETOUR_IA)) return ok;
+    const t = targets(A, f, x.c, el).find(o => o.id === p.id);
+    return t && t.melee === p.melee && gain(t) >= gain(p) ? { score: b.score, danger: x.danger, c: x.c, pick: t } : null;
+  }, null) || b;
+}
 /** Nombre de coups essayés jusqu'au bout par l'IA difficile. */
 const HARD_TRIES = 12;
 export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
@@ -530,10 +543,11 @@ export function aiChoose(A: ArenaState, level?: AiLevel): Action[] {
     const hurt = healTargets(A, f).filter(o => o.hp * 2 <= o.max).sort((a, b) => (VAL[b.type] - VAL[a.type]) || (a.hp - b.hp))[0];
     if (hurt) { const B = cloneArena(A); doHeal(B, hurt.id); return [{ type: 'soin', id: hurt.id }, ...aiChoose(B, lv)]; }
   }
-  if (lv !== 'difficile' || list.length < 2) return toActs(f, list[0]);
+  if (lv !== 'difficile' || list.length < 2) return toActs(f, sansDetour(A, f, list[0], list, lv === 'facile'));
   // difficile : pour les meilleurs coups (dont toutes les attaques), on joue le combat jusqu'au bout en pensée (les deux camps en IA normale)
   // et on garde le coup qui mène à la meilleure fin ; à égalité, l'ordre de l'IA normale
-  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter((x, i, l) => x.pick || x.repli || (x.ordre !== undefined && l.findIndex(o => o.ordre === x.ordre) === i)));
+  const tries = list.slice(0, HARD_TRIES).concat(list.slice(HARD_TRIES).filter((x, i, l) => x.pick || x.repli || (x.ordre !== undefined && l.findIndex(o => o.ordre === x.ordre) === i)))
+    .map(x => sansDetour(A, f, x, list, false)).filter((x, i, l) => !x.pick || l.findIndex(o => o.pick?.id === x.pick!.id && o.c.x === x.c.x && o.c.y === x.c.y) === i);
   let best = list[0], bestV = -Infinity;
   tries.forEach(ch => {
     const B = cloneArena(A); B.ai = { 0: 'normal', 1: 'normal' };
