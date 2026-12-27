@@ -15,7 +15,7 @@ const [out] = await packager({
   dir: '.', out: 'sortie', overwrite: true, platform, arch: 'x64',
   name: 'Kenbu', executableName: 'Kenbu', appVersion: '0.3.0',
   ignore: [/^\/sortie/, /^\/paquet\.mjs$/, /^\/LISEZMOI\.md$/],
-  asar: true,
+  asar: true, icon: 'kenbu.ico',
 });
 const zip = `${out}.zip`;
 if (existsSync(zip)) rmSync(zip);
