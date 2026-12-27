@@ -1,4 +1,5 @@
 /* Kenbu 剣舞 – version 0.3 : plateau allongé de 44 cases et renforts, plateau en relief 3D (Three.js, chargé à part), arène 2D en SVG, sans framework. */
+import { ARME_ESSAI } from './ui/essaiFigurines';
 import { heurePartie, poserHeure } from './ui/heures';
 import { aspectAdverse, poserAdversaire } from './ui/blason';
 import { robeDe } from './ui/robes';
@@ -140,7 +141,7 @@ let guide: Guide | null = null, avant: { aiLevel: S.AiLevel; combatMode: CombatM
 const DEJA_JOUE = 'kenbu.tuto.v1';
 
 /** Atelier des décors ouvert (F9, module d'administrateur) : rien n'est enregistré tant qu'il l'est. */
-let atelier: { fermer(): void } | true | null = null, decorNo = 0, coupEssai = false; // coupEssai : coup décisif joué par l'atelier, sans étendard, ni gains, ni suite
+let atelier: { fermer(): void } | true | null = null, decorNo = 0, coupEssai = false, duoFini: (() => void) | null = null; // duoFini : essai des figurines, les deux hommes sont reposés après leur combat ; coupEssai : coup décisif joué par l'atelier, sans étendard, ni gains, ni suite
 
 // ---------- sauvegarde locale ----------
 const store = {
@@ -1168,6 +1169,7 @@ function arenaTick() {
 }
 function endArena() {
   if (!arena || coupEssai) return;
+  if (duoFini) { duoFini(); return; }
   const lv = new Map(g.units.map(u => [u.id, S.level(u.xp || 0)]));
   reports.push(S.applyCombat(g, arena.c, Arena.result(arena.A)));
   if (g.units.some(u => u.owner === 0 && S.level(u.xp || 0) > (lv.get(u.id) || 1))) jouer('P7', { dans: 300 });
@@ -1512,12 +1514,22 @@ function ouvrirAtelier() {
       for (const k of [...A.obs]) { const [x, y] = k.split(',').map(Number); if (Math.abs(x - a.x) <= 2 && y >= v.y - 2 && y <= a.y + 2) A.obs.delete(k); }
       A.active = a.id; A.idx = A.order.indexOf(a.id); arenaNo++; arena = { c, A, prev: null, done: false }; coupEssai = busy = true; document.body.classList.add('atelier-coup'); suivreCadence(); render();
     },
+    // essai des figurines : un homme de chaque côté, armes en main ; dans l'arène, celui de gauche commence
+    poserDuo(l, d, refaire) {
+      g.units = []; d.forEach((h, i) => S.autoPlace(g, i as S.Player, [{ type: h.type, weapon: ARME_ESSAI[h.type] }])); duoFini = refaire;
+      const [a, b] = g.units; Object.assign(a, { q: -1, r: 0 }); Object.assign(b, { q: 1, r: 0 }); g.units.forEach(u => { u.leftZone = u.revealed = true; if (g.terrain) g.terrain[S.key(u.q, u.r)] = 'plaine'; });
+      if (!l.arene) { render(); return; }
+      queue = []; arenaNo++; const c = { q: 0, r: 0, terrain: l.arene, att: [a], def: [b] } as unknown as typeof queue[number], A = Arena.create(c, { seed, kanabo, ai: { 1: aiLevel } }), [x, y] = [a, b].map(u => Arena.fighter(A, u.id)!);
+      x.x = y.x = Arena.W >> 1; x.y = (Arena.H >> 1) + 1; y.y = x.y - 2;
+      for (const k of [...A.obs]) { const [i, j] = k.split(',').map(Number); if (Math.abs(i - x.x) <= 2 && j >= y.y - 2 && j <= x.y + 2) A.obs.delete(k); }
+      A.active = x.id; A.idx = A.order.indexOf(x.id); arena = { c, A, prev: null, done: false }; suivreCadence(); busy = false; render(); arenaTick();
+    },
     jouerCoup(e) { if (!arena || !a3d || !coupEssai) return false; a3d.sceneVoulue = e.scene; Arena.doAttack(arena.A, 951); arenaTick(); return a3d.enScene(); },
     quitter: quitterAtelier, guide: essayerGuide, usages: () => ouvrirUsages(undefined, true),
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
 /** Fin d'un coup décisif de l'atelier : le jeu tire de nouveau ses scènes lui-même. */
-function finCoup() { coupEssai = false; document.body.classList.remove('atelier-coup'); if (a3d) a3d.sceneVoulue = null; }
+function finCoup() { coupEssai = false; duoFini = null; document.body.classList.remove('atelier-coup'); if (a3d) a3d.sceneVoulue = null; }
 function quitterAtelier() {
   if (!atelier || atelier === true) return;
   atelier.fermer(); finCoup(); atelier = null; combatMode = 'arene'; viewMode = '3d'; loadSettings(); newGame(); showAccueil();

@@ -485,6 +485,8 @@ export class Board3D {
     if (p && z1 > this.zoom) this.pan.add(p.sub(this.view.target.clone().add(this.pan)).multiplyScalar(1 - this.zoom / z1));
     this.zoom = z1; if (z1 === 1) this.pan.set(0, 0, 0); this.clampPan(); this.applyView();
   }
+  /** Un réglage partagé des matières a changé (atelier) : refait l'image. */
+  redessiner() { this.request(); }
   /** Retour à la vue d'ensemble de tout le plateau. */
   overview(full = true) {
     if (this.zoom === 1 && !this.pan.lengthSq() && (!full || !this.turned())) return;
