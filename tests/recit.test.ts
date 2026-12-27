@@ -114,7 +114,7 @@ test('le taishō mort : les pages attendent que son successeur soit nommé, puis
 });
 test('la fin de la bataille change ce que Kamon écrit : morts, retraite, papier trouvé ou cloué à la porte', () => {
   const jouer = (g: boolean, n: number) => { const c = neuve(); C.enter(c, 0); lire(c, 'arrivee'); livrer(c, g, c.clan.slice(1, 1 + n).map(m => m.cid)); return [texte(c, 'rentrent').join(' '), texte(c, 'sceaux')[0]]; };
-  expect(jouer(true, 2)[0]).toMatch(/liste des veuves.*trois pages/); expect(jouer(true, 0)[0]).toMatch(/Le nombre était juste.*une page de prières/);
+  expect(jouer(true, 2)[0]).toMatch(/liste des veuves.*trois pages/); expect(jouer(true, 0)[0]).toMatch(/tous étaient rentrés\. Demain matin.*une page de prières/);
   expect(jouer(false, 1)[0]).toMatch(/Des hommes sont restés là-bas.*chercher les corps/); expect(jouer(false, 0)[0]).toMatch(/Tous ont pu rentrer.*une page/); expect(jouer(false, 0)[0]).not.toMatch(/corps/);
   expect([jouer(true, 0)[1], jouer(false, 0)[1]]).toEqual([expect.stringMatching(/trouvé sur l'officier/), expect.stringMatching(/cloué à ma porte/)]);
 });

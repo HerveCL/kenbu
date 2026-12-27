@@ -2,7 +2,7 @@
  * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : une blessure guérit, un homme peut demander à partir,
  * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
-import { type UnitType, type WeaponKey, TYPES, level, rng } from './board';
+import { type UnitType, type WeaponKey, TYPES, TYPE_KEYS, level, rng } from './board';
 import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
 import { type Campaign, type Hiver, type Member, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
 import { changerVisage, renommer } from './names';
@@ -98,9 +98,14 @@ export function choisir(c: Campaign, cid: number) {
   if (TYPES[m.type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas : laisse d\'abord un homme au village');
   h.partent.push(cid);
 }
+/** Hommes restés au village qui tiennent encore dans la levée. */
+export const releve = (c: Campaign) => { const place = placeDepart(c); return disponibles(c).filter(m => !hiver(c).partent.includes(m.cid) && TYPES[m.type].cost <= place); };
+/** Le domaine n'envoie que les hommes qui manquent (Hervé, 27/12/2026) : rien tant qu'un homme du village peut prendre la place, sauf un taishō quand le clan n'en a plus. */
+export const envoyables = (c: Campaign): UnitType[] => (releve(c).length ? (sansChef(c) ? ['roi'] : []) : placeDepart(c) > 0 ? TYPE_KEYS : []);
 /** Le domaine envoie un homme sans expérience, gratuitement, comme au premier départ. */
 export function appeler(c: Campaign, type: UnitType, weapon: WeaponKey = 'katana'): Member {
   const h = hiver(c); if (TYPES[type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas');
+  if (!envoyables(c).includes(type)) throw new Error('Des hommes de ton clan peuvent encore partir');
   const m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151)); m.neuf = true; h.partent.push(m.cid);
   return m;
 }

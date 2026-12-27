@@ -57,6 +57,15 @@ test('le domaine envoie gratuitement les hommes qui manquent, sans expérience ;
   const t = A.appeler(c, 'roi'), s = A.appeler(c, 'soldat', 'yumi'); A.armer(c, s.cid, 'kanabo'); A.visageNouveau(c, s.cid, 7); A.nommerNouveau(c, s.cid, 'Tamon'); expect(c.koku).toBeLessThanOrEqual(20); const koku = c.koku;
   A.partir(c); expect([c.koku, c.annee, c.lord, c.clan.map(m => m.xp)]).toEqual([koku, 1, t.cid, [0, 0]]); expect([s.weapon, s.portrait, s.name]).toEqual(['kanabo', 7, 'Tamon']); // année perdue : la même recommence
 });
+test('tant qu\'un homme du village peut prendre la place, le domaine n\'envoie personne, sauf un taishō s\'il n\'y en a plus', () => {
+  const c = neuve(); for (let i = 0; i < 6; i++) C.join(c, 'soldat', 'yumi', S.rng(i + 1)); c.village = c.clan.splice(3); fin(c, true); const roi = c.clan[0], sol = A.hommes(c).filter(m => m.type === 'soldat');
+  c.hiver!.partent = [roi.cid, sol[0].cid]; expect(A.placeDepart(c)).toBe(2); expect(A.envoyables(c)).toEqual([]); expect(() => A.appeler(c, 'cavalier')).toThrow(/ton clan/);
+  A.choisir(c, sol[1].cid); expect(A.envoyables(c)).toEqual([]); A.choisir(c, sol[2].cid); expect(A.envoyables(c)).toEqual([]); // levée remplie
+  // il ne reste au village qu'un homme trop cher pour la place : le domaine complète
+  const d = neuve(); C.join(d, 'cavalier', 'yumi', S.rng(4)); fin(d, true); const cav = d.clan.filter(m => m.type === 'cavalier'); d.hiver!.partent = [d.clan[0].cid, cav[0].cid];
+  d.clan = d.clan.filter(m => m.type !== 'soldat'); expect(A.envoyables(d)).toContain('soldat'); A.appeler(d, 'soldat'); expect(A.placeDepart(d)).toBe(0);
+  const e = neuve(); fin(e, true, [e.lord]); e.hiver!.partent = []; expect(A.envoyables(e)).toEqual(['roi']); expect(() => A.appeler(e, 'soldat')).toThrow(); A.appeler(e, 'roi'); expect(A.sansChef(e)).toBe(false);
+});
 test('sans taishō, un survivant peut être nommé ; un homme qui a combattu garde son arme et son visage', () => {
   const c = neuve(); fin(c, true, [c.lord]); expect(A.sansChef(c)).toBe(true); expect(A.empeche(c)).toMatch(/taishō/); const m = c.clan[1]; expect(() => A.armer(c, m.cid, 'katana')).toThrow(); expect(() => A.renvoyer(c, m.cid)).toThrow();
   const v = cleVisage(0, m.type, m.portrait!); A.nommerHiver(c, m.cid); expect([m.type, cleVisage(0, 'roi', m.portrait!), A.sansChef(c), A.leveeDepart(c)]).toEqual(['roi', v, false, 5]); expect(() => A.nommerHiver(c, m.cid)).toThrow(); A.partir(c); expect(c.lord).toBe(m.cid);
