@@ -297,3 +297,33 @@ test('fiche de l\'arène : bonus et malus du terrain et de la zone notés à par
   assert.strictEqual(A.fighter(c, 7).mods.def.v, 2); assert.match(A.fighter(c, 7).mods.def.why, /zone de départ/); assert.match(A.fighter(c, 7).mods.def.why, /Colline/);
   check(A.fighter(c, 7), guard);
 });
+
+// Hervé, 27/12/2026 : l'ennemi, surtout le cavalier, faisait le tour de sa cible alors qu'il pouvait déjà frapper (à score égal, l'IA prenait la case la plus lointaine)
+test('IA : déjà au contact, elle frappe sur place quand bouger ne rapporte rien, à tous les niveaux et depuis chaque côté', () => {
+  for (const lv of ['facile', 'normal', 'difficile'] as const) for (const type of ['cavalier', 'soldat', 'roi']) {
+    let coups = 0;
+    for (const n of A.neighbors({ x: 2, y: 5 })) for (const seed of [1, 2, 3, 4]) {
+      const a = A.create(combat([U(1, 0, 'roi', 'katana')], [U(2, 1, type, 'katana')]), { seed, ai: { 0: lv, 1: lv } }); a.obs.clear();
+      const moi = A.fighter(a, 1), e = A.fighter(a, 2); Object.assign(moi, { x: 2, y: 5 }); Object.assign(e, n); a.active = 2; a.moved = false; a.round = seed;
+      const acts = A.aiChoose(a); if (!acts.some(o => o.type === 'attack')) continue; // il peut préférer la garde
+      coups++; assert.ok(!acts.some(o => o.type === 'move'), `${lv}, ${type} en ${n.x},${n.y} : ${JSON.stringify(acts)}`);
+    }
+    assert.ok(coups >= 6, `${lv}, ${type} : ${coups} coups seulement`);
+  }
+});
+test('IA : elle arrive au contact par la case la plus proche, pas de l\'autre côté de sa cible', () => {
+  for (const lv of ['facile', 'normal', 'difficile'] as const) for (let seed = 1; seed <= 12; seed++) {
+    const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(2, 1, 'soldat', 'katana')]), { seed, ai: { 0: lv, 1: lv } }); a.obs.clear();
+    const e = A.fighter(a, 2); Object.assign(A.fighter(a, 1), { x: 2, y: 5 }); Object.assign(e, { x: 2, y: 3 }); a.active = 2; a.moved = false; a.round = seed;
+    const mv: any = A.aiChoose(a).find(o => o.type === 'move'); if (!mv || !A.aiChoose(a).some(o => o.type === 'attack')) continue;
+    assert.strictEqual(A.reach(a, e).get(mv.x + ',' + mv.y)!.d, 1, lv + ' ' + JSON.stringify(mv));
+  }
+});
+test('IA : elle bouge encore quand elle y gagne (un archer au contact recule pour tirer, un cavalier prend son élan)', () => {
+  const a = A.create(combat([U(1, 0, 'soldat', 'katana')], [U(2, 1, 'monomi', 'yumi')]), { seed: 1 }); a.obs.clear();
+  Object.assign(A.fighter(a, 1), { x: 2, y: 6 }); Object.assign(A.fighter(a, 2), { x: 2, y: 5 }); a.active = 2; a.moved = false;
+  assert.ok(A.aiChoose(a).some(o => o.type === 'move'), 'archer');
+  const b = A.create(combat([U(1, 0, 'roi', 'katana')], [U(2, 1, 'cavalier', 'katana')]), { seed: 1 }); b.obs.clear();
+  Object.assign(A.fighter(b, 1), { x: 2, y: 6 }); Object.assign(A.fighter(b, 2), { x: 2, y: 3 }); b.active = 2; b.moved = false;
+  const mv: any = A.aiChoose(b).find(o => o.type === 'move'); assert.ok(mv); assert.ok(A.targets(b, A.fighter(b, 2), mv)[0].why?.includes('charge'), 'charge ' + JSON.stringify(mv));
+});
