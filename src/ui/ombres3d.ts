@@ -4,6 +4,7 @@
  *  n'avance pas). Affichage seulement. */
 import * as THREE from 'three';
 import { WIND } from './estampe3d';
+import { leviers } from './qualite';
 import { BRUIT, BRUIT_GLSL } from './bruit';
 import type { TerrainKey } from '../engine/board';
 import type { Saison } from './saisons';
@@ -46,7 +47,7 @@ export function ombreArene(t: TerrainKey, s: Saison): [number, number] {
   return [0, 0];
 }
 /** À appeler juste avant chaque dessin : le plateau et l'arène partagent la même valeur. */
-export function reglerOmbre(force = 0, centre = 0) { OMBRE[0] = force; OMBRE[1] = WIND.uTime.value % 10000; OMBRE[2] = centre; }
+export function reglerOmbre(force = 0, centre = 0) { OMBRE[0] = force * leviers.feuilles; OMBRE[1] = WIND.uTime.value % 10000; OMBRE[2] = centre; }
 
 /** Souplesse au vent (part de la hauteur dont la cime se déplace). Pierres, souches et troncs couchés ne bougent pas. */
 export const SOUPLE: Record<string, number> = { pin: 0.014, pin2: 0.02, 'cedre-jeune': 0.022, 'cedre-loin': 0.022, pin3: 0.02, matsu: 0.012, pinroche: 0.01, arbre: 0.018, saule: 0.022, cerisier: 0.018,
