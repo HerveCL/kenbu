@@ -62,6 +62,7 @@ Règles de référence : la **Bible du jeu** (https://claude.ai/artifact/CxtvdFY
    - la section « Décisions de jeu » ou « Direction artistique » ci-dessous ;
    - la **Bible du jeu** (« Kenbu – Bible du jeu », https://claude.ai/artifact/CxtvdFYCv8ZdvnJBtxyskk, référence unique des règles demandée par Hervé le 21/12/2026) dès qu'une règle ou un chiffre change : corriger la section concernée avec les chiffres du code et ajouter une ligne datée en haut de son « Journal des changements de règles » ;
    - le registre de la page « Règles du jeu » (`kenbu/travail/2026-12-24-regles-du-jeu/registre.md` dans le dossier du projet) si le changement s'y voit : une ligne, sans refaire la page (voir « Règles du jeu » plus bas) ;
+   - le document « Kenbu – Évolution de la campagne » (https://claude.ai/artifact/NuqMFCXMyBLPVp4HJBr9US, demande d'Hervé, 27/12/2026) dès qu'une idée de campagne est ajoutée, décidée, codée ou écartée : son état dans la partie 1 (les idées), puis une ligne dans la partie 2 (ce qui est réalisé) quand elle est en ligne ;
    - la mémoire du projet ;
    - le jeu publié : toujours tout le dossier `dist`, en remplaçant l'ancien (une mise en ligne partielle a déjà cassé la 3D). Au plus 512 fichiers en ligne : la construction s'arrête au-delà (`compter` dans `vite.config.ts`) ; réunir alors de petites images en une planche.
 
@@ -78,6 +79,11 @@ Commandes : `npm run check` enchaîne tout (parties en version allégée en loca
 - Renforts (tranché par Hervé le 12/12/2026) : quand un combat éclate, les pions collés à la case, des deux camps, s'y joignent ; 3 par camp au plus, les plus forts d'abord ; chaque pion ne combat qu'une fois par tour, mais deux attaques sur deux cases différentes donnent deux combats dans le même tour (gardé par Hervé le 21/12/2026 : ça ne change rien au jeu) ; gratuit ; le renfort reste sur sa case. Les anciennes sauvegardes (hexagone, sans renforts) se reprennent telles quelles.
 - Marais : traversée 1 point, 2 pour le cavalier (tranché par Hervé le 13/12/2026). Textes des terrains : ligne « Plateau » + ligne « Combat » (`src/ui/terrainText.ts`).
 - Expérience (confirmée par Hervé le 13/12/2026) : +1 XP par combat survécu, +1 par ennemi achevé ; niveaux à 2, 5 et 9 XP donnant +2 PV, puis +1 Attaque, puis +1 Défense.
+- Étoiles et rangs plus longs à gagner (accord d'Hervé, 27/12/2026 : la troisième étoile doit être difficile à obtenir la première année ; DÉCIDÉ, pas codé, à faire avant les années 2 à 4) :
+  - Étoiles à 4, 10, 20 et 40 XP ; 3 XP au plus par homme et par bataille. Les trois premières gardent leurs bonus (PV +2, ATT +1, DÉF +1) ; la quatrième donne un trait à choisir et une lettre d'éloge de Kamon, aucun chiffre.
+  - Rangs : Shinzan « Nouveau venu », Kosan « Ancien », Kogashira « Petit chef », Monogashira « Chef de troupe », puis un nom à trouver, « Homme de renom ».
+  - Entraînement : un homme resté l'année à Mikawa gagne 2 XP, jamais une étoile (il s'arrête à 1 XP de la suivante).
+  - À revoir en même temps : adieux d'un vétéran dès deux étoiles, qui donne des XP et non une étoile ; expérience des ennemis à baisser ; difficulté à mesurer.
 - Combats, étape 1 (accord d'Hervé, 24/12/2026 ; planche de référence, tenue à jour à chaque décision : « Kenbu – Tableau des règles », https://claude.ai/artifact/HFmcfBcuxnYPY3D7hbABpN, source `kenbu/travail/2026-12-24-tableau-regles/` dans le dossier du projet) :
   - PV : daimyō 18, kiba-musha 12, ashigaru 7 (14, 9 et 6 avant ; 8 pour l'ashigaru essayé, moins équilibré).
   - Deux contre un : DÉG +1 au contact si un allié touche déjà la cible, pour toute troupe ; jamais pour une flèche.
