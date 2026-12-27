@@ -8,7 +8,7 @@ import { type Arme, prisA, toutes } from './armesClan';
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', 'PV +2', 'ATT +1', 'DÉF +1'];
 /** Bonus gagnés en passant d'un niveau à un autre (parfois deux d'un coup), vide si le niveau n'a pas changé. */
-export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).join(', ');
+export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).filter(Boolean).join(', ');
 /** Avancée vers le niveau suivant, un segment par point : déjà là, à gagner. Null au dernier niveau. */
 export function jauge(xp: number): { fait: number; reste: number } | null {
   const n = S.level(xp), haut = S.LEVELS[n]; return haut === undefined ? null : { fait: xp - S.LEVELS[n - 1], reste: haut - xp };
@@ -39,7 +39,7 @@ export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
   return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id) && !res.replies?.includes(u.id)).map(u => {
     const xp = h.units.find(x => x.id === u.id)!.xp, n = S.level(xp);
     return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n, bonus: bonusNiveaux(S.level(u.xp), n) } : {}) };
-  });
+  }).filter(x => x.xp > 0); // rien à montrer pour celui qui a déjà tout gagné dans cette bataille
 }
 /** Koku d'une bataille de campagne finie (`g.winner` connu). */
 export function gainsKoku(camp: C.Campaign, g: Game, reports: CombatReport[]): GainKoku {

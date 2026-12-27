@@ -142,7 +142,7 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin - C.PRICES.soinVillage);
   c.koku = 20; C.buyKit(c); expect(c.kits).toBe(3); expect(() => C.buyKit(c)).toThrow(); // 2 offerts, un seul de plus (Hervé, 25/12/2026)
   expect(() => C.dismiss(c, c.lord)).toThrow();
-  C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 5;
+  C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 10;
   C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
   expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
 });
@@ -423,7 +423,7 @@ test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans
   C.choisirVisage(c, m.cid, libre); expect([m.portrait, m.name]).toEqual([libre, personnage(0, 'soldat', libre).nom]);
   expect(() => C.choisirVisage(c, m.cid, 4)).toThrow(); expect(() => C.choisirVisage(c, c.lord, 1)).toThrow();
   expect(C.renommerRecrue(c, m.cid, 'hervé')).toBe(''); expect(m.name).toBe('Hervé');
-  const k = c.clan.find(x => x.type === 'cavalier')!, avant = cleVisage(0, 'cavalier', k.portrait); k.xp = 9; C.promote(c, k.cid);
+  const k = c.clan.find(x => x.type === 'cavalier')!, avant = cleVisage(0, 'cavalier', k.portrait); k.xp = 10; C.promote(c, k.cid);
   expect(k.type).toBe('roi'); expect(cleVisage(0, 'roi', k.portrait)).toBe(avant); expect(personnage(0, 'roi', k.portrait).nom).toBe(k.name);
   c.path = []; c.step = 0; C.enter(c, c.nodes[0].id); const g = C.battle(c); expect(g.units.find(u => u.cid === k.cid)!.portrait).toBe(k.portrait);
   g.winner = 0; C.accept(c, C.outcome(c, g, [])); expect(c.clan.some(x => x.neuf)).toBe(false);
@@ -453,6 +453,7 @@ export function hiverIA(c: C.Campaign) {
 }
 (process.env.SIM ? test : test.skip)('mesures : les années du clan', () => {
   const N = +(process.env.N || 20), from = +(process.env.FROM || 1), ai = (process.env.AI || 'normal') as S.AiLevel, fin = +(process.env.FIN || 4), sortie = process.env.SORTIE || '/tmp/annees.txt';
+  if (process.env.XPEN) Object.assign(C.XP_ENNEMIS, JSON.parse(process.env.XPEN));
   if (process.env.XPAN) JSON.parse(process.env.XPAN).forEach((x: number, k: number) => { C.XP_ANNEE[k] = x; }); // essayer une autre force des ennemis
   for (let i = from; i < from + N; i++) {
     let r = campaign(i, ai), k = 0; const c = r.c;

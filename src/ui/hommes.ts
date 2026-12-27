@@ -17,7 +17,10 @@ import { portraitHtml } from './portraits';
 
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 export const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
-export const etoiles = (xp: number) => { const n = S.level(xp); return `<span class="et" role="img" aria-label="Niveau ${n}">${[2, 3, 4].map(k => `<i class="${k > n ? 'v' : ''}">${k > n ? '☆' : '★'}</i>`).join('')}</span>`; };
+/** Étoiles gagnées seulement, leur titre au survol ; rien sans étoile (Hervé, 27/12/2026). */
+export const etoiles = (xp: number) => { const n = S.level(xp) - 1; return n ? `<span class="et" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''}, ${S.TITRES[n][0]}" title="${S.TITRES[n][0]}">${'<i>★</i>'.repeat(n)}</span>` : ''; };
+/** Titre d'un guerrier sur sa propre ligne : le mot français, le mot japonais en petit, puis ses étoiles ; rien sans étoile. */
+export const titre = (xp: number) => { const [fr, jp] = S.TITRES[S.level(xp) - 1]; return fr ? `<span class="titre" title="${fr} (${jp})"><b>${fr}</b><small>${jp}</small>${etoiles(xp)}</span>` : ''; };
 export const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang">${rankIcon(m.type, 14)}${S.TYPES[m.type].name}${etoiles(m.xp || 0)}</span>`;
 /** Le même rang quand les hommes sont nombreux : le sigle de la troupe à la place de son nom, qui vient au survol. */
 export const rangSerre = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang" title="${S.TYPES[m.type].name}">${rankIcon(m.type, 14)}${troupeIcon(m.type, 17)}${etoiles(m.xp || 0)}</span>`;
@@ -61,7 +64,7 @@ export function hommesHtml(c: Campaign, sel: number | null): string {
   return `<div class="hmpage">${haut}
     <p class="hmcomptes"><b>${total(tous.length)}</b>${TROUPES.map(t => compte(t, tous.filter(x => x.type === t).length)).join('')}</p>
     <div class="hmdeux"><div class="hmliste${tous.length > 8 ? ' foule' : ''}">${groupe(village.length ? 'En marche' : '', devant)}${groupe('Restés à Mikawa', village)}</div>
-    <div class="hmfiche"><div class="hmvisage">${por(m)}<div><h2 class="hnom">${esc(m.name)}</h2>${rang(m)}${chef ? '<p>Ton taishō</p>' : ''}<p>${n ? `${n} bataille${n > 1 ? 's' : ''} livrée${n > 1 ? 's' : ''}` : 'N\'a pas encore combattu'}</p>${plaies(m)}</div></div>
+    <div class="hmfiche"><div class="hmvisage">${por(m)}<div><h2 class="hnom">${esc(m.name)}</h2>${rang({ type: m.type })}${titre(m.xp)}${chef ? '<p>Ton taishō</p>' : ''}<p>${n ? `${n} bataille${n > 1 ? 's' : ''} livrée${n > 1 ? 's' : ''}` : 'N\'a pas encore combattu'}</p>${plaies(m)}</div></div>
       <p class="hmvie">${esc(histoire(m))}</p>
       <div class="hmchiffres">${chiffres.map(k => `<span class="${k.bl ? 'bl' : ''}"><b>${k.v}</b><small>${k.mot}</small></span>`).join('')}</div>
       ${a ? `<button class="harmeb" data-act="armes" data-arme="${a.id}" title="${esc(nomArme(a))} : voir les armes du clan"><span class="harme">${armeSvg(a, 'centre')}</span><span class="hanom"><b>${esc(a.surnom || S.WEAPONS[a.type].name)}</b><small>${esc(courte(a))}</small></span></button>` : `<p class="hmarme">${S.WEAPONS[m.weapon].name}</p>`}</div></div></div>`;

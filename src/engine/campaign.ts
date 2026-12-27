@@ -43,6 +43,8 @@ export const OBJECTIVE_SHARE = 0.8;
 export const PROMO_LEVEL = 3;
 /** Expérience de plus des ennemis, de la première à la quatrième année (accord d'Hervé, 26/12/2026 : l'année 2 ni plus facile ni beaucoup plus dure). */
 export const XP_ANNEE = [0, 1, 2, 3];
+/** Expérience des ennemis dans l'année : ce qu'elle monte de la première étape à la dernière, ce qu'ont de plus un camp retranché et le château, et l'écart entre deux hommes. */
+export const XP_ENNEMIS = { montee: 5.5, bonus: 2, ecart: 2 };
 export const ANNEES = 4;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
@@ -86,7 +88,7 @@ export const XP_CONQUETE = [0, 1, 2];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite dans ce sanctuaire (absente : pas encore visité) */ event?: SanctuaryEvent }
-export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
+export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
 export interface Pretendant { type: UnitType; name: string; portrait: number }
@@ -94,6 +96,8 @@ export interface Hiver {
   gagnee: boolean; /** pourquoi l'année est perdue */ why?: string;
   /** Une blessure guérie par homme pendant l'hiver. */
   gueris: { cid: number; wound: WoundKey }[];
+  /** Ce qu'ont appris les hommes restés l'année à Mikawa. */
+  entraines?: { cid: number; xp: number }[];
   /** Koku gardés (20 au plus) et koku donnés au village. */
   garde: number; donne: number;
   /** Le seul homme de l'hiver qui demande à quitter l'armée ; `reponse` absente : le joueur n'a pas encore répondu. `eleve` : celui qu'il forme (null : la première recrue du domaine). */
@@ -281,11 +285,11 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
     const type: UnitType = pts >= 2 && garde && rand() < car.hatamoto ? 'hatamoto' : pts >= 2 && rand() < car.cavalier ? 'cavalier' : vus < 2 && rand() < car.monomi ? 'monomi' : 'soldat';
     out.push({ type, weapon: arme() }); pts -= cost(type);
   }
-  if (c.genre) { out.forEach(e => { e.xp = Math.max(0, Math.round(XP_CONQUETE[n.step] + (n.step ? (rand() - 0.5) * 2 : 0))); }); return out; }
+  if (c.genre) { out.forEach(e => { e.xp = Math.max(0, Math.round(XP_CONQUETE[n.step] + (n.step ? (rand() - 0.5) * XP_ENNEMIS.ecart : 0))); }); return out; }
   // expérience : aucune aux 2 premières étapes, puis de 2 à 5 XP environ jusqu'au château (même force finale quel que soit le nombre d'étapes), +2 en élite et au château
-  const bonus = n.kind === 'elite' || n.kind === 'chateau' ? 2 : 0;
+  const bonus = n.kind === 'elite' || n.kind === 'chateau' ? XP_ENNEMIS.bonus : 0;
   const an = XP_ANNEE[(c.annee || 1) - 1];
-  out.forEach(e => { e.xp = n.step < GREEN_STEPS && !an ? 0 : Math.max(0, Math.round((n.step < GREEN_STEPS ? 0 : n.step * 5.5 / (steps - 1)) + bonus + an + (rand() - 0.5) * 2)); });
+  out.forEach(e => { e.xp = n.step < GREEN_STEPS && !an ? 0 : Math.max(0, Math.round((n.step < GREEN_STEPS ? 0 : n.step * XP_ENNEMIS.montee / (steps - 1)) + bonus + an + (rand() - 0.5) * XP_ENNEMIS.ecart)); });
   return out;
 }
 
@@ -570,7 +574,7 @@ export function choisirVisage(c: Campaign, cid: number, portrait: number) {
 export function renommerRecrue(c: Campaign, cid: number, nom: string): string { const m = recrue(c, cid), n = renommer(m, nom, [...c.clan, ...(c.village || [])].filter(o => o !== m)); equiper(c); return n; }
 export function promote(c: Campaign, cid: number) {
   const m = member(c, cid);
-  if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha de niveau 3 peut devenir taishō');
+  if (m.type !== 'cavalier' || level(m.xp) < PROMO_LEVEL) throw new Error('Seul un kiba-musha à deux étoiles peut devenir taishō');
   if (clanPoints(c) + 1 > nextCap(c)) throw new Error('La levée du clan ne suffit pas');
   pay(c, PRICES.promotion);
   m.portrait = portraitPromu(m.type, m.portrait); m.type = 'roi'; // il change de rang, pas de visage

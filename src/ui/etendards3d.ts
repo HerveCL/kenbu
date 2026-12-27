@@ -35,8 +35,8 @@ export function onde(u: number, v: number, t: number, w: number, elan = 0): [num
 }
 
 /** Étoiles de niveau cousues sur la toile, sous le sigle (choix C d'Hervé, 24/12/2026, contre des étoiles au-dessus du fanion) : rangées de la
- *  toile qui les portent (entre le sigle du taishō, le plus bas, et la bande du bas de Yukishiro), rayon et écart en parts de la largeur. */
-export const ETOILES = { de: 17, a: 20, rayon: 0.155, pas: 0.3 };
+ *  toile qui les portent (entre le sigle du taishō, le plus bas, et la bande du bas de Yukishiro), rayon, écart et, à quatre étoiles, distance des deux lignes en parts de la largeur. */
+export const ETOILES = { de: 16, a: 21, rayon: 0.155, pas: 0.3, ligne: 0.285 };
 /** Or sur les toiles colorées, encre sur les toiles claires (Yukishiro, Homura), où l'or se perdrait. */
 export const COUL_ETOILES = ['#efc65c', '#2a2b30'];
 const cache = new Map<string, unknown>();
@@ -75,13 +75,14 @@ function toileObjectif(kanji: string, pret: () => void) {
   });
 }
 
-/** 0 à 3 étoiles côte à côte, une ligne en or et une à l'encre : une seule image pour tous les fanions. */
+/** 0 à 3 étoiles côte à côte, quatre deux par deux à la même taille, une ligne en or et une à l'encre : une seule image pour tous les fanions. */
 function matEtoiles() {
   return got('etoiles', () => {
-    const L = 256, H = Math.round(L * (ETOILES.a - ETOILES.de) / NY / RATIO), cv = document.createElement('canvas'); cv.width = L * 4; cv.height = H * 2;
+    const L = 256, H = Math.round(L * (ETOILES.a - ETOILES.de) / NY / RATIO), cv = document.createElement('canvas'); cv.width = L * 5; cv.height = H * 2;
     const c = cv.getContext('2d')!;
-    COUL_ETOILES.forEach((col, l) => { c.fillStyle = col; for (let n = 1; n < 4; n++) for (let i = 0; i < n; i++) {
-      const x = L * (n + 0.5 + (i - (n - 1) / 2) * ETOILES.pas), y = H * (l + 0.5) + L * 0.01; c.beginPath();
+    COUL_ETOILES.forEach((col, l) => { c.fillStyle = col; for (let n = 1; n < 5; n++) for (let i = 0; i < n; i++) {
+      const col4 = n === 4 ? i % 2 - 0.5 : i - (n - 1) / 2, rang4 = n === 4 ? (i >> 1) - 0.5 : 0;
+      const x = L * (n + 0.5 + col4 * ETOILES.pas), y = H * (l + 0.5) + L * (0.01 + rang4 * ETOILES.ligne); c.beginPath();
       for (let j = 0; j < 10; j++) { const a = -Math.PI / 2 + j * Math.PI / 5, r = L * ETOILES.rayon * (j % 2 ? 0.46 : 1); c.lineTo(x + r * Math.cos(a), y + r * Math.sin(a)); } c.closePath(); c.fill();
     } });
     const map = regler(new THREE.CanvasTexture(cv)), m = matToile(map, 0.34); m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; return m;
@@ -110,7 +111,7 @@ function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
   return mergeGeometries(L, false)!;
 }
 
-export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; /** étoiles de niveau, 0 à 3 */ etoiles: number; haut: number; largeur: number; libere(): void }
+export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; /** étoiles de niveau, 0 à 4 */ etoiles: number; haut: number; largeur: number; libere(): void }
 const NX = 8, NY = 24;
 /** Invisible, mais touché par le clic : la hampe et la toile de chaque fanion, dessinées ensemble par `lotFanions`. */
 const fantome = () => got('fantome', () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
@@ -177,7 +178,7 @@ export function lotFanions(pret: () => void, max = 24) {
         v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos.setXYZ(k * N + i, v.x, v.y, v.z);
         v.fromBufferAttribute(Q, i).applyNormalMatrix(nm); nor.setXYZ(k * N + i, v.x, v.y, v.z);
         uv.setXY(k * N + i, (f.col + 0.01 + 0.98 * U.getX(i)) / COLS, U.getY(i)); // un cheveu en dedans : la toile voisine ne déborde pas
-        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 4, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col >= NT && signesEncre(1) ? 1 : 0)) / 2);
+        uvE.setXY(k * N + i, (f.etoiles + 0.01 + 0.98 * U.getX(i)) / 5, 1 - ((Math.floor(i / (NX + 1)) - de) / (fin - de) + (f.col >= NT && signesEncre(1) ? 1 : 0)) / 2);
       }
     }
     bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = uvE.needsUpdate = true;

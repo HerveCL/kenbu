@@ -32,8 +32,8 @@ let v; const koku = t => +(t.match(/\+(\d+) koku/) || [])[1];
 
 // 1. dernier combat d'une bataille gagnée
 if (joue('victoire')) {
-await bataille(); await finir(true); v = await lire(); await page.screenshot({ path: 'shots/gains-victoire.png' });
-if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+4 XP ★ PV \+2$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
+await bataille(); await page.evaluate(() => { window.kenbuDebug.game.units.filter(u => u.owner === 0).forEach(u => { u.xp = 2; u.xpMax = 5; }); }); await finir(true); v = await lire(); await page.screenshot({ path: 'shots/gains-victoire.png' });
+if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+3 XP ★ Brave, PV \+2$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
 if (v.L.filter(e => e.koku && e.dit === '+2').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
 if (v.hors.length || v.coupe) note('victoire', 'étiquette hors de l\'écran ou étendard coupé ' + JSON.stringify(v));
 const p0 = v.L[0].l; await page.evaluate(() => { const a = window.kenbuArena3d; a.orbit(0.3, 0); a.renderNow(); }); if (Math.abs((await lire()).L[0].l - p0) < 2) note('caméra', 'les gains ne suivent pas la caméra');
