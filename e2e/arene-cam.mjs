@@ -102,8 +102,8 @@ await alt('caméra automatique');
 const aimed = await page.evaluate(() => { const a = window.kenbuArena3d, A = window.kenbuDebug.arena.A, f = A.fighters.find(x => x.id === A.active), h = a.headScreen(f.id), p = a.cellScreen(f.x, f.y), v = a.tapFighter(f.id); return { x: v ? v.x : (h.x + p.x) / 2, y: v ? v.y : (h.y + p.y) / 2, id: f.id, xp: f.level - 1, chev: { roi: 3, cavalier: 2, soldat: 1, monomi: 1, hatamoto: 2 }[f.type], abr: { wakizashi: 'wak.', katana: 'kat.', nodachi: 'nod.' }[f.weapon] || '' }; });
 await page.mouse.move(aimed.x, aimed.y); await montres(1);
 const tip = await page.evaluate(() => { const t = document.querySelector('.etiq .qui') || document.createElement('i'), r = t.getBoundingClientRect(), a = document.getElementById('actionbar').getBoundingClientRect(); return { on: t.isConnected, txt: t.textContent, h: r.height, w: r.width, rank: t.querySelectorAll('svg.rank path').length, n: t.querySelectorAll('svg').length, sous: r.top >= 0 && r.bottom <= a.top, dans: r.left >= 0 && r.right <= innerWidth }; });
-// 128 px : le sigle de la troupe s'ajoute aux chevrons (choix d'Hervé, 25/12/2026) ; sans lui, 110
-if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n < 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 128) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
+// 110 px : chevrons, arme, étoiles ; plus de sigle de troupe, confondu avec les pictos d'état (Hervé, 27/12/2026)
+if (!tip.on || tip.txt !== aimed.abr + '★'.repeat(aimed.xp) || tip.rank !== aimed.chev || tip.n < 2 || !tip.sous || !tip.dans || tip.h > 20 || tip.w > 110) note('survol', 'étiquette absente, trop grosse, fausse ou mal placée ' + JSON.stringify({ tip, aimed }));
 await page.screenshot({ path: 'shots/desktop-survol.png' });
 await horsPion(); await page.waitForTimeout(100); if (await page.isVisible('.etiq .qui')) note('survol', 'étiquette encore là hors du pion');
 
