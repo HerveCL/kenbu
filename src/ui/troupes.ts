@@ -15,7 +15,8 @@ export const PRESENTE: Record<S.UnitType, [string, string]> = {
   hatamoto: ['Le garde du corps', 'Lent mais résistant. Il protège les alliés qui le touchent.'],
 };
 const portrait = (t: S.UnitType) => `<span class="dpor">${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 120, false, true)}</span>`;
-const texte = (t: S.UnitType) => `<b>${PRESENTE[t][0]}</b><span>${PRESENTE[t][1]}</span>`;
+/** Le nom japonais, celui des tuiles, puis le métier en petit : on fait le lien entre les deux (Hervé, 26/12/2026). */
+const texte = (t: S.UnitType) => `<b>${S.TYPES[t].name}</b><small>${PRESENTE[t][0]}</small><span>${PRESENTE[t][1]}</span>`;
 
 /** Clan encore vide : la consigne, puis les cinq troupes, dans l'ordre des tuiles. */
 export const presentation = (consigne: string) => `<p class="pvide">${consigne}</p><div class="dpres">${S.TYPE_KEYS.map(t => `<div data-pres="${t}">${portrait(t)}${texte(t)}</div>`).join('')}</div>`;

@@ -26,6 +26,7 @@ import * as S from '../engine/board';
 import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, TerrainKey, WeaponKey } from '../engine/board';
 import { terrainPicto } from './statPictos';
+import { papierTroupe } from './troupes';
 import { rankIcon, chevIcon, kokuIcon, levee, troupeIcon } from './pictos';
 import { GOAL } from './objectif';
 import { portraitHtml } from './portraits';
@@ -118,7 +119,7 @@ let armeSel: number | null = null, armesDe: Screen = 'camp';
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
 let pending: (ReturnType<typeof C.outcome> & { before: Member[] }) | null = null;
-let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, recruitWpn: WeaponKey = 'katana', /** troupe choisie dans « Recruter » */ recrueType: C.Recrue = 'soldat', sanctMsg = '', /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
+let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, /** tuile qu'on vient de cliquer : son papier se tait, il cacherait l'homme qui arrive */ muette = '', sanctMsg = '', /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
 const root = () => document.getElementById('campagne')!;
 const save = () => { if (c) { if (c.status === 'en_cours') store.set(cle(c.genre), JSON.stringify(c)); else store.del(cle(c.genre)); } };
 
@@ -127,6 +128,7 @@ export function initCampaign(h: CampHost) {
   const el = root();
   el.addEventListener('click', onClick);
   for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
+  el.addEventListener('pointermove', e => { if (muette && !(e.target as Element).closest('.dtuile.muet')) { muette = ''; el.querySelector('.dtuile.muet')?.classList.remove('muet'); } });
   // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
     if (!['carnet', 'armes', 'arme', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
@@ -546,7 +548,9 @@ function drawCamp() {
     // points de vie en lames d'armure, une par PV, de même largeur pour toutes les troupes : la longueur se compare ; en gris, ceux qu'enlève une blessure
     const P = vie(m), pv = `<div class="gx vie"><span class="lib">PV</span><span class="lam" role="img" aria-label="${P.pv} points de vie" title="${P.pv} points de vie${P.perdus ? `, ${P.perdus} de moins à cause d'une blessure` : ''}">${seg(P.pv) + seg(P.perdus, 'p')}</span><b>${P.pv}</b></div>`;
     // pendant qu'on confie un kit, seuls restent le kit (il le garde) et « Lui confier » : un seul choix à la fois
-    const arme = armOpen === m.cid && !donne && !vacant ? armes(m.type, m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
+    // une recrue qui n'a pas combattu choisit son arme, gratuitement ; les autres paient « Changer »
+    const arme = m.neuf && !donne && !vacant ? `<div class="cneuf">${armes(m.type, m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`)}<span class="cr">${S.WEAPONS[m.weapon].name}</span></div>`
+      : armOpen === m.cid && !donne && !vacant ? armes(m.type, m.weapon, k => `data-act="rearm" ${qui} data-wpn="${k}"`, cc.koku < C.PRICES.arme)
       : ligne(weaponPicto(m.weapon, 22), (m.arme?.surnom || S.WEAPONS[m.weapon].name) + (S.maitre(m) ? ' ' + embleme(0) : ''), vacant ? `<button class="cg confier" data-act="nommer" ${qui}>Nommer taishō</button>` : donne ? (nk ? '' : `<button class="cg confier" data-act="giveKit" ${qui}>Lui confier</button>`)
         : geste({ act: 'arms', data: qui, verbe: 'Changer', prix: C.PRICES.arme, titre: m.arme && aGarder(m.arme, m.xp) ? `Changer d'arme, ${m.arme.surnom || 'la sienne'} ira au râtelier` : 'Changer d\'arme', non: pauvre(C.PRICES.arme) }), '', motArme(m) || m.arme?.surnom ? titreArme(m) : '');
     // le kit se voit sur le portrait de son porteur ; un clic le passe à une autre troupe (choix B d'Hervé, 23/12/2026 : « Confier » laissait croire qu'il n'était pas distribué)
@@ -562,23 +566,21 @@ function drawCamp() {
       <span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? `. Au niveau ${C.PROMO_LEVEL}, il peut devenir taishō` : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton taishō' : S.TYPES[m.type].name}${etoilesCamp(lv)}</span>${pv}${avancee}<div class="car">${chiffresCamp(m)}</div>${arme}${plaies}${promo}</div>
       ${m.cid === cc.lord || donne || vacant ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
-  const libres = Array.from({ length: free }, (_, i) => `<div class="ct libre"><span class="cpor"></span>${i ? '' : '<span class="cr">Place libre</span>'}</div>`).join('');
-  // une recrue = sa troupe et son arme, choisies ensemble : quatre troupes sur une ligne de choix, la choisie en sépia plein (25/12/2026 : cinq grandes cases ne tenaient plus sur un écran moyen)
-  const RECRUES: C.Recrue[] = ['soldat', 'monomi', 'cavalier', 'hatamoto'], t = recrueType, manqueT = pauvre(C.PRICES[t]), place = free >= S.TYPES[t].cost, ok = place && !manqueT;
-  const recrue = `<div class="it rec${ok ? '' : ' off'}">${por(t, t === 'soldat' || t === 'monomi' ? 0 : 4, S.TYPES[t].name)}<div class="cinf">
-      <div class="rtypes" role="radiogroup" aria-label="Troupe à recruter">${RECRUES.map(k => `<button class="${k === t ? 'on' : ''}${free < S.TYPES[k].cost || cc.koku < C.PRICES[k] ? ' non' : ''}" data-act="rtype" data-type="${k}" role="radio" aria-checked="${k === t}" title="${S.TYPES[k].long}, ${levee(S.TYPES[k].cost)}, ${C.PRICES[k]} koku">${troupeIcon(k, 22)}<span>${S.TYPES[k].name}</span>${rankIcon(k, 13)}</button>`).join('')}</div>
-      <div class="rarme">${ok ? armes(t, recruitWpn, k => `data-act="rwpn" data-wpn="${k}"`) + `<span class="cr">${S.WEAPONS[recruitWpn].name}</span>` : `<span class="cr">${place ? manqueT : 'Ta levée ne suffit pas.'}</span>`}</div></div>
-      ${geste({ act: 'recruit', data: `data-type="${t}"`, verbe: 'Recruter', prix: C.PRICES[t], titre: 'Recruter', non: place ? manqueT : 'Ta levée ne suffit pas.' })}</div>`;
+  const libres = Array.from({ length: free }, () => `<div class="ct libre"><span class="cpor"></span><span class="cr">Place libre</span></div>`).join('');
+  // recruter = un clic sur la tuile, comme à la composition du clan : l'homme prend la place libre et choisit son arme sous son nom
+  // (Hervé, 26/12/2026 : il cliquait sur la troupe et ne trouvait pas « Recruter », écrit tout à droite) ; le kit de soin s'achète de même
+  const tuile = (cle: string, act: string, dessin: string, nom: string, plus: string, n: number, papier: string, dit: string, non: string) => `<div class="dtuile${muette === cle ? ' muet' : ''}" data-tuile="${cle}"><button ${act} ${non ? 'disabled' : ''} aria-label="${dit}, ${n} koku" aria-describedby="bulle-${cle}">${dessin}<span>${nom}</span><i>${plus}${prix(n)}</i></button>${papier}</div>`;
+  const recrues = (['soldat', 'monomi', 'cavalier', 'hatamoto'] as C.Recrue[]).map(k => { const non = free < S.TYPES[k].cost ? 'Ta levée ne suffit pas.' : pauvre(C.PRICES[k]);
+    return tuile(k, `data-act="recruit" data-type="${k}"`, troupeIcon(k, 38), S.TYPES[k].name, rankIcon(k, 17), C.PRICES[k], papierTroupe(k, non), `Recruter : ${S.TYPES[k].name}, ${levee(S.TYPES[k].cost)}`, non); }).join('');
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
+  const papierKit = `<div class="dbulle" role="tooltip" id="bulle-kit"><div><b>Kit de soin</b><span>En combat, il rend 3 PV sans coûter le tour. Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus.</span>${kitNon ? `<em>${kitNon}</em>` : ''}</div></div>`;
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
   sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
     <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>
     ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta levée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
-    <div class="crec">${recrue}
-      <div class="it${kitNon ? ' off' : ''}"><span class="cpor kit"><img src="${imgKit}" alt=""></span><div class="cinf"><span class="cn">Kit de soin</span><span class="cr">Rend 3 PV, sans coûter le tour</span><span class="cr">Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus</span></div>
-      ${geste({ act: 'kit', verbe: 'Acheter', prix: C.PRICES.kit, titre: 'Acheter un kit', non: kitNon })}</div></div>
+    <div class="drec">${recrues}${tuile('kit', 'data-act="kit"', `<img src="${imgKit}" alt="">`, 'Kit de soin', '', C.PRICES.kit, papierKit, 'Acheter un kit de soin', kitNon)}</div>
     <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ''}</span>${cc.genre ? '' : '<button class="btn" data-act="armes">Les armes du clan</button>'}${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`}`);
 }
 
@@ -717,16 +719,14 @@ function onClick(e: Event) {
     case 'kitFrom': jouer('B1'); armOpen = null; kitFrom = d.cid ? cid : null; show(); return;
     case 'giveKit': act(() => { C.giveKit(cc, kitFrom!, cid); kitFrom = null; }, 'C13'); return;
     case 'arms': jouer('B1'); armOpen = armOpen === cid ? null : cid; show(); return;
-    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; faits = { sabre: /^(wakizashi|katana|nodachi)$/.test(d.wpn!) }; }, 'C15'); return;
+    case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; if (!cc.clan.find(m => m.cid === cid)!.neuf) faits = { sabre: /^(wakizashi|katana|nodachi)$/.test(d.wpn!) }; }, 'C15'); return;
     case 'nommer': act(() => C.nommer(cc, cid), 'C17'); return;
     case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
     case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid), 'C18'); return; }
-    case 'rwpn': jouer('B7'); recruitWpn = d.wpn as WeaponKey; show(); return;
-    case 'rtype': jouer('B7'); recrueType = d.type as C.Recrue; show(); return;
     case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
-    case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, recruitWpn); cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
+    case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, 'katana'); muette = d.type!; cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
-    case 'kit': act(() => C.buyKit(cc), 'C13'); return;
+    case 'kit': act(() => { C.buyKit(cc); muette = 'kit'; }, 'C13'); return;
     case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
     // passer son chemin ramène droit à la carte : rien à annoncer, donc pas de seconde fenêtre (Hervé, 24/12/2026)
     case 'sanctNo': C.sanctuary(cc, false); jouer('C1'); screen = 'carte'; save(); show(); return;

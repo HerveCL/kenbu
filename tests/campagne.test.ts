@@ -130,7 +130,9 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   expect(() => C.recruit(c, 'soldat', 'katana')).toThrow(); // 6 points sur 6
   expect(() => C.promote(c, c.clan[1].cid)).toThrow(); // niveau trop bas
   c.step = 2; // plafond 7
-  const k = c.koku; C.recruit(c, 'soldat', 'yumi'); expect(c.koku).toBe(k - C.PRICES.soldat);
+  const k = c.koku, rat = [...(c.ratelier || [])], m = C.recruit(c, 'soldat', 'yumi'); expect(c.koku).toBe(k - C.PRICES.soldat);
+  C.rearm(c, m.cid, 'nodachi'); expect([c.koku, m.weapon, m.arme?.type]).toEqual([k - C.PRICES.soldat, 'nodachi', 'nodachi']); expect(c.ratelier || []).toEqual(rat); // l'arme d'une recrue se choisit sans payer
+  C.rearm(c, m.cid, 'yumi');
   expect(C.clanPoints(c)).toBe(7);
   expect(() => C.recruit(c, 'soldat', 'katana')).toThrow();
   c.clan[0].wounds = ['jambe']; c.koku = 20;
