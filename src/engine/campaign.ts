@@ -42,9 +42,9 @@ export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0 };
 export const OBJECTIVE_SHARE = 0.8;
 export const PROMO_LEVEL = 3;
 /** Expérience de plus des ennemis, de la première à la quatrième année (accord d'Hervé, 26/12/2026 : l'année 2 ni plus facile ni beaucoup plus dure). */
-export const XP_ANNEE = [0, 1, 2, 3];
+export const XP_ANNEE = [0, 1, 3, 5];
 /** Expérience des ennemis dans l'année : ce qu'elle monte de la première étape à la dernière, ce qu'ont de plus un camp retranché et le château, et l'écart entre deux hommes. */
-export const XP_ENNEMIS = { montee: 5.5, bonus: 2, ecart: 2 };
+export const XP_ENNEMIS = { montee: 6, bonus: 3, ecart: 3 };
 export const ANNEES = 4;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
@@ -84,7 +84,7 @@ export const CONQUETE: { province: string; clan: string; koku: number }[] = [
   { province: 'Suruga', clan: 'Mitsuboshi', koku: 6 }, { province: 'Shinano', clan: 'Yukishiro', koku: 8 }, { province: 'Ise', clan: 'Kurogane', koku: 12 },
 ];
 /** Expérience moyenne des ennemis selon le nombre de provinces déjà prises. */
-export const XP_CONQUETE = [0, 1, 2];
+export const XP_CONQUETE = [0, 2, 4];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite dans ce sanctuaire (absente : pas encore visité) */ event?: SanctuaryEvent }
