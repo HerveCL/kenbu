@@ -91,6 +91,7 @@
 #campagne .cband{z-index:0;left:0;right:0;bottom:0;min-height:138px;padding:8px 40px 12px;gap:28px;border-radius:0;background:none;box-shadow:none;color:#e9dfc8}
 #campagne .cband::before{content:"";position:absolute;left:0;right:0;bottom:0;top:calc(-1*var(--fondu));z-index:-1;pointer-events:none;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - var(--fondu) - .6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px calc(var(--fondu) + .6vh) repeat-x}
 #campagne .sep{align-self:center;height:84px;background:#e9dfc82e}
+#campagne .cband button.pt{min-height:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;color:inherit;font-family:Faustina,serif;letter-spacing:0;text-shadow:none;text-transform:none}#campagne .cband button.pt:hover .nm{text-decoration:underline;text-underline-offset:4px}#campagne .cband button.pt:focus-visible{outline:2px solid #e9dfc8;outline-offset:3px}
 #campagne .cband .pt{width:78px;font-size:15px;line-height:1.2}#campagne .cband .pt .portrait{width:58px!important;height:58px!important;border:0;border-radius:0;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}
 #campagne .cband .pt .portrait img{-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 #campagne .cband .pt .rk{font-size:15px;color:#cdc2ab}#campagne .cband .pt .w{position:static;display:block;margin-bottom:1px;padding:0;background:none;color:#ef7562;font:700 15px/1.1 Faustina,serif;white-space:nowrap}

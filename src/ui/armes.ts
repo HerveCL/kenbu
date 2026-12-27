@@ -31,12 +31,15 @@ function porteurs(c: Campaign, a: Arme, max: number): string {
   return `<div class="arpor">${avant ? `<p>${avant > 1 ? `${avant === 2 ? 'Deux' : avant === 3 ? 'Trois' : avant} hommes l'ont portée avant eux.` : 'Un autre homme l\'a portée avant eux.'}</p>` : ''}${l.map(p => `<div>${visage(p)}<p><b>${esc(p.name)}</b><span>${fr(T.vieAvec(c, p))}</span></p></div>`).join('')}</div>`;
 }
 
+/** L'arme que laisserait un homme en recevant celle-ci : son nom, ou ce qu'elle devient s'il vient de la recevoir. */
+export function laisse(c: Campaign, a: Arme, m: ReturnType<typeof A.disponibles>[number]): string {
+  const x = A.armeDe(c, m)?.id === a.id ? m.arme : A.armeDe(c, m); return !x ? '' : m.cid === A.confieeA(c, a.id) && aGarder(x, m.xp) ? `${T.leur(x)} ira au râtelier` : x.surnom || T.courteAvecNom(x);
+}
 /** À qui confier une arme cet hiver : chaque homme avec l'arme qu'il quitterait, ou le râtelier ; le choix en sépia plein, repris autant qu'on veut. */
 export function confierHtml(c: Campaign, a: Arme): string {
   const l = A.disponibles(c), pour = A.confieeA(c, a.id), qui = `data-act="confier" data-arme="${a.id}"`;
-  const sous = (m: typeof l[number]) => { const x = A.armeDe(c, m)?.id === a.id ? m.arme : A.armeDe(c, m); return !x ? '' : m.cid === pour && aGarder(x, m.xp) ? `${T.leur(x)} ira au râtelier` : x.surnom || T.courteAvecNom(x); };
   const petit = (t: string) => fr(t).replace(/, (.*)/, '<span>, $1</span>'); // sur un petit écran, le nom de l'arme seul
-  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="hparmi arqui" role="radiogroup" aria-label="À qui la confier">${l.map(m => `<button class="${m.cid === pour ? 'on' : ''}" ${qui} data-cid="${m.cid}" role="radio" aria-checked="${m.cid === pour}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}</span><b>${esc(m.name)}</b><small>${petit(sous(m))}</small></button>`).join('')}</div>`;
+  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="hparmi arqui" role="radiogroup" aria-label="À qui la confier">${l.map(m => `<button class="${m.cid === pour ? 'on' : ''}" ${qui} data-cid="${m.cid}" role="radio" aria-checked="${m.cid === pour}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}</span><b>${esc(m.name)}</b><small>${petit(laisse(c, a, m))}</small></button>`).join('')}</div>`;
 }
 /** Une arme à transmettre, sur une page du carnet : son dessin, ce qui la fait reconnaître, son nom. */
 export const armeCarnet = (a: Arme, plus = '') => `<div class="arcarnet"><div>${armeVue(a)}<h3>${esc(T.nomArme(a))}</h3><p>${a.surnom ? fr(T.sens(a)) + ', ' + T.mot(a) : ''}</p>${T.effet(a) ? `<p><b>${T.effet(a)}</b></p>` : ''}<div class="arliens">${voirDePres(a)}${plus}</div></div><figure>${loupeSvg(a)}<figcaption>${fr(T.titreFacture(a))}</figcaption></figure></div>`;

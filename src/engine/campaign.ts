@@ -89,6 +89,7 @@ export interface MapNode { id: number; step: number; kind: NodeKind; province: s
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
+export interface Pretendant { type: UnitType; name: string; portrait: number }
 export interface Hiver {
   gagnee: boolean; /** pourquoi l'année est perdue */ why?: string;
   /** Une blessure guérie par homme pendant l'hiver. */
@@ -101,6 +102,8 @@ export interface Hiver {
   partent: number[];
   /** Armes du râtelier confiées cet hiver : chacune à un homme (cid) ; appliqué au départ. */
   armes?: { arme: number; cid: number }[];
+  /** Les hommes neufs que le domaine propose, un par troupe, avec leur visage et leur nom (Hervé, 27/12/2026). */
+  pretendants?: Partial<Record<UnitType, Pretendant>>;
   /** Le joueur a vu la page du départ : le village montre ceux qui partent et ceux qui restent. */
   vu?: boolean;
 }
