@@ -34,7 +34,7 @@ export function figurinesOn() {
   return new URLSearchParams(location.search).get('figurines') !== 'non';
 }
 
-export interface Fig { geo: THREE.BufferGeometry; outline: THREE.BufferGeometry; size: THREE.Vector3; hands: { r: THREE.Vector3; l: THREE.Vector3 }; mat?: THREE.Material }
+export interface Fig { geo: THREE.BufferGeometry; outline: THREE.BufferGeometry; /** contour plus épais du plateau */ outlinePlateau?: THREE.BufferGeometry; size: THREE.Vector3; hands: { r: THREE.Vector3; l: THREE.Vector3 }; mat?: THREE.Material }
 export type FigLib = Record<string, Fig>;
 const URLS = import.meta.glob('../assets/figurines/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const TEX_URLS = import.meta.glob('../assets/figurines/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -123,8 +123,9 @@ export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture
 }
 let cache: Promise<FigLib> | null = null;
 
-/** Épaisseur du contour à l'encre des figurines, pour 1 de haut (« Trait fin », choix d'Hervé, 27/12/2026 ; 0,006 avant). */
-export const TRAIT = 0.003;
+/** Épaisseur du contour à l'encre des figurines, pour 1 de haut : fin dans l'arène, où l'on voit les armures de près ; le double sur le plateau,
+ *  où les figurines sont deux fois plus petites et se perdaient dans le décor (Hervé, 27/12/2026). */
+export const TRAIT = 0.003, TRAIT_PLATEAU = 0.006;
 /** Coque gonflée le long des normales (contour à l'encre, comme les objets du décor). */
 function hull(g: THREE.BufferGeometry, w: number) {
   const base = new THREE.BufferGeometry(); base.setAttribute('position', (g.index ? g.toNonIndexed() : g).attributes.position.clone()); // figurine texturée : indexée
@@ -349,15 +350,15 @@ export function pionEnAttente(r: number, top: number, sansRond = false) {
   const corps = new THREE.Group(); corps.name = 'corps'; g.add(sol, corps); return g;
 }
 /** Figurine complète : anneau au sol (ou, avec ?socle=oui, socle laqué avec les lignes de rang), figurine, arme en main si elle est connue. Face à +z : la tourner vers l'ennemi. */
-export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
-  const { toon, line } = mats();
+export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; wood: THREE.Material; style?: SocleStyle; plateau?: boolean; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
+  const { toon, line } = mats(), contour = opts.plateau ? (fig.outlinePlateau ??= hull(fig.geo, TRAIT_PLATEAU)) : fig.outline;
   const g = new THREE.Group(); g.name = 'figurine';
   const r = opts.radius, style = opts.style || 'anneau';
   if (style === 'anneau') { // sans socle : la figurine pose les pieds dans l'herbe, sur l'anneau de son clan
     const ring = opts.sansRond ? ombrePieds(r) : groundRing(r, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; // sous la barre de PV de l'arène (posée à 0,016)
     ring.scale.z = Math.max(1, fig.size.z * FIG_H / 2 / r * 0.85); g.add(ring);
     const body = new THREE.Group(); body.name = 'corps';
-    const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line); m.castShadow = true; o.raycast = () => {};
+    const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(contour, line); m.castShadow = true; o.raycast = () => {};
     body.add(o, m);
     if (opts.weapon) body.add(weaponInHand(fig, opts.weapon));
     body.scale.setScalar(FIG_H); g.add(body);
@@ -378,7 +379,7 @@ export function buildFigure(fig: Fig, opts: { type: UnitType; owner: Player; wea
     band.name = 'rang'; base.add(band);
   }
   const body = new THREE.Group(); body.name = 'corps';
-  const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(fig.outline, line);
+  const m = new THREE.Mesh(fig.geo, fig.mat || toon), o = new THREE.Mesh(contour, line);
   m.castShadow = true; o.raycast = () => {};
   body.add(o, m);
   if (opts.weapon) body.add(weaponInHand(fig, opts.weapon));

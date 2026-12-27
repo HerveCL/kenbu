@@ -13,7 +13,7 @@ import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
 import type { Robe } from './robes';
-import { type Adverse, adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, TRAIT, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
+import { type Adverse, adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, TRAIT, TRAIT_PLATEAU, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
 
 export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde' | 'galop';
 /** Ce que fait la figurine entre deux gestes. */
@@ -25,7 +25,7 @@ export interface BakedAnim {
   lisse?: boolean;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
-export interface AnimFig { shootYaw?: number; foulee?: Partial<Record<AnimRole, number>>; horse?: AnimFig; /** cavalier : la même figurine sur chacune des deux robes (robes.ts) */ montures?: Record<Robe, AnimFig>; /** ce que la matière reteint (figurines3d.ts) */ teinte?: Adverse; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export interface AnimFig { shootYaw?: number; foulee?: Partial<Record<AnimRole, number>>; horse?: AnimFig; /** cavalier : la même figurine sur chacune des deux robes (robes.ts) */ montures?: Record<Robe, AnimFig>; /** ce que la matière reteint (figurines3d.ts) */ teinte?: Adverse; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; outlinePlateau?: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
@@ -100,13 +100,14 @@ const unb64 = (s: string) => typeof atob === 'function' ? Uint8Array.from(atob(s
 const f32 = (s: string) => new Float32Array(unb64(s).slice().buffer);
 
 /** Contour à l'encre qui suit le corps animé : la coque est gonflée après le calcul du squelette. Fin (choix d'Hervé, 27/12/2026 : le trait d'avant,
- *  deux fois plus épais, mangeait les détails des armures) ; reculé d'un rien (`RECUL`), il ne perce plus en éclats noirs dans les plis. */
+ *  deux fois plus épais, mangeait les détails des armures) ; reculé d'un rien (`RECUL`), il ne perce plus en éclats noirs dans les plis.
+ *  Sur le plateau, où les figurines sont petites, le trait d'avant : plus épais et sans recul (`TRAIT_PLATEAU`). */
 export const RECUL = 0.04;
-export function outlineMat(w: number) {
+export function outlineMat(w: number, recul = RECUL) {
   const m = new THREE.MeshBasicMaterial({ color: INK.line, side: THREE.BackSide });
   m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>\n  transformed += normalize(objectNormal) * ${w.toFixed(5)};`)
-    .replace('#include <project_vertex>', `#include <project_vertex>\n  vec4 recul = projectionMatrix * (mvPosition - vec4(0., 0., ${RECUL.toFixed(3)}, 0.)); gl_Position.z = recul.z / recul.w * gl_Position.w;`); };
-  m.customProgramCacheKey = () => 'kenbu-outline-' + w;
+    .replace('#include <project_vertex>', `#include <project_vertex>\n  vec4 recul = projectionMatrix * (mvPosition - vec4(0., 0., ${recul.toFixed(3)}, 0.)); gl_Position.z = recul.z / recul.w * gl_Position.w;`); };
+  m.customProgramCacheKey = () => 'kenbu-outline-' + w + '-' + recul;
   return m;
 }
 
@@ -262,11 +263,11 @@ export interface AnimCtl {
 }
 
 /** Squelette, corps peint et contour d'une figurine animée, posés dans `parent`. */
-function rig(af: AnimFig, parent: THREE.Object3D, mat: THREE.Material = af.mat) {
+function rig(af: AnimFig, parent: THREE.Object3D, mat: THREE.Material = af.mat, trait: THREE.Material = af.outline) {
   const d = af.data, bones = d.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
   d.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : parent).add(bones[i]));
   const skel = new THREE.Skeleton(bones, af.ibm.map(m => m.clone()));
-  const mesh = new THREE.SkinnedMesh(af.geo, mat), ol = new THREE.SkinnedMesh(af.geo, af.outline);
+  const mesh = new THREE.SkinnedMesh(af.geo, mat), ol = new THREE.SkinnedMesh(af.geo, trait);
   [mesh, ol].forEach(m => { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; });
   mesh.castShadow = true; ol.raycast = () => {};
   parent.add(ol, mesh);
@@ -289,6 +290,7 @@ const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
 export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; /** sur le plateau : figurines plus petites, peinture éclaircie, pas plus courts */ plateau?: boolean; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
   const peint = (a: AnimFig, clan: Player | null) => (opts.plateau ? (a.matPlateau ??= plateauMaterial((a.mat as THREE.MeshToonMaterial).map, (a.mat as THREE.MeshToonMaterial).normalMap, clan, a.teinte)) : a.mat);
+  const trait = (a: AnimFig) => (opts.plateau ? (a.outlinePlateau ??= outlineMat(TRAIT_PLATEAU * a.H, 0)) : a.outline);
   const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
   const ring = opts.sansRond ? ombrePieds(opts.radius) : groundRing(opts.radius, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; g.add(ring);
   const body = new THREE.Group(); body.name = 'corps'; g.add(body);
@@ -296,7 +298,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   // cavalier : le cheval est la figurine de base, le cavalier est assis sur sa selle et suit le dos du cheval
   let riderBox = body as THREE.Object3D, horse: ReturnType<typeof rig> | null = null, total = af.H;
   if (hf) {
-    horse = rig(hf, body, peint(hf, null));
+    horse = rig(hf, body, peint(hf, null), trait(hf));
     const k = SADDLE.riderScale * hf.H / af.H; // cavalier ramené à la taille du cheval
     total = Math.max(hf.H, SADDLE.seat.y + (af.H - SADDLE.riderSeat.y) * k);
     body.updateMatrixWorld(true);
@@ -307,7 +309,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     ring.scale.z = Math.max(1, hf.data.size[2] * FIG_H * MOUNTED_H / total / 2 / opts.radius * 0.85); // anneau ovale sous le cheval
   }
   body.scale.setScalar(FIG_H * (hf ? MOUNTED_H : 1) / total);
-  const { bones, mixer, act } = rig(af, riderBox, peint(af, opts.owner));
+  const { bones, mixer, act } = rig(af, riderBox, peint(af, opts.owner), trait(af));
   if (hf && af.clips.idle) mettreEnSelle(af.clips.idle, mixer, act('idle')!, body, bones);
   if (opts.plateau) { const a = act('walk'); if (a) a.timeScale = PLATEAU_PAS; g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
