@@ -1,5 +1,5 @@
 /* Kenbu – l'histoire de la première année, « Les signatures » : le carnet de Kamon et l'acte signé en cercle (choix A d'Hervé, 26/12/2026,
- * contre un texte posé sur la carte et des scènes peintes). À gauche un objet, à droite ce que Kamon écrit ; un clic tourne la page.
+ * contre un texte posé sur la carte et des scènes peintes). À gauche Kamon (images, choix A d'Hervé, 28/12/2026) ou un objet qui suit la partie, à droite ce que Kamon écrit ; un clic tourne la page.
  * Les demandes de Mikawa (27/12/2026) se lisent sur la même page, toutes les années.
  * Textes acceptés par Hervé les 26 et 27/12/2026 : ne rien y changer sans son accord. Quand chaque page arrive et ce que coûtent les réponses : src/engine/recit.ts. */
 import './recit.css';
@@ -10,6 +10,10 @@ import * as R from '../engine/recit';
 import { jourEtape, saisonDu } from '../engine/temps';
 import { kokuIcon } from './pictos';
 import { portraitHtml } from './portraits';
+import imgOrdre from '../assets/recit/ordre.webp';
+import imgHauteur from '../assets/recit/hauteur.webp';
+import imgLettres from '../assets/recit/lettres.webp';
+import imgInsigne from '../assets/recit/insigne.webp';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
@@ -104,23 +108,16 @@ function acte(retirees: string[]) {
   }).join('');
   return svg(`L'acte, signé en cercle par douze clans${retirees.length ? `. Signatures retirées : ${retirees.join(', ')}` : ''}`, `<path d="${FEUILLE}" fill="${PAPIER}" filter="url(#rob)"/><path d="M182 12V613M540 14V611" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/><path d="M185 12V613M543 14V611" stroke="#fff" stroke-opacity=".8" stroke-width="2"/><circle cx="360" cy="312" r="96" fill="none" stroke="#2b211a" stroke-width="1.6" opacity=".55"/>${signes}`);
 }
-/** L'ordre d'arrestation : quatre sceaux de clans, et la place du sceau du shogun, vide. */
-const ordre = () => svg('Un ordre plié, avec quatre sceaux de clans ; la place du sceau du shogun est vide', `<g transform="rotate(-2 360 312)"><path d="M196 22L360 17 526 24 523 300 528 604 362 608 194 602 198 310Z" fill="${PAPIER}" filter="url(#rob)"/><path d="M196 214H524M197 408H525" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/><path d="M196 217H524M197 411H525" stroke="#fff" stroke-opacity=".8" stroke-width="2"/>
-  <rect x="306" y="66" width="108" height="108" rx="6" fill="none" stroke="#4a2c18" stroke-opacity=".5" stroke-width="2" stroke-dasharray="9 8"/><g fill="${ENCRE}">${colonne('命', 360, 312, 104)}</g>${[252, 324, 396, 468].map((x, i) => sceau(x, 506 + (i % 2) * 6, 1.75)).join('')}</g>`);
-/** Douze lettres pliées, au nom de chaque clan. Rendues, elles sont encore nouées. */
-const lettres = (rendues: boolean) => svg(rendues ? 'Douze lettres rendues, encore nouées' : 'Douze lettres, une pour chaque clan', SIGNES.map(([clan, mot], i) => {
+/** Les douze lettres rendues, au nom de chaque clan, encore nouées. */
+const rendues = () => svg('Douze lettres rendues, encore nouées', SIGNES.map(([clan, mot], i) => {
   const x = 66 + (i % 6) * 118, y = 24 + Math.floor(i / 6) * 304, a = [-2, 1.4, -.8, 2.2, -1.5, .9][(i * 5 + 2) % 6];
-  return `<g transform="rotate(${a} ${x} ${y + 134})"><title>${clan}</title><path d="M${x - 45} ${y + 2}L${x + 46} ${y} ${x + 45} ${y + 268} ${x - 44} ${y + 270}Z" fill="${PAPIER}" filter="url(#rob)"/><path d="M${x + 19} ${y + 1}V${y + 268}" stroke="#8a6b46" stroke-opacity=".3" stroke-width="2"/><g fill="${ENCRE}">${colonne(mot, x - 10, y + (mot.length > 1 ? 62 : 86), 42, 46)}</g>${rendues ? `<path d="M${x - 46} ${y + 186}H${x + 47}" stroke="#7a3a2c" stroke-width="5"/><path d="M${x - 10} ${y + 186}l-15-13q-9 11 15 13l16-14q9 12-16 14l-11 25m11-25l14 23" fill="none" stroke="#7a3a2c" stroke-width="4" stroke-linecap="round"/>` : sceau(x - 10, y + 216, 1)}</g>`;
+  return `<g transform="rotate(${a} ${x} ${y + 134})"><title>${clan}</title><path d="M${x - 45} ${y + 2}L${x + 46} ${y} ${x + 45} ${y + 268} ${x - 44} ${y + 270}Z" fill="${PAPIER}" filter="url(#rob)"/><path d="M${x + 19} ${y + 1}V${y + 268}" stroke="#8a6b46" stroke-opacity=".3" stroke-width="2"/><g fill="${ENCRE}">${colonne(mot, x - 10, y + (mot.length > 1 ? 62 : 86), 42, 46)}</g><path d="M${x - 46} ${y + 186}H${x + 47}" stroke="#7a3a2c" stroke-width="5"/><path d="M${x - 10} ${y + 186}l-15-13q-9 11 15 13l16-14q9 12-16 14l-11 25m11-25l14 23" fill="none" stroke="#7a3a2c" stroke-width="4" stroke-linecap="round"/></g>`;
 }).join(''));
 /** Les comptes : un trait par mort, par paquets de cinq ; les nôtres à droite, ceux d'en face à gauche (on lit de droite à gauche). */
 function comptes(nous: number, eux: number) {
   const traits = (n: number, x0: number) => { const m = Math.min(n, 60), serre = m > 30 ? .62 : 1; return Array.from({ length: m }, (_, i) => { const g = Math.floor(i / 5), k = i % 5, x = x0 + (g % 2) * 142 + k * 21, y = 128 + Math.floor(g / 2) * 132 * serre, d = [0, 4, -3, 2, -1][(i * 7) % 5]; return `<path d="M${x} ${y + d}q3 ${40 * serre} -1 ${84 * serre}" stroke-width="${5 + (i * 3) % 3}"/>`; }).join(''); };
   return svg(`Une page en deux colonnes : ${nous} morts chez nous, ${eux} en face`, `<path d="${FEUILLE}" fill="${PAPIER}" filter="url(#rob)"/><path d="M360 40V584" stroke="#a2543f" stroke-opacity=".6" stroke-width="2"/><g class="rtit" fill="#4a2c18" font-size="26" text-anchor="middle"><text x="198" y="78">Ceux d'en face : ${eux}</text><text x="534" y="78">Les nôtres : ${nous}</text></g><g fill="none" stroke="${ENCRE}" stroke-linecap="round">${traits(eux, 84)}${traits(nous, 422)}</g>`);
 }
-/** L'insigne : un carré de tissu bengara, le losange des Hishi, cousu à points réguliers. */
-const insigne = () => svg('L\'insigne des Hishi, un morceau de tissu cousu', `<defs><pattern id="rtis" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0 1.5H6M1.5 0V6" stroke="#2b0f0a" stroke-opacity=".28" stroke-width="1.4"/><path d="M0 4.5H6M4.5 0V6" stroke="#f0c9b4" stroke-opacity=".13" stroke-width="1.2"/></pattern><filter id="reff"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="13"/></filter></defs>
-  <g transform="rotate(-5 360 312)"><g filter="url(#rob)"><path id="rti" d="M150 100L566 92 574 520 148 530Z" fill="#7d3a2e" filter="url(#reff)"/></g><path d="M150 100L566 92 574 520 148 530Z" fill="url(#rtis)" filter="url(#reff)"/><path d="M361 168L488 311 361 454 234 311Z" fill="#e6d8b8"/><path d="M361 168L488 311 361 454 234 311Z" fill="url(#rtis)" opacity=".55"/>
-  <path d="M178 126L540 119 547 493 176 502Z" fill="none" stroke="#e6d8b8" stroke-width="4" stroke-dasharray="15 11" stroke-linecap="round" opacity=".85"/></g>`);
 /** Le pont : le croquis du chef du village, deux rives, le tablier rompu au-dessus de la crue ; la partie emportée en bengara. */
 const pont = () => {
   const eau = [0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${215 + i * 5} ${392 + i * 24}q32-10 66 0t66 0 66 0 66 0" stroke-width="${3 + i % 2}" opacity="${.9 - i * .07}"/>`).join('');
@@ -137,8 +134,10 @@ const recolte = () => {
   }
   return svg('Une poignée de grains de riz sur une lettre dépliée ; un grain sur trois est vide', `<g transform="rotate(-3 360 312)"><path d="M96 70L620 58 632 552 88 566Z" fill="${CROQUIS}" filter="url(#rob)"/><path d="M270 66L262 560M448 62L456 556M92 232L626 222M90 402L630 394" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/><path d="M273 66L265 560M451 62L459 556M92 235L626 225M90 405L630 397" stroke="#fff" stroke-opacity=".75" stroke-width="2"/><ellipse cx="360" cy="318" rx="186" ry="132" fill="#6b4a2a" opacity=".1"/>${grains}</g>`);
 };
+/** Kamon dans la scène : images créées avec Gemini d'après son portrait (`tools/recit/images.py`). */
+const kamon = (src: string, dit: string) => `<img class="rimg" src="${src}" alt="${esc(dit)}" width="1400" height="1128">`;
 /** Ceux qui rentrent : l'armée, les morts en noir et blanc. */
-const rappel = (c: Campaign) => { const l = [...c.clan.map(m => ({ type: m.type, portrait: m.portrait, name: m.name, province: '' })), ...c.memorial]; return `<div class="rgens rang${l.length > 4 ? 3 : 2}">${l.map(m => `<div class="${m.province ? 'mort' : ''}"><span class="rpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 200, false, true)}</span><b>${esc(m.name)}</b><small>${m.province ? 'Tombé en ' + esc(m.province) : S.TYPES[m.type].name}</small></div>`).join('')}</div>`; };
+const rappel = (c: Campaign) => { const l = [...c.clan.map(m => ({ type: m.type, portrait: m.portrait, name: m.name, province: '' })), ...c.memorial]; return `<div class="rgens">${l.map(m => `<div class="${m.province ? 'mort' : ''}"><span class="rpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 200, false, true)}</span><b>${esc(m.name)}</b><small>${m.province ? 'Tombé en ' + esc(m.province) : S.TYPES[m.type].name}</small></div>`).join('')}</div>`; };
 
 const signatures = (l: string[]) => (l.length ? `L'acte : ${nb(l.length)} signature${l.length > 1 ? 's retirées' : ' retirée'} sur douze` : 'L\'acte : douze signatures');
 /** L'objet de la page et ce qu'on en dit dessous. */
@@ -147,14 +146,14 @@ function objet(c: Campaign, s: R.Scene): [string, string] {
   if (s === 'recolte') return [recolte(), 'Un grain sur trois est vide'];
   const r = c.recit!;
   switch (s) {
-    case 'ordre': return [ordre(), 'L\'ordre : la place du sceau du shogun est vide'];
-    case 'rentrent': return [rappel(c), c.memorial.length ? '' : 'Tous sont rentrés'];
+    case 'ordre': return [kamon(imgOrdre, 'Kamon, assis devant l\'ordre déplié ; des soldats attendent derrière la cloison'), 'L\'ordre : la place du sceau du shogun est vide'];
+    case 'rentrent': return [kamon(imgHauteur, 'Kamon dirige la bataille depuis la hauteur, un messager à côté de lui') + rappel(c), c.memorial.length ? '' : 'Tous sont rentrés'];
     case 'sceaux': return [acte([]), signatures([])];
-    case 'lettres': return [lettres(false), 'Une lettre pour chaque signataire'];
-    case 'rendues': return [lettres(true), 'Douze lettres, aucune ouverte'];
+    case 'lettres': return [kamon(imgLettres, 'Kamon écrit ses lettres, la nuit, à la lampe'), 'Une lettre pour chaque signataire'];
+    case 'rendues': return [rendues(), 'Douze lettres, aucune ouverte'];
     case 'heritier': { const h = r.heritier!, l = h.reponse === 'oui' ? [...r.retirees, h.clan] : r.retirees; return [acte(l), signatures(l) + (R.affaibli(c) ? '' : `<br>À ${nb(R.ASSEZ)} signatures retirées, le dernier ennemi aura moins d'hommes`)]; }
     case 'comptes': return [comptes(c.memorial.length, r.tues), 'Un trait pour chaque mort'];
-    case 'insigne': return [insigne(), 'L\'insigne trouvé sur l\'homme'];
+    case 'insigne': return [kamon(imgInsigne, 'Kamon examine la couture de l\'insigne'), 'L\'insigne trouvé sur l\'homme'];
   }
 }
 

@@ -16,7 +16,7 @@ async function tour(width, height) {
     await page.waitForFunction(() => [...document.querySelectorAll('.recit img')].every(i => i.complete)); await page.mouse.move(3, height / 3); await page.waitForTimeout(80); await page.screenshot({ path: `shots/recit-${nom}-${width}.png` });
     const r = await page.evaluate(() => {
       const f = document.querySelector('.campagne .sheet'), b = f.getBoundingClientRect(), vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0; }, mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
-      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && !e.closest('svg') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.robj,.rgens,figcaption,.rtxt>*,.foot button')].filter(vu);
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && !e.closest('svg') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.hhaut,.robj,.rimg,.rgens,figcaption,.rtxt>*,.foot button')].filter(vu);
       const croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2;
       return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
         dehors: [...txt, ...blocs].filter(e => { const q = e.getBoundingClientRect(); return q.left < b.left - 1 || q.right > b.right + 1 || q.top < b.top - 1 || q.bottom > b.bottom + 1 || q.bottom > innerHeight || q.right > innerWidth; }).map(mot),
@@ -25,9 +25,10 @@ async function tour(width, height) {
         defile: f.scrollHeight > f.clientHeight + 2 ? ['la page défile'] : [],
         // le 26/12/2026, une règle de la chronique rapetissait les portraits (60 px dans un disque de 230)
         portraits: [...f.querySelectorAll('.rpor')].filter(e => !(e.querySelector('.portrait')?.getBoundingClientRect().width > e.getBoundingClientRect().width * .8)).map(e => 'portrait trop petit : ' + e.parentElement.textContent.trim()),
+        images: [...f.querySelectorAll('.rimg')].filter(e => !e.naturalWidth || Math.abs(e.clientWidth / e.clientHeight - e.naturalWidth / e.naturalHeight) > .02 || e.clientHeight < innerHeight * .3).map(e => 'image absente, déformée ou trop petite : ' + e.alt),
         sceaux: [...f.querySelectorAll('button:not(:disabled)')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
     });
-    for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile', 'portraits']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
+    for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile', 'portraits', 'images']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
   };
   /** La page attendue est là : on la photographie, puis on la tourne. */
   const lire = async (s, touche) => { await page.waitForSelector('.r-' + s, { timeout: 60000 }).catch(() => dit('page absente : ' + s)); await verifie(s); if (touche) await page.keyboard.press(touche); else await click('[data-act=recitSuite]'); await page.waitForSelector('.r-' + s, { state: 'detached', timeout: 10000 }).catch(() => dit('la page ne se tourne pas : ' + s)); };
@@ -41,7 +42,10 @@ async function tour(width, height) {
   await click('.campagne .go'); await page.waitForSelector('.r-ordre');
   // le jeu fermé sur cette page : elle revient à la reprise
   await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await livrer();
-  if (await page.$('.r-rentrent .mort')) dit('un mort dans une bataille sans perte'); if (!await page.locator('.r-rentrent .rgens').isVisible()) dit('les hommes rentrés ne se voient pas'); await lire('rentrent'); await lire('sceaux', 'ArrowRight');
+  if (await page.$('.r-rentrent .mort')) dit('un mort dans une bataille sans perte'); if (!await page.locator('.r-rentrent .rgens').isVisible()) dit('les hommes rentrés ne se voient pas');
+  // l'armée la plus nombreuse, un mort compris, tient sous l'image de Kamon
+  await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; d.vrais = c.clan; c.clan = [...c.clan, ...[4, 5].map(i => ({ ...c.clan[2], cid: 70 + i, name: 'Kanbei', portrait: i, type: 'hatamoto' }))]; c.memorial.push({ type: 'soldat', portrait: 7, name: 'Magobei', province: 'Mikawa', step: 0 }); d.goto('recit'); }); await verifie('rentrent-six');
+  await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = d.vrais; c.memorial.pop(); d.goto('recit'); }); await lire('rentrent'); await lire('sceaux', 'ArrowRight');
   await page.waitForSelector('.camp, [data-act=map]'); if ((await jeu()).ecran !== 'camp') dit('pas de camp après les pages'); await click('[data-act=map]'); await lire('lettres');
   await click('[data-act=acte]'); await page.waitForSelector('.r-acte'); await verifie('acte'); await page.keyboard.press('Escape'); await page.waitForSelector('.r-acte', { state: 'detached' });
   // une bataille à l'étape 2, contre un clan dont l'héritier posera sa condition
