@@ -286,6 +286,11 @@ export const TEINTE_CASE = { value: Array.from({ length: CASES_MAX }, () => new 
 /** Touffe à semer : x, y, z, hauteur, puis si besoin largeur (1 = normale) et case de l'arène (numéro + 1, 0 = hors des cases). */
 export type Touffe = [number, number, number, number, number?, number?];
 export const PAS = { value: Array.from({ length: PAS_MAX }, () => new THREE.Vector4()) };
+/** Mêle les touffes de deux semis (toujours de la même façon) : « Normal » en retire la fin, il viderait sinon tout le second. */
+function melanger(mesh: THREE.InstancedMesh, cases: Float32Array, n: number) {
+  const r = rng(n + 5), M = mesh.instanceMatrix.array, C = mesh.instanceColor!.array, troc = (a: { [i: number]: number }, i: number, j: number, k: number) => { for (let x = 0; x < k; x++) { const t = a[i * k + x]; a[i * k + x] = a[j * k + x]; a[j * k + x] = t; } };
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); troc(M, i, j, 16); troc(C, i, j, 3); troc(cases, i, j, 1); }
+}
 /** Herbes hautes au vent (demande d'Hervé le 20/12/2026, comme dans Wartales) : touffes de brins courbés, foncés au pied, clairs
  *  à la pointe ; le vent les couche par vagues qui traversent le champ (rafales) et les fait frémir. Le pied ne bouge pas.
  *  Un seul appel de dessin ; le mouvement est calculé par la carte graphique (rien à refaire à chaque image).
@@ -348,7 +353,7 @@ uniform float uTime; uniform vec2 uQualite; uniform vec4 uPas[${PAS_MAX}];\n` + 
     c.set(tones[Math.floor(r() * tones.length)]).multiplyScalar(0.88 + r() * 0.24); mesh.setColorAt(n, c);
     n++;
   } };
-  semer(count, place, rng(seed), tones); if (plus) semer(plus.count, plus.place, rng(plus.seed), plus.tones);
+  semer(count, place, rng(seed), tones); if (plus) { semer(plus.count, plus.place, rng(plus.seed), plus.tones); melanger(mesh, cases, n); }
   mesh.count = n; mesh.receiveShadow = true; mesh.castShadow = false; mesh.name = 'herbesHautes';
   mesh.onBeforeRender = () => { mesh.count = Math.ceil(n * leviers.herbe); };
   mesh.geometry.setAttribute('aCase', new THREE.InstancedBufferAttribute(cases, 1));
