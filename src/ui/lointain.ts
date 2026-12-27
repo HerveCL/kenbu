@@ -65,7 +65,7 @@ export function herbesLointaines(terrain: TerrainKey, hx: number, hz: number, to
     if (bruit(x * (plaine ? 0.5 : 0.9), z * (plaine ? 0.5 : 0.9), 77) < (plaine ? 0.27 : eau !== undefined ? 0.18 : 0.42)) return null; // clairières (plaine), massifs (ailleurs)
     const y = hf(x, z); if (eau !== undefined && y < eau - 0.02) return null;
     return [x, y - 0.01, z, (plaine ? (z > hz ? 0.22 : 0.32) : 0.2) + r() * 0.08];
-  }, 191, tons, undefined, 5, 2);
+  }, 191, tons, undefined, 5, plaine ? 2 : 1); // hors de la plaine, l'herbe est trop basse pour qu'on voie ses brins se courber
   m.name = 'herbesLointaines'; return m;
 }
 

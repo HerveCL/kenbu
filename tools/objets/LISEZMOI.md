@@ -95,7 +95,7 @@ Versions fines : mêmes commandes vers `…-hd` avec `hd=` et `haut=` (simplific
 sur la selle du cheval Hishi et entre les cuisses du cavalier ; à revoir si le cheval Mitsuboshi a une autre selle).
 
 ## Alléger un objet déjà préparé
-`node tools/objets/reduire.mjs <nom> <facettes> <nom du résultat>` (d'abord `npm i --no-save meshoptimizer`) : simplifie la forme et garde les couleurs. Utilisé le 22/12/2026 pour `bambou` (25 403 → 12 833), `bambou-loin` (7 844, forêt autour de l'arène) et `fougere` (36 000 → 11 786).
+`node tools/objets/reduire.mjs <nom> <facettes> <nom du résultat>` (d'abord `npm i --no-save meshoptimizer`) : simplifie la forme et garde les couleurs. Utilisé le 22/12/2026 pour `bambou` (25 403 → 12 833), `bambou-loin` (7 844, forêt autour de l'arène) et `fougere` (36 000 → 11 786). Le 26/12/2026, `susuki` (32 000 → 10 981 : 14 touffes et leur ombre pesaient à elles seules un sixième de l'arène de plaine).
 
 ## Monomi et hatamoto (25/12/2026)
 
