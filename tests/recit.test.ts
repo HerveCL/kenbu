@@ -23,6 +23,7 @@ function lire(c: C.Campaign, lieu: 'arrivee' | 'camp' | 'route', rep: 'oui' | 'n
     if (l.length > 5) throw new Error('les pages ne finissent pas'); l.push(s);
     expect(recitHtml(c, s, 'Mikawa')).not.toMatch(/undefined|NaN|\[object/);
     if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, rep === 'oui' && !R.manque(c, c.recit!.heritier!) ? 'oui' : 'non');
+    if (R.estDemande(s)) R.repondreDemande(c, rep === 'oui' && c.koku >= R.DEMANDES[s] ? 'oui' : 'non');
     if (s === 'comptes') R.repondreComptes(c, 'nous');
     expect(R.attend(c, s)).toBe(false); R.tourner(c, s);
   }
@@ -47,7 +48,7 @@ test('sans l\'histoire (campagnes déjà commencées, trois provinces), aucune p
 });
 test('les pages viennent dans l\'ordre, une seule fois, sur toutes les cartes', () => {
   for (let seed = 1; seed <= 60; seed++) {
-    const { pages } = annee(seed), tout = pages.join('+').split('+').filter(s => s && s !== 'heritier');
+    const { pages } = annee(seed), tout = pages.join('+').split('+').filter(s => s && s !== 'heritier' && !R.estDemande(s as R.Scene));
     expect(pages[0]).toBe('ordre+rentrent+sceaux+lettres'); expect(pages[1].startsWith('rendues')).toBe(true);
     expect(tout).toEqual(['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues', 'comptes', 'insigne']);
   }
@@ -123,4 +124,32 @@ test('douze signataires sur l\'acte, chacun sa raison ; ni « enquête » ni nom
   const { c } = annee(6); c.recit!.retirees = ['Hayate']; expect(acteHtml(c)).toMatch(/une signature retirée sur douze/); expect(acteHtml(c)).not.toMatch(/Ōmi/);
   c.recit!.heritier = { clan: 'Hayate', mort: false, condition: 'riz', double: true, reponse: 'oui' }; expect(texte(c, 'heritier')[1]).toMatch(/douze koku/); expect(suite(c, 'heritier')).toMatch(/rayé un nom/);
   livrer(c, true); A.partir(c); expect(c.recit).toBeUndefined();
+});
+
+// Les demandes de Mikawa (règle, prix et textes acceptés par Hervé, 27/12/2026)
+/** Une campagne posée au camp, à une étape et une année données. */
+const auCamp = (step: number, an = 1, seed = 5) => { const c = C.newCampaign({ seed, clan: CLAN }); c.annee = an; c.step = step; c.koku = 31; c.path = [c.nodes[0].id]; c.results[c.path[0]] = 'victoire'; return c; };
+const dues = (an: number, seed = 5) => [1, 2, 3, 4, 5, 6, 7].map(s => R.sceneDue(auCamp(s, an, seed), 'camp'));
+test('Mikawa demande une fois la première année, à l\'automne, deux fois les suivantes ; jamais dans les trois provinces', () => {
+  const vues = new Set<string>();
+  for (let seed = 1; seed <= 40; seed++) { const l = dues(1, seed); expect(l.filter(Boolean).length).toBe(1); vues.add(l[5]!); }
+  expect([...vues].sort()).toEqual(['pont', 'recolte']);
+  for (const an of [2, 3, 4]) expect(dues(an)).toEqual([null, null, null, 'recolte', null, 'pont', null]);
+  const p = auCamp(6); p.genre = 'provinces'; expect(R.sceneDue(p, 'camp')).toBeNull();
+  const b = auCamp(6); expect(R.sceneDue(b, 'arrivee')).toBeNull(); b.clan = b.clan.filter(m => m.type !== 'roi'); expect(R.sceneDue(b, 'camp')).toBeNull(); // pas pendant qu'il faut nommer un taishō
+});
+test('payer Mikawa coûte ce qui est écrit et fait baisser la part du shogun ; refuser retire 1 de levée, pour une seule bataille', () => {
+  const c = auCamp(4, 2), part = C.redevance(c); expect(() => R.tourner(c, 'recolte')).toThrow(); R.repondreDemande(c, 'oui');
+  expect(recitHtml(c, 'recolte', 'Kai')).toMatch(/12 koku.*Tu en as 31/); expect(suite(c, 'recolte')).toMatch(/reçu/);
+  R.tourner(c, 'recolte'); expect([part, c.koku, C.redevance(c), R.sceneDue(c, 'route')]).toEqual([8, 19, 2, null]); expect(C.nextCap(c)).toBe(C.nextCap(auCamp(4, 2)));
+  const p = auCamp(6, 2); p.koku = 7; expect(() => R.repondreDemande(p, 'oui')).toThrow(); expect(recitHtml(p, 'pont', 'Kai')).toMatch(/disabled.*Il te manque 1 koku/);
+  const plein = C.nextCap(p); R.repondreDemande(p, 'non'); expect(suite(p, 'pont')).toMatch(/à gué/); R.tourner(p, 'pont'); expect([p.koku, C.nextCap(p)]).toEqual([7, plein - 1]);
+  // armée au complet : un homme reste à la ferme, puis revient
+  while (C.clanPoints(p) < plein) p.clan.push({ ...p.clan[2], cid: p.nextCid++, xp: 0 }); const f = R.resteALaFerme(p)!; expect(f.type).toBe('soldat');
+  C.enter(p, C.choices(p).find(n => C.isFight(n.kind))!.id); expect(p.current!.absent).toBe(f.cid); livrer(p, true);
+  expect(R.moinsDeLevee(p)).toBe(false); expect(p.clan.map(m => m.cid)).toContain(f.cid);
+});
+test('levée déjà baissée : Mikawa ne demande rien, refuser ne coûterait rien ; au printemps, les demandes reviennent', () => {
+  const c = auCamp(6, 2); c.demandes = { vues: ['recolte'], moins: true }; expect(R.sceneDue(c, 'camp')).toBeNull();
+  const { c: d } = annee(3); livrer(d, true); if (d.hiver?.adieu) A.repondre(d, 'non'); expect(d.demandes!.vues.length).toBe(1); A.partir(d); expect(d.demandes).toBeUndefined();
 });

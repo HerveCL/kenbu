@@ -5,7 +5,10 @@
 import { TYPES, rng } from './board';
 import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
 
-export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne';
+export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | Demande;
+/** Les demandes de Mikawa (textes, prix et règle acceptés par Hervé, 27/12/2026) : elles viennent toutes les années, même sans l'histoire de la première. */
+export type Demande = 'pont' | 'recolte';
+export interface Demandes { /** celles de l'année, déjà réglées */ vues: Demande[]; reponse?: 'oui' | 'non'; /** levée de moins à la prochaine bataille */ moins?: boolean }
 export type Condition = 'riz' | 'soins' | 'otage';
 export interface Heritier {
   clan: string; /** le seigneur est mort au combat : son héritier refuse, sans condition */ mort: boolean;
@@ -30,6 +33,24 @@ export const RIZ = 6, SOINS = 1, COMPTES = 6;
 export const ASSEZ = 3;
 export const affaibli = (c: Campaign) => (c.recit?.retirees.length || 0) >= ASSEZ;
 
+/** Koku demandés par le village. Refuser : un homme rentre aider, levée −1 à la prochaine bataille. */
+export const DEMANDES: Record<Demande, number> = { pont: 8, recolte: 12 };
+export const estDemande = (s: Scene): s is Demande => s in DEMANDES;
+/** Demande qui attend une réponse, avant que le shogun prenne sa part (payer la fait baisser) : une seule la première année, à la fin de l'automne ;
+ *  les autres, la récolte à la fin de l'été et le pont à la fin de l'automne. Aucune tant que la levée est déjà baissée : refuser ne coûterait rien. */
+export function demandeDue(c: Campaign): Demande | null {
+  if (c.genre || moinsDeLevee(c)) return null;
+  const premiere = (c.annee || 1) === 1, d = c.step === 6 ? (premiere && rng(c.seed * 613 + 5)() < .5 ? 'recolte' : 'pont') : c.step === 4 && !premiere ? 'recolte' : null;
+  return d && !c.demandes?.vues.includes(d) ? d : null;
+}
+export function repondreDemande(c: Campaign, reponse: 'oui' | 'non') {
+  const d = demandeDue(c); if (!d) throw new Error('Mikawa ne demande rien');
+  if (reponse === 'oui' && c.koku < DEMANDES[d]) throw new Error('Pas assez de koku');
+  (c.demandes ||= { vues: [] }).reponse = reponse;
+}
+/** La prochaine bataille se livre avec une levée de moins (« Les comptes » partagés, ou une demande refusée). */
+export const moinsDeLevee = (c: Campaign) => !!(c.recit?.moins || c.demandes?.moins);
+
 /** Un clan déjà affronté ne revient pas : sa place va à un signataire pas encore rencontré. */
 export function sansDoublon(c: Campaign) {
   if (!c.recit) return;
@@ -47,6 +68,7 @@ export const seigneurMort = (c: Campaign, n: MapNode) => rng(c.seed * 211 + n.id
 export const otages = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord);
 /** Après une bataille : compte les morts d'en face et, après une victoire en route, prépare la rencontre avec l'héritier. */
 export function apresBataille(c: Campaign, n: MapNode, o: { won: boolean; kills: number; seigneurMort?: boolean }) {
+  delete c.demandes?.moins;
   const r = c.recit; if (!r) return;
   r.tues += o.kills; delete r.moins; delete r.heritier;
   if (!o.won || n.step === 0 || n.kind === 'chateau') return;
@@ -76,10 +98,15 @@ export const comptesDus = (c: Campaign) => Math.min(COMPTES, c.koku);
 
 /** Pages qui attendent : `arrivee` (avant la fenêtre de la province), `camp` (en rentrant au camp), `route` (avant la carte). */
 export function sceneDue(c: Campaign, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
-  const r = c.recit; if (!r || c.status !== 'en_cours' || c.hiver) return null;
+  if (c.status !== 'en_cours' || c.hiver) return null;
+  return (c.recit && histoire(c, c.recit, lieu)) || (lieu !== 'arrivee' && libre(c) ? demandeDue(c) : null);
+}
+/** Ni bataille, ni rencontre au sanctuaire en cours, ni taishō à nommer : Kamon peut écrire. */
+const libre = (c: Campaign) => !(c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used));
+function histoire(c: Campaign, r: Recit, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
   const neuf = (s: Scene) => !r.vus.includes(s);
   if (lieu === 'arrivee') return c.path.length === 1 && neuf('ordre') ? 'ordre' : c.path.length === 2 && neuf('rendues') ? 'rendues' : null;
-  if (c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used)) return null;
+  if (!libre(c)) return null;
   if (c.step >= 1 && neuf('rentrent')) return 'rentrent';
   if (c.step >= 1 && neuf('sceaux')) return 'sceaux';
   if (r.heritier) return 'heritier';
@@ -88,10 +115,16 @@ export function sceneDue(c: Campaign, lieu: 'arrivee' | 'camp' | 'route'): Scene
   return lieu === 'route' && c.step === 1 && neuf('lettres') ? 'lettres' : null;
 }
 /** Il manque une réponse du joueur avant de tourner la page. */
-export const attend = (c: Campaign, s: Scene) => (s === 'heritier' ? !c.recit!.heritier!.mort && !c.recit!.heritier!.reponse : s === 'comptes' && !c.recit!.comptes);
+export const attend = (c: Campaign, s: Scene) => (estDemande(s) ? !c.demandes?.reponse : s === 'heritier' ? !c.recit!.heritier!.mort && !c.recit!.heritier!.reponse : s === 'comptes' && !c.recit!.comptes);
 /** La page est tournée : elle ne revient plus, et la réponse donnée prend effet. */
 export function tourner(c: Campaign, s: Scene) {
-  const r = c.recit!; if (attend(c, s)) throw new Error('Kamon attend ta réponse');
+  if (attend(c, s)) throw new Error('Kamon attend ta réponse');
+  if (estDemande(s)) {
+    const d = c.demandes!, oui = d.reponse === 'oui'; delete d.reponse; d.vues.push(s);
+    if (oui) c.koku -= DEMANDES[s]; else d.moins = true;
+    c.log.push(oui ? `Mikawa reçoit ${DEMANDES[s]} koku.` : 'Un homme rentre à Mikawa : levée −1 à la prochaine bataille.'); return;
+  }
+  const r = c.recit!;
   if (s === 'heritier') {
     const h = r.heritier!; delete r.heritier;
     if (h.reponse !== 'oui') { c.log.push(`Le clan ${h.clan} garde sa signature.`); return; }
@@ -109,6 +142,6 @@ export function tourner(c: Campaign, s: Scene) {
 
 /** Levée −1 : si l'armée est trop grande pour ce qui reste, un homme demeure à la ferme pendant la prochaine bataille, le moins aguerri et jamais le taishō. */
 export function resteALaFerme(c: Campaign): Member | null {
-  if (!c.recit?.moins || clanPoints(c) <= nextCap(c)) return null;
+  if (!moinsDeLevee(c) || clanPoints(c) <= nextCap(c)) return null;
   return otages(c).sort((a, b) => TYPES[a.type].cost - TYPES[b.type].cost || a.xp - b.xp || b.cid - a.cid)[0] || null;
 }

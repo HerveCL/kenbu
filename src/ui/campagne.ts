@@ -120,7 +120,7 @@ let hommeSel: number | null = null, hommesDe: Screen = 'carte';
 /** Page de l'histoire affichée (recit.ts), l'écran qui la suit et le moment où elle vient. */
 let scene: R.Scene | null = null, apresRecit: Screen = 'carte', lieuRecit: 'arrivee' | 'camp' | 'route' = 'route';
 /** Va à un écran, en passant d'abord par les pages de l'histoire qui attendent. */
-function passer(vers: Screen, lieu = lieuRecit) { apresRecit = vers; lieuRecit = lieu; scene = c && R.sceneDue(c, lieu); screen = scene ? 'recit' : vers; }
+function passer(vers: Screen, lieu = lieuRecit) { apresRecit = vers; lieuRecit = lieu; scene = c && recitVoulu() ? R.sceneDue(c, lieu) : null; screen = scene ? 'recit' : vers; }
 /** Bataille prête à lancer, montrée d'abord par la fenêtre d'arrivée (null : halte au village ou au sanctuaire). */
 let arrival: Game | null = null;
 let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: number | null = null;
@@ -762,7 +762,7 @@ function onClick(e: Event) {
     case 'camp': jouer('C11'); armOpen = kitFrom = null; screen = 'camp'; show(); return;
     // l'histoire (recit.ts)
     case 'recitSuite': jouer('C1'); act(() => { R.tourner(cc, scene!); passer(apresRecit); }); return;
-    case 'recitRep': act(() => { if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); }, 'B1'); return;
+    case 'recitRep': act(() => { if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); }, 'B1'); return;
     case 'recitOtage': act(() => R.repondreHeritier(cc, 'oui', cid), 'B1'); return;
     case 'acte': jouer('C1'); screen = 'acte'; show(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;

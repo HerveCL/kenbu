@@ -12,7 +12,7 @@ import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visage
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, porteurActuel, precieuse, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
-import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Recit } from './recit';
+import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
@@ -139,6 +139,8 @@ export interface Campaign {
   hiver?: Hiver;
   /** L'histoire de la première année (recit.ts) ; absente des campagnes commencées avant, des autres années et des trois provinces. */
   recit?: Recit;
+  /** Ce que Mikawa a demandé cette année (recit.ts). */
+  demandes?: Demandes;
   /** Bilan des années finies, clans rivaux et chefs ennemis déjà rencontrés les années d'avant. */
   annees?: { annee: number; gagnee: boolean; rival: string }[]; anciensChefs?: string[];
   /** La chronique (chronique.ts) : faits de l'année en cours, années finies, et nom sous lequel les images des coups décisifs sont rangées. */
@@ -611,7 +613,7 @@ function pay(c: Campaign, price: number) {
 }
 const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid === cid); if (!m) throw new Error('Pion absent du clan'); return m; };
 /** Plafond qui s'appliquera à la prochaine bataille. */
-export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c)) - (c.recit?.moins ? 1 : 0);
+export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c)) - (moinsDeLevee(c) ? 1 : 0);
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
 /** Troupes qu'on peut recruter au camp. */
 export type Recrue = Exclude<UnitType, 'roi'>;
