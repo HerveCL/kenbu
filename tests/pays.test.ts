@@ -68,3 +68,7 @@ test('paysage : cases du plateau à la même hauteur avec ou sans le dehors, rie
     if (pays === 'colline') assert.ok(avec.poses.filter(p => ['rochers', 'dresse', 'falaise', 'dalle'].includes(p.k) && !sur(p)).length > 20);
   }
 }, 60000);
+
+test('pays de plaine : jamais un champ tout en plaine, quel que soit le tirage', () => {
+  for (let seed = 1; seed <= 5000; seed++) assert.ok(new Set(Object.values(S.newGame({ seed, pays: 'plaine' }).terrain)).size > 1, 'tirage ' + seed);
+});

@@ -202,7 +202,12 @@ function donnerPays(t: Record<string, TerrainKey>, pays: TerrainKey, seed: numbe
   const rand = rng(seed * 331 + 17), mettre = (c: Hex, k: TerrainKey) => { const m = mirror(c.q, c.r); t[key(c.q, c.r)] = k; t[key(m.q, m.r)] = k; };
   const neutres = CELLS.filter(c => zoneOf(c.q, c.r) === -1), moitie = neutres.filter(c => { const m = mirror(c.q, c.r); return c.r < 0 || (c.r === 0 && c.q <= m.q); });
   const autres = moitie.filter(c => t[key(c.q, c.r)] !== 'plaine' && t[key(c.q, c.r)] !== pays);
-  if (pays === 'plaine') { autres.forEach(c => { if (rand() < PAYS_PLAINE) mettre(c, 'plaine'); }); return; }
+  if (pays === 'plaine') {
+    const efface = autres.map(() => rand() < PAYS_PLAINE);
+// jamais un champ tout en plaine (une bataille sur 300 avant le 27/12/2026) : les terrains sont toujours variés
+    if (!autres.length) mettre(moitie[Math.floor(rand() * moitie.length)], 'colline'); else if (efface.every(Boolean)) efface[0] = false;
+    autres.forEach((c, i) => { if (efface[i]) mettre(c, 'plaine'); }); return;
+  }
   autres.forEach(c => { if (rand() < 0.65) mettre(c, pays); });
   const compte = (k: TerrainKey) => neutres.filter(c => t[key(c.q, c.r)] === k).length, but = Math.round(neutres.length * PAYS_PART);
   if (SHAPE === 'allonge') { // une seule bande de plaine : un chemin qui serpente d'un camp à l'autre ; le pays prend le reste
