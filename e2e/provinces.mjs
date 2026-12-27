@@ -10,7 +10,7 @@ const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
 
 async function conquete(width, height) {
   const page = await browser.newPage({ viewport: { width, height } }), dit = (n, m) => note(n + '-' + width, m); page.setDefaultTimeout(process.env.CI ? 90000 : 12000); page.on('pageerror', e => dit('page', 'erreur JS ' + e.message));
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   const photo = n => page.screenshot({ path: `shots/provinces-${n}-${width}.png` }), txt = s => page.textContent(s);
   /** Lisibilité de la carte : textes, places, sceau. */
   const carte = async nom => {
@@ -59,7 +59,7 @@ async function conquete(width, height) {
 }
 for (const [w, h] of [[1920, 1080], [1366, 768], [1100, 620]]) await conquete(w, h);
 { // bataille rapide : les trois clans se rencontrent
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } }), vus = new Set(); await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } }), vus = new Set(); await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   for (let s = 1; s <= 12 && vus.size < 3; s++) { await page.goto(base + '?leger&notuto&seed=' + s); const clan = await page.evaluate(() => window.kenbuDebug.game.clan); if (vus.has(clan)) continue; vus.add(clan);
     // les portraits du clan tiré au hasard sont tous chargés, et comptés
     await page.waitForFunction(() => window.kenbuDebug.portraitsLoaded() === window.kenbuDebug.portraitCount(), null, { timeout: 20000 }).catch(async () => note('rapide', clan + ' : portraits ' + await page.evaluate(() => window.kenbuDebug.portraitsLoaded() + ' sur ' + window.kenbuDebug.portraitCount()))); } if (vus.size !== 3) note('rapide', 'clans tirés : ' + [...vus]); await page.close();

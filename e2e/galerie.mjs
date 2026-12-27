@@ -32,7 +32,7 @@ async function tour(width, height) {
     for (const k of ['hors', 'petits', 'police', 'coupes']) if (r[k].length) dit(nom, k + ' : ' + [...new Set(r[k])].slice(0, 5).join(', '));
     for (const k of ['deborde', 'chevauche', 'ecran', 'nom']) if (r[k]) dit(nom, k); if (!r.dessus) dit(nom, 'la page passe sous un autre écran');
   };
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp');
   for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`);
   await page.mouse.move(5, 5); await page.screenshot({ path: `shots/galerie-clan-${width}.png` });

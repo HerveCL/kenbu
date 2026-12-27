@@ -29,7 +29,7 @@ async function tour(width, height, relief) {
   /** La chronique s'ouvre d'elle-même à la fin de l'année (e2e/chronique.mjs) : un clic la montre entière, puis « Fermer ». */
   const fermerChronique = async () => { await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfermer'); };
   const camp = (f, x) => page.evaluate(f, x), texte = s => page.textContent(s).catch(() => '');
-  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
+  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   // dernière étape : un vétéran et un mort dans le clan, puis le château
   const chateau = async plus => { await page.evaluate(plus => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.koku = 50;
