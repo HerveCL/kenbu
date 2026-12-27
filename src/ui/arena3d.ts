@@ -118,7 +118,7 @@ const CLAIR = new THREE.Color(0xfff0b0);
 const texteDegats = (t: { dmg: number; kill: boolean }) => '−' + t.dmg + (t.kill ? '†' : '');
 export class Arena3D {
   readonly renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
+  readonly scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 200);
   private sun = new THREE.DirectionalLight(0xffe9d2, 3.2);
   private decor = new THREE.Group();
