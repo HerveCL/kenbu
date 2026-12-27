@@ -98,7 +98,7 @@ export function tourner(c: Campaign, s: Scene) {
     if (h.condition === 'riz') c.koku -= prix(h);
     else if (h.condition === 'soins') c.kits -= prix(h);
     else { // l'otage attend l'hiver hors de l'armée, comme les hommes restés au village
-      const m = c.clan.find(x => x.cid === h.otage)!; c.clan = c.clan.filter(x => x !== m); (c.village ||= []).push(m);
+      const m = c.clan.find(x => x.cid === h.otage)!; c.clan = c.clan.filter(x => x !== m); m.otage = true; (c.village ||= []).push(m);
       c.porteurs = c.porteurs?.filter(x => x !== m.cid); c.log.push(`${m.name} reste en otage jusqu'à l'hiver.`);
     }
     r.retirees.push(h.clan); c.log.push(`Le clan ${h.clan} retire sa signature.`); return;

@@ -2,7 +2,7 @@
  * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : une blessure guérit, un homme peut demander à partir,
  * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
-import { type UnitType, type WeaponKey, TYPES, TYPE_KEYS, level, rng } from './board';
+import { type UnitType, type WeaponKey, LEVELS, TYPES, TYPE_KEYS, level, rng } from './board';
 import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
 import { type Campaign, type Hiver, type Member, type Pretendant, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
 import { changerVisage, nomLibre, pickPortrait, renommer, visages } from './names';
@@ -13,20 +13,25 @@ const cout = (l: Member[]) => l.reduce((a, m) => a + TYPES[m.type].cost, 0);
 export const hommes = (c: Campaign): Member[] => [...c.clan, ...(c.village || [])];
 export const homme = (c: Campaign, cid: number): Member => { const m = hommes(c).find(x => x.cid === cid); if (!m) throw new Error('Cet homme n\'est plus au clan'); return m; };
 const hiver = (c: Campaign): Hiver => { if (!c.hiver) throw new Error('Ce n\'est pas l\'hiver'); return c.hiver; };
-/** Trois étoiles : le dernier niveau. */
-export const veteran = (m: Member) => level(m.xp) >= 4;
+/** Deux étoiles ou plus. */
+export const veteran = (m: Member) => level(m.xp) >= 3;
+/** L'entraînement (Hervé, 27/12/2026) : ce qu'un homme gagne à passer l'année à Mikawa, et ce qu'un ancien apprend à son élève. Une étoile ne se gagne qu'au combat. */
+export const XP_VILLAGE = 2, XP_ELEVE = 3;
+/** Expérience apprise sans combattre : elle s'arrête un point avant la prochaine étoile. Rend ce qui a vraiment été gagné. */
+export function entrainer(m: Member, xp: number): number { const haut = LEVELS[level(m.xp)], gain = haut === undefined ? 0 : Math.max(0, Math.min(xp, haut - 1 - m.xp)); m.xp += gain; return gain; }
 const plaie = (m: Member) => m.wounds.findIndex(w => w !== 'cicatrice');
 /** Morts de l'année qui s'achève. */
 export const mortsDeLAnnee = (c: Campaign) => c.memorial.filter(d => !d.vieux);
 
 export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
+  const entraines = (c.village || []).map(m => ({ cid: m.cid, xp: m.otage ? 0 : entrainer(m, XP_VILLAGE) })).filter(x => x.xp);
   c.clan.push(...(c.village || []).splice(0)); c.village = []; equiper(c);
   const gueris: Hiver['gueris'] = [];
-  c.clan.forEach(m => { delete m.neuf; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
+  c.clan.forEach(m => { delete m.neuf; delete m.otage; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
   c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; c.gains = undefined;
-  const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [] };
-  // un seul homme par hiver : un vétéran de trois étoiles, ou un homme encore blessé
+  const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [], ...(entraines.length ? { entraines } : {}) };
+  // un seul homme par hiver : un vétéran de deux étoiles ou plus, ou un homme encore blessé
   const l = c.clan.filter(m => veteran(m) || plaie(m) >= 0);
   if (l.length) { const m = l[Math.floor(rng(c.seed * 97 + 13)() * l.length)]; h.adieu = { cid: m.cid, raison: plaie(m) >= 0 ? 'blesse' : 'veteran', homme: JSON.parse(JSON.stringify(m)) }; }
   h.partent = proposer(c);
@@ -41,12 +46,12 @@ function proposer(c: Campaign): number[] {
 }
 
 // ---------- les adieux ----------
-/** Jeunes que le partant peut former : ceux qui n'ont pas encore d'étoile. */
-export const eleves = (c: Campaign) => hommes(c).filter(m => level(m.xp) < 2 && m.cid !== c.hiver?.adieu?.cid);
-/** Réponse du joueur, qu'il peut reprendre jusqu'au départ. `eleve` : celui qui gagne sa première étoile ; null : le premier homme que le domaine enverra. */
+/** Jeunes que le partant peut former : ceux qui n'ont pas encore d'étoile, et à qui il a encore quelque chose à apprendre. */
+export const eleves = (c: Campaign) => hommes(c).filter(m => m.xp < LEVELS[1] - 1 && m.cid !== c.hiver?.adieu?.cid);
+/** Réponse du joueur, qu'il peut reprendre jusqu'au départ. `eleve` : celui qu'il forme ; null : le premier homme que le domaine enverra. */
 export function repondre(c: Campaign, reponse: 'oui' | 'non', eleve: number | null = null) {
   const h = hiver(c), a = h.adieu; if (!a) throw new Error('Personne ne demande à partir');
-  if (reponse === 'oui') { if (eleve !== null && !eleves(c).some(m => m.cid === eleve)) throw new Error('Cet homme a déjà une étoile'); }
+  if (reponse === 'oui') { if (eleve !== null && !eleves(c).some(m => m.cid === eleve)) throw new Error('Il n\'a plus rien à apprendre à cet homme'); }
   a.reponse = reponse; a.eleve = reponse === 'oui' ? eleve : undefined;
   if (reponse === 'oui') h.partent = h.partent.filter(cid => cid !== a.cid);
   // l'arme de celui qui reste ne se confie plus ; celui qui part n'en reçoit pas
@@ -148,7 +153,7 @@ export function partir(c: Campaign) {
     const vieux = homme(c, a.cid), e = tous.find(m => m.cid === a.eleve) || tous.find(m => m.neuf); // élève rendu au domaine : le premier homme envoyé le remplace
     (c.retires ||= []).push({ name: vieux.name, type: vieux.type, portrait: vieux.portrait });
     c.log.push(`${vieux.name} quitte l'armée.`);
-    if (e && level(e.xp) < 2) { e.xp = 2; c.log.push(`${e.name} a appris de ${vieux.name} : première étoile.`); }
+    const gain = e ? entrainer(e, XP_ELEVE) : 0; if (gain) c.log.push(`${e!.name} a appris de ${vieux.name} : +${gain} XP.`);
   }
   distribuer(c, a?.reponse === 'oui' ? homme(c, a.cid) : null);
   const part = partants(c), reste = disponibles(c).filter(m => !part.includes(m)); // `part` lu avant de toucher aux listes

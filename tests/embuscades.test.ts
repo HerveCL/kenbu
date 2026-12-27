@@ -70,7 +70,11 @@ describe('embuscades en route', () => {
   it('gagnée : expérience et un peu de riz ; la marche reprend dans la même province', () => {
     const c = neuve(7), koku = c.koku; M.tomber(c, 1, 'nobushi'); const b = issue(c, [], true), avant = JSON.stringify(c.clan);
     expect(b.koku).toBe(M.PRISE); expect(JSON.stringify(c.clan)).toBe(avant); // rien avant la reprise
-    expect(M.reprendre(c)!.id).toBe(1); expect(c.koku).toBe(koku + M.PRISE); expect(c.embuscade).toBeUndefined(); expect(c.clan.some(m => m.xp === 4)).toBe(true); expect(c.clan.every(m => !m.neuf)).toBe(true);
+    expect(M.reprendre(c)!.id).toBe(1); expect(c.koku).toBe(koku + M.PRISE); expect(c.embuscade).toBeUndefined(); expect(c.clan.some(m => m.xp === S.XP_BATAILLE)).toBe(true); expect(c.clan.every(m => !m.neuf)).toBe(true);
+  });
+  it('la redevance du shogun part au départ, au montant annoncé, avant ce que rapporte la route', () => {
+    const c = neuve(7); c.koku = 31; c.step = 2; c.verse = undefined; const du = C.redevance(c); expect(du).toBe(8);
+    M.tomber(c, 1, 'nobushi'); expect(c.koku).toBe(31 - du); expect(C.redevance(c)).toBe(0); issue(c, [], true); M.reprendre(c); expect(c.koku).toBe(31 - du + M.PRISE);
   });
   it('perdue : le riz part, jamais sous zéro', () => {
     const c = neuve(7); c.koku = 3; M.tomber(c, 1, 'ronin'); expect(issue(c, [], false).koku).toBe(-3); M.reprendre(c); expect(c.koku).toBe(0);

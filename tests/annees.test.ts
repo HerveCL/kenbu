@@ -30,18 +30,23 @@ test('chaque homme guérit d\'une blessure, jamais de deux ; une cicatrice reste
 test('un seul homme demande à partir : un vétéran de trois étoiles ou un blessé ; personne d\'autre', () => {
   expect(fin(neuve(), true).hiver!.adieu).toBeUndefined();
   for (let seed = 1; seed <= 30; seed++) {
-    const c = neuve(seed); c.clan[0].xp = 9; c.clan[1].wounds = ['bras', 'jambe']; fin(c, true);
+    const c = neuve(seed); c.clan[0].xp = 10; c.clan[1].wounds = ['bras', 'jambe']; fin(c, true);
     const a = c.hiver!.adieu!; expect([[c.clan[0].cid, 'veteran'].join(), [c.clan[1].cid, 'blesse'].join()]).toContain([a.cid, a.raison].join()); expect(() => A.partir(c)).toThrow(/réponse/);
   }
 });
-test('adieu accepté : il ne combat plus jamais et forme un jeune, qui gagne sa première étoile ; refusé : rien ne change', () => {
-  const fait = (r: 'oui' | 'non', eleve: (c: C.Campaign) => number | null) => { const c = neuve(); c.clan[1].xp = 9; fin(c, true); const v = c.clan[1]; A.repondre(c, r, eleve(c)); return { c, v }; };
+test('adieu accepté : il ne combat plus jamais et forme un jeune, qui apprend sans gagner d\'étoile ; refusé : rien ne change', () => {
+  const fait = (r: 'oui' | 'non', eleve: (c: C.Campaign) => number | null) => { const c = neuve(); c.clan[1].xp = 10; fin(c, true); const v = c.clan[1]; A.repondre(c, r, eleve(c)); return { c, v }; };
   { const { c, v } = fait('non', () => null); expect(A.disponibles(c)).toContain(v); A.partir(c); expect(A.hommes(c).map(m => m.cid)).toContain(v.cid); }
   const { c, v } = fait('oui', c => c.clan[2].cid), jeune = c.clan[2].cid; expect(A.disponibles(c)).not.toContain(v); expect(() => A.choisir(c, v.cid)).toThrow(); A.partir(c);
-  expect(A.hommes(c).some(m => m.cid === v.cid)).toBe(false); expect(c.retires).toEqual([{ name: v.name, type: v.type, portrait: v.portrait }]); expect(S.level(A.homme(c, jeune).xp)).toBe(2);
+  expect(A.hommes(c).some(m => m.cid === v.cid)).toBe(false); expect(c.retires).toEqual([{ name: v.name, type: v.type, portrait: v.portrait }]); expect(A.homme(c, jeune).xp).toBe(3); expect(S.level(3)).toBe(1);
   // la réponse se reprend jusqu'au départ ; un homme qui a déjà une étoile ne s'apprend plus rien ; sans élève, c'est le premier homme envoyé
-  { const { c, v } = fait('oui', () => null); A.repondre(c, 'non'); A.repondre(c, 'oui', null); expect(() => A.repondre(c, 'oui', v.cid)).toThrow(); const n = A.appeler(c, 'soldat'); A.partir(c); expect(S.level(A.homme(c, n.cid).xp)).toBe(2); }
-  { const { c } = fait('oui', () => null), n = A.appeler(c, 'soldat'), m = A.appeler(c, 'monomi'); A.repondre(c, 'oui', n.cid); A.renvoyer(c, n.cid); A.partir(c); expect(S.level(A.homme(c, m.cid).xp)).toBe(2); }
+  { const { c, v } = fait('oui', () => null); A.repondre(c, 'non'); A.repondre(c, 'oui', null); expect(() => A.repondre(c, 'oui', v.cid)).toThrow(); const n = A.appeler(c, 'soldat'); A.partir(c); expect(A.homme(c, n.cid).xp).toBe(3); }
+  { const { c } = fait('oui', () => null), n = A.appeler(c, 'soldat'), m = A.appeler(c, 'monomi'); A.repondre(c, 'oui', n.cid); A.renvoyer(c, n.cid); A.partir(c); expect(A.homme(c, m.cid).xp).toBe(3); }
+});
+test('l\'entraînement (Hervé, 27/12/2026) : une année à Mikawa donne 2 XP, jamais une étoile ; un otage ne s\'entraîne pas', () => {
+  const m = (xp: number) => ({ xp }) as C.Member; for (const [xp, gain] of [[0, 2], [2, 1], [3, 0], [4, 2], [8, 1], [9, 0], [19, 0], [38, 1], [39, 0], [55, 0]]) { const h = m(xp), n = S.level(xp); expect(A.entrainer(h, A.XP_VILLAGE), `${xp} XP`).toBe(gain); expect([h.xp, S.level(h.xp)]).toEqual([xp + gain, n]); }
+  const c = neuve(), v = C.join(c, 'soldat', 'katana', S.rng(3)), o = C.join(c, 'soldat', 'katana', S.rng(4)); v.xp = 5; o.xp = 5; o.otage = true; c.clan = c.clan.filter(x => x !== v && x !== o); c.village = [v, o];
+  fin(c, true); expect([v.xp, o.xp, o.otage]).toEqual([7, 5, undefined]); expect(c.hiver!.entraines).toEqual([{ cid: v.cid, xp: 2 }]);
 });
 test('au printemps, la levée revient à 6 : on choisit qui part, un taishō compris ; les autres restent au village et peuvent partir une autre année', () => {
   const c = neuve(); for (const t of ['cavalier', 'hatamoto'] as S.UnitType[]) { const m = C.join(c, t, 'katana', S.rng(3)); m.xp = 3; } fin(c, true);
@@ -88,7 +93,7 @@ test('chaque année a sa carte et son clan rival ; ni un homme du clan, ni un mo
   for (let seed = 1; seed <= 25; seed++) {
     const c = neuve(seed); const rivaux: string[] = [];
     for (let an = 0; an < 4; an++) {
-      rivaux.push(c.nodes.find(n => n.kind === 'chateau')!.clan!); c.clan[c.clan.length - 1].xp = 9; fin(c, true, an % 2 ? [c.clan[1].cid] : []); if (!c.hiver) break;
+      rivaux.push(c.nodes.find(n => n.kind === 'chateau')!.clan!); c.clan[c.clan.length - 1].xp = 10; fin(c, true, an % 2 ? [c.clan[1].cid] : []); if (!c.hiver) break;
       if (c.hiver.adieu) A.repondre(c, 'oui', A.eleves(c)[0]?.cid ?? null); if (A.sansChef(c)) { c.hiver.partent = []; A.appeler(c, 'roi'); } while (A.placeDepart(c) > 0) A.appeler(c, 'soldat');
       expect(new Set(visages(c)).size).toBe(visages(c).length); A.partir(c);
       const pris = new Set([...visages(c), ...C.partis(c).map(d => cleVisage(0, d.type, d.portrait!))]); expect(pris.size).toBe(visages(c).length + C.partis(c).length);

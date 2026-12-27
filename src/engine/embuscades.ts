@@ -2,16 +2,16 @@
  * nobushi en montagne et en forêt, rōnin dans les terres ouvertes, chasseurs de fuyards (ochimusha-gari) seulement après une bataille perdue.
  * Trois de nos hommes au plus, tirés au sort, combattent tout de suite dans l'arène ; puis la marche reprend, gagnée ou perdue.
  * L'embuscade se règle avant d'entrer dans la province (enter, campaign.ts) : la bataille qui suit se recommence donc avec le clan tel qu'il y arrive. */
-import { type Combat, type CombatReport, type TerrainKey, type Unit, type UnitType, type WeaponKey, type WoundKey, WOUND_KEYS, rng } from './board';
+import { type Combat, type CombatReport, type TerrainKey, type Unit, type UnitType, type WeaponKey, type WoundKey, WOUND_KEYS, XP_BATAILLE, rng } from './board';
 import { porteurActuel } from './armesClan';
-import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, kitsApres, porteurs, second, stepsOf } from './campaign';
+import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, kitsApres, porteurs, second, stepsOf, verser } from './campaign';
 
 export type Bande = 'nobushi' | 'ronin' | 'chasseurs';
 /** Trois visages par bande, le chef d'abord : `visage` est la place du sien parmi les neuf (tools/portraits/bandits.py). Ils n'ont pas de nom :
  *  `un` et « Chef » en tiennent lieu dans l'arène, `chef` dans les phrases. */
 export const BANDES: Record<Bande, { un: string; des: string; chef: string; visage: number; armes: WeaponKey[]; xp: number }> = {
   nobushi: { un: 'Nobushi', des: 'Des nobushi', chef: 'le chef des nobushi', visage: 0, armes: ['nodachi', 'yumi', 'wakizashi'], xp: 0 },
-  ronin: { un: 'Rōnin', des: 'Des rōnin', chef: 'le chef des rōnin', visage: 3, armes: ['katana', 'nodachi', 'katana'], xp: 5 },
+  ronin: { un: 'Rōnin', des: 'Des rōnin', chef: 'le chef des rōnin', visage: 3, armes: ['katana', 'nodachi', 'katana'], xp: 10 },
   chasseurs: { un: 'Chasseur', des: 'Des chasseurs de fuyards', chef: 'le chef des chasseurs', visage: 6, armes: ['kanabo', 'yumi', 'nodachi'], xp: 0 },
 };
 /** Troupe d'emprunt pour les règles : les forces d'un ashigaru, sans son « côte à côte » (coteACote, arena.ts). */
@@ -48,8 +48,9 @@ export function guetteurs(c: Campaign, id: number): Bande | null {
   if (!etapesPrevues(c).includes(s)) return null;
   const r = destination(c, id).relief; return r === 'montagne' || r === 'foret' ? 'nobushi' : 'ronin';
 }
-/** Pose l'embuscade : elle reste dans la sauvegarde jusqu'à la reprise de la marche. */
+/** Pose l'embuscade : elle reste dans la sauvegarde jusqu'à la reprise de la marche. La redevance du shogun part d'abord, au montant annoncé avant le départ. */
 export function tomber(c: Campaign, id: number, bande: Bande): Embuscade {
+  verser(c);
   const rand = rng(c.seed * 641 + c.step * 7 + 1), l = c.clan.slice();
   for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; }
   const nous = l.slice(0, 3).map(m => m.cid);
@@ -62,7 +63,7 @@ const enCours = (c: Campaign): Embuscade => { if (!c.embuscade) throw new Error(
 export function combat(c: Campaign): Combat {
   const e = enCours(c), B = BANDES[e.bande], kits = porteurs(c), xp = B.xp + XP_ANNEE[(c.annee || 1) - 1];
   const pion = { q: 0, r: 0, leftZone: true, attacking: false, moved: 0 };
-  const def = e.nous.map((cid, i): Unit => { const m = c.clan.find(x => x.cid === cid)!; return { ...pion, id: i + 1, owner: 0, revealed: true, type: m.type, weapon: m.weapon, xp: m.xp, name: m.name, portrait: m.portrait, wounds: m.wounds.slice(), cid, ...(kits.get(cid) ? { kit: kits.get(cid) } : {}), ...(m.arme?.qualite === 'renom' ? { renom: true } : {}) }; });
+  const def = e.nous.map((cid, i): Unit => { const m = c.clan.find(x => x.cid === cid)!; return { ...pion, id: i + 1, owner: 0, revealed: true, type: m.type, weapon: m.weapon, xp: m.xp, xpMax: m.xp + XP_BATAILLE, name: m.name, portrait: m.portrait, wounds: m.wounds.slice(), cid, ...(kits.get(cid) ? { kit: kits.get(cid) } : {}), ...(m.arme?.qualite === 'renom' ? { renom: true } : {}) }; });
   const att = Array.from({ length: e.eux }, (_, i): Unit => ({ ...pion, id: i + 11, owner: 1, revealed: true, type: CORPS, weapon: B.armes[i], xp, name: i ? B.un : 'Chef', portrait: B.visage + i, bande: e.bande }));
   return { q: 0, r: 0, terrain: e.terrain, att, def };
 }

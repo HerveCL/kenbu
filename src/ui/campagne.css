@@ -168,3 +168,6 @@
 
 /* levée : le chevron à hauteur du texte */
 .campagne .chev{vertical-align:.08em}
+
+/* la redevance du shogun, sous le trésor (27/12/2026) */
+#campagne .cband .res .du{font-size:15px;color:#cdc2ab}

@@ -19,7 +19,7 @@ export interface Variants { renfort?: boolean; engage?: boolean; nombre?: boolea
 export interface Hex { q: number; r: number }
 export interface Unit extends Hex {
   id: number; owner: Player; type: UnitType; weapon: WeaponKey;
-  xp: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
+  xp: number; /** campagne : expérience qu'il ne peut pas dépasser dans cette bataille */ xpMax?: number; leftZone: boolean; revealed: boolean; attacking: boolean; moved: number;
   trail?: string[]; // cases occupées pendant le tour en cours (règle noBack)
   name?: string; portrait?: number; // nom (3 à 6 lettres) et numéro de portrait ; absents dans les sauvegardes d'avant déc. 2026
   /** Campagne : blessures permanentes et numéro du pion dans le clan de campagne (absents hors campagne). */
@@ -132,7 +132,11 @@ const hurt = (u: { wounds?: WoundKey[] }, w: WoundKey) => (u.wounds || []).filte
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];
 /** Expérience à atteindre pour chaque niveau, du 1 au 4. */
-export const LEVELS = [0, 2, 5, 9];
+export const LEVELS = [0, 4, 10, 20, 40];
+/** Expérience qu'un homme du clan peut gagner au plus dans une même bataille, tous combats compris (Hervé, 27/12/2026). */
+export const XP_BATAILLE = 3;
+/** Titre d'un guerrier selon ses étoiles (choix d'Hervé, 27/12/2026) : rien sans étoile, puis le mot français et le mot japonais. */
+export const TITRES: readonly (readonly [string, string])[] = [['', ''], ['Brave', 'Yūshi'], ['Vétéran', 'Furutsuwamono'], ['Imperturbable', 'Fudōshin'], ['Sans égal', 'Musō']];
 const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 
 // ---------- aléatoire reproductible ----------
@@ -276,6 +280,7 @@ export function addUnit(g: Game, owner: Player, type: UnitType, weapon: WeaponKe
   if (ident.name) u.name = ident.name;
   if (ident.portrait !== undefined) u.portrait = ident.portrait;
   if (ident.xp) u.xp = ident.xp;
+  if (owner === 0 && ident.cid !== undefined) u.xpMax = u.xp + XP_BATAILLE;
   if (ident.wounds && ident.wounds.length) u.wounds = ident.wounds.slice();
   if (ident.cid !== undefined) u.cid = ident.cid;
   if (ident.kit) u.kit = ident.kit;
@@ -473,7 +478,7 @@ export function applyCombat(g: Game, c: Combat, res: CombatResult): CombatReport
   const snap = (u: Unit): Unit => ({ ...u });
   const dead = new Set(res.deadIds), replies = all.filter(u => res.replies?.includes(u.id) && !dead.has(u.id));
   const report: CombatReport = { q: c.q, r: c.r, terrain: c.terrain, attackers: c.att.map(snap), defenders: c.def.map(snap), attWin: res.attWin, log: res.log || [], dead: [] };
-  all.forEach(u => { u.revealed = true; if (!dead.has(u.id) && !replies.includes(u)) u.xp += 1 + (res.kills[u.id] || 0); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = res.perdus[u.id] || 0; if (!u.perdu) delete u.perdu; });
+  all.forEach(u => { u.revealed = true; if (!dead.has(u.id) && !replies.includes(u)) u.xp = Math.min(u.xp + 1 + (res.kills[u.id] || 0), u.xpMax ?? Infinity); if (res.kits && u.kit) u.kit = res.kits[u.id] || 0; if (res.perdus) u.perdu = res.perdus[u.id] || 0; if (!u.perdu) delete u.perdu; });
   report.dead = all.filter(u => dead.has(u.id)).map(snap);
   g.units = g.units.filter(u => !dead.has(u.id));
   replies.forEach(u => { g.replis = [...(g.replis || []), u.owner]; if (u.q === c.q && u.r === c.r && c.att.includes(u) !== res.attWin) reculer(g, c, u); });

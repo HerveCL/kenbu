@@ -136,7 +136,7 @@ async function tour(width, height) {
   if (await page.$('.neuf')) note('camp', 'surlignage jaune encore là (retiré par Hervé, 22/12/2026)');
   await click('[data-act=map]'); await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-carte-choix${suf}.png` }); await click('.campagne [data-act=camp]');
   const va = async (nom, prep, sceaux) => { await page.evaluate(prep); await verifie(nom, S, sceaux); };
-  await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: 5, wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
+  await va('camp-plein', () => { const d = window.kenbuDebug.campDebug, c = d.c, m = c.clan; while (m.length < 6) m.push({ ...m[1], cid: 90 + m.length, name: 'Kagemitsu'.slice(0, 6), type: m.length % 2 ? 'cavalier' : 'soldat', xp: [5, 12, 25, 40][m.length % 4], wounds: m.length === 3 ? ['bras', 'cotes'] : ['oeil'] }); c.koku = 40; d.goto('camp'); }, 1);
   if (!/^Le camp de/.test(await page.textContent(S + ' h1'))) note('camp', 'titre du camp après une victoire');
   await va('camp-retraite', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.results[c.path[c.path.length - 1]] = 'defaite'; d.goto('camp'); }, 1);
   if (!/^Retraite de/.test(await page.textContent(S + ' h1'))) note('camp-retraite', 'le titre ne parle pas de retraite');

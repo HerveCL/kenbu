@@ -63,7 +63,7 @@ for (const s of scenes) { // chaque scène part d'une page neuve
     if (s !== 'clan') await clic('#toPlace');
     if (s !== 'clan' && s !== 'placement') {
       await clic('#autoPlace'); if (s !== 'placement-fini') await clic('#start'); await pret('kenbu3d');
-      if (args.includes('--xp')) { await page.evaluate(() => { [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [2, 5, 9, 0][(i + o) % 4]; })); window.kenbuDebug.render(); }); await image(); }
+      if (args.includes('--xp')) { await page.evaluate(() => { [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [4, 10, 20, 40, 0][(i + o) % 5]; })); window.kenbuDebug.render(); }); await image(); }
       if (ARENES[s]) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), ARENES[s]); await page.waitForTimeout(300); await pret('kenbuArena3d'); }
     }
   }

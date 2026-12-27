@@ -3,12 +3,12 @@ import * as S from './board';
 import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
 import * as C from './campaign';
 import { MOVE, mvtArme } from './arena';
-import { type Arme, prisA, toutes } from './armesClan';
+import { type Arme, prisA, repriseA, toutes } from './armesClan';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', 'PV +2', 'ATT +1', 'DÉF +1'];
 /** Bonus gagnés en passant d'un niveau à un autre (parfois deux d'un coup), vide si le niveau n'a pas changé. */
-export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).join(', ');
+export const bonusNiveaux = (avant: number, apres: number) => LEVEL_GAIN.slice(avant + 1, apres + 1).filter(Boolean).join(', ');
 /** Avancée vers le niveau suivant, un segment par point : déjà là, à gagner. Null au dernier niveau. */
 export function jauge(xp: number): { fait: number; reste: number } | null {
   const n = S.level(xp), haut = S.LEVELS[n]; return haut === undefined ? null : { fait: xp - S.LEVELS[n - 1], reste: haut - xp };
@@ -39,18 +39,18 @@ export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
   return c.att.concat(c.def).filter(u => u.owner === 0 && !res.deadIds.includes(u.id) && !res.replies?.includes(u.id)).map(u => {
     const xp = h.units.find(x => x.id === u.id)!.xp, n = S.level(xp);
     return { id: u.id, xp: xp - u.xp, ...(n > S.level(u.xp) ? { niveau: n, bonus: bonusNiveaux(S.level(u.xp), n) } : {}) };
-  });
+  }).filter(x => x.xp > 0); // rien à montrer pour celui qui a déjà tout gagné dans cette bataille
 }
 /** Koku d'une bataille de campagne finie (`g.winner` connu). */
 export function gainsKoku(camp: C.Campaign, g: Game, reports: CombatReport[]): GainKoku {
   const o = C.outcome(camp, g, reports), armes = armesGagnees(camp, o);
   return { total: o.koku, parEnnemi: g.winner === 0 ? C.primeEnnemi(camp) : 0, ...(armes.length ? { armes } : {}) };
 }
-/** Armes de valeur que cette bataille apporte au clan (Hervé, 27/12/2026) : la lame de renom d'un château pris, puis l'arme du chef tué. Le résultat est appliqué à une copie : ce sont exactement celles que le clan recevra. */
+/** Armes de valeur que cette bataille apporte au clan (Hervé, 27/12/2026) : la lame de renom d'un château pris, puis l'arme du chef tué et la lame perdue qu'on reprend. Le résultat est appliqué à une copie : ce sont exactement celles que le clan recevra. */
 export function armesGagnees(camp: C.Campaign, o: ReturnType<typeof C.outcome>): Arme[] {
   if (!o.won || camp.genre) return [];
   const c = S.clone(camp), avant = new Set(toutes(c).map(a => a.id)); C.accept(c, S.clone(o));
-  return toutes(c).filter(a => !avant.has(a.id) && (a.chateau || prisA(a))).sort((a, b) => +!!b.chateau - +!!a.chateau);
+  return toutes(c).filter(a => !avant.has(a.id) && (a.chateau || prisA(a) || repriseA(a))).sort((a, b) => +!!b.chateau - +!!a.chateau);
 }
 /** Koku si ce combat, le dernier du tour, finit la bataille ; null si elle continue : on ne promet rien, une défaite ne rapporte que sa retraite.
  *  `avant` : combats déjà comptés dans `g` ; `duTour` : combien d'entre eux sont de ce tour. */

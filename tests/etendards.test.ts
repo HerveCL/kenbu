@@ -36,6 +36,7 @@ test('étoiles de niveau : trois tiennent sur la toile, sous le sigle de la trou
   assert.ok(large < 0.94, 'débordent de la toile : ' + large);
   const v = (ETOILES.de + ETOILES.a) / 48, r = ETOILES.rayon / 3.7; // hauteur sur la toile, 0 en haut
   assert.ok(v - r > 0.685 && v + r < 0.848, 'touchent le sigle ou la bande du bas');
+  const bas = 0.01 / 3.7, deux = ETOILES.ligne / 2 / 3.7; assert.ok(v + bas - deux - r > 0.685 && v + bas + deux + r * Math.cos(Math.PI / 5) < 0.848, 'quatre étoiles deux par deux : touchent le sigle ou la bande du bas');
   assert.ok(ETOILES.rayon * 2 < (ETOILES.a - ETOILES.de) / 24 * 3.7, 'coupées par le bord de leur bande');
   const lum = (h: string) => [1, 3, 5].reduce((a, i, k) => a + parseInt(h.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0);
   for (const [toile, c] of [['#8F4536', 0], ['#3E4D62', 0], ['#35312f', 0], ['#e4e4dc', 1], ['#33524f', 0], ['#553947', 0], ['#b57b43', 1]] as const) assert.ok(Math.abs(lum(toile) - lum(COUL_ETOILES[c])) > 90, 'illisibles en noir et blanc sur ' + toile);

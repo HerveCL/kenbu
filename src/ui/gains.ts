@@ -1,5 +1,6 @@
 // Fin d'un combat : l'expérience au-dessus de chaque guerrier, et le riz là où les ennemis sont tombés (maquette A choisie par Hervé, 23/12/2026).
 import './gains.css';
+import { TITRES } from '../engine/board';
 import type { GainXp } from '../engine/gains';
 import { kokuIcon } from './pictos';
 
@@ -15,8 +16,8 @@ export function ecarter<T extends Etiquette>(l: T[]): T[] {
   return l;
 }
 export interface GainsChamp { xp: GainXp[]; /** cases où un ennemi est tombé */ tombes: Point[]; /** koku par ennemi, 0 si la bataille continue */ parEnnemi: number }
-/** Texte d'un guerrier : son expérience et, s'il vient de changer de niveau, ses étoiles (une par niveau gagné depuis le premier) avec leur bonus. */
-export const texteXp = (g: GainXp) => `+${g.xp} XP${g.niveau ? `<small aria-label="Niveau ${g.niveau}, ${g.bonus}"><i>${'★'.repeat(g.niveau - 1)}</i> ${g.bonus}</small>` : ''}`;
+/** Texte d'un guerrier : son expérience et, s'il vient de changer de niveau, ses étoiles (une par niveau gagné depuis le premier), son titre et leur bonus. */
+export const texteXp = (g: GainXp) => `+${g.xp} XP${g.niveau ? `<small><i aria-hidden="true">${'★'.repeat(g.niveau - 1)}</i> ${[TITRES[g.niveau - 1][0], g.bonus].filter(Boolean).join(', ')}</small>` : ''}`;
 
 let pour: object | null = null, places: { el: HTMLElement; ou: () => Point | null; w: number; h: number }[] = [];
 /** `combat` : le combat fini, ou null pour tout ranger. `tete` et `sol` donnent la place à l'écran d'un guerrier et d'une case. */

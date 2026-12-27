@@ -21,7 +21,7 @@ const camPosee = async () => { let c; do { await posee(); c = await cam(); } whi
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&adversaire=Mitsuboshi'); await page.evaluate(() => { window.kenbuFast = true; });
 await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
-await page.evaluate(() => [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [2, 9, 0, 5][(i + o) % 4]; })));
+await page.evaluate(() => [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [4, 20, 0, 10][(i + o) % 4]; })));
 await page.waitForFunction(() => window.kenbuArena3d);
 const arene = async () => { await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
   await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A; return A.winner || d.Arena.fighter(A, A.active).owner === 0; }); };
