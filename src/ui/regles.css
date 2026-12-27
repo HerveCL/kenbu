@@ -77,3 +77,7 @@
 .gdes svg+svg{margin-left:-18px}.gdes .trp+.trp{margin-left:0}
 .papier.guide .gxp{margin:0;font-size:32px;color:var(--gain,#4b6b2f)}
 @media(max-width:1279px),(max-height:719px){.papier.guide{top:6px;width:580px;padding:4px 18px 4px 10px;gap:12px}}
+/* « Le jeu semble lent » (27/12/2026, qualite.ts) : la même bande en haut au milieu que la bataille guidée, jamais sur une case ; « Vue d'ensemble » passe dessous */
+.papier.lent{top:10px;left:50%;transform:translateX(-50%);width:600px;padding:10px 24px 12px;display:block}.papier.lent p{margin-top:2px}.papier.lent div{display:flex;gap:28px}.papier.lent button{margin-top:4px}
+@media(max-width:1279px),(max-height:719px){.papier.lent{top:6px;width:540px;padding:6px 18px 8px}}
+body:has(#lent) #overview{top:150px!important}

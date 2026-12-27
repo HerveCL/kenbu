@@ -8,6 +8,7 @@ import { embleme } from './bandeau';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
 import { rendu } from './leger';
+import { noterImage, poserQualite, surQualite } from './qualite';
 import type { Player, TerrainKey, UnitType, WeaponKey } from '../engine/board';
 import { token, type BonusPicto } from './pictos';
 import { weaponPicto } from './weaponArt';
@@ -257,6 +258,7 @@ export class Arena3D {
     const rim = new THREE.DirectionalLight(0x7f95c0, 0.45); rim.position.set(8, 5, 10); this.scene.add(rim);
     this.scene.fog = new THREE.Fog(0xcfc6b0, 1e5, 2e5); // jamais de brouillard au loin ici : il ne sert qu'à la brume au ras du sol (brume3d.ts)
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim });
+    surQualite(() => this.request());
     surHeure(() => { if (this.key) { this.applyBig(); this.request(); } });
     this.scene.add(this.decor, this.figGroup, this.markGroup, this.zoneGroup, this.ordreGroup, this.repliGroup, this.viseeGroup, this.camera);
     // plan invisible au niveau des dalles : sert à trouver la case touchée
@@ -1263,6 +1265,7 @@ export class Arena3D {
     if (idleTick) { this.idleAt = reel; E.WIND.uTime.value = reel / 1000 - this.ventRetard; if (this.eauFixe === null) EAU_TEMPS.value = reel / 1000 - this.ventRetard; } // herbes hautes au vent (arène de plaine)
     if (this.tenu) { if (now < this.finGestes(now)) moving = true; else { this.tenu = false; this.dying.forEach(d => d.obj.traverse(o => { if (o.name.startsWith('act')) o.visible = false; })); this.opts.onImpact?.(); } } // gestes finis : l'écran se redessine, la lumière passe au suivant
     this.lastFrame = now;
+    if (this.visible) noterImage(reel, moving);
     if ((this.dirty || moving || idleTick) && this.visible) { this.dessiner(); this.frames++; if (this.mouse) this.refreshHover(); }
     this.dirty = false;
     if (moving) this.raf = requestAnimationFrame(() => this.frame());
@@ -1297,7 +1300,7 @@ export class Arena3D {
   }
   renderNow() { this.dessiner(); this.frames++; }
   /** Un dessin, avec les ombres de feuillages du terrain (ombres3d.ts, Hervé, 23/12/2026). */
-  private dessiner() { this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
+  private dessiner() { poserQualite('arene'); this.respirer(); this.fouler(); reglerBrume(this.amb.brume); MONT.on.value = 0; const t = this.solInfo?.terrain; reglerOmbre(...(t && this.big && this.extra?.visible ? ombreArene(t, saisonOn()) : [0, 0] as const)); if (this.film?.on) { this.film.c.dessiner(this.renderer); this.opts.onEtiquettes?.([]); return; } this.renderer.render(this.scene, this.camera); this.opts.onEtiquettes?.(this.etiquettes()); this.opts.onDraw?.(); }
 
   // ---------- toucher ----------
   pick(clientX: number, clientY: number): ArenaPick {
