@@ -230,7 +230,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la première visite');
   if (await page.locator('.dpres [data-pres]').count() !== 5) note(vp.name, 'les cinq troupes ne se présentent pas à la première visite');
-  if (!vp.v3d) await page.evaluate(() => localStorage.setItem('kenbu.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}'), viewMode: '2d' }))); // plan simple (réglé dans « Options »)
+  if (!vp.v3d) await page.evaluate(() => localStorage.setItem('kenbu.essai', 'plan')); // plan à plat, le secours quand le relief ne démarre pas
   await page.reload();
   if (await page.isHidden('#accueil')) note(vp.name, 'écran d\'accueil absent au lancement');
   await page.click('#aNew');
@@ -664,7 +664,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       }
       continue;
     }
-    if (st.modal) { modals++; if (st.w !== null) break; await page.click('#cont'); await check3d('après un combat'); continue; }
+    if (st.modal) { modals++; if (st.w === null) note(vp.name, 'fenêtre inattendue pendant la partie'); break; }
     if (st.w !== null) break;
     if (st.t === 1) { await page.waitForTimeout(20); continue; }
 
@@ -733,9 +733,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       if (await page.$('#panel #vmode')) note(vp.name, 'réglages encore affichés dans le panneau en pleine partie');
       await page.click('#menu'); await page.click('#aOpt'); await page.click('[data-onglet=affichage]');
       const regl = r => `#modal [data-regle^="${r}:"]`;
-      if (!await page.locator(regl('vmode')).first().isVisible()) note(vp.name, 'réglages : vue du plateau absente');
+      if (!await page.locator(regl('qualite')).first().isVisible() || await page.$(regl('vmode'))) note(vp.name, 'affichage : « Qualité » absente, ou « Plan simple » encore proposé (retiré, 27/12/2026)');
       await page.click('[data-onglet=partie]');
-      if (!await page.locator(regl('cmode')).first().isVisible()) note(vp.name, 'réglages : choix des combats absent');
+      if (await page.$(regl('cmode'))) note(vp.name, 'réglages : combats automatiques encore proposés (retirés par Hervé, 27/12/2026)');
       await once('settings', `shots/${vp.name}-3f-reglages.png`, false);
       await page.click('#setDone'); await page.click('#aBack');
       if (await snap() !== s0) note(vp.name, 'la partie a changé après « Continuer la partie »');
@@ -871,7 +871,7 @@ if (joue('divers')) {
     S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
     delete g.shape; delete g.rules; g.units.forEach(u => { delete u.name; delete u.portrait; }); // sauvegarde d'avant les noms
     localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() }));
-    localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' }));
+    localStorage.setItem('kenbu.essai', 'plan');
   });
   await page.reload();
   if (!(await page.isVisible('#resume'))) note('ancienne sauvegarde', 'pas de bouton « Reprendre »');

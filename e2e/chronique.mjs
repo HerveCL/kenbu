@@ -23,7 +23,7 @@ async function tour(width, height, relief) {
     });
     for (const k of ['petits', 'dehors', 'coupes', 'croises', 'images']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 6).join(' | ')}`); if (r.boutons !== 'Fermer') dit(`${nom} : boutons ${r.boutons}`);
   };
-  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
+  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
   await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   await page.waitForSelector('.cmapcv'); if (!/^1538/.test(await texte('.t2'))) dit('la carte ne dit pas 1538 : ' + await texte('.t2'));
   await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);

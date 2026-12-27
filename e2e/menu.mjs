@@ -7,9 +7,9 @@ mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), bugs = [], T = process.env.CI ? 120000 : 45000;
 const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
 
-const ouvrir = async (taille, reglages) => {
+const ouvrir = async (taille, essai, reglages = {}) => {
   const page = await nav.newPage({ viewport: taille }); page.setDefaultTimeout(T); page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
-  await page.addInitScript(r => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify(r)); }, reglages);
+  await page.addInitScript(([e, r]) => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', e); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify(r)); }, [essai, reglages]);
   await page.goto(base + '?leger&seed=5'); return page;
 };
 const etat = page => page.evaluate(() => { const d = window.kenbuDebug, A = d.arena?.A; return JSON.stringify([d.game.turn, d.game.turnCount, d.game.units.map(u => [u.id, u.q, u.r, u.hp]), A && [A.active, A.fighters?.map(f => [f.id, f.x, f.y, f.hp])]]); });
@@ -27,7 +27,7 @@ const range = async (page, nom, sceaux) => {
 };
 const texte = (page, s) => page.evaluate(s => document.querySelector(s)?.textContent || '', s), actif = page => page.evaluate(() => document.activeElement.id || document.activeElement.className);
 for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 600]]) { // mise en page de l'accueil, dans tous ses états
-  const nom = 'menu-' + width, page = await ouvrir({ width, height }, { viewMode: '2d' });
+  const nom = 'menu-' + width, page = await ouvrir({ width, height }, 'plan');
   await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)); await range(page, nom + ' premier lancement', 0); await page.screenshot({ path: `shots/${nom}-premier.png` });
   // une campagne commencée, puis une partie en cours
@@ -75,7 +75,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.click('#aCont'); if (await etat(page) !== avant) note(nom, 'la partie laissée ne se reprend pas'); await page.close();
 }
 { // trois vraies campagnes, menées l'une après l'autre : chacune garde sa place, « Continuer » suit la dernière jouée, et effacer celle qui est en pause l'arrête
-  const page = await ouvrir({ width: 1366, height: 768 }, { viewMode: '2d' }), nom = 'trois campagnes'; await page.evaluate(() => { window.kenbuFast = true; });
+  const page = await ouvrir({ width: 1366, height: 768 }, 'plan'), nom = 'trois campagnes'; await page.evaluate(() => { window.kenbuFast = true; });
   const graines = () => page.evaluate(() => ['', '.2', '.3'].map(k => { const c = JSON.parse(localStorage.getItem('kenbu.campagne.v1' + k) || 'null'); return c && [c.cle, c.clan.length, !!c.current].join(':'); }));
   for (const n of [1, 2, 3]) { await page.click('#aCamp'); if (n > 1) await page.click('#aNeuf'); await page.click('[data-add="roi"]'); for (let i = 1; i < n; i++) await page.click('[data-add="soldat"]'); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await page.keyboard.press('Escape'); }
   const g = await graines(); if (g.map(x => x?.split(':')[1]).join() !== '1,2,3') note(nom, 'mal rangées : ' + g);
@@ -88,7 +88,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
 }
 
 { // à vitesse réelle : le menu arrête l'adversaire, sur le plateau puis dans l'arène
-  const page = await ouvrir({ width: 1366, height: 768 }, { viewMode: '2d' }), pause = async ou => {
+  const page = await ouvrir({ width: 1366, height: 768 }, 'plan'), pause = async ou => {
     await page.keyboard.press('Escape'); const a = await etat(page); await page.waitForTimeout(2600); if (await etat(page) !== a) note(ou, 'l\'adversaire joue pendant que le menu est ouvert');
     await page.keyboard.press('Escape'); await page.waitForFunction(a => { const d = window.kenbuDebug, A = d.arena?.A; return JSON.stringify([d.game.turn, d.game.turnCount, d.game.units.map(u => [u.id, u.q, u.r, u.hp]), A && [A.active, A.fighters?.map(f => [f.id, f.x, f.y, f.hp])]]) !== a; }, a, { timeout: 15000 }).catch(() => note(ou, 'l\'adversaire ne reprend pas au retour'));
   };
@@ -103,7 +103,8 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.keyboard.press('Escape'); if (!/combat en cours/.test(await page.textContent('#accueil'))) note('arène', 'le menu ne dit pas qu\'un combat est en cours'); await page.keyboard.press('Escape'); await pause('arène'); await page.close();
 }
 { // caméra : sens inversé et vitesse, gardés après rechargement ; touches repérées par leur place (A sur un clavier français)
-  const page = await ouvrir({ width: 1366, height: 768 }, { viewMode: '3d' }); await page.evaluate(() => { window.kenbuFast = true; }); await commencer(page); await page.waitForFunction(() => window.kenbu3d && document.querySelector('#board3d').getBoundingClientRect().width > 0);
+  // anciens réglages « Plan simple » et « Automatiques », retirés le 27/12/2026 : le relief s'affiche quand même
+  const page = await ouvrir({ width: 1366, height: 768 }, '', { combatMode: 'auto', viewMode: '2d' }); await page.evaluate(() => { window.kenbuFast = true; }); await commencer(page); await page.waitForFunction(() => window.kenbu3d && document.querySelector('#board3d').getBoundingClientRect().width > 0);
   await page.evaluate(() => { window.vus = []; const v = window.kenbu3d, o = v.orbit.bind(v); v.orbit = (a, b) => { window.vus.push([Math.sign(a), Math.sign(b), Math.abs(a) + Math.abs(b)]); o(a, b); }; });
   const geste = async () => { await page.evaluate(() => { window.vus = []; document.activeElement?.blur(); }); await page.mouse.move(700, 300); await page.mouse.down({ button: 'right' }); await page.mouse.move(740, 300); await page.mouse.up({ button: 'right' });
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -100); await page.keyboard.up('Control'); await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', code: 'KeyQ' }))); await page.waitForTimeout(100); return page.evaluate(() => window.vus); };
@@ -113,5 +114,13 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   else { if (a[0][0] !== -b[0][0] || !a[0][0]) note('caméra', 'gauche et droite non inversées'); if (a[1][1] !== -b[1][1] || !a[1][1]) note('caméra', 'haut et bas non inversés'); if (a[2][0] !== -b[2][0] || !a[2][0]) note('caméra', 'touche non inversée'); if (!(b[0][2] > a[0][2] * 1.5)) note('caméra', 'vitesse sans effet'); }
   await page.reload(); await page.click('#aOpt'); await page.click('[data-onglet=affichage]'); const on = await page.evaluate(() => [...document.querySelectorAll('.opts .on[data-regle]')].map(e => e.dataset.regle).join()); if (!/invx:oui,invy:oui,vitesse:rapide/.test(on)) note('caméra', 'réglages non gardés ' + on);
   await page.click('[data-onglet=son]'); await page.click('[data-regle="muet:oui"]'); await page.reload(); await page.click('#aOpt'); await page.click('[data-onglet=son]'); if (await page.getAttribute('[data-regle="muet:oui"]', 'aria-checked') !== 'true') note('son', '« Couper tout le son » non gardé');
+}
+{ // relief impossible sur cet ordinateur : le plateau à plat prend sa place tout seul, et les Options le disent (Hervé, 27/12/2026)
+  const page = await nav.newPage({ viewport: { width: 1366, height: 768 } }); page.setDefaultTimeout(T); page.on('pageerror', e => note('secours', 'erreur JS ' + e.message));
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { return /webgl/.test(t) ? null : o.call(this, t, ...r); }; });
+  await page.goto(base + '?leger&seed=5'); await commencer(page);
+  await page.waitForFunction(() => !document.querySelector('#boardwrap').classList.contains('en-route') && document.querySelectorAll('#board .hex').length === 44).catch(() => note('secours', 'pas de plateau à plat sans relief'));
+  await page.screenshot({ path: 'shots/menu-secours.png' });
+  await page.keyboard.press('Escape'); await page.click('#aOpt'); await page.click('[data-onglet=affichage]'); if (!/s'affiche à plat/.test(await texte(page, '.opage'))) note('secours', 'les Options ne disent pas que le relief manque'); await page.screenshot({ path: 'shots/menu-secours-options.png' });
 }
 stop(); await nav.close(); console.log(bugs.length ? bugs.length + ' ERREUR(S)' : 'AUCUNE ERREUR (menu principal)'); process.exit(bugs.length ? 1 : 0);

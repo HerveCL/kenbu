@@ -36,7 +36,7 @@ async function tour(width, height) {
     if (r.sceaux !== sceaux) note(nom + suf, `${r.sceaux} sceau(x) au lieu de ${sceaux}`); if (r.bleme) note(nom + suf, 'bouton impossible encore rouge');
   };
 
-  await page.addInitScript(() => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
   await click('#aDecouvrir'); await click('#aHelp');
@@ -98,18 +98,19 @@ async function tour(width, height) {
   if (!/il t'en reste 1/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
   for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
-  await click('[data-lvl=difficile]'); await click('[data-regle="cmode:auto"]');
+  await click('[data-lvl=difficile]');
+  if (await page.$('[data-regle^="cmode:"]')) note('partie' + suf, 'combats automatiques encore proposés (retirés par Hervé, 27/12/2026)');
   if (await page.$('[data-regle^="terr:"]') || /Plaine seulement/.test(await page.textContent('.dpage'))) note('partie' + suf, 'le choix des terrains est encore proposé (retiré par Hervé, 23/12/2026)');
-  const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: [s.aiLevel, s.combatMode].join(), on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
-  if (etat.s !== 'difficile,auto' || etat.on !== 'Difficile,Automatiques' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
+  const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: s.aiLevel, on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
+  if (etat.s !== 'difficile' || etat.on !== 'Difficile' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
   await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
   await click('#menu'); await click('#aOpt'); for (const o of ['son', 'affichage', 'raccourcis', 'langue', 'partie']) { await click(`[data-onglet=${o}]`); await verifie('options-' + o, '#modalBody', 1); }
   await click('[data-onglet=apropos]'); await verifie('options-apropos', '#modalBody', 1); await click('#voirLicences');
   if (!/SIL OPEN FONT LICENSE[^]*three\.js authors/i.test(await page.textContent('.opage'))) note('licences' + suf, 'textes de licence absents'); await page.screenshot({ path: `shots/fenetres-licences${suf}.png` });
   await click('#finLicences'); if (!/œuvre de fiction/.test(await page.textContent('.opage'))) note('licences' + suf, '« Retour » ne ramène pas à « À propos »');
-  await click('[data-onglet=affichage]'); if (await page.textContent('#modal [data-regle^="vmode:"].on') !== 'Plan simple') note('options' + suf, 'vue du plateau mal montrée'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]'); await click('#modal [data-regle="cmode:arene"]');
+  await click('[data-onglet=affichage]'); if (await page.$('#modal [data-regle^="vmode:"]')) note('options' + suf, '« Plan simple » encore proposé (retiré, 27/12/2026)'); await click('[data-onglet=partie]'); await click('#modal [data-lvl=facile]');
   const regl = await page.evaluate(() => ({ ouvert: !document.getElementById('modal').hidden, on: [...document.querySelectorAll('#modal .dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), s: JSON.parse(localStorage.getItem('kenbu.settings.v1')) }));
-  if (!regl.ouvert || regl.on !== 'Facile,Dans l\'arène,Oui' || regl.s.aiLevel !== 'facile' || regl.s.combatMode !== 'arene') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
+  if (!regl.ouvert || regl.on !== 'Facile,Oui' || regl.s.aiLevel !== 'facile') note('réglages' + suf, 'choix mal pris en compte ' + JSON.stringify(regl));
   await click('#setDone'); await click('#aBack'); if (await page.isVisible('#accueil')) note('menu' + suf, '« Reprendre » ne ramène pas à la partie');
 
   // campagne : départ, carte, arrivée, bilan, camp, sanctuaire, fin

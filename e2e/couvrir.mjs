@@ -10,7 +10,7 @@ const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erre
 async function tour(width, height) {
   const ctx = await nav.newContext({ viewport: { width, height } }), page = await ctx.newPage(), dit = m => { erreurs.push(m); console.log('✗', width, ':', m); }; page.setDefaultTimeout(process.env.CI ? 90000 : 20000);
   page.on('pageerror', e => dit('erreur JS ' + e.message));
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   const texte = s => page.textContent(s).catch(() => ''), clic = s => page.click(s);
   // sous 700 px de haut, l'arrivée et le bilan se font défiler depuis toujours : seule la nouvelle page doit y tenir
   const verifie = async nom => { const tient = height > 700 || /personne|choisi|sept/.test(nom);

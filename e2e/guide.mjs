@@ -8,17 +8,17 @@ mkdirSync('shots', { recursive: true });
 const joue = v => !process.env.GUIDE || process.env.GUIDE.split(',').includes(v); // GUIDE=partie,1920,1366,1100 : ces morceaux seulement
 const errors = [], ok = (c, m) => { console.log(c ? '✓' : '✗', m); if (!c) errors.push(m); };
 const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
-const ouvrir = async (taille, reglages, q = '') => {
+const ouvrir = async (taille, essai, q = '') => {
   const page = await (await browser.newContext({ viewport: taille })).newPage(); page.on('pageerror', e => ok(false, 'erreur JS ' + e.message));
-  await page.addInitScript(r => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify(r)); }, reglages);
+  await page.addInitScript(e => { localStorage.setItem('kenbu.essai', e); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ aiLevel: 'difficile' })); }, essai);
   await page.goto(base + '?leger&seed=5' + q); await page.evaluate(() => { window.kenbuFast = true; }); return page;
 };
 const etape = page => page.evaluate(() => { const p = document.getElementById('papier'); return p.hidden ? null : p.dataset.etape || 'bonus'; });
-const reglages = page => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return s.aiLevel + '/' + s.combatMode; });
+const reglages = page => page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return s.aiLevel; });
 
 try {
   if (joue('partie')) { // la bataille entière, en plan simple
-    const page = await ouvrir({ width: 1366, height: 768 }, { viewMode: '2d', aiLevel: 'difficile', combatMode: 'auto' });
+    const page = await ouvrir({ width: 1366, height: 768 }, 'plan combats');
     await page.evaluate(() => localStorage.setItem('kenbu.save.v1', '"garde"')); // une sauvegarde témoin : la bataille guidée ne doit pas y toucher
     await page.click('#aNew'); ok(await page.isVisible('#guideGo') && await page.isVisible('#accueil'), 'premier clic sur « Bataille rapide » : la page demande quoi faire');
     await page.screenshot({ path: 'shots/guide-choix.png' });
@@ -61,7 +61,7 @@ try {
     ok(await etape(page) === null, 'plus de papier à la fin'); await page.screenshot({ path: 'shots/guide-fin.png' });
     ok(await page.evaluate(() => localStorage.getItem('kenbu.save.v1')) === '"garde"', 'la partie sauvegardée est intacte');
     await page.click('#guideNon'); ok(await page.isVisible('#randClan') && !await page.isVisible('#resume'), '« Composer mon clan » mène à la page du clan');
-    ok(await page.evaluate(() => document.querySelector('[data-lvl].on').dataset.lvl) === 'difficile' && await reglages(page) === 'difficile/auto', 'les réglages du joueur reviennent');
+    ok(await page.evaluate(() => document.querySelector('[data-lvl].on').dataset.lvl) === 'difficile' && await reglages(page) === 'difficile', 'les réglages du joueur reviennent');
     await page.keyboard.press('Escape'); await page.click('#aNew'); ok(!await page.isVisible('#modal') && await page.isVisible('#randClan'), 'la question n’est posée qu’une fois');
     // toujours accessible depuis les règles ; « Jouer sans aide » enlève les papiers, pas la bataille
     await page.keyboard.press('Escape'); await page.click('#aDecouvrir'); await page.click('#aHelp'); await page.screenshot({ path: 'shots/guide-regles.png' }); await page.click('#guideGo'); ok(await etape(page) === 'pose' && await page.isHidden('#accueil'), 'relancée depuis les règles');
@@ -70,11 +70,11 @@ try {
     await page.context().close();
   }
   if (joue('partie')) { // « Composer mon clan » dès la question
-    const page = await ouvrir({ width: 1366, height: 768 }, { viewMode: '2d' }); await page.click('#aNew'); await page.click('#guideNon'); ok(await page.isVisible('#randClan') && await etape(page) === null, '« Composer mon clan » : pas de guide');
+    const page = await ouvrir({ width: 1366, height: 768 }, 'plan'); await page.click('#aNew'); await page.click('#guideNon'); ok(await page.isVisible('#randClan') && await etape(page) === null, '« Composer mon clan » : pas de guide');
     await page.context().close();
   }
   for (const [width, height] of [[1920, 1080], [1366, 768], [1100, 640]].filter(t => joue(String(t[0])))) { // en relief : papier entier, lisible, sans couvrir une case où poser un homme
-    const n = 'guide-' + width, page = await ouvrir({ width, height }, { viewMode: '3d' }); await page.click('#aNew'); await page.click('#guideGo');
+    const n = 'guide-' + width, page = await ouvrir({ width, height }, ''); await page.click('#aNew'); await page.click('#guideGo');
     await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbu3d.figurines === 'ok');
     const juge = async nom => { await page.waitForTimeout(500); await page.screenshot({ path: `shots/${n}-${nom}.png` });
       const r = await page.evaluate(() => { const p = document.getElementById('papier'), q = p.getBoundingClientRect(), b = document.getElementById('actionbar').getBoundingClientRect(), t = [...p.querySelectorAll('h3,p,button')];
