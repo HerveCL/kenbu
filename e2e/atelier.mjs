@@ -12,7 +12,7 @@ const A = s => click('#atelier ' + s), pret = () => page.waitForFunction(() => {
 const garde = () => page.evaluate(() => JSON.stringify([localStorage.getItem('kenbu.settings.v1'), Object.keys(localStorage).filter(k => /save/.test(k)).map(k => localStorage.getItem(k))]));
 const etat = () => page.evaluate(() => { const d = window.kenbuDebug; return { arene: d.arena?.c.terrain || null, saison: d.saison, pays: d.game.pays, bois: Object.values(d.game.terrain).filter(t => t === 'bambou').length, reste: Math.max(...['colline', 'riziere'].map(k => Object.values(d.game.terrain).filter(t => t === k).length)), lieu: window.kenbu3d?.decor?.getObjectByName('abords')?.userData.lieu }; });
 
-await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '3d', aiLevel: 'facile', autoDouble: false })); });
+await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.settings.v1', JSON.stringify({ aiLevel: 'facile', autoDouble: false })); });
 await page.reload(); await page.evaluate(() => { window.kenbuFast = true; });
 ok(!await page.$('#atelier'), 'jeu normal : pas d’atelier');
 if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');

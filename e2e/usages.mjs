@@ -24,7 +24,7 @@ async function tour(width, height) {
     for (const k of ['seules', 'papier', 'ecran', 'dessus', 'libre', 'lisible']) if (!r[k]) dit(`${nom} : ligne ou note mal placée (${k})`); if (r.defile) dit(nom + ' : la ligne fait défiler le papier');
     await page.keyboard.press('Escape'); if (await page.$('.unote') || !await page.$('.usage')) dit(nom + ' : Échap doit fermer la note, et elle seule');
   };
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', '{"viewMode":"2d"}'); }); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); }); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await click('#aDecouvrir'); if (await page.$('#aUsages')) dit('le menu propose une page encore vide'); await click('#aRetour');
   await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp'); await page.waitForSelector('.cmapcv');
   // première bataille : les trois coupes ; un clic sur « Au combat » marche du premier coup, même note ouverte

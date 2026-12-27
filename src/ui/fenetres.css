@@ -112,7 +112,7 @@
 .modal{--sepia:#4a2c18;--sepia2:#6b4a2e;--papier:#f3ead2;--filet:#4a2c1833;--ink:#4a2c18;--mute:#6b4a2e;--line:#4a2c1822;padding:24px;background:#14121099}
 .modal .card,html[data-pc=N] .panel>.card:has(#restart){box-sizing:border-box;max-width:600px;max-height:calc(100vh - 48px);padding:36px 48px 30px;border:0;border-radius:0;background:url(../assets/campagne/papier.webp) center/cover;box-shadow:0 24px 70px #000b;color:#4a2c18;font:400 17px/1.45 Faustina,serif;opacity:1}
 .modal .card h2{margin:0 0 12px;font:700 32px/1.15 Faustina,serif;color:#4a2c18}.modal .card h3{margin:0 0 6px;font:700 22px/1.2 Faustina,serif;color:#4a2c18}
-.modal .muted,.modal .fight ol{font-size:15px}
+.modal .muted{font-size:15px}
 .modal .btns,html[data-pc=N] .panel>.card:has(#restart) .btns{display:flex;flex-direction:row-reverse;justify-content:flex-start;align-items:center;gap:22px;margin-top:22px}
 .modal :is(.btns,.dopt) button,html[data-pc=N] .panel #restart{font-family:Faustina,serif;letter-spacing:0;text-shadow:none;text-transform:none}
 .modal .btns button{min-height:44px;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:#4a2c18;font-weight:700;font-size:17px;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}

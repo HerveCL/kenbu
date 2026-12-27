@@ -3,8 +3,8 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
-import { FIG_H } from '../src/ui/figurines3d';
+import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, outlineMat, RECUL, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
+import { FIG_H, TRAIT, TRAIT_PLATEAU } from '../src/ui/figurines3d';
 
 const DIR = 'src/assets/figurines-anim/';
 const all = readdirSync(DIR).filter(f => f.endsWith('.json'));
@@ -151,8 +151,11 @@ test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendu
 });
 
 test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/12/2026), assis sur la selle, anneau ovale, arme dans sa main à sa taille', () => {
+  const rnd = Math.random;
+  const versPointe = (g: THREE.Object3D) => { const w = g.getObjectByName('arme')!, p0 = w.getWorldPosition(new THREE.Vector3()); return w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize(); };
   for (const f of cavaliers) {
-    const g = buildAnimFigure(monte(f), cavOpts); g.updateMatrixWorld(true);
+    Math.random = () => 0.3; // toujours le même instant de l'attente : tiré au hasard, l'essai échouait une fois de temps en temps
+    const g = buildAnimFigure(monte(f), cavOpts); Math.random = rnd; g.updateMatrixWorld(true);
     const sk = [] as THREE.SkinnedMesh[]; g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.Mesh).castShadow) sk.push(o as THREE.SkinnedMesh); });
     assert.strictEqual(sk.length, 2, 'cheval + cavalier');
     const box = g.getObjectByName('cavalier')!; assert.ok(box, 'pas de cavalier en selle');
@@ -173,8 +176,15 @@ test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/1
     assert.ok(len > 0.4 && len < 1.4, f + ' : katana long de ' + len.toFixed(2));
     assert.ok(w.getWorldPosition(new THREE.Vector3()).distanceTo(g.getObjectByName('RightHand')!.getWorldPosition(new THREE.Vector3())) < 0.15, 'arme loin de la main');
     // sabre pointe devant et relevé au repos (Hervé, 21/12/2026 : le cavalier Hishi tenait la lame vers l'arrière)
-    const p0 = w.getWorldPosition(new THREE.Vector3()), dir = w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize();
+    const dir = versPointe(g);
     assert.ok(dir.z > 0.5 && dir.y > 0, f + ' : lame pas vers l\'avant ' + dir.toArray().map(v => v.toFixed(2)));
+    // et à tout instant de l'attente, cavalier et cheval décalés l'un de l'autre : toujours devant et relevée
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      let n = 0; Math.random = () => (n++ ? j : i) / 6;
+      const h = buildAnimFigure(monte(f), cavOpts); Math.random = rnd; h.updateMatrixWorld(true);
+      const d = versPointe(h);
+      assert.ok(d.z > 0.4 && d.y > 0, f + ' : lame pas vers l\'avant pendant l\'attente ' + d.toArray().map(v => v.toFixed(2)));
+    }
     // à pleine main (Hervé, 26/12/2026 : il ne tenait pas son sabre, la poignée passait à côté du poing) : poignée au creux des doigts, lame côté pouce, tranchant vers les doigts
     assert.ok(w.position.y / w.position.length() > 0.9, f + " : poignée hors du creux des doigts");
     const lame = new THREE.Vector3(0, 1, 0).applyQuaternion(w.quaternion), fil = new THREE.Vector3(1, 0, 0).applyQuaternion(w.quaternion);
@@ -228,4 +238,28 @@ test('cavalier fin : il suit le squelette comme la version animée (mêmes conto
       }
     }
   }
+});
+
+test('trait fin (choix d’Hervé, 27/12/2026) : contour moitié moins épais qu’avant, reculé dans les plis, branché sur le dessin de three.js', () => {
+  assert.strictEqual(TRAIT, 0.003); assert.ok(RECUL > 0);
+  const sh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: '', uniforms: {} };
+  outlineMat(TRAIT).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+  assert.match(sh.vertexShader, /normalize\(objectNormal\) \* 0\.00300;/); assert.match(sh.vertexShader, /gl_Position\.z = recul\.z/);
+});
+
+test('deux traits (Hervé, 27/12/2026) : fin dans l’arène, deux fois plus épais et sans recul sur le plateau, cheval compris', () => {
+  assert.strictEqual(TRAIT_PLATEAU, 0.006);
+  const vu = (af: ReturnType<typeof load>, plateau: boolean) => {
+    const out: string[] = [];
+    buildAnimFigure(af, { ...opts, type: af.horse ? 'cavalier' : 'soldat', weapon: undefined, plateau }).traverse(o => {
+      const m = (o as THREE.SkinnedMesh).material as THREE.Material | undefined; if (!(o as THREE.SkinnedMesh).isSkinnedMesh || m!.side !== THREE.BackSide) return;
+      const sh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: '', uniforms: {} };
+      m!.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      out.push([(Number(/objectNormal\) \* ([\d.]+);/.exec(sh.vertexShader)![1]) / (af.horse && out.length === 1 ? af.horse.H : af.H)).toFixed(3), /vec4\(0\., 0\., ([\d.]+), 0\.\)/.exec(sh.vertexShader)![1]].join(' '));
+    });
+    return out;
+  };
+  const pied = load(pieds[0]), cav = monte('cavalier-hishi.json');
+  assert.deepStrictEqual(vu(pied, false), ['0.003 0.040']); assert.deepStrictEqual(vu(pied, true), ['0.006 0.000']);
+  assert.deepStrictEqual(vu(cav, true), ['0.006 0.000', '0.006 0.000']); assert.deepStrictEqual(vu(cav, false), ['0.003 0.040', '0.003 0.040']);
 });

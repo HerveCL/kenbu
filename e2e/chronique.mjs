@@ -25,7 +25,7 @@ async function tour(width, height, relief) {
   };
   // machine lente : l'image du coup n'est prête qu'une fois le rouleau ouvert ; il doit l'attendre (27/12/2026 : la gravure la remplaçait)
   if (relief) await page.addInitScript(() => { const toBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { const i = setInterval(() => { if (document.querySelector('.chro')) { clearInterval(i); toBlob.apply(this, a); } }, 50); }; });
-  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
+  await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
   await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   await page.waitForSelector('.cmapcv'); if (!/^1538/.test(await texte('.t2'))) dit('la carte ne dit pas 1538 : ' + await texte('.t2'));
   await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);

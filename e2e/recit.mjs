@@ -34,7 +34,7 @@ async function tour(width, height) {
   const livrer = async (morts = 0) => { await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(m => window.kenbuDebug.campFinish(true, m, 0), morts); await click('[data-act=accept]'); };
   const jeu = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, kits: c.kits, clan: c.clan.length, village: (c.village || []).length, vus: c.recit.vus, retirees: c.recit.retirees, double: !!c.recit.double, ecran: window.kenbuDebug.campDebug.screen }; });
 
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', '{"viewMode":"2d"}'); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu');
