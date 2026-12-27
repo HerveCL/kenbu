@@ -25,7 +25,7 @@ async function tour(width, height) {
     await page.keyboard.press('Escape'); if (await page.$('.unote') || !await page.$('.usage')) dit(nom + ' : Échap doit fermer la note, et elle seule');
   };
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', '{"viewMode":"2d"}'); }); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  if (await page.$('#aUsages')) dit('le menu propose une page encore vide');
+  await click('#aDecouvrir'); if (await page.$('#aUsages')) dit('le menu propose une page encore vide'); await click('#aRetour');
   await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp'); await page.waitForSelector('.cmapcv');
   // première bataille : les trois coupes ; un clic sur « Au combat » marche du premier coup, même note ouverte
   await click('.campagne .go'); await ligne('arrivee', 'trois coupes avant le départ'); await page.click('.usage'); await page.click('.usage'); if (await page.$('.unote')) dit('un second clic sur la ligne ne referme pas la note');
@@ -44,7 +44,7 @@ async function tour(width, height) {
   const b = await page.evaluate(() => { const o = document.querySelector('.opage'); return o.scrollHeight > o.clientHeight + 1; }); if (b && height > 700) dit('l\'onglet Partie des Options défile');
   if (await page.$('[data-regle^="usages:"]')) dit('un réglage masque encore les notes');
   await page.evaluate(() => { const k = 'kenbu.usages.v1', g = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...g, masques: true })); }); await page.reload();
-  if (await texte('#aUsages') !== 'Au temps des samouraïs') dit('entrée du menu : ' + await texte('#aUsages'));
+  await page.click('#aDecouvrir'); if (await texte('#aUsages') !== 'Au temps des samouraïs') dit('entrée du menu : ' + await texte('#aUsages'));
   await page.screenshot({ path: `shots/usages-menu-${width}.png` }); await page.click('#aUsages'); const n = await page.locator('.usliste button').count(); if (n !== 5) dit(n + ' notes dans la page au lieu des 5 croisées');
   await photo('page'); const av = await texte('.usfiche h1'); await page.keyboard.press('ArrowDown'); if (await texte('.usfiche h1') === av) dit('flèches sans effet dans la page'); await page.keyboard.press('Escape');
   if (await page.$('#usages') || await page.evaluate(() => document.activeElement.id) !== 'aUsages') dit('Échap ne ramène pas au menu');

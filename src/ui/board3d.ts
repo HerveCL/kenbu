@@ -362,7 +362,7 @@ export class Board3D {
     if (look === 'N' && this.shape === 'allonge') { // grand écran (PC) : paysage naturel, cases en filigrane (demande d'Hervé)
       const classic = new THREE.Group(); classic.add(...this.terrainGroup.children); this.terrainGroup.add(classic);
       const paint = peinture(), nat = natureBoard({ lieu: lieuOn(), cells: v.cells, terrain: v.terrain, pays: v.pays, zone: v.zone, sx: this.sx, objets: !!paint, herbes: herbesOn(), fondu: fondStyle() !== 'non', roche: this.roche(), relief: this.reliefRoche(), foret: { mousse: this.solPeint(solDeSaison('peint-mousse')), aig: this.solPeint('peint-mousse-automne') }, nen: paint ? this.nen() : undefined, marais: { vase: this.solPeint(solDeSaison('peint-vase')), vagues: this.vagues(), soleil: this.sun.position, fond: this.scene.background as THREE.Color } });
-      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = nat.poses.filter(p => p.k === 'lanterne');
+      this.floor = classic; this.decor = nat.group; this.terrainGroup.add(nat.group); this.fronts = nat.fronts; this.sol = nat.height; this.lanternes = [...nat.poses.filter(p => p.k === 'lanterne'), ...nat.feux];
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
         const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)).map((p, i) => (p.front ? { ...p, front: p.front + ':' + i } : p)), p2 = ps.filter(p => fl(p.k));
@@ -451,7 +451,7 @@ export class Board3D {
   ouvrir() {
     this.finOuverture?.(); this.aOuvrir = !this.abords; // dessin pas encore à sa taille : au premier cadrage (applyView)
     if (this.aOuvrir || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const bas = TILT_BAS - Math.asin(this.view.dir.y), lieu = this.decor?.getObjectByName('abords')?.userData.lieu, cote = lieu === 'temple' ? 1 : lieu === 'torrent' ? -1 : 0, fond = this.turn(1.35 * cote, -1), // le temple est au bord droit du champ, le pont au bord gauche
+    const bas = TILT_BAS - Math.asin(this.view.dir.y), lieu = this.decor?.getObjectByName('abords')?.userData.lieu, cote = lieu === 'temple' || lieu === 'fort' ? 1 : lieu === 'torrent' ? -1 : 0, fond = this.turn(1.35 * cote, -1), // le temple est au bord droit du champ, le pont au bord gauche
       demande = performance.now();
     const pose = (k: number) => { const r = 1 - k * k * (3 - 2 * k); this.tiltOff = bas * r; this.orbYaw = (cote ? 0.3 * cote : -0.2) * r; this.zoom = 1 + 0.55 * r; this.pan.set(fond.x * 3.4 * r, 0, fond.z * 3.4 * r); this.applyView(); };
     let part = false, ms = 0, avant = 0, vue = 0, limite = Infinity;

@@ -36,3 +36,5 @@ Arbres du dehors (« Un pays partout », 23/12/2026) : `cedre-loin`, tiré de `c
 Temple (24/12/2026) : `temple`, modèle Meshy d'Hervé (`kenbu/sources/objets-3d/lieux/temple.glb`, 6,9 millions de facettes), 50 000 facettes, peinture 2048 px : `lire.py`, `allege.mjs t 50000 p 0.5 -50` puis `emballe.py`.
 
 Ferme et pont (24/12/2026) : `ferme` (3,5 millions de facettes, 40 000 gardées, peinture 2048 px) et `pont` (2,2 millions, 18 000 gardées, 1024 px), modèles Meshy d'Hervé : `lire.py`, `allege.mjs f 40000 n 0.5 -40` (`allege.mjs p 18000 n 0.5 -18`), `emballe.py`. Avec `n` au lieu de `p`, la peinture du chaume ne se déchire plus : à préférer pour les prochains bâtiments.
+
+Fort d'Ōmi (26/12/2026) : `fort-porte` (42 000 facettes), `fort-tour` (24 000) et `fort-logis` (40 000), peinture 2048 px, modèles Meshy d'Hervé, même recette avec `n 0.5 -f` ; originaux dans `kenbu/sources/objets-3d/lieux/` du dossier du projet. Chargés seulement à la bataille du château. Le reste du fort (levée, palissades, barques, feux, lac) est dessiné par `src/ui/fortLac.ts`.

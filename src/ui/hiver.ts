@@ -7,6 +7,8 @@ import * as A from '../engine/annees';
 import * as S from '../engine/board';
 import { ANNEES, capFor, type Campaign, type Member } from '../engine/campaign';
 import { titreArme } from './armeTexte';
+import { anReel } from '../engine/chronique';
+import { lienChronique } from './chronique';
 import { armeCarnet, confierHtml } from './armes';
 import { courte, nomArme } from './armesTexte';
 import { armeSvg } from './dessinArmes';
@@ -50,7 +52,7 @@ const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
 const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
 const etoiles = (xp: number) => { const n = S.level(xp); return `<span class="et" role="img" aria-label="Niveau ${n}">${[2, 3, 4].map(k => `<i class="${k > n ? 'v' : ''}">${k > n ? '☆' : '★'}</i>`).join('')}</span>`; };
 const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang">${rankIcon(m.type, 14)}${S.TYPES[m.type].name}${etoiles(m.xp || 0)}</span>`;
-const date = (c: Campaign) => `Fin de la ${A.ORDINAL[(c.annee || 1) - 1]} année, sur ${NOMBRE[ANNEES]}`;
+const date = (c: Campaign) => `Fin de l'année ${anReel(c)}, la ${A.ORDINAL[(c.annee || 1) - 1]} sur ${NOMBRE[ANNEES]}`;
 const levee = (c: Campaign) => { const n = A.leveeDepart(c), cap = capFor(0); return `<span class="hlev"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= n ? 'v' : ''}">${chevIcon(17)}</i>`).join('')}</span>Levée : <b>${n} sur ${cap}</b></span>`; };
 /** Plaies qui restent, une goutte vermillon et des mots. */
 const PLAIE: Record<S.WoundKey, string> = { bras: 'Bras, ATT −1', jambe: 'Jambe, MVT −1', cotes: 'Côtes, PV −2', oeil: 'Œil, INI −1', cicatrice: 'Cicatrice' };
@@ -65,7 +67,7 @@ export function villageHtml(c: Campaign): string {
   const bilan = h.gagnee ? `Année gagnée : le château du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))}<br>Encore une, et le shogun reprend les terres du clan.`;
   const aDonner = pret ? A.aConfier(c).filter(a => A.confieeA(c, a.id) === null) : [], tete = aDonner.find(a => a.surnom) || aDonner[0];
   return `<div class="hvue" style="background-image:url(${imgVillage})"></div>
-    <div class="htitre"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><p>${date(c)}</p><p>${bilan}</p></div>
+    <div class="htitre"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><p>${date(c)}</p><p>${bilan}</p>${lienChronique(c)}</div>
     <div class="cband hband">${pret ? gens('Partent au printemps', part) + gens('Restent à Mikawa', reste, 'reste') : gens('De retour à Mikawa', tous) || '<div class="hgens"><h3>De retour à Mikawa</h3><p>Aucun homme n\'est rentré.</p></div><div class="sep"></div>'}
       ${tete ? `<div class="hgens harmev"><h3>${aDonner.length > 1 ? `${aDonner.length} armes à confier` : 'Arme à confier'}</h3><div><button class="hatouche" data-act="armes" data-arme="${tete.id}" aria-label="Voir ${esc(nomArme(tete))}">${armeSvg(tete)}</button><p><b>${esc(nomArme(tete))}</b><button class="camp" data-act="armes" data-arme="${tete.id}">${aDonner.length > 1 ? 'Les confier' : 'La confier'}</button></p></div></div><div class="sep"></div>` : ''}
       <div class="hgens faits"><h3>Pendant l'hiver</h3><dl>${faits}</dl></div>
