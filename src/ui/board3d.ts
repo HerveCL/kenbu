@@ -44,7 +44,7 @@ import { pose, animPart, IDLE_FPS } from './vie3d';
 import { reglerOmbre } from './ombres3d';
 import { reglerBrume } from './brume3d';
 import { marcher } from './son';
-import { gridPath, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
+import { gridPath, cheminDe, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
@@ -900,9 +900,9 @@ export class Board3D {
     this.pawns.forEach((e, id) => {
       const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
       let walk: number | null = null;
-      let heading: number | null = null, turnDir: 'L' | 'R' | null = null;
+      let heading: number | null = null, turnDir: 'L' | 'R' | null = null, chemin = 0, longueur = 0;
       if (e.walk) {
-        const w = walkAt(e.walk, now);
+        const w = walkAt(e.walk, now); longueur = cheminDe(e.walk.pts); chemin = longueur * w.steps / (e.walk.pts.length - 1);
         e.obj.position.set(w.pos.x, this.auSol(w.pos.x, w.pos.z, w.pos.y), w.pos.z); // suit le relief : petit, il s'enfonçait dans les pentes
         if (!fig) e.obj.position.y += Math.sin(Math.PI * w.cell) * 0.15; // pion en bois : un petit bond par case
         if (w.done) { e.obj.position.copy(e.to); e.walk = undefined; } else { moving = true; if (e.walk.turn) { walk = w.steps / 2; heading = w.yaw; this.legs.add(id); } } // jambes seulement pour une vraie marche (Hervé, 20/12/2026 : le pion sélectionné, soulevé, bougeait les jambes)
@@ -917,7 +917,7 @@ export class Board3D {
       }
       const ctl = e.obj.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
       if (ctl) { // figurine animée (Meshy) : marche pendant le déplacement, attente sinon (à cadence réduite au repos)
-        ctl.loop(walk !== null ? 'walk' : 'idle');
+        ctl.loop(walk !== null ? 'walk' : 'idle'); if (walk !== null && ctl.horse()) ctl.avancer(chemin, longueur); // le galop du cheval suit le chemin fait
         if (turnDir) ctl.turn(turnDir);
         if (walk !== null || idleTick || e.wasWalking || ctl.horse() === 'turn') { if (ctl.update(now)) moving = true; }
         e.wasWalking = walk !== null;

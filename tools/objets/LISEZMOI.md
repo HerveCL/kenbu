@@ -85,6 +85,8 @@ python3 -I tools/objets/bake-anim.py "<cheval animé (2).glb>" src/assets/figuri
 
 Mitsuboshi (21/12/2026, fichiers `…Eboshi_Kabuto_Warrior…` et `…Dapple_Grey_Horse…`) : mêmes gestes vers `cavalier-mitsuboshi` et `cheval-mitsuboshi`
 (versions fines `--ratio 0.025` pour le cavalier, `0.036` pour le cheval : à 0.03 il restait moins de 4 fois plus fin que l'animé).
+**Toujours finir par** `node tools/objets/allures.mjs` (26/12/2026) : il remplace la marche de Meshy (`walk`) par un trot et ajoute le petit galop (`galop`)
+aux quatre fichiers `cheval-*.json`, d'après le squelette de chacun. `BAVARD=1` dit si une patte est trop courte pour sa foulée.
 (Fichiers refaits par Hervé le 21/12/2026 : nouvelle attente et nouvel impact du cavalier, nouvelle attente et chute du cheval.
 Le cavalier n'a pas de chute à lui : le cheval tombe et l'emporte.)
 
