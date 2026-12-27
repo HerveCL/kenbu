@@ -14,7 +14,7 @@ import { dansContour, outline as outline0, toWorld, TOP, WATER_Y, markY, voileCa
 export const CAM_TILT = 50;
 /** Vue habituelle du plateau sur PC : plus basse que l'arène, pour voir le lieu autour du champ (Hervé, 23/12/2026). */
 export const PLATEAU_TILT = 40;
-export interface PawnView { id: number; owner: Player; type: UnitType; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** place et regard imposés, hors des cases : village de l'hiver */ pose?: { x: number; z: number; regard: number } }
+export interface PawnView { id: number; owner: Player; type: UnitType; /** cavalier : la robe de son cheval */ robe?: Robe; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** place et regard imposés, hors des cases : village de l'hiver */ pose?: { x: number; z: number; regard: number } }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>; /** pays de la bataille (pays.ts) */ pays?: TerrainKey;
@@ -46,6 +46,7 @@ import { reglerBrume } from './brume3d';
 import { marcher } from './son';
 import { gridPath, cheminDe, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
+import type { Robe } from './robes';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
@@ -547,7 +548,7 @@ export class Board3D {
   /** Pour les tests : pions en bois montrés en ce moment (aucun sur PC, même pendant le chargement). */
   bois3d() { return [...this.pawns.values()].filter(e => e.obj.getObjectByName('bois')).length; }
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
-  private animFor(p: { type: UnitType; owner: Player }) { return this.big && this.figLib ? pickAnim(this.animLib, p.type, p.owner) : null; }
+  private animFor(p: { type: UnitType; owner: Player; robe?: Robe }) { return this.big && this.figLib ? pickAnim(this.animLib, p.type, p.owner, p.robe) : null; }
   /** Angle qui tourne une figurine (face à +z) vers la zone adverse, un peu vers la caméra. */
   private faceYaw(owner: Player) {
     const v = this.last; if (!v) return 0;
@@ -788,7 +789,7 @@ export class Board3D {
     };
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
+      const sig = [p.type, p.owner, p.robe, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = p.pose?.x ?? w.x + (du?.dx || 0), z = p.pose?.z ?? w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
