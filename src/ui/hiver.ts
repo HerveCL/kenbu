@@ -59,8 +59,9 @@ export function villageHtml(c: Campaign): string {
   const h = c.hiver!, tous = A.hommes(c), pret = !!h.vu && !A.empeche(c), part = pret ? A.partants(c) : [], reste = pret ? A.disponibles(c).filter(m => !part.includes(m)) : [];
   const gens = (titre: string, l: Member[], cls = '') => (l.length ? `<div class="hgens ${cls}"><h3>${titre}</h3><div>${l.map(m => `<div class="hg">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 60)}<b>${esc(m.name)}</b>${rankIcon(m.type, 13)}</div>`).join('')}</div></div><div class="sep"></div>` : '');
   const gueris = h.gueris.map(g => { const m = tous.find(x => x.cid === g.cid); return m ? `${esc(m.name)} (${PARTIE[g.wound]})` : ''; }).filter(Boolean);
-  const appris = (h.entraines || []).map(x => { const m = tous.find(y => y.cid === x.cid); return m ? `${esc(m.name)} (+${x.xp} XP)` : ''; }).filter(Boolean);
-  const faits = [appris.length ? `<dt>Entraînés</dt><dd>${appris.join(', ')}</dd>` : '', gueris.length ? `<dt>Guéris</dt><dd>${gueris.join(', ')}</dd>` : '', `<dt>Trésor</dt><dd>${h.garde} koku ${kokuIcon(15)}${h.donne ? `, ${h.donne} donnés au village` : ''}</dd>`].join('');
+  // au-delà de trois hommes, le compte suffit : la liste déborderait du bandeau
+  const appris = (h.entraines || []).flatMap(x => { const m = tous.find(y => y.cid === x.cid); return m ? [{ nom: esc(m.name), xp: x.xp }] : []; }), points = [...new Set(appris.map(x => x.xp))].sort().join(' ou +');
+  const faits = [appris.length ? `<dt>Entraînés</dt><dd>${appris.length > 3 ? appris.length + ' hommes' : appris.map(x => x.nom).join(', ')} (+${points} XP)</dd>` : '', gueris.length ? `<dt>Guéris</dt><dd>${gueris.join(', ')}</dd>` : '', `<dt>Trésor</dt><dd>${h.garde} koku ${kokuIcon(15)}${h.donne ? `, ${h.donne} donnés au village` : ''}</dd>`].join('');
   const bilan = h.gagnee ? `Année gagnée : le château du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))}<br>Encore une, et le shogun reprend les terres du clan.`;
   const aDonner = pret ? A.aConfier(c).filter(a => A.confieeA(c, a.id) === null) : [], tete = aDonner.find(a => a.surnom) || aDonner[0];
   return `<div class="hvue" style="background-image:url(${imgVillage})"></div>
