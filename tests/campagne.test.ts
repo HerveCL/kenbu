@@ -423,6 +423,7 @@ test('la redevance du shogun (Hervé, 27/12/2026) : la moitié de ce qui dépass
   expect([0, 15, 16, 17, 104].map(k => va(2, k))).toEqual([0, 0, 0, 1, 44]);
   expect(va(2, 21)).toBe(3); C.buyKit(c); expect(C.redevance(c)).toBe(0);
   va(2, 40); c.path = [c.nodes[0].id]; const n = C.choices(c)[0]; C.enter(c, n.id); expect(c.koku).toBe(28); expect(C.redevance(c)).toBe(0); if (c.current) expect(c.current.beforeKoku).toBe(28); // recommencer ne la reprend pas
+  const e = C.newCampaign({ seed: 5, clan: CLAN }); e.step = 2; e.path = [e.nodes[0].id]; e.koku = 25; C.verser(e); expect(e.koku).toBe(20); e.koku += 3; C.enter(e, C.choices(e)[0].id); expect(e.koku).toBe(23); // ce que rapporte la route n'est pas repris
   const p = C.newCampaign({ seed: 5, clan: CLAN, genre: 'provinces' }); p.step = 2; p.koku = 60; expect(C.redevance(p)).toBe(0);
 });
 test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans l\'armée ennemie ; une recrue choisit son visage tant qu\'elle n\'a pas combattu ; un promu garde le sien', () => {

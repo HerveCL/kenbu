@@ -153,6 +153,8 @@ export interface Campaign {
   scout?: boolean;
   /** Koku de la dernière bataille, rappelés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, le rappel s'efface dès qu'il change. */
   gains?: { koku: number; apres: number };
+  /** Étape au départ de laquelle la redevance du shogun a été prise. */
+  verse?: number;
   /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
   chefs?: Record<number, string[]>;
   /** Usages du temps déjà présentés dans cette partie, avec l'étape et l'écran (usages.ts). */
@@ -346,8 +348,13 @@ export function objectifsUniques(c: Campaign) {
 export const REDEVANCE = { seuil: 15, part: 2 };
 /** Koku que le shogun prendra au prochain départ ; 0 si aucune saison ne finit, si le trésor est petit, ou dans « Les trois provinces ». */
 export function redevance(c: Campaign): number {
-  if (c.genre || c.current || c.status !== 'en_cours' || ![2, 4, 6].includes(c.step)) return 0;
+  if (c.genre || c.current || c.status !== 'en_cours' || c.verse === c.step || ![2, 4, 6].includes(c.step)) return 0;
   return Math.max(0, Math.floor((c.koku - REDEVANCE.seuil) / REDEVANCE.part));
+}
+/** Elle se prend une seule fois par départ, au montant annoncé : ce que rapporte la route (une embuscade) vient après. */
+export function verser(c: Campaign): void {
+  const du = redevance(c); c.verse = c.step;
+  if (du) { c.koku -= du; c.log.push('Redevance du shogun : ' + du + ' koku'); }
 }
 
 /** Choisit une province. Bataille : renvoie la partie prête à jouer (ton clan à gauche, camp 0). Village ou sanctuaire : on s'y arrête. */
@@ -356,7 +363,7 @@ export function enter(c: Campaign, id: number): Game | null {
   if (!n) throw new Error('Province hors du chemin');
   if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
-  const du = redevance(c); if (du) { c.koku -= du; c.log.push('Redevance du shogun : ' + du + ' koku'); }
+  verser(c);
   c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c); objectifsUniques(c);
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
