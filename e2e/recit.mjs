@@ -40,7 +40,7 @@ async function tour(width, height) {
   if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu');
   await click('.campagne .go'); await page.waitForSelector('.r-ordre');
   // le jeu fermé sur cette page : elle revient à la reprise
-  await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCampResume'); await lire('ordre', 'Enter'); await livrer();
+  await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await livrer();
   if (await page.$('.r-rentrent .mort')) dit('un mort dans une bataille sans perte'); if (!await page.locator('.r-rentrent .rgens').isVisible()) dit('les hommes rentrés ne se voient pas'); await lire('rentrent'); await lire('sceaux', 'ArrowRight');
   await page.waitForSelector('.camp, [data-act=map]'); if ((await jeu()).ecran !== 'camp') dit('pas de camp après les pages'); await click('[data-act=map]'); await lire('lettres');
   await click('[data-act=acte]'); await page.waitForSelector('.r-acte'); await verifie('acte'); await page.keyboard.press('Escape'); await page.waitForSelector('.r-acte', { state: 'detached' });

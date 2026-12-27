@@ -35,7 +35,7 @@ async function checkAccueil(page, name, withSave) {
   if (!/accueil-pc/.test(a.src)) note(name, 'accueil : mauvaise image de fond ' + a.src);
   if (!a.kanji) note(name, 'accueil : titre 剣舞 absent ou trop petit');
   if (a.name !== 'Kenbu' || a.sub !== 'La Guerre des clans') note(name, 'accueil : titre ou sous-titre faux ' + a.name + ' / ' + a.sub);
-  if (a.btns !== 'aCamp,aProvNew,' + (withSave ? 'aResume,' : '') + 'aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
+  if (a.btns !== (withSave ? 'aCont,' : '') + 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + a.btns);
   if (a.out || a.overlap) note(name, 'accueil : bouton hors de l\'écran, coupé ou sur le titre');
   await page.screenshot({ path: `shots/${name}-00-accueil.png` });
 }
@@ -674,10 +674,10 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       const before = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       await page.reload();
       await page.evaluate(() => { window.kenbuFast = true; });
-      if (!(await page.isVisible('#aResume'))) { note(vp.name, 'pas de bouton « Reprendre » sur l\'écran d\'accueil après rechargement'); break; }
+      if (!(await page.isVisible('#aCont'))) { note(vp.name, 'pas de bouton « Continuer » sur l\'écran d\'accueil après rechargement'); break; }
       await once('resume', `shots/${vp.name}-4-resume.png`);
-      await page.click('#aResume');
-      if (!(await page.isHidden('#accueil'))) note(vp.name, '« Reprendre » ne ferme pas l\'écran d\'accueil');
+      await page.click('#aCont');
+      if (!(await page.isHidden('#accueil'))) note(vp.name, '« Continuer » ne ferme pas l\'écran d\'accueil');
       await ready3d();
       const after = await page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])));
       if (before !== after) note(vp.name, 'la partie reprise ne correspond pas à la sauvegarde');
@@ -689,7 +689,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
       allege = true;
       const etat = () => page.evaluate(() => JSON.stringify([window.kenbuDebug.game.turnCount, window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r, u.xp])])), avant = await etat();
       await page.goto(BASE + '?leger&seed=' + (vp.seed || 42) + (vp.hex ? '&plateau=hex' : '')); await page.evaluate(() => { window.kenbuFast = true; });
-      await page.click('#aResume'); await ready3d();
+      await page.click('#aCont'); await ready3d();
       if (await etat() !== avant) note(vp.name, 'la partie poursuivie en version allégée ne correspond pas à la sauvegarde');
       console.log(vp.name, 'suite de la partie en version allégée, au tour', st.turnCount);
       continue;
@@ -934,8 +934,8 @@ if (joue('divers')) { // « Bataille rapide » sur l'accueil alors qu'une partie
     S.autoPlace(g, 0, S.randomClan(rand), rand); S.autoPlace(g, 1, S.randomClan(rand), rand); g.phase = 'play'; g.turn = 0;
     localStorage.setItem('kenbu.save.v1', JSON.stringify({ v: 1, g, log: [], seed: 5, clan: [], date: Date.now() })); });
   await page.reload();
-  if (!(await page.isVisible('#aResume'))) note('accueil', 'pas de « Reprendre la partie » avec une sauvegarde');
-  await page.click('#aNew'); await page.waitForTimeout(200);
+  if (!(await page.isVisible('#aCont'))) note('accueil', 'pas de « Continuer » avec une sauvegarde');
+  await page.click('#aNew'); if (!/Tour 1,/.test(await page.textContent('.lparties'))) note('accueil', 'la partie sauvegardée n\'est pas dans la liste'); await page.click('#aNeuf'); await page.waitForTimeout(200);
   if (await page.isVisible('#resume') || await page.isVisible('#dropSave')) note('accueil', '« Bataille rapide » redemande de reprendre ou d\'abandonner la partie');
   if (!(await page.isVisible('#randClan'))) note('accueil', '« Bataille rapide » ne mène pas à la composition du clan');
   await page.screenshot({ path: 'shots/accueil-nouvelle-partie.png' });

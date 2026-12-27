@@ -22,7 +22,7 @@ ok(!(await page.$('#essaiH')), 'jeu normal : pas de panneau d’essai');
 const e0 = await etat('kenbu3d'); ok(['aube', 'jour', 'crepuscule', 'nuit'].includes(e0.heure), 'jeu normal : heure de la bataille, ' + e0.heure);
 await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await page.waitForFunction(() => window.kenbuDebug.arena && window.kenbuArena3d.objets === 'ok');
 ok((await etat('kenbuArena3d')).heure === e0.heure, 'même heure dans l’arène');
-await page.goto(base + '?leger&seed=77'); await click('#aResume'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok');
+await page.goto(base + '?leger&seed=77'); await click('#aCont'); await page.waitForFunction(() => window.kenbu3d?.figurines === 'ok');
 ok((await etat('kenbu3d')).heure === e0.heure, 'même heure en reprenant la partie');
 await partie('&heure=jour'); const jourPlateau = await lum('kenbu3d');
 

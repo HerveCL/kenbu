@@ -17,6 +17,7 @@ import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
 import { AN_1, anReel, cleImage } from '../engine/chronique';
 import { copier, garder, menage } from './estampes';
+import { effacerCampagne, garderCampagne, lireCampagne, parties, placeLibre } from './parties';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
 import { ABREGE, embleme, emblemeTitre } from './bandeau';
@@ -84,20 +85,11 @@ const MW = 1344, MH = 756;
 /** Hauteur du bandeau du bas, gardée libre sous la carte. */
 const BAND_PC = 176;
 
-// ---------- sauvegarde ----------
-export const CAMP_KEY = 'kenbu.campagne.v1';
-/** « Les trois provinces » ont leur propre sauvegarde : les deux campagnes se mènent côte à côte. */
-export const PROV_KEY = 'kenbu.provinces.v1';
+// ---------- sauvegarde (places, lecture et mots de l'accueil : parties.ts) ----------
 type Genre = Campaign['genre'];
-const cle = (g: Genre) => (g ? PROV_KEY : CAMP_KEY);
-const store = {
-  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } },
-  del(k: string) { try { localStorage.removeItem(k); } catch { /* idem */ } },
-};
-export function readCampaign(genre?: Genre): Campaign | null {
-  try { const c = JSON.parse(store.get(cle(genre)) || 'null') as Campaign | null; return c && c.version === 1 && c.genre === genre && c.status === 'en_cours' ? C.repair(c) : null; } catch { return null; }
-}
+/** Place de la campagne ouverte, parmi les trois de son jeu. */
+let place = 0;
+const effacer = () => { if (c) effacerCampagne(c.genre, place); c = null; };
 
 // ---------- état ----------
 export interface CampHost {
@@ -127,7 +119,7 @@ let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: 
 let pending: (ReturnType<typeof C.outcome> & { before: Member[] }) | null = null;
 let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, /** tuile qu'on vient de cliquer : son papier se tait, il cacherait l'homme qui arrive */ muette = '', sanctMsg = '', /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
 const root = () => document.getElementById('campagne')!;
-const save = () => { if (c) { if (c.status === 'en_cours') store.set(cle(c.genre), JSON.stringify(c)); else store.del(cle(c.genre)); } };
+const save = () => { if (c) { if (c.status === 'en_cours') garderCampagne(c, place); else effacerCampagne(c.genre, place); } };
 
 export function initCampaign(h: CampHost) {
   host = h;
@@ -145,27 +137,37 @@ export function initCampaign(h: CampHost) {
 }
 export const active = () => !!c && !root().hidden;
 export const current = () => c;
+/** Est-ce la campagne ouverte (peut-être en pleine bataille, menu posé dessus) ? */
+export const ouverte = (genre: Genre, p: number) => !!c && c.genre === genre && place === p;
 /** L'histoire de la première année ; les essais qui ne portent pas sur elle s'en passent (e2e/serveur.mjs). */
-const recitVoulu = () => store.get('kenbu.recit') !== 'non';
+const recitVoulu = () => { try { return localStorage.getItem('kenbu.recit') !== 'non'; } catch { return true; } };
 /** Nouvelle campagne à partir du clan composé (levée de 6 au plus, un taishō au moins). */
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel, genre?: Genre) {
-  c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
-  if (!genre) { c.cle = Date.now(); void menage(c.cle); }
+  const libre = placeLibre(genre); // l'accueil l'empêche déjà ; jamais une partie effacée sans l'avoir demandé
+  if (libre === null) { host.home('Tu as déjà trois parties : efface-en une avant d\'en commencer une autre.'); return; }
+  place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
+  if (!genre) c.cle = Date.now();
   c.log.push('Ton clan prend les armes en Mikawa.');
-  save(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
+  save(); if (!genre) rangerImages(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
 }
-/** Reprend la campagne sauvegardée ; une bataille interrompue reprend à son début. */
-export function resumeCampaign(genre?: Genre) {
-  c = readCampaign(genre); if (!c) return;
-  try {
-    if (c.current && R.sceneDue(c, 'arrivee')) { arrival = C.battle(c); passer('arrivee', 'arrivee'); show(); return; } // fermé pendant la page d'avant la bataille
-    if (c.current) { launch(C.battle(c)); return; }
-    if (c.hiver) { ouvrirHiver(); return; }
-    screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : C.sansTaisho(c) ? 'camp' : 'carte'; if (screen === 'carte') passer('carte', 'route'); selId = null; show(); jouer('C1', { dans: 200 });
+/** Les images de la chronique suivent les campagnes qu'on peut encore reprendre. */
+const rangerImages = () => void menage(parties().map(p => p.c.cle!));
+/** Efface une partie gardée, à la demande du joueur. */
+export function supprimer(genre: Genre, p: number) { if (ouverte(genre, p)) c = null; effacerCampagne(genre, p); if (!genre) rangerImages(); }
+/** Reprend une campagne sauvegardée ; une bataille interrompue reprend à son début. */
+export function resumeCampaign(genre?: Genre, p = 0) {
+  c = lireCampagne(genre, p); place = p; if (!c) return;
+  try { reprendre(c); save(); // elle devient la dernière jouée
   } catch (e) { // jamais d'écran vide sans explication : retour à l'accueil, la sauvegarde n'est pas touchée
     console.error(e); c = null; root().hidden = true;
     host.home('Cette campagne n\'a pas pu être reprise. Elle reste sauvegardée : signale-le pour qu\'on la répare.');
   }
+}
+function reprendre(c: Campaign) {
+  if (c.current && R.sceneDue(c, 'arrivee')) { arrival = C.battle(c); passer('arrivee', 'arrivee'); show(); return; } // fermé pendant la page d'avant la bataille
+  if (c.current) { launch(C.battle(c)); return; }
+  if (c.hiver) { ouvrirHiver(); return; }
+  screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : C.sansTaisho(c) ? 'camp' : 'carte'; if (screen === 'carte') passer('carte', 'route'); selId = null; show(); jouer('C1', { dans: 200 });
 }
 /** Fin d'une bataille de campagne : bilan (rien n'est appliqué tant qu'on ne continue pas). */
 export function battleOver(g: Game, reports: CombatReport[]) {
@@ -748,8 +750,8 @@ function onClick(e: Event) {
     case 'sanctNo': C.sanctuary(cc, false); jouer('C1'); passer('carte', 'route'); save(); show(); return;
     case 'recommencer': // second clic : la conquête en cours est effacée
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Effacer cette conquête et recommencer ?'; return; }
-      store.del(cle(cc.genre)); c = null; root().hidden = true; host.recommencer(); return;
-    case 'end': store.del(cle(cc.genre)); c = null; root().hidden = true; host.home(); return;
+      effacer(); root().hidden = true; host.recommencer(); return;
+    case 'end': effacer(); root().hidden = true; host.home(); return;
   }
 }
 /** « La galerie » pour une recrue qui n'a pas encore combattu (Hervé, 23/12/2026) ; les morts du clan ne reviennent pas. */
