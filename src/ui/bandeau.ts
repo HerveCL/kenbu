@@ -32,7 +32,7 @@ export function lames(owner: Player, hp: number, max: number): string {
   for (let i = 0; i < max; i++) h += `<i class="${i < hp ? 'on' : ''}"></i>`;
   return `<span class="hpbar p${owner}${max > 12 ? ' fine' : ''}" role="img" aria-label="${hp} PV sur ${max}">${h}</span>`;
 }
-/** Emblème du clan sur les portraits de la file (losange Hishi, trois points Mitsuboshi, carré de fer Kurogane, cristal de neige Yukishiro) : on reconnaît les camps sans la couleur. */
+/** Emblème du clan sur les portraits de la file (losange Hishi, trois points Mitsuboshi, carré de fer Kurogane, cristal de neige Yukishiro, lune sur la mer Shiranami, renard Akagiri, langues de feu Homura) : on reconnaît les camps sans la couleur. */
 export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10" fill="${TEAM[t]}"/>${t ? BLASONS[aspectAdverse()].mon + (BLASONS[aspectAdverse()].bord ? `<circle cx="10" cy="10" r="9.3" fill="none" stroke="${BLASONS[aspectAdverse()].bord}" stroke-width="1.4"/>` : '') : '<path d="M10 3.6 15.6 10 10 16.4 4.4 10Z" fill="#f3ead2"/>'}</svg>`;
 /** Emblème d'un clan précis, sans toucher à l'adversaire de la bataille ; `null` : les Hishi. */
 export const emblemeDe = (a: Aspect | null) => { const b = a && BLASONS[a]; return b ? `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="${b.cerne ? 9.3 : 10}" fill="${b.fond}"${b.cerne ? ` stroke="${b.cerne}" stroke-width="1.2"` : ''}/>${b.mon}</svg>` : embleme(0); };
