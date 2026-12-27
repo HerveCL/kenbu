@@ -1,4 +1,4 @@
-/* Campagne jouée dans un vrai navigateur (Playwright), en plan 2D et combats automatiques pour aller vite :
+/* Campagne jouée dans un vrai navigateur (Playwright), en plan 2D et combats réglés d'un coup pour aller vite :
    accueil → composition du clan de campagne → carte → vraie bataille (placement de ton clan, armée ennemie en place, tours joués en cliquant)
    → bilan → camp (achat) → carte avec son sceau → retour à l'accueil → « Reprendre la campagne ». Puis la carte et le camp en 1920, 1366 et dans la plus petite fenêtre acceptée :
    rien ne déborde de l'écran. Captures dans shots/campagne-*.png. */
@@ -38,7 +38,7 @@ async function noOverflow(page, name, what) {
   const page = await ctx.newPage();
   page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
   await page.addInitScript(() => { if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.ouverture.v1', '1'); localStorage.setItem('kenbu.recit', 'non');
-    localStorage.setItem('kenbu.settings.v1', JSON.stringify({ terrainOn: true, combatMode: 'auto', viewMode: '2d', aiLevel: 'facile' })); } });
+    localStorage.setItem('kenbu.essai', 'plan combats'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ aiLevel: 'facile' })); } });
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
@@ -71,12 +71,12 @@ async function noOverflow(page, name, what) {
   const st = await page.evaluate(() => { const g = window.kenbuDebug.game; return { mine: g.units.filter(u => u.owner === 0).map(u => u.name + ':' + u.cid + ':' + (u.kit || 0)), phase: g.phase }; });
   if (st.mine.length !== 3 || st.mine.some(s => /undefined/.test(s)) || st.phase !== 'play') note(name, 'pions de campagne sans leur identité ' + JSON.stringify(st));
   if (!st.mine.some(s => !s.endsWith(':0'))) note(name, 'kits de soin pas portés par le clan ' + JSON.stringify(st));
-  // tours joués en cliquant (plan de l'IA pour ton camp), combats résolus automatiquement
+  // tours joués en cliquant (plan de l'IA pour ton camp), combats réglés d'un coup (`kenbu.essai`)
   let guard = 0, etendard = '';
   while (guard++ < 400) {
     const s = await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; return { over: !document.getElementById('campagne').hidden, modal: !document.getElementById('modal').hidden, turn: g.turn, winner: g.winner, end: !!document.getElementById('endTurn') && !document.getElementById('endTurn').disabled }; });
     if (s.over) break;
-    if (s.modal) { const b = await page.$('#cont'); if (b) await b.click(); else { note(name, 'fenêtre inattendue pendant la bataille'); break; } continue; }
+    if (s.modal) { note(name, 'fenêtre inattendue pendant la bataille'); break; }
     if (s.winner !== null && await page.isVisible('#bFin')) { etendard = await page.textContent('#etendard'); await page.click('#bFin'); continue; } // l'étendard dit le butin avant le bilan (Hervé, 23/12/2026)
     if (s.winner !== null) { await page.waitForTimeout(100); continue; }
     if (s.turn !== 0) { await page.waitForTimeout(80); continue; }
@@ -140,7 +140,7 @@ async function noOverflow(page, name, what) {
   const name = 'reprise', ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(Q + 'seed=4');
   const charger = async c => { await page.evaluate(t => localStorage.setItem('kenbu.campagne.v1', t), JSON.stringify(c)); await page.reload(); };
   const vieille = JSON.parse(readFileSync('tests/fixtures/campagne-ancienne-carte.json', 'utf8'));
@@ -170,7 +170,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   ctx.setDefaultTimeout(30000);
   const page = await ctx.newPage();
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
-  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
+  await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(Q + 'seed=4');
   await page.click('#aCamp');
   // « Nouvelle campagne » sur PC : une grande page (Hervé, 22/12/2026), sans champ de bataille visible, sans défilement, quel que soit le nombre de pions

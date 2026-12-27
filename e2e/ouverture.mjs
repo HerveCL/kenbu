@@ -17,7 +17,7 @@ async function ouvrir(nom, { taille = [1366, 768], calme = false, avant = null }
   const ctx = await nav.newContext({ viewport: { width: taille[0], height: taille[1] }, reducedMotion: calme ? 'reduce' : 'no-preference' }), page = await ctx.newPage(); page.setDefaultTimeout(process.env.CI ? 90000 : 30000);
   page.on('pageerror', e => dit(nom + ' : erreur JS ' + e.message)); if (avant) await page.addInitScript(avant);
   // le plan simple derrière : sans carte graphique, charger le relief que l'ouverture cache prenait plusieurs minutes
-  await page.addInitScript(() => localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })));
+  await page.addInitScript(() => localStorage.setItem('kenbu.essai', 'plan'));
   return { ctx, page, aller: () => page.goto(base + '?leger&seed=5') };
 }
 const etat = page => page.evaluate(k => { const v = document.querySelector('#ouverture video'); return { la: !!document.querySelector('#ouverture:not(.fini)'), t: v?.currentTime, pause: v?.paused, muet: v?.muted, vol: v?.volume, menu: !document.querySelector('#accueil').hidden && document.querySelector('#modal').hidden, cle: localStorage.getItem(k) }; }, CLE);

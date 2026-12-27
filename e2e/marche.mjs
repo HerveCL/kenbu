@@ -50,8 +50,16 @@ const essai = async taille => {
 };
 const calme = async () => { const page = await campagne({ width: 1366, height: 768 }, { reducedMotion: 'reduce' }); await etape(page, 2); await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.campagne .go');
   if (await page.locator('.jours').count() || await page.evaluate(() => window.kenbuDebug.campDebug.screen) !== 'arrivee') note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
+/** La carte cache le plateau : il était redessiné sans arrêt dessous, et l'essai s'est bloqué sur GitHub (27/12/2026). */
+const cache = async () => { const nom = 'plateau caché', page = await campagne({ width: 1100, height: 640 }), images = () => page.evaluate(() => window.kenbu3d.frames);
+  const enPlus = async () => { const avant = await images(); await page.waitForTimeout(4000); return await images() - avant; };
+  await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.figurines !== 'charge' && window.kenbu3d.objets !== 'charge'); await page.waitForTimeout(2000);
+  await page.evaluate(() => { window.kenbuFast = false; window.kenbu3d.poke(); }); await page.waitForTimeout(500); // l'animation tourne, comme chez un joueur
+  const dessous = await enPlus(); if (dessous) note(nom, `redessiné ${dessous} fois sous la carte`);
+  await page.click('.hit'); await page.click('.campagne .btn.main'); await page.waitForFunction(() => document.getElementById('campagne').hidden); await page.waitForTimeout(3000);
+  if (!await enPlus()) note(nom, 'reste figé une fois la bataille ouverte'); await page.close(); };
 // l'un après l'autre : trois pages à la fois, c'était trop pour GitHub (22/12/2026), et parfois en local (24/12/2026)
-const essais = [() => essai({ width: 1920, height: 1080 }), () => essai({ width: 1366, height: 768 }), calme];
+const essais = [() => essai({ width: 1920, height: 1080 }), () => essai({ width: 1366, height: 768 }), calme, cache];
 for (const f of essais) await f();
 console.log(bugs.length ? `${bugs.length} problème(s)` : '✓ carte vivante : étendard, bataille d\'un clic, marche, jours et saisons');
 process.exit(bugs.length ? 1 : 0);

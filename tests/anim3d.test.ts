@@ -151,8 +151,11 @@ test('cavaliers : chaque cavalier a son cheval, fichiers légers, gestes attendu
 });
 
 test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/12/2026), assis sur la selle, anneau ovale, arme dans sa main à sa taille', () => {
+  const rnd = Math.random;
+  const versPointe = (g: THREE.Object3D) => { const w = g.getObjectByName('arme')!, p0 = w.getWorldPosition(new THREE.Vector3()); return w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize(); };
   for (const f of cavaliers) {
-    const g = buildAnimFigure(monte(f), cavOpts); g.updateMatrixWorld(true);
+    Math.random = () => 0.3; // toujours le même instant de l'attente : tiré au hasard, l'essai échouait une fois de temps en temps
+    const g = buildAnimFigure(monte(f), cavOpts); Math.random = rnd; g.updateMatrixWorld(true);
     const sk = [] as THREE.SkinnedMesh[]; g.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.Mesh).castShadow) sk.push(o as THREE.SkinnedMesh); });
     assert.strictEqual(sk.length, 2, 'cheval + cavalier');
     const box = g.getObjectByName('cavalier')!; assert.ok(box, 'pas de cavalier en selle');
@@ -173,8 +176,15 @@ test('cavalier monté : un peu plus haut que les figurines à pied (Hervé, 21/1
     assert.ok(len > 0.4 && len < 1.4, f + ' : katana long de ' + len.toFixed(2));
     assert.ok(w.getWorldPosition(new THREE.Vector3()).distanceTo(g.getObjectByName('RightHand')!.getWorldPosition(new THREE.Vector3())) < 0.15, 'arme loin de la main');
     // sabre pointe devant et relevé au repos (Hervé, 21/12/2026 : le cavalier Hishi tenait la lame vers l'arrière)
-    const p0 = w.getWorldPosition(new THREE.Vector3()), dir = w.localToWorld(new THREE.Vector3(0, 1, 0)).sub(p0).normalize();
+    const dir = versPointe(g);
     assert.ok(dir.z > 0.5 && dir.y > 0, f + ' : lame pas vers l\'avant ' + dir.toArray().map(v => v.toFixed(2)));
+    // et à tout instant de l'attente, cavalier et cheval décalés l'un de l'autre : toujours devant et relevée
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      let n = 0; Math.random = () => (n++ ? j : i) / 6;
+      const h = buildAnimFigure(monte(f), cavOpts); Math.random = rnd; h.updateMatrixWorld(true);
+      const d = versPointe(h);
+      assert.ok(d.z > 0.4 && d.y > 0, f + ' : lame pas vers l\'avant pendant l\'attente ' + d.toArray().map(v => v.toFixed(2)));
+    }
     // à pleine main (Hervé, 26/12/2026 : il ne tenait pas son sabre, la poignée passait à côté du poing) : poignée au creux des doigts, lame côté pouce, tranchant vers les doigts
     assert.ok(w.position.y / w.position.length() > 0.9, f + " : poignée hors du creux des doigts");
     const lame = new THREE.Vector3(0, 1, 0).applyQuaternion(w.quaternion), fil = new THREE.Vector3(1, 0, 0).applyQuaternion(w.quaternion);
