@@ -90,6 +90,7 @@ export interface MapNode { id: number; step: number; kind: NodeKind; province: s
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
+export interface Pretendant { type: UnitType; name: string; portrait: number }
 export interface Hiver {
   gagnee: boolean; /** pourquoi l'année est perdue */ why?: string;
   /** Une blessure guérie par homme pendant l'hiver. */
@@ -102,6 +103,8 @@ export interface Hiver {
   partent: number[];
   /** Armes du râtelier confiées cet hiver : chacune à un homme (cid) ; appliqué au départ. */
   armes?: { arme: number; cid: number }[];
+  /** Les hommes neufs que le domaine propose, un par troupe, avec leur visage et leur nom (Hervé, 27/12/2026). */
+  pretendants?: Partial<Record<UnitType, Pretendant>>;
   /** Le joueur a vu la page du départ : le village montre ceux qui partent et ceux qui restent. */
   vu?: boolean;
 }
@@ -242,7 +245,7 @@ export function join(c: Campaign, type: UnitType, weapon: WeaponKey, rand: () =>
 const REPLACED: Record<string, string> = { Owari: 'Ise', Mino: 'Echizen', Iga: 'Tamba' };
 /** Remet à jour une campagne sauvegardée avec une ancienne carte : sans cela, elle ne pouvait plus être dessinée ni reprise (Hervé, 22/12/2026). */
 export function repair(c: Campaign): Campaign {
-  sansRepetition(c); equiper(c); if (!c.genre) c.cle ??= c.seed; retrouver(c); // campagne commencée avant les armes transmises (26/12/2026)
+  sansRepetition(c); objectifsUniques(c); equiper(c); if (!c.genre) c.cle ??= c.seed; retrouver(c); // campagne commencée avant les armes transmises (26/12/2026)
   if (!c.current) c.kits = kitsApres(c.kits); // campagne commencée avant les kits offerts (25/12/2026)
   const old = Object.keys(REPLACED).filter(p => c.nodes.some(n => n.province === p));
   if (!old.length) return c;
@@ -321,13 +324,24 @@ function sansRepetition(c: Campaign) {
   remplacer(c, c.nodes, village, events.size);
 }
 
+/** Chaque objectif une seule fois par année (Hervé, 27/12/2026 : trois fois « Tenir le col » dans la même) : dès qu'il est joué, gagné ou perdu,
+ *  les provinces pas encore traversées qui l'auraient répété prennent l'autre, puis redeviennent des batailles simples quand les deux ont été joués. */
+export function objectifsUniques(c: Campaign) {
+  const faits = new Set(c.path.map(id => node(c, id).goal).filter(Boolean));
+  c.nodes.forEach(n => {
+    if (!n.goal || !faits.has(n.goal) || c.path.includes(n.id)) return;
+    const autre: ObjectiveKind = n.goal === 'col' ? 'escorte' : 'col';
+    if (faits.has(autre)) delete n.goal; else n.goal = autre;
+  });
+}
+
 /** Choisit une province. Bataille : renvoie la partie prête à jouer (ton clan à gauche, camp 0). Village ou sanctuaire : on s'y arrête. */
 export function enter(c: Campaign, id: number): Game | null {
   const n = choices(c).find(x => x.id === id);
   if (!n) throw new Error('Province hors du chemin');
   if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
-  c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c);
+  c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c); objectifsUniques(c);
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
     if (n.kind === 'sanctuaire') {

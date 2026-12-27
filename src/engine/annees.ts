@@ -2,11 +2,11 @@
  * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : une blessure guérit, un homme peut demander à partir,
  * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
-import { type UnitType, type WeaponKey, TYPES, level, rng } from './board';
+import { type UnitType, type WeaponKey, TYPES, TYPE_KEYS, level, rng } from './board';
 import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
-import { type Campaign, type Hiver, type Member, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
-import { changerVisage, renommer } from './names';
-import { portraitPromu } from './personnages';
+import { type Campaign, type Hiver, type Member, type Pretendant, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
+import { changerVisage, nomLibre, pickPortrait, renommer, visages } from './names';
+import { cleVisage, portraitPromu } from './personnages';
 
 const cout = (l: Member[]) => l.reduce((a, m) => a + TYPES[m.type].cost, 0);
 /** Tous les hommes du clan pendant l'hiver : ceux qui rentrent de la marche, puis ceux du village. */
@@ -98,15 +98,27 @@ export function choisir(c: Campaign, cid: number) {
   if (TYPES[m.type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas : laisse d\'abord un homme au village');
   h.partent.push(cid);
 }
-/** Le domaine envoie un homme sans expérience, gratuitement, comme au premier départ. */
+/** Les prétendants (Hervé, 27/12/2026 : des hommes, pas des boutons) : un homme neuf par troupe, avec son visage et son nom, connus avant de le prendre.
+ * Jamais un homme du clan, un mort ni un retraité ; celui qu'on prend est remplacé par un autre de la même troupe. */
+export function pretendants(c: Campaign): Pretendant[] {
+  const h = hiver(c), P = (h.pretendants ||= {});
+  return TYPE_KEYS.map((type, i) => {
+    const siens = [...hommes(c), ...TYPE_KEYS.flatMap(t => (t !== type && P[t] ? [P[t]!] : []))], pris = visages(siens), noms = siens.map(m => m.name), p = P[type];
+    if (p && !pris.has(cleVisage(0, type, p.portrait)) && !noms.includes(p.name)) return p;
+    const r = rng(c.seed * 19 + c.nextCid * 6151 + i * 37), portrait = pickPortrait(0, type, pris, r, visages(partis(c)));
+    return (P[type] = { type, portrait, name: nomLibre(0, type, portrait, noms, r) });
+  });
+}
+/** Le prétendant de cette troupe rejoint l'armée, gratuitement et sans expérience, comme au premier départ. */
 export function appeler(c: Campaign, type: UnitType, weapon: WeaponKey = 'katana'): Member {
   const h = hiver(c); if (TYPES[type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas');
-  const m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151)); m.neuf = true; h.partent.push(m.cid);
+  const p = pretendants(c).find(x => x.type === type)!, m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151), p.name, p.portrait);
+  m.neuf = true; h.partent.push(m.cid); delete h.pretendants![type]; pretendants(c);
   return m;
 }
 const nouveau = (c: Campaign, cid: number) => { hiver(c); const m = homme(c, cid); if (!m.neuf) throw new Error('Un guerrier qui a combattu garde son arme et son visage'); return m; };
-/** Renvoie au domaine un homme qu'il vient d'envoyer. */
-export function renvoyer(c: Campaign, cid: number) { nouveau(c, cid); c.clan = c.clan.filter(m => m.cid !== cid); const h = c.hiver!; h.partent = h.partent.filter(x => x !== cid); h.armes = h.armes?.filter(x => x.cid !== cid); }
+/** Un homme neuf redevient prétendant : c'est lui qu'on retrouve, avec le visage et le nom qu'on lui a donnés. */
+export function renvoyer(c: Campaign, cid: number) { const { type, name, portrait } = nouveau(c, cid); (hiver(c).pretendants ||= {})[type] = { type, name, portrait }; c.clan = c.clan.filter(m => m.cid !== cid); const h = c.hiver!; h.partent = h.partent.filter(x => x !== cid); h.armes = h.armes?.filter(x => x.cid !== cid); }
 export function armer(c: Campaign, cid: number, weapon: WeaponKey) { nouveau(c, cid).weapon = weapon; const h = c.hiver!; h.armes = h.armes?.filter(x => x.cid !== cid); equiper(c); }
 export function visageNouveau(c: Campaign, cid: number, portrait: number) {
   const m = nouveau(c, cid); changerVisage(m, portrait, [...hommes(c).filter(o => o !== m), ...partis(c).map(d => ({ type: d.type, portrait: d.portrait }))], rng(c.seed * 29 + cid * 103 + portrait));
