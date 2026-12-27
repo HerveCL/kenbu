@@ -119,11 +119,13 @@ for (const sel of ['#aAuto', '#aMain']) { const q = await page.evaluate(s => { c
   await page.mouse.move(q.x, q.y); await page.mouse.down(); await page.evaluate(() => window.kenbuDebug.render()); await page.mouse.up();
   if (await page.evaluate(() => window.kenbuDebug.arena.auto)) note('auto', `clic perdu sur ${sel}`); else await click('#aAuto'); }
 // elle reste entière à l'écran dans toutes les fenêtres, même quand la file a trois groupes (déjà joué, à venir, tombés)
-for (const width of [1100, 1269, 1270, 1290, 1366, 1650, 1280]) { await page.setViewportSize({ width, height: 800 });
+for (const width of [1100, 1269, 1270, 1290, 1366, 1459, 1460, 1650, 1280]) { await page.setViewportSize({ width, height: 800 });
   const r = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, autres = A.fighters.filter(f => f.id !== A.active), pv = autres.map(f => f.hp), act = A.fighters.find(f => f.id === A.active), kit = [act.kit, act.hp]; let pire = 1e9, quoi = '';
     act.kit = 1; act.hp = Math.max(1, act.hp - 1);
     const auto = d.arena.auto; // le combat automatique, puis ton tour avec tous ses gestes : se déplacer, attaquer, garde, soin (25/12/2026)
-    for (const seul of [true, false]) for (let morts = 0; morts <= 3; morts++) { d.arena.auto = seul; autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés' + (seul ? '' : ', ' + [...document.querySelectorAll('.bact .sg')].length + ' gestes'); } }
+    // le guerrier qui a le plus de gestes : un taishō engagé (ordre et repli en plus), avec ses cinq chiffres (27/12/2026 : l'INI ajoutée poussait la pause)
+    const type = act.type, engage = act.engage; for (const [t, eng] of [[type, engage], ['roi', true]]) { act.type = t; act.engage = eng; for (const seul of [true, false]) for (let morts = 0; morts <= 3; morts++) { d.arena.auto = seul; autres.forEach((f, i) => { f.hp = i < morts ? 0 : pv[i]; }); d.render(); const b = document.getElementById('aAuto')?.getBoundingClientRect(), m = b ? Math.min(innerWidth - b.right, innerHeight - b.bottom) : -999; if (m < pire) { pire = Math.round(m); quoi = morts + ' tombés' + (seul ? '' : ', ' + [...document.querySelectorAll('.bact .sg')].length + ' gestes'); } } }
+    act.type = type; act.engage = engage;
     autres.forEach((f, i) => { f.hp = pv[i]; }); [act.kit, act.hp] = kit; d.arena.auto = auto; d.render(); return { pire, quoi }; });
   if (r.pire < 10) note('auto', `pause hors de l'écran ou collée au bord en ${width} px : ${JSON.stringify(r)}`); }
 // un guerrier tombé en quittant un ennemi, encore dans la fiche le temps de sa chute, n'est pas aussi dans la file (25/12/2026 : un portrait de trop poussait la pause hors de l'écran)

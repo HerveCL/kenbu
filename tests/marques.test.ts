@@ -14,7 +14,7 @@ describe('repères des figurines', () => {
   it('ennemi visé et survolé : la charge et les dégâts dans le même rectangle, à droite de qui il est', () => {
     const [g, d, ...reste] = rects({ ...base, qui, etat: ['garde'], coup: { pictos: ['charge'], texte: '−5' } });
     expect(reste).toEqual([]);
-    expect(g).toMatch(/^ qui p1"/); expect(g).toContain('wak.'); expect(g).toContain('★★'); expect(g.match(/class="bonp"/g)).toHaveLength(1);
+    expect(g).toMatch(/^ qui p1"/); expect(g).toContain('wak.'); expect(g).not.toContain('class="trp"'); expect(g).toContain('★★'); expect(g.match(/class="bonp"/g)).toHaveLength(1);
     expect(d).toMatch(/^ coup"/); expect(d).toContain('−5'); expect(d.match(/class="bonp"/g)).toHaveLength(1);
   });
   it('un seul rectangle quand il n\'y a qu\'une chose à dire, aucun sinon', () => {
