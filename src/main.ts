@@ -40,6 +40,8 @@ import { survolCase } from './ui/survolCase';
 import { weaponImg } from './ui/weaponImages';
 import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, emblemeTitre, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
+import { armePrise } from './ui/armePrise';
+import type { Arme } from './engine/armesClan';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
 import { presentation, papierTroupe } from './ui/troupes';
@@ -96,7 +98,7 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
  *  Une autre partie commencée depuis le menu annule ce qui restait à jouer dans l'ancienne. */
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
 /** Bataille de campagne finie sur le plateau, sans combat dans l'arène (objectif rempli, combats réglés tout seuls) : l'étendard y dit aussi ce qu'elle rapporte. */
-let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
+let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number; armes?: Arme[] } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
 function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; piege = null; retirerEmbuscade(); quitterGuide(); }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
@@ -1157,11 +1159,12 @@ function guetter() {
 }
 /** Étendard et gains à la fin d'un combat (Hervé, 23/12/2026) ; rangés dès qu'on continue. */
 function finDeCombat() {
-  if (finPlateau) { gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
+  if (finPlateau) { armePrise(finPlateau, () => finPlateau!.armes || []); gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
   const v = !coupEssai && arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
   const koku = piege ? () => (gagneCombat(A!) ? { total: PRISE, parEnnemi: 0 } as GainKoku : null) : () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
+  armePrise(A, () => koku()?.armes || [], attente); // avant les gains, qui lui laissent la place
   const plan = (x: number, y: number) => { const m = ($('board') as unknown as SVGSVGElement).getScreenCTM(); return m && new DOMPoint(x, y).matrixTransform(m); };
   gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
     id => { const f = Arena.fighter(A!, id)!; return a3d && want3d() ? a3d.dessusPion(id) : plan(acx(f.x), acy(f.x, f.y) - 24); },
@@ -1182,7 +1185,7 @@ function afterCombats() {
     if (g.winner !== null) {
       const camp = campagneEnCours();
       if (kokuVu || !camp?.current) return bilanCampagne();
-      finPlateau = { fighters: (g.fallen || []).map(f => ({ owner: f.owner, hp: 0 })), koku: gainsKoku(camp, g, campReports).total };
+      finPlateau = { fighters: (g.fallen || []).map(f => ({ owner: f.owner, hp: 0 })), ...(({ total, armes }) => ({ koku: total, armes }))(gainsKoku(camp, g, campReports)) };
       busy = false; sel = null; jouer(g.winner === 0 ? 'A23' : 'A24'); render(); return;
     }
   } else if (g.winner !== null && !guide) store.del(SAVE_KEY);

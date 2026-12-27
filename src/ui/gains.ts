@@ -30,16 +30,21 @@ export function gainsChamp(combat: object | null, lire: () => GainsChamp, attent
       places.push({ el: d, ou, w: d.offsetWidth, h: d.offsetHeight });
     };
     G.xp.forEach((g, i) => poser(texteXp(g), () => tete(g.id), i));
-    if (G.parEnnemi) G.tombes.forEach((c, i) => poser(`+${G.parEnnemi} <em>${kokuIcon(22)}</em>`, () => { const p = sol(c); return p && { x: p.x, y: p.y + 26 }; }, G.xp.length + i));
+    // une arme gagnée tient le milieu du champ : le riz se lit alors sur l'étendard
+    if (G.parEnnemi && document.getElementById('prise')?.hidden !== false) G.tombes.forEach((c, i) => poser(`+${G.parEnnemi} <em>${kokuIcon(22)}</em>`, () => { const p = sol(c); return p && { x: p.x, y: p.y + 26 }; }, G.xp.length + i));
   }
   placerGains();
 }
 /** Suit la caméra : rappelé à chaque dessin de l'arène. */
 export function placerGains() {
   if (!places.length) return;
+  // l'arme gagnée passe avant : une étiquette qui tomberait dessus s'efface, le bilan la redira
+  const pris = document.getElementById('prise'), z = pris && !pris.hidden ? pris.getBoundingClientRect() : null;
   const r = document.getElementById('gains')!.getBoundingClientRect(), l = places.flatMap(p => { const o = p.ou(); p.el.hidden = !o; return o ? [{ el: p.el, x: o.x - r.left, y: o.y - r.top, w: p.w, h: p.h }] : []; });
   // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements ; aucune ne sort par le haut (fenêtre basse, caméra tournée)
   const haut = (e: Etiquette) => { e.y = Math.max(e.y, e.h); };
   l.forEach(e => { Object.assign(e, { w: e.w - 56, h: e.h - 16 }); haut(e); });
-  ecarter(l).forEach(haut); l.forEach(e => { e.el.style.transform = `translate(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px) translate(-50%,-100%)`; });
+  ecarter(l).forEach(haut); l.forEach(e => {
+    e.el.style.visibility = z && e.x + r.left + e.w / 2 > z.left && e.x + r.left - e.w / 2 < z.right && e.y + r.top > z.top && e.y + r.top - e.h < z.bottom ? 'hidden' : '';
+    e.el.style.transform = `translate(${e.x.toFixed(1)}px,${e.y.toFixed(1)}px) translate(-50%,-100%)`; });
 }

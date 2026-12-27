@@ -3,6 +3,7 @@ import * as S from './board';
 import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
 import * as C from './campaign';
 import { MOVE, mvtArme } from './arena';
+import { type Arme, prisA, toutes } from './armesClan';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', 'PV +2', 'ATT +1', 'DÉF +1'];
@@ -25,7 +26,7 @@ export function caracteristiques(m: Parameters<typeof S.stats>[0], arme: S.Weapo
   return [c('Attaque', s.att, sain.att, 0), c('Défense', s.def, sain.def, d(W.defMod || 0)), c('Dégâts', s.dmg, sain.dmg, sain.dmg), c('Initiative', s.init, sain.init, d(W.init)), c('Mouvement', mvtBlesse, mvt, wm)];
 }
 export interface GainXp { id: number; xp: number; /** nouveau niveau, s'il vient d'être atteint */ niveau?: number; /** ce qu'il apporte */ bonus?: string }
-export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number }
+export interface GainKoku { total: number; /** koku par ennemi tombé (0 après une défaite) */ parEnnemi: number; /** armes de valeur gagnées, s'il y en a */ armes?: Arme[] }
 
 /** La partie telle qu'elle sera une fois ce combat compté. */
 function apres(g: Game, c: Combat, res: CombatResult): { g: Game; report: CombatReport } {
@@ -42,7 +43,14 @@ export function gainsXp(g: Game, c: Combat, res: CombatResult): GainXp[] {
 }
 /** Koku d'une bataille de campagne finie (`g.winner` connu). */
 export function gainsKoku(camp: C.Campaign, g: Game, reports: CombatReport[]): GainKoku {
-  return { total: C.outcome(camp, g, reports).koku, parEnnemi: g.winner === 0 ? C.primeEnnemi(camp) : 0 };
+  const o = C.outcome(camp, g, reports), armes = armesGagnees(camp, o);
+  return { total: o.koku, parEnnemi: g.winner === 0 ? C.primeEnnemi(camp) : 0, ...(armes.length ? { armes } : {}) };
+}
+/** Armes de valeur que cette bataille apporte au clan (Hervé, 27/12/2026) : la lame de renom d'un château pris, puis l'arme du chef tué. Le résultat est appliqué à une copie : ce sont exactement celles que le clan recevra. */
+export function armesGagnees(camp: C.Campaign, o: ReturnType<typeof C.outcome>): Arme[] {
+  if (!o.won || camp.genre) return [];
+  const c = S.clone(camp), avant = new Set(toutes(c).map(a => a.id)); C.accept(c, S.clone(o));
+  return toutes(c).filter(a => !avant.has(a.id) && (a.chateau || prisA(a))).sort((a, b) => +!!b.chateau - +!!a.chateau);
 }
 /** Koku si ce combat, le dernier du tour, finit la bataille ; null si elle continue : on ne promet rien, une défaite ne rapporte que sa retraite.
  *  `avant` : combats déjà comptés dans `g` ; `duTour` : combien d'entre eux sont de ce tour. */
