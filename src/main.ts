@@ -4,6 +4,7 @@ import { aspectAdverse, poserAdversaire, SANS_CLAN } from './ui/blason';
 import { PRISE, combat as combatDeRoute, graine, tomber, type Bande } from './engine/embuscades';
 import { newCampaign } from './engine/campaign';
 import { effacerEmbuscade, ouvrirEmbuscade, poserEmbuscade, retirerEmbuscade } from './ui/embuscade';
+import { robeDe } from './ui/robes';
 import { poserSaison, saisonOn, saisonPartie } from './ui/saisons';
 import { fondOn, lieuPartie, poserLieu } from './ui/lieux';
 import './style.css';
@@ -266,7 +267,7 @@ function drawVillage() {
   const h = hiverMikawa!, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
   S.useGame(h.g); b3d.setVisible(true);
   b3d.update({ terrainKey: 'hiver-mikawa', radius: S.radius(), shape: h.g.shape || 'hex', cells: S.CELLS.slice(), terrain: h.g.terrain, pays: h.g.pays, zone: S.zoneOf, sel: null, marks: [],
-    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: PLACES[i][0], z: PLACES[i][1], regard: PLACES[i][2] * Math.PI / 180 } })) });
+    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, robe: robeDe({ ...m, id: m.cid, owner: 0 }), q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: PLACES[i][0], z: PLACES[i][1], regard: PLACES[i][2] * Math.PI / 180 } })) });
   b3d.cadrer(VUE_HIVER);
 }
 function village(hommes: NonNullable<typeof hiverMikawa>['hommes'] | null, pret?: () => void) {
@@ -297,7 +298,7 @@ function drawBoard() {
   const groups: Record<string, Unit[]> = {};
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
-  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, robe: robeDe(u), q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
   b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
   if (g.phase === 'placement' && ouverte !== g && !enChargement()) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
@@ -1234,7 +1235,7 @@ function drawArena() {
     $('board').innerHTML = '';
     a3d.update({ key: arenaKey(A), scenes: (coupEssai || commandes.scenes && !atelier) && !view.auto && !guide, replies: A.fighters.filter(o => o.replie), passage: A.passage, riposte: A.riposte, w: AW, h: AH, terrain: A.terrain, obs: [...A.obs], reach: [...reach.values()].map((c: Arena.Pos) => ({ x: c.x, y: c.y })),
       figs: A.fighters.filter(Arena.debout).map(o => { const t = tg.find(z => z.id === o.id);
-        return { id: o.id, owner: o.owner, type: o.type, weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), bande: !!o.bande, garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
+        return { id: o.id, owner: o.owner, type: o.type, robe: robeDe(o), weapon: o.weapon, x: o.x, y: o.y, hp: o.hp, max: o.max, level: o.level, active: !!f && o.id === f.id, focus: o.id === arenaFocus, course: Arena.course(o), cible: !!t, cote: Arena.coteActif(A, o), bande: !!o.bande, garde: !!o.garde, rempart: Arena.rempart(A, o), ordre: A.ordre?.a === o.id }; }) });
     suivreSouris(); // l'arène a changé sous la souris
     return;
   }
