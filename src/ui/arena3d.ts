@@ -15,7 +15,7 @@ import { weaponPicto } from './weaponArt';
 import { currentTheme } from './theme';
 import { bindZoomPan, orbitDir, clampOrbit } from './zoomPan';
 import type { Etiquette } from './etiquettes';
-import { camGoal, camOn, camWider, camAt, camMs, OVERVIEW, type CamView } from './arenaCam';
+import { camGoal, camOn, camAt, camMs, COMBAT_ZOOM, OVERVIEW, type CamView } from './arenaCam';
 import { pcLook, isBig, safeNdc, areneStyle, fondStyle, herbesOn } from './decor3d';
 import { natureArena, obstacleForet, solVersion, solRepeat, SOL_PEINT, SOL_MOYENNE, type SolCouche } from './nature3d';
 import { Backdrop } from './fond3d';
@@ -415,6 +415,8 @@ export class Arena3D {
   private manual = false; // le joueur a zoomé ou déplacé la vue : la caméra ne bouge plus toute seule jusqu'à « Vue d'ensemble »
   private parked: number | null = null; // « Vue d'ensemble » demandée pendant l'action de ce pion : la caméra repart au pion suivant
   private camNow: CamView = OVERVIEW; private camTo: CamView = OVERVIEW;
+  private zoomCombat = COMBAT_ZOOM; // le même d'un bout à l'autre du combat ; il ne baisse que si les cases d'un pion très rapide n'y tiennent pas, et ne remonte pas ensuite
+  private vuePour: number | null = null; // pion pour lequel la vue a été choisie en dernier
   private glide: { from: CamView; t0: number; dur: number } | null = null;
   private held: { id: number; turn: number | null } | null = null; // pion cliqué par le joueur : la vue reste sur lui jusqu'au pion suivant
   private free = { x: 0, z: 0 }; // écart déjà pris par la vue quand le joueur saisit la caméra : pas de saut au premier glissement
@@ -470,14 +472,11 @@ export class Arena3D {
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => dist(f, act!), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
     const { ex, ez } = arSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, around = act ? [...near, ...foes.filter(f => f.cible), ...v.reach].map(at) : [];
-    let to = camGoal(on, around, half, this.camTo);
-    if (on && !this.turned()) { // cases dorées et cibles vraiment à l'écran, pas sous le bandeau : sinon la vue s'élargit
-      const vus = [on, ...around], was = this.camNow; // les essais ci-dessous déplacent la caméra : on la remet où elle était
-      if (to === this.camTo && !this.fits(to, vus)) to = camGoal(on, around, half, OVERVIEW);
-      while (to.zoom > 1 && !this.fits(to, vus)) to = camWider(to, half);
-      this.showCam(was); this.placeCam();
-    }
+    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, cases = act ? v.reach.map(at) : [], autour = [...near, ...foes.filter(f => f.cible)].map(at);
+    const nouveau = (act?.id ?? null) !== this.vuePour; this.vuePour = act?.id ?? null;
+    // cases claires vraiment à l'écran, pas sous le bandeau ; les essais déplacent la caméra : on la remet où elle était
+    const was = this.camNow, to = camGoal(on, cases, autour, half, this.camTo, this.zoomCombat, nouveau, this.turned() ? undefined : (vue, pts) => this.fits(vue, pts));
+    if (on) { this.showCam(was); this.placeCam(); if (!this.turned()) this.zoomCombat = Math.max(1.05, Math.min(this.zoomCombat, to.zoom)); }
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
@@ -504,7 +503,7 @@ export class Arena3D {
   }
   /** Le joueur prend la caméra en main (molette, glisser), puis la rend (« Vue d'ensemble », ou dézoom complet) : elle repart au pion suivant. */
   private takeOver() { this.manual = true; this.glide = null; this.held = null; this.free = { x: Math.abs(this.pan.x), z: Math.abs(this.pan.z) }; }
-  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.parked = this.prevActive?.id ?? null; }
+  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.vuePour = null; this.parked = this.prevActive?.id ?? null; }
   /** Un réglage partagé des matières a changé (atelier) : refait l'image. */
   redessiner() { this.request(); }
   /** Retour à la vue d'ensemble de toute l'arène. */
@@ -893,7 +892,7 @@ export class Arena3D {
     // « tombait » une seconde au début : bug vu par Hervé le 19/12/2026 ; les numéros des pions repartent de zéro à chaque combat)
     const fresh = v.key !== this.key;
     if (fresh) {
-      this.key = v.key; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
+      this.key = v.key; this.zoomCombat = COMBAT_ZOOM; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
       [...this.partants, ...this.gisants].forEach(p => this.figGroup.remove(p.e.obj)); this.partants = []; this.gisants = [];

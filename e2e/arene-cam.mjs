@@ -48,11 +48,12 @@ if (!em.n || em.faux.length) note('emblème', 'rond de clan encore là, ou embl�
 await page.keyboard.press(' '); await page.waitForTimeout(150); let c = await cam(); const coin = c.corner;
 if (c.zoomed || c.ov) note('caméra', 'Espace ne montre pas toute l\'arène ' + JSON.stringify(c));
 await page.evaluate(() => { window.kenbuFast = false; }); await arene();
-c = await camPosee(); let pres = c.now.zoom; if (c.cases.length) note('caméra', 'case(s) dorée(s) sous le bandeau ou hors de l\'écran ' + JSON.stringify(c)); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
+c = await camPosee(); let pres = c.now.zoom; const zooms = [pres.toFixed(3)]; if (c.cases.length) note('caméra', 'case(s) dorée(s) sous le bandeau ou hors de l\'écran ' + JSON.stringify(c)); if (!c.follows || !c.vis || c.ov) note('caméra', 'pion qui joue hors de la vue, ou bouton « Vue d\'ensemble » sans raison ' + JSON.stringify(c));
 await page.screenshot({ path: 'shots/desktop-camera.png' });
 await page.evaluate(() => { window.kenbuFast = true; }); // tours suivants sans attente : à chaque fois le pion qui joue est à l'écran
 for (let k = 0; k < 6; k++) { if (!(await page.$('#aPass:not([disabled])'))) break; await page.click('#aPass'); await page.waitForTimeout(250);
-  c = await camPosee(); pres = Math.max(pres, c.now.zoom); if (!c.vis || c.cases.length) note('caméra', 'pion suivant ou ses cases dorées hors de la vue ' + JSON.stringify(c)); }
+  if (await page.$('#aNext')) break; c = await camPosee(); zooms.push(c.now.zoom.toFixed(3)); pres = Math.max(pres, c.now.zoom); if (!c.vis || c.cases.length) note('caméra', 'pion suivant ou ses cases dorées hors de la vue ' + JSON.stringify(c)); }
+if (new Set(zooms).size > 1) note('caméra', 'effet de zoom d\'un pion à l\'autre : ' + zooms.join(' ')); // Hervé, 27/12/2026 : elle suit sans avancer ni reculer
 if (!(pres > 1.05)) note('caméra', 'ne s\'approche jamais du pion qui joue');
 // pion posé partout dans l'arène : aucune case dorée hors de l'écran ou sous le bandeau (la perspective montre moins de cases devant) ;
 // déplacement fait (`moved`), plus de case dorée : le pion lui-même reste en vue, même quand les autres sont à l'autre bout de l'arène
