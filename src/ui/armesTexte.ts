@@ -1,5 +1,5 @@
 /* Kenbu – mots des armes du clan (planches montrées à Hervé le 26/12/2026) : ce qu'est chaque arme, à quoi on la reconnaît, et qui l'a portée. */
-import { type Arme, type Facture, type Forge, type Porteur, batailles, estLame, prisA, sensDe } from '../engine/armesClan';
+import { type Arme, type Facture, type Forge, type Porteur, batailles, estLame, prisA, repriseA, sensDe } from '../engine/armesClan';
 import { WEAPONS } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
 import { saisonEtape } from '../engine/campaign';
@@ -36,7 +36,7 @@ const POIGNEE = ['corde de chanvre', 'cuir laqué', 'soie brune', 'soie bleu nui
 export const deNom = (nom: string) => (/^[aeiouyâêîôûéèāēīōū]/i.test(nom) ? 'd\'' : 'de ') + nom;
 export const mot = (a: Arme) => WEAPONS[a.type].name.toLowerCase();
 /** Son nom : son surnom, sinon « Le katana de Genta », d'après celui qui la porte ou l'a portée en dernier. */
-export const nomArme = (a: Arme) => a.surnom || (a.porteurs.length ? `Le ${mot(a)} ${deNom(a.porteurs.at(-1)!.name)}` : WEAPONS[a.type].name);
+export const nomArme = (a: Arme) => { const p = a.porteurs.filter(x => x.fin?.quoi !== 'repris').at(-1); return a.surnom || (p ? `Le ${mot(a)} ${deNom(p.name)}` : WEAPONS[a.type].name); };
 export const sens = (a: Arme) => (a.surnom ? `« ${sensDe(a.surnom)} »` : '');
 const facture = (a: Arme) => (estLame(a.type) ? 'forge ' + FORGE[a.facture as Forge].lieu : AUTRE[a.facture]!.court);
 /** Sous son nom, dans la liste. */
@@ -59,15 +59,16 @@ const rang = (an: number) => RANG[an - 1] || `${an}e`;
 const maj = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Pourquoi le clan la garde : à qui on l'a prise, combien d'hommes et de batailles ; vide pour une lame de renom que personne n'a encore portée. */
 export function raison(a: Arme): string {
-  const p = prisA(a), n = batailles(a), h = a.porteurs.length - (p ? 1 : 0), nb = NOMBRE[n] || String(n), b = n ? `, ${nb} bataille${n > 1 ? 's' : ''}` : '';
+  const p = prisA(a), r = repriseA(a), n = batailles(a), h = a.porteurs.filter(x => !x.clan).length, nb = NOMBRE[n] || String(n), b = n ? `, ${nb} bataille${n > 1 ? 's' : ''}` : '';
   const pris = p ? `Pris à ${p.name}, chef du clan ${p.clan}.` : '', vie = h ? `${h > 1 ? `${maj(NOMBRE[h] || String(h))} hommes l'ont portée` : 'Un homme l\'a portée'}${b}.` : '';
-  return [pris, vie].filter(Boolean).join(' ');
+  return [pris, vie, r ? `Perdue, puis reprise au clan ${r.clan} en ${r.fin!.province}.` : ''].filter(Boolean).join(' ');
 }
 /** Une ligne par porteur : ses batailles avec elle, et comment il l'a quittée. */
 export function vieAvec(c: Campaign, p: Porteur): string {
   const n = p.batailles, b = n ? `${maj(NOMBRE[n] || String(n))} bataille${n > 1 ? 's' : ''}.` : '', f = p.fin;
   if (!f) return `Depuis le ${rang(p.annee)} printemps. ${b || 'Pas encore de bataille.'}`;
   if (f.quoi === 'pris') return `Chef du clan ${p.clan}, tué en ${f.province}.`;
+  if (f.quoi === 'repris') return `Guerrier du clan ${p.clan}, tué en ${f.province}.`;
   const quand = f.step !== undefined ? SAISON[saisonEtape(c, f.step)] : '';
   const fin = f.quoi === 'mort' ? `Tombé en ${f.province}, le ${rang(f.annee)} ${quand}.` : f.quoi === 'adieu' ? `Il a quitté l'armée, le ${rang(f.annee)} hiver.` : 'Il a pris une autre arme.';
   return `${b} ${fin}`.trim();

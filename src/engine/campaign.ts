@@ -13,6 +13,7 @@ import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, porteurActuel, precieuse, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Recit } from './recit';
+import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
 
@@ -23,6 +24,8 @@ export const stepsOf = (c: { nodes: MapNode[]; genre?: 'provinces' }) => (c.genr
 export const capFor = (step: number, steps = STEPS) => (steps === CONQUETE.length ? 6 + Math.min(step, 2) : step < 2 ? 6 : step < steps - 1 ? 7 : 8);
 /** Chances de survie d'un pion tombé, selon que son camp a gagné ou perdu le combat où il est tombé (Hervé : 75 % / 25 %, puis 50 % en cas de défaite, règle « retraite » du 21/12/2026). */
 export const SURVIVE = { won: 0.75, lost: 0.5 };
+/** Chance de revenir pour l'homme qui couvre la retraite ; tous les autres rentrent (Hervé, 27/12/2026). */
+export const COUVRE = 0.25;
 export const MAX_WOUNDS = 2;
 /** Kits de soin offerts : le clan en a au moins 2 au début de chaque bataille (Hervé, 25/12/2026 : les PV perdus ne reviennent plus entre deux combats). */
 export const KITS_START = 2;
@@ -121,6 +124,8 @@ export interface Campaign {
   memorial: { name: string; type: UnitType; province: string; portrait?: number; annee?: number; xp?: number; weapon?: WeaponKey; batailles?: number; /** son arme, si elle est revenue au clan (numéro) */ arme?: number; /** mort une année d'avant */ vieux?: boolean }[];
   /** Armes du clan que personne ne porte (armesClan.ts) ; numéro de la dernière forgée, lames de renom gagnées et surnoms déjà donnés. */
   ratelier?: Arme[]; nextArme?: number; renoms?: number; surnoms?: string[];
+  /** Lames perdues dans une défaite, qui peuvent reparaître (lamePerdue.ts) ; dernière année où l'une d'elles a reparu. */
+  egarees?: LamePerdue[]; lameVue?: number;
   /** Les années du clan (Hervé, 26/12/2026 ; annees.ts). Année en cours, de 1 à 4 (absente : la première). */
   annee?: number;
   /** Années perdues à la suite : à la deuxième, le shogun reprend les terres. */
@@ -141,7 +146,7 @@ export interface Campaign {
   /** Dernier enregistrement (absent : avant le 27/12/2026) : l'accueil range les parties de la plus récente à la plus ancienne. */
   date?: number;
   /** Bataille en cours : nœud, clan avant la bataille (pour la recommencer en mode normal) et si elle a déjà été recommencée. */
-  current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean; /** homme resté à la ferme pendant cette bataille (cid) */ absent?: number; /** dernier coup décisif de la bataille : une image en reste ; `heros` : celui de nos hommes qui a mis fin à ce combat */ coup?: { nous: boolean; heros?: string } };
+  current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean; /** homme resté à la ferme pendant cette bataille (cid) */ absent?: number; /** lame perdue qu'un ennemi porte dans cette bataille */ lame?: LamePerdue; /** dernier coup décisif de la bataille : une image en reste ; `heros` : celui de nos hommes qui a mis fin à ce combat */ coup?: { nous: boolean; heros?: string } };
   /** Lieu sans combat où le clan se trouve (prix du village, événement du sanctuaire). */
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
   /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
@@ -356,6 +361,7 @@ export function enter(c: Campaign, id: number): Game | null {
   }
   c.current = { node: id, before: JSON.parse(JSON.stringify(c.clan)), beforeKoku: c.koku, beforeKits: c.kits, retried: false };
   const ferme = resteALaFerme(c); if (ferme) c.current.absent = ferme.cid;
+  const lame = tirerLame(c, n); if (lame) c.current.lame = lame;
   return battle(c);
 }
 /** Qui porte les kits de soin (cid → nombre) : un par troupe, d'abord celles choisies au camp, puis le taishō et les plus précieuses
@@ -378,6 +384,7 @@ export function battle(c: Campaign): Game {
   const part = c.clan.filter(m => m.cid !== c.current!.absent), kitOf = porteurs(c, part);
   autoPlace(g, 0, part.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid), renom: m.arme?.qualite === 'renom' })), rand);
   setupEnemy(g, c, n, rand);
+  const porte = lameEnFace(c, n); if (porte) g.units.find(u => u.owner === 1 && u.name === porte.name)!.revealed = true; // l'arrivée l'a nommé : on sait ce qu'il porte
   g.phase = 'placement';
   return g;
 }
@@ -391,8 +398,12 @@ export function armeeEnnemie(c: Campaign, n: MapNode): (ClanEntry & Identity)[] 
   (c.anciensChefs || []).forEach(k => evites.add(k));
   Object.entries(c.chefs || {}).forEach(([id, l]) => { if (+id !== n.id) l.forEach(k => evites.add(k)); });
   fillIdentities<Identity>([...c.clan, ...(c.village || []), ...armee], rng(c.seed * 389 + n.id * 31 + 5), evites, n.clan);
+  const a = lameIci(c, n)?.arme, qui = a && tenant(armee, a); if (a && qui) { qui.weapon = a.type; if (a.qualite === 'renom') qui.renom = true; }
   return armee;
 }
+const lameIci = (c: Campaign, n: MapNode) => (c.current?.node === n.id ? c.current.lame : undefined);
+/** L'ennemi qui porte une lame perdue du clan dans la bataille en cours. */
+export const lameEnFace = (c: Campaign, n: MapNode) => { const l = lameIci(c, n); return l && tenant(armeeEnnemie(c, n), l.arme); };
 /** Celui qui mène une armée : son taishō, sinon l'homme de plus haut rang ; à égalité, le premier. */
 export const chef = <T extends { type: UnitType }>(armee: T[]): T => armee.reduce((a, b) => (cost(b.type) > cost(a.type) ? b : a));
 /** Pose l'armée ennemie et l'objectif de la bataille. */
@@ -424,13 +435,26 @@ export interface Outcome {
   lordDead: boolean; canRetry: boolean;
   /** Chef ennemi tué dans une bataille gagnée : le clan prend son arme. */
   prise?: { name: string; type: UnitType; portrait?: number; weapon: WeaponKey };
+  /** Ennemi tué dans une bataille gagnée avec une lame perdue du clan : elle revient. */
+  reprise?: { name: string; type: UnitType; portrait?: number };
   /** Pendant l'histoire de la première année : le seigneur ennemi est mort au combat, on rend son corps et ses sabres. */
   seigneurMort?: boolean;
 }
 /** Koku par ennemi vaincu dans la bataille en cours, si elle est gagnée. */
 export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
-/** Conséquences d'une bataille finie : XP, sort des pions tombés (75 % / 25 %), blessures, koku. Ne change rien tant qu'on n'appelle pas accept. */
-export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome & { members: Member[] } {
+/** Après une défaite, ceux qui peuvent couvrir la retraite des autres : au moins une étoile, et au moins un compagnon à sauver (Hervé, 27/12/2026). Vide : rien à demander. */
+export function couvreurs(c: Campaign, g: Game, reports: CombatReport[]): Member[] {
+  if (g.winner === 0) return [];
+  const la = presents(c, g, reports), debout = (m: Member) => g.units.some(u => u.owner === 0 && u.cid === m.cid);
+  return la.filter(m => level(m.xp) >= 2 && la.some(x => x !== m && !debout(x)));
+}
+/** Les hommes de cette bataille, debout ou tombés, avec l'expérience qu'ils y ont gagnée. */
+export function presents(c: Campaign, g: Game, reports: CombatReport[]): Member[] {
+  const vus = [...g.units, ...reports.flatMap(r => r.dead)].filter(u => u.owner === 0);
+  return c.clan.filter(m => m.cid !== c.current!.absent).map(m => ({ ...m, xp: vus.find(u => u.cid === m.cid)?.xp ?? m.xp }));
+}
+/** Conséquences d'une bataille finie : XP, sort des pions tombés (`SURVIVE`), blessures, koku. Ne change rien tant qu'on n'appelle pas accept. */
+export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui qui couvre la retraite (cid), voir couvreurs */ couvre?: number): Outcome & { members: Member[] } {
   const n = node(c, c.current!.node), won = g.winner === 0;
   const rand = rng(c.seed * 557 + n.id * 13 + assaut(c) + (c.current!.retried ? 99 : 0));
   const members: Member[] = JSON.parse(JSON.stringify(c.clan));
@@ -440,13 +464,15 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
     if (m.cid === c.current!.absent) return;
     if (m.batailles !== undefined) m.batailles++;
     const alive = g.units.find(u => u.owner === 0 && u.cid === m.cid);
-    if (alive) { m.xp = alive.xp; return; }
+    if (alive) { m.xp = alive.xp; if (m.cid !== couvre) return; }
     const rep = reports.find(r => r.dead.some(d => d.owner === 0 && d.cid === m.cid));
     const fell = rep?.dead.find(d => d.cid === m.cid);
     if (fell) m.xp = fell.xp;
     const sideWon = rep ? (rep.attackers.some(u => u.cid === m.cid) ? rep.attWin : !rep.attWin) : won;
-    if (rand() < (sideWon ? SURVIVE.won : SURVIVE.lost)) {
+    const sauve = couvre !== undefined && m.cid !== couvre; // un compagnon tient le passage : tous les autres rentrent
+    if (rand() < (sauve ? 1 : couvre === m.cid ? COUVRE : sideWon ? SURVIVE.won : SURVIVE.lost)) {
       const w = pick(WOUND_KEYS, rand);
+      if (sauve && m.wounds.length >= MAX_WOUNDS) return; // une blessure de plus l'aurait tué
       m.wounds.push(w);
       if (m.wounds.length <= MAX_WOUNDS) { res.wounded.push({ name: m.name, wound: w }); return; }
     }
@@ -458,7 +484,9 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[]): Outcome 
   res.koku = won ? (GAINS.victoire + GAINS.ennemi * res.kills) * mult + (res.goal ? OBJECTIVE_KOKU : 0) : GAINS.defaite;
   if (won && c.genre) { res.recolte = [...prises(c), n].reduce((a, p) => a + recolteDe(p.province), 0); res.koku += res.recolte; }
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
-  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name))) {
+  const tue = (m: { name?: string }) => reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name)), porte = won && lameEnFace(c, n);
+  if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
+  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name) {
     if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
     else res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon };
   } }
@@ -477,9 +505,16 @@ export const saisonEtape = (c: Campaign, step: number) => saisonDu(jourEtape(ste
 function armeDuMort(c: Campaign, n: MapNode, a: Arme | undefined, xp: number, gagnee: boolean): number | undefined {
   if (!a) return undefined;
   porteurActuel(a)!.batailles++; rendre(a, { quoi: 'mort', province: n.province, step: n.step, annee: c.annee || 1 });
-  if (!gagnee || (level(xp) < 2 && !precieuse(a))) return undefined;
+  if (level(xp) < 2 && !precieuse(a)) return undefined;
   surnommer(c, a, surnomPour(c, a, xp, { saison: saisonEtape(c, n.step), terre: n.relief }));
+  if (!gagnee) { egarer(c, n, a, a.porteurs.at(-1)!.name); return undefined; } // restée là-bas : elle reparaîtra peut-être
   (c.ratelier ||= []).push(a); return a.id;
+}
+/** La lame perdue revient au clan, avec l'ennemi qui la portait dans la liste de ses porteurs. */
+function reprendre(c: Campaign, n: MapNode, l: LamePerdue, p: NonNullable<Outcome['reprise']>) {
+  const an = c.annee || 1;
+  l.arme.porteurs.push({ name: p.name, type: p.type, portrait: p.portrait, clan: n.clan, annee: an, batailles: 0, fin: { quoi: 'repris', province: n.province, step: n.step, annee: an } });
+  (c.ratelier ||= []).push(l.arme); const mort = c.memorial.find(d => !d.vieux && d.name === l.nom); if (mort) mort.arme = l.arme.id;
 }
 /** L'arme du chef ennemi tué, forgée chez lui. */
 function prendre(c: Campaign, n: MapNode, p: NonNullable<Outcome['prise']>) {
@@ -491,10 +526,11 @@ function prendre(c: Campaign, n: MapNode, p: NonNullable<Outcome['prise']>) {
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node), coup = c.current!.coup, avant = new Set((c.ratelier || []).map(a => a.id)), menait = c.clan.find(m => m.cid === c.lord)?.name;
   const tombes = o.dead.map(d => c.clan.find(m => m.name === d.name)?.arme);
-  const absent = c.current!.absent;
+  const absent = c.current!.absent, lame = c.current!.lame;
   c.clan = o.members; c.clan.forEach(m => { if (m.cid === absent) return; delete m.neuf; if (m.arme) porteurActuel(m.arme)!.batailles++; });
   o.dead.forEach((d, i) => { const arme = armeDuMort(c, n, tombes[i], d.xp || 0, o.won); c.memorial.push({ ...d, province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) }); });
   if (o.prise) prendre(c, n, o.prise);
+  if (o.reprise && lame) reprendre(c, n, lame, o.reprise);
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));

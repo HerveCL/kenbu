@@ -379,6 +379,7 @@ function pages(c: C.Campaign) {
     if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
   }
 }
+let couvertes = 0; const lames = { vues: 0, reprises: 0 };
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
 function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN, recit: !!process.env.RECIT })) {
   if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
@@ -393,7 +394,10 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
       for (;;) {
         g.phase = 'play'; reps = []; let t = 0;
         while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? 'normal' : ai).forEach(p => S.move(g!, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t + tries * 5003, { 0: 'normal', 1: ai }))); }
-        const o = C.outcome(c, g, reps);
+        let o = C.outcome(c, g, reps); // COUVRE=oui : le moins aguerri de ceux qui le peuvent couvre chaque retraite
+        const q = process.env.COUVRE === 'oui' && !o.canRetry ? C.couvreurs(c, g, reps).filter(m => m.cid !== c.lord).sort((a, b) => a.xp - b.xp)[0] : undefined;
+        if (q) { o = C.outcome(c, g, reps, q.cid); couvertes++; }
+        if (c.current!.lame) { lames.vues++; if (o.reprise) lames.reprises++; }
         if (o.canRetry) { g = C.retry(c); tries++; continue; } // autre hasard au 2e essai : sinon l'IA rejoue exactement la même défaite
         battles++; if (o.won) wins++;
         const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
@@ -459,7 +463,7 @@ export function hiverIA(c: C.Campaign) {
     let r = campaign(i, ai), k = 0; const c = r.c;
     while (k++ < 12) {
       const b = c.annees![c.annees!.length - 1], suite = c.annees!.length > 1 && !c.annees![c.annees!.length - 2].gagnee;
-      appendFileSync(sortie, JSON.stringify({ i, an: b.annee, gagnee: b.gagnee, rejouee: suite, batailles: r.battles, gagnees: r.wins, xp: c.clan.map(m => m.xp), village: (c.village || []).length, koku: c.koku, status: c.status }) + '\n');
+      appendFileSync(sortie, JSON.stringify({ i, an: b.annee, gagnee: b.gagnee, rejouee: suite, batailles: r.battles, gagnees: r.wins, xp: c.clan.map(m => m.xp), village: (c.village || []).length, koku: c.koku, status: c.status, couvertes, lames: { ...lames } }) + '\n');
       if (c.status !== 'en_cours' || b.annee >= fin) break;
       hiverIA(c); r = campaign(i + c.annees!.length * 1000, ai, c);
     }

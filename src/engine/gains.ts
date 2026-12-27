@@ -3,7 +3,7 @@ import * as S from './board';
 import type { Combat, CombatReport, CombatResult, Game, Unit } from './board';
 import * as C from './campaign';
 import { MOVE, mvtArme } from './arena';
-import { type Arme, prisA, toutes } from './armesClan';
+import { type Arme, prisA, repriseA, toutes } from './armesClan';
 
 /** Ce que rapporte chaque niveau (rien au niveau 1). */
 export const LEVEL_GAIN = ['', '', 'PV +2', 'ATT +1', 'DÉF +1'];
@@ -46,11 +46,11 @@ export function gainsKoku(camp: C.Campaign, g: Game, reports: CombatReport[]): G
   const o = C.outcome(camp, g, reports), armes = armesGagnees(camp, o);
   return { total: o.koku, parEnnemi: g.winner === 0 ? C.primeEnnemi(camp) : 0, ...(armes.length ? { armes } : {}) };
 }
-/** Armes de valeur que cette bataille apporte au clan (Hervé, 27/12/2026) : la lame de renom d'un château pris, puis l'arme du chef tué. Le résultat est appliqué à une copie : ce sont exactement celles que le clan recevra. */
+/** Armes de valeur que cette bataille apporte au clan (Hervé, 27/12/2026) : la lame de renom d'un château pris, puis l'arme du chef tué et la lame perdue qu'on reprend. Le résultat est appliqué à une copie : ce sont exactement celles que le clan recevra. */
 export function armesGagnees(camp: C.Campaign, o: ReturnType<typeof C.outcome>): Arme[] {
   if (!o.won || camp.genre) return [];
   const c = S.clone(camp), avant = new Set(toutes(c).map(a => a.id)); C.accept(c, S.clone(o));
-  return toutes(c).filter(a => !avant.has(a.id) && (a.chateau || prisA(a))).sort((a, b) => +!!b.chateau - +!!a.chateau);
+  return toutes(c).filter(a => !avant.has(a.id) && (a.chateau || prisA(a) || repriseA(a))).sort((a, b) => +!!b.chateau - +!!a.chateau);
 }
 /** Koku si ce combat, le dernier du tour, finit la bataille ; null si elle continue : on ne promet rien, une défaite ne rapporte que sa retraite.
  *  `avant` : combats déjà comptés dans `g` ; `duTour` : combien d'entre eux sont de ce tour. */

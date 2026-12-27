@@ -1482,15 +1482,16 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 window.kenbuDebug = { campDebug, get vueFixe() { return !!b3d?.vueFixe; }, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
-  /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres). */
-  campFinish(won: boolean, fallen = 0, xp = 0, indemnes = false) {
+  /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres, tues = les ennemis sont tombés au combat). */
+  campFinish(won: boolean, fallen = 0, xp = 0, indemnes = false, tues = false) {
     if (!campBattle) return false;
     if (placing && placing.length) { S.autoPlace(g, 0, placing); placing = []; }
     const mine = g.units.filter(u => u.owner === 0).sort((x, y) => S.TYPES[x.type].cost - S.TYPES[y.type].cost);
+    const reports = tues ? [{ q: 0, r: 0, terrain: 'plaine' as TerrainKey, attackers: [], defenders: [], attWin: true, log: [], dead: g.units.filter(u => u.owner === 1) }] : [];
     const gone = new Set(won ? mine.slice(0, fallen).map(u => u.id) : mine.map(u => u.id));
     if (!indemnes) g.units = g.units.filter(u => (won ? u.owner === 0 : u.owner === 1) && !gone.has(u.id));
     if (xp) g.units.forEach(u => { u.xp = (u.xp || 0) + xp; });
-    g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, []); return true;
+    g.winner = won ? 0 : 1; finPlateau = null; campBattle = false; loadSettings(); battleOver(g, reports); return true;
   }, get game() { return g; }, aiWaits, get arena() { return arena; }, get selected() { return sel; }, get arenaFocus() { return arenaFocus; }, get guide() { return guide; }, newGame, render, S, Arena, TEAM, portraitsLoaded, portraitCount,
   /** Tests : l'adversaire (ou le combat automatique) reprend la main dans une arène posée à la main. */
   reprendreArene: () => arenaTick(),
