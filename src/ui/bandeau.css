@@ -30,7 +30,7 @@ html[data-pc=N] .bin .selchip.empty{color:var(--d);white-space:normal;max-width:
 html[data-pc=N] .bin .bid{flex:none;width:292px;margin-left:16px;display:block}
 html[data-pc=N] .bin .bnm{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;white-space:nowrap}
 html[data-pc=N] .bin .bnm .who{font:700 22px/1.1 Faustina,serif;color:var(--t);flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis}
-html[data-pc=N] .bin .bty{order:3;flex:0 0 100%;display:flex;align-items:center;gap:8px;min-width:0;color:var(--d)}html[data-pc=N] .bin .bty>span{overflow:hidden;text-overflow:ellipsis}html[data-pc=N] .bin .bty .rank{flex:none;color:var(--toi);margin:0}html[data-pc=N] .bin .p1 .bty .rank{color:var(--lui)}
+html[data-pc=N] .bin .bty{order:3;flex:0 0 100%;display:flex;align-items:center;gap:8px;min-width:0;color:var(--d)}html[data-pc=N] .bin .bty>span{overflow:hidden;text-overflow:ellipsis}html[data-pc=N] .bin .bty .rank{flex:none;color:var(--toi);margin:0}html[data-pc=N] .bin .bty .trp{flex:none;color:var(--t)}html[data-pc=N] .bin .p1 .bty .rank{color:var(--lui)}
 html[data-pc=N] .bin .bxp{font-size:17px;letter-spacing:1px;color:var(--t)}html[data-pc=N] .bin .bxp i{font-style:normal;opacity:.45}
 html[data-pc=N] .bin .bpv{display:flex;align-items:center;gap:12px;margin-top:4px}html[data-pc=N] .bin .bpv>b{font-size:17px;line-height:1;white-space:nowrap}html[data-pc=N] .bin .bpv>b small{font-size:17px;font-weight:400;color:var(--d)}
 html[data-pc=N] .bin .bst{display:flex;margin-left:8px}
