@@ -64,7 +64,7 @@ try {
     ok(await page.evaluate(() => document.querySelector('[data-lvl].on').dataset.lvl) === 'difficile' && await reglages(page) === 'difficile/auto', 'les réglages du joueur reviennent');
     await page.keyboard.press('Escape'); await page.click('#aNew'); ok(!await page.isVisible('#modal') && await page.isVisible('#randClan'), 'la question n’est posée qu’une fois');
     // toujours accessible depuis les règles ; « Jouer sans aide » enlève les papiers, pas la bataille
-    await page.keyboard.press('Escape'); await page.click('#aHelp'); await page.screenshot({ path: 'shots/guide-regles.png' }); await page.click('#guideGo'); ok(await etape(page) === 'pose' && await page.isHidden('#accueil'), 'relancée depuis les règles');
+    await page.keyboard.press('Escape'); await page.click('#aDecouvrir'); await page.click('#aHelp'); await page.screenshot({ path: 'shots/guide-regles.png' }); await page.click('#guideGo'); ok(await etape(page) === 'pose' && await page.isHidden('#accueil'), 'relancée depuis les règles');
     await page.click('#guideMuet'); ok(await etape(page) === null, '« Jouer sans aide » enlève le papier'); await page.click('#autoPlace'); await page.click('#start'); ok(await etape(page) === null && await page.evaluate(() => window.kenbuDebug.game.units.length) === 6, 'la bataille continue sans aide');
     await page.keyboard.press('Escape'); await page.click('#aBack'); ok(await page.isVisible('#actionbar'), 'le menu et « Reprendre » marchent pendant la bataille guidée');
     await page.context().close();

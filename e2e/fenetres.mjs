@@ -39,7 +39,7 @@ async function tour(width, height) {
   await page.addInitScript(() => { if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', JSON.stringify({ viewMode: '2d' })); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
-  await click('#aHelp');
+  await click('#aDecouvrir'); await click('#aHelp');
   // règles du jeu (Hervé, 23/12/2026) : 9 chapitres sans sceau, une flèche de chaque côté, le clavier, les noms des chapitres ; les films tournent
   const chapitre = () => page.evaluate(() => [...document.querySelectorAll('.rchap button')].findIndex(b => b.classList.contains('on')) + 1), regles = m => note('regles' + suf, m);
   for (let i = 1; i <= 9; i++) {
@@ -70,7 +70,7 @@ async function tour(width, height) {
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowLeft'); if (await chapitre() !== 8) regles('flèches du clavier : chapitre ' + await chapitre());
   await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
-  await click('#aNew'); await verifie('premiere-bataille', '#modalBody', 1); await click('#guideNon'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
+  await click('#aRetour'); await click('#aNew'); await verifie('premiere-bataille', '#modalBody', 1); await click('#guideNon'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
   await verifie('partie-vide', '.dpage', 0);
   { // clan vide : les cinq troupes se présentent, chacune sous sa tuile, sans rien toucher (choix A d'Hervé, 26/12/2026)
     const t = page.viewportSize(), colonnes = async l => { for (const m of await page.evaluate(() => { const e = [], q = x => x.getBoundingClientRect(), pied = q(document.querySelector('.dpied')).top; for (const d of document.querySelectorAll('.dpres [data-pres]')) { const n = d.dataset.pres, a = q(document.querySelector(`[data-add=${n}]`)), b = q(d);

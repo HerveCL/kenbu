@@ -42,7 +42,7 @@ async function noOverflow(page, name, what) {
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aCamp,aProv,aNew,aClans,aHelp,aIntro,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aCamp,aProvNew,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
@@ -327,8 +327,9 @@ const objectif = async ([kind, [width, height]]) => {
     return { grand: q('#objectif').classList.contains('grand'), t: q('#objectif .oe').textContent, w: o.width, marge, sous, px: parseFloat(getComputedStyle(q('#objectif .oe')).fontSize), aide: q('#objectif .btip').textContent }; });
   if (!gr.grand || gr.w < 330 || gr.marge < 2 || gr.sous || gr.px < 15 || !(kind === 'col' ? /pendant 6 tours/ : /bord opposé/).test(gr.t) || !/Vaincre toute l'armée.*5 koku/.test(gr.aide)) note(name, 'rouleau ouvert en grand ' + JSON.stringify(gr));
   await page.screenshot({ path: `shots/${name}-placement.png` });
-  await page.click('#autoPlace'); await page.waitForTimeout(600);
-  if (await page.evaluate(() => document.querySelector('#objectif').getBoundingClientRect().width > 230)) note(name, 'le rouleau ne reprend pas sa petite taille');
+  await page.click('#autoPlace');
+  // il rapetisse en 0,45 s, bien plus sur une machine lente : on attend sa petite taille au lieu de compter le temps (26/12/2026)
+  await page.waitForFunction(() => document.querySelector('#objectif').getBoundingClientRect().width <= 230).catch(() => note(name, 'le rouleau ne reprend pas sa petite taille'));
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.goal3d().etendard);
   const v = await page.evaluate(() => { const d = window.kenbuDebug, b = e => document.querySelector(e).getBoundingClientRect(), o = b('#objectif'), t = b('#objectif .otx');
     return { cells: window.kenbu3d.goal3d().cells, w: o.width, cut: [...document.querySelectorAll('#objectif .otx > div')].filter(e => { const r = e.getBoundingClientRect(); return r.left < t.left - 1 || r.right > t.right + 1 || r.top < t.top - 1 || r.bottom > t.bottom + 1; }).map(e => e.textContent), pions: d.game.units.filter(u => { const s = window.kenbu3d.screenOfUnit(u.id), i = b('#objectif .opap'); return s && s.x > i.left - 14 && s.x < i.right + 24 && s.y > i.top - 10 && s.y < i.bottom + 20; }).map(u => u.name), under: ['#menu', '#help'].filter(s => { const r = b(s); return r.bottom > o.top + 30 && r.right > o.left && r.top < o.bottom; }) }; });
