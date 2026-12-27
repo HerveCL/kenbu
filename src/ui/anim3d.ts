@@ -12,7 +12,8 @@ import type { Player, UnitType, WeaponKey } from '../engine/board';
 import { INK } from './estampe3d';
 import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
-import { adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
+import type { Robe } from './robes';
+import { type Adverse, adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
 
 export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde' | 'galop';
 /** Ce que fait la figurine entre deux gestes. */
@@ -24,7 +25,7 @@ export interface BakedAnim {
   lisse?: boolean;
   bones: { n: string; p: number; t: number[]; r: number[]; s: number[] }[]; ibm: string; fps: number; clips: Partial<Record<AnimRole, BakedClip>>;
 }
-export interface AnimFig { shootYaw?: number; foulee?: Partial<Record<AnimRole, number>>; horse?: AnimFig; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
+export interface AnimFig { shootYaw?: number; foulee?: Partial<Record<AnimRole, number>>; horse?: AnimFig; /** cavalier : la même figurine sur chacune des deux robes (robes.ts) */ montures?: Record<Robe, AnimFig>; /** ce que la matière reteint (figurines3d.ts) */ teinte?: Adverse; key: string; geo: THREE.BufferGeometry; mat: THREE.Material; matPlateau?: THREE.Material; outline: THREE.Material; data: BakedAnim; clips: Partial<Record<AnimRole, THREE.AnimationClip>>; ibm: THREE.Matrix4[]; H: number }
 export type AnimLib = Record<string, AnimFig>;
 
 /** Durée voulue de chaque geste en jeu (secondes) : les animations de Meshy sont lentes (coup 2,8 s, chute 3 s). */
@@ -196,7 +197,7 @@ export function prepareAnim(key: string, d: BakedAnim, map: THREE.Texture | null
     });
     clips[role] = new THREE.AnimationClip(role, c.d, tracks);
   });
-  return { key, geo: g, mat: figMaterial(map, relief, adverseDe(key)), outline: outlineMat(0.006 * d.size[1]), data: d, clips, ibm, H: d.size[1] };
+  return { key, geo: g, teinte: adverseDe(key), mat: figMaterial(map, relief, adverseDe(key)), outline: outlineMat(0.006 * d.size[1]), data: d, clips, ibm, H: d.size[1] };
 }
 
 const URLS = import.meta.glob('../assets/figurines-anim/*.json', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -217,19 +218,22 @@ export function loadAnimFigs(): Promise<AnimLib> {
   })).then(e => pairHorses(Object.fromEntries(e)));
   return cache;
 }
+/** Le même cheval, harnaché pour un camp : seule sa matière change. */
+function seller(h: AnimFig, teinte: Adverse): AnimFig { const m = h.mat as THREE.MeshToonMaterial; return { ...h, teinte, mat: figMaterial(m.map, m.normalMap, teinte) }; }
 /** Cavaliers (Hervé, 21/12/2026) : le cavalier et son cheval sont deux figurines animées (« cavalier-<clan> », « cheval-<clan> »),
  *  réunies ici ; un cavalier sans son cheval (ou l'inverse) n'est pas animé : la figurine fixe reste. */
 export function pairHorses(lib: AnimLib): AnimLib {
   const out: AnimLib = {};
   for (const [k, af] of Object.entries(lib)) {
     if (k.startsWith('cheval-')) continue;
-    if (k.startsWith('cavalier-')) { const h = lib['cheval-' + k.slice(9)]; if (!h) continue; af.horse = h; }
+    if (k.startsWith('cavalier-')) { const h = lib['cheval-' + k.slice(9)]; if (!h) continue; af.horse = h; const b = lib['cheval-hishi'], p = lib['cheval-mitsuboshi'], owner = k.endsWith('-hishi') ? 0 : 1;
+      if (b && p) af.montures = { brun: { ...af, horse: seller(b, `brun-${owner}`) }, pommele: { ...af, horse: seller(p, `pommele-${owner}`) } }; }
     out[k] = af;
   }
   return out;
 }
-/** Figurine animée de ce rang et de ce clan, s'il y en a une (sinon la figurine fixe). */
-export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player) { const pret = CORPS_PRETE[type]; return lib?.[figKey(type, owner)] || (pret && lib?.[figKey(pret, owner)]) || null; }
+/** Figurine animée de ce rang et de ce clan, s'il y en a une (sinon la figurine fixe) ; un cavalier monte le cheval de sa robe. */
+export function pickAnim(lib: AnimLib | null, type: UnitType, owner: Player, robe?: Robe) { const pret = CORPS_PRETE[type], af = lib?.[figKey(type, owner)] || (pret && lib?.[figKey(pret, owner)]) || null; return (robe && af?.montures?.[robe]) || af; }
 
 /** Commande d'une figurine animée posée dans la scène. */
 export interface AnimCtl {
@@ -281,7 +285,7 @@ const POSE_CHEVAL = { walk: 0.2, galop: 0.3 };
 const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
 export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Player; weapon?: WeaponKey; radius: number; lines: number; lacquer: number; top: number; /** sur le plateau : figurines plus petites, peinture éclaircie, pas plus courts */ plateau?: boolean; /** arène : ombre douce au lieu de l'anneau du clan */ sansRond?: boolean }) {
-  const peint = (a: AnimFig, clan: Player | null) => (opts.plateau ? (a.matPlateau ??= plateauMaterial((a.mat as THREE.MeshToonMaterial).map, (a.mat as THREE.MeshToonMaterial).normalMap, clan, adverseDe(a.key))) : a.mat);
+  const peint = (a: AnimFig, clan: Player | null) => (opts.plateau ? (a.matPlateau ??= plateauMaterial((a.mat as THREE.MeshToonMaterial).map, (a.mat as THREE.MeshToonMaterial).normalMap, clan, a.teinte)) : a.mat);
   const g = new THREE.Group(); g.name = 'figurine'; g.userData.animated = true;
   const ring = opts.sansRond ? ombrePieds(opts.radius) : groundRing(opts.radius, opts.top); ring.name = 'anneau'; ring.position.y = 0.006; g.add(ring);
   const body = new THREE.Group(); body.name = 'corps'; g.add(body);

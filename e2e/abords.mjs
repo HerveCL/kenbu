@@ -34,7 +34,7 @@ const calme = await ouvrir({ calme: true }); ok(await angle(calme) === 0, 'moins
 const seul = await ouvrir(); await seul.waitForFunction(() => window.kenbu3d.camAngles().tilt === 0, null, { timeout: 60000 }); ok(true, 'sans clic, la caméra revient d’elle-même'); await seul.close();
 const lieu = q => q.evaluate(() => { return window.kenbu3d.decor.getObjectByName('abords')?.userData.lieu; });
 for (const l of ['temple', 'hameau', 'torrent', 'fort']) { const q = await ouvrir({ calme: true, q: '&lieu=' + l }); ok(await lieu(q) === l, 'lieu ' + l); await q.waitForFunction(() => window.kenbu3d.objets === 'ok'); await q.evaluate(() => { window.kenbu3d.orbit(0, -2); window.kenbu3d.renderNow(); }); await q.screenshot({ path: `shots/abords-${l}.png` }); await q.close(); }
-{ const avant = await lieu(p); await p.evaluate(() => localStorage.setItem('kenbu.tuto.v1', '1')); await p.goto(base + '?leger'); await p.waitForSelector('#aResume'); await p.click('#aResume'); await p.waitForFunction(() => window.kenbu3d?.decor); ok(avant && await lieu(p) === avant, 'partie reprise : même lieu (' + avant + ')'); }
+{ const avant = await lieu(p); await p.evaluate(() => localStorage.setItem('kenbu.tuto.v1', '1')); await p.goto(base + '?leger'); await p.waitForSelector('#aCont'); await p.click('#aCont'); await p.waitForFunction(() => window.kenbu3d?.decor); ok(avant && await lieu(p) === avant, 'partie reprise : même lieu (' + avant + ')'); }
 await browser.close(); stop();
 if (errors.length) { console.error(errors.length + ' échec(s)'); process.exit(1); }
 console.log('abords : tout est bon'); process.exit(0);

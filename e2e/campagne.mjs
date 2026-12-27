@@ -42,7 +42,7 @@ async function noOverflow(page, name, what) {
   await page.goto(Q + 'seed=11');
   await page.evaluate(() => { window.kenbuFast = true; });
   const btns = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-  if (btns !== 'aCamp,aProvNew,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
+  if (btns !== 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(name, 'accueil : boutons ' + btns);
   await page.click('#aCamp');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
@@ -127,15 +127,15 @@ async function noOverflow(page, name, what) {
     // retour à l'accueil, puis reprise de la campagne
     await page.click('[data-act=home]');
     const acc = await page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-    if (!/aCampResume/.test(acc)) note(name, 'accueil : pas de « Reprendre la campagne » ' + acc);
-    await page.click('#aCampResume'); await page.waitForSelector('.cmapcv[data-painted]');
+    if (!/^aCont,/.test(acc)) note(name, 'accueil : pas de « Continuer » ' + acc);
+    await page.click('#aCont'); await page.waitForSelector('.cmapcv[data-painted]');
     const re = await page.evaluate(() => window.kenbuDebug.campDebug.c.step);
     if (re !== 1) note(name, 'campagne reprise à la mauvaise étape ' + re);
   } else console.log(name, 'campagne finie dès la 1re bataille :', after.status);
   await ctx.close();
 }
 
-// ---------- « Reprendre la campagne » sur PC : ancienne carte, bataille interrompue, sauvegarde illisible (Hervé, 22/12/2026 : le bouton ne marchait pas) ----------
+// ---------- « Continuer » une campagne sur PC : ancienne carte, bataille interrompue, sauvegarde illisible (Hervé, 22/12/2026 : le bouton ne marchait pas) ----------
 {
   const name = 'reprise', ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   ctx.setDefaultTimeout(30000);
@@ -146,18 +146,18 @@ async function noOverflow(page, name, what) {
   const vieille = JSON.parse(readFileSync('tests/fixtures/campagne-ancienne-carte.json', 'utf8'));
   await charger(vieille);
   if (!/sur 6/.test(await page.textContent('#accueil .accbtns'))) note(name, 'accueil : mauvais nombre d\'étapes pour une campagne en 6');
-  await page.click('#aCampResume'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#aCont'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.screenshot({ path: 'shots/campagne-reprise-ancienne.png' }); await noOverflow(page, name, 'carte');
   // bataille interrompue en fermant la page : on la retrouve à son début
   await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); await page.click('[data-act=arrive]');
   if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
     await page.waitForSelector('#autoPlace'); await page.reload();
-    await page.click('#aCampResume'); await page.waitForSelector('#autoPlace');
+    await page.click('#aCont'); await page.waitForSelector('#autoPlace');
     if (!(await page.evaluate(() => window.kenbuDebug.campBattle))) note(name, 'bataille interrompue pas reprise');
   } else note(name, 'la suite de la campagne d\'essai n\'est pas une bataille');
   // sauvegarde illisible : un message à l'accueil, pas un écran vide, et la sauvegarde reste
   await charger({ ...vieille, nodes: vieille.nodes.map(n => ({ ...n, province: 'Nulle part' })), current: undefined });
-  await page.click('#aCampResume');
+  await page.click('#aCont');
   if (!(await page.isVisible('.accnote'))) note(name, 'sauvegarde illisible : pas de message à l\'accueil');
   if (!(await page.evaluate(() => localStorage.getItem('kenbu.campagne.v1')))) note(name, 'sauvegarde illisible effacée');
   await page.screenshot({ path: 'shots/campagne-reprise-illisible.png' });

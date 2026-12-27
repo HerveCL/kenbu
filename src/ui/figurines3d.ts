@@ -6,6 +6,7 @@
    (Hervé, 18/12/2026 : les 12 aplats de couleur étaient flous et les armures presque invisibles) ; ombrage 3 tons plus doux que le décor.
    Une figurine absente (pas encore modélisée) laisse le pion en bois ; le clan sans figurine prend celle de l'autre clan.
    ?figurines=non : pions en bois partout, pour comparer. Affichage PC seulement. */
+import type { Robe } from './robes';
 import { auChangement, BLASONS, cerneDe } from './blason';
 import * as THREE from 'three';
 import { attendu, insister, jsonDe, nomFichier } from './charger';
@@ -73,23 +74,38 @@ export function figMaterial(map: THREE.Texture | null, relief: THREE.Texture | n
   figMats.push(m); if (lueur) eclairer(m); return m;
 }
 /** Figurines du camp adverse (dessinées pour Mitsuboshi) : les cordons et tissus bleus, puis les vêtements ocre, prennent les couleurs du clan
- *  rencontré ; la robe claire des chevaux devient sombre ; peau, cuir et bois ne changent pas. Réglage commun : tout change d'un coup, sans refaire les figurines. */
-export type Adverse = 'homme' | 'cheval' | null;
-export const adverseDe = (cle: string): Adverse => (!cle.endsWith('-mitsuboshi') ? null : cle.startsWith('cheval') ? 'cheval' : 'homme');
-const ARMURE = { uPart: { value: 0 }, uCordons: { value: new THREE.Vector3() }, uToile: { value: new THREE.Vector3() }, uRobe: { value: new THREE.Vector3() }, uSombre: { value: 1 } };
-auChangement(a => { const c = BLASONS[a].armure; ARMURE.uPart.value = c ? 1 : 0; ARMURE.uSombre.value = c?.plateau ?? 1; if (c) { ARMURE.uCordons.value.set(...c.cordons); ARMURE.uToile.value.set(...c.toile); ARMURE.uRobe.value.set(...c.robe); } });
+ *  rencontré ; peau, cuir et bois ne changent pas. Réglage commun : tout change d'un coup, sans refaire les figurines.
+ *  Chevaux (Hervé, 27/12/2026) : la robe garde toujours sa peinture ; seul le harnais, rouge sur le brun, bleu sur le pommelé, prend la couleur du camp qui le monte. */
+export type Adverse = 'homme' | `${Robe}-${Player}` | null;
+export const adverseDe = (cle: string): Adverse => (!cle.endsWith('-mitsuboshi') ? null : cle.startsWith('cheval') ? 'pommele-1' : 'homme');
+const ARMURE = { uPart: { value: 0 }, uCordons: { value: new THREE.Vector3() }, uToile: { value: new THREE.Vector3() }, uSombre: { value: 1 } };
+auChangement(a => { const c = BLASONS[a].armure; ARMURE.uPart.value = c ? 1 : 0; ARMURE.uSombre.value = c?.plateau ?? 1; if (c) { ARMURE.uCordons.value.set(...c.cordons); ARMURE.uToile.value.set(...c.toile); } });
+/** Couleur du harnais de chaque camp ; `uPart` nul : ce cheval porte déjà la bonne. */
+const HARNAIS: Record<'hishi' | 'mitsuboshi', [number, number, number]> = { hishi: [0.72, 0.22, 0.18], mitsuboshi: [0.37, 0.46, 0.6] };
+const harnais = (c: [number, number, number]) => ({ uPart: { value: 1 }, uCordons: { value: new THREE.Vector3(...c) } });
+const SELLES = { 'brun-0': harnais(HARNAIS.hishi), 'pommele-0': harnais(HARNAIS.hishi), 'brun-1': harnais(HARNAIS.mitsuboshi), 'pommele-1': harnais(HARNAIS.mitsuboshi) };
+SELLES['brun-0'].uPart.value = 0;
+auChangement(a => { const c = BLASONS[a].armure; (['brun-1', 'pommele-1'] as const).forEach(k => SELLES[k].uCordons.value.set(...(c?.cordons || HARNAIS.mitsuboshi))); SELLES['pommele-1'].uPart.value = c ? 1 : 0; });
 interface Sh { uniforms: Record<string, unknown>; fragmentShader: string }
-function reteindre(sh: Sh, adverse: 'homme' | 'cheval') {
+const EMISSIF = `#ifdef USE_EMISSIVEMAP
+  totalEmissiveRadiance *= mix(texture2D(emissiveMap, vEmissiveMapUv).rgb, diffuseColor.rgb, uPart);
+#endif`;
+function reteindre(sh: Sh, adverse: NonNullable<Adverse>) {
+  if (adverse !== 'homme') { // cheval : le harnais seul
+    Object.assign(sh.uniforms, SELLES[adverse]);
+    sh.fragmentShader = 'uniform float uPart; uniform vec3 uCordons;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  if (uPart > 0.) { vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); float mx = max(max(a.r, max(a.g, a.b)), .01), l = dot(a, vec3(.3, .59, .11));
+  float cuir = ${adverse.startsWith('brun') ? 'smoothstep(.4, .55, (a.r - a.b) / mx) * (1. - smoothstep(.17, .25, (a.g - a.b) / max(a.r - a.b, .01)))' : 'smoothstep(.06, .16, (a.b - a.r) / mx)'};
+  diffuseColor.rgb = pow(clamp(mix(a, uCordons * (.42 + .95 * l), cuir), 0., 1.), vec3(2.2)); }`).replace('#include <emissivemap_fragment>', EMISSIF);
+    return;
+  }
   Object.assign(sh.uniforms, ARMURE);
-  sh.fragmentShader = 'uniform float uPart, uSombre; uniform vec3 uCordons, uToile, uRobe;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  sh.fragmentShader = 'uniform float uPart, uSombre; uniform vec3 uCordons, uToile;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
   if (uPart > 0.) { vec3 a = pow(diffuseColor.rgb, vec3(1. / 2.2)); float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b)), l = dot(a, vec3(.3, .59, .11));
   float bleu = smoothstep(.03, .13, (a.b - a.r) / max(mx, .01));
-  float ocre = ${adverse === 'homme' ? 'step(a.b, a.r) * smoothstep(.2, .32, (mx - mn) / max(mx, .01)) * smoothstep(.55, .68, (a.g - a.b) / max(a.r - a.b, .01))' : '0.'};
-  ${adverse === 'cheval' ? 'float robe = (1. - bleu) * (1. - smoothstep(.12, .3, (mx - mn) / max(mx, .01))) * smoothstep(.22, .45, l); a = mix(a, uRobe * (.25 + .95 * l), robe);' : ''}
+  float ocre = step(a.b, a.r) * smoothstep(.2, .32, (mx - mn) / max(mx, .01)) * smoothstep(.55, .68, (a.g - a.b) / max(a.r - a.b, .01));
   a = mix(a, uCordons * (.42 + .95 * l), bleu); a = mix(a, uToile * (.3 + .95 * l), ocre);
-  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`).replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
-  totalEmissiveRadiance *= mix(texture2D(emissiveMap, vEmissiveMapUv).rgb, diffuseColor.rgb, uPart);
-#endif`);
+  diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`).replace('#include <emissivemap_fragment>', EMISSIF);
 }
 /** Figurines du plateau, deux fois plus petites (Hervé, 23/12/2026) : peinture plus claire, et parties sombres de l'armure tirées vers la
  *  couleur du clan, sinon les daimyō faisaient une tache noire. L'arène garde la peinture d'origine. */
@@ -101,7 +117,7 @@ export function plateauMaterial(map: THREE.Texture | null, relief: THREE.Texture
   { vec3 a = pow(diffuseColor.rgb, vec3(.72 / 2.2)); float l = dot(a, vec3(.3, .59, .11));
   a = mix(vec3(l), a, 1.18);
   ${c ? `a = mix(a, vec3(${c}) * (.35 + 1.5 * l), ${adverse ? '(1. - uPart) * ' : ''}.28 * (1. - smoothstep(.25, .55, l)));` : ''}
-  ${adverse ? 'a *= uSombre;' : ''}
+  ${adverse === 'homme' ? 'a *= uSombre;' : ''}
   diffuseColor.rgb = pow(clamp(a, 0., 1.), vec3(2.2)); }`); if (adverse) avant.call(m, sh, r); };
   m.customProgramCacheKey = () => 'plateau-' + clan + adverse; return m;
 }
