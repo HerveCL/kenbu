@@ -382,6 +382,7 @@ function pages(c: C.Campaign) {
 let couvertes = 0; const lames = { vues: 0, reprises: 0 };
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
 function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN, recit: !!process.env.RECIT })) {
+  if (process.env.REDEVANCE === 'non') C.REDEVANCE.seuil = 9999; // mesure : sans la part du shogun
   if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
   let battles = 0, wins = 0, guard = 0;
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
@@ -416,6 +417,14 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
   }
   return { c, battles, wins };
 }
+test('la redevance du shogun (Hervé, 27/12/2026) : la moitié de ce qui dépasse 15 koku, à la fin de chaque saison, une seule fois, et rien de ce qui est dépensé avant', () => {
+  const c = C.newCampaign({ seed: 5, clan: CLAN }), va = (step: number, koku: number) => { c.step = step; c.koku = koku; return C.redevance(c); };
+  expect([2, 4, 6].map(s => va(s, 40))).toEqual([12, 12, 12]); expect([0, 1, 3, 5, 7].map(s => va(s, 40))).toEqual([0, 0, 0, 0, 0]);
+  expect([0, 15, 16, 17, 104].map(k => va(2, k))).toEqual([0, 0, 0, 1, 44]);
+  expect(va(2, 21)).toBe(3); C.buyKit(c); expect(C.redevance(c)).toBe(0);
+  va(2, 40); c.path = [c.nodes[0].id]; const n = C.choices(c)[0]; C.enter(c, n.id); expect(c.koku).toBe(28); expect(C.redevance(c)).toBe(0); if (c.current) expect(c.current.beforeKoku).toBe(28); // recommencer ne la reprend pas
+  const p = C.newCampaign({ seed: 5, clan: CLAN, genre: 'provinces' }); p.step = 2; p.koku = 60; expect(C.redevance(p)).toBe(0);
+});
 test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans l\'armée ennemie ; une recrue choisit son visage tant qu\'elle n\'a pas combattu ; un promu garde le sien', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const c = C.newCampaign({ seed, clan: CLAN }); c.memorial = [0, 1, 2, 3].map(n => ({ name: 'Mort', type: 'soldat' as const, province: 'Kai', portrait: (n * 5 + seed) % 19 }));

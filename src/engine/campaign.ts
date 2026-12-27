@@ -341,12 +341,22 @@ export function objectifsUniques(c: Campaign) {
   });
 }
 
+/** La redevance du shogun (choix d'Hervé, 27/12/2026 : les koku s'accumulaient) : à la fin de chaque saison, au départ vers la suivante,
+ *  il prend la moitié de ce qui dépasse 15 koku. Annoncée dès le camp : ce qui est dépensé avant ne lui est pas dû. L'hiver a sa propre règle (`TRESOR_HIVER`). */
+export const REDEVANCE = { seuil: 15, part: 2 };
+/** Koku que le shogun prendra au prochain départ ; 0 si aucune saison ne finit, si le trésor est petit, ou dans « Les trois provinces ». */
+export function redevance(c: Campaign): number {
+  if (c.genre || c.current || c.status !== 'en_cours' || ![2, 4, 6].includes(c.step)) return 0;
+  return Math.max(0, Math.floor((c.koku - REDEVANCE.seuil) / REDEVANCE.part));
+}
+
 /** Choisit une province. Bataille : renvoie la partie prête à jouer (ton clan à gauche, camp 0). Village ou sanctuaire : on s'y arrête. */
 export function enter(c: Campaign, id: number): Game | null {
   const n = choices(c).find(x => x.id === id);
   if (!n) throw new Error('Province hors du chemin');
   if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
+  const du = redevance(c); if (du) { c.koku -= du; c.log.push('Redevance du shogun : ' + du + ' koku'); }
   c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c); objectifsUniques(c);
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };

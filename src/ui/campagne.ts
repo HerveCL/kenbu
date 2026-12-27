@@ -482,7 +482,7 @@ function mapBand(sel: MapNode | null) {
     : fact('Terrain', terrain(sel)) + ban;
   const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3>${C.REPERES[sel.province] ? `<p class="repere">${C.REPERES[sel.province]}</p>` : ''}<dl class="pfacts">${chips}</dl>
     ${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
-  const res = `<div class="res"><b>${cc.koku}</b> koku ${kokuIcon(14)}<br>Kits de soin <b>${cc.kits}</b></div>`;
+  const res = `<div class="res"><b>${cc.koku}</b> koku ${kokuIcon(14)}<br>Kits de soin <b>${cc.kits}</b>${redevanceTxt(cc, '<br>')}</div>`;
   const go = sel ? `<button class="go" data-act="go">${depart() ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
   return `<div class="cband"><div class="clan">${pts}</div><div class="sep"></div>${prov}<div class="sep"></div>${res}<button class="camp" data-act="camp">Camp</button>${go}</div>`;
 }
@@ -538,6 +538,9 @@ function drawBilan() {
     <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
 
+/** La redevance du shogun, annoncée avant le départ, au camp et sur la carte : il reste le temps de dépenser. */
+const redevanceTxt = (cc: C.Campaign, avant: string) => { const du = C.redevance(cc), fin = ['du printemps', 'de l\'été', 'de l\'automne'][cc.step / 2 - 1];
+  return du ? `${avant}<small class="du" title="À la fin de chaque saison, le shogun prend la moitié de ce qui dépasse ${C.REDEVANCE.seuil} koku.">Fin ${fin} : le shogun en prend ${du}</small>` : ''; };
 /** Prix en koku : le chiffre et le picto, sans le mot (Hervé, 23/12/2026) ; l'infobulle du geste dit tout. */
 const prix = (n: number) => `<span class="px">${n}${kokuIcon(15)}</span>`;
 /** Geste du camp : verbe et prix dans deux colonnes communes à toutes les lignes, avec son infobulle. */
@@ -608,7 +611,7 @@ function drawCamp() {
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const papierKit = `<div class="dbulle" role="tooltip" id="bulle-kit"><div><b>Kit de soin</b><span>En combat, il rend 3 PV sans coûter le tour. Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus.</span>${kitNon ? `<em>${kitNon}</em>` : ''}</div></div>`;
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}</div></div>
+  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}${vacant ? '' : redevanceTxt(cc, '')}</div></div>
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
     <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>
