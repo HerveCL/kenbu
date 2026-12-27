@@ -57,6 +57,15 @@ test('le domaine envoie gratuitement les hommes qui manquent, sans expérience ;
   const t = A.appeler(c, 'roi'), s = A.appeler(c, 'soldat', 'yumi'); A.armer(c, s.cid, 'kanabo'); A.visageNouveau(c, s.cid, 7); A.nommerNouveau(c, s.cid, 'Tamon'); expect(c.koku).toBeLessThanOrEqual(20); const koku = c.koku;
   A.partir(c); expect([c.koku, c.annee, c.lord, c.clan.map(m => m.xp)]).toEqual([koku, 1, t.cid, [0, 0]]); expect([s.weapon, s.portrait, s.name]).toEqual(['kanabo', 7, 'Tamon']); // année perdue : la même recommence
 });
+test('les prétendants : un homme neuf par troupe, connu avant de le prendre ; celui qu\'on prend est remplacé, celui qu\'on rend revient ; jamais deux fois le même homme', () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const c = neuve(seed); fin(c, true, [c.clan[1].cid]); c.hiver!.partent = []; const P = A.pretendants(c); expect(P.map(p => p.type)).toEqual(S.TYPE_KEYS); expect(A.pretendants(JSON.parse(JSON.stringify(c)))).toEqual(P);
+    const seuls = () => { const k = [...visages(c), ...A.pretendants(c).map(p => cleVisage(0, p.type, p.portrait))], n = [...A.hommes(c), ...A.pretendants(c)].map(x => x.name); expect(new Set(k).size).toBe(k.length); expect(new Set(n).size).toBe(n.length); C.partis(c).forEach(d => expect(k).not.toContain(cleVisage(0, d.type, d.portrait!))); };
+    seuls(); const p = P.find(x => x.type === 'soldat')!, m = A.appeler(c, 'soldat'); expect([m.name, m.portrait]).toEqual([p.name, p.portrait]); seuls(); expect(A.pretendants(c).find(x => x.type === 'soldat')).not.toEqual(p);
+    const m2 = A.appeler(c, 'soldat'); seuls(); A.renvoyer(c, m.cid); expect(A.pretendants(c).find(x => x.type === 'soldat')).toEqual(p); seuls(); expect(A.partants(c)).toEqual([m2]);
+    const q = A.pretendants(c).find(x => x.type === 'monomi')!, mo = A.appeler(c, 'monomi'), autre = A.pretendants(c).find(x => x.type === 'monomi')!; A.visageNouveau(c, mo.cid, autre.portrait); seuls(); expect(q).not.toEqual(autre); // visage choisi dans la galerie : le prétendant en change
+  }
+});
 test('sans taishō, un survivant peut être nommé ; un homme qui a combattu garde son arme et son visage', () => {
   const c = neuve(); fin(c, true, [c.lord]); expect(A.sansChef(c)).toBe(true); expect(A.empeche(c)).toMatch(/taishō/); const m = c.clan[1]; expect(() => A.armer(c, m.cid, 'katana')).toThrow(); expect(() => A.renvoyer(c, m.cid)).toThrow();
   const v = cleVisage(0, m.type, m.portrait!); A.nommerHiver(c, m.cid); expect([m.type, cleVisage(0, 'roi', m.portrait!), A.sansChef(c), A.leveeDepart(c)]).toEqual(['roi', v, false, 5]); expect(() => A.nommerHiver(c, m.cid)).toThrow(); A.partir(c); expect(c.lord).toBe(m.cid);

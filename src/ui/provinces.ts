@@ -54,6 +54,6 @@ export function provincesHtml(c: C.Campaign, sel: C.MapNode | null, W: number, H
     <svg class="pterres" width="${W}" height="${H}"><defs><filter id="pbord" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="4" seed="4"/><feDisplacementMap in="SourceGraphic" scale="${(20 * v.k).toFixed(1)}" xChannelSelector="R" yChannelSelector="G"/></filter></defs>${terres}</svg>${noms}
     <div class="ptitre"><h1>Les trois provinces</h1><p>Plus de terres, plus de riz, plus d'hommes\u00a0: prends les trois provinces voisines.</p></div>
     <div class="pavoir"><span><b>${c.koku}</b> koku ${kokuIcon(18)}</span><span>Ta levée\u00a0: <b>${C.nextCap(c)}</b>${chevIcon(16)}</span></div>
-    <div class="pmenu"><button class="cbtn" data-act="home" title="La conquête est sauvegardée">‹ Accueil</button><button class="cbtn" data-act="recommencer">Recommencer</button></div></div>
+    <div class="pmenu"><button class="cbtn" data-act="home" title="La conquête est sauvegardée">‹ Accueil</button><button class="cbtn" data-act="recommencer">Recommencer</button><button class="cbtn" data-act="hommes" title="Qui compose ton clan, homme par homme">Les hommes du clan</button></div></div>
     <div class="cband pband">${fiche}<span class="pvide"></span><button class="camp" data-act="camp">Camp</button>${sel ? `<button class="go" data-act="go">Attaquer ${sel.province}</button>` : ''}</div>`;
 }

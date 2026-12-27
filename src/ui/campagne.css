@@ -59,7 +59,6 @@
 .campagne .cband .clan{display:flex;gap:8px}
 .campagne .cband .pt{width:62px;text-align:center;font-size:12px;position:relative}
 .campagne .cband .pt .portrait{display:flex;margin:0 auto 4px;border-radius:8px}
-.campagne .cband .pt.lord .portrait{border-color:var(--or)}
 .campagne .cband .pt .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.campagne .cband .pt .rk{color:var(--lmute);font-size:11px}
 .campagne .cband .pt .w{position:absolute;top:-5px;right:-4px;background:#D2392B;color:#fff;font:700 10px sans-serif;border-radius:8px;padding:1px 5px}
 .campagne .sep{width:1px;align-self:stretch;background:#ffffff22}
