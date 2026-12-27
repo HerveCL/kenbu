@@ -247,7 +247,7 @@ export class Board3D {
   private backdrop: Backdrop;
   frames = 0;
 
-  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; onLost: () => void; /** marche écourtée par un clic */ onSkip?: () => void; onView?: (zoomed: boolean) => void }) {
+  constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; /** une page opaque couvre tout l'écran : plus de respiration ni de vent, redessinés pour rien */ couvert?: () => boolean; onLost: () => void; /** marche écourtée par un clic */ onSkip?: () => void; onView?: (zoomed: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(R.pixelRatio);
@@ -898,7 +898,7 @@ export class Board3D {
     let moving = false;
     // un peu de vie (Hervé, 18/12/2026) : les figurines respirent au repos (PC, cadence réduite) et marchent en se balançant
     const calm = this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const breathe = this.big && !calm && this.visible, idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
+    const vivant = this.big && !calm && this.visible, breathe = vivant && !this.opts.couvert?.(), idleTick = breathe && now - this.idleAt >= 1000 / IDLE_FPS;
     let figs = 0;
     this.pawns.forEach((e, id) => {
       const fig = !!e.obj.getObjectByName('corps'); if (fig) figs++;
@@ -937,7 +937,7 @@ export class Board3D {
     if (this.visible) noterImage(now, moving);
     if ((this.dirty || moving || idleTick) && this.visible) this.renderNow();
     this.dirty = false;
-    if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
+    if (moving || (vivant && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
   }
   /** Hauteur du sol du paysage à cet endroit, au moins `y` : les petites figurines gardent les pieds dehors. */
   private auSol(x: number, z: number, y: number) { return this.big && this.sol ? Math.max(y, this.sol(x, z)) : y; }
