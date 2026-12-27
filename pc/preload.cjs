@@ -30,7 +30,7 @@ webFrame.executeJavaScript(`(() => {
     const box = document.createElement('div');
     box.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99999;'
       + 'font:12px/1.3 system-ui,sans-serif;color:#e3d9c0;background:rgba(29,32,35,.8);padding:3px 9px;'
-      + 'border-radius:6px;pointer-events:none;white-space:nowrap';
+      + 'border-radius:6px;pointer-events:none;white-space:nowrap;display:none'; // caché tant qu'on n'appuie pas sur F3
     document.body.appendChild(box);
     let carte = 'inconnue';
     try {

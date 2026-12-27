@@ -152,7 +152,7 @@ export function pawnProfile(H: number): [number, number][] {
 const SOLS_PEINTS = import.meta.glob('../assets/sols/peint-{mousse,vase}*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export class Board3D {
   readonly renderer: THREE.WebGLRenderer;
-  private scene = new THREE.Scene();
+  readonly scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 420);
   private sun: THREE.DirectionalLight;
   private rim: THREE.DirectionalLight;
