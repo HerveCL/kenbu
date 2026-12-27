@@ -20,7 +20,7 @@ const simple = async () => {
   for (const t of ['plaine', 'colline', 'bambou', 'riziere']) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), t); await page.waitForTimeout(200);
     ok(await page.waitForFunction(() => window.kenbuArena3d?.objets === 'ok').then(() => true, () => false), 'arène ' + t + ' : décors posés'); }
   ok(await saison() === s, 'même saison dans l’arène');
-  await page.goto(base + '?leger&seed=77'); await click('#aResume'); await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); ok(await saison() === s, 'même saison en reprenant la partie');
+  await page.goto(base + '?leger&seed=77'); await click('#aCont'); await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); ok(await saison() === s, 'même saison en reprenant la partie');
   await page.context().close(); // sinon elle continue de dessiner et la page suivante peut ne jamais finir de se charger sur GitHub (23/12/2026)
 };
 const campagne = async () => {

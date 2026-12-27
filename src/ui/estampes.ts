@@ -26,7 +26,7 @@ export async function garder(cle: string, c: HTMLCanvasElement): Promise<void> {
   } catch (e) { console.warn('image de la chronique non gardée', e); }
 }
 export async function lire(cle: string): Promise<Blob | null> { try { return await fini((await table('readonly')).get(cle)) || null; } catch { return null; } }
-/** Efface les images des autres campagnes. */
-export async function menage(garde: number | null): Promise<void> {
-  try { const t = await table('readwrite'), l = await fini(t.getAllKeys()); l.forEach(k => { if (garde === null || !String(k).startsWith(garde + '/')) t.delete(k); }); } catch { /* rien à effacer */ }
+/** Efface les images des campagnes finies ou effacées ; `vivantes` : celles qu'on peut encore reprendre. */
+export async function menage(vivantes: number[]): Promise<void> {
+  try { const t = await table('readwrite'), l = await fini(t.getAllKeys()); l.forEach(k => { if (!vivantes.some(v => String(k).startsWith(v + '/'))) t.delete(k); }); } catch { /* rien à effacer */ }
 }
