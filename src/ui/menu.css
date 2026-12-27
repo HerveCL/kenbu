@@ -50,7 +50,7 @@
 @media(max-height:960px){#accueil .acckanji{width:min(20vw,27vh,280px)}#accueil .accbtns{margin-top:12px;gap:2px}#accueil .accbtns button:not(.tuile,.lgo){min-height:40px}}
 @media(max-height:820px){#accueil .accsub{display:none}#accueil .acckanji{width:170px}#accueil .accname{font-size:32px}#accueil .accbtns button:not(.tuile,.lgo){min-height:38px}#accueil .accbtns button.primary{height:54px}#accueil .accou{margin:0 0 8px}}
 /* le plus petit écran accepté : 1 100 × 600 */
-@media(max-height:700px){#accueil{--ti:min(27vw,42vh);--li:72px;padding-top:8px}#accueil .acckanji{width:120px}#accueil .accbtns{margin-top:6px;gap:0}#accueil .accbtns button:not(.tuile,.lgo){min-height:32px;padding-block:2px}#accueil .accbtns button.primary{height:46px}#accueil .accbtns .tuile{padding:6px 6px 8px}.tuile b{margin-top:2px;font-size:22px}}
+@media(max-height:700px){#accueil{--ti:min(27vw,42vh);--li:72px;padding-top:8px}#accueil .acckanji{width:134px}#accueil .accbtns{margin-top:6px;gap:0}#accueil .accbtns button:not(.tuile,.lgo){min-height:32px;padding-block:2px}#accueil .accbtns button.primary{height:46px}#accueil .accbtns .tuile{padding:6px 6px 8px}.tuile b{margin-top:2px;font-size:22px}}
 
 /* ---------- page Options ---------- */
 .modal .card.opts{max-width:1060px;width:100%;height:min(690px,calc(100vh - 48px));display:flex;flex-direction:column}
