@@ -60,7 +60,7 @@ import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, readCampaign, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -208,7 +208,7 @@ function ensure3d() {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
     b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
-    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
+    a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onEstampe: garderCoup, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
 }
@@ -737,11 +737,17 @@ function placeBar(bar: HTMLElement) {
   const next = placing && placing[0], done = clan.length - (placing ? placing.length : 0);
   const typeTag = (t: S.UnitType) => `<span class="utype"><i class="rk">${rankIcon(t, 11)}</i>${S.TYPES[t].long}</span>`;
   const wpn = (k: S.WeaponKey) => `<span class="pwpn">${weaponPicto(k, 18)}${S.WEAPONS[k].name}</span>`;
-  const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : '<div class="pnext"><b>Tous tes pions sont placés.</b></div>';
-  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>DÉF +1</b>.</p>` : '<p class="phint">Tu peux encore les retirer, ou commencer la partie.</p>';
+  const head = next ? `<div class="pnext"><b>À placer : ${esc(next.name || S.TYPES[next.type].name)}</b>${typeTag(next.type)}${wpn(next.weapon)}</div>` : ''; // tous placés : le sceau du milieu le dit déjà
+  const hint = next ? `<p class="phint">Clique sur une case dorée de ta zone (<b>bord rouge</b>${S.shape() === 'allonge' && !want3d() ? ', à gauche' : ''}). Tant qu'il reste dans sa zone, un pion garde <b>DÉF +1</b>.</p>` : '';
   const some = g.units.some(u => u.owner === 0);
   const queue = `<div class="pqueue">${clan.map((c, i) => `<span class="pq ${i < done ? 'done' : i === done ? 'next' : ''}" title="${esc(c.name || S.TYPES[c.type].name)}">${portraitHtml({ ...c, owner: 0 }, i === done ? 88 : 66)}<small>${esc(c.name || S.TYPES[c.type].name)}</small></span>`).join('')}</div>`;
-  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}${next ? '' : sceau('start', 'Commencer')}</div></div>`;
+  bar.innerHTML = `<div class="bin">${queue}<div class="pmid">${head}${hint}</div><i class="bv"></i>${terrChip()}<div class="bact">${next ? '<button id="autoPlace" class="blien">Placement auto</button>' : ''}${some && next ? picto('resetPlace', ANNULER, 'Retirer mes pions', 'Tu recommences le placement depuis le début.') : ''}</div></div>`;
+}
+/** Tous les pions sont placés : le sceau vient au milieu du champ, là où le joueur regarde ; en bas à droite, Hervé le cherchait à chaque partie (26/12/2026). */
+function sceauDepart() {
+  const el = $('pret'), pret = g.phase === 'placement' && !!placing && !placing.length && g.units.some(u => u.owner === 0);
+  if (el.hidden !== pret) return; // déjà dans le bon état : ne pas rejouer son apparition
+  el.hidden = !pret; el.innerHTML = pret ? '<p>Tes hommes sont en place.</p><button id="start" class="psceau">Commencer la bataille</button><button id="resetPlace" class="plien">Replacer mes hommes</button>' : '';
 }
 
 function playPanel() {
@@ -822,6 +828,7 @@ function boardAct(mine: boolean, can: boolean, note: string) {
 }
 function actionBar() {
   const bar = $('actionbar');
+  sceauDepart();
   if (arena) { arenaBar(bar); return; }
   const placeOnBar = g.phase === 'placement';
   bar.classList.toggle('place', placeOnBar);
@@ -969,6 +976,7 @@ function placeButton(id: string) {
 function addLog(s: LogItem) { log.push(s); if (log.length > 200) { log.shift(); logMarks = logMarks.map(x => x - 1); } }
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+$('pret').addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (b) placeButton(b.id); });
 $('panel').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   const d = b.dataset;
@@ -1021,7 +1029,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.add || d.del) jouer('B6'); else if (d.wc) jouer('B7');
   else if (/^(undo|aUndo|resetPlace|keep|campBack)$/.test(b.id)) jouer('B3');
-  else if ((b.classList.contains('primary') || b.classList.contains('bsc')) && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume|Back)$/.test(b.id)) jouer('B2');
+  else if ((b.classList.contains('primary') || b.classList.contains('bsc') || b.classList.contains('psceau')) && b.id !== 'setDone' || /^a(New|Camp|Resume|CampResume|Back)$/.test(b.id)) jouer('B2');
   else if (b.id !== 'aAuto') { // une fenêtre s'ouvre ou se ferme : papier ; sinon, petit toucher
     const avant = $('modal').hidden; setTimeout(() => jouer($('modal').hidden === avant ? 'B1' : 'B5'));
   }
@@ -1098,6 +1106,10 @@ function finDeCombat() {
   gainsChamp(A, () => ({ xp: gainsXp(g, v!.c, Arena.result(A!)), tombes: A!.fighters.filter(f => f.owner === 1 && f.hp <= 0), parEnnemi: koku()?.parEnnemi || 0 }), attente,
     id => { const f = Arena.fighter(A!, id)!; return a3d && want3d() ? a3d.dessusPion(id) : plan(acx(f.x), acy(f.x, f.y) - 24); },
     c => (a3d && want3d() ? a3d.cellScreen(c.x, c.y) : plan(acx(c.x), acy(c.x, c.y))));
+}
+/** L'estampe d'un coup décisif reste dans la chronique de la campagne (Hervé, 26/12/2026). */
+function garderCoup(toile: HTMLCanvasElement, frappeur: number, dernier: boolean) {
+  const f = campBattle && !atelier && arena && arena.A.fighters.find(x => x.id === frappeur); if (f) coupDecisif(toile, f.owner === 0, dernier ? f.name : undefined);
 }
 function bilanCampagne() { finPlateau = null; campBattle = false; loadSettings(); $('modal').hidden = true; finDeCombat(); battleOver(g, campReports); }
 /** Fin du combat : le cri ou le tambour vient après le dernier geste. */
@@ -1298,27 +1310,44 @@ $('help').addEventListener('click', () => showTuto(0));
 
 // ---------- écran d'accueil (images d'Hervé, 18/12/2026) : paysage en fond, titre 剣舞 calligraphié en rouge ----------
 function showAccueil(note = '') {
+  decouvre = false;
   const s = readSave(), cs = readCampaign(), el = $('accueil');
   el.innerHTML = `<picture><img class="accbg" src="${accueilPc}" alt=""></picture>
     <div class="acctop"><img class="acckanji" src="${titreKenbu}" alt="剣舞"><div class="accname">Kenbu</div><div class="accsub">La Guerre des clans</div></div>
-    <div class="accbtns">${menuPrincipal(s, cs)}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
+    <div class="accbtns">${lignesMenu(menuPrincipal(s, cs))}</div>${note ? `<p class="accnote" role="alert">${esc(note)}</p>` : ''}`;
   el.hidden = false;
 }
 function hideAccueil() {
   $('accueil').hidden = true;
   if (menuEnJeu) { menuEnJeu = false; (document.activeElement as HTMLElement | null)?.blur(); for (const fn of enAttente.splice(0)) fn(); }
 }
-/** Le menu principal (version A choisie par Hervé, 22/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement. */
-function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>) {
-  const b = (id: string, t: string, dit = '') => ({ id, t, dit }), l: ReturnType<typeof b>[] = [];
+interface Entree { id: string; t: string; dit?: string; lien?: string; sceau?: boolean; sep?: boolean }
+let decouvre = false; // « Découvrir » est déplié à la place du menu
+/** Une entrée par ligne ; dessous, où on en est et un petit lien pour en commencer une autre ; `sceau` : seulement pour revenir au jeu en pause ; `sep` : un filet avant la ligne. */
+const lignesMenu = (l: Entree[]) => l.map(x => `${x.sep ? '<span class="accsep"></span>' : ''}<button${x.sceau ? ' class="primary"' : ''} id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}${x.lien ? ` · <button class="lien" id="${x.lien}">en commencer une autre</button>` : ''}</span>` : ''}`).join('');
+/** Le menu principal : jouer d'abord, puis « Découvrir », « Options » et « Quitter » (choix D d'Hervé, 26/12/2026). Les trois façons de jouer ont toujours la même forme (cohérence
+    demandée par Hervé, 26/12/2026). En pleine partie, il se pose par-dessus : « Reprendre » y ramène exactement et tient lieu de la ligne du jeu en pause. */
+function menuPrincipal(s: Save | null, cs: ReturnType<typeof readCampaign>): Entree[] {
+  const p = readCampaign('provinces'), pause = !menuEnJeu ? '' : !campBattle ? 'rapide' : campagneEnCours()?.genre ? 'provinces' : 'campagne';
   const pions = (x: Game) => x.phase === 'placement' ? 'placement des pions' : `tour ${Math.floor(x.turnCount / 2) + 1}, ${[0, 1].map(o => x.units.filter(u => u.owner === o).length).join(' pions contre ')}`;
-  if (menuEnJeu) l.push(b('aBack', campBattle ? 'Reprendre la bataille' : 'Reprendre la partie', arena ? 'combat en cours' : pions(g)));
-  else if (s) l.push(b('aResume', 'Reprendre la partie', pions(s.g)));
-  if (cs && !(menuEnJeu && campBattle && !campagneEnCours()?.genre)) l.push(b('aCampResume', 'Reprendre la campagne', `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`));
-  const p = readCampaign('provinces'), n = p ? Camp.prises(p).length : 0;
-  l.push(b('aCamp', cs ? 'Nouvelle campagne' : 'Campagne'), ...(menuEnJeu && campBattle && campagneEnCours()?.genre ? [] : [b('aProv', 'Les trois provinces', p ? `en cours, ${n} sur 3` : '')]), b('aNew', 'Bataille rapide'), b('aClans', 'Les clans'), ...(!usagesVus().length ? [] : [b('aUsages', TITRE_USAGES)]), b('aHelp', 'Règles du jeu'), b('aIntro', 'Revoir l\'introduction'), b('aOpt', 'Options'));
-  l.push(b('aQuit', 'Quitter'));
-  return l.map((x, i) => i ? `<button id="${x.id}">${x.t}${x.dit ? `<small>${x.dit}</small>` : ''}</button>` : `<button class="primary" id="${x.id}">${x.t}</button>${x.dit ? `<span class="accou">${x.dit}</span>` : ''}`).join('');
+  /** Une façon de jouer : commencée, le clic la reprend et le lien en commence une autre ; sinon le clic la commence. */
+  const jeu = (t: string, neuf: string, reprise: string, dit: string | null | undefined | false): Entree => dit ? { id: reprise, t, dit, lien: neuf } : { id: neuf, t };
+  const l: Entree[] = [
+    ...(pause !== 'campagne' ? [jeu('Campagne', 'aCamp', 'aCampResume', cs && `étape ${Math.min(cs.step + 1, Camp.stepsOf(cs))} sur ${Camp.stepsOf(cs)}`)] : []),
+    ...(pause !== 'provinces' ? [jeu('Les trois provinces', 'aProvNew', 'aProv', p && `${Camp.prises(p).length} prise${Camp.prises(p).length > 1 ? 's' : ''} sur 3`)] : []),
+    ...(pause !== 'rapide' ? [jeu('Bataille rapide', 'aNew', 'aResume', s && pions(s.g))] : []),
+    { id: 'aDecouvrir', t: 'Découvrir', sep: true }, { id: 'aOpt', t: 'Options' }, { id: 'aQuit', t: 'Quitter' }];
+  if (pause) l.unshift({ id: 'aBack', t: 'Reprendre', sceau: true, dit: `${{ rapide: 'bataille rapide', provinces: 'les trois provinces', campagne: 'campagne' }[pause]}, ${arena ? 'combat en cours' : pions(g)}`, lien: { rapide: 'aNew', provinces: 'aProvNew', campagne: 'aCamp' }[pause] });
+  return l;
+}
+/** « Découvrir » : tout ce qui se lit ou se regarde. Toute nouvelle page de ce genre s'ajoute ici, jamais au menu lui-même. */
+const menuDecouvrir = (): Entree[] => [{ id: 'aHelp', t: 'Règles du jeu' }, { id: 'aClans', t: 'Les clans' }, ...(usagesVus().length ? [{ id: 'aUsages', t: TITRE_USAGES }] : []), { id: 'aIntro', t: 'Revoir l\'introduction' }, { id: 'aRetour', t: 'Retour', sep: true }];
+/** Le menu se déplie sur place : les lignes de « Découvrir » remplacent celles du menu, sans fenêtre ; « Retour » ou Échap y ramène. */
+function deplier(oui: boolean) {
+  decouvre = oui; const el = document.querySelector<HTMLElement>('#accueil .accbtns'); if (!el) return;
+  el.innerHTML = oui ? `<h2 class="acctit">Découvrir</h2>${lignesMenu(menuDecouvrir())}` : lignesMenu(menuPrincipal(readSave(), readCampaign()));
+  el.classList.remove('change'); void el.offsetWidth; el.classList.add('change');
+  $(oui ? 'aHelp' : 'aDecouvrir').focus();
 }
 /** Quitter : la version PC ferme sa fenêtre ; sur le web, une page n'a pas le droit de se fermer seule, on dit donc comment finir (Hervé, 22/12/2026). */
 function quitter() {
@@ -1334,13 +1363,14 @@ function ouvrirMenu() { if (atelier) { quitterAtelier(); return; } menuEnJeu = g
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
   if (!$('modal').hidden) { if (!$('accueil').hidden && document.querySelector('#modal #guideNon')) $('modal').hidden = true; else document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
-  if (!$('accueil').hidden) { if (menuEnJeu) hideAccueil(); return; }
+  if (!$('accueil').hidden) { if (decouvre) deplier(false); else if (menuEnJeu) hideAccueil(); return; }
   if (!$('campagne').hidden) { document.querySelector<HTMLElement>('.campagne:not(.marche) [data-act=home]')?.click(); return; }
   if (arena && ordonne !== null) { choisirOrdre(false); return; }
   ouvrirMenu();
 });
 $('accueil').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
+  if (b.id === 'aDecouvrir' || b.id === 'aRetour') { deplier(b.id === 'aDecouvrir'); return; }
   if (b.id === 'aClans') { ouvrirClans('#aClans'); return; }
   if (b.id === 'aUsages') { ouvrirUsages('#aUsages'); return; }
   if (b.id === 'aHelp') { showTuto(0); return; }
@@ -1353,8 +1383,8 @@ $('accueil').addEventListener('click', e => {
   hideAccueil();
   if (b.id === 'aResume') { resumeGame(); return; }
   if (b.id === 'aCampResume') { resumeCampaign(); return; }
-  if (b.id === 'aProv' && readCampaign('provinces')) { resumeCampaign('provinces'); return; }
-  conquete = b.id === 'aProv'; campSetup = conquete || b.id === 'aCamp';
+  if (b.id === 'aProv') { resumeCampaign('provinces'); return; }
+  conquete = b.id === 'aProvNew'; campSetup = conquete || b.id === 'aCamp';
   if (campSetup) { newGame(); preloadCampaign(); }
   newChosen = true; render();
 });

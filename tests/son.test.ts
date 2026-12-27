@@ -22,7 +22,10 @@ describe('bruitages', () => {
     const lic = readFileSync('tools/sons/licences.csv', 'utf8').split('\n');
     readFileSync('tools/sons/recette.txt', 'utf8').split('\n').filter(l => l && l[0] !== '#').forEach(l => {
       const [k, id] = l.split('|').map(s => s.trim());
-      expect(lic.some(x => x.startsWith(k + ' ') && x.includes(id + '.mp3') && x.includes('publicdomain/zero')), k).toBe(true);
+      // un son composé (gros tambour) : chacun des coups dont il est fait doit avoir sa licence
+      const sources = id.startsWith('gros-') ? [...readFileSync('tools/sons/guerre.py', 'utf8').matchAll(/lire\((\d+)/g)].map(m => m[1]) : [id];
+      expect(sources.length, k).toBeGreaterThan(0);
+      for (const n of sources) expect(lic.some(x => x.startsWith(k + ' ') && x.includes(';' + n + '.mp3') && x.includes('publicdomain/zero')), k + ' ' + n).toBe(true);
     });
   });
   it('le coup claque à l\'impact, et la voix du blessé vient après', () => {

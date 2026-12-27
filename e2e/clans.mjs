@@ -10,7 +10,7 @@ async function tour(width, height) {
   const ctx = await nav.newContext({ viewport: { width, height }, reducedMotion: 'reduce' }), page = await ctx.newPage(); page.setDefaultTimeout(process.env.CI ? 90000 : 30000);
   const dit = m => { erreurs.push(m); console.log('✗', width, ':', m); }; page.on('pageerror', e => dit('erreur JS ' + e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1')); await page.goto(base + '?leger&seed=5');
-  await page.click('#aClans');
+  await page.click('#aDecouvrir'); await page.click('#aClans');
   for (const nom of ['Hishi', 'Mitsuboshi', 'Kurogane', 'Yukishiro']) {
     if (nom === 'Mitsuboshi') await page.keyboard.press('ArrowRight'); else await page.click(`.clnom:has-text("${nom}")`);
     await page.waitForFunction(() => [...document.querySelectorAll('#clans img')].every(i => i.complete && i.naturalWidth)); await page.screenshot({ path: `shots/clans-${nom}-${width}.png` });
