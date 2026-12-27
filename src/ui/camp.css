@@ -6,7 +6,7 @@
 #campagne .kokp{flex:none;vertical-align:-.12em}
 #campagne .sheet:has(.campement){width:min(1600px,calc(100vw - 40px))}
 .campement{--cv:88px;--cp:46px;--c:166px}
-.campement button{min-height:0;border:0;background:none;box-shadow:none;color:var(--sepia);font:inherit;letter-spacing:0;text-shadow:none;text-transform:none}
+.campement button:where(:not(.dtuile *)){min-height:0;border:0;background:none;box-shadow:none;color:var(--sepia);font:inherit;letter-spacing:0;text-shadow:none;text-transform:none}
 .campement button:not(.btn):focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 #campagne .campement h2{display:flex;align-items:flex-end;justify-content:space-between}#campagne .campement h2.shop{margin-top:22px}
 .campement .cclan{display:flex;align-items:center;gap:10px}.campement .cren{display:flex;align-items:baseline;gap:6px;font:400 15px/1 Faustina,serif}.campement .cren b{font:700 22px/1 Faustina,serif}.campement .chevs{align-self:center;margin-right:8px}
@@ -59,36 +59,33 @@
 /* recruter et s'équiper */
 /* le taishō est mort : une phrase à la place du recrutement, le geste est sur chaque survivant */
 #campagne .campement .vacant{margin:14px 0 20px}#campagne .campement .vacant h2{display:block;border:0;font-size:22px;margin:0}#campagne .campement .vacant p{font-size:22px;margin:4px 0 0}
-.campement .crec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;padding-top:6px}
-.campement .it{--c:104px;display:flex;align-items:center;gap:14px;min-width:0;min-height:112px}.campement .it .cg{flex:none}.campement .it .carmes{grid-template-columns:repeat(5,32px);gap:2px}
-.campement .off .cpor{mix-blend-mode:multiply;filter:grayscale(.5) opacity(.5)}.campement .off .cinf{opacity:.8}
+/* les tuiles de la composition du clan (depart.css), plus basses, avec le prix à la suite des chevrons ; leur papier s'ouvre vers le haut */
+.campement .drec{padding:12px 0 6px}.campement .drec button{height:84px;padding:0 14px;color:var(--sepia);column-gap:12px}.campement .drec .trp{width:38px;height:38px}
+.campement .drec button>img{grid-row:1/3;align-self:center;width:50px;height:50px;object-fit:contain;mix-blend-mode:multiply}.campement .drec button:disabled>img{opacity:.4}
+.campement .drec i{display:flex;align-items:center;gap:14px;font:400 17px/1.2 Faustina,serif}
+.campement .drec button:disabled{opacity:1}.campement .dbulle small{font-weight:400}
+.campement .dbulle{top:auto;bottom:calc(100% + 8px);white-space:normal;font-size:17px}
+/* recrue qui n'a pas encore combattu : son arme se choisit sous son nom */
+.campement .cneuf{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .campement .foot{margin-top:12px}
 @media(max-width:1760px){.campement{--c:148px}}
 /* plus de trois troupes sur un écran moyen : deux rangées resserrées, sans défiler */
 @media(max-height:1040px){
 #campagne .sheet:has(.ct:nth-child(4)){padding-top:24px;padding-bottom:20px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:12px}
-.campement:has(.ct:nth-child(4)) .cgrille{gap:8px 40px}.campement:has(.ct:nth-child(4)) .ct{min-height:166px}.campement:has(.ct:nth-child(4)) .cinf{gap:0}.campement:has(.ct:nth-child(4)) .gx{height:22px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:28px}.campement:has(.ct:nth-child(4)) .it{--c:84px;min-height:88px}
+.campement:has(.ct:nth-child(4)) .cgrille{gap:8px 40px}.campement:has(.ct:nth-child(4)) .ct{min-height:166px}.campement:has(.ct:nth-child(4)) .cinf{gap:0}.campement:has(.ct:nth-child(4)) .gx{height:22px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:28px}
 .campement:has(.ct:nth-child(4)) .car{display:flex;justify-content:space-between;margin:0;height:25px;align-items:center}.campement:has(.ct:nth-child(4)) .ca{display:flex;align-items:baseline;gap:4px;min-width:0}.campement:has(.ct:nth-child(4)) .ca>small{order:-1}.campement:has(.ct:nth-child(4)) .ca>b{font-size:17px}.campement:has(.ct:nth-child(4)) .ca>b>i{left:0;top:-11px}
 }
 @media(max-height:860px),(max-width:1500px){
 #campagne .sheet:has(.campement){padding:16px 44px 12px}#campagne .campement .head{margin-bottom:4px}#campagne .sheet .campement .head h1{font-size:32px}#campagne .sheet .campement .head h1 .kj{font-size:26px}
-.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:20px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .crec{gap:30px;padding-top:2px}
+.campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:20px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .drec{padding:6px 0 4px}.campement .drec button{height:62px;padding:0 10px;column-gap:8px;font-size:17px}.campement .drec .trp{width:30px;height:30px}.campement .drec button>img{width:38px;height:38px}.campement .drec i{gap:9px;font-size:15px}
 .campement .ct{min-height:150px;gap:10px}.campement .cinf{gap:0}.campement .cl,.campement .cg{height:27px;column-gap:6px}.campement .cl{grid-template-columns:22px minmax(0,1fr) var(--cv) var(--cp)}.campement .cg{grid-template-columns:var(--cv) var(--cp)}
-.campement .it{--c:72px;min-height:74px;gap:10px}.campement .it .carmes{grid-template-columns:repeat(5,28px);height:28px}.campement .it .cg{--cv:66px}.campement .carmes{height:27px}
-#campagne .sheet:has(.ct:nth-child(4)){padding-top:16px;padding-bottom:12px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:8px}.campement:has(.ct:nth-child(4)) .cgrille{gap:6px 30px}.campement:has(.ct:nth-child(4)) .ct{min-height:150px}.campement:has(.ct:nth-child(4)) .gx{height:20px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:27px}.campement:has(.ct:nth-child(4)) .it{--c:72px;min-height:74px}
+.campement .carmes{height:27px}
+#campagne .sheet:has(.ct:nth-child(4)){padding-top:16px;padding-bottom:12px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:8px}.campement:has(.ct:nth-child(4)) .cgrille{gap:6px 30px}.campement:has(.ct:nth-child(4)) .ct{min-height:150px}.campement:has(.ct:nth-child(4)) .gx{height:20px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:27px}
 /* petits écrans : le mot devant le chiffre, sur une seule ligne */
 .campement .car{display:flex;justify-content:space-between;max-width:270px;margin:0;height:24px;align-items:center}.campement .kitb{right:2px;bottom:8px}.campement .ca{display:flex;align-items:baseline;gap:3px;min-width:0}.campement .ca>small{order:-1}.campement .ca>b{font-size:17px}.campement .ca>b>i{left:0;top:-11px}
 #campagne .campement h2.shop{margin-top:8px}#campagne .campement .foot{margin-top:4px}
 }
-@media(max-width:1300px){.campement .cgrille,.campement .crec{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1300px){.campement .cgrille{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .campement .cm .mon{width:17px;height:17px;vertical-align:-3px;margin-left:3px}
-/* recruter : les quatre troupes sur une ligne de choix, comme les réglages ; celle qu'on ne peut pas payer reste lisible mais pâle */
-.campement .crec .rec{grid-column:span 2}
-.campement .rtypes{display:flex;border-bottom:1px solid #4a2c1833}
-.campement .rtypes button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:38px;padding:0 6px;border-radius:6px 6px 0 0;font-size:17px;white-space:nowrap}
-.campement .rtypes button:hover{background:#4a2c1812}.campement .rtypes .non{opacity:.45}
-.campement .rtypes .on{background:var(--sepia);color:#f3ead2;font-weight:700}.campement .rtypes .on .rank{color:inherit}
-.campement .rarme{display:flex;align-items:center;gap:14px;min-height:34px;margin-top:4px}
-@media(max-width:1500px){.campement .rtypes button{font-size:15px;height:32px;gap:5px;padding:0 3px}}
 /* relève du taishō : la page finit sur les troupes, il lui faut une marge en bas (le détail d'un chiffre, au survol, dépassait) */
 #campagne .sheet:has(.vacant){padding-bottom:56px}

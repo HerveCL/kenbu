@@ -44,17 +44,4 @@ for (const [f, nom, de, a, miroir] of GESTES) {
   sortie.gestes[nom] = { t0: i0 / FPS, n: i1 - i0 + 1, dirs, q: b64(q), h: b64(h) };
   console.log(nom, i1 - i0 + 1, 'images');
 }
-// Galop du cheval (Meshy, « Running » ; Hervé, 26/12/2026 : les deux scènes du cavalier se ressemblaient) : les deux chevaux ont le même squelette, tourné comme
-// les axes du corps au repos ; on garde la rotation des pattes, du bassin et du corps. Os nommés sans leur numéro, qui change d'un cheval à l'autre.
-{
-  const b = readFileSync(`${DIR}/../cheval-hishi/Meshy_AI_Saddled_Horse_Rigged_20261221_animate (2).glb`), nj = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + nj)), o = 28 + nj, N = 12;
-  const lire = i => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], n = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type], d = o + (v.byteOffset || 0) + (a.byteOffset || 0); return Float32Array.from({ length: a.count * n }, (_, k) => b.readFloatLE(d + k * 4)); };
-  const a = j.animations.find(x => x.name === 'Running'), os = {}; let duree = 0;
-  for (const c of a.channels) {
-    const nom = j.nodes[c.target.node].name.replace(/_\d+$/, '').replace(/[^A-Za-z]/g, ''); if (c.target.path !== 'rotation' || !/^(front|rear|clavicle|hips$|root$)/.test(nom)) continue;
-    const s = a.samplers[c.sampler], t = lire(s.input), v = lire(s.output), f = new T.QuaternionKeyframeTrack('x', t, v).createInterpolant(); duree = Math.max(duree, t.at(-1));
-    os[nom] = b64(Array.from({ length: N }, (_, k) => [...f.evaluate(t.at(-1) * k / N)].map(x => Math.round(x * 32767))).flat());
-  }
-  sortie.galop = { n: N, os }; console.log('galop', duree.toFixed(2), 's', Object.keys(os).length, 'os');
-}
 mkdirSync('src/assets/coups', { recursive: true }); writeFileSync('src/assets/coups/coups.json', JSON.stringify(sortie));

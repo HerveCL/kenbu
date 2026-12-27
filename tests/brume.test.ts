@@ -2,7 +2,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert';
 import * as THREE from 'three';
-import { BRUME, NAPPES, brancherBrume, reglerBrume } from '../src/ui/brume3d';
+import { BRUME, BRUME_GLSL, NAPPES, brancherBrume, reglerBrume } from '../src/ui/brume3d';
+import { BRUIT } from '../src/ui/bruit';
+import '../src/ui/ombres3d';
 import { WIND } from '../src/ui/estampe3d';
 
 const champ = { y: 0.16, x: 1, z: 2, rx: 8, rz: 5, couleur: 0xff8000, force: 1 };
@@ -19,4 +21,11 @@ test('brume : réglée avant chaque dessin, suit le vent, éteinte sans champ', 
 });
 test('brume : toujours légère au-dessus des cases, plus basse que les figurines du plateau et leur fanion', () => {
   assert.ok(NAPPES.champ <= 0.25, 'cases illisibles'); assert.ok(NAPPES.haut <= 1, 'trop haute : elle couvrirait les figurines'); assert.ok(NAPPES.vent < 0.3, 'elle glisse, elle ne file pas');
+});
+test('brume et ombres de feuilles : hasard lu dans une seule petite image, jamais recopiée ni recalculée à chaque point (Hervé, 26/12/2026 : 38 à 57 images par seconde à l\'aube et la nuit)', () => {
+  for (const n of ['toon', 'standard', 'basic'] as const) assert.strictEqual(THREE.UniformsUtils.clone(THREE.ShaderLib[n].uniforms).uBruit.value, BRUIT, n + ' : une image par matière');
+  const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  for (const k of ['fog_pars_fragment', 'shadowmap_pars_fragment']) { assert.ok(C[k].includes('texture2D( uBruit'), k); assert.ok(!/float \w*[hH]asard/.test(C[k]), k + ' : hasard recalculé'); }
+  assert.ok(BRUME_GLSL.includes('uniform sampler2D uBruit'), 'eau et torrent');
+  const d = BRUIT.image.data as Uint8Array, m = d.reduce((a, v) => a + v, 0) / d.length; assert.ok(Math.abs(m - 127.5) < 2, 'autant de brume qu\'avant'); assert.strictEqual(BRUIT.wrapS, THREE.RepeatWrapping);
 });

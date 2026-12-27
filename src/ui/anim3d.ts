@@ -14,10 +14,10 @@ import { PLATEAU_PAS } from './marche';
 import type { Corde } from './arc3d';
 import { adverseDe, figMaterial, plateauMaterial, groundRing, ombrePieds, weaponMesh, figKey, CORPS_PRETE, FIG_H, RIDER_SCALE } from './figurines3d';
 
-export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde';
+export type AnimRole = 'idle' | 'walk' | 'attack' | 'shoot' | 'hit' | 'death' | 'turnL' | 'turnR' | 'prudent' | 'garde' | 'galop';
 /** Ce que fait la figurine entre deux gestes. */
 export type Allure = 'idle' | 'walk' | 'prudent' | 'garde';
-interface BakedClip { name: string; d: number; n: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
+interface BakedClip { name: string; d: number; n: number; /** allures du cheval (tools/objets/allures.mjs) : chemin fait en une foulée */ foulee?: number; tr: { b: number; k: 'r' | 't'; v: string }[] }
 export interface BakedAnim {
   v: 1; size: [number, number, number]; pos: string; uv: string; idx: string; big: boolean; j: string; w: string;
   /** Figurine fine : normales lissées par-dessus les coutures de la texture (sinon le contour à l'encre s'y ouvre et perce). */
@@ -125,7 +125,7 @@ export function shootYaw(af: AnimFig) {
 /** Distance parcourue par une boucle de marche (repère de la figurine), pieds posés au sol : un pied posé doit rester
  *  sur place, il recule donc de ce que le corps avance. Mesurée une fois ; sert à régler les jambes sur le chemin fait. */
 export function foulee(af: AnimFig, role: AnimRole) {
-  const vu = af.foulee?.[role]; if (vu !== undefined) return vu;
+  const vu = af.data.clips[role]?.foulee ?? af.foulee?.[role]; if (vu !== undefined) return vu;
   const clip = af.clips[role]; let total = 0;
   if (clip) {
     const root = new THREE.Group(), bones = af.data.bones.map(b => { const o = new THREE.Bone(); o.name = b.n; o.position.fromArray(b.t); o.quaternion.fromArray(b.r); o.scale.fromArray(b.s); return o; });
@@ -239,7 +239,7 @@ export interface AnimCtl {
   /** Marche, attente ou garde ; une figurine sans marche prudente ni parade garde sa marche et son attente. */
   loop(role: Allure): void;
   /** En marche : les jambes suivent le chemin fait (distance depuis le départ, dans la scène), pour que les pieds posés ne glissent pas. */
-  avancer(chemin: number): void;
+  avancer(chemin: number, /** longueur de toute la marche : le cheval part et s'arrête alors les pieds au sol */ total?: number): void;
   /** Durée d'un geste (secondes). */
   secondes(role: AnimRole): number;
   /** Avance l'animation jusqu'à l'instant `now` (ms) ; vrai tant qu'un geste est en cours. */
@@ -275,6 +275,8 @@ export const SADDLE = { riderScale: 0.84, seat: new THREE.Vector3(0, 1.08, -0.05
 /** Cavalier monté plus grand que les figurines à pied (Hervé, 21/12/2026 : le cavalier, à la bonne taille sur son cheval,
  *  paraissait trop petit à côté des daimyō et des ashigaru) : hauteur totale, cheval et cavalier, par rapport à FIG_H. */
 export const MOUNTED_H = 1.2;
+/** Moment de chaque allure où le cheval a le poids sur ses pattes : il part de là et s'y arrête. */
+const POSE_CHEVAL = { walk: 0.2, galop: 0.3 };
 /** Pas du cheval quand le cavalier se tourne sur place (début de son demi-tour Meshy, accéléré). */
 const HORSE_TURN = { part: 0.5, speed: 1.6 };
 
@@ -300,7 +302,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   body.scale.setScalar(FIG_H * (hf ? MOUNTED_H : 1) / total);
   const { bones, mixer, act } = rig(af, riderBox, peint(af, opts.owner));
   if (hf && af.clips.idle) mettreEnSelle(af.clips.idle, mixer, act('idle')!, body, bones);
-  if (opts.plateau) { [act('walk'), horse?.act('walk')].forEach(a => { if (a) a.timeScale = PLATEAU_PAS; }); g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
+  if (opts.plateau) { const a = act('walk'); if (a) a.timeScale = PLATEAU_PAS; g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
     const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
@@ -347,10 +349,12 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   };
   // le cheval marche ou attend ; il fait quelques pas quand le cavalier se tourne sur place
   let hRole: 'idle' | 'walk' = 'idle', hTurn: THREE.AnimationAction | null = null, dying: THREE.AnimationAction | null = null;
+  // Son allure va avec sa vitesse (Hervé, 26/12/2026 : marche et galop « très bizarres », et le pas de Meshy courait) : une case d'arène se fait au trot, une case du plateau, deux fois plus longue pour lui, au petit galop
+  const trotte: AnimRole = opts.plateau && hf?.clips.galop ? 'galop' : 'walk', allure = (r: 'idle' | 'walk') => horse!.act(r === 'walk' ? trotte : r);
   const horseLoop = (r: 'idle' | 'walk') => {
     if (!horse || hRole === r || dying) return;
-    const a = horse.act(r), p = horse.act(hRole); hRole = r; if (!a) return;
-    a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play(); if (p) p.fadeOut(0.25);
+    const a = allure(r), p = allure(hRole); hRole = r; if (!a) return;
+    a.timeScale = 1; a.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play(); if (p) p.fadeOut(0.25);
     if (hTurn) { hTurn.fadeOut(0.25); hTurn = null; }
   };
   /** Reprend une allure depuis son début ; la garde n'est pas une boucle : sa dernière pose est tenue (`tenue` : tout de suite, après un coup reçu). */
@@ -376,10 +380,12 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
       relancer(a, r).play(); if (ctl.last) a.fadeIn(0.2); if (p && p !== a) { if (ctl.last) p.fadeOut(0.2); else p.stop(); } // figurine redessinée en pleine marche : tout de suite dans le pas
       if (r === 'idle') a.time = Math.random() * (af.clips.idle?.duration || 1); // les figurines ne respirent pas toutes ensemble
     },
-    avancer(chemin) {
-      const f = hf || af, m = horse || { act }, r: AnimRole = hf ? 'walk' : ctl.role, a = m.act(r); if (!a || (r !== 'walk' && r !== 'prudent')) return;
+    avancer(chemin, longueur) {
+      const f = hf || af, m = horse || { act }, r: AnimRole = hf ? trotte : ctl.role, a = m.act(r); if (!a || !['walk', 'prudent', 'galop'].includes(r)) return;
       const d = foulee(f, r) * body.getWorldScale(new THREE.Vector3()).x; if (d < 1e-3) return;
-      a.timeScale = 0; a.time = (chemin / d % 1) * a.getClip().duration;
+      let u = chemin / d;
+      if (hf && longueur) { const pas = r === 'galop' ? 1 : 0.5; u = POSE_CHEVAL[r === 'galop' ? 'galop' : 'walk'] + chemin / longueur * Math.max(pas, Math.round(longueur / d / pas) * pas); } // foulées entières (demi-foulées au trot), à peine étirées : jamais arrêté en l'air
+      a.timeScale = 0; a.time = (u % 1) * a.getClip().duration;
     },
     turn(dir) {
       if (!horse || hRole !== 'idle' || hTurn || dying) return;
@@ -396,7 +402,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
         const hd = horse.act('death')!, d = hd.getClip().duration, want = ROLE_SECONDS.death || d;
         hd.reset().setLoop(THREE.LoopOnce, 1); hd.clampWhenFinished = true; hd.timeScale = d / want;
         hd.startAt(horse.mixer.time + delayMs / 1000).fadeIn(0.15).play();
-        for (const k of ['idle', 'walk', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd && (x.isRunning() || x.timeScale === 0)) effacerA(x, horse.mixer, 0.15, delayMs); }
+        for (const k of ['idle', 'walk', 'galop', 'turnL', 'turnR'] as const) { const x = horse.act(k); if (x && x !== hd && (x.isRunning() || x.timeScale === 0)) effacerA(x, horse.mixer, 0.15, delayMs); }
         hTurn = null; dying = hd;
         const cur = ctl.once ? act(ctl.once) : act(ctl.role); effacerA(cur, mixer, 0.3, delayMs);
         ctl.once = 'death'; ctl.started = maintenant(); return;

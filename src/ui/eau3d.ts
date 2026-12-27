@@ -5,6 +5,7 @@
    L'eau reste claire sur les cases (on voit la vase et les pions) : reflets et éclats y sont très atténués. */
 import * as THREE from 'three';
 import { BRUME, BRUME_GLSL } from './brume3d';
+import { BRUIT } from './bruit';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
 export type EauStyle = 'avant' | 'A' | 'B';
@@ -83,7 +84,7 @@ const SHADER = {
   uniforms: {
     ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
     color: { value: null as THREE.Color | null }, tDiffuse: { value: null as THREE.Texture | null }, textureMatrix: { value: null as THREE.Matrix4 | null },
-    uVagues: { value: null as THREE.Texture | null }, uMiroir: { value: 0 }, uTemps: EAU_TEMPS, uBrume: { value: BRUME },
+    uVagues: { value: null as THREE.Texture | null }, uMiroir: { value: 0 }, uTemps: EAU_TEMPS, uBrume: { value: BRUME }, uBruit: { value: BRUIT },
     uSoleil: { value: new THREE.Vector3(-0.55, 0.62, -0.56).normalize() }, uSoleilCol: { value: new THREE.Color(0xfff1dc) },
     uCielBas: { value: new THREE.Color(0x6f7b78) }, uCielHaut: { value: new THREE.Color(0x4a585d) }, uFond: { value: new THREE.Color(0xcfc6b0) },
     uTeinte: { value: new THREE.Color(0xffffff) }, // heure de la journée (ambiance3d.ts)
