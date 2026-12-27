@@ -131,6 +131,8 @@ export interface Campaign {
   /** La chronique (chronique.ts) : faits de l'année en cours, années finies, et nom sous lequel les images des coups décisifs sont rangées. */
   chronique?: Fait[]; chroniques?: Chronique[]; cle?: number;
   status: 'en_cours' | 'gagnee' | 'perdue'; lostWhy?: string;
+  /** Dernier enregistrement (absent : avant le 27/12/2026) : l'accueil range les parties de la plus récente à la plus ancienne. */
+  date?: number;
   /** Bataille en cours : nœud, clan avant la bataille (pour la recommencer en mode normal) et si elle a déjà été recommencée. */
   current?: { node: number; before: Member[]; beforeKoku: number; beforeKits: number; retried: boolean; /** homme resté à la ferme pendant cette bataille (cid) */ absent?: number; /** dernier coup décisif de la bataille : une image en reste ; `heros` : celui de nos hommes qui a mis fin à ce combat */ coup?: { nous: boolean; heros?: string } };
   /** Lieu sans combat où le clan se trouve (prix du village, événement du sanctuaire). */

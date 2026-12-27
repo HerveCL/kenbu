@@ -28,6 +28,7 @@ const SOL_URLS = import.meta.glob('../assets/sols/*.webp', { eager: true, query:
 const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
 import { charger, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, souffle, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
+import type { Robe } from './robes';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, TIR, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
@@ -74,7 +75,7 @@ const PALE = 0.42;
 const HP_DEVANT_CHEVAL = 1.1;
 const devantDe = (f: { type: UnitType }) => (f.type === 'cavalier' ? HP_DEVANT_CHEVAL : HP_DEVANT);
 export interface ArenaFig {
-  id: number; owner: Player; type: UnitType; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
+  id: number; owner: Player; type: UnitType; /** cavalier : la robe de son cheval */ robe?: Robe; weapon: WeaponKey; x: number; y: number; hp: number; max: number;
   active: boolean; focus: boolean; /** ashigaru protégé par son voisin : picto au-dessus de lui, en permanence */ cote?: boolean; /** en garde : picto au-dessus de lui, jusqu'à son prochain tour ou au premier coup */ garde?: boolean; /** à côté d'un hatamoto (rempart) : écusson au-dessus de lui, en permanence */ rempart?: boolean; /** joue sur l'ordre de son taishō : éventail au-dessus de lui pendant ce tour */ ordre?: boolean; /** cases d'où part sa charge */ course?: { x: number; y: number }[]; /** ennemi à portée du pion qui joue : la caméra le garde à l'écran */ cible?: boolean; /** visé par la souris : ce que le coup lui enlèverait (posé par `viser`) */ target?: { dmg: number; kill: boolean };
   /** Niveau d'expérience : une étoile par niveau gagné. */
   level?: number;
@@ -522,7 +523,7 @@ export class Arena3D {
   // ---------- survol à la souris (PC) : étiquette du pion ----------
   private mouse: { x: number; y: number } | null = null; private hover: number | null = null; private allMarks = false;
   /** Haut de la tête d'un pion, en hauteur dans l'arène (cavalier plus haut). */
-  private topOf(f: { type: UnitType; owner: Player }) { return this.figFor(f) || this.enRoute() ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
+  private topOf(f: { type: UnitType; owner: Player; robe?: Robe }) { return this.figFor(f) || this.enRoute() ? FIG_H * ARENA_FIG * (this.animFor(f)?.horse ? MOUNTED_H : 1) : PAWN_H[f.type]; }
   /** Pion sous la souris, le plus proche de la caméra : son contour à l'écran suffit (chercher dans les facettes des figurines fines serait trop lent). */
   private hovered(): number | null { return this.mouse && this.big ? this.outlineAt(this.mouse.x, this.mouse.y) : null; }
   outlineAt(x: number, y: number): number | null {
@@ -593,7 +594,7 @@ export class Arena3D {
   bois3d() { return [...this.figs.values()].filter(e => e.obj.getObjectByName('bois')).length; }
   private animLib: AnimLib | null = null;
   /** Figurine animée (Meshy) pour ce pion, s'il y en a une : remplace la figurine fixe. */
-  private animFor(f: { type: UnitType; owner: Player }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner) : null; }
+  private animFor(f: { type: UnitType; owner: Player; robe?: Robe }) { return this.big && this.figLib && socleStyle() === 'anneau' ? pickAnim(this.animLib, f.type, f.owner, f.robe) : null; }
   /** Pour les tests : figurines posées (id, arme tenue). */
   /** Pour les tests : pion → emblème de clan (visible, camp, sous la barre de PV), et rond de couleur encore là ou non (retiré le 24/12/2026). */
   emblemes() { return [...this.figs].map(([id, e]) => { const m = e.obj.getObjectByName('embleme') as THREE.Mesh | undefined, a = e.obj.getObjectByName('anneau'), hp = e.obj.getObjectByName('hp')!, c = m && ((m.material as THREE.MeshBasicMaterial).map!.image as HTMLCanvasElement).getContext('2d')!.getImageData(64, 6, 1, 1).data; return { id, owner: e.owner, rond: !!a && !a.userData.ombre, sous: !!m?.visible && m.position.z > hp.position.z, peint: c ? '#' + [c[0], c[1], c[2]].map(v => v.toString(16).padStart(2, '0')).join('') : null }; }); }
@@ -939,7 +940,7 @@ export class Arena3D {
     }
     figs.forEach(f => {
       seen.add(f.id);
-      const sig = [f.type, f.owner, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
+      const sig = [f.type, f.owner, f.robe, f.owner ? aspectAdverse() : '', f.weapon, f.hp, f.max, f.active, f.focus, this.figFor(f) ? 'fig' + (this.animFor(f) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       const w = arWorld(f.x, f.y, this.g), to = new THREE.Vector3(w.x, ARENA_TOP, w.z);
       let e = this.figs.get(f.id);
       if (e && e.sig !== sig) { this.figGroup.remove(e.obj); const o = this.figObj(f); o.position.copy(e.obj.position); const fo = o.getObjectByName('figurine'), fe = e.obj.getObjectByName('figurine'); if (fo && fe) fo.rotation.y = fe.rotation.y; e = { ...e, obj: o, sig }; this.figs.set(f.id, e); this.figGroup.add(o); }
