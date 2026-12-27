@@ -3,8 +3,8 @@ import { test } from 'vitest';
 import assert from 'node:assert';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import * as THREE from 'three';
-import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
-import { FIG_H } from '../src/ui/figurines3d';
+import { prepareAnim, buildAnimFigure, animFiles, pairHorses, SADDLE, MOUNTED_H, outlineMat, RECUL, type BakedAnim, type AnimCtl } from '../src/ui/anim3d';
+import { FIG_H, TRAIT, TRAIT_PLATEAU } from '../src/ui/figurines3d';
 
 const DIR = 'src/assets/figurines-anim/';
 const all = readdirSync(DIR).filter(f => f.endsWith('.json'));
@@ -228,4 +228,28 @@ test('cavalier fin : il suit le squelette comme la version animée (mêmes conto
       }
     }
   }
+});
+
+test('trait fin (choix d’Hervé, 27/12/2026) : contour moitié moins épais qu’avant, reculé dans les plis, branché sur le dessin de three.js', () => {
+  assert.strictEqual(TRAIT, 0.003); assert.ok(RECUL > 0);
+  const sh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: '', uniforms: {} };
+  outlineMat(TRAIT).onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+  assert.match(sh.vertexShader, /normalize\(objectNormal\) \* 0\.00300;/); assert.match(sh.vertexShader, /gl_Position\.z = recul\.z/);
+});
+
+test('deux traits (Hervé, 27/12/2026) : fin dans l’arène, deux fois plus épais et sans recul sur le plateau, cheval compris', () => {
+  assert.strictEqual(TRAIT_PLATEAU, 0.006);
+  const vu = (af: ReturnType<typeof load>, plateau: boolean) => {
+    const out: string[] = [];
+    buildAnimFigure(af, { ...opts, type: af.horse ? 'cavalier' : 'soldat', weapon: undefined, plateau }).traverse(o => {
+      const m = (o as THREE.SkinnedMesh).material as THREE.Material | undefined; if (!(o as THREE.SkinnedMesh).isSkinnedMesh || m!.side !== THREE.BackSide) return;
+      const sh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: '', uniforms: {} };
+      m!.onBeforeCompile(sh as unknown as THREE.WebGLProgramParametersWithUniforms, null as unknown as THREE.WebGLRenderer);
+      out.push([(Number(/objectNormal\) \* ([\d.]+);/.exec(sh.vertexShader)![1]) / (af.horse && out.length === 1 ? af.horse.H : af.H)).toFixed(3), /vec4\(0\., 0\., ([\d.]+), 0\.\)/.exec(sh.vertexShader)![1]].join(' '));
+    });
+    return out;
+  };
+  const pied = load(pieds[0]), cav = monte('cavalier-hishi.json');
+  assert.deepStrictEqual(vu(pied, false), ['0.003 0.040']); assert.deepStrictEqual(vu(pied, true), ['0.006 0.000']);
+  assert.deepStrictEqual(vu(cav, true), ['0.006 0.000', '0.006 0.000']); assert.deepStrictEqual(vu(cav, false), ['0.003 0.040', '0.003 0.040']);
 });
