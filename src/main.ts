@@ -41,7 +41,7 @@ import { armePrise } from './ui/armePrise';
 import type { Arme } from './engine/armesClan';
 import { gainsChamp, placerGains } from './ui/gains';
 import { gainsKoku, gainsXp, kokuFinal, type GainKoku } from './engine/gains';
-import { presentation, papierTroupe } from './ui/troupes';
+import { presentation, papierTroupe, seigneur } from './ui/troupes';
 import { Guide, BATAILLE, TON_CLAN, EN_FACE, attaquants, choixDebut, finGuide, papierGuide } from './ui/guide';
 import { reglesHtml, lancerFilm, CH_BONUS } from './ui/regles';
 import { BONUS, bonusEnJeu, jouerSchema, type Bonus } from './ui/schemas';
@@ -59,8 +59,6 @@ import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
 import { cadence, reglerCadence } from './ui/horloge';
 import { angleDiff } from './ui/marche';
-import imgVillage from './assets/campagne/village.webp';
-import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { QUALITES, dejaPropose, guetterLenteur, noterPropose, qualiteOn, reglerQualite, type Qualite } from './ui/qualite';
 import { legerOn } from './ui/leger';
@@ -668,7 +666,7 @@ function campSetupPage(pts: number) {
   if (conquete) { const lord = clan.some(c => c.type === 'roi');
     return departPage({ titre: 'Les trois provinces', cap: Camp.capFor(0), chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
       gauche: `<p>Ton clan tient Mikawa. Prends les trois provinces voisines, dans l'ordre que tu veux. Chaque terre prise te donne son riz après chaque victoire. Si ton taishō meurt, un survivant prend sa place.</p>
-        <img class="dchat" src="${imgVillage}" alt="">
+        ${seigneur()}
         <h3>Tes adversaires</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>`,
       pied: `<button id="campBack">Retour</button><button id="toCamp" ${lord && pts <= Camp.capFor(0) ? '' : 'disabled'}>Partir à la conquête</button>` });
   }
@@ -676,7 +674,7 @@ function campSetupPage(pts: number) {
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
     gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. Deux années perdues de suite, et le shogun reprend tes terres.</p>
-      <img class="dchat" src="${imgOmi}" alt="">
+      ${seigneur()}
       <h3>${emblemeTitre(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });

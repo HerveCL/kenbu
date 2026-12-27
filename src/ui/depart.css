@@ -14,6 +14,9 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .depart p{margin:0;color:var(--sepia2)}
 .depart .petit{font-size:14px;margin-top:8px;min-height:20px}
 .dchat{flex:0 1 210px;min-height:0;width:100%;object-fit:contain;mix-blend-mode:multiply;opacity:.85;margin:10px 0 2px}
+/* Kamon, le seigneur du clan : le plus grand portrait de la page, il ne se choisit pas (choix A d'Hervé, 27/12/2026) */
+.dkamon{flex:none;display:flex;align-items:center;gap:18px;margin:18px 0 8px;color:var(--sepia2)}.dkamon .dpor{--c:clamp(120px,20vh,210px)}
+.dkamon b{display:block;font-size:22px;line-height:1.15;color:var(--sepia)}.dkamon small{display:block;margin:2px 0 8px;font-size:17px;line-height:1.2;color:var(--sepia)}
 .dreg h3{margin:16px 0 8px}
 /* réglages : une ligne de choix sur un filet, sans boîtes */
 .dopt{display:flex;border-bottom:1px solid var(--filet)}
@@ -87,7 +90,8 @@ html[data-pc] .panel:has(>.depart),.panel:has(>.depart){position:static;filter:n
 .dpied #toCamp:hover:not(:disabled){background:#7c3a2d}
 .dpied #toCamp:disabled{background:#4a2c1826;color:#4a2c18cc;text-shadow:none}
 @media(max-height:820px){.depart h2{font-size:32px}.dreg h3{margin:10px 0 6px}}
-@media(max-height:700px){.dchat{display:none}}
+@media(max-height:820px){.dkamon{gap:14px;margin:10px 0 4px}.dkamon>div>span{font-size:15px;line-height:1.35}}
+@media(max-height:700px){.dchat{display:none}.dkamon .dpor{--c:64px}.dkamon>div>span{display:none}.dreg>p{font-size:15px;line-height:1.35}.dreg .dopt button{min-height:40px}}
 /* fenêtre étroite (1 100 à 1 279 px) : portraits plus petits, pour que chaque troupe garde ses cinq armes lisibles */
 @media(max-width:1279px){.dpage{padding-left:26px;padding-right:26px;column-gap:28px;grid-template-columns:320px minmax(0,1fr)}.dgrille{column-gap:14px}.dpion{gap:10px}.dpor{--c:84px}.drec{gap:6px}.drec button{column-gap:5px;padding:0 6px;font-size:15px}.drec .trp{width:26px;height:26px}.dopt button:has(.lvd){flex:1 1 auto;padding:4px 3px;gap:5px}.dopt .lvd{letter-spacing:-2px;margin-right:2px}}
 /* arme du clan, arme familière : à la suite du nom de l'arme */

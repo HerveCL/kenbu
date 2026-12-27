@@ -1,7 +1,7 @@
 /* Kenbu – les cinq troupes se présentent sur la page du clan (choix A d'Hervé, 26/12/2026 : un joueur qui n'a jamais joué arrive droit ici
    et ne sait pas ce qu'est un taishō ou un ashigaru). Clan vide : cinq colonnes, chacune sous sa tuile ; ensuite, un petit papier au survol d'une tuile. */
 import * as S from '../engine/board';
-import { PROPRE } from '../engine/personnages';
+import { KAMON, PROPRE } from '../engine/personnages';
 import { portraitHtml } from './portraits';
 
 /** Le visage qui représente chaque troupe : ici et dans les règles. */
@@ -22,3 +22,7 @@ const texte = (t: S.UnitType) => `<b>${S.TYPES[t].name}</b><small>${PRESENTE[t][
 export const presentation = (consigne: string) => `<p class="pvide">${consigne}</p><div class="dpres">${S.TYPE_KEYS.map(t => `<div data-pres="${t}">${portrait(t)}${texte(t)}</div>`).join('')}</div>`;
 /** Petit papier sous une tuile ; `raison` : pourquoi on ne peut pas recruter cette troupe. */
 export const papierTroupe = (t: S.UnitType, raison: string) => `<div class="dbulle" role="tooltip" id="bulle-${t}">${portrait(t)}<div>${texte(t)}${raison ? `<em>${raison}</em>` : ''}</div></div>`;
+
+/** Kamon, le seigneur du clan, dans la colonne de gauche des deux campagnes (choix A d'Hervé, 27/12/2026) : on comprend, en choisissant ses hommes, qu'il commande et que le taishō est son général.
+ *  Il reste affiché une fois le clan complet. Ne jamais écrire qu'il « ne combat pas » : il dirige la bataille. */
+export const seigneur = () => `<div class="dkamon"><span class="dpor">${portraitHtml({ owner: 0, type: 'roi', portrait: KAMON }, 120, false, true)}</span><div><b>Fujikawa Kamon</b><small>Daimyō, le seigneur du clan</small><span>Il commande et dirige la bataille. Le taishō mène ses hommes au combat.</span></div></div>`;
