@@ -11,7 +11,7 @@ import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
-import { equiper, forger, lameDuChateau, porteurActuel, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
+import { equiper, forger, lameDuChateau, porteurActuel, precieuse, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Recit } from './recit';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
@@ -455,11 +455,11 @@ export const second = (c: Campaign, members: Member[] = c.clan) => members.find(
 export const sansTaisho = (c: Campaign) => c.status === 'en_cours' && !c.current && !c.hiver && !c.clan.some(m => m.cid === c.lord);
 /** Saison d'une étape de la marche. */
 export const saisonEtape = (c: Campaign, step: number) => saisonDu(jourEtape(step, stepsOf(c))).key;
-/** L'arme d'un mort : elle revient au râtelier si la bataille est gagnée et s'il avait au moins une étoile ; deux étoiles, et elle gagne un surnom. Rend son numéro. */
+/** L'arme d'un mort : elle revient au râtelier si la bataille est gagnée et s'il avait au moins une étoile, ou si elle est précieuse ; deux étoiles, et elle gagne un surnom. Rend son numéro. */
 function armeDuMort(c: Campaign, n: MapNode, a: Arme | undefined, xp: number, gagnee: boolean): number | undefined {
   if (!a) return undefined;
   porteurActuel(a)!.batailles++; rendre(a, { quoi: 'mort', province: n.province, step: n.step, annee: c.annee || 1 });
-  if (!gagnee || level(xp) < 2) return undefined;
+  if (!gagnee || (level(xp) < 2 && !precieuse(a))) return undefined;
   surnommer(c, a, surnomPour(c, a, xp, { saison: saisonEtape(c, n.step), terre: n.relief }));
   (c.ratelier ||= []).push(a); return a.id;
 }

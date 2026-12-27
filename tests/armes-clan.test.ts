@@ -80,6 +80,22 @@ test('au camp, une arme qui a une histoire va au râtelier quand on en achète u
 });
 test('recommencer une bataille perdue rend les mêmes armes', () => { const c = neuve(), avant = JSON.stringify(c.clan); C.enter(c, C.choices(c)[0].id); C.retry(c); expect(JSON.stringify(c.clan)).toBe(avant); });
 
+// ---------- le trésor (Hervé, 27/12/2026) ----------
+const P = (x: Partial<W.Porteur> = {}): W.Porteur => ({ name: 'Goro', type: 'soldat', annee: 1, batailles: 1, fin: { quoi: 'change', annee: 1 }, ...x });
+const arme = (id: number, x: Partial<W.Arme> = {}): W.Arme => ({ id, type: 'kanabo', facture: 'bandes', qualite: 'serie', porteurs: [P()], ...x });
+test('une arme est précieuse si elle est de renom, surnommée, prise à un chef, ancienne, ou si elle a livré dix batailles ; pas un simple kanabō', () => {
+  expect([arme(1), arme(1, { qualite: 'commande' }), arme(1, { porteurs: [P({ batailles: 9 })] })].map(W.precieuse)).toEqual([false, false, false]);
+  expect([arme(1, { qualite: 'renom' }), arme(1, { surnom: 'Akikaze' }), arme(1, { qualite: 'raccourcie' }), arme(1, { porteurs: [P({ clan: 'Homura' }), P()] }), arme(1, { porteurs: [P({ batailles: 4 }), P({ batailles: 6 })] })].map(W.precieuse)).toEqual(Array(5).fill(true));
+});
+test('le trésor montre les dix plus précieuses, et le clan garde toutes les autres au printemps', () => {
+  const c = neuve(); bataille(c, { chateau: true }); const lame = ratelier(c)[0]; c.ratelier!.push(...Array.from({ length: 14 }, (_, i) => arme(500 + i, { porteurs: [P({ clan: 'Homura', batailles: 40 - i })] })), arme(600)); c.nextArme = 900;
+  expect(W.tresor(W.toutes(c)).map(a => a.id)).toEqual([lame.id, 500, 501, 502, 503, 504, 505, 506, 507, 508]); expect(W.tresor([arme(1), arme(2)])).toEqual([]);
+  if (c.hiver!.adieu) An.repondre(c, 'non'); An.partir(c); expect(ratelier(c).length).toBe(16);
+});
+test('une arme précieuse revient même si son porteur n\'avait pas d\'étoile', () => {
+  const c = neuve(), m = c.clan[2]; m.xp = 0; m.arme!.porteurs.unshift(P({ clan: 'Homura' })); bataille(c, { morts: [m.cid] }); expect(ratelier(c).length).toBe(1);
+});
+
 // ---------- au combat ----------
 function duel(renom: boolean) {
   const g = S.newGame({ seed: 3, shape: 'allonge' }), z = (o: S.Player) => S.CELLS.filter(h => S.zoneOf(h.q, h.r) === o)[0];
