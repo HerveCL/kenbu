@@ -53,6 +53,7 @@ import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAtt
 import { fanion, etendardObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
+import { noterImage, poserQualite, surQualite } from './qualite';
 import { pousse, solDeSaison } from './saisons';
 import * as E from './estampe3d';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
@@ -270,6 +271,7 @@ export class Board3D {
     this.rim = new THREE.DirectionalLight(0x7f95c0, 0.45); this.rim.position.set(8, 5, 10); this.scene.add(this.rim);
     this.scene.add(this.terrainGroup, this.pawnGroup, this.fanionsLot.groupe, this.markGroup, this.survolGroup, this.goalGroup);
     this.amb = new Ambiance({ scene: this.scene, camera: this.camera, sun: this.sun, hemi, rim: this.rim });
+    surQualite(() => this.request());
     surHeure(() => { this.applyBig(); this.applyView(); });
     // fond peint (PC) accroché à la caméra, derrière tout (demande d'Hervé le 20/12/2026 : profondeur)
     this.backdrop = new Backdrop('plateau', fondStyle(), 11); this.backdrop.group.visible = false; this.camera.add(this.backdrop.group); this.scene.add(this.camera);
@@ -932,6 +934,7 @@ export class Board3D {
     if (this.big) { if (this.but && idleTick) this.but.avance((now - (this.idleAt || now)) / 1000, null); if (this.effacerArbres(calm)) moving = true; this.fouler(); }
     this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = EAU_TEMPS.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
+    if (this.visible) noterImage(now, moving);
     if ((this.dirty || moving || idleTick) && this.visible) this.renderNow();
     this.dirty = false;
     if (moving || (breathe && (figs || this.windy()))) this.raf = requestAnimationFrame(() => this.frame());
@@ -968,7 +971,7 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  renderNow() { reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { poserQualite('plateau'); reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

@@ -2,6 +2,7 @@
    dans les ressauts, contourne chaque pierre (vague de tête, traîne d'écume derrière) et laisse voir les galets du lit près des rives.
    Le courant se lit dans une petite carte calculée une fois (écume et contournement autour des pierres) : rien n'est simulé pendant la partie. */
 import * as THREE from 'three';
+import { QUALITE } from './qualite';
 import { BRUME, BRUME_GLSL } from './brume3d';
 import { BRUIT } from './bruit';
 import * as E from './estampe3d';
@@ -145,7 +146,7 @@ export function torrent(c: Cours, obs: Obstacle[], hf: (x: number, z: number) =>
     P.push(x, h, z); A.push(i * c.S, w, h - sol[q++], c.pente[k]); D.push(c.dir[i][0], c.dir[i][1]); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', F(P, 3)); g.setAttribute('normal', F(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('aFlot', F(A, 4)); g.setAttribute('aSens', F(D, 2)); g.setIndex(I);
   const m = new THREE.ShaderMaterial({ name: 'torrent', lights: true, transparent: true, depthWrite: false, vertexShader: VS, fragmentShader: FS, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-    color: { value: null }, uCourant: { value: carteDuCourant(c.long, obs) }, uVagues: { value: o.vagues || null }, uTemps: EAU_TEMPS, uBrume: { value: BRUME }, uBruit: { value: BRUIT }, uLong: { value: c.long }, uHiver: { value: o.hiver ? 1 : 0 },
+    color: { value: null }, uCourant: { value: carteDuCourant(c.long, obs) }, uVagues: { value: o.vagues || null }, uTemps: EAU_TEMPS, uBrume: { value: BRUME }, uBruit: { value: BRUIT }, uQualite: { value: QUALITE }, uLong: { value: c.long }, uHiver: { value: o.hiver ? 1 : 0 },
     uSoleil: { value: (o.soleil || new THREE.Vector3(-0.55, 0.62, -0.56)).clone().normalize() }, uSoleilCol: { value: new THREE.Color(0xfff1dc) }, uCielBas: { value: new THREE.Color(0x6f7b78) }, uCielHaut: { value: new THREE.Color(0x4a585d) }, uTeinte: { value: new THREE.Color(0xffffff) } } }); // les cinq dernières : heure de la journée (ambiance3d.ts)
   const e = new THREE.Mesh(g, m); e.name = 'eau'; e.receiveShadow = true; e.renderOrder = -1; out.add(e); return out;
 }

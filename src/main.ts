@@ -60,6 +60,8 @@ import { angleDiff } from './ui/marche';
 import imgVillage from './assets/campagne/village.webp';
 import imgOmi from './assets/campagne/chateau.webp';
 import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
+import { QUALITES, dejaPropose, guetterLenteur, noterPropose, qualiteOn, reglerQualite, type Qualite } from './ui/qualite';
+import { legerOn } from './ui/leger';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
 import { initCampaign, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours } from './ui/campagne';
 import { min, parties, PLACES as MAX_PARTIES, quand, resumeBataille, resumeCampagne, type Resume } from './ui/parties';
@@ -707,7 +709,7 @@ function optionsContenu(o: Onglet) {
   if (o === 'affichage') return '<h3>Caméra</h3>' + ouiNon('Inverser gauche et droite', 'invx', c.invX, 'Clic droit + glisser, et les touches pour tourner')
     + ouiNon('Inverser haut et bas', 'invy', c.invY, 'Clic droit + glisser, et Ctrl + molette')
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
-    + '<h3>Image</h3>' + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
+    + '<h3>Image</h3>' + ligne('Qualité', 'qualite', QUALITES, qualiteOn(), 'Normal : moins d\'herbe et d\'ombres de feuilles, pour un ordinateur modeste. La netteté est la même.') + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + ligne('Plateau', 'vmode', [{ v: '3d', t: 'En relief' }, { v: '2d', t: 'Plan simple' }], viewMode, b3dFailed && viewMode === '3d' ? 'Le relief n\'est pas disponible sur cet ordinateur : plan simple affiché.' : 'Le plan simple convient aux ordinateurs modestes.');
   if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>${choixCombat()}<p class="petit">Dans l'arène, tu joues chaque combat toi-même. En automatique, tu n'en vois que le résultat.</p>`
     + ouiNon('Coups décisifs', 'scenes', c.scenes, 'Une courte scène quand un chef ou le dernier ennemi tombe ; un clic la passe');
@@ -997,6 +999,19 @@ $('panel').addEventListener('click', e => {
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
 });
+// ---------- jeu lent : « Normal » proposé une seule fois ----------
+/** Bande de papier en haut au milieu : elle ne bloque rien et reste jusqu'à la réponse. */
+function proposerNormal() {
+  if (atelier || guide || dejaPropose() || qualiteOn() === 'normale') { surveillerLenteur(); return; }
+  noterPropose();
+  const el = document.createElement('div'); el.className = 'papier lent'; el.id = 'lent'; el.setAttribute('role', 'status');
+  el.innerHTML = '<h3>Le jeu semble lent</h3><p>L\'affichage « Normal » demande moins à ton ordinateur : moins d\'herbe, même netteté. Tu peux changer d\'avis dans Options, onglet Affichage.</p><div><button data-oui>Passer en Normal</button><button data-non>Garder Élevé</button></div>';
+  el.addEventListener('click', e => { const b = (e.target as Element).closest('button'); if (!b) return; if (b.dataset.oui !== undefined) reglerQualite('normale'); finPropose(); });
+  document.body.appendChild(el);
+}
+function finPropose() { document.getElementById('lent')?.remove(); }
+/** Surveille la fluidité, sauf dans les essais automatiques (navigateur piloté, version allégée), où la machine est toujours lente. */
+function surveillerLenteur() { guetterLenteur(dejaPropose() || legerOn() || window.kenbuFast || navigator.webdriver ? null : proposerNormal); }
 /** Change un réglage : vue du plateau, combats, adversaire. */
 function regler(id: string, v: string) {
   if (id === 'vmode') { viewMode = v as ViewMode; render(); }
@@ -1007,6 +1022,7 @@ function regler(id: string, v: string) {
   else if (id === 'invy') reglerCommandes({ invY: v === 'oui' });
   else if (id === 'scenes') reglerCommandes({ scenes: v === 'oui' });
   else if (id === 'vitesse') reglerCommandes({ vitesse: v as Vitesse });
+  else if (id === 'qualite') { reglerQualite(v as Qualite); finPropose(); }
   else if (id === 'plein') plein(v === 'oui');
   else if (id === 'ailevel' && S.AI_LEVELS.includes(v as S.AiLevel)) { aiLevel = v as S.AiLevel; if (avant) avant.aiLevel = aiLevel; }
 }
@@ -1486,6 +1502,7 @@ for (const k of ['save', 'settings', 'tuto']) {
 retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
+surveillerLenteur(); if (navigator.webdriver) (window as { kenbuLent?: () => void }).kenbuLent = proposerNormal; // pour l'essai du navigateur : comme si le jeu était lent
 // panneau d'essai des heures (22/12/2026), jamais dans le jeu publié
 if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') import('./ui/essaiHeures').then(M => M.panneauHeures({
   vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
@@ -1494,7 +1511,7 @@ if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') imp
 const atelierPermis = import.meta.env.VITE_ATELIER !== 'non';
 function ouvrirAtelier() {
   if (atelier || !atelierPermis) return;
-  atelier = true; nouvellePartie(); $('modal').hidden = true; $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
+  finPropose(); atelier = true; nouvellePartie(); $('modal').hidden = true; $('modalBody').innerHTML = ''; $('campagne').hidden = true; hideAccueil();
   import('./ui/essaiDecors').then(M => { if (atelier) atelier = M.atelierDecors({
     vue: () => (arena ? a3d : b3d),
     montrer(l, sd, adversaire) {
