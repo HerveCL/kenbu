@@ -12,6 +12,7 @@
 #atelier .lien{text-decoration:underline;text-underline-offset:3px;text-align:left}
 #atelier .gestes{display:grid;grid-template-columns:1fr 1fr;margin:10px -8px 0}
 #atelier p{margin:4px 0 0}#atelier [data-dit]{min-height:20px;white-space:pre-line}#atelier .note{color:#cdc2ab}
+#atelier [data-dit].long{position:absolute;left:calc(100% + 8px);top:0;width:380px;margin:0;padding:12px 14px;box-sizing:border-box;background:#171513eb;user-select:text} /* mesure détaillée : à côté du panneau, qui dépasserait d'un petit écran */
 #atelier [hidden]{display:none}
 /* coups décisifs : ni bandeau ni panneau pendant la scène */
 body.en-scene #atelier{visibility:hidden}
