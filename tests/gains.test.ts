@@ -3,7 +3,7 @@ vi.mock('../src/ui/gains.css', () => ({}));
 import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
 import * as A from '../src/engine/arena';
-import { caracteristiques, bonusNiveaux, gainsXp, jauge, kokuFinal, vie } from '../src/engine/gains';
+import { caracteristiques, bonusNiveaux, gainsKoku, gainsXp, jauge, kokuFinal, vie } from '../src/engine/gains';
 import { ecarter, texteXp } from '../src/ui/gains';
 
 const clan: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'katana' }, { type: 'soldat', weapon: 'yumi' }];
@@ -66,4 +66,13 @@ it('camp : de la dernière bataille, seuls les koku gagnés restent affichés, j
   const o = C.outcome(c, g, [S.applyCombat(g, combat, { attWin: true, deadIds: en.map(u => u.id), kills: { [me[0].id]: 2 }, log: [] })].filter(() => (g.winner = 0) === 0));
   C.accept(c, o); expect(c.koku).toBe(avant + o.koku); expect(c.clan.map((m, i) => m.xp - xp[i]).sort()).toEqual([1, 1, 3]); expect(c.gains).toEqual({ koku: o.koku, apres: c.koku });
   const n = C.choices(c)[0]; n.kind = 'bataille'; n.clan ||= c.nodes[0].clan; C.enter(c, n.id); expect(c.gains).toBeUndefined();
+});
+it('arme gagnée montrée sur le champ de bataille = celle que le clan reçoit ; rien après une défaite, un chef échappé ou aux trois provinces', () => {
+  const { c, g, en } = bataille(), chef = C.chef(C.armeeEnnemie(c, c.nodes[0])), rep = (dead: S.Unit[], attWin = true) => [{ q: 0, r: 0, terrain: 'plaine', attackers: [], defenders: [], attWin, log: [], dead }] as unknown as S.CombatReport[];
+  const lui = en.filter(u => u.name === chef.name), autres = en.filter(u => u.name !== chef.name); g.winner = 0; const avant = JSON.stringify(c);
+  const armes = gainsKoku(c, g, rep(lui)).armes!; expect(armes).toHaveLength(1); expect(armes[0].porteurs[0].name).toBe(chef.name); expect(JSON.stringify(c)).toBe(avant);
+  expect(gainsKoku(c, g, rep(autres)).armes).toBeUndefined(); expect(gainsKoku({ ...c, genre: 'provinces' }, g, rep(lui)).armes).toBeUndefined();
+  c.nodes[0].kind = 'chateau'; const maitre = [{ ...lui[0], name: C.chef(C.armeeEnnemie(c, c.nodes[0])).name! }], deux = gainsKoku(c, g, rep(maitre)).armes!; expect(deux.map(a => !!a.chateau)).toEqual([true, false]);
+  C.accept(c, C.outcome(c, g, rep(maitre))); expect(c.ratelier!.filter(a => deux.some(d => d.id === a.id)).sort((a, b) => a.id - b.id)).toEqual([...deux].sort((a, b) => a.id - b.id));
+  const p = bataille(); p.g.winner = 1; expect(gainsKoku(p.c, p.g, rep(p.en.filter(u => u.name === chef.name), false)).armes).toBeUndefined();
 });

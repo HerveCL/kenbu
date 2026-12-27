@@ -1,5 +1,5 @@
 /* Kenbu – mots des armes du clan (planches montrées à Hervé le 26/12/2026) : ce qu'est chaque arme, à quoi on la reconnaît, et qui l'a portée. */
-import { type Arme, type Facture, type Forge, type Porteur, estLame, sensDe } from '../engine/armesClan';
+import { type Arme, type Facture, type Forge, type Porteur, batailles, estLame, prisA, sensDe } from '../engine/armesClan';
 import { WEAPONS } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
 import { saisonEtape } from '../engine/campaign';
@@ -37,7 +37,7 @@ export const deNom = (nom: string) => (/^[aeiouyâêîôûéèāēīōū]/i.test
 export const mot = (a: Arme) => WEAPONS[a.type].name.toLowerCase();
 /** Son nom : son surnom, sinon « Le katana de Genta », d'après celui qui la porte ou l'a portée en dernier. */
 export const nomArme = (a: Arme) => a.surnom || (a.porteurs.length ? `Le ${mot(a)} ${deNom(a.porteurs.at(-1)!.name)}` : WEAPONS[a.type].name);
-export const sens = (a: Arme) => (a.surnom ? `« ${sensDe(a.surnom)} »` : 'Pas encore de surnom');
+export const sens = (a: Arme) => (a.surnom ? `« ${sensDe(a.surnom)} »` : '');
 const facture = (a: Arme) => (estLame(a.type) ? 'forge ' + FORGE[a.facture as Forge].lieu : AUTRE[a.facture]!.court);
 /** Sous son nom, dans la liste. */
 export const courte = (a: Arme) => { if (a.surnom) return courteAvecNom(a); const f = facture(a); return f.charAt(0).toUpperCase() + f.slice(1); };
@@ -57,6 +57,12 @@ const NOMBRE = ['aucune', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept
 const SAISON = { printemps: 'printemps', ete: 'été', automne: 'automne', hiver: 'hiver' };
 const rang = (an: number) => RANG[an - 1] || `${an}e`;
 const maj = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Pourquoi le clan la garde : à qui on l'a prise, combien d'hommes et de batailles ; vide pour une lame de renom que personne n'a encore portée. */
+export function raison(a: Arme): string {
+  const p = prisA(a), n = batailles(a), h = a.porteurs.length - (p ? 1 : 0), nb = NOMBRE[n] || String(n), b = n ? `, ${nb} bataille${n > 1 ? 's' : ''}` : '';
+  const pris = p ? `Pris à ${p.name}, chef du clan ${p.clan}.` : '', vie = h ? `${h > 1 ? `${maj(NOMBRE[h] || String(h))} hommes l'ont portée` : 'Un homme l\'a portée'}${b}.` : '';
+  return [pris, vie].filter(Boolean).join(' ');
+}
 /** Une ligne par porteur : ses batailles avec elle, et comment il l'a quittée. */
 export function vieAvec(c: Campaign, p: Porteur): string {
   const n = p.batailles, b = n ? `${maj(NOMBRE[n] || String(n))} bataille${n > 1 ? 's' : ''}.` : '', f = p.fin;

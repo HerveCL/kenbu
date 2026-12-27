@@ -7,7 +7,8 @@ import { HEURES, HEURE_NOM, heureOn, setHeure, type Heure } from './heures';
 import { SAISONS, SAISON_NOM, saisonOn, setSaison, type Saison } from './saisons';
 import { FONDS, fondOn, setFond, type Fond } from './lieux';
 import { QUALITES, essayerQualite, qualiteOn, type Qualite } from './qualite';
-import { avis, mesurer, type Vue } from './essaiHeures';
+import { avis, mesurer } from './essaiHeures';
+import { peser, type Scene3D } from './essaiPoids';
 import { COUPS, ESSAIS, type Essai } from './essaiCoups';
 import type { TerrainKey } from '../engine/board';
 
@@ -22,7 +23,7 @@ export function suivant(lieu: string, saison: Saison): [string, Saison] {
   return s < SAISONS.length ? [lieu, SAISONS[s]] : [LIEUX[(l + 1) % LIEUX.length].id, SAISONS[0]];
 }
 
-type Camera = Vue & { objets?: string; orbit(yaw: number, tilt: number): void; overview(): void; ouvrir?(): void; figurines?: string; enScene?(): boolean };
+type Camera = Scene3D & { objets?: string; orbit(yaw: number, tilt: number): void; overview(): void; ouvrir?(): void; figurines?: string; enScene?(): boolean };
 export interface Acces { /** prépare une partie sur ce lieu, sans la dessiner */ montrer(l: Lieu, seed: number, clan: string): void; dessiner(l: Lieu): void; vue(): Camera | null; quitter(): void; /** pose les deux hommes d'un coup décisif dans l'arène de ce lieu */ poserCoup(l: Lieu, e: Essai): void; /** joue la scène posée ; faux : elle ne peut pas se jouer */ jouerCoup(e: Essai): boolean; /** première bataille guidée, comme pour un nouveau joueur ; `question` : depuis la page qui la propose */ guide(question: boolean): void; /** toutes les notes « usages », même pas encore rencontrées */ usages(): void }
 const attendre = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -42,7 +43,7 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami
 </div><div class="gestes"><button class="lien" data-fait="tirage" data-seul="decors">Autre tirage</button><button class="lien" data-fait="defile" data-seul="decors">Tout faire défiler</button><button class="lien" data-fait="ouverture" data-seul="decors">Revoir l'ouverture</button><button class="lien" data-fait="cacher" data-seul="decors">Image seule</button><button class="lien" data-fait="mesure" data-seul="decors">Mesurer la fluidité</button><button class="lien" data-fait="suite" data-seul="coups">Toutes à la suite</button><button class="lien" data-fait="quitter">Quitter l'atelier</button></div>
 <p data-dit role="status"></p></div>`;
   document.body.appendChild(el);
-  const $ = (s: string) => el.querySelector(s) as HTMLElement, dire = (t: string) => { $('[data-dit]').textContent = t; };
+  const $ = (s: string) => el.querySelector(s) as HTMLElement, dire = (t: string) => { const d = $('[data-dit]'); d.textContent = t; d.classList.toggle('long', t.split('\n').length > 3); };
   const marquer = () => {
     const on: Record<string, string> = { lieu: lieu.id, saison: saisonOn(), heure: heureOn(), qualite: qualiteOn(), fond: fondOn(), clan, cam: basse ? 'bas' : 'haut', page: coups ? 'coups' : 'decors', coup: essai.id };
     el.querySelectorAll<HTMLElement>('[data-seul]').forEach(x => { x.hidden = (x.dataset.seul === 'coups') !== coups; });
@@ -112,6 +113,7 @@ ${choix('Adversaire', 'clan', ['Mitsuboshi', 'Kurogane', 'Yukishiro', 'Shiranami
       const bs = [...el.querySelectorAll('button')], n = tour; bs.forEach(x => { x.disabled = true; }); const q = qualiteOn(); dire('Mesure en cours…');
       try { const v = await pret(); if (v && n === tour) { // les deux modes à la suite, sur la même image
         const l: string[] = []; for (const x of QUALITES) { dire(`Mesure en cours : ${x.t}…`); essayerQualite(x.v); const m = await mesurer(v, heureOn(), 3000); l.push(`${x.t} : ${m.ips} images/s, ${m.ms.toFixed(1).replace('.', ',')} ms, ${avis(m.ms)}`); }
+        essayerQualite('elevee'); l.push(...await peser(v, dire)); // puis ce qui pèse dans l'image entière
         dire(l.join('\n')); } else dire('Le décor tarde à venir, recommence.'); }
       finally { if (el.isConnected) essayerQualite(q); bs.forEach(x => { x.disabled = false; }); marquer(); }
     }
