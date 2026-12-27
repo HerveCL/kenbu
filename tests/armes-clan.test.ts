@@ -33,7 +33,7 @@ test('une campagne commencée avant les armes transmises reçoit les siennes à 
   const p = C.newCampaign({ seed: 5, clan: CLAN, genre: 'provinces' }); expect(p.clan.some(m => m.arme)).toBe(false); bataille(p, { morts: [p.clan[2].cid], chef: true }); expect(p.ratelier).toBeUndefined();
 });
 test('l\'arme d\'un mort revient s\'il avait une étoile et si la bataille est gagnée ; sinon elle est perdue', () => {
-  for (const [xp, gagnee, revient] of [[2, true, 1], [0, true, 0], [9, false, 0]] as [number, boolean, number][]) {
+  for (const [xp, gagnee, revient] of [[4, true, 1], [3, true, 0], [20, false, 0]] as [number, boolean, number][]) {
     const c = neuve(), m = c.clan[2], id = m.arme!.id; m.xp = xp; const { n } = bataille(c, { gagnee, morts: [m.cid] }); expect(ratelier(c).length, `${xp} XP`).toBe(revient);
     expect(c.memorial[0].arme).toBe(revient ? id : undefined); if (revient) expect(ratelier(c)[0].porteurs.at(-1)).toMatchObject({ name: m.name, batailles: 1, fin: { quoi: 'mort', province: n.province, annee: 1 } });
   }
@@ -47,8 +47,8 @@ test('le chef ennemi tué laisse son arme, avec son nom et son clan, forgée au 
 });
 test('le surnom se gagne quand un porteur de deux étoiles meurt, une seule fois, jamais deux armes du même nom', () => {
   for (let seed = 1; seed <= 30; seed++) {
-    const c = neuve(seed); const [, b, d] = c.clan; b.xp = 5; d.xp = 4; bataille(c, { morts: [b.cid, d.cid] }); const [x, y] = ratelier(c);
-    expect(W.sensDe(x.surnom)).not.toBe(''); expect(y.surnom).toBeUndefined(); expect(c.surnoms).toEqual([x.surnom]); expect(W.surnomPour(c, x, 9, { saison: 'ete' })).toBe('');
+    const c = neuve(seed); const [, b, d] = c.clan; b.xp = 10; d.xp = 9; bataille(c, { morts: [b.cid, d.cid] }); const [x, y] = ratelier(c);
+    expect(W.sensDe(x.surnom)).not.toBe(''); expect(y.surnom).toBeUndefined(); expect(c.surnoms).toEqual([x.surnom]); expect(W.surnomPour(c, x, 20, { saison: 'ete' })).toBe('');
     expect(W.SURNOMS.find(s => s.nom === x.surnom)!.quand || ['printemps']).toContain('printemps');
   }
   expect(new Set(W.SURNOMS.map(s => s.nom)).size).toBe(W.SURNOMS.length);
@@ -69,7 +69,7 @@ test('l\'hiver, une arme se confie gratuitement à un homme ou reste au râtelie
   expect(ratelier(c).every(x => !W.porteurActuel(x))).toBe(true); expect(JSON.parse(JSON.stringify(c))).toEqual(c);
 });
 test('celui qui part avec les adieux laisse son arme ; s\'il reste, elle est à lui', () => {
-  const c = neuve(); c.clan[2].xp = 9; bataille(c, { chateau: true }); const v = c.clan[2], id = v.arme!.id; expect(c.hiver!.adieu!.cid).toBe(v.cid); expect(An.aConfier(c).map(a => a.id)).not.toContain(id);
+  const c = neuve(); c.clan[2].xp = 10; bataille(c, { chateau: true }); const v = c.clan[2], id = v.arme!.id; expect(c.hiver!.adieu!.cid).toBe(v.cid); expect(An.aConfier(c).map(a => a.id)).not.toContain(id);
   An.repondre(c, 'oui', null); const x = An.aConfier(c).find(a => a.id === id)!; expect(x.surnom).toBeTruthy(); An.confier(c, id, c.clan[1].cid); expect(() => An.confier(c, id, v.cid)).toThrow();
   An.repondre(c, 'non'); expect(An.confieeA(c, id)).toBeNull(); An.repondre(c, 'oui', null); An.confier(c, id, c.clan[1].cid); const h = c.clan[1].cid; An.partir(c);
   const m = An.homme(c, h); expect([m.arme!.id, m.arme!.surnom, m.weapon, m.arme!.porteurs[0].fin!.quoi]).toEqual([id, x.surnom, 'nodachi', 'adieu']);

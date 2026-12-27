@@ -142,7 +142,7 @@ test('koku : gains de victoire, doublés en élite ; camp : plafond de points, p
   C.heal(c, c.clan[0].cid, 'jambe'); expect(c.koku).toBe(20 - C.PRICES.soin - C.PRICES.soinVillage);
   c.koku = 20; C.buyKit(c); expect(c.kits).toBe(3); expect(() => C.buyKit(c)).toThrow(); // 2 offerts, un seul de plus (Hervé, 25/12/2026)
   expect(() => C.dismiss(c, c.lord)).toThrow();
-  C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 5;
+  C.dismiss(c, c.clan[3].cid); c.step = 7; c.koku = 30; c.clan[1].xp = 10;
   C.promote(c, c.clan[1].cid); expect(c.clan[1].type).toBe('roi');
   expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
 });
@@ -379,8 +379,10 @@ function pages(c: C.Campaign) {
     if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
   }
 }
+let couvertes = 0; const lames = { vues: 0, reprises: 0 };
 /** Campagne complète jouée par l'IA (ton camp en Normal), avec un camp simple : soigner, puis recruter jusqu'au plafond. */
 function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN, recit: !!process.env.RECIT })) {
+  if (process.env.REDEVANCE === 'non') C.REDEVANCE.seuil = 9999; // mesure : sans la part du shogun
   if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
   let battles = 0, wins = 0, guard = 0;
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
@@ -393,7 +395,10 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
       for (;;) {
         g.phase = 'play'; reps = []; let t = 0;
         while (g.winner === null && t++ < 200) { S.aiPlan(g, g.turn === 0 ? 'normal' : ai).forEach(p => S.move(g!, p.id, p.q, p.r)); reps.push(...S.endTurn(g, A.resolver('B', seed + t + tries * 5003, { 0: 'normal', 1: ai }))); }
-        const o = C.outcome(c, g, reps);
+        let o = C.outcome(c, g, reps); // COUVRE=oui : le moins aguerri de ceux qui le peuvent couvre chaque retraite
+        const q = process.env.COUVRE === 'oui' && !o.canRetry ? C.couvreurs(c, g, reps).filter(m => m.cid !== c.lord).sort((a, b) => a.xp - b.xp)[0] : undefined;
+        if (q) { o = C.outcome(c, g, reps, q.cid); couvertes++; }
+        if (c.current!.lame) { lames.vues++; if (o.reprise) lames.reprises++; }
         if (o.canRetry) { g = C.retry(c); tries++; continue; } // autre hasard au 2e essai : sinon l'IA rejoue exactement la même défaite
         battles++; if (o.won) wins++;
         const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
@@ -412,6 +417,15 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
   }
   return { c, battles, wins };
 }
+test('la redevance du shogun (Hervé, 27/12/2026) : la moitié de ce qui dépasse 15 koku, à la fin de chaque saison, une seule fois, et rien de ce qui est dépensé avant', () => {
+  const c = C.newCampaign({ seed: 5, clan: CLAN }), va = (step: number, koku: number) => { c.step = step; c.koku = koku; return C.redevance(c); };
+  expect([2, 4, 6].map(s => va(s, 40))).toEqual([12, 12, 12]); expect([0, 1, 3, 5, 7].map(s => va(s, 40))).toEqual([0, 0, 0, 0, 0]);
+  expect([0, 15, 16, 17, 104].map(k => va(2, k))).toEqual([0, 0, 0, 1, 44]);
+  expect(va(2, 21)).toBe(3); C.buyKit(c); expect(C.redevance(c)).toBe(0);
+  va(2, 40); c.path = [c.nodes[0].id]; const n = C.choices(c)[0]; C.enter(c, n.id); expect(c.koku).toBe(28); expect(C.redevance(c)).toBe(0); if (c.current) expect(c.current.beforeKoku).toBe(28); // recommencer ne la reprend pas
+  const e = C.newCampaign({ seed: 5, clan: CLAN }); e.step = 2; e.path = [e.nodes[0].id]; e.koku = 25; C.verser(e); expect(e.koku).toBe(20); e.koku += 3; C.enter(e, C.choices(e)[0].id); expect(e.koku).toBe(23); // ce que rapporte la route n'est pas repris
+  const p = C.newCampaign({ seed: 5, clan: CLAN, genre: 'provinces' }); p.step = 2; p.koku = 60; expect(C.redevance(p)).toBe(0);
+});
 test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans l\'armée ennemie ; une recrue choisit son visage tant qu\'elle n\'a pas combattu ; un promu garde le sien', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const c = C.newCampaign({ seed, clan: CLAN }); c.memorial = [0, 1, 2, 3].map(n => ({ name: 'Mort', type: 'soldat' as const, province: 'Kai', portrait: (n * 5 + seed) % 19 }));
@@ -423,7 +437,7 @@ test('visages (Hervé, 23/12/2026) : ni un homme du clan ni un de ses morts dans
   C.choisirVisage(c, m.cid, libre); expect([m.portrait, m.name]).toEqual([libre, personnage(0, 'soldat', libre).nom]);
   expect(() => C.choisirVisage(c, m.cid, 4)).toThrow(); expect(() => C.choisirVisage(c, c.lord, 1)).toThrow();
   expect(C.renommerRecrue(c, m.cid, 'hervé')).toBe(''); expect(m.name).toBe('Hervé');
-  const k = c.clan.find(x => x.type === 'cavalier')!, avant = cleVisage(0, 'cavalier', k.portrait); k.xp = 9; C.promote(c, k.cid);
+  const k = c.clan.find(x => x.type === 'cavalier')!, avant = cleVisage(0, 'cavalier', k.portrait); k.xp = 10; C.promote(c, k.cid);
   expect(k.type).toBe('roi'); expect(cleVisage(0, 'roi', k.portrait)).toBe(avant); expect(personnage(0, 'roi', k.portrait).nom).toBe(k.name);
   c.path = []; c.step = 0; C.enter(c, c.nodes[0].id); const g = C.battle(c); expect(g.units.find(u => u.cid === k.cid)!.portrait).toBe(k.portrait);
   g.winner = 0; C.accept(c, C.outcome(c, g, [])); expect(c.clan.some(x => x.neuf)).toBe(false);
@@ -453,12 +467,13 @@ export function hiverIA(c: C.Campaign) {
 }
 (process.env.SIM ? test : test.skip)('mesures : les années du clan', () => {
   const N = +(process.env.N || 20), from = +(process.env.FROM || 1), ai = (process.env.AI || 'normal') as S.AiLevel, fin = +(process.env.FIN || 4), sortie = process.env.SORTIE || '/tmp/annees.txt';
+  if (process.env.XPEN) Object.assign(C.XP_ENNEMIS, JSON.parse(process.env.XPEN));
   if (process.env.XPAN) JSON.parse(process.env.XPAN).forEach((x: number, k: number) => { C.XP_ANNEE[k] = x; }); // essayer une autre force des ennemis
   for (let i = from; i < from + N; i++) {
     let r = campaign(i, ai), k = 0; const c = r.c;
     while (k++ < 12) {
       const b = c.annees![c.annees!.length - 1], suite = c.annees!.length > 1 && !c.annees![c.annees!.length - 2].gagnee;
-      appendFileSync(sortie, JSON.stringify({ i, an: b.annee, gagnee: b.gagnee, rejouee: suite, batailles: r.battles, gagnees: r.wins, xp: c.clan.map(m => m.xp), village: (c.village || []).length, koku: c.koku, status: c.status }) + '\n');
+      appendFileSync(sortie, JSON.stringify({ i, an: b.annee, gagnee: b.gagnee, rejouee: suite, batailles: r.battles, gagnees: r.wins, xp: c.clan.map(m => m.xp), village: (c.village || []).length, koku: c.koku, status: c.status, couvertes, lames: { ...lames } }) + '\n');
       if (c.status !== 'en_cours' || b.annee >= fin) break;
       hiverIA(c); r = campaign(i + c.annees!.length * 1000, ai, c);
     }

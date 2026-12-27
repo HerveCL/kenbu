@@ -14,7 +14,7 @@ export type Ferrure = 'bandes' | 'ruban' | 'tete' | 'pointes' | 'barre' | 'clous
 export type Facture = Forge | Laque | Ferrure;
 /** Lames : faite en série, sur commande, raccourcie, de renom. Un yumi ou un kanabō est ordinaire (serie) ou soigné (commande). */
 export type Qualite = 'serie' | 'commande' | 'raccourcie' | 'renom';
-export type Fin = { quoi: 'mort' | 'adieu' | 'change' | 'pris'; /** province de sa mort */ province?: string; /** étape de sa mort, pour la saison */ step?: number; annee: number };
+export type Fin = { quoi: 'mort' | 'adieu' | 'change' | 'pris' | /** lame perdue, reprise à un ennemi (lamePerdue.ts) */ 'repris'; /** province de sa mort */ province?: string; /** étape de sa mort, pour la saison */ step?: number; annee: number };
 export interface Porteur { name: string; type: UnitType; portrait?: number; /** chef ennemi à qui on l'a prise : son clan */ clan?: string; /** année où il l'a reçue */ annee: number; /** batailles livrées avec elle */ batailles: number; /** absente : il la porte encore */ fin?: Fin }
 export interface Arme {
   id: number; type: WeaponKey; facture: Facture; qualite: Qualite; surnom?: string;
@@ -83,10 +83,12 @@ export const MAX_TRESOR = 10;
 export const VIEILLE = 10;
 export const batailles = (a: Arme) => a.porteurs.reduce((n, p) => n + p.batailles, 0);
 /** Chef ennemi à qui on l'a prise. */
-export const prisA = (a: Arme) => a.porteurs.find(p => p.clan);
-/** Une arme de valeur : lame de renom, arme qui a un surnom, prise à un chef ennemi, lame ancienne raccourcie, ou qui a livré au moins dix batailles. */
-export const precieuse = (a: Arme) => !!a.surnom || a.qualite === 'renom' || a.qualite === 'raccourcie' || !!prisA(a) || batailles(a) >= VIEILLE;
-const valeur = (a: Arme) => (a.qualite === 'renom' ? 1000 : 0) + (a.surnom ? 400 : 0) + (a.qualite === 'raccourcie' ? 100 : 0) + (prisA(a) ? (prisA(a)!.type === 'roi' ? 150 : 60) : 0) + batailles(a) * 5;
+export const prisA = (a: Arme) => a.porteurs.find(p => p.clan && p.fin?.quoi !== 'repris');
+/** Ennemi à qui le clan a repris cette arme, perdue dans une défaite. */
+export const repriseA = (a: Arme) => a.porteurs.find(p => p.fin?.quoi === 'repris');
+/** Une arme de valeur : lame de renom, arme qui a un surnom, prise à un chef ennemi, perdue puis reprise, lame ancienne raccourcie, ou qui a livré au moins dix batailles. */
+export const precieuse = (a: Arme) => !!a.surnom || a.qualite === 'renom' || a.qualite === 'raccourcie' || !!prisA(a) || !!repriseA(a) || batailles(a) >= VIEILLE;
+const valeur = (a: Arme) => (a.qualite === 'renom' ? 1000 : 0) + (a.surnom ? 400 : 0) + (a.qualite === 'raccourcie' ? 100 : 0) + (prisA(a) ? (prisA(a)!.type === 'roi' ? 150 : 60) : 0) + (repriseA(a) ? 120 : 0) + batailles(a) * 5;
 /** De la plus précieuse à la plus ordinaire. */
 export const parValeur = (l: Arme[]) => [...l].sort((a, b) => valeur(b) - valeur(a) || a.id - b.id);
 /** Les dix plus précieuses, qu'un homme les porte ou non. */

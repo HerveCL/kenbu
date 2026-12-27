@@ -17,7 +17,7 @@ const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1').replace(/« 
 /** L'arme sur une page du carnet : un clic ouvre celles du clan. */
 export const armeVue = (a: Arme, cls = '') => `<button class="arvue ${cls}" data-act="armes" data-arme="${a.id}" aria-label="Voir ${esc(T.nomArme(a))} de près">${armeSvg(a)}</button>`;
 export const voirDePres = (a: Arme) => `<button class="btn arpres" data-act="armes" data-arme="${a.id}">Voir de près</button>`;
-const visage = (p: Porteur) => `<span class="hpor${p.fin?.quoi === 'mort' || p.fin?.quoi === 'pris' ? ' mort' : ''}">${portraitHtml({ owner: p.clan ? 1 : 0, type: p.type, portrait: p.portrait, name: p.name }, 120, false, true)}</span>`;
+const visage = (p: Porteur) => `<span class="hpor${['mort', 'pris', 'repris'].includes(p.fin?.quoi || '') ? ' mort' : ''}">${portraitHtml({ owner: p.clan ? 1 : 0, type: p.type, portrait: p.portrait, name: p.name }, 120, false, true)}</span>`;
 /** Ceux qui l'ont portée, le dernier en bas ; au-delà de `max`, les plus anciens sont comptés. */
 function porteurs(c: Campaign, a: Arme, max: number): string {
   const l = a.porteurs.slice(-max), avant = a.porteurs.length - l.length;

@@ -438,7 +438,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   if (tag.card) note(vp.name, 'la carte « À toi de jouer » est encore affichée');
   await page.screenshot({ path: `shots/${vp.name}-3-start.png`, fullPage: true });
   if (vp.v3d) { // expérience : on donne des XP à trois pions (niveaux 2, 3, 4), les losanges doivent apparaître, puis on remet à zéro
-    await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [2, 5, 9][i]; }); d.render(); });
+    await page.evaluate(() => { const d = window.kenbuDebug; d.game.units.slice(0, 3).forEach((u, i) => { u.xp = [4, 10, 20][i]; }); d.render(); });
     await page.waitForTimeout(150);
     const st = await check3d('pions avec expérience');
     if (st && st.xpUnits !== 3) note(vp.name, 'test des losanges d\'expérience : ' + st.xpUnits + ' pions au lieu de 3');

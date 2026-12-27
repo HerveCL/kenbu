@@ -1,7 +1,7 @@
 /* Kenbu – bandeaux « lavis d'encre » du plateau et de l'arène sur PC (choix d'Hervé le 22/12/2026).
    La forme dit la fonction : s'informer = texte nu, consulter = chip arrondie, décider = le seul sceau de l'écran, gestes secondaires = pictos avec infobulle. */
 import { aspectAdverse, BLASONS, TEAM, type Aspect } from './blason';
-import type { Player } from '../engine/board';
+import { type Player, TITRES } from '../engine/board';
 
 /** « Annuler » : flèche retour, collée à ce qu'elle annule. */
 export const ANNULER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 4.2 9.8 9 14.6"/><path d="M4.6 9.8H14a5.4 5.4 0 0 1 0 10.8H9.5"/></svg>';
@@ -38,8 +38,8 @@ export const embleme = (t: Player) => `<svg class="mon" viewBox="0 0 20 20" aria
 export const emblemeDe = (a: Aspect | null) => { const b = a && BLASONS[a]; return b ? `<svg class="mon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="${b.cerne ? 9.3 : 10}" fill="${b.fond}"${b.cerne ? ` stroke="${b.cerne}" stroke-width="1.2"` : ''}/>${b.mon}</svg>` : embleme(0); };
 /** Emblème devant « Ton clan » et « Ton adversaire » : le même dessin simple que partout. Jamais le blason d'une vraie famille (26/12/2026 : l'ancien reprenait ceux des Takeda et des Mōri). */
 export const emblemeTitre = (t: Player, px: number) => embleme(t).replace('class="mon"', `class="kamon" width="${px}" height="${px}"`);
-/** Expérience : étoiles gagnées et à gagner (3 au plus). */
-export const etoiles = (niveau: number, xp: number) => `<span class="bxp" title="Niveau ${niveau}, ${xp} XP">${'★'.repeat(niveau - 1)}<i>${'☆'.repeat(Math.max(0, 4 - niveau))}</i></span>`;
+/** Expérience : les étoiles gagnées seulement (4 au plus), leur titre et les points au survol ; rien sans étoile (Hervé, 27/12/2026). */
+export const etoiles = (niveau: number, xp: number) => (niveau < 2 ? '' : `<span class="bxp" title="${TITRES[niveau - 1][0]}, ${xp} XP">${'★'.repeat(niveau - 1)}</span>`);
 /** Chiffres du pion : texte nu, valeur puis abréviation (ATT, DÉF, DÉG… : choix d'Hervé, 22/12/2026) ; le mot entier au survol. */
 export const ABREGE: Record<string, string> = { Attaque: 'ATT', 'Défense': 'DÉF', 'Dégâts': 'DÉG', Initiative: 'INI', Mouvement: 'MVT' };
 export const chiffres = (l: [string | number, string, string?][]) => `<span class="bst">${l.map(([v, n, plus]) => `<span class="sst" title="${n}"><b>${v}${plus || ''}</b><small>${ABREGE[n] || n}</small></span>`).join('')}</span>`;
