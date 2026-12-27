@@ -26,6 +26,8 @@ async function tour(width, height, relief) {
     }, boite);
     for (const k of ['petits', 'dehors', 'coupes', 'croises']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
   };
+  /** La chronique s'ouvre d'elle-même à la fin de l'année (e2e/chronique.mjs) : un clic la montre entière, puis « Fermer ». */
+  const fermerChronique = async () => { await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfermer'); };
   const camp = (f, x) => page.evaluate(f, x), texte = s => page.textContent(s).catch(() => '');
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); if (!localStorage.getItem('kenbu.settings.v1')) localStorage.setItem('kenbu.settings.v1', v); }, relief ? '{}' : '{"viewMode":"2d"}');
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
@@ -40,7 +42,7 @@ async function tour(width, height, relief) {
       for (let i = 0; i < 9; i++) c.memorial.push({ name: 'Yoichi', type: 'soldat', portrait: 12 + i % 6, province: 'Shimotsuke', batailles: i }); }
     d.goto('carte'); }, plus); await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await page.waitForSelector('[data-act=accept]'); };
   await chateau(false);
-  if ((await texte('[data-act=accept]')).trim() !== 'Rentrer à Mikawa') dit('le bilan ne dit pas qu\'on rentre à Mikawa'); await click('[data-act=accept]'); await page.waitForSelector('.htitre');
+  if ((await texte('[data-act=accept]')).trim() !== 'Rentrer à Mikawa') dit('le bilan ne dit pas qu\'on rentre à Mikawa'); await click('[data-act=accept]'); await fermerChronique(); await page.waitForSelector('.htitre');
   const c1 = await camp(() => { const c = window.kenbuDebug.campDebug.c; return { hiver: !!c.hiver, koku: c.koku, donne: c.hiver?.donne, n: c.clan.length, vet: c.hiver?.adieu?.homme.name }; });
   if (!c1.hiver || c1.koku !== 20 || !(c1.donne > 0) || c1.n !== 3) dit('hiver mal commencé ' + JSON.stringify(c1));
   if (relief) { // le vrai village : le relief prend la place de l'image, sans rien de la bataille par-dessus
@@ -63,13 +65,13 @@ async function tour(width, height, relief) {
   await page.reload(); await page.evaluate(() => { window.kenbuFast = true; [...document.querySelectorAll('button')].find(b => /Reprendre la campagne/.test(b.textContent)).click(); }); await page.waitForSelector('.hband [data-act=printemps]').catch(() => dit('la reprise ne ramène pas au village'));
   await click('.hband [data-act=printemps]'); await page.waitForSelector('.cmapcv');
   const c2 = await camp(() => { const c = window.kenbuDebug.campDebug.c; return { an: c.annee, step: c.step, hiver: !!c.hiver, armes: c.clan.map(m => m.weapon).join(), corps: document.body.className, rouleau: document.querySelector('.t2')?.textContent, morts: document.querySelectorAll('.mf').length, eleve: c.clan.some(m => m.xp === 2) }; });
-  if (c2.an !== 2 || c2.step || c2.hiver || !c2.armes.includes('kanabo') || /hiver-mikawa/.test(c2.corps) || !/^Année 2/.test(c2.rouleau) || c2.morts || !c2.eleve) dit('deuxième année mal commencée ' + JSON.stringify(c2)); await page.screenshot({ path: `shots/hiver-carte-${width}.png` });
+  if (c2.an !== 2 || c2.step || c2.hiver || !c2.armes.includes('kanabo') || /hiver-mikawa/.test(c2.corps) || !/^1539/.test(c2.rouleau) || c2.morts || !c2.eleve) dit('deuxième année mal commencée ' + JSON.stringify(c2)); await page.screenshot({ path: `shots/hiver-carte-${width}.png` });
   if (relief) { // la bataille d'après a retrouvé ses cases et sa caméra
     await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle && document.querySelector('#boardwrap').classList.contains('v3d')); await page.waitForTimeout(1500); await page.screenshot({ path: `shots/hiver-bataille-${width}.png` });
     const v = await page.evaluate(() => window.kenbuDebug.vueFixe); if (v !== false) dit('la bataille garde la vue du village'); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForTimeout(300);
   }
   // beaucoup de monde : dix hommes, dix morts
-  await chateau(true); await click('[data-act=accept]'); await page.waitForSelector('.htitre'); await verifie('monde-village', '#campagne'); await click('.hband [data-act=carnet]'); await verifie('monde-morts', '.campagne .sheet');
+  await chateau(true); await click('[data-act=accept]'); await fermerChronique(); await page.waitForSelector('.htitre'); await verifie('monde-village', '#campagne'); await click('.hband [data-act=carnet]'); await verifie('monde-morts', '.campagne .sheet');
   // l'arme du mort : on la confie, on la reprend, on la confie encore
   const confiee = () => camp(() => (window.kenbuDebug.campDebug.c.hiver.armes || []).map(x => x.arme + ':' + x.cid).join()), porte = await page.$eval('.arqui button:nth-child(3)', b => b.dataset.cid);
   if (!/Sasa no yuki/.test(await texte('.arcarnet h3')) || !await page.$('.argarde.on')) dit('l\'arme du mort n\'est pas montrée au râtelier'); await click('.arqui button:nth-child(3)'); if (await confiee() !== '801:' + porte || !await page.$('.arqui .on')) dit('arme pas confiée : ' + await confiee()); await verifie('monde-morts-arme', '.campagne .sheet');
