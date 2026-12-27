@@ -1002,7 +1002,7 @@ $('panel').addEventListener('click', e => {
 // ---------- jeu lent : « Normal » proposé une seule fois ----------
 /** Bande de papier en haut au milieu : elle ne bloque rien et reste jusqu'à la réponse. */
 function proposerNormal() {
-  if (atelier || guide || dejaPropose() || qualiteOn() === 'normale') { guetter(); return; }
+  if (atelier || guide || dejaPropose() || qualiteOn() === 'normale') { surveillerLenteur(); return; }
   noterPropose();
   const el = document.createElement('div'); el.className = 'papier lent'; el.id = 'lent'; el.setAttribute('role', 'status');
   el.innerHTML = '<h3>Le jeu semble lent</h3><p>L\'affichage « Normal » demande moins à ton ordinateur : moins d\'herbe, même netteté. Tu peux changer d\'avis dans Options, onglet Affichage.</p><div><button data-oui>Passer en Normal</button><button data-non>Garder Élevé</button></div>';
@@ -1011,7 +1011,7 @@ function proposerNormal() {
 }
 function finPropose() { document.getElementById('lent')?.remove(); }
 /** Surveille la fluidité, sauf dans les essais automatiques (navigateur piloté, version allégée), où la machine est toujours lente. */
-function guetter() { guetterLenteur(dejaPropose() || legerOn() || window.kenbuFast || navigator.webdriver ? null : proposerNormal); }
+function surveillerLenteur() { guetterLenteur(dejaPropose() || legerOn() || window.kenbuFast || navigator.webdriver ? null : proposerNormal); }
 /** Change un réglage : vue du plateau, combats, adversaire. */
 function regler(id: string, v: string) {
   if (id === 'vmode') { viewMode = v as ViewMode; render(); }
@@ -1502,7 +1502,7 @@ for (const k of ['save', 'settings', 'tuto']) {
 retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
-guetter(); if (navigator.webdriver) (window as { kenbuLent?: () => void }).kenbuLent = proposerNormal; // pour l'essai du navigateur : comme si le jeu était lent
+surveillerLenteur(); if (navigator.webdriver) (window as { kenbuLent?: () => void }).kenbuLent = proposerNormal; // pour l'essai du navigateur : comme si le jeu était lent
 // panneau d'essai des heures (22/12/2026), jamais dans le jeu publié
 if (qs.get('essai') === 'heures' || import.meta.env.VITE_ESSAI === 'heures') import('./ui/essaiHeures').then(M => M.panneauHeures({
   vue: () => (g.phase !== 'play' || !$('accueil').hidden ? null : arena ? a3d : b3d),
