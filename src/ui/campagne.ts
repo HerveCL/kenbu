@@ -770,4 +770,4 @@ function confirmDismiss(b: HTMLButtonElement, name: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, goto(s: Screen) { screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, goto(s: Screen) { screen = s; show(); } };

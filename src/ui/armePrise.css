@@ -1,0 +1,16 @@
+/* L'arme gagnée, au milieu du champ : une ombre d'encre sans bord, l'arme en pleine lumière ; l'étendard reste à sa droite */
+.prise{position:absolute;z-index:1;left:46%;top:43%;transform:translate(-50%,-50%);width:min(960px,50vw);pointer-events:none;color:#efe6d2;text-align:center;font:17px/1.4 Faustina,serif}
+.prise[hidden]{display:none}
+.prise::before{content:"";position:absolute;z-index:-1;inset:-190px -26%;background:radial-gradient(closest-side,#120e0bf5 0,#120e0bee 48%,#120e0ba8 72%,#120e0b40 88%,#120e0b00 100%);animation:prise .6s ease-out calc(var(--attente,0ms) + .5s) both}
+.prise figure{margin:0}
+.prise p{margin:0;font-size:22px;animation:prise .5s ease-out calc(var(--attente,0ms) + .8s) both}
+.prise figure>div{margin:20px 0 14px;animation:prise-arme .9s cubic-bezier(.3,.7,.3,1) calc(var(--attente,0ms) + .9s) both}
+.prise .armec{display:block;width:100%;height:150px;filter:drop-shadow(0 0 16px #f0dcae66) brightness(1.18)}
+.prise figcaption{animation:prise .5s ease-out calc(var(--attente,0ms) + 1.6s) both}
+.prise figcaption b{display:block;font-size:42px;line-height:1.15;font-weight:700}
+.prise.deux .armec{height:96px}.prise.deux figure>div{margin:8px 0}.prise.deux figcaption b{font-size:32px}.prise.deux figure+figure{margin-top:34px}
+@media(max-width:1500px),(max-height:820px){.prise{font-size:15px}.prise::before{inset:-110px -22%}.prise p{font-size:17px}.prise .armec{height:96px}.prise figure>div{margin:10px 0 6px}.prise figcaption b{font-size:32px}
+  .prise.deux .armec{height:58px}.prise.deux figure>div{margin:4px 0}.prise.deux figcaption b{font-size:22px}.prise.deux figure+figure{margin-top:16px}}
+@keyframes prise{from{opacity:0}to{opacity:1}}
+@keyframes prise-arme{from{opacity:0;clip-path:inset(-30px 100% -30px -30px)}30%{opacity:1}to{opacity:1;clip-path:inset(-30px -30px -30px -30px)}}
+@media (prefers-reduced-motion:reduce){.prise::before,.prise p,.prise figure>div,.prise figcaption{animation-duration:1ms}}
