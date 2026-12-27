@@ -5,9 +5,9 @@
    npm run capture -- plateau --complet    plateau tel que le joueur le voit (pour un changement de décor)
    npm run capture -- tout                 accueil, clan, placement, plateau, les 4 arènes
 
-   Scènes : accueil, clan, placement, plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
+   Scènes : accueil, clan, placement, placement-fini (tous placés, sceau « Commencer la bataille »), plateau, arene-plaine, arene-bambou, arene-colline, arene-marais (arene = arene-plaine),
    campagne-clan, campagne-clan0 (vide), campagne-clan6 (six pions), campagne-fin, campagne-carte, campagne-arrivee, campagne-bilan, campagne-camp, campagne-sanctuaire (rōnin sans place), campagne-carte4 et campagne-carte8 (carte à l'étape 4, puis devant le château),
-   campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
+   campagne-col et campagne-escorte (batailles à objectif sur le plateau ; -pret : juste avant de commencer ; -arrivee, -bilan : leurs fenêtres ; campagne = toutes), tout.
    Options : --taille=1920x1080, --complet, --seed=N, --q=param=valeur (ajouté à l'adresse, ex. --q=saison=hiver, --q=adversaire=Kurogane),
              --xp : pions déjà expérimentés (étoiles 1, 2, 3, 0…), sur le plateau et dans l'arène,
              --heures : plateau et arènes à l'aube, en plein jour, au crépuscule et la nuit, pendant le même combat (une image par heure),
@@ -19,8 +19,8 @@ import { serveur, lancerChrome } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
-const CAMPAGNE = ['campagne-clan', 'campagne-clan0', 'campagne-clan6', 'campagne-fin', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan'];
-const TOUT = ['accueil', 'clan', 'placement', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
+const CAMPAGNE = ['campagne-clan', 'campagne-clan0', 'campagne-clan6', 'campagne-fin', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan', 'campagne-col-pret', 'campagne-escorte-pret'];
+const TOUT = ['accueil', 'clan', 'placement', 'placement-fini', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
 let scenes = args.filter(a => !a.startsWith('--')).flatMap(s => s === 'arene' ? ['arene-plaine'] : s === 'campagne' ? CAMPAGNE : [s]);
 if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
 if (scenes.includes('tout')) scenes = TOUT;
@@ -62,7 +62,7 @@ for (const s of scenes) { // chaque scène part d'une page neuve
     await clic('#randClan');
     if (s !== 'clan') await clic('#toPlace');
     if (s !== 'clan' && s !== 'placement') {
-      await clic('#autoPlace'); await clic('#start'); await pret('kenbu3d');
+      await clic('#autoPlace'); if (s !== 'placement-fini') await clic('#start'); await pret('kenbu3d');
       if (args.includes('--xp')) { await page.evaluate(() => { [0, 1].forEach(o => window.kenbuDebug.game.units.filter(u => u.owner === o).forEach((u, i) => { u.xp = [2, 5, 9, 0][(i + o) % 4]; })); window.kenbuDebug.render(); }); await image(); }
       if (ARENES[s]) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), ARENES[s]); await page.waitForTimeout(300); await pret('kenbuArena3d'); }
     }
@@ -94,6 +94,7 @@ async function campagne(s) {
     await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but0);
     await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s.endsWith('arrivee')) return;
     await clic('[data-act=arrive]'); await clic('#autoPlace');
+    if (s.endsWith('pret')) { await pret('kenbu3d'); return; }
     if (s.endsWith('bilan')) { await page.evaluate(() => { window.kenbuDebug.game.objective.met = true; window.kenbuDebug.campFinish(true, 0); }); await page.waitForSelector('[data-act=accept]'); return; }
     await clic('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn')); await pret('kenbu3d'); return;
   }
