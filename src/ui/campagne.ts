@@ -224,7 +224,7 @@ function draw() {
   if (screen === 'carte') return drawMap();
   if (screen === 'arrivee') { drawArrival(); return usage('arrivee'); }
   if (screen === 'couvrir') { const d = defaite!; return sheet(couvrirHtml(c, nodeOf(c.current!.node), { hommes: C.presents(c, d.g, d.reports), peuvent: C.couvreurs(c, d.g, d.reports).map(m => m.cid), choix: d.choix, sceau: imgDefaite, encore: C.outcome(c, d.g, d.reports).canRetry })); }
-  if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.prise || (pending!.won && !pending!.goal) }); }
+  if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.chef || (pending!.won && !pending!.goal) }); }
   if (screen === 'embuscade') return drawEmbuscade();
   if (screen === 'camp') { drawCamp(); usage('camp', faits); faits = {}; return; }
   if (screen === 'sanctuaire') return drawSanctuary();
@@ -855,4 +855,4 @@ function sur(b: HTMLButtonElement, mot: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, porteLame: () => C.lameEnFace(c!, nodeOf(c!.current!.node))?.name, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); screen = s; show(); } };

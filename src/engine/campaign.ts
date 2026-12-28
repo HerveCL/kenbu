@@ -11,7 +11,7 @@ import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
-import { equiper, forger, lameDuChateau, porteurActuel, precieuse, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
+import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
@@ -457,12 +457,25 @@ export interface Outcome {
   won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; /** part de `koku` : récolte des provinces tenues, celle qu'on vient de prendre comprise */ recolte: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number; xp?: number; weapon?: WeaponKey }[];
   lordDead: boolean; canRetry: boolean;
-  /** Chef ennemi tué dans une bataille gagnée : le clan prend son arme. */
+  /** Chef ennemi tombé dans une bataille gagnée. */
+  chef?: string;
+  /** Il laisse son arme au clan, ce qui reste rare (`laisseSonArme`). */
   prise?: { name: string; type: UnitType; portrait?: number; weapon: WeaponKey };
   /** Ennemi tué dans une bataille gagnée avec une lame perdue du clan : elle revient. */
   reprise?: { name: string; type: UnitType; portrait?: number };
   /** Pendant l'histoire de la première année : le seigneur ennemi est mort au combat, on rend son corps et ses sabres. */
   seigneurMort?: boolean;
+}
+/** Chance qu'un taishō ennemi tombé en route laisse son arme. */
+export const CHANCE_PRISE = 1 / 3;
+/** Le chef tombé laisse-t-il son arme ? (Hervé, 28/12/2026 : une arme à presque chaque bataille, « il faut que ceci reste rare ».) Seulement un taishō, une fois par année au plus,
+ *  jamais à la première bataille ; au dernier château, seulement quand on n'y trouve plus de lame de renom. Sinon son arme repart avec son corps. */
+export function laisseSonArme(c: Campaign, n: MapNode, m: { type: UnitType }): boolean {
+  const an = c.annee || 1;
+  if (m.type !== 'roi' || [...toutes(c), ...(c.egarees || []).map(l => l.arme)].some(a => prisA(a)?.annee === an)) return false;
+  if (n.kind === 'chateau') return (c.renoms || 0) >= MAX_RENOM;
+  if (n.step === 0) return false;
+  const rand = rng((c.seed * 307 + n.id * 53 + an * 19) >>> 0); rand(); return rand() < CHANCE_PRISE;
 }
 /** Koku par ennemi vaincu dans la bataille en cours, si elle est gagnée. */
 export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
@@ -512,7 +525,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
   if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name) {
     if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
-    else res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon };
+    else { res.chef = m.name; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
   } }
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
@@ -561,7 +574,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!);
   const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;
   noter(c, n, {
-    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.prise ? { chef: o.prise.name } : {}),
+    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}),
     ...(o.lordDead ? { taisho: menait } : {}), ...(heros ? { heros } : {}), ...(coup ? { image: true } : {}), ...(n.kind === 'chateau' || !c.clan.length ? { fin: true } : {}), armes: (c.ratelier || []).filter(a => !avant.has(a.id)).map(a => a.id),
   });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');

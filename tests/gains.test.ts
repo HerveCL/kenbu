@@ -75,11 +75,13 @@ it('camp : de la dernière bataille, seuls les koku gagnés restent affichés, j
   const n = C.choices(c)[0]; n.kind = 'bataille'; n.clan ||= c.nodes[0].clan; C.enter(c, n.id); expect(c.gains).toBeUndefined();
 });
 it('arme gagnée montrée sur le champ de bataille = celle que le clan reçoit ; rien après une défaite, un chef échappé ou aux trois provinces', () => {
-  const { c, g, en } = bataille(), chef = C.chef(C.armeeEnnemie(c, c.nodes[0])), rep = (dead: S.Unit[], attWin = true) => [{ q: 0, r: 0, terrain: 'plaine', attackers: [], defenders: [], attWin, log: [], dead }] as unknown as S.CombatReport[];
-  const lui = en.filter(u => u.name === chef.name), autres = en.filter(u => u.name !== chef.name); g.winner = 0; const avant = JSON.stringify(c);
+  const { c, g, en } = bataille(); c.nodes[0].kind = 'chateau'; c.renoms = 2; const chef = C.chef(C.armeeEnnemie(c, c.nodes[0])), rep = (dead: S.Unit[], attWin = true) => [{ q: 0, r: 0, terrain: 'plaine', attackers: [], defenders: [], attWin, log: [], dead }] as unknown as S.CombatReport[];
+  const lui = [{ ...en[0], name: chef.name! }], autres = en.filter(u => u.name !== chef.name); g.winner = 0; const avant = JSON.stringify(c);
   const armes = gainsKoku(c, g, rep(lui)).armes!; expect(armes).toHaveLength(1); expect(armes[0].porteurs[0].name).toBe(chef.name); expect(JSON.stringify(c)).toBe(avant);
   expect(gainsKoku(c, g, rep(autres)).armes).toBeUndefined(); expect(gainsKoku({ ...c, genre: 'provinces' }, g, rep(lui)).armes).toBeUndefined();
-  c.nodes[0].kind = 'chateau'; const maitre = [{ ...lui[0], name: C.chef(C.armeeEnnemie(c, c.nodes[0])).name! }], deux = gainsKoku(c, g, rep(maitre)).armes!; expect(deux.map(a => !!a.chateau)).toEqual([true, false]);
-  C.accept(c, C.outcome(c, g, rep(maitre))); expect(c.ratelier!.filter(a => deux.some(d => d.id === a.id)).sort((a, b) => a.id - b.id)).toEqual([...deux].sort((a, b) => a.id - b.id));
+  // une lame perdue reprise au château : elle, puis la lame de renom, qui passe devant ; le chef garde alors la sienne
+  c.renoms = 0; const a = S.clone(c.clan[1].arme!); a.id = 900; a.porteurs[0].fin = { quoi: 'mort', annee: 1 }; c.current!.lame = { arme: a, nom: 'Genzō', province: 'Mikawa', depuis: 100 };
+  const tenu = [...lui, { ...en[1], name: C.lameEnFace(c, c.nodes[0])!.name! }], deux = gainsKoku(c, g, rep(tenu)).armes!; expect(deux.map(x => !!x.chateau)).toEqual([true, false]); expect(deux[1].id).toBe(900);
+  C.accept(c, C.outcome(c, g, rep(tenu))); expect(c.ratelier!.filter(a => deux.some(d => d.id === a.id)).sort((a, b) => a.id - b.id)).toEqual([...deux].sort((a, b) => a.id - b.id));
   const p = bataille(); p.g.winner = 1; expect(gainsKoku(p.c, p.g, rep(p.en.filter(u => u.name === chef.name), false)).armes).toBeUndefined();
 });
