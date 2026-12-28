@@ -37,6 +37,8 @@ async function tour(width, height) {
   };
 
   await page.addInitScript(() => { localStorage.setItem('kenbu.essai', 'plan'); });
+  // schémas des règles : pendant qu'on y cherche un mot, chaque scène est posée à 2,5 s, là où il se lit ; sur une machine de GitHub, une image dure parfois plus qu'une scène entière et le mot n'était jamais vu (28/12/2026)
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window), debut = new WeakMap(); window.requestAnimationFrame = f => raf(t => { if (!window.essaiPose) return f(t); if (debut.has(f)) return f(debut.get(f) + 2500); debut.set(f, t); f(t); }); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
   await click('#aDecouvrir'); await click('#aHelp');
@@ -49,7 +51,7 @@ async function tour(width, height) {
     await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img')].every(m => m.complete && m.naturalWidth)).catch(() => regles('image absente au chapitre ' + i));
     await page.waitForTimeout(350); await verifie('regles-' + i, '#modalBody', 0);
     // les mots des schémas, chacun pendant sa scène : le premier passage ne montrait que celui où tombait la photo (26/12/2026)
-    if (i === 8) for (const b of ['cote', 'rempart', 'monomi']) { await click(`button[data-bonus="${b}"]`); await page.waitForSelector('.sch text.def'); await verifie('regles-8-' + b, '#modalBody', 0); }
+    if (i === 8) { await page.evaluate(() => { window.essaiPose = true; }); for (const b of ['cote', 'rempart', 'monomi']) { await click(`button[data-bonus="${b}"]`); await page.waitForSelector('.sch text.def'); await verifie('regles-8-' + b, '#modalBody', 0); } await page.evaluate(() => { window.essaiPose = false; }); }
     const m = await page.evaluate(() => { const f = document.getElementById('modalBody').getBoundingClientRect(), z = document.querySelector('.rpage').getBoundingClientRect(), c = document.querySelector('.rchap').getBoundingClientRect();
       const bas = Math.max(...[...document.querySelectorAll('.rpage *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom));
       const fl = [...document.querySelectorAll('.rfl')].map(b => { const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return b.contains(document.elementFromPoint(x, y)) && (x < f.left || x > f.right); });
