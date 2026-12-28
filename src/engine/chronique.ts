@@ -7,7 +7,7 @@ import { type Arme, toutes } from './armesClan';
 import type { Campaign, MapNode, NodeKind } from './campaign';
 
 export const AN_1 = 1538;
-type Homme = { name: string; type: UnitType; portrait?: number };
+export type Homme = { name: string; type: UnitType; portrait?: number; province?: string };
 export interface Fait {
   step: number; province: string; kind: NodeKind;
   /** Bataille : clan affronté, issue, objectif rempli, morts, nombre de blessés, chef ennemi tué, taishō mort. */
@@ -22,7 +22,9 @@ export interface Fait {
   armes?: number[];
   phrase?: string;
 }
-export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; armes: Arme[] }
+export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; /** hommes encore gardés en otage quand l'armée rentre */ otages?: number; armes: Arme[]; /** chaque homme parti cette année, et ce qu'il est devenu (absent avant le 28/12/2026) */ hommes?: Bilan }
+/** Rentrés avec l'armée, blessés renvoyés plus tôt à Mikawa, otages, morts (avec la province, celle où ils allaient s'ils sont tombés en route). */
+export interface Bilan { rentres: Homme[]; blesses: Homme[]; otages: Homme[]; morts: Homme[] }
 
 /** Première année de la marche en cours, ou de celle qui vient de finir quand le clan passe l'hiver ou que la partie est finie. */
 export const anReel = (c: Campaign) => { const n = (c.annees || []).length; return AN_1 + (n && (c.hiver || c.status !== 'en_cours') ? n - 1 : n); };
@@ -66,15 +68,26 @@ export function choisirPhrase(f: Fait, dites: (string | undefined)[], rand: () =
 }
 export const texteFait = (f: Fait) => (f.phrase && PHRASES[f.phrase] ? PHRASES[f.phrase].dit(f) : '');
 /** Dernière ligne de l'année. */
-export const texteFin = (a: Chronique) => (a.gagnee ? 'Le fort d\'Ōmi est à nous. Nous rentrons à Mikawa par la neige.' : a.rentres ? 'Le fort d\'Ōmi a tenu. Nous rentrons à Mikawa. J\'écrirai au shogun moi-même.' : 'Aucun homme n\'est rentré. J\'ai refermé le registre et j\'ai fait appeler les familles.');
+export const texteFin = (a: Chronique) => (a.gagnee ? 'Le fort d\'Ōmi est à nous. Nous rentrons à Mikawa pour y passer l\'hiver.' : a.rentres ? 'Le fort d\'Ōmi a tenu. Nous rentrons à Mikawa. J\'écrirai au shogun moi-même.' : 'Aucun homme n\'est rentré. J\'ai refermé le registre et j\'ai fait appeler les familles.');
+
+/** Ce qui s'est passé, puis contre qui ou où : le lieu est toujours une province, l'ennemi toujours « le clan … » (Hervé, 28/12/2026 : « Ōmi contre Kurogane » mélangeait tout). */
+export function titres(f: Fait): [string, string] {
+  if (f.kind === 'village') return ['Halte dans un village', `en ${f.province}`];
+  if (f.kind === 'sanctuaire') return ['Halte au sanctuaire', `en ${f.province}`];
+  const clan = `le clan ${f.clan}`;
+  if (f.kind === 'chateau') return [f.won ? `Prise du fort ${de(f.province)}` : `Échec au fort ${de(f.province)}`, `tenu par ${clan}`];
+  return [`${!f.won ? 'Bataille perdue' : f.goal === 'col' ? 'Col tenu' : f.goal === 'escorte' ? 'Escorte réussie' : f.kind === 'elite' ? 'Camp pris' : 'Bataille'} en ${f.province}`, `contre ${clan}`];
+}
+/** Les morts de l'année, dans l'ordre ; une chronique d'avant le 28/12/2026 ne connaît que ceux-là. */
+export const mortsDe = (a: Chronique): Homme[] => a.hommes?.morts ?? a.faits.flatMap(f => [...(f.enRoute || []), ...f.morts].map(m => ({ ...m, province: f.province })));
 
 const N = ['aucun', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
 const nb = (n: number, fem = false) => (n === 1 && fem ? 'une' : N[n] ?? String(n)), maj = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), s = (n: number) => (n > 1 ? 's' : '');
-/** « Sept batailles gagnées, une perdue. » et « Six hommes partis, quatre rentrés. » */
+/** « Sept batailles gagnées, une perdue. » et « Six hommes partis, quatre rentrés, un laissé en otage. » */
 export function resume(a: Chronique): [string, string] {
   const g = a.faits.filter(f => f.won).length, p = a.faits.filter(f => f.won === false).length;
   const b = g ? `${maj(nb(g, true))} bataille${s(g)} gagnée${s(g)}${p ? `, ${nb(p, true)} perdue${s(p)}` : ''}.` : `${maj(nb(p, true))} bataille${s(p)} perdue${s(p)}.`;
-  return [b, `${maj(nb(a.partis))} homme${s(a.partis)} parti${s(a.partis)}, ${a.rentres === a.partis && a.partis > 1 ? 'tous' : nb(a.rentres)} rentré${s(a.rentres)}.`];
+  return [b, `${maj(nb(a.partis))} homme${s(a.partis)} parti${s(a.partis)}, ${a.rentres === a.partis && a.partis > 1 ? 'tous' : nb(a.rentres)} rentré${s(a.rentres)}${a.otages ? `, ${nb(a.otages)} laissé${s(a.otages)} en otage` : ''}.`];
 }
 
 // ---------- tenir la chronique ----------
@@ -88,7 +101,12 @@ export function noter(c: Campaign, n: MapNode, x: Partial<Fait> = {}) {
 export function clore(c: Campaign, gagnee: boolean) {
   const faits = c.chronique || [], ids = faits.flatMap(f => f.armes || []), prix = (a: Arme) => (a.qualite === 'renom' ? 2 : a.surnom ? 1 : 0), morts = faits.reduce((n, f) => n + f.morts.length, 0) + (c.embuscades || []).reduce((n, e) => n + e.morts.length, 0);
   const armes = toutes(c).filter(a => ids.includes(a.id)).sort((a, b) => prix(b) - prix(a) || ids.indexOf(b.id) - ids.indexOf(a.id)).slice(0, 2);
-  (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, partis: morts + c.clan.length, rentres: c.clan.length, armes })));
+  // un otage est parti avec l'armée et n'est pas encore rentré ; un blessé renvoyé à Mikawa est déjà rentré (on ne le compte pas si personne d'autre ne rentre : la dernière ligne de l'année le dit)
+  const otages = (c.village || []).filter(m => m.otage).length, rentres = c.clan.length && c.clan.length + (c.village || []).filter(m => m.repos).length;
+  const h = ({ name, type, portrait }: Homme, province?: string): Homme => ({ name, type, portrait, ...(province ? { province } : {}) }), ou = (step: number) => c.nodes.find(n => n.step === step && c.path.includes(n.id))?.province, village = c.village || [];
+  const hommes: Bilan = { rentres: c.clan.map(m => h(m)), blesses: village.filter(m => m.repos).map(m => h(m)), otages: village.filter(m => m.otage).map(m => h(m)),
+    morts: [...(c.embuscades || []).map(e => ({ step: e.step - 0.5, l: e.morts, p: ou(e.step) })), ...faits.map(f => ({ step: f.step, l: f.morts, p: f.province }))].sort((a, b) => a.step - b.step).flatMap(x => x.l.map(m => h(m, x.p))) };
+  (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, partis: morts + rentres + otages, rentres, ...(otages ? { otages } : {}), armes, hommes })));
   c.chronique = undefined;
 }
 /** Campagne commencée avant la chronique : ce qu'on sait encore de l'année en cours. */

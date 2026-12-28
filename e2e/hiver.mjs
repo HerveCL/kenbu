@@ -105,7 +105,12 @@ async function tour(width, height, relief) {
   // au printemps, il la porte ; au camp, la même page sans rien à confier
   await camp(() => { const c = window.kenbuDebug.campDebug.c; if (c.hiver.adieu && !c.hiver.adieu.reponse) c.hiver.adieu.reponse = 'non'; }); await click('.hband [data-act=printemps]'); await page.waitForSelector('.cmapcv');
   if (!await camp(cid => { const c = window.kenbuDebug.campDebug.c, m = [...c.clan, ...c.village].find(m => m.cid === +cid); return m?.arme?.id === 801 && m.weapon === 'katana' && m.arme.porteurs.at(-1).name === m.name; }, porte)) dit('l\'arme confiée n\'est pas portée au printemps');
-  await click('.ctop [data-act=hommes]'); await page.waitForSelector('.hmpage'); if (!/Restés à Mikawa/.test(await texte('.hmliste'))) dit('les hommes du village manquent à la page'); await verifie('monde-hommes', '.campagne .sheet'); await click('[data-act=hommesFermer]');
+  await click('.ctop [data-act=hommes]'); await page.waitForSelector('.hmpage'); if (!/À Mikawa/.test(await texte('.hmliste'))) dit('les hommes du village manquent à la page'); await verifie('monde-hommes', '.campagne .sheet');
+  // des otages : à part des hommes de Mikawa, avec leur retour expliqué (Hervé, 28/12/2026)
+  await click('[data-act=hommesFermer]'); const og = await camp(() => { const c = window.kenbuDebug.campDebug.c, l = c.village.slice(0, 2); l.forEach(m => { m.otage = true; m.chez = 'Homura'; }); return l.map(m => m.cid); });
+  await click('.ctop [data-act=hommes]'); await page.waitForSelector('.hmpage'); const gr = await page.$$eval('.hmliste h2', l => l.map(h => [h.firstChild.textContent, [...h.nextElementSibling.querySelectorAll('[data-cid]')].map(b => +b.dataset.cid)]));
+  if (gr.map(g => g[0]).join() !== 'En marche,Retenus en otage,À Mikawa' || gr[1][1].slice().sort().join() !== og.slice().sort().join()) dit('otages mal rangés ' + JSON.stringify(gr));
+  await click(`.hmliste [data-cid="${og[0]}"]`); if (!/En otage chez le clan Homura jusqu'à\sl'hiver/.test(await texte('.hmfiche'))) dit('la fiche ne dit pas chez qui il est otage'); await verifie('hommes-otages', '.campagne .sheet'); await click('[data-act=hommesFermer]');
   await camp(() => window.kenbuDebug.campDebug.goto('camp')); await click('.foot [data-act=armes]'); await page.waitForSelector('.arbande'); if (await page.$('.arqui')) dit('on confie une arme en pleine marche'); await verifie('armes-camp', '.campagne .sheet'); await click('[data-act=armesFermer]'); await page.waitForSelector('.campement').catch(() => dit('« Fermer » ne ramène pas au camp')); if (width > 1100) await verifie('camp', '.campagne .sheet'); // en 1100, la page du camp défile
   await page.close(); console.log(width, 'fini');
 }

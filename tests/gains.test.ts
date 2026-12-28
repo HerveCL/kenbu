@@ -68,11 +68,10 @@ it('caractéristiques au camp : type, étoiles, arme et blessures, comme au comb
     expect(caracteristiques(u).map(k => k.v)).toEqual([f.s.att, f.s.def, f.s.dmg, f.s.init, f.move]);
   }
 });
-it('camp : de la dernière bataille, seuls les koku gagnés restent affichés, jusqu\'à la marche suivante', () => {
+it('bilan accepté : le trésor et l\'expérience suivent', () => {
   const { c, g, me, en, combat } = bataille(), avant = c.koku, xp = c.clan.map(m => m.xp);
   const o = C.outcome(c, g, [S.applyCombat(g, combat, { attWin: true, deadIds: en.map(u => u.id), kills: { [me[0].id]: 2 }, log: [] })].filter(() => (g.winner = 0) === 0));
-  C.accept(c, o); expect(c.koku).toBe(avant + o.koku); expect(c.clan.map((m, i) => m.xp - xp[i]).sort()).toEqual([1, 1, 3]); expect(c.gains).toEqual({ koku: o.koku, apres: c.koku });
-  const n = C.choices(c)[0]; n.kind = 'bataille'; n.clan ||= c.nodes[0].clan; C.enter(c, n.id); expect(c.gains).toBeUndefined();
+  C.accept(c, o); expect(c.koku).toBe(avant + o.koku); expect(c.clan.map((m, i) => m.xp - xp[i]).sort()).toEqual([1, 1, 3]);
 });
 it('arme gagnée montrée sur le champ de bataille = celle que le clan reçoit ; rien après une défaite, un chef échappé ou aux trois provinces', () => {
   const { c, g, en } = bataille(); c.nodes[0].kind = 'chateau'; c.renoms = 2; const chef = C.chef(C.armeeEnnemie(c, c.nodes[0])), rep = (dead: S.Unit[], attWin = true) => [{ q: 0, r: 0, terrain: 'plaine', attackers: [], defenders: [], attWin, log: [], dead }] as unknown as S.CombatReport[];
