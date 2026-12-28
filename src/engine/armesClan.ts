@@ -1,6 +1,6 @@
 /* Kenbu – les armes du clan (sept règles acceptées par Hervé, 26/12/2026), sans affichage.
  * Chaque arme a sa forge (ou sa laque, ou sa ferrure), sa qualité et la liste de ceux qui l'ont portée. L'arme d'un homme d'au moins une étoile
- * mort dans une bataille gagnée revient au clan, celle d'un chef ennemi tué aussi ; elles attendent au râtelier et se confient l'hiver (annees.ts).
+ * mort dans une bataille gagnée revient au clan ; un taishō ennemi tué laisse rarement la sienne (`laisseSonArme` dans campaign.ts) ; elles attendent au râtelier et se confient l'hiver (annees.ts).
  * Aucune ne se perd ensuite ; le trésor (`tresor`, Hervé, 27/12/2026) n'est que la vitrine : les dix plus précieuses.
  * Le surnom se gagne quand un porteur de deux étoiles ou plus meurt ou quitte l'armée. Seules les lames de renom comptent au combat :
  * DÉG +1 au premier coup de chaque combat (`renom` dans arena.ts) ; deux au plus en quatre ans, en prenant un château. */

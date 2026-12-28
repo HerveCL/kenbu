@@ -19,7 +19,7 @@ const bataille = async but => { await ouvrir(''); await page.reload(); await pag
 const pret = () => page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));
 /** Combat fini : tous les ennemis tombés (ou tout le clan), sans le jouer. `reste` : un ennemi encore sur le plateau. */
 /* copie du combat : un tour de l'adversaire déjà prévu ne se joue pas par-dessus */
-const finir = async (gagne, reste = false, chef = false) => { await page.evaluate(([reste, chef]) => { const d = window.kenbuDebug, g = d.game, en = g.units.filter(u => u.owner === 1), garde = en.slice(0, reste ? 4 : 3); if (reste && en.length < 4) garde.push({ ...en[0], id: 999, q: 3, r: -3 }); g.units = [...g.units.filter(u => u.owner === 0), ...garde]; if (d.campBattle) { const n = d.campDebug.chef(); garde.forEach(u => { if (u.name === n) u.name = 'Autre'; }); if (chef) garde[0].name = n; } d.arenaTest('plaine'); }, [reste, chef]);
+const finir = async (gagne, reste = false, chef = false) => { await page.evaluate(([reste, chef]) => { const d = window.kenbuDebug, g = d.game, en = g.units.filter(u => u.owner === 1), garde = en.slice(0, reste ? 4 : 3); if (reste && en.length < 4) garde.push({ ...en[0], id: 999, q: 3, r: -3 }); g.units = [...g.units.filter(u => u.owner === 0), ...garde]; if (d.campBattle) { const n = d.campDebug.chef(); garde.forEach(u => { if (u.name === n) u.name = 'Autre'; }); if (chef) { garde[0].name = n; const p = d.campDebug.porteLame(); if (p) garde[1].name = p; } } d.arenaTest('plaine'); }, [reste, chef]);
   await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
   await page.evaluate(gagne => { const d = window.kenbuDebug, a = d.arena, A = a.A = structuredClone(a.A), me = A.fighters.filter(f => f.owner === 0), en = A.fighters.filter(f => f.owner === 1), [G, P] = gagne ? [me, en] : [en, me];
     en.forEach((f, i) => { f.x = 1 + i * 2; f.y = 4; }); P.forEach(f => { f.hp = 0; }); G[0].kills = P.length; if (!gagne) en[0].hp = 0; A.winner = G[0].side; a.done = true; d.render(); }, gagne);
@@ -65,16 +65,20 @@ for (const [width, height] of [[1366, 768], [1600, 900], [1920, 940], [1920, 108
 await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.clan.length = 3; d.c.koku = d.c.gains.apres; d.goto('camp'); });
 await page.setViewportSize({ width: 1600, height: 900 }); await page.click('[data-act=heal]'); if ((await camp()).koku) note('camp', 'les koku gagnés restent affichés après une dépense');
 }
-// 1 bis. l'arme du chef tué (choix A d'Hervé, 27/12/2026) : en grand au milieu du champ, avec l'étendard, sans rien couvrir ni sortir de l'écran ; au château, la lame de renom aussi
-if (joue('arme')) for (const chateau of [false, true]) {
-  await bataille(); if (chateau) await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; c.nodes[0].kind = 'chateau'; });
-  await finir(true, false, true); v = await lire(); const nom = chateau ? 'arme-chateau' : 'arme';
+// 1 bis. l'arme gagnée (choix A d'Hervé, 27/12/2026) : en grand au milieu du champ, avec l'étendard, sans rien couvrir ni sortir de l'écran. Rare (Hervé, 28/12/2026) :
+// le chef tué à la première bataille n'en laisse pas ; au château, celle du taishō quand il n'y a plus de lame de renom, sinon la lame de renom (ici avec une lame perdue reprise)
+if (joue('arme')) for (const cas of ['aucune', 'chef', 'chateau']) {
+  const chateau = cas === 'chateau', nom = chateau ? 'arme-chateau' : 'arme';
+  await bataille(); if (cas !== 'aucune') await page.evaluate(chateau => { const c = window.kenbuDebug.campDebug.c, a = structuredClone(c.clan[0].arme); c.nodes[0].kind = 'chateau'; if (!chateau) { c.renoms = 2; return; }
+    Object.assign(a, { id: 900, surnom: 'Matsukaze' }); a.porteurs[0].fin = { quoi: 'mort', province: 'Kai', annee: 1 }; c.current.lame = { arme: a, nom: 'Genzō', province: 'Kai', depuis: 100 }; }, chateau);
+  await finir(true, false, true); v = await lire();
+  if (cas === 'aucune') { if (await page.isVisible('#prise')) note('arme rare', 'le chef de la première bataille laisse son arme'); if (!v.L.some(e => e.koku)) note('arme rare', 'riz des ennemis tombés absent'); await click('#aNext'); await page.waitForSelector('[data-act=accept]'); if (/Arme du chef/.test(await page.textContent('.ledger'))) note('arme rare', 'annoncée au bilan'); await page.screenshot({ path: 'shots/gains-sans-arme.png' }); continue; }
   for (const [width, height] of [[1920, 1080], [1366, 768], [1100, 600]]) {
     await page.setViewportSize({ width, height }); await page.evaluate(() => window.kenbuArena3d.renderNow()); await page.waitForTimeout(200);
     const p = await page.evaluate(() => { const R = e => e.getBoundingClientRect(), E = document.getElementById('prise'), z = R(E), et = R(document.querySelector('#etendard .hampe')), bas = R(document.getElementById('actionbar')).top;
       const sur = [...document.querySelectorAll('#gains>div')].filter(e => { const r = R(e); return !e.hidden && e.style.visibility !== 'hidden' && r.left + 28 < z.right && r.right - 28 > z.left && r.top + 16 < z.bottom && r.bottom > z.top; }).map(e => e.innerText);
       return { n: E.querySelectorAll('figure').length, dit: E.innerText.replace(/\s+/g, ' '), dedans: z.left >= 0 && z.top >= 60 && z.bottom <= bas && z.right <= et.left, sur, petit: [...E.querySelectorAll('p,b,span')].filter(e => parseFloat(getComputedStyle(e).fontSize) < 15).length, z: [z.left, z.top, z.right, z.bottom].map(Math.round), et: Math.round(et.left), bas: Math.round(bas) }; });
-    if (p.n !== (chateau ? 2 : 1) || !p.dedans || p.sur.length || p.petit || !/Arme prise au chef ennemi/.test(p.dit) || chateau !== /DÉG \+1/.test(p.dit)) note(nom + ' ' + width, JSON.stringify(p));
+    if (p.n !== (chateau ? 2 : 1) || !p.dedans || p.sur.length || p.petit || !(chateau ? /Arme perdue, revenue au clan/ : /Arme prise au chef ennemi/).test(p.dit) || chateau !== /DÉG \+1/.test(p.dit)) note(nom + ' ' + width, JSON.stringify(p));
     await page.screenshot({ path: `shots/gains-${nom}-${width}.png` });
   }
   await page.setViewportSize({ width: 1600, height: 900 }); await click('#aNext'); await page.waitForSelector('[data-act=accept]'); if (await page.isVisible('#prise')) note(nom, 'encore là après « Continuer »');

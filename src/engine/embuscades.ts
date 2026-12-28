@@ -4,7 +4,7 @@
  * L'embuscade se règle avant d'entrer dans la province (enter, campaign.ts) : la bataille qui suit se recommence donc avec le clan tel qu'il y arrive. */
 import { type Combat, type CombatReport, type TerrainKey, type Unit, type UnitType, type WeaponKey, type WoundKey, WOUND_KEYS, XP_BATAILLE, rng } from './board';
 import { porteurActuel } from './armesClan';
-import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, kitsApres, ouvertes, porteurs, second, stepsOf, verser } from './campaign';
+import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, haltes, kitsApres, ouvertes, porteurs, second, stepsOf, verser } from './campaign';
 
 export type Bande = 'nobushi' | 'ronin' | 'chasseurs';
 /** Trois visages par bande, le chef d'abord : `visage` est la place du sien parmi les neuf (tools/portraits/bandits.py). Ils n'ont pas de nom :
@@ -39,14 +39,21 @@ export function etapesPrevues(c: Campaign): number[] {
   return l.sort((a, b) => a - b);
 }
 const perduAvant = (c: Campaign) => c.results[c.path[c.path.length - 1]] === 'defaite';
+/** Chaque bande une seule fois par année (Hervé, 28/12/2026 : des rōnin deux fois la même année). Pour les rōnin, celui du sanctuaire compte aussi ;
+ *  et la route ne prend jamais la dernière rencontre qui reste au sanctuaire : une province déjà montrée changerait. */
+function dejaVue(c: Campaign, bande: Bande): boolean {
+  if (c.embuscades?.some(e => e.bande === bande)) return true;
+  if (bande !== 'ronin') return false;
+  const { events } = haltes(c); return events.has('ronin') || events.size >= 2;
+}
 /** Qui attend sur la route de cette province : toujours la même réponse tant que la campagne n'a pas avancé. */
 export function guetteurs(c: Campaign, id: number): Bande | null {
   const s = c.step, faites = c.embuscades || [];
   if (c.genre || c.embuscade || c.clan.length < 2 || s < PREMIERE || s > stepsOf(c) - 2 || !choices(c).some(n => n.id === id)) return null;
   if (faites.length >= PAR_AN || faites.some(e => s - e.step < 2)) return null;
-  if (perduAvant(c) && rng(c.seed * 97 + s * 13 + 3)() < 0.5) return 'chasseurs';
+  if (perduAvant(c) && !dejaVue(c, 'chasseurs') && rng(c.seed * 97 + s * 13 + 3)() < 0.5) return 'chasseurs';
   if (!etapesPrevues(c).includes(s)) return null;
-  const r = destination(c, id).relief; return r === 'montagne' || r === 'foret' ? 'nobushi' : 'ronin';
+  const r = destination(c, id).relief, bande: Bande = r === 'montagne' || r === 'foret' ? 'nobushi' : 'ronin'; return dejaVue(c, bande) ? null : bande;
 }
 /** Pose l'embuscade : elle reste dans la sauvegarde jusqu'à la reprise de la marche. La redevance du shogun part d'abord, au montant annoncé avant le départ. */
 export function tomber(c: Campaign, id: number, bande: Bande): Embuscade {
