@@ -437,7 +437,7 @@ const assauts = () => assautsVus ??= (() => { const A = arena && !arena.done && 
 /** Le taishō a choisi « Ordre » : on attend l'allié qui jouera tout de suite (choix A d'Hervé, 25/12/2026) */
 let ordonne: number | null = null;
 const alliesOrdre = () => { const f = arena && !busy && ordonne !== null && arena.A.active === ordonne ? Arena.fighter(arena.A, ordonne) : null; return f ? Arena.aOrdonner(arena!.A, f).map(o => o.id) : []; };
-function choisirOrdre(oui: boolean) { ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); a3d?.overview(); } render(); }
+function choisirOrdre(oui: boolean) { ordonne = oui ? arena!.A.active : null; arenaFocus = null; if (oui) { retirerPapier(); viser(null); } a3d?.montrerCamp(oui ? 0 : null); render(); }
 /** Montre l'allié désigné par la souris, sur l'arène ou dans la file du bandeau. */
 function viserOrdre(id: number | null) { const ids = alliesOrdre(), vise = id !== null && ids.includes(id) ? id : null; a3d?.ordonner(ids.length ? { ids, vise } : null); if (ids.length) $('arena3d').style.cursor = vise !== null ? 'pointer' : ''; }
 /** Kit de soin, des deux camps : le bruit, et « +3 PV » un instant au-dessus de celui qu'on soigne. */

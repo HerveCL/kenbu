@@ -118,6 +118,9 @@ death=Dead`, et `garde=<monomi>.glb#Sword_Parry_Backward_2`). Mitsuboshi n'a que
 fichier animé de Hishi sert de source (squelette, poids, gestes) et sa forme arrive par `hd=` ; pour sa version légère, `hd=` à
 10 000 facettes et `leger=1` (petite peinture, pas de relief). Ne marche que si les deux corps ont la même taille et la même pose.
 
+Poignets du hatamoto (28/12/2026) : son fichier n'a aucun mouvement des mains pendant le coup et la chute, la lame partait derrière lui. Après `bake-anim.py` ou `hd.py`, relancer
+`node tools/objets/poignets.mjs`, qui recopie ceux du taishō Hishi (même geste). `tests/anim3d.test.ts` prévient si on l'oublie.
+
 ## Coups décisifs (26/12/2026)
 
 Gestes Mixamo à deux (FBX déposés dans `kenbu/sources/figurines-animees/gestes-mixamo/`, dossier du projet ; jamais dans le dépôt : Mixamo

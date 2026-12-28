@@ -54,6 +54,13 @@ if (!v.sabre || v.pictos !== '951:charge' || !v.v?.charge || v.v.elan.length !==
 await page.mouse.click(p.x, p.y); let e = await etat(), pv = await page.evaluate(() => window.kenbuDebug.Arena.fighter(window.kenbuDebug.arena.A, 951).hp);
 if (e.x !== v.v.de.x || e.y !== v.v.de.y || pv !== 18 - v.v.touches[0].dmg) note('un seul geste', JSON.stringify({ e, pv, v }));
 if ((await vu()).sabre) note('un seul geste', 'le sabre reste après le clic'); await page.waitForFunction(() => window.kenbuArena3d.walkLeft() === 0 && window.kenbuArena3d.fxLeft() === 0); await photo('charge-apres');
+// 2 bis. charge au kanabō : la cible ne recule qu'au moment où le coup porte, même si l'écran est redessiné entre-temps (Hervé, 28/12/2026 : elle reculait avant la frappe)
+await scene([['cavalier', 'kanabo', 2, 8], ['soldat', 'katana', 0, 9]], [['roi', 'katana', 2, 5], ['soldat', 'katana', 5, 0]]); await vise(951); await page.evaluate(() => { window.recul = []; window.avantRecul = { ...window.kenbuArena3d.figs.get(951).obj.position }; });
+{ const q = await corps(951); await page.mouse.click(q.x, q.y); }
+const kb = await page.evaluate(async () => { const d = window.kenbuDebug, a = window.kenbuArena3d, e = a.figs.get(951), x0 = window.avantRecul.x, z0 = window.avantRecul.z, bouge = () => Math.hypot(e.obj.position.x - x0, e.obj.position.z - z0); let avant = 0, n = 0; const t0 = performance.now();
+  while (performance.now() - t0 < 60000) { d.render(); if (e.hpAt && e.hpAt.t0 > performance.now()) { avant = Math.max(avant, bouge()); n++; } else if (n && bouge() > 0.5) break; await new Promise(r => setTimeout(r, 40)); }
+  const A = d.arena.A, f = d.Arena.fighter(A, 951); return { avant, n, apres: bouge(), y: f.y, hp: f.hp, hpAt: !!e.hpAt }; });
+if (kb.avant > 0.02 || kb.n < 3 || kb.apres < 0.5) note('charge au kanabō', 'la cible recule avant le coup, ou jamais ' + JSON.stringify(kb)); console.log('kanabō', JSON.stringify(kb));
 // un archer tire de loin : une flèche, sans marche
 await scene([['roi', 'yumi', 2, 6], ['soldat', 'katana', 0, 7]], [['roi', 'wakizashi', 2, 2], ['soldat', 'katana', 5, 0]]);
 await vise(951); v = await vu(); if (!v.sabre || v.v?.de || v.v?.touches[0].melee) note('arc', JSON.stringify(v));

@@ -45,6 +45,9 @@ export const GRIP = {
 export const reperePrise = (a: THREE.Vector3, b: THREE.Vector3) => { const y = b.clone().addScaledVector(a, -b.dot(a)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, y, a.clone().cross(y))); };
 /** Du repère « lame, tranchant » à celui des armes du jeu : lame en +y, tranchant en +x (côté bombé). */
 const TRANCHANT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, -1)));
+/** À pied : la lame sort du poing côté pouce, et le tranchant suit les doigts, donc il part devant quand le bras frappe
+ *  (Hervé, 28/12/2026 : le sabre était bien tenu par la poignée, mais tourné du mauvais côté, le dos de la lame en avant). */
+export const PRISE_PIED = reperePrise(GRIP.r.axis, new THREE.Vector3(0, 1, 0)).multiply(TRANCHANT);
 /** Prise des deux cavaliers (repère de leur main droite ; Hervé, 26/12/2026 : ils ne tenaient pas leur sabre, la poignée passait à côté du poing).
  *  La lame sort du côté du pouce, à l'inverse de `GRIP`, et leurs doigts se referment plus loin du poignet que ceux des figurines à pied. */
 export const PRISE_CAVALIER = (() => {
@@ -53,6 +56,10 @@ export const PRISE_CAVALIER = (() => {
   return { lame, at: at.clone().addScaledVector(y, 0.07).addScaledVector(axis.clone().cross(y), -0.043),
     tenue: reperePrise(lame, doigts).multiply(TRANCHANT) };
 })();
+
+/** Le coup du cavalier va et vient : un revers qui balaie devant lui, puis la lame qui s'abat. Sans tour de poignet, le revers partait le dos de la lame en avant
+ *  (Hervé, 28/12/2026). Il la retourne dans son poing juste avant, presque à l'arrêt, puis la remet derrière lui avant d'abattre. `u` : avancée du geste (0 à 1) ; rendu : radians. */
+export const retourDeLame = (u: number) => { const S = (a: number, b: number) => { const k = Math.min(1, Math.max(0, (u - a) / (b - a))); return k * k * (3 - 2 * k); }; return -Math.PI * (S(0.165, 0.205) - S(0.315, 0.355)); };
 
 /** Bras du sabre au repos, à cheval : écarté du corps, puis avant-bras plié (radians). Laissée pendante, la main se perdait dans les pans de l'armure ;
  *  l'avant-bras levé relève aussi la pointe. */
@@ -313,12 +320,14 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
   if (hf && af.clips.idle) mettreEnSelle(af.clips.idle, mixer, act('idle')!, body, bones);
   if (opts.plateau) { const a = act('walk'); if (a) a.timeScale = PLATEAU_PAS; g.userData.dos = bones.find(b => b.name === 'Spine2') || null; g.userData.hanches = bones.find(b => b.name === 'Hips') || null; }
   let bow: { w: THREE.Object3D; hand: THREE.Bone; grip: THREE.Quaternion; corde: Corde; droite: THREE.Bone | undefined; paume: THREE.Vector3 } | null = null;
+  let lame: THREE.Object3D | null = null; // sabre du cavalier, retourné dans son poing entre les deux passes de son coup
   if (opts.weapon) { // arme dans la main : droite (sabres, kanabō), gauche (arc) ; à sa longueur de jeu, à l'échelle du porteur
     const w = weaponMesh(opts.weapon), side = opts.weapon === 'yumi' ? 'l' : 'r', hand = bones.find(b => b.name === (side === 'l' ? 'LeftHand' : 'RightHand'));
     if (hand) {
       let unit = 1; for (let o: THREE.Object3D | null = hand; o && o !== riderBox; o = o.parent) unit *= o.scale.x; // os en centimètres (cavalier Meshy)
-      w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP[side].axis); w.position.copy(GRIP[side].at).divideScalar(unit);
-      if (hf && side === 'r') { w.quaternion.copy(PRISE_CAVALIER.tenue); w.position.copy(PRISE_CAVALIER.at).divideScalar(unit); } // à cheval, à pleine main
+      if (side === 'r') w.quaternion.copy(PRISE_PIED); else w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), GRIP.l.axis);
+      w.position.copy(GRIP[side].at).divideScalar(unit);
+      if (hf && side === 'r') { w.quaternion.copy(PRISE_CAVALIER.tenue); w.position.copy(PRISE_CAVALIER.at).divideScalar(unit); lame = w; } // à cheval, à pleine main
       w.scale.setScalar(af.H * (opts.type === 'cavalier' && !hf ? RIDER_SCALE : 1) / unit); hand.add(w);
       if (side === 'l') bow = { w, hand, grip: w.quaternion.clone(), corde: w.userData.corde as Corde, droite: bones.find(b => b.name === 'RightHand'), paume: GRIP.r.at.clone().divideScalar(unit) };
     }
@@ -338,6 +347,10 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
     const rel = qb.invert().multiply(qh); // main dans le repère du corps
     const up = rel.invert().multiply(pret ? pret.clone().slerp(BOW_UP, Math.min(1, ks / k)) : BOW_UP); // arc debout, exprimé dans le repère de la main
     bow.w.quaternion.copy(bow.grip).slerp(up, Math.min(1, k));
+  };
+  const retourner = () => {
+    if (!lame) return; const a = ctl.once === 'attack' ? act('attack') : null, k = a ? retourDeLame(a.time / a.getClip().duration) : 0;
+    lame.quaternion.copy(PRISE_CAVALIER.tenue); if (k) lame.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), k));
   };
   /** La corde suit la main droite, la flèche posée dessus ; lâchée, elle claque et tremble un instant. */
   const tendre = () => {
@@ -440,7 +453,7 @@ export function buildAnimFigure(af: AnimFig, opts: { type: UnitType; owner: Play
           else turning = true;
         }
       }
-      bowUpright(); tendre();
+      bowUpright(); tendre(); retourner();
       if (ctl.once && ctl.once !== 'death') {
         const a = act(ctl.once)!;
         if (!a.isRunning() && a.time >= a.getClip().duration - 1e-3) { const done = ctl.once; ctl.once = null; const b = relancer(act(ctl.role)!, ctl.role, true).play(); b.crossFadeFrom(act(done)!, 0.2, false); }

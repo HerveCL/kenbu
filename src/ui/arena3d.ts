@@ -420,7 +420,7 @@ export class Arena3D {
   private manual = false; // le joueur a zoomé ou déplacé la vue : la caméra ne bouge plus toute seule jusqu'à « Vue d'ensemble »
   private parked: number | null = null; // « Vue d'ensemble » demandée pendant l'action de ce pion : la caméra repart au pion suivant
   private camNow: CamView = OVERVIEW; private camTo: CamView = OVERVIEW;
-  private zoomCombat = COMBAT_ZOOM; // le même d'un bout à l'autre du combat ; il ne baisse que si les cases d'un pion très rapide n'y tiennent pas, et ne remonte pas ensuite
+  private zoomCombat = COMBAT_ZOOM; // le même d'un bout à l'autre du combat (Hervé, 28/12/2026) ; toute l'arène (1) si le joueur a demandé « Vue d'ensemble »
   private vuePour: number | null = null; // pion pour lequel la vue a été choisie en dernier
   private glide: { from: CamView; t0: number; dur: number } | null = null;
   private held: { id: number; turn: number | null } | null = null; // pion cliqué par le joueur : la vue reste sur lui jusqu'au pion suivant
@@ -428,7 +428,7 @@ export class Arena3D {
   get follows() { return this.big && new URLSearchParams(location.search).get('cam') !== 'non'; }
   private get auto() { return this.follows || this.camTo !== OVERVIEW || !!this.glide; }
   /** Vue changée par le joueur (bouton « Vue d'ensemble » à montrer) : la caméra automatique ne compte pas. */
-  offView() { return (this.zoom > 1.01 && (this.manual || !!this.held || !this.auto)) || this.turned(); }
+  offView() { return !!this.held || (this.zoom > 1.01 && (this.manual || !this.auto)) || this.turned(); }
   /** Temps qu'il reste au glissement de la caméra (ms) : l'adversaire attend qu'elle soit posée. */
   camLeft() { return this.glide ? Math.max(0, this.glide.t0 + this.glide.dur - maintenant()) : 0; }
   /** Pour les tests : vue automatique en cours et visée. */
@@ -450,7 +450,7 @@ export class Arena3D {
     this.showCam(v); this.placeCam(); const s = safeNdc(this.canvas, 0.98);
     return pts.every(p => { const q = new THREE.Vector3(p.x, ARENA_TOP, p.z).project(this.camera); return q.x >= s.x0 && q.x <= s.x1 && q.y >= s.y0 && q.y <= s.y1; });
   }
-  /** Clic sur un portrait ou une figurine (Hervé, 22/12/2026) : la vue glisse vers ce pion, sans changer l'angle ni le zoom choisis (juste un peu plus près si toute l'arène est montrée). */
+  /** Clic sur un portrait ou une figurine (Hervé, 22/12/2026) : la vue glisse vers ce pion, sans changer l'angle ni le grossissement. */
   focusOn(id: number) {
     const f = this.last?.figs.find(o => o.id === id); if (!f || !this.follows) return;
     const w = arWorld(f.x, f.y, this.g), from = this.realView(), m = this.midGround();
@@ -471,17 +471,17 @@ export class Arena3D {
   /** Choisit la vue pour le pion qui joue ; elle part après les coups en cours, et suit le pion pendant sa marche. */
   private follow(v: ArenaView3D, now: number, fast: boolean) {
     if (this.held && (!v.figs.some(f => f.focus && f.id === this.held!.id) || (v.figs.find(f => f.active)?.id ?? null) !== this.held.turn)) this.held = null; // autre pion au tour, ou fiche refermée
-    if (this.manual || this.held) return;
+    if (this.manual || this.held || !this.suit()) return;
     const at = (c: { x: number; y: number }) => { const w = arWorld(c.x, c.y, this.g); return { x: w.x, z: w.z }; };
     const act = v.figs.find(f => f.active); if (act && act.id === this.parked) return; this.parked = null;
     const foes = act ? v.figs.filter(f => f.owner !== act.owner) : [];
     const d = (f: ArenaFig) => dist(f, act!), near = foes.length ? [foes.reduce((a, b) => (d(b) < d(a) ? b : a))] : [];
-    const { ex, ez } = arSize(this.g), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const half = { x: ex / 2, z: ez / 2 }, on = act && this.follows && !still ? at(act) : null, cases = act ? v.reach.map(at) : [], autour = [...near, ...foes.filter(f => f.cible)].map(at);
+    const { ex, ez } = arSize(this.g), half = { x: ex / 2, z: ez / 2 }, on = act ? at(act) : null, cases = act ? v.reach.map(at) : [];
+    const autour = act ? [...near, ...foes.filter(f => f.cible)].map(at) : v.figs.map(at); // combat fini : ceux qui restent debout, et leurs gains
     const nouveau = (act?.id ?? null) !== this.vuePour; this.vuePour = act?.id ?? null;
     // cases claires vraiment à l'écran, pas sous le bandeau ; les essais déplacent la caméra : on la remet où elle était
     const was = this.camNow, to = camGoal(on, cases, autour, half, this.camTo, this.zoomCombat, nouveau, this.turned() ? undefined : (vue, pts) => this.fits(vue, pts));
-    if (on) { this.showCam(was); this.placeCam(); if (!this.turned()) this.zoomCombat = Math.max(1.05, Math.min(this.zoomCombat, to.zoom)); }
+    this.showCam(was); this.placeCam();
     if (to === this.camTo) return;
     this.camTo = to;
     if (fast) { this.glide = null; this.showCam(to); this.applyView(); return; }
@@ -508,7 +508,24 @@ export class Arena3D {
   }
   /** Le joueur prend la caméra en main (molette, glisser), puis la rend (« Vue d'ensemble », ou dézoom complet) : elle repart au pion suivant. */
   private takeOver() { this.manual = true; this.glide = null; this.held = null; this.free = { x: Math.abs(this.pan.x), z: Math.abs(this.pan.z) }; }
-  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.vuePour = null; this.parked = this.prevActive?.id ?? null; }
+  private release() { this.manual = false; this.glide = null; this.held = null; this.free = { x: 0, z: 0 }; this.camNow = this.camTo = OVERVIEW; this.vuePour = null; this.zoomCombat = 1; this.parked = this.prevActive?.id ?? null; }
+  /** La caméra accompagne-t-elle les pions ? Pas si le joueur demande moins de mouvements : toute l'arène, immobile. */
+  private suit() { return this.follows && !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /** Première image d'un combat : le milieu de l'arène, déjà au grossissement du combat (Hervé, 28/12/2026 : elle partait de loin, puis s'approchait). */
+  private vueDebut(): CamView { return this.suit() ? { x: 0, z: 0, zoom: COMBAT_ZOOM } : OVERVIEW; }
+  private debuter() {
+    this.release(); this.parked = null; const v = this.vueDebut(); this.zoomCombat = v.zoom; this.camTo = v; this.showCam(v);
+  }
+  /** Tous les guerriers de ce camp à l'écran, sans reculer (« Ordre » : le taishō choisit un allié). */
+  montrerCamp(owner: number | null) {
+    if (owner === null) { this.parked = null; return; } // choix fini : elle revient au pion qui joue
+    if (this.manual || !this.last || !this.suit()) return;
+    const { ex, ez } = arSize(this.g), was = this.camNow, pts = this.last.figs.filter(f => f.owner === owner).map(f => { const w = arWorld(f.x, f.y, this.g); return { x: w.x, z: w.z }; });
+    this.held = null; const to = camGoal(null, [], pts, { x: ex / 2, z: ez / 2 }, this.camTo, this.zoomCombat, true, this.turned() ? undefined : (vue, l) => this.fits(vue, l));
+    this.showCam(was); this.placeCam(); this.parked = this.last.figs.find(f => f.active)?.id ?? null; if (to === this.camTo) return;
+    this.camTo = to; if (this.opts.fast()) { this.glide = null; this.showCam(to); this.applyView(); return; }
+    this.glide = { from: this.camNow, t0: maintenant(), dur: camMs(this.camNow, to) }; this.request();
+  }
   /** Retour à la vue d'ensemble de toute l'arène. */
   overview(full = true) {
     this.release();
@@ -859,7 +876,7 @@ export class Arena3D {
     const f = this.film; if (!f) return false;
     if (!f.on) {
       if (this.walkLeft() > 0 || [...this.figs.values()].some(e => e.walk)) return false;
-      f.on = true; this.glide = null; this.placeCam(); this.opts.onScene?.(true); this.poserPortee({ ...this.last!, reach: [] }); f.c.commencer(now); this.fxUntil = now + f.c.duree; // aucune zone montrée, ni celle du pion suivant, ni celle d'un pion survolé
+      f.on = true; if (this.glide) { this.glide = null; this.showCam(this.camTo); } this.placeCam(); this.opts.onScene?.(true); this.poserPortee({ ...this.last!, reach: [] }); f.c.commencer(now); this.fxUntil = now + f.c.duree; // aucune zone montrée, ni celle du pion suivant, ni celle d'un pion survolé
       this.ecouter(true);
     }
     if (!f.c.avancer(now)) { this.finirScene(false); return false; }
@@ -886,12 +903,12 @@ export class Arena3D {
   };
   private ecouter(on: boolean) { for (const e of ['pointerdown', 'keydown']) if (on) addEventListener(e, this.passer, true); else removeEventListener(e, this.passer, true); }
   // ---------- embuscade vue par ceux qui attendent (choix B d'Hervé, 27/12/2026) ----------
-  private guetteurs: { t0: number | null; demande: number; /** images dessinées une fois tout reçu */ images: number; caches: THREE.Object3D[]; pret: () => void; tourne: () => void; fini: () => void; tournee?: boolean } | null = null;
+  private guetteurs: { t0: number | null; demande: number; /** images dessinées une fois tout reçu */ images: number; caches: THREE.Object3D[]; /** réglage de la caméra à la fin */ fin: CamView; pret: () => void; tourne: () => void; fini: () => void; tournee?: boolean } | null = null;
   /** La caméra est derrière les bandits pendant que nos hommes arrivent au bout du champ, puis se relève et vient se placer de notre côté. `pret` : la première image est là ;
    *  `tourne` : la caméra part ; `fini` : au joueur. Un clic ou une touche l'écourte. Faux si elle ne peut pas se jouer (moins de mouvements, plan simple) : le combat commence tout de suite. */
   guet(pret: () => void, tourne: () => void, fini: () => void): boolean {
     if (!this.big || !this.visible || !this.last || !figurinesOn() || this.opts.fast() || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    this.guetteurs = { t0: null, demande: maintenant(), images: 0, caches: [], pret, tourne, fini }; this.manual = true; this.glide = null; this.opts.onScene?.(true); this.request(); return true;
+    this.guetteurs = { t0: null, demande: maintenant(), images: 0, caches: [], fin: OVERVIEW, pret, tourne, fini }; this.manual = true; this.glide = null; this.opts.onScene?.(true); this.request(); return true;
   }
   /** Pour les tests : où en est l'ouverture d'une embuscade. */
   guetVu() { const g = this.guetteurs; return g ? (g.t0 === null ? 'attente' : g.tournee ? 'tourne' : 'guet') : null; }
@@ -901,13 +918,13 @@ export class Arena3D {
     if (g.t0 === null) { // on attend les figurines et le décor, jamais plus de douze secondes
       if ((this.figurines === 'charge' || this.objets === 'charge' || !this.figurines) && now - g.demande < 12000) return;
       if (g.images++ < 2) return; // la première image complète est longue à préparer : elle ne doit pas manger le début
-      g.t0 = now; this.ecouter(true); this.arriver(now); g.pret();
+      g.t0 = now; this.orbYaw = this.tiltOff = 0; this.showCam(this.vueDebut()); g.fin = { x: this.pan.x, z: this.pan.z, zoom: this.zoom }; this.ecouter(true); this.arriver(now); g.pret();
     }
     // ni grille, ni vie, ni case du pion qui joue tant que la caméra n'est pas revenue
     this.effacerReperes(g);
     const t = Math.min(now - g.t0, this.guetArret ?? Infinity), k = Math.min(1, Math.max(0, t - GUET_MS) / RETOUR_MS), s = k * k * (3 - 2 * k), avance = Math.min(1, t / GUET_MS) * 0.12;
     if (k > 0 && !g.tournee) { g.tournee = true; g.tourne(); }
-    this.orbYaw = GUET_VUE.yaw * (1 - s); this.tiltOff = GUET_VUE.tilt * (1 - s); this.zoom = 1 + (GUET_VUE.zoom + avance - 1) * (1 - s); this.pan.set(GUET_VUE.x * (1 - s), 0, GUET_VUE.z * (1 - s)); this.placeCam();
+    this.orbYaw = GUET_VUE.yaw * (1 - s); this.tiltOff = GUET_VUE.tilt * (1 - s); this.zoom = g.fin.zoom + (GUET_VUE.zoom + avance - g.fin.zoom) * (1 - s); this.pan.set(GUET_VUE.x + (g.fin.x - GUET_VUE.x) * s, 0, GUET_VUE.z + (g.fin.z - GUET_VUE.z) * s); this.placeCam(); // elle finit exactement sur la première vue du combat
     if (k >= 1) this.finirGuet();
   }
   private effacerReperes(g: { caches: THREE.Object3D[] }) {
@@ -926,7 +943,7 @@ export class Arena3D {
   private finirGuet(annule = false) {
     const g = this.guetteurs; if (!g) return; this.guetteurs = null; this.ecouter(false); g.caches.forEach(o => { o.visible = true; });
     this.figs.forEach(e => { if (e.walk) { e.walk = undefined; e.obj.position.copy(e.to); } });
-    this.opts.onScene?.(false); this.release(); this.parked = null; this.zoom = 1; this.pan.set(0, 0, 0); this.orbYaw = this.tiltOff = 0; this.applyView();
+    this.opts.onScene?.(false); this.orbYaw = this.tiltOff = 0; this.debuter(); this.applyView();
     if (annule) return;
     if (!g.tournee) g.tourne(); g.fini();
   }
@@ -937,11 +954,11 @@ export class Arena3D {
     if (this.film) { this.film.apres = []; this.finirScene(true); }
     if (this.ouvrirScene(v)) return;
     this.last = v;
-    // nouveau combat : vue d'ensemble, et on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
+    // nouveau combat : on oublie tous les pions du combat précédent (sinon un pion absent du nouveau combat
     // « tombait » une seconde au début : bug vu par Hervé le 19/12/2026 ; les numéros des pions repartent de zéro à chaque combat)
     const fresh = v.key !== this.key;
     if (fresh) {
-      this.key = v.key; this.zoomCombat = COMBAT_ZOOM; this.zoom = 1; this.pan.set(0, 0, 0); this.release(); this.build(v);
+      this.key = v.key; this.debuter(); this.build(v); this.debuter();
       this.figs.forEach(e => this.figGroup.remove(e.obj)); this.figs.clear();
       this.dying.forEach(d => this.figGroup.remove(d.obj)); this.dying = [];
       [...this.partants, ...this.gisants].forEach(p => this.figGroup.remove(p.e.obj)); this.partants = []; this.gisants = [];
@@ -1014,7 +1031,7 @@ export class Arena3D {
         if (pars > demi) this.passage = { par: fuit!.par, impact: now + retard, marche: now + pars };
         e.walk = { pts, t0: now + pars, step: STEP_MS, elan: ELAN_MS }; e.tween = undefined; this.walkSeen.push({ id: f.id, cells: pts.length - 1, ms: walkMs(e.walk) });
         marcher(Array(pts.length - 1).fill(v.terrain), f.type, STEP_MS, pars + ELAN_MS / 2);
-      } else if (fast || !e.walk) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; }
+      } else if (fast || (!e.walk && !e.tween)) { e.obj.position.copy(to); e.tween = undefined; e.walk = undefined; } // un recul en attente du coup survit à un nouveau dessin (Hervé, 28/12/2026 : chargé au kanabō, l'ennemi reculait avant la frappe)
       if (moved && !struck.includes(f.id)) { // fin de marche : tourné tout de suite vers l'ennemi collé à lui, sinon pose de repos
         const voisins = v.figs.filter(o => o.owner !== f.owner && dist(o, f) <= 1).map(o => { const w = arWorld(o.x, o.y, this.g); return Math.atan2(w.x - to.x, w.z - to.z); });
         const cap = e.obj.getObjectByName('figurine')?.rotation.y ?? 0; e.faceNext = undefined;

@@ -6,7 +6,10 @@ const half = { x: 4, z: 3 };
 const inside = (v: CamView) => Math.abs(v.x) + half.x / v.zoom <= half.x + 1e-9 && v.z + half.z / v.zoom <= half.z + 1e-9 && half.z / v.zoom - v.z <= half.z + HEAD + 1e-9;
 
 describe('caméra de l\'arène', () => {
-  it('combat fini (ou caméra éteinte) : toute l\'arène', () => { expect(camGoal(null, [], [], half, { x: 1, z: 1, zoom: 1.5 })).toEqual(OVERVIEW); });
+  it('combat fini : elle ne recule pas, et glisse seulement si un pion debout est hors de l\'écran (Hervé, 28/12/2026)', () => {
+    const cur = { x: -0.5, z: 0, zoom: COMBAT_ZOOM }; expect(camGoal(null, [], [], half, cur)).toBe(cur); expect(camGoal(null, [], [{ x: 0, z: 0 }], half, cur)).toBe(cur);
+    const v = camGoal(null, [], [{ x: 3.8, z: 0 }], half, cur); expect(v.zoom).toBe(COMBAT_ZOOM); expect(v.x).toBeGreaterThan(cur.x); expect(dansVue(half)(v, [{ x: 3.8, z: 0 }])).toBe(true);
+  });
   it('la vue ne sort jamais de l\'arène, et le pion qui joue y est toujours', () => {
     let cur = OVERVIEW;
     for (let x = -3.5; x <= 3.5; x++) for (let z = -2.5; z <= 2.5; z++) {
@@ -34,10 +37,12 @@ describe('caméra de l\'arène', () => {
     expect(a.x).toBeLessThan(-0.5); expect(b.x).toBeGreaterThan(0.5); expect(b.zoom).toBe(a.zoom);
     expect(camGoal({ x: 0, z: 0 }, [], [{ x: 1, z: 0 }], half, b, COMBAT_ZOOM, false)).toBe(b);
   });
-  it('cases d\'un pion très rapide trop étalées : la vue s\'élargit juste assez pour toutes les montrer, sans sortir de l\'arène', () => {
-    const cases = [{ x: 3.4, z: 0 }, { x: -3.4, z: 0 }, { x: 0, z: 2.4 }], v = camGoal({ x: 0, z: 0 }, cases, [], half, OVERVIEW);
-    expect(v.zoom).toBeLessThan(COMBAT_ZOOM); expect(v.zoom).toBeGreaterThan(1); expect(inside(v)).toBe(true); expect(dansVue(half)(v, cases)).toBe(true);
-    expect(camGoal({ x: 0, z: 0 }, [{ x: 4, z: 3 }, { x: -4, z: -3 }], [], half, v)).toBe(OVERVIEW); // rien ne suffit : toute l'arène
+  it('même quand rien ne montre tout, elle ne recule jamais, et le pion qui joue reste à l\'écran', () => {
+    const p = { x: 3.4, z: 2.4 }, v = camGoal(p, [{ x: 4, z: 3 }, { x: -4, z: -3 }], [], half, OVERVIEW);
+    expect(v.zoom).toBe(COMBAT_ZOOM); expect(inside(v)).toBe(true); expect(dansVue(half)(v, [p])).toBe(true);
+  });
+  it('« Vue d\'ensemble » demandée par le joueur : toute l\'arène jusqu\'à la fin du combat, elle ne se rapproche pas', () => {
+    let cur = OVERVIEW; for (const p of [{ x: -3, z: 1 }, { x: 3, z: -2 }, { x: 0, z: 0 }]) { cur = camGoal(p, [], [], half, cur, 1); expect(cur).toBe(OVERVIEW); }
   });
   it('glissement doux : part et arrive exactement, sans à-coup', () => {
     const a = { x: -2, z: 0, zoom: 1.2 }, b = { x: 2, z: 1, zoom: 1.6 };
@@ -48,7 +53,7 @@ describe('caméra de l\'arène', () => {
   it('pion cliqué : la vue se centre sur lui, même au bord, et garde le zoom du joueur', () => {
     expect(camOn({ x: 3.5, z: 2.5 }, 2).zoom).toBe(2);
     expect(camOn({ x: 3.5, z: 2.5 }, 1.2).zoom).toBe(1.2);
-    expect(camOn({ x: 3.5, z: 2.5 }, 1).zoom).toBeGreaterThan(1.2); // toute l'arène montrée : on s'approche un peu
+    expect(camOn({ x: 3.5, z: 2.5 }, 1).zoom).toBe(1); // ni quand toute l'arène est montrée (Hervé, 28/12/2026)
     expect(camOn({ x: 3.5, z: 2.5 }, 1).x).toBe(3.5);
   });
 });

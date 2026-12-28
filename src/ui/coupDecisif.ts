@@ -310,7 +310,7 @@ export class Monture {
     const v = dir(m).multiplyScalar(l1 + l2), d = Math.min(v.length(), (l1 + l2) * 0.985); v.normalize(); // coude : vers le dehors et le bas
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), c = dir([-0.5, 0.7, -0.6]); c.addScaledVector(v, -c.dot(v)).normalize();
     const coude = a.clone().addScaledVector(v, x).addScaledVector(c, y), main = a.clone().addScaledVector(v, d);
-    orienter(A, e.sub(a), coude.clone().sub(a)); orienter(E, P(H).sub(P(E)), main.sub(P(E))); if (w) this.empoigner(E, H, dir(l));
+    orienter(A, e.sub(a), coude.clone().sub(a)); orienter(E, P(H).sub(P(E)), main.sub(P(E))); if (w) { w.quaternion.copy(PRISE_CAVALIER.tenue); this.empoigner(E, H, dir(l)); }
   }
   /** La lame va où la scène le demande, et le poignet prolonge l'avant-bras (Hervé, 26/12/2026 : il ne tenait pas son sabre). Prise : `PRISE_CAVALIER`. */
   private empoigner(E: THREE.Object3D, H: THREE.Object3D, lame: THREE.Vector3) {
