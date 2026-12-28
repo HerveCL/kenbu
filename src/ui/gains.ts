@@ -42,8 +42,9 @@ export function placerGains() {
   // l'arme gagnée passe avant : une étiquette qui tomberait dessus s'efface, le bilan la redira
   const pris = document.getElementById('prise'), z = pris && !pris.hidden ? pris.getBoundingClientRect() : null;
   const r = document.getElementById('gains')!.getBoundingClientRect(), l = places.flatMap(p => { const o = p.ou(); p.el.hidden = !o; return o ? [{ el: p.el, x: o.x - r.left, y: o.y - r.top, w: p.w, h: p.h }] : []; });
-  // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements ; aucune ne sort par le haut (fenêtre basse, caméra tournée)
-  const haut = (e: Etiquette) => { e.y = Math.max(e.y, e.h); };
+  // l'encre se fond sur les bords : seul le milieu compte pour les recouvrements ; aucune ne sort de l'écran ni ne passe sous le bandeau (la vue ne recule plus en fin de combat)
+  const bas = (document.getElementById('actionbar')?.getBoundingClientRect().top || r.bottom) - r.top;
+  const haut = (e: Etiquette) => { e.x = Math.max(e.w / 2 + 29, Math.min(r.width - e.w / 2 - 29, e.x)); e.y = Math.max(Math.min(e.y, bas), e.h + 17); }; // 29 et 17 : le fondu de l'encre, retiré plus haut des tailles
   l.forEach(e => { Object.assign(e, { w: e.w - 56, h: e.h - 16 }); haut(e); });
   ecarter(l).forEach(haut); l.forEach(e => {
     e.el.style.visibility = z && e.x + r.left + e.w / 2 > z.left && e.x + r.left - e.w / 2 < z.right && e.y + r.top > z.top && e.y + r.top - e.h < z.bottom ? 'hidden' : '';

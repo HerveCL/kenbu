@@ -233,7 +233,7 @@ export const FLORE_PLATEAU: (Flore | 'roseaux' | 'troncmousse' | 'buisson')[] = 
 /** Où poser un objet : position du pied, hauteur voulue, rotation autour de la verticale ; front = groupe d'arbres qui s'efface quand il cache un pion. */
 /** Demi-largeurs de chaque rocher pour 1 de haut. */
 export const EMPRISE: Partial<Record<ObjetKey, [number, number]>> = { rochers: [0.75, 0.5], dresse: [0.23, 0.2], dalle: [2.1, 1.45], falaise: [0.8, 0.6] };
-export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; /** petite pierre ou plante basse posée sur une case de l'arène, près de son bord */ surCase?: boolean; front?: string; /** arbre à feuilles vertes même au printemps, sans fleurs (forêt) */ vert?: boolean; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** au loin, derrière le champ : hors de la zone des ombres, dessin à part sans ombre portée */ loin?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
+export interface Pose { k: ObjetKey; x: number; y: number; z: number; h: number; rot: number; /** petite pierre ou plante basse posée sur une case de l'arène, près de son bord */ surCase?: boolean; front?: string; /** arbre à feuilles vertes même au printemps, sans fleurs (forêt) */ vert?: boolean; /** étirement en largeur et en profondeur (variété) */ sx?: number; sz?: number; /** sans contour à l'encre : forêt de bambous autour de l'arène, où le trait se perd dans le feuillage (1,5 million de facettes de moins) */ sansTrait?: boolean; /** au loin, derrière le champ : hors de la zone des ombres, sans ombre portée */ loin?: boolean; /** couleur qui multiplie la peinture (rouge, vert, bleu) ; sans trait et sans teinte : 0,5 partout */ teinte?: readonly [number, number, number] }
 
 /** Sans le trait d'encre, le feuillage paraît plus pâle : peinture assombrie d'autant. */
 const TON = new THREE.Color();
@@ -256,7 +256,12 @@ export function fondArbre(arbre: THREE.InstancedMesh) {
   const f = new THREE.InstancedMesh(arbre.geometry, mat, arbre.count); f.instanceMatrix = arbre.instanceMatrix; f.name = 'fond-arbre'; f.renderOrder = 6; f.castShadow = f.receiveShadow = false; f.raycast = () => {};
   return f;
 }
-/** Trop bas pour que leur ombre se voie : ceux de près et ceux de loin tiennent dans le même dessin. */
+/** Un même dessin pour les objets de près et ceux du loin, mais seuls les `n` premiers portent une ombre : moitié moins de dessins par image. */
+function ombreDesPremiers(l: THREE.InstancedMesh, n: number) {
+  const tous = l.count; if (n >= tous) return;
+  l.onBeforeShadow = () => { l.count = n; }; l.onAfterShadow = () => { l.count = tous; };
+}
+/** Trop bas pour que leur ombre se voie. */
 const SANS_OMBRE: ObjetKey[] = ['fougere-petite', 'pierres-petit'];
 /** Pose les objets (un appel de dessin par sorte d'objet, plus leur contour). Ceux qui peuvent cacher un pion (`front` : leur groupe) ont aussi
  *  une copie seule dans fronts, cachée : elle ne coûte rien tant qu'aucun pion n'est derrière (`aPart`). */
@@ -264,10 +269,11 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets, 
   const out = new THREE.Group(); out.name = 'objets';
   const fronts = new Map<string, THREE.Object3D[]>();
   const by = new Map<string, Pose[]>();
-  poses.forEach(p => { const key = p.k + '|' + (p.sansTrait ? 1 : '') + '|' + (p.loin && !SANS_OMBRE.includes(p.k) ? 1 : ''); (by.get(key) || by.set(key, []).get(key)!).push(p); });
+  poses.forEach(p => { const key = p.k + '|' + (p.sansTrait ? 1 : ''); (by.get(key) || by.set(key, []).get(key)!).push(p); });
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3();
-  by.forEach((list, key) => {
-    const [k, sansTrait, loin] = key.split('|') as [ObjetKey, string, string], o = lib[k];
+  by.forEach((tous, key) => {
+    const [k, sansTrait] = key.split('|') as [ObjetKey, string], o = lib[k];
+    const pres = tous.filter(p => !p.loin), list = [...pres, ...tous.filter(p => p.loin)], porte = ombres && !!pres.length && !SANS_OMBRE.includes(k); // ceux de près d'abord : eux seuls portent une ombre (`ombreDesPremiers`)
     const mesh = new THREE.InstancedMesh(o.geo, o.mat, list.length);
     const vent = SOUPLE[k]; if (vent) { balancer(o.mat, vent); if (o.feuilles) balancer(o.feuilles.mat, vent); } // arbres et plantes au vent, leur ombre avec eux (Hervé, 23/12/2026)
     // contour à l'encre, sauf en version allégée (?leger : moitié moins de facettes)
@@ -277,10 +283,10 @@ export function poser(lib: Lib, poses: Pose[], contour = rendu().contourObjets, 
       q.setFromAxisAngle(up, p.rot); m.compose(v.set(p.x, p.y, p.z), q, s.set(p.h * (p.sx || 1), p.h, p.h * (p.sz || 1))); mesh.setMatrixAt(i, m); line?.setMatrixAt(i, m); if (sansTrait || teintes) mesh.setColorAt(i, p.teinte ? TON.setRGB(...p.teinte) : TON.setScalar(sansTrait ? 0.5 : 1));
     });
     if (vent) { mesh.customDepthMaterial = ombre(k, vent); if (line) balancer(line.material as THREE.Material, vent); }
-    mesh.castShadow = ombres && !loin && !SANS_OMBRE.includes(k); mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
+    mesh.castShadow = porte; ombreDesPremiers(mesh, pres.length); mesh.receiveShadow = true; mesh.name = 'objet-' + k; mesh.raycast = () => {};
     if (line) { line.name = 'ink'; line.raycast = () => {}; out.add(line); }
     out.add(mesh);
-    if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = ombres && !loin; f.receiveShadow = true; if (vent) f.customDepthMaterial = ombre(k + '-feuilles', vent); f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
+    if (o.feuilles) { const f = new THREE.InstancedMesh(o.feuilles.geo, o.feuilles.mat, list.length); f.instanceMatrix = mesh.instanceMatrix; f.castShadow = porte; ombreDesPremiers(f, pres.length); f.receiveShadow = true; if (vent) f.customDepthMaterial = ombre(k + '-feuilles', vent); f.name = 'feuillage'; f.raycast = () => {}; out.add(f); }
     const lots = line ? [mesh, line] : [mesh];
     for (const front of new Set(list.map(p => p.front || ''))) {
       if (!front) continue;

@@ -59,10 +59,19 @@ if (!(pres > 1.05)) note('caméra', 'ne s\'approche jamais du pion qui joue');
 // déplacement fait (`moved`), plus de case dorée : le pion lui-même reste en vue, même quand les autres sont à l'autre bout de l'arène
 await arene(); const caches = await page.evaluate(() => { const d = window.kenbuDebug, a = window.kenbuArena3d, A = d.arena.A, f = d.Arena.fighter(A, A.active), bad = [], cv = document.getElementById('arena3d').getBoundingClientRect(), bot = document.getElementById('actionbar').getBoundingClientRect().top;
   const pos = A.fighters.map(g => [g.x, g.y]);
-  for (const moved of [false, true]) for (let x = 0; x < 6; x++) for (let y = 0; y < 8; y++) { if (moved) A.fighters.filter(g => g !== f).sort((p, q) => q.owner - p.owner).forEach((g, i) => { g.x = i; g.y = 7 - y > 3 ? 7 : 0; }); if (A.fighters.some(g => g !== f && g.x === x && g.y === y)) continue; f.x = x; f.y = y; A.moved = moved; d.render(); a.showCam(a.camState().to); a.applyView();
+  for (const moved of [false, true]) for (let x = 0; x < 6; x++) for (let y = 0; y < 10; y++) { if (moved) A.fighters.filter(g => g !== f).sort((p, q) => q.owner - p.owner).forEach((g, i) => { g.x = i; g.y = y < 5 ? 9 : 0; }); if (A.fighters.some(g => g !== f && g.x === x && g.y === y)) continue; f.x = x; f.y = y; A.moved = moved; d.render(); a.showCam(a.camState().to); a.applyView();
     if ([{ x, y }, ...a.last.reach].map(k => a.cellScreen(k.x, k.y)).some(q => q.y > bot || q.y < 0 || q.x < cv.left || q.x > cv.right)) bad.push(x + ',' + y + (moved ? ' (déplacé)' : '')); }
   A.fighters.forEach((g, i) => { [g.x, g.y] = pos[i]; }); A.moved = false; d.render(); return bad; });
 if (caches.length) note('caméra', 'pion ou cases dorées cachés quand le pion est en ' + caches.join(' '));
+// un seul grossissement, de la première image à la dernière (Hervé, 28/12/2026 : « il y a toujours ce zoom, en plus du déplacement de la caméra ») : relevé à chaque image,
+// avec un cavalier rapide au milieu de l'arène (la caméra s'élargissait pour lui) et jusqu'à la fin du combat (elle reculait)
+{ await page.evaluate(() => { window.kenbuFast = false; const a = window.kenbuArena3d, app = a.applyView; window.grossis = []; window.places = 0; a.applyView = function () { window.grossis.push(+this.zoom.toFixed(3)); window.places++; return app.call(this); }; });
+  await arene();
+  await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); A.obs.clear(); A.fighters.filter(g => g !== f).forEach((g, i) => { g.x = i; g.y = g.owner ? 0 : 9; }); f.type = 'cavalier'; f.weapon = 'katana'; f.x = 3; f.y = 5; A.moved = false; d.render(); }); await posee(); c = await cam();
+  if (c.cases.length || !c.vis) note('caméra', 'cavalier rapide : cases hors de l\'écran ' + JSON.stringify(c));
+  await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A; A.fighters.filter(f => f.owner === 1).forEach(f => { f.hp = 0; }); A.winner = 'att'; d.render(); }); await posee(); await page.waitForTimeout(300);
+  const z = await page.evaluate(() => { delete window.kenbuArena3d.applyView; return { tous: [...new Set(window.grossis)], n: window.places }; });
+  if (z.tous.length !== 1 || !(z.tous[0] > 1.05) || z.n < 5) note('caméra', 'elle zoome pendant le combat : ' + JSON.stringify(z)); console.log('grossissement du combat', JSON.stringify(z)); }
 // la case du pion qui joue respire (choix A d'Hervé, 23/12/2026) : lui seul, l'or bat ; fixe et plein si le joueur demande moins de mouvements ; rien une fois le combat fini
 { const tour = () => page.evaluate(() => ({ ...window.kenbuArena3d.tour(), actif: window.kenbuDebug.arena.A.active }));
   await page.evaluate(() => { window.kenbuFast = false; }); await arene(); await page.evaluate(() => window.kenbuDebug.render()); // le mode rapide coupe les mouvements : on redessine une fois sorti de ce mode

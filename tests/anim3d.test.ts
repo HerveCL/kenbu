@@ -263,3 +263,28 @@ test('deux traits (Hervé, 27/12/2026) : fin dans l’arène, deux fois plus ép
   assert.deepStrictEqual(vu(pied, false), ['0.003 0.040']); assert.deepStrictEqual(vu(pied, true), ['0.006 0.000']);
   assert.deepStrictEqual(vu(cav, true), ['0.006 0.000', '0.006 0.000']); assert.deepStrictEqual(vu(cav, false), ['0.003 0.040', '0.003 0.040']);
 });
+
+/** Dans quel sens la lame fend-elle l'air ? Moyenne des passes rapides vers l'avant et vers le bas (ni l'armé, ni le retour), les plus fortes comptant plus :
+ *  part de la vitesse du bout de la lame dirigée vers son tranchant (1 : tranchant devant, −1 : dos devant). */
+function tranchantDevant(f: string, weapon: 'katana' | 'nodachi') {
+  const fig = f.startsWith('cavalier-') ? pairHorses({ [f.replace('.json', '')]: load(f), [f.replace('.json', '').replace('cavalier', 'cheval')]: load(f.replace('cavalier', 'cheval')) })[f.replace('.json', '')]! : load(f); // le cavalier tient son sabre autrement une fois en selle
+  const g = buildAnimFigure(fig, { ...opts, type: f.split('-')[0] as 'roi', weapon }), ctl = g.userData.anim as AnimCtl, arme = g.getObjectByName('arme')!;
+  let t = 1000; ctl.update(t); ctl.play('attack'); const pas = 10, vues: { p: THREE.Vector3; fil: THREE.Vector3 }[] = [];
+  while (ctl.now() === 'attack' && vues.length < 400) { t += pas; ctl.update(t); g.updateMatrixWorld(true); const q = arme.getWorldQuaternion(new THREE.Quaternion()); vues.push({ p: arme.localToWorld(new THREE.Vector3(0, 0.6, 0)), fil: new THREE.Vector3(1, 0, 0).applyQuaternion(q) }); }
+  const v = vues.slice(1).map((b, i) => ({ d: b.p.clone().sub(vues[i].p), fil: b.fil })), force = (x: (typeof v)[0]) => x.d.z - x.d.y, max = Math.max(...v.map(force));
+  const passes = v.filter(x => force(x) > max * 0.6);
+  return passes.reduce((s, x) => s + force(x) * x.d.clone().normalize().dot(x.fil), 0) / passes.reduce((s, x) => s + force(x), 0);
+}
+test('katana et nodachi : le tranchant est tourné vers la cible quand le coup porte, pour toutes les figurines (Hervé, 28/12/2026 : tenus à l\'envers)', () => {
+  const mal: string[] = [];
+  for (const f of all.filter(f => !f.startsWith('cheval-'))) for (const w of ['katana', 'nodachi'] as const) { const k = tranchantDevant(f, w); if (k < 0.4) mal.push(`${f} ${w} ${k.toFixed(2)}`); }
+  assert.deepStrictEqual(mal, []);
+});
+test('hatamoto : le poignet travaille pendant le coup (perdu dans son fichier Meshy, la lame partait derrière lui ; `tools/objets/poignets.mjs`)', () => {
+  for (const f of all.filter(f => f.startsWith('hatamoto-'))) {
+    const k = load(f).clips.attack!.tracks.find(t => t.name === 'RightHand.quaternion')!; assert.ok(k, f);
+    const a = new THREE.Quaternion().fromArray(k.values as unknown as number[], 0); let max = 0;
+    for (let i = 4; i < k.values.length; i += 4) max = Math.max(max, a.angleTo(new THREE.Quaternion().fromArray(k.values as unknown as number[], i)));
+    assert.ok(max > 0.3, `${f} : poignet figé (${max.toFixed(2)})`);
+  }
+});
