@@ -197,15 +197,15 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   if (/enquête|trahi|traître/i.test(await page.textContent('.campagne'))) note(vp.name, 'carte : reste de l\'enquête (retirée par Hervé, 22/12/2026)');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
   for (let i = 0; i < 2; i++) {
-    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
+    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive],[data-act=sanctNo]'); // au sanctuaire, la question vient tout de suite (Hervé, 28/12/2026)
     if (i === 0) { await noOverflow(page, vp.name, 'arrivée'); await page.screenshot({ path: `shots/${vp.name}-arrivee.png` }); }
-    await page.click('[data-act=arrive]');
+    if (await page.$('[data-act=arrive]')) await page.click('[data-act=arrive]');
     if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
       await page.evaluate(() => window.kenbuDebug.campFinish(true, 1)); await page.waitForSelector('[data-act=accept]');
       if (i === 0) { await noOverflow(page, vp.name, 'bilan'); await page.screenshot({ path: `shots/${vp.name}-bilan.png` }); }
       await page.click('[data-act=accept]');
     }
-    else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) await page.click('[data-act=sanctYes]');
+    else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) { await page.click('[data-act=sanctYes]'); await page.waitForSelector('.cmapcv[data-painted]'); continue; }
     else if (await page.isVisible('[data-act=sanctNo]')) { // passer son chemin ramène droit à la carte, sans seconde fenêtre (Hervé, 24/12/2026)
       await page.click('[data-act=sanctNo]'); await page.waitForSelector('.cmapcv[data-painted]');
       if (await page.$('[data-act=map]')) note(vp.name, 'sanctuaire : une seconde fenêtre après avoir passé son chemin');
@@ -270,7 +270,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     });
     await page.waitForSelector('.cmapcv[data-painted]');
     const cov = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), over = ['.cart', '.leg', '.rose', '.chron', '.cband'].map(s => [s, box(document.querySelector('.campagne ' + s))]);
-      const pts = [...document.querySelectorAll('.campagne .lb')].map(t => { const b = box(t); return [t.textContent, b.left, b.right, b.top, b.bottom]; });
+      const pts = [...document.querySelectorAll('.campagne .lb,.campagne .nomsel b')].map(t => { const b = box(t); return [t.textContent, b.left, b.right, b.top, b.bottom]; });
       return { n: pts.length, bad: pts.flatMap(([n, l, r, t, b]) => over.filter(([, o]) => r > o.left && l < o.right && b > o.top && t < o.bottom).map(([s]) => n + ' sous ' + s)) }; });
     if (cov.n !== 20) note(vp.name, `carte : ${cov.n} provinces dessinées au lieu de 20`);
     if (cov.bad.length) note(vp.name, 'carte : ' + cov.bad.join(', '));

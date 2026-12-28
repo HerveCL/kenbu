@@ -3,6 +3,8 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { lancerChrome, serveur } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
+/** Fin d'une marche : la fenêtre d'arrivée, ou la question du sanctuaire. */
+const ARRIVE = /^(arrivee|sanctuaire)$/;
 const { base } = await serveur(), nav = await lancerChrome(chromium), bugs = [];
 const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
 const campagne = async (taille, opts = {}) => {
@@ -30,7 +32,7 @@ const essai = async taille => {
     if (await page.locator('.cart .sais .dots i.d').count() !== k) note(nom, `étape ${k + 1} : les points du rouleau ne suivent pas`);
     // l'horloge de la page avance au pas de l'essai : sur une machine très lente (GitHub, 24/12/2026), la marche passait en deux ou trois images
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)); await page.evaluate(() => document.querySelector('.campagne .go').click()); const vus = [];
-    for (let i = 0; i < 40; i++) { const r = await lire(page); if (!r.jour) { if (await ecran() === 'arrivee') break; } else { vus.push(r); if (i === 9) await page.screenshot({ path: `shots/marche-${taille.width}-${k}.png` }); } await page.clock.runFor(170); }
+    for (let i = 0; i < 40; i++) { const r = await lire(page); if (!r.jour) { if (ARRIVE.test(await ecran())) break; } else { vus.push(r); if (i === 9) await page.screenshot({ path: `shots/marche-${taille.width}-${k}.png` }); } await page.clock.runFor(170); }
     await page.clock.resume();
     const jours = vus.map(v => v.jour), fin = vus.at(-1);
     if (vus.length < 6 || new Set(jours).size < 5) note(nom, `étape ${k + 1} : les jours ne défilent pas ${jours}`);
@@ -38,18 +40,18 @@ const essai = async taille => {
     if (vus.some(v => v.dehors)) note(nom, `étape ${k + 1} : le compteur sort de l'écran`);
     if (fin && Math.hypot(fin.x - a.x, fin.y - a.y) < 40) note(nom, `étape ${k + 1} : l'étendard n'avance pas`);
     if (new Set(vus.map(v => v.sais)).size !== (k % 2 ? 1 : 2)) note(nom, `étape ${k + 1} : mauvais passage de saison ${[...new Set(vus.map(v => v.sais))]}`);
-    if (await ecran() !== 'arrivee') note(nom, `étape ${k + 1} : la marche ne finit pas à l'arrivée`);
+    if (!ARRIVE.test(await ecran())) note(nom, `étape ${k + 1} : la marche ne finit pas à l'arrivée`);
     if (await page.evaluate(() => window.kenbuDebug.campDebug.c.path.at(-1)) !== but && k === 7) note(nom, 'dernière marche : pas au château');
     await page.evaluate(() => window.kenbuDebug.campDebug.goto('carte')); // date au repos = dernier jour de la marche
     const repos = +(await page.textContent('.cart .t2 b')).replace(/\D/g, ''); if (fin && Math.abs(repos - fin.jour) > 6) note(nom, `étape ${k + 1} : jour ${fin.jour} à l'arrivée, ${repos} dans le rouleau`);
   }
   await etape(page, 3); await page.click('.campagne .go'); await page.waitForTimeout(250); await page.mouse.click(300, 420); // un clic passe la marche
-  if (await ecran() !== 'arrivee') note(nom, 'un clic ne passe pas la marche');
-  await etape(page, 3); await page.click('.campagne .go'); await page.waitForTimeout(250); await page.keyboard.press('Escape'); if (await ecran() !== 'arrivee') note(nom, 'Échap ne passe pas la marche');
+  if (!ARRIVE.test(await ecran())) note(nom, 'un clic ne passe pas la marche');
+  await etape(page, 3); await page.click('.campagne .go'); await page.waitForTimeout(250); await page.keyboard.press('Escape'); if (!ARRIVE.test(await ecran())) note(nom, 'Échap ne passe pas la marche');
   await page.close();
 };
 const calme = async () => { const page = await campagne({ width: 1366, height: 768 }, { reducedMotion: 'reduce' }); await etape(page, 2); await page.evaluate(() => { window.kenbuFast = false; }); await page.click('.campagne .go');
-  if (await page.locator('.jours').count() || await page.evaluate(() => window.kenbuDebug.campDebug.screen) !== 'arrivee') note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
+  if (await page.locator('.jours').count() || !ARRIVE.test(await page.evaluate(() => window.kenbuDebug.campDebug.screen))) note('moins de mouvements', 'la marche se joue quand même'); await page.close(); };
 /** La carte cache le plateau : il était redessiné sans arrêt dessous, et l'essai s'est bloqué sur GitHub (27/12/2026). */
 const cache = async () => { const nom = 'plateau caché', page = await campagne({ width: 1100, height: 640 }), images = () => page.evaluate(() => window.kenbu3d.frames);
   const enPlus = async () => { const avant = await images(); await page.waitForTimeout(4000); return await images() - avant; };
