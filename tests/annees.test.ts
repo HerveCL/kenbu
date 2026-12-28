@@ -49,8 +49,8 @@ test('adieu accepté : il ne combat plus jamais et forme un jeune, qui apprend s
 });
 test('l\'entraînement (Hervé, 27/12/2026) : une année à Mikawa donne 2 XP, jamais une étoile ; un otage ne s\'entraîne pas', () => {
   const m = (xp: number) => ({ xp }) as C.Member; for (const [xp, gain] of [[0, 2], [2, 1], [3, 0], [4, 2], [8, 1], [9, 0], [19, 0], [38, 1], [39, 0], [55, 0]]) { const h = m(xp), n = S.level(xp); expect(A.entrainer(h, A.XP_VILLAGE), `${xp} XP`).toBe(gain); expect([h.xp, S.level(h.xp)]).toEqual([xp + gain, n]); }
-  const c = neuve(), v = C.join(c, 'soldat', 'katana', S.rng(3)), o = C.join(c, 'soldat', 'katana', S.rng(4)); v.xp = 5; o.xp = 5; o.otage = true; c.clan = c.clan.filter(x => x !== v && x !== o); c.village = [v, o];
-  fin(c, true); expect([v.xp, o.xp, o.otage]).toEqual([7, 5, undefined]); expect(c.hiver!.entraines).toEqual([{ cid: v.cid, xp: 2 }]);
+  const c = neuve(), v = C.join(c, 'soldat', 'katana', S.rng(3)), o = C.join(c, 'soldat', 'katana', S.rng(4)); v.xp = 5; o.xp = 5; o.otage = true; o.chez = 'Homura'; c.clan = c.clan.filter(x => x !== v && x !== o); c.village = [v, o];
+  fin(c, true); expect([v.xp, o.xp, o.otage, o.chez]).toEqual([7, 5, undefined, undefined]); expect(c.hiver!.entraines).toEqual([{ cid: v.cid, xp: 2 }]);
 });
 test('au printemps, la levée revient à 6 : on choisit qui part, un taishō compris ; les autres restent au village et peuvent partir une autre année', () => {
   const c = neuve(); for (const t of ['cavalier', 'hatamoto'] as S.UnitType[]) { const m = C.join(c, t, 'katana', S.rng(3)); m.xp = 3; } fin(c, true);
