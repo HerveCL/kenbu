@@ -4,7 +4,7 @@
  * L'embuscade se règle avant d'entrer dans la province (enter, campaign.ts) : la bataille qui suit se recommence donc avec le clan tel qu'il y arrive. */
 import { type Combat, type CombatReport, type TerrainKey, type Unit, type UnitType, type WeaponKey, type WoundKey, WOUND_KEYS, XP_BATAILLE, rng } from './board';
 import { porteurActuel } from './armesClan';
-import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, kitsApres, porteurs, second, stepsOf, verser } from './campaign';
+import { type Campaign, type MapNode, type Member, MAX_WOUNDS, PAYS_RELIEF, SURVIVE, XP_ANNEE, armeDuMort, choices, finir, kitsApres, ouvertes, porteurs, second, stepsOf, verser } from './campaign';
 
 export type Bande = 'nobushi' | 'ronin' | 'chasseurs';
 /** Trois visages par bande, le chef d'abord : `visage` est la place du sien parmi les neuf (tools/portraits/bandits.py). Ils n'ont pas de nom :
@@ -76,7 +76,7 @@ export function regler(c: Campaign, units: Unit[], rep: CombatReport): BilanEmbu
     const m = c.clan.find(x => x.cid === cid)!, u = debout.find(x => x.cid === cid), h: BilanEmbuscade['hommes'][number] = { cid, name: m.name, type: m.type, portrait: m.portrait, xp: u?.xp ?? rep.dead.find(d => d.cid === cid)?.xp ?? m.xp };
     if (u) return h;
     const releve = rand() < (won ? SURVIVE.won : SURVIVE.lost), w = WOUND_KEYS[Math.floor(rand() * WOUND_KEYS.length)];
-    if (releve && m.wounds.length < MAX_WOUNDS) h.blessure = w; else h.mort = true;
+    if (releve && ouvertes(m) < MAX_WOUNDS) h.blessure = w; else h.mort = true;
     return h;
   });
   // les kits de ceux qui n'ont pas combattu ne bougent pas

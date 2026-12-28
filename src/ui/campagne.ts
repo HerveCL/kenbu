@@ -17,7 +17,7 @@ import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
 import { acteHtml, recitHtml } from './recit';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
-import { hommesHtml, titre } from './hommes';
+import { conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
 import { AN_1, anReel, cleImage } from '../engine/chronique';
 import { copier, garder, menage } from './estampes';
@@ -68,7 +68,7 @@ const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '砦', vil
 const RELIEF: Record<C.Relief, string> = { plaine: 'Plaine', montagne: 'Collines', foret: 'Forêts', delta: 'Marais' };
 const SOL: Record<C.Relief, TerrainKey> = { plaine: 'plaine', montagne: 'colline', foret: 'bambou', delta: 'riziere' };
 const VIG: Record<C.NodeKind, string> = { bataille: imgBataille, elite: imgElite, village: imgVillage, sanctuaire: imgSanctuaire, chateau: imgChateau };
-const WOUND_SHORT: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: 'la cicatrice' };
+const WOUND_SHORT: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: 'la cicatrice', convalescence: '' };
 const TITLE = 'Campagne'; // titre neutre en attendant le nouveau récit ; jamais « La marche sur Ōmi » : le château reste secret (Hervé, 22/12/2026)
 
 /** Espaces insécables devant « ; : ? ! » : un signe seul en début de ligne se voyait dans les textes. */
@@ -509,9 +509,11 @@ function reward(n: MapNode) {
 const terrain = (n: MapNode) => `${terrainPicto(SOL[n.relief], 20)}${RELIEF[n.relief]}`;
 /** Deux routes au choix, en tirets comme sur la carte : le signe de la consigne, à part des informations (Hervé, 22/12/2026). */
 const ROUTE = '<svg viewBox="0 0 30 20" width="30" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10h5M12 8l4-2M20 4.4l4-1M12 12l4 2M20 15.6l4 1"/></svg>';
+/** Blessures ouvertes sous le portrait du bandeau ; un convalescent montre ce qui lui manque. */
+const plaieBandeau = (m: Member) => { const l = m.wounds.filter(w => w !== 'convalescence'), n = conval(m); return l.length || n ? `<span class="w"${n ? ` title="Convalescent, PV −${n} jusqu'à l'hiver"` : ''}>${l.length > 1 ? l.length + ' bless.' : l.length ? capF(WOUND_SHORT[l[0]]) : `PV −${n}`}</span>` : ''; };
 function mapBand(sel: MapNode | null) {
   const cc = c!;
-  const pts = cc.clan.map(m => `<button class="pt" data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 54)}${m.wounds.length ? `<span class="w">${m.wounds.length > 1 ? m.wounds.length + ' bless.' : capF(WOUND_SHORT[m.wounds[0]])}</span>` : ''}<div class="nm">${esc(m.name)}</div><div class="rk">${S.TYPES[m.type].name}</div></button>`).join('');
+  const pts = cc.clan.map(m => `<button class="pt" data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 54)}${plaieBandeau(m)}<div class="nm">${esc(m.name)}</div><div class="rk">${S.TYPES[m.type].name}</div></button>`).join('');
   const kn = !!sel && known(sel);
   // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
   const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
@@ -598,10 +600,10 @@ const redevanceTxt = (cc: C.Campaign, avant: string) => { const du = C.redevance
 /** Prix en koku : le chiffre et le picto, sans le mot (Hervé, 23/12/2026) ; l'infobulle du geste dit tout. */
 const prix = (n: number) => `<span class="px">${n}${kokuIcon(15)}</span>`;
 /** Geste du camp : verbe et prix dans deux colonnes communes à toutes les lignes, avec son infobulle. */
-const geste = (o: { act: string; data?: string; verbe: string; prix?: number; titre: string; non?: string; cls?: string }) =>
-  `<button class="cg ${o.cls || ''}" data-act="${o.act}" ${o.data || ''} ${o.non ? 'disabled' : ''}><u>${o.verbe}</u>${o.prix ? prix(o.prix) : ''}<span class="btip" role="tooltip"><b>${o.titre}${o.prix ? ` : ${o.prix} koku` : ''}</b>${o.non || ''}</span></button>`;
+const geste = (o: { act: string; data?: string; verbe: string; prix?: number; titre: string; non?: string; cls?: string; /** ce que fait le geste, en une phrase */ dit?: string }) =>
+  `<button class="cg ${o.cls || ''}" data-act="${o.act}" ${o.data || ''} ${o.non ? 'disabled' : ''}><u>${o.verbe}</u>${o.prix ? prix(o.prix) : ''}<span class="btip" role="tooltip"><b>${o.titre}${o.prix ? ` : ${o.prix} koku` : ''}</b>${o.non || o.dit || ''}</span></button>`;
 const CORBEILLE = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v5M9.4 6.5v5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const WOUND_TAG: Record<S.WoundKey, string> = { bras: 'Bras ATT −1', jambe: 'Jambe MVT −1', cotes: 'Côtes PV −2', oeil: 'Œil INI −1', cicatrice: 'Cicatrice' };
+const WOUND_TAG: Record<S.WoundKey, string> = { bras: 'Bras ATT −1', jambe: 'Jambe MVT −1', cotes: 'Côtes PV −2', oeil: 'Œil INI −1', cicatrice: 'Cicatrice', convalescence: 'Convalescent' };
 
 const signe = (n: number) => (n > 0 ? '+' : '−') + Math.abs(n);
 /** Caractéristiques d'une troupe au camp (choix B d'Hervé, 23/12/2026) : le chiffre final seul, rouge si une blessure le baisse, détail au survol ; `essai` = l'arme sous la souris, avec ce qu'elle changerait. */
@@ -648,13 +650,17 @@ function drawCamp() {
     const dit = `${esc(m.name)} porte ${nk > 1 ? nk + ' kits' : 'un kit'} de soin`;
     const kit = nk ? `<span class="kitb"><button class="kitp${choisi ? ' on' : ''}" ${clic ? 'data-act="kitFrom"' : 'aria-disabled="true"'} ${choisi ? '' : qui} aria-label="${dit}"><img src="${imgKit}" alt="">${nk > 1 ? `<b>${nk}</b>` : ''}</button><span class="btip" role="tooltip"><b>${dit}</b>${
       choisi ? 'Clic : il le garde' : clic ? 'Clic : le passer à une autre troupe' : 'Rend 3 PV en combat, sans coûter le tour'}</span></span>` : '';
-    const plaies = [...new Set(m.wounds)].map(w => ligne('', WOUND_TAG[w], w === 'cicatrice' || donne || vacant ? ''
-      : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: pauvre(hp) }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
+    const plaies = [...new Set(m.wounds)].filter(w => w !== 'convalescence').map(w => ligne('', WOUND_TAG[w], w === 'cicatrice' || donne || vacant ? ''
+      : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: pauvre(hp), dit: cc.genre ? '' : 'Elle ne le gêne plus, mais il garde PV −1 jusqu\'à l\'hiver.' }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
+    // un blessé peut finir l'année à Mikawa : il revient l'hiver, guéri ; la corbeille, qui le renverrait pour de bon, lui laisse sa place (Hervé, 28/12/2026)
+    const n = conval(m), rentre = C.peutRentrer(cc, m) && !donne && !vacant;
+    const repos = n ? ligne('', `Soigné PV −${n}`, '', 'conv', `${n > 1 ? n + ' blessures soignées' : 'Une blessure soignée'} : l'hiver à Mikawa lui rendra ses PV`) : '';
+    const chez = rentre ? geste({ act: 'repos', data: qui, verbe: 'À Mikawa', cls: 'cret chez', titre: `${esc(m.name)} rentre à Mikawa`, dit: 'Il revient l\'hiver, guéri, avec son arme et ses étoiles. Sa place se libère.' }) : '';
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne && !vacant ? ligne(rankIcon('roi', 15), 'Taishō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un taishō', non: free < 1 ? 'Ta levée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
     return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne && !vacant ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
-      <div class="crt"><span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? '. À deux étoiles, il peut devenir taishō' : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton taishō' : S.TYPES[m.type].name}</span>${titre(m.xp)}</div>${pv}${avancee}<div class="car">${chiffresCamp(m)}</div>${arme}${plaies}${promo}</div>
-      ${m.cid === cc.lord || donne || vacant ? '' : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
+      <div class="crt"><span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? '. À deux étoiles, il peut devenir taishō' : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton taishō' : S.TYPES[m.type].name}</span>${titre(m.xp)}</div>${pv}${avancee}<div class="car">${chiffresCamp(m)}</div>${arme}${plaies}${repos}${promo}</div>
+      ${m.cid === cc.lord || donne || vacant || rentre ? chez : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');
   const libres = Array.from({ length: free }, () => `<div class="ct libre"><span class="cpor"></span><span class="cr">Place libre</span></div>`).join('');
   // recruter = un clic sur la tuile, comme à la composition du clan : l'homme prend la place libre et choisit son arme sous son nom
@@ -817,7 +823,8 @@ function onClick(e: Event) {
     case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; if (!cc.clan.find(m => m.cid === cid)!.neuf) faits = { sabre: /^(wakizashi|katana|nodachi)$/.test(d.wpn!) }; }, 'C15'); return;
     case 'nommer': act(() => { C.nommer(cc, cid); passer('camp', 'camp'); }, 'C17'); return;
     case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
-    case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && confirmDismiss(b, m.name)) act(() => C.dismiss(cc, cid), 'C18'); return; }
+    case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && sur(b, `Renvoyer ${m.name} ?`)) act(() => C.dismiss(cc, cid), 'C18'); return; }
+    case 'repos': if (sur(b, 'Le laisser rentrer ?')) act(() => C.rentrer(cc, cid), 'C18'); return;
     case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
     case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, 'katana'); muette = d.type!; cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
@@ -840,9 +847,10 @@ function galerie(cid: number) {
   ouvrirGalerie({ owner: 0, type: m.type, lire: () => m, pris, visage: n => { (cc.hiver ? A.visageNouveau : C.choisirVisage)(cc, cid, n); save(); }, nom: n => { const r = (cc.hiver ? A.nommerNouveau : C.renommerRecrue)(cc, cid, n); save(); return r; }, fermer: () => show() }, `.bvisage[data-cid="${cid}"]`);
 }
 /** Renvoyer un pion demande un second clic (bouton qui change de texte), sans fenêtre du navigateur. */
-function confirmDismiss(b: HTMLButtonElement, name: string) {
+/** Second clic demandé avant un geste sans retour. */
+function sur(b: HTMLButtonElement, mot: string) {
   if (b.dataset.sure) return true;
-  b.dataset.sure = '1'; b.textContent = `Renvoyer ${name} ?`; b.classList.add('sure');
+  b.dataset.sure = '1'; b.textContent = mot; b.classList.add('sure');
   return false;
 }
 

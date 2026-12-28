@@ -28,6 +28,8 @@ export const SURVIVE = { won: 0.75, lost: 0.5 };
 /** Chance de revenir pour l'homme qui couvre la retraite ; tous les autres rentrent (Hervé, 27/12/2026). */
 export const COUVRE = 0.25;
 export const MAX_WOUNDS = 2;
+/** Blessures ouvertes : celles qui comptent pour la troisième, mortelle. Une blessure soignée n'en est plus une. */
+export const ouvertes = (m: { wounds: WoundKey[] }) => m.wounds.filter(w => w !== 'convalescence').length;
 /** Kits de soin offerts : le clan en a au moins 2 au début de chaque bataille (Hervé, 25/12/2026 : les PV perdus ne reviennent plus entre deux combats). */
 export const KITS_START = 2;
 /** Un de plus que les kits offerts : en acheter un au camp garde un sens. */
@@ -46,9 +48,9 @@ export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0 };
 export const OBJECTIVE_SHARE = 0.8;
 export const PROMO_LEVEL = 3;
 /** Expérience de plus des ennemis, de la première à la quatrième année (accord d'Hervé, 26/12/2026 : l'année 2 ni plus facile ni beaucoup plus dure). */
-export const XP_ANNEE = [0, 1, 3, 5];
+export const XP_ANNEE = [0, 1, 2, 3];
 /** Expérience des ennemis dans l'année : ce qu'elle monte de la première étape à la dernière, ce qu'ont de plus un camp retranché et le château, et l'écart entre deux hommes. */
-export const XP_ENNEMIS = { montee: 6, bonus: 3, ecart: 3 };
+export const XP_ENNEMIS = { montee: 4, bonus: 3, ecart: 3 };
 export const ANNEES = 4;
 
 export type NodeKind = 'bataille' | 'elite' | 'village' | 'sanctuaire' | 'chateau';
@@ -92,7 +94,7 @@ export const XP_CONQUETE = [0, 2, 4];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite dans ce sanctuaire (absente : pas encore visité) */ event?: SanctuaryEvent }
-export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
+export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** blessé renvoyé à Mikawa jusqu'à l'hiver : il se remet, il ne s'entraîne pas */ repos?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
 export interface Pretendant { type: UnitType; name: string; portrait: number }
@@ -494,9 +496,9 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
     const sauve = couvre !== undefined && m.cid !== couvre; // un compagnon tient le passage : tous les autres rentrent
     if (rand() < (sauve ? 1 : couvre === m.cid ? COUVRE : sideWon ? SURVIVE.won : SURVIVE.lost)) {
       const w = pick(WOUND_KEYS, rand);
-      if (sauve && m.wounds.length >= MAX_WOUNDS) return; // une blessure de plus l'aurait tué
+      if (sauve && ouvertes(m) >= MAX_WOUNDS) return; // une blessure de plus l'aurait tué
       m.wounds.push(w);
-      if (m.wounds.length <= MAX_WOUNDS) { res.wounded.push({ name: m.name, wound: w }); return; }
+      if (ouvertes(m) <= MAX_WOUNDS) { res.wounded.push({ name: m.name, wound: w }); return; }
     }
     res.dead.push({ name: m.name, type: m.type, portrait: m.portrait, xp: m.xp, weapon: m.weapon, ...(m.batailles !== undefined ? { batailles: m.batailles } : {}) });
     (m as Member & { gone?: boolean }).gone = true;
@@ -645,11 +647,13 @@ export function nommer(c: Campaign, cid: number) {
   if (m.type !== 'roi') { m.portrait = portraitPromu(m.type, m.portrait); m.type = 'roi'; }
   c.lord = cid; delete m.neuf; c.log.push(m.name + ' devient taishō.');
 }
+/** La convalescence (Hervé, 28/12/2026) : le soin enlève l'effet de la blessure, mais l'homme garde PV −1 jusqu'à l'hiver à Mikawa, qui seul guérit tout à fait.
+ *  Pas d'hiver dans « Les trois provinces » : le soin y guérit d'un coup. */
 export function heal(c: Campaign, cid: number, wound: WoundKey) {
   const m = member(c, cid), i = m.wounds.indexOf(wound);
-  if (i < 0) throw new Error('Pas cette blessure');
+  if (i < 0 || wound === 'convalescence') throw new Error('Pas cette blessure');
   pay(c, healPrice(c));
-  m.wounds.splice(i, 1);
+  m.wounds.splice(i, 1); if (!c.genre && wound !== 'cicatrice') m.wounds.push('convalescence');
 }
 /** Changer d'arme ; gratuit pour une recrue qui n'a pas encore combattu : son arme fait partie du recrutement, comme l'hiver (26/12/2026). */
 export function rearm(c: Campaign, cid: number, weapon: WeaponKey) {
@@ -678,6 +682,14 @@ export function armeDuPartant(c: Campaign, m: Member, saison: Saison, /** aux ad
 export function dismiss(c: Campaign, cid: number) {
   if (cid === c.lord) throw new Error('On ne renvoie pas celui qui mène l\'armée');
   ouvert(c); const parti = member(c, cid); figer(c); if (parti.arme) armeDuPartant(c, parti, saisonEtape(c, c.step)); c.clan = c.clan.filter(m => m.cid !== cid);
+}
+/** Un homme blessé ou convalescent peut finir l'année à Mikawa ; jamais celui qui mène l'armée. */
+export const peutRentrer = (c: Campaign, m: Member) => !c.genre && m.cid !== c.lord && m.wounds.some(w => w !== 'cicatrice');
+/** Renvoie un blessé à Mikawa (gratuit) : il garde son arme et ses étoiles, sa place se libère, et il revient l'hiver, guéri. */
+export function rentrer(c: Campaign, cid: number) {
+  ouvert(c); const m = member(c, cid); if (!peutRentrer(c, m)) throw new Error('Seul un blessé peut rentrer à Mikawa, jamais celui qui mène l\'armée');
+  figer(c); c.clan = c.clan.filter(x => x !== m); m.repos = true; (c.village ||= []).push(m); c.porteurs = c.porteurs?.filter(x => x !== cid);
+  c.log.push(m.name + ' rentre se soigner à Mikawa.');
 }
 /** Sanctuaire : offrande (+8 koku), rōnin (un kiba-musha de niveau 2 rejoint le clan pour 6 koku, s'il y a la place), rumeur (armée de la prochaine bataille connue). */
 export const RONIN_PRICE = 6, OFFERING = 8;

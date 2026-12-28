@@ -37,7 +37,8 @@ export interface Unit extends Hex {
 }
 export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; portrait?: number; xp?: number; wounds?: WoundKey[]; cid?: number; kit?: number; /** porte une lame de renom (campagne) */ renom?: boolean }
 /** Blessures permanentes de la campagne (fiche « Mode campagne », choix d'Hervé le 21/12/2026). Un pion en porte 2 au plus. */
-export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice';
+/** Blessures de campagne. « convalescence » : ce qui reste d'une blessure soignée au camp, jusqu'à l'hiver (Hervé, 28/12/2026) ; elle ne se reçoit jamais au combat. */
+export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice' | 'convalescence';
 /** Batailles à objectif de la campagne (Hervé, 21/12/2026). L'objectif est toujours celui du joueur (camp 0) ; battre toute l'armée ennemie gagne aussi.
  *  col : tenir les deux cases de montagne du centre ; escorte : mener le taishō au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.) */
 export type ObjectiveKind = 'col' | 'escorte';
@@ -126,8 +127,10 @@ export const WOUNDS: Record<WoundKey, { name: string; effect: string }> = {
   cotes: { name: 'Côtes brisées', effect: 'PV −2' },
   oeil: { name: 'Œil blessé', effect: 'INI −1 ; un archer perd 1 case de portée' },
   cicatrice: { name: 'Cicatrice', effect: 'aucun effet' },
+  convalescence: { name: 'Convalescent', effect: 'PV −1 jusqu\'à l\'hiver' },
 };
-export const WOUND_KEYS = Object.keys(WOUNDS) as WoundKey[];
+/** Blessures qu'un combat peut laisser. */
+export const WOUND_KEYS = (Object.keys(WOUNDS) as WoundKey[]).filter(w => w !== 'convalescence');
 const hurt = (u: { wounds?: WoundKey[] }, w: WoundKey) => (u.wounds || []).filter(x => x === w).length;
 export const WEAPON_KEYS = Object.keys(WEAPONS) as WeaponKey[];
 export const TYPE_KEYS = Object.keys(TYPES) as UnitType[];
@@ -251,8 +254,8 @@ export function stats(u: { type: UnitType; weapon: WeaponKey; xp?: number; wound
   const T = TYPES[u.type], W = WEAPONS[u.weapon], lv = level(u.xp || 0);
   const s = { hp: T.hp + (lv >= 2 ? 2 : 0), att: T.att + (lv >= 3 ? 1 : 0), def: T.def + (lv >= 4 ? 1 : 0) + malus(u.type, u.weapon, W.defMod || 0), init: T.init + malus(u.type, u.weapon, W.init), dmg: W.dmg + (maitre(u) ? 1 : 0) };
   s.def = Math.max(0, s.def); // jamais sous zéro : le monomi à l'arc n'en perd pas
-  // blessures de campagne : bras −1 ATT, côtes −2 PV, œil −1 INI (au moins 1 PV et 0 ATT)
-  s.att = Math.max(0, s.att - hurt(u, 'bras')); s.hp = Math.max(1, s.hp - 2 * hurt(u, 'cotes')); s.init -= hurt(u, 'oeil');
+  // blessures de campagne : bras −1 ATT, côtes −2 PV, œil −1 INI, −1 PV par blessure soignée (au moins 1 PV et 0 ATT)
+  s.att = Math.max(0, s.att - hurt(u, 'bras')); s.hp = Math.max(1, s.hp - 2 * hurt(u, 'cotes') - hurt(u, 'convalescence')); s.init -= hurt(u, 'oeil');
   if (terrain === 'bambou') { if (u.weapon === 'wakizashi') s.dmg += 1; if (u.weapon === 'nodachi') s.dmg -= 1; }
   if (terrain === 'riziere' && u.type === 'cavalier') s.init -= 2;
   return s;
