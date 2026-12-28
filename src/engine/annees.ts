@@ -26,9 +26,9 @@ export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
   const entraines = (c.village || []).map(m => ({ cid: m.cid, xp: m.otage || m.repos ? 0 : entrainer(m, XP_VILLAGE) })).filter(x => x.xp);
   c.clan.push(...(c.village || []).splice(0)); c.village = []; equiper(c);
   const gueris: Hiver['gueris'] = [];
-  c.clan.forEach(m => { delete m.neuf; delete m.otage; delete m.repos; m.wounds.forEach(w => { if (w !== 'cicatrice') gueris.push({ cid: m.cid, wound: w }); }); m.wounds = m.wounds.filter(w => w === 'cicatrice'); });
+  c.clan.forEach(m => { delete m.neuf; delete m.otage; delete m.chez; delete m.repos; m.wounds.forEach(w => { if (w !== 'cicatrice') gueris.push({ cid: m.cid, wound: w }); }); m.wounds = m.wounds.filter(w => w === 'cicatrice'); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
-  c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; c.gains = undefined;
+  c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false;
   const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [], ...(entraines.length ? { entraines } : {}) };
   // un seul homme par hiver : un vétéran de deux étoiles ou plus (plus personne n'est encore blessé au printemps)
   const l = c.clan.filter(veteran);

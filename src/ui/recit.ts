@@ -66,7 +66,7 @@ export function texte(c: Campaign, s: R.Scene): string[] {
       return [`Le seigneur des ${h.clan} s'est rasé la tête ce matin et a quitté sa charge. Son héritier m'a reçu à sa place. Je lui ai remis la lettre et il l'a lue devant moi.`, `${RAISON[h.clan] ? RAISON[h.clan] + ' ' : ''}${CONDITION(h)}`];
     }
     case 'comptes': return [`${morts ? 'J\'ai ouvert la liste des veuves et j\'ai compté le riz dû à chaque maison.' : 'J\'ai ouvert le registre des blessés et j\'ai compté le riz dû à ceux qui ne feront pas la récolte.'} Puis j'ai compté les morts d'en face, sur la même page. L'hiver dernier, plusieurs de ces clans étaient encore nos alliés.`,
-      'Je n\'ai pas de quoi payer les deux. Le taishō m\'a rappelé que nos hommes savent toujours qui est payé et qui ne l\'est pas.'];
+      'Je n\'ai pas assez de riz pour leurs familles et les nôtres.'];
     case 'insigne': return ['Un moine a demandé à me voir. Il a enterré l\'homme qui a voulu tuer le shogun, et il veut savoir quel nom écrire sur la tombe. Il pensait que je le connaissais. Je ne le connais pas.',
       'Il m\'a laissé l\'insigne que cet homme portait sur la manche. Depuis le printemps, je le croyais faux. J\'ai retourné le tissu, et la couture est celle de nos ateliers, à Mikawa. On a pu nous le voler. L\'homme a pu être l\'un des miens.',
       'Le taishō voulait le brûler avant que quelqu\'un le voie. Je l\'ai gardé. J\'ai envoyé mon meilleur cavalier à Mikawa chercher le registre des insignes. Il y est écrit à qui nous les avons donnés.'];
@@ -171,7 +171,7 @@ function reponses(c: Campaign, s: R.Scene): string {
   if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
   if (s !== 'heritier' || r.heritier!.mort) return '';
   const h = r.heritier!, n = R.prix(h), il = R.manque(c, h);
-  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme absent jusqu\'à l\'hiver, avec son arme. Lequel ?';
+  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme. Lequel ?';
   const non = !il ? '' : h.condition === 'riz' ? `Il te manque ${il} koku.` : h.condition === 'soins' ? 'Tu n\'as pas assez de kits de soin.' : 'Tu n\'as personne à laisser.';
   // l'homme qu'on désigne est la réponse : accepter ne demande pas un clic de plus
   const otages = () => `<div class="hparmi">${R.otages(c).map(m => `<button data-act="recitOtage" data-cid="${m.cid}" aria-label="Accepter et laisser ${esc(m.name)}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 90, false, true)}</span><b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('')}</div>`;

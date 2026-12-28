@@ -90,8 +90,8 @@ async function tour(width, height) {
     await page.click('.dpion .dret >> nth=1'); await page.hover('[data-add=soldat]'); if (await vus() !== 'bulle-soldat') note('troupes' + suf, 'pas de petit papier au survol : ' + await vus());
     await page.click('[data-add=cavalier]'); if (await vus()) note('troupes' + suf, 'le petit papier cache l\'homme qu\'on vient de recruter');
     for (const k of ['roi', 'cavalier', 'soldat', 'monomi', 'hatamoto']) { await page.hover(`[data-add=${k}]`, { force: true }); await page.waitForTimeout(500); const v = await vus(); if (v !== 'bulle-' + k) note('troupes' + suf, `survol de ${k} : « ${v} »`);
-      const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { dedans: q.left >= p.left && q.right <= p.right, raison: /levée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
-      if (!r.dedans) note('troupes' + suf, k + ' : petit papier hors de la page'); if (r.raison !== r.non) note('troupes' + suf, k + ' : raison mal dite');
+      const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { visage: !!b.querySelector('.dpor'), dedans: q.left >= p.left && q.right <= p.right, raison: /levée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
+      if (r.visage) note('troupes' + suf, k + ' : un visage dans le petit papier'); if (!r.dedans) note('troupes' + suf, k + ' : petit papier hors de la page'); if (r.raison !== r.non) note('troupes' + suf, k + ' : raison mal dite');
       if (k === 'roi' || k === 'hatamoto') await page.screenshot({ path: `shots/fenetres-troupe-${k}${suf}.png` }); }
     await page.mouse.move(5, 5); if (await vus()) note('troupes' + suf, 'le petit papier reste sans la souris');
   }

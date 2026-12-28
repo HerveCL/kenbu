@@ -70,7 +70,7 @@ test('accepter retire la signature et coûte ce qui est annoncé ; refuser ne co
     const non = JSON.parse(JSON.stringify(c)) as C.Campaign; R.repondreHeritier(non, 'oui'); R.repondreHeritier(non, 'non'); R.tourner(non, 'heritier'); expect([non.koku, non.kits, non.clan.length, non.recit!.retirees]).toEqual([40, 3, 3, []]);
     R.repondreHeritier(c, 'oui', c.clan[1].cid); const otage = c.clan[1]; R.tourner(c, 'heritier'); expect(c.recit!.retirees).toEqual([n.clan]); expect(c.recit!.heritier).toBeUndefined();
     const k = double ? 2 : 1; expect([40 - c.koku, 3 - c.kits, 3 - c.clan.length]).toEqual({ riz: [6 * k, 0, 0], soins: [0, k, 0], otage: [0, 0, 1] }[h.condition]);
-    if (h.condition === 'otage') { expect(c.village).toEqual([otage]); expect(C.clanPoints(c)).toBe(4); }
+    if (h.condition === 'otage') { expect(c.village).toEqual([otage]); expect(otage.chez).toBe(n.clan); expect(C.clanPoints(c)).toBe(4); }
   }
   // doublée, la condition n'est jamais un second otage
   expect([...vues].sort()).toEqual(['otagefalse', 'rizfalse', 'riztrue', 'soinsfalse', 'soinstrue']);
