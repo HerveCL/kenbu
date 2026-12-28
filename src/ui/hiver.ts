@@ -40,9 +40,9 @@ export function texteMort(d: Campaign['memorial'][number], place: number): strin
   const n = d.batailles || 0;
   return [`${d.name} est tombé en ${d.province}.`, d.type === 'roi' ? 'Il menait mon armée.' : '', n === 1 ? 'C\'était sa première bataille.' : n > 1 ? `Il avait livré ${batailles(n)} sous mes couleurs.` : '', DERNIERS_SOINS[place % DERNIERS_SOINS.length]].filter(Boolean).join(' ');
 }
-const SUITES: Record<Exclude<S.WoundKey, 'cicatrice'>, string> = { bras: 'ne lève plus le bras droit', jambe: 'ne marche plus sans bâton', cotes: 'ne respire plus sans douleur', oeil: 'ne voit plus que d\'un œil' };
+const SUITES: Record<Exclude<S.WoundKey, 'cicatrice' | 'convalescence'>, string> = { bras: 'ne lève plus le bras droit', jambe: 'ne marche plus sans bâton', cotes: 'ne respire plus sans douleur', oeil: 'ne voit plus que d\'un œil' };
 export function texteAdieu(m: Member, reponse?: 'oui' | 'non', eleve?: string): string {
-  const plaie = m.wounds.find((w): w is Exclude<S.WoundKey, 'cicatrice'> => w !== 'cicatrice'), n = m.batailles || 0;
+  const plaie = m.wounds.find((w): w is Exclude<S.WoundKey, 'cicatrice' | 'convalescence'> => w !== 'cicatrice' && w !== 'convalescence'), n = m.batailles || 0;
   const debut = plaie ? `${m.name} ${SUITES[plaie]}. Il demande à quitter l'armée.` : `${m.name} ${n > 1 ? `a livré ${batailles(n)} sous mes couleurs` : 'me sert depuis longtemps'}. Il demande à quitter l'armée. Il ne l'a demandé qu'une fois.`;
   return debut + (reponse === 'oui' ? ` J'ai accepté. Il garde sa maison et sa part de riz.${eleve ? ` Cet hiver, il apprend son métier à ${eleve}.` : ''}` : reponse === 'non' ? ' J\'ai refusé. Il a salué, puis il est retourné à son poste.' : '');
 }
@@ -52,13 +52,15 @@ const PERSONNE = { morts: 'Aucun homme n\'est mort cette année. Je n\'ai rien �
 const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
 const date = (c: Campaign) => `Fin de l'année ${anReel(c)}, la ${A.ORDINAL[(c.annee || 1) - 1]} sur ${NOMBRE[ANNEES]}`;
 const levee = (c: Campaign) => { const n = A.leveeDepart(c), cap = capFor(0); return `<span class="hlev"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= n ? 'v' : ''}">${chevIcon(17)}</i>`).join('')}</span>Levée : <b>${n} sur ${cap}</b></span>`; };
-const PARTIE: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: '' };
+const PARTIE: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: '', convalescence: '' };
 
 // ---------- le village ----------
 export function villageHtml(c: Campaign): string {
   const h = c.hiver!, tous = A.hommes(c), pret = !!h.vu && !A.empeche(c), part = pret ? A.partants(c) : [], reste = pret ? A.disponibles(c).filter(m => !part.includes(m)) : [];
   const gens = (titre: string, l: Member[], cls = '') => (l.length ? `<div class="hgens ${cls}"><h3>${titre}</h3><div>${l.map(m => `<div class="hg">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 60)}<b>${esc(m.name)}</b>${rankIcon(m.type, 13)}</div>`).join('')}</div></div><div class="sep"></div>` : '');
-  const gueris = h.gueris.map(g => { const m = tous.find(x => x.cid === g.cid); return m ? `${esc(m.name)} (${PARTIE[g.wound]})` : ''; }).filter(Boolean);
+  // un nom par homme guéri, et la blessure s'il n'en avait qu'une encore ouverte ; au-delà de trois, le compte
+  const soignes = tous.filter(m => h.gueris.some(g => g.cid === m.cid)), partie = (m: Member) => { const l = h.gueris.filter(g => g.cid === m.cid && PARTIE[g.wound]); return l.length === 1 ? ` (${PARTIE[l[0].wound]})` : ''; };
+  const gueris = soignes.length > 3 ? [`${soignes.length} hommes`] : soignes.map(m => esc(m.name) + partie(m));
   // au-delà de trois hommes, le compte suffit : la liste déborderait du bandeau
   const appris = (h.entraines || []).flatMap(x => { const m = tous.find(y => y.cid === x.cid); return m ? [{ nom: esc(m.name), xp: x.xp }] : []; }), points = [...new Set(appris.map(x => x.xp))].sort().join(' ou +');
   const faits = [appris.length ? `<dt>Entraînés</dt><dd>${appris.length > 3 ? appris.length + ' hommes' : appris.map(x => x.nom).join(', ')} (+${points} XP)</dd>` : '', gueris.length ? `<dt>Guéris</dt><dd>${gueris.join(', ')}</dd>` : '', `<dt>Trésor</dt><dd>${h.garde} koku ${kokuIcon(15)}${h.donne ? `, ${h.donne} donnés au village` : ''}</dd>`].join('');

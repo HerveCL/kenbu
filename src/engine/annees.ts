@@ -1,5 +1,5 @@
 /* Kenbu – les années du clan (sept règles acceptées par Hervé, 26/12/2026), sans affichage.
- * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : une blessure guérit, un homme peut demander à partir,
+ * Après la dernière bataille, gagnée ou perdue, le clan passe l'hiver à Mikawa : toutes les blessures guérissent, sauf les cicatrices, un homme peut demander à partir,
  * le trésor revient à 20 koku au plus, puis le joueur choisit qui repart au printemps, dans une levée de 6. Année gagnée : la suivante ;
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
 import { type UnitType, type WeaponKey, LEVELS, TYPES, TYPE_KEYS, level, rng } from './board';
@@ -19,21 +19,20 @@ export const veteran = (m: Member) => level(m.xp) >= 3;
 export const XP_VILLAGE = 2, XP_ELEVE = 3;
 /** Expérience apprise sans combattre : elle s'arrête un point avant la prochaine étoile. Rend ce qui a vraiment été gagné. */
 export function entrainer(m: Member, xp: number): number { const haut = LEVELS[level(m.xp)], gain = haut === undefined ? 0 : Math.max(0, Math.min(xp, haut - 1 - m.xp)); m.xp += gain; return gain; }
-const plaie = (m: Member) => m.wounds.findIndex(w => w !== 'cicatrice');
 /** Morts de l'année qui s'achève. */
 export const mortsDeLAnnee = (c: Campaign) => c.memorial.filter(d => !d.vieux);
 
 export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
-  const entraines = (c.village || []).map(m => ({ cid: m.cid, xp: m.otage ? 0 : entrainer(m, XP_VILLAGE) })).filter(x => x.xp);
+  const entraines = (c.village || []).map(m => ({ cid: m.cid, xp: m.otage || m.repos ? 0 : entrainer(m, XP_VILLAGE) })).filter(x => x.xp);
   c.clan.push(...(c.village || []).splice(0)); c.village = []; equiper(c);
   const gueris: Hiver['gueris'] = [];
-  c.clan.forEach(m => { delete m.neuf; delete m.otage; const i = plaie(m); if (i >= 0) gueris.push({ cid: m.cid, wound: m.wounds.splice(i, 1)[0] }); });
+  c.clan.forEach(m => { delete m.neuf; delete m.otage; delete m.repos; m.wounds.forEach(w => { if (w !== 'cicatrice') gueris.push({ cid: m.cid, wound: w }); }); m.wounds = m.wounds.filter(w => w === 'cicatrice'); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
   c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; c.gains = undefined;
   const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [], ...(entraines.length ? { entraines } : {}) };
-  // un seul homme par hiver : un vétéran de deux étoiles ou plus, ou un homme encore blessé
-  const l = c.clan.filter(m => veteran(m) || plaie(m) >= 0);
-  if (l.length) { const m = l[Math.floor(rng(c.seed * 97 + 13)() * l.length)]; h.adieu = { cid: m.cid, raison: plaie(m) >= 0 ? 'blesse' : 'veteran', homme: JSON.parse(JSON.stringify(m)) }; }
+  // un seul homme par hiver : un vétéran de deux étoiles ou plus (plus personne n'est encore blessé au printemps)
+  const l = c.clan.filter(veteran);
+  if (l.length) { const m = l[Math.floor(rng(c.seed * 97 + 13)() * l.length)]; h.adieu = { cid: m.cid, raison: 'veteran', homme: JSON.parse(JSON.stringify(m)) }; }
   h.partent = proposer(c);
 }
 /** Départ proposé : un taishō (celui qui menait l'armée d'abord), puis les plus aguerris que la levée permet. */

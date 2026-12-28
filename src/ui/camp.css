@@ -31,7 +31,10 @@
 .campement .cr{display:flex;align-items:center;gap:7px;font-size:15px;line-height:1.3;color:var(--sepia2)}.campement .cn+.cr,.campement .crt>.cr{height:22px;margin-bottom:4px}
 .campement .cl{display:grid;grid-template-columns:24px minmax(0,1fr) var(--cv) var(--cp);column-gap:8px;align-items:center;height:30px;white-space:nowrap}
 .campement .ci{display:grid;place-items:center;height:26px}.campement .ci img{width:26px;height:24px;object-fit:contain;mix-blend-mode:multiply}
-.campement .plaie .cm{color:#a02a20;font-weight:700}.campement .plaie .ci::before{content:"";width:14px;height:17px;background:#a02a20;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
+.campement .plaie .cm{color:#a02a20;font-weight:700}.campement :is(.plaie,.conv) .ci::before{content:"";width:14px;height:17px;background:#a02a20;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
+/* convalescent : la même goutte, éteinte, la blessure est refermée (28/12/2026) */
+.campement .conv .ci::before{background:var(--sepia);opacity:.5}.campement .conv .cm{font-weight:700}
+
 .campement .cic .cm{color:var(--sepia2)}
 /* étoiles : dorées ; vertes et plus grandes au bilan quand elles viennent d'être gagnées. Aucun gain ni vert au camp (Hervé, 23/12/2026) */
 #campagne .et{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:19px;line-height:1;color:#a87a1c}#campagne .et i{font-style:normal}#campagne .et .v{color:var(--sepia);opacity:.45}#campagne .et .n{color:var(--gain);font-size:24px}
@@ -59,6 +62,8 @@
 .campement .carmes{display:grid;grid-template-columns:repeat(5,36px);gap:4px;height:30px}
 .campement .wc{display:grid;place-items:center;padding:0;border-radius:6px;opacity:.6}.campement .wc:hover:not(:disabled){background:#4a2c1812;opacity:1}.campement .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}.campement .wc:disabled{opacity:.3}
 .campement .cret{position:absolute;right:0;top:-2px;padding:4px;border-radius:4px;opacity:.35;white-space:nowrap}.campement .ct:hover .cret,.campement .cret:focus-visible{opacity:.8}.campement .cret:hover{background:#4a2c1812;opacity:1}
+/* un blessé qui peut finir l'année à Mikawa : le mot à la place de la corbeille */
+.campement .cret.chez{display:block;height:auto;padding:2px 0;font-size:15px;opacity:1}.campement .cret.chez:hover{z-index:9}.campement .cret.chez:not(.sure):hover{background:none}
 .campement .cret.sure{opacity:1!important;background:#b8332a;color:#fff;font-weight:700;padding:3px 12px}
 /* recruter et s'équiper */
 /* le taishō est mort : une phrase à la place du recrutement, le geste est sur chaque survivant */
@@ -82,7 +87,7 @@
 @media(max-height:860px),(max-width:1500px){
 #campagne .sheet:has(.campement){padding:16px 44px 12px}#campagne .campement .head{margin-bottom:4px}#campagne .sheet .campement .head h1{font-size:32px}#campagne .sheet .campement .head h1 .kj{font-size:26px}
 .campement{--cv:78px;--cp:40px;--c:122px;font-size:15px}.campement .gx{height:20px}.campement .cgrille{gap:6px 30px;padding-top:6px}.campement .drec{padding:6px 0 4px}.campement .drec button{height:62px;padding:0 10px;column-gap:8px;font-size:17px}.campement .drec .trp{width:30px;height:30px}.campement .drec button>img{width:38px;height:38px}.campement .drec i{gap:9px;font-size:15px}
-.campement .crt{display:flex;align-items:center;gap:0 12px;height:23px}.campement .crt>.cr{margin:0}.campement .titre{margin:0}#campagne .campement .titre small{display:none}#campagne .campement .titre .et{position:absolute;top:4px;right:32px;font-size:17px}
+.campement .crt{display:flex;align-items:center;gap:0 12px;height:23px}.campement .crt>.cr{margin:0}.campement .titre{margin:0}#campagne .campement .titre small{display:none}#campagne .campement .titre .et{position:absolute;top:4px;right:32px;font-size:17px}#campagne .campement .ct:has(.chez) .titre .et{right:72px}
 .campement .ct{min-height:150px;gap:10px}.campement .cinf{gap:0}.campement .cl,.campement .cg{height:27px;column-gap:6px}.campement .cl{grid-template-columns:22px minmax(0,1fr) var(--cv) var(--cp)}.campement .cg{grid-template-columns:var(--cv) var(--cp)}
 .campement .carmes{height:27px}
 #campagne .sheet:has(.ct:nth-child(4)){padding-top:16px;padding-bottom:12px}#campagne .campement:has(.ct:nth-child(4)) h2.shop{margin-top:8px}.campement:has(.ct:nth-child(4)) .cgrille{gap:6px 30px}.campement:has(.ct:nth-child(4)) .ct{min-height:150px}.campement:has(.ct:nth-child(4)) .gx{height:20px}.campement:has(.ct:nth-child(4)) :is(.cl,.cg){height:27px}

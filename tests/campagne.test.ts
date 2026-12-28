@@ -1,4 +1,4 @@
-import { test, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
@@ -71,6 +71,29 @@ test('la bataille reprend le clan de campagne : XP, blessures, noms et numéros 
   const pts = g.units.filter(u => u.owner === 1).reduce((a, u) => a + S.TYPES[u.type].cost, 0);
   expect(pts).toBe(6);
   expect(C.choices(c)).toEqual([]); // pas d'autre province pendant la bataille
+});
+
+describe('convalescence (Hervé, 28/12/2026)', () => {
+  const blesse = (genre?: 'provinces') => { const c = C.newCampaign({ seed: 5, clan: CLAN, ...(genre ? { genre } : {}) }); c.koku = 99; c.clan[1].wounds = ['bras', 'cicatrice']; return c; };
+  test('le soin enlève l\'effet de la blessure et laisse PV −1, une fois par blessure soignée ; on ne soigne pas une convalescence', () => {
+    const c = blesse(), m = c.clan[1], sain = S.stats({ ...m, wounds: [] } as never), prix = C.healPrice(c);
+    C.heal(c, m.cid, 'bras'); expect([m.wounds, c.koku]).toEqual([['cicatrice', 'convalescence'], 99 - prix]);
+    expect(S.stats(m as never)).toEqual({ ...sain, hp: sain.hp - 1 });
+    m.wounds.push('jambe'); C.heal(c, m.cid, 'jambe'); expect(S.stats(m as never).hp).toBe(sain.hp - 2);
+    expect(() => C.heal(c, m.cid, 'convalescence')).toThrow(); expect(S.WOUND_KEYS).not.toContain('convalescence');
+  });
+  test('une blessure soignée ne compte pas pour la troisième, mortelle', () => {
+    const vivants = (w: S.WoundKey[]) => { let n = 0; for (let seed = 1; seed <= 40; seed++) n += fall(seed, true, w).o.wounded.length; return n; };
+    expect(vivants(['convalescence', 'convalescence', 'convalescence'])).toBe(vivants([])); expect(vivants(['bras', 'jambe'])).toBe(0);
+  });
+  test('« Les trois provinces » n\'ont pas d\'hiver : le soin y guérit d\'un coup, et personne ne rentre à Mikawa', () => {
+    const c = blesse('provinces'), m = c.clan[1]; expect(C.peutRentrer(c, m)).toBe(false); C.heal(c, m.cid, 'bras'); expect(m.wounds).toEqual(['cicatrice']);
+  });
+  test('un blessé rentre à Mikawa avec son arme : sa place se libère ; ni celui qui mène l\'armée, ni un homme sain ou seulement balafré', () => {
+    const c = blesse(), [chef, m, sain] = c.clan, avant = C.clanPoints(c), arme = m.weapon; chef.wounds = ['bras']; sain.wounds = ['cicatrice'];
+    expect(() => C.rentrer(c, chef.cid)).toThrow(); expect(() => C.rentrer(c, sain.cid)).toThrow();
+    C.rentrer(c, m.cid); expect(c.clan).not.toContain(m); expect(c.village).toEqual([m]); expect(m.weapon).toBe(arme); expect(C.clanPoints(c)).toBe(avant - S.TYPES[m.type].cost); expect(c.koku).toBe(99);
+  });
 });
 
 /** Fait tomber tout ton clan dans un combat gagné ou perdu par ton camp, et renvoie le résultat. */
@@ -412,10 +435,10 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
     // camp : soins, puis recrues
     if (c.status !== 'en_cours' || c.hiver) break;
     pages(c);
-    c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
+    c.clan.forEach(m => m.wounds.slice().forEach(w => { if (w !== 'convalescence' && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
     while (c.status === 'en_cours' && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
-    c.clan.forEach(m => expect(m.wounds.length).toBeLessThanOrEqual(C.MAX_WOUNDS));
+    c.clan.forEach(m => expect(C.ouvertes(m)).toBeLessThanOrEqual(C.MAX_WOUNDS));
     expect(c.koku).toBeGreaterThanOrEqual(0);
   }
   return { c, battles, wins };

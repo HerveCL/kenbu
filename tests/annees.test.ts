@@ -22,16 +22,20 @@ test('l\'hiver vient après la huitième bataille, gagnée ou perdue : aucune ro
     c = JSON.parse(JSON.stringify(c)); A.partir(c); expect(c.hiver).toBeUndefined(); expect(C.choices(c).map(n => n.province)).toEqual(['Mikawa']);
   }
 });
-test('chaque homme guérit d\'une blessure, jamais de deux ; une cicatrice reste ; les étoiles, l\'arme et le nom aussi', () => {
-  const c = neuve(), [a, b, d] = c.clan; a.wounds = ['bras', 'oeil']; b.wounds = ['cicatrice', 'jambe']; d.wounds = ['cicatrice']; b.xp = 5; const avant = [b.name, b.weapon];
-  fin(c, true); const [x, y, z] = c.clan; expect([x.wounds, y.wounds, z.wounds]).toEqual([['oeil'], ['cicatrice'], ['cicatrice']]);
-  expect(c.hiver!.gueris).toEqual([{ cid: x.cid, wound: 'bras' }, { cid: y.cid, wound: 'jambe' }]); expect([y.xp, y.name, y.weapon]).toEqual([5, ...avant]);
+test('l\'hiver guérit toutes les blessures et rend les PV d\'un convalescent ; une cicatrice reste ; les étoiles, l\'arme et le nom aussi', () => {
+  const c = neuve(), [a, b, d] = c.clan; a.wounds = ['bras', 'oeil']; b.wounds = ['cicatrice', 'jambe', 'convalescence']; d.wounds = ['cicatrice']; b.xp = 5; const avant = [b.name, b.weapon];
+  fin(c, true); const [x, y, z] = c.clan; expect([x.wounds, y.wounds, z.wounds]).toEqual([[], ['cicatrice'], ['cicatrice']]);
+  expect(c.hiver!.gueris).toEqual([{ cid: x.cid, wound: 'bras' }, { cid: x.cid, wound: 'oeil' }, { cid: y.cid, wound: 'jambe' }, { cid: y.cid, wound: 'convalescence' }]); expect([y.xp, y.name, y.weapon]).toEqual([5, ...avant]);
 });
-test('un seul homme demande à partir : un vétéran de trois étoiles ou un blessé ; personne d\'autre', () => {
+test('un blessé renvoyé à Mikawa revient l\'hiver, guéri, sans s\'être entraîné', () => {
+  const c = neuve(), m = c.clan[1]; m.wounds = ['jambe', 'convalescence']; m.xp = 5; C.rentrer(c, m.cid); fin(c, true);
+  const r = c.clan.find(x => x.cid === m.cid)!; expect([r.wounds, r.xp, r.repos]).toEqual([[], 5, undefined]); expect(A.disponibles(c)).toContain(r);
+});
+test('un seul homme demande à partir : un vétéran de deux étoiles ou plus ; un blessé est guéri et reste', () => {
   expect(fin(neuve(), true).hiver!.adieu).toBeUndefined();
   for (let seed = 1; seed <= 30; seed++) {
     const c = neuve(seed); c.clan[0].xp = 10; c.clan[1].wounds = ['bras', 'jambe']; fin(c, true);
-    const a = c.hiver!.adieu!; expect([[c.clan[0].cid, 'veteran'].join(), [c.clan[1].cid, 'blesse'].join()]).toContain([a.cid, a.raison].join()); expect(() => A.partir(c)).toThrow(/réponse/);
+    const a = c.hiver!.adieu!; expect([a.cid, a.raison]).toEqual([c.clan[0].cid, 'veteran']); expect(() => A.partir(c)).toThrow(/réponse/);
   }
 });
 test('adieu accepté : il ne combat plus jamais et forme un jeune, qui apprend sans gagner d\'étoile ; refusé : rien ne change', () => {
