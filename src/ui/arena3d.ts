@@ -813,7 +813,7 @@ export class Arena3D {
     for (let i = 0; i <= N; i++) { const t = i / N, p = ligne.getPointAt(t), cote = ligne.getTangentAt(t).cross(haut).normalize().multiplyScalar(0.065);
       pos.push(p.x - cote.x, p.y + 0.004, p.z - cote.z, p.x + cote.x, p.y + 0.004, p.z + cote.z); uv.push(t, 0, t, 1); if (i < N) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, this.got('pinceau', () => new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(1024, 64, traitDeCharge), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 })));
+    const m = new THREE.Mesh(geo, this.got('pinceau', () => new THREE.MeshBasicMaterial({ fog: false, map: canvasTex(1024, 64, traitDeCharge), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -4 })));
     m.userData.jetable = true; return m;
   }
   /** Pour les tests : ce qui est montré de l'ennemi visé. */
@@ -1116,7 +1116,8 @@ export class Arena3D {
   private traits(nom: string, L: { a: { x: number; z: number }; b: { x: number; z: number } }[], width: number, color: number, opacity: number, lift: number, order: number) {
     const hf = (this.extra?.userData.hf as ((x: number, z: number) => number) | undefined) || (() => ARENA_TOP), bag = new Bag();
     L.forEach(l => drape(bag, l.a, l.b, width, hf, lift, color));
-    const m = bag.mesh(this.got('trait' + nom + opacity, () => new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), false);
+    // forceSinglePass, comme tout ce qui est à plat ici : sinon three.js dessine deux fois ce qui est transparent et visible des deux côtés
+    const m = bag.mesh(this.got('trait' + nom + opacity, () => new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide, forceSinglePass: true, vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })), false);
     if (m) { m.name = nom; m.renderOrder = order; m.receiveShadow = false; }
     return m;
   }
@@ -1141,7 +1142,7 @@ export class Arena3D {
         for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, quad = k0 ? [A[i], B[i], B[j], A[i], B[j], A[j]] : [{ x: 0, z: 0 }, B[i], B[j]];
           quad.forEach(p => { pos.push(w.x + p.x, y, w.z + p.z); col.push(c.r, c.g, c.b, opacity * force); }); } }); });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    const m = new THREE.Mesh(geo, this.got('cases-posees', () => new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })));
+    const m = new THREE.Mesh(geo, this.got('cases-posees', () => new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3 })));
     m.name = nom; m.userData.camp = camp; m.raycast = () => {}; m.renderOrder = order; return m;
   }
   /** L'herbe des cases montrées se couche et prend leur teinte, sinon ses brins couvriraient la zone ; elle est foulée sous le pion qui joue et sombre autour d'un obstacle. */
@@ -1194,7 +1195,7 @@ export class Arena3D {
       q.forEach(([n, t]) => { const k = n / N, u = 0.35 + (LOIN - 0.35) * k, m = P(0, z.bord + sens * u, t - 1); pos.push(m.x, Math.max(ARENA_TOP, hf(m.x, m.z)) + 0.07, m.z); col.push(1, 0.92, 0.68, force * fondu(t) * Math.min(1, k * 4) * (1 - k) ** 1.4); });
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-    const m = new THREE.Mesh(geo, this.got('bord-camp', () => new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); m.name = 'bord-camp'; m.renderOrder = 3.2; m.raycast = () => {}; this.repliGroup.add(m);
+    const m = new THREE.Mesh(geo, this.got('bord-camp', () => new THREE.MeshBasicMaterial({ fog: false, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }))); m.name = 'bord-camp'; m.renderOrder = 3.2; m.raycast = () => {}; this.repliGroup.add(m);
     this.repliVu = ['bord'];
     if (!z.sortie) return;
     const y = ARENA_TOP + (v.terrain === 'riziere' ? 0.09 : 0.036), cells = this.trajet(v, e.f, z.sortie, e.f.owner).map(c => { const w = arWorld(c.x, c.y, this.g); return new THREE.Vector3(w.x, y, w.z); }), dehors = P(z.sortie.x, z.bord + sens * 1.5);

@@ -32,3 +32,15 @@ test('leger : objets posés sans contour à l\'encre, mais aux mêmes places', (
   assert.deepStrictEqual(names(sans.group), ['objet-rochers', 'objet-rochers']);
   assert.strictEqual(sans.fronts.get('0,0')!.length, 1);
 });
+
+test('objets de près et du loin : un seul dessin par sorte, mais seuls ceux de près portent une ombre', () => {
+  const geo = new THREE.BoxGeometry(), o = { geo, mat: new THREE.MeshBasicMaterial(), outline: geo, size: new THREE.Vector3(1, 1, 1) };
+  const pose = (x: number, loin = false) => ({ k: 'rochers' as const, x, y: 0, z: 0, h: 1, rot: 0, loin }), lib = { rochers: o } as unknown as Lib;
+  const lots = (...p: ReturnType<typeof pose>[]) => poser(lib, p, false).group.children as THREE.InstancedMesh[];
+  const [m, ...reste] = lots(pose(9, true), pose(1), pose(8, true), pose(2)), n = m.count, args = [] as unknown as Parameters<typeof m.onBeforeShadow>;
+  assert.strictEqual(reste.length, 0); assert.strictEqual(n, 4); assert.strictEqual(m.castShadow, true);
+  const x = (i: number) => { const t = new THREE.Matrix4(); m.getMatrixAt(i, t); return t.elements[12]; };
+  m.onBeforeShadow(...args); assert.deepStrictEqual(Array.from({ length: m.count }, (_, i) => x(i)), [1, 2]); // l'ombre : ceux de près
+  m.onAfterShadow(...args); assert.strictEqual(m.count, 4);
+  assert.strictEqual(lots(pose(9, true))[0].castShadow, false); // rien que du loin : aucune ombre
+});
