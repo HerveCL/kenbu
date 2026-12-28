@@ -20,8 +20,8 @@ const texte = (t: S.UnitType) => `<b>${S.TYPES[t].name}</b><small>${PRESENTE[t][
 
 /** Clan encore vide : la consigne, puis les cinq troupes, dans l'ordre des tuiles. */
 export const presentation = (consigne: string) => `<p class="pvide">${consigne}</p><div class="dpres">${S.TYPE_KEYS.map(t => `<div data-pres="${t}">${portrait(t)}${texte(t)}</div>`).join('')}</div>`;
-/** Petit papier sous une tuile ; `raison` : pourquoi on ne peut pas recruter cette troupe. */
-export const papierTroupe = (t: S.UnitType, raison: string) => `<div class="dbulle" role="tooltip" id="bulle-${t}">${portrait(t)}<div>${texte(t)}${raison ? `<em>${raison}</em>` : ''}</div></div>`;
+/** Petit papier sous une tuile, sans visage : l'homme qu'on recrute en aura un autre (Hervé, 28/12/2026) ; `raison` : pourquoi on ne peut pas recruter cette troupe. */
+export const papierTroupe = (t: S.UnitType, raison: string) => `<div class="dbulle" role="tooltip" id="bulle-${t}"><div>${texte(t)}${raison ? `<em>${raison}</em>` : ''}</div></div>`;
 
 /** Kamon, le seigneur du clan, dans la colonne de gauche des deux campagnes (choix A d'Hervé, 27/12/2026) : on comprend, en choisissant ses hommes, qu'il commande et que le taishō est son général.
  *  Il reste affiché une fois le clan complet. Ne jamais écrire qu'il « ne combat pas » : il dirige la bataille. */
