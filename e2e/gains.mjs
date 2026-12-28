@@ -36,7 +36,9 @@ await bataille(); await page.evaluate(() => { window.kenbuDebug.game.units.filte
 if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+3 XP ★ Brave, PV \+2$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
 if (v.L.filter(e => e.koku && e.dit === '+2').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
 if (v.hors.length || v.coupe) note('victoire', 'étiquette hors de l\'écran ou étendard coupé ' + JSON.stringify(v));
-const p0 = v.L[0].l; await page.evaluate(() => { const a = window.kenbuArena3d; a.orbit(0.3, 0); a.renderNow(); }); if (Math.abs((await lire()).L[0].l - p0) < 2) note('caméra', 'les gains ne suivent pas la caméra');
+// un ennemi tombé tout au bord : son riz reste lisible, au-dessus du bandeau et dans l'écran, où que soit la caméra
+for (const [x, z] of [[-3, -3], [3, 3], [-3, 3], [3, -3]]) { await page.evaluate(([x, z]) => { const a = window.kenbuArena3d; a.pan.set(x, 0, z); a.applyView(); a.renderNow(); }, [x, z]); v = await lire(); await page.evaluate(() => { const a = window.kenbuArena3d; a.pan.set(0, 0, 0); a.applyView(); a.renderNow(); }); if (v.hors.length) note('gains au bord', 'étiquette hors de l\'écran ' + JSON.stringify([x, z, v])); }
+v = await lire(); const p0 = v.L[0].l; await page.evaluate(() => { const a = window.kenbuArena3d; a.orbit(0.3, 0); a.renderNow(); }); if (Math.abs((await lire()).L[0].l - p0) < 2) note('caméra', 'les gains ne suivent pas la caméra');
 for (const [width, height] of [[1100, 600], [1366, 768]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(150); v = await lire(); if (v.coupe) note('étendard ' + height, 'texte coupé'); const sorti = v.L.filter(e => e.t < -17); if (sorti.length) note('fenêtre ' + height, 'étiquette coupée en haut : ' + sorti.map(e => e.dit)); await page.screenshot({ path: `shots/gains-${width}.png` }); }
 await page.setViewportSize({ width: 1600, height: 900 });
 const dit = koku(v.et); await click('#aNext'); await page.waitForSelector('[data-act=accept]');
