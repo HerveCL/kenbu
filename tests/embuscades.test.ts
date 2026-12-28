@@ -52,6 +52,24 @@ describe('embuscades en route', () => {
     }
     expect([...vues].sort()).toEqual(['chasseurs', 'nobushi', 'ronin']);
   });
+  it('chaque bande une seule fois par année, et jamais des rōnin à la fois en route et au sanctuaire', () => {
+    let deux = 0, enRoute = 0, auSanctuaire = 0;
+    for (let s = 1; s <= 600; s++) {
+      const c = neuve(s), bandes: string[] = []; let halte = 0;
+      while (c.step < C.STEPS - 1) {
+        // une halte dès qu'il y en a une, pour croiser le plus de sanctuaires possible
+        const o = C.choices(c), id = (o.find(n => n.kind === 'sanctuaire') || o[s % o.length]).id, b = M.guetteurs(c, id);
+        if (b) { bandes.push(b); const kind = o.find(n => n.id === id)!.kind; M.tomber(c, id, b); issue(c, [], true); M.reprendre(c); expect(C.choices(c).find(n => n.id === id)!.kind).toBe(kind); }
+        const g = C.enter(c, id);
+        if (g) { g.winner = (s + c.step) % 2 ? 0 : 1; C.accept(c, C.outcome(c, g, [])); }
+        else if (c.rest!.kind === 'sanctuaire') { expect(c.rest!.event).toBeDefined(); if (c.rest!.event === 'ronin') halte++; }
+      }
+      expect(new Set(bandes).size, `campagne ${s} : ${bandes}`).toBe(bandes.length);
+      const r = bandes.includes('ronin'); expect(+r + halte, `campagne ${s}`).toBeLessThanOrEqual(1);
+      if (bandes.length === 2) deux++; if (r) enRoute++; auSanctuaire += halte;
+    }
+    for (const n of [deux, enRoute, auSanctuaire]) expect(n).toBeGreaterThan(20); // les trois cas se présentent vraiment
+  });
   it('jamais dans « Les trois provinces », ni contre un homme seul', () => {
     const c = neuve(3); while (!M.etapesPrevues(c).includes(c.step)) avancer(c);
     const id = C.choices(c)[0].id; expect(M.guetteurs(c, id)).not.toBeNull();
@@ -141,7 +159,7 @@ describe('embuscades en route', () => {
         }
         if (c.hiver) break;
         if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* trop pauvre */ } }
-        c.clan.forEach(m => m.wounds.slice().forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
+        c.clan.forEach(m => m.wounds.filter(w => w !== 'convalescence' && w !== 'cicatrice').forEach(w => { if (c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
         while (C.clanPoints(c) < C.nextCap(c) && c.koku >= 5) C.recruit(c, 'soldat', 'katana');
       }
       if (c.hiver?.gagnee) gagnees++;
