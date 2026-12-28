@@ -312,10 +312,11 @@ export const PAYS_RELIEF: Record<Relief, TerrainKey> = { plaine: 'plaine', monta
 
 /** Ancien tirage des sanctuaires : sert aux campagnes commencées avant que la rencontre soit gardée dans la province. */
 const ancienEvent = (c: Campaign, id: number) => pick(RENCONTRES, rng(c.seed * 71 + id));
-/** Haltes déjà faites : le village, et les rencontres du sanctuaire. */
-function haltes(c: Campaign) {
-  const faites = c.path.map(id => node(c, id));
-  return { village: faites.some(n => n.kind === 'village'), events: new Set(faites.filter(n => n.kind === 'sanctuaire').map(n => n.event || ancienEvent(c, n.id))) };
+/** Haltes déjà faites : le village, et les rencontres du sanctuaire. Des rōnin tombés sur nous en route comptent pour celui du sanctuaire (Hervé, 28/12/2026 : des rōnin deux fois la même année). */
+export function haltes(c: Campaign) {
+  const faites = c.path.map(id => node(c, id)), events = new Set(faites.filter(n => n.kind === 'sanctuaire').map(n => n.event || ancienEvent(c, n.id)));
+  if (c.embuscades?.some(e => e.bande === 'ronin')) events.add('ronin');
+  return { village: faites.some(n => n.kind === 'village'), events };
 }
 /** Une halte déjà faite ne revient pas : le village devient un sanctuaire, le sanctuaire un village et, quand tout a été vu, une bataille. */
 function remplacer(c: Campaign, nodes: MapNode[], village: boolean, rencontres: number) {
