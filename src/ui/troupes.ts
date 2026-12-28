@@ -4,7 +4,7 @@ import * as S from '../engine/board';
 import { KAMON, PROPRE } from '../engine/personnages';
 import { portraitHtml } from './portraits';
 
-/** Le visage qui représente chaque troupe : ici et dans les règles. */
+/** Le visage qui représente chaque troupe : dans les règles. */
 export const VISAGE: Record<S.UnitType, number> = { roi: 0, cavalier: 1, hatamoto: PROPRE, soldat: 1, monomi: PROPRE };
 /** Le métier en français, puis ce qui rend la troupe différente, sans chiffre. */
 export const PRESENTE: Record<S.UnitType, [string, string]> = {
@@ -14,12 +14,11 @@ export const PRESENTE: Record<S.UnitType, [string, string]> = {
   monomi: ['L\'éclaireur', 'Il découvre les armes cachées et s\'écarte d\'un ennemi sans être frappé.'],
   hatamoto: ['Le garde du corps', 'Lent mais résistant. Il protège les alliés qui le touchent.'],
 };
-const portrait = (t: S.UnitType) => `<span class="dpor">${portraitHtml({ owner: 0, type: t, portrait: VISAGE[t] }, 120, false, true)}</span>`;
 /** Le nom japonais, celui des tuiles, puis le métier en petit : on fait le lien entre les deux (Hervé, 26/12/2026). */
 const texte = (t: S.UnitType) => `<b>${S.TYPES[t].name}</b><small>${PRESENTE[t][0]}</small><span>${PRESENTE[t][1]}</span>`;
 
-/** Clan encore vide : la consigne, puis les cinq troupes, dans l'ordre des tuiles. */
-export const presentation = (consigne: string) => `<p class="pvide">${consigne}</p><div class="dpres">${S.TYPE_KEYS.map(t => `<div data-pres="${t}">${portrait(t)}${texte(t)}</div>`).join('')}</div>`;
+/** Clan encore vide : la consigne, puis les cinq troupes, dans l'ordre des tuiles ; sans visage non plus, pour la même raison que le petit papier. */
+export const presentation = (consigne: string) => `<p class="pvide">${consigne}</p><div class="dpres">${S.TYPE_KEYS.map(t => `<div data-pres="${t}">${texte(t)}</div>`).join('')}</div>`;
 /** Petit papier sous une tuile, sans visage : l'homme qu'on recrute en aura un autre (Hervé, 28/12/2026) ; `raison` : pourquoi on ne peut pas recruter cette troupe. */
 export const papierTroupe = (t: S.UnitType, raison: string) => `<div class="dbulle" role="tooltip" id="bulle-${t}"><div>${texte(t)}${raison ? `<em>${raison}</em>` : ''}</div></div>`;
 
