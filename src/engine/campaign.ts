@@ -11,7 +11,7 @@ import { ARME_CLAN, CARACTERES } from './clans';
 import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visageDe, visages, type Identity } from './names';
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
-import { equiper, forger, lameDuChateau, porteurActuel, precieuse, ranger, rendre, surnommer, surnomPour, type Arme } from './armesClan';
+import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
@@ -94,7 +94,7 @@ export const XP_CONQUETE = [0, 2, 4];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
 export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite dans ce sanctuaire (absente : pas encore visité) */ event?: SanctuaryEvent }
-export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** blessé renvoyé à Mikawa jusqu'à l'hiver : il se remet, il ne s'entraîne pas */ repos?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
+export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** le clan qui le garde (absent dans une campagne commencée avant le 28/12/2026) */ chez?: string; /** blessé renvoyé à Mikawa jusqu'à l'hiver : il se remet, il ne s'entraîne pas */ repos?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
 export interface Pretendant { type: UnitType; name: string; portrait: number }
@@ -156,8 +156,6 @@ export interface Campaign {
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
   /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
   scout?: boolean;
-  /** Koku de la dernière bataille, rappelés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, le rappel s'efface dès qu'il change. */
-  gains?: { koku: number; apres: number };
   /** Étape au départ de laquelle la redevance du shogun a été prise. */
   verse?: number;
   /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
@@ -312,10 +310,11 @@ export const PAYS_RELIEF: Record<Relief, TerrainKey> = { plaine: 'plaine', monta
 
 /** Ancien tirage des sanctuaires : sert aux campagnes commencées avant que la rencontre soit gardée dans la province. */
 const ancienEvent = (c: Campaign, id: number) => pick(RENCONTRES, rng(c.seed * 71 + id));
-/** Haltes déjà faites : le village, et les rencontres du sanctuaire. */
-function haltes(c: Campaign) {
-  const faites = c.path.map(id => node(c, id));
-  return { village: faites.some(n => n.kind === 'village'), events: new Set(faites.filter(n => n.kind === 'sanctuaire').map(n => n.event || ancienEvent(c, n.id))) };
+/** Haltes déjà faites : le village, et les rencontres du sanctuaire. Des rōnin tombés sur nous en route comptent pour celui du sanctuaire (Hervé, 28/12/2026 : des rōnin deux fois la même année). */
+export function haltes(c: Campaign) {
+  const faites = c.path.map(id => node(c, id)), events = new Set(faites.filter(n => n.kind === 'sanctuaire').map(n => n.event || ancienEvent(c, n.id)));
+  if (c.embuscades?.some(e => e.bande === 'ronin')) events.add('ronin');
+  return { village: faites.some(n => n.kind === 'village'), events };
 }
 /** Une halte déjà faite ne revient pas : le village devient un sanctuaire, le sanctuaire un village et, quand tout a été vu, une bataille. */
 function remplacer(c: Campaign, nodes: MapNode[], village: boolean, rencontres: number) {
@@ -371,7 +370,7 @@ export function enter(c: Campaign, id: number): Game | null {
   if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
   verser(c);
-  c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c); objectifsUniques(c);
+  c.path.push(id); c.rest = undefined; sansDoublon(c); objectifsUniques(c);
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
     if (n.kind === 'sanctuaire') {
@@ -457,12 +456,25 @@ export interface Outcome {
   won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; /** part de `koku` : récolte des provinces tenues, celle qu'on vient de prendre comprise */ recolte: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number; xp?: number; weapon?: WeaponKey }[];
   lordDead: boolean; canRetry: boolean;
-  /** Chef ennemi tué dans une bataille gagnée : le clan prend son arme. */
+  /** Chef ennemi tombé dans une bataille gagnée. */
+  chef?: string;
+  /** Il laisse son arme au clan, ce qui reste rare (`laisseSonArme`). */
   prise?: { name: string; type: UnitType; portrait?: number; weapon: WeaponKey };
   /** Ennemi tué dans une bataille gagnée avec une lame perdue du clan : elle revient. */
   reprise?: { name: string; type: UnitType; portrait?: number };
   /** Pendant l'histoire de la première année : le seigneur ennemi est mort au combat, on rend son corps et ses sabres. */
   seigneurMort?: boolean;
+}
+/** Chance qu'un taishō ennemi tombé en route laisse son arme. */
+export const CHANCE_PRISE = 1 / 3;
+/** Le chef tombé laisse-t-il son arme ? (Hervé, 28/12/2026 : une arme à presque chaque bataille, « il faut que ceci reste rare ».) Seulement un taishō, une fois par année au plus,
+ *  jamais à la première bataille ; au dernier château, seulement quand on n'y trouve plus de lame de renom. Sinon son arme repart avec son corps. */
+export function laisseSonArme(c: Campaign, n: MapNode, m: { type: UnitType }): boolean {
+  const an = c.annee || 1;
+  if (m.type !== 'roi' || [...toutes(c), ...(c.egarees || []).map(l => l.arme)].some(a => prisA(a)?.annee === an)) return false;
+  if (n.kind === 'chateau') return (c.renoms || 0) >= MAX_RENOM;
+  if (n.step === 0) return false;
+  const rand = rng((c.seed * 307 + n.id * 53 + an * 19) >>> 0); rand(); return rand() < CHANCE_PRISE;
 }
 /** Koku par ennemi vaincu dans la bataille en cours, si elle est gagnée. */
 export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
@@ -512,7 +524,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
   if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name) {
     if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
-    else res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon };
+    else { res.chef = m.name; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
   } }
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
@@ -556,12 +568,12 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   if (o.prise) prendre(c, n, o.prise);
   if (o.reprise && lame) reprendre(c, n, lame, o.reprise);
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
-  c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
+  c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!);
   const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;
   noter(c, n, {
-    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.prise ? { chef: o.prise.name } : {}),
+    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}),
     ...(o.lordDead ? { taisho: menait } : {}), ...(heros ? { heros } : {}), ...(coup ? { image: true } : {}), ...(n.kind === 'chateau' || !c.clan.length ? { fin: true } : {}), armes: (c.ratelier || []).filter(a => !avant.has(a.id)).map(a => a.id),
   });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');
