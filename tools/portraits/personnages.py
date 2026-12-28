@@ -2,7 +2,7 @@
 
   python3 tools/portraits/personnages.py <dossier kenbu du projet> [dossier de sortie]
 
-Les dessins (Gemini) sont dans sources/personnages/ (portraits-gemini/, monomi-hatamoto/, seigneurs-trois-clans/). Tous, sauf les seigneurs, portent des cordons BLEUS, que ce script reteint
+Les dessins (Gemini) sont dans sources/personnages/ (portraits-gemini/, monomi-hatamoto/, seigneurs-trois-clans/, kamon/). Tous, sauf les seigneurs, portent des cordons BLEUS, que ce script reteint
 à la couleur de chaque clan ; les seigneurs sont dessinés pour leur clan. Ordre des numéros = src/engine/personnages.ts.
 Deux cadrages par portrait (Hervé, 22/12/2026 : casque entier et buste, sans bord coupé net) :
   portraits/<clan>-<rang>-<n>.webp        tout le dessin (fenêtres de papier) ;
@@ -155,8 +155,9 @@ M, H = ({i: seul(f'../monomi-hatamoto/{t}-{i}') for i in range(1, 7)} for t in (
 # ---------- seigneurs ----------
 # n° 4, bois de cerf (Hishi) et croissant doré (Mitsuboshi) : portraits d'avant la galerie, remis à la demande d'Hervé (23/12/2026)
 cerf, croissant = (detoure(arr(Image.open(SRC.parents[1] / f'portraits/{f}.png').convert('RGB'))) for f in ('hishi-roi-2', 'mitsoboshi-roi-2'))
+# n° 2 de Hishi : Kamon, tête nue, en jinbaori, l'éventail de guerre en main (Hervé, 28/12/2026) ; l'ancien, casqué, reste dans refait-seigneurs-hm
 hm, r = planche('seigneurs-hishi-mitsuboshi', 3, 2), planche('refait-seigneurs-hm', 3, 1)
-R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], r[0], hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2], croissant]}
+R = {'hishi': [planche('variante-seigneur-1', 1, 1)[0], seul('../kamon/kamon-1'), hm[2], cerf], 'mitsuboshi': [hm[3], r[1], r[2], croissant]}
 ky, k = planche('seigneurs-kurogane-yukishiro', 3, 2), planche('refait-seigneurs-k', 2, 1)
 R |= {'kurogane': [k[0], k[1], ky[2]], 'yukishiro': [planche('variante-seigneur-10', 1, 1)[0], ky[4], ky[5]]}
 # un seul seigneur chacun, casque sobre (Hervé, 26/12/2026 : ni objet ni oreilles d'animal sur un casque)

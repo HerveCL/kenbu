@@ -90,7 +90,7 @@ const SEIGNEURS_RIVAUX: Personnage[][] = [
 ];
 SEIGNEURS_RIVAUX.forEach((clan, k) => clan.forEach((p, n) => { SEIGNEURS[1][SEIGNEURS_PAR * (k + 1) + n] = p; }));
 
-/** Kamon, seigneur du clan Hishi : il raconte la campagne et ne combat pas (Hervé, 26/12/2026). Son visage ne se choisit plus ; une partie commencée avec lui le garde. */
+/** Kamon, seigneur du clan Hishi : il commande et raconte la campagne, ce n'est pas une figurine du joueur (Hervé, 26 et 27/12/2026). Son visage ne se choisit plus ; une partie commencée avec lui le garde. */
 export const KAMON = 1;
 const HOMMES: Record<Exclude<UnitType, 'roi'>, Personnage[]> = { soldat: SOLDATS, cavalier: CAVALIERS, monomi: ECLAIREURS, hatamoto: GARDES };
 /** Monomi et hatamoto : un visage à eux est numéroté à partir de PROPRE. En dessous, un visage emprunté aux fantassins ou aux cavaliers :
