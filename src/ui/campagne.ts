@@ -655,7 +655,7 @@ function drawCamp() {
     // un blessé peut finir l'année à Mikawa : il revient l'hiver, guéri ; la corbeille, qui le renverrait pour de bon, lui laisse sa place (Hervé, 28/12/2026)
     const n = conval(m), rentre = C.peutRentrer(cc, m) && !donne && !vacant;
     const repos = n ? ligne('', `Soigné PV −${n}`, '', 'conv', `${n > 1 ? n + ' blessures soignées' : 'Une blessure soignée'} : l'hiver à Mikawa lui rendra ses PV`) : '';
-    const chez = rentre ? geste({ act: 'repos', data: qui, verbe: 'À Mikawa', cls: 'cret chez', titre: `${esc(m.name)} rentre à Mikawa`, dit: 'Il revient l\'hiver, guéri, avec son arme et ses étoiles. Sa place se libère.' }) : '';
+    const chez = rentre ? geste({ act: 'repos', data: qui, verbe: 'À Mikawa', cls: 'cret chez', titre: `${esc(m.name)} rentre à Mikawa`, dit: 'Il sera guéri pour la campagne de l\'année prochaine.' }) : '';
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne && !vacant ? ligne(rankIcon('roi', 15), 'Taishō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un taishō', non: free < 1 ? 'Ta levée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
     return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne && !vacant ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
@@ -671,7 +671,7 @@ function drawCamp() {
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const papierKit = `<div class="dbulle" role="tooltip" id="bulle-kit"><div><b>Kit de soin</b><span>En combat, il rend 3 PV sans coûter le tour. Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus.</span>${kitNon ? `<em>${kitNon}</em>` : ''}</div></div>`;
   const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${cc.gains?.koku && cc.gains.apres === cc.koku ? `<small>${cc.gains.koku} gagnés à la bataille</small>` : ''}${vacant ? '' : redevanceTxt(cc, '')}</div></div>
+  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${vacant ? '' : redevanceTxt(cc, '')}</div></div>
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
     <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>

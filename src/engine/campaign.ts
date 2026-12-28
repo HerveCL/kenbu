@@ -156,8 +156,6 @@ export interface Campaign {
   rest?: { node: number; kind: 'village' | 'sanctuaire'; event?: SanctuaryEvent; used?: boolean };
   /** Rumeur du sanctuaire : on connaît l'armée ennemie de la prochaine bataille et la carte d'une étape plus loin. */
   scout?: boolean;
-  /** Koku de la dernière bataille, rappelés au camp jusqu'à la marche suivante (Hervé, 23/12/2026) ; `apres` : trésor juste après, le rappel s'efface dès qu'il change. */
-  gains?: { koku: number; apres: number };
   /** Étape au départ de laquelle la redevance du shogun a été prise. */
   verse?: number;
   /** Chefs ennemis déjà rencontrés (province → visages) : ils ne reviennent plus dans la campagne (Hervé, 24/12/2026). */
@@ -371,7 +369,7 @@ export function enter(c: Campaign, id: number): Game | null {
   if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō');
   if (c.genre) n.step = c.step;
   verser(c);
-  c.path.push(id); c.rest = undefined; c.gains = undefined; sansDoublon(c); objectifsUniques(c);
+  c.path.push(id); c.rest = undefined; sansDoublon(c); objectifsUniques(c);
   if (!isFight(n.kind)) {
     const rest: Campaign['rest'] = { node: id, kind: n.kind as 'village' | 'sanctuaire' };
     if (n.kind === 'sanctuaire') {
@@ -556,7 +554,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   if (o.prise) prendre(c, n, o.prise);
   if (o.reprise && lame) reprendre(c, n, lame, o.reprise);
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
-  c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false; c.gains = { koku: o.koku, apres: c.koku };
+  c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
   if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!);
   const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;

@@ -56,6 +56,13 @@ test('le résumé s\'accorde', () => {
   expect(resume(a(7, 1, 6, 4))).toEqual(['Sept batailles gagnées, une perdue.', 'Six hommes partis, quatre rentrés.']);
   expect(resume(a(1, 2, 3, 0))).toEqual(['Une bataille gagnée, deux perdues.', 'Trois hommes partis, aucun rentré.']);
   expect(resume(a(0, 1, 1, 1))).toEqual(['Une bataille perdue.', 'Un homme parti, un rentré.']); expect(resume(a(8, 0, 4, 4))[1]).toBe('Quatre hommes partis, tous rentrés.');
+  expect(resume({ ...a(6, 0, 4, 3), otages: 1 })[1]).toBe('Quatre hommes partis, trois rentrés, un laissé en otage.');
+  expect(resume({ ...a(6, 0, 5, 3), otages: 2 })[1]).toBe('Cinq hommes partis, trois rentrés, deux laissés en otage.');
+});
+test('un otage n\'est pas « rentré », un blessé renvoyé à Mikawa l\'est, un homme resté au village n\'est pas parti (Hervé, 28/12/2026)', () => {
+  const c = C.newCampaign({ seed: 3, clan }), [x, y] = c.clan.filter(m => m.cid !== c.lord), n = c.clan.length;
+  c.clan = c.clan.filter(m => m === x || m.cid === c.lord); c.clan.push({ ...x, cid: 80 }); c.village = [{ ...y, otage: true }, { ...y, cid: 81, repos: true }, { ...y, cid: 82 }];
+  expect(n).toBeGreaterThan(2); clore(c, true); const a = c.chroniques![0]; expect([a.partis, a.rentres, a.otages]).toEqual([5, 4, 1]);
 });
 test('les armes de l\'année : la plus belle d\'abord, deux au plus, celle du chef tué avec sa province', () => {
   const c = annee(8, { prise: { name: 'Genba', type: 'roi', weapon: 'nodachi' } }), a = c.chroniques![0].armes;

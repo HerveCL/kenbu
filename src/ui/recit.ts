@@ -66,7 +66,7 @@ export function texte(c: Campaign, s: R.Scene): string[] {
       return [`Le seigneur des ${h.clan} s'est rasé la tête ce matin et a quitté sa charge. Son héritier m'a reçu à sa place. Je lui ai remis la lettre et il l'a lue devant moi.`, `${RAISON[h.clan] ? RAISON[h.clan] + ' ' : ''}${CONDITION(h)}`];
     }
     case 'comptes': return [`${morts ? 'J\'ai ouvert la liste des veuves et j\'ai compté le riz dû à chaque maison.' : 'J\'ai ouvert le registre des blessés et j\'ai compté le riz dû à ceux qui ne feront pas la récolte.'} Puis j'ai compté les morts d'en face, sur la même page. L'hiver dernier, plusieurs de ces clans étaient encore nos alliés.`,
-      'Je n\'ai pas de quoi payer les deux. Le taishō m\'a rappelé que nos hommes savent toujours qui est payé et qui ne l\'est pas.'];
+      'Je n\'ai pas assez de riz pour leurs familles et les nôtres.'];
     case 'insigne': return ['Un moine a demandé à me voir. Il a enterré l\'homme qui a voulu tuer le shogun, et il veut savoir quel nom écrire sur la tombe. Il pensait que je le connaissais. Je ne le connais pas.',
       'Il m\'a laissé l\'insigne que cet homme portait sur la manche. Depuis le printemps, je le croyais faux. J\'ai retourné le tissu, et la couture est celle de nos ateliers, à Mikawa. On a pu nous le voler. L\'homme a pu être l\'un des miens.',
       'Le taishō voulait le brûler avant que quelqu\'un le voie. Je l\'ai gardé. J\'ai envoyé mon meilleur cavalier à Mikawa chercher le registre des insignes. Il y est écrit à qui nous les avons donnés.'];

@@ -5,7 +5,7 @@
 .chfeuille{position:absolute;inset:22px calc(var(--m) + var(--b)/2);box-sizing:border-box;padding:28px calc(var(--x) - var(--m) - var(--b)/2) 22px;display:flex;flex-direction:column;background:url(../assets/campagne/papier.webp) center/124% 128%;border:solid #5a3a2c;border-width:12px 0}
 /* le papier s'enroule : une ombre le long de chaque bâton */
 .chfeuille::before{content:"";position:absolute;inset:0 28px;pointer-events:none;background:linear-gradient(90deg,#3a241566,#3a241500 26px calc(100% - 26px),#3a241566)}
-.chhaut{position:relative;display:flex;align-items:baseline;gap:28px}.chro h1{font:700 42px/1.1 Faustina,serif;white-space:nowrap}.chhaut p{font-size:22px;line-height:1.2}
+.chhaut{position:relative;display:flex;align-items:baseline;gap:28px}.chro h1{font:700 42px/1.1 Faustina,serif;white-space:nowrap;flex:none}.chhaut p{font-size:22px;line-height:1.2}
 #campagne .chfermer,#campagne .chlien{min-height:0;padding:4px 2px;border:0;background:none;box-shadow:none;color:inherit;font:700 17px/1.2 Faustina,serif;letter-spacing:0;text-transform:none;text-shadow:none;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px;cursor:pointer}
 #campagne .chfermer{margin-left:auto}#campagne :is(.chfermer,.chlien):hover{text-decoration-thickness:2px}:is(.chfermer,.chlien):focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .chgr{position:relative;flex:1;min-height:0;display:grid;grid-template:auto minmax(0,1fr) auto minmax(0,1fr)/repeat(4,minmax(0,1fr));gap:4px 32px;margin-top:14px}
@@ -36,4 +36,4 @@
 .chtx{gap:10px;min-height:98px}.chsc{width:32px;height:32px}#campagne .chmorts .portrait{width:52px!important;height:52px!important}#campagne .n2{display:none}.chim img{padding:6px 0}.chbas{min-height:48px;gap:28px}.chro figure{width:200px}.chro figure .armec{height:26px}
 #campagne .chro .hfl{width:50px}.chro .hfl svg{width:24px;height:48px}}
 /* la plus petite fenêtre permise (1 100 × 600) : les morts gardent leur nom, sans portrait */
-@media(max-height:719px),(max-width:1279px){.chro{--x:72px;line-height:1.2}.chro.plus{--m:46px;--x:98px}.chro h1{font-size:22px}.chfeuille{padding-top:4px;padding-bottom:4px}.chbas{min-height:40px;margin-top:0}.chgr{gap:0 18px;margin-top:0}.chtx{gap:6px;min-height:80px}.chsc{width:24px;height:24px}#campagne .chmorts{display:none}}
+@media(max-height:719px),(max-width:1279px){.chro{--x:72px;line-height:1.2}.chro.plus{--m:46px;--x:98px}.chro h1{font-size:22px}.chhaut{gap:20px}.chhaut p{font-size:15px}.chfeuille{padding-top:4px;padding-bottom:4px}.chbas{min-height:40px;margin-top:0}.chgr{gap:0 18px;margin-top:0}.chtx{gap:6px;min-height:80px}.chsc{width:24px;height:24px}#campagne .chmorts{display:none}}

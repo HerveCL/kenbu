@@ -28,7 +28,7 @@ export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
   const gueris: Hiver['gueris'] = [];
   c.clan.forEach(m => { delete m.neuf; delete m.otage; delete m.repos; m.wounds.forEach(w => { if (w !== 'cicatrice') gueris.push({ cid: m.cid, wound: w }); }); m.wounds = m.wounds.filter(w => w === 'cicatrice'); });
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
-  c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; c.gains = undefined;
+  c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false;
   const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [], ...(entraines.length ? { entraines } : {}) };
   // un seul homme par hiver : un vétéran de deux étoiles ou plus (plus personne n'est encore blessé au printemps)
   const l = c.clan.filter(veteran);
