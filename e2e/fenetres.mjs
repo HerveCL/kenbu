@@ -37,6 +37,8 @@ async function tour(width, height) {
   };
 
   await page.addInitScript(() => { localStorage.setItem('kenbu.essai', 'plan'); });
+  // schémas des règles : pendant qu'on y cherche un mot, chaque scène est posée à 2,5 s, là où il se lit ; sur une machine de GitHub, une image dure parfois plus qu'une scène entière et le mot n'était jamais vu (28/12/2026)
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window), debut = new WeakMap(); window.requestAnimationFrame = f => raf(t => { if (!window.essaiPose) return f(t); if (debut.has(f)) return f(debut.get(f) + 2500); debut.set(f, t); f(t); }); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // partie simple : aide, composition du clan, réglages, abandon, fin de partie
   await click('#aDecouvrir'); await click('#aHelp');
@@ -49,7 +51,7 @@ async function tour(width, height) {
     await page.waitForFunction(() => [...document.querySelectorAll('#modalBody img')].every(m => m.complete && m.naturalWidth)).catch(() => regles('image absente au chapitre ' + i));
     await page.waitForTimeout(350); await verifie('regles-' + i, '#modalBody', 0);
     // les mots des schémas, chacun pendant sa scène : le premier passage ne montrait que celui où tombait la photo (26/12/2026)
-    if (i === 8) for (const b of ['cote', 'rempart', 'monomi']) { await click(`button[data-bonus="${b}"]`); await page.waitForSelector('.sch text.def'); await verifie('regles-8-' + b, '#modalBody', 0); }
+    if (i === 8) { await page.evaluate(() => { window.essaiPose = true; }); for (const b of ['cote', 'rempart', 'monomi']) { await click(`button[data-bonus="${b}"]`); await page.waitForSelector('.sch text.def'); await verifie('regles-8-' + b, '#modalBody', 0); } await page.evaluate(() => { window.essaiPose = false; }); }
     const m = await page.evaluate(() => { const f = document.getElementById('modalBody').getBoundingClientRect(), z = document.querySelector('.rpage').getBoundingClientRect(), c = document.querySelector('.rchap').getBoundingClientRect();
       const bas = Math.max(...[...document.querySelectorAll('.rpage *')].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect().bottom));
       const fl = [...document.querySelectorAll('.rfl')].map(b => { const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2; return b.contains(document.elementFromPoint(x, y)) && (x < f.left || x > f.right); });
@@ -165,29 +167,28 @@ async function tour(width, height) {
   if (nv.nom !== rel.nom || nv.type !== 'roi' || nv.koku !== rel.koku || nv.ecran !== 'camp' || nv.vacant || !nv.marche) note('camp-releve' + suf, 'la relève n\'a pas pris le commandement ' + JSON.stringify(nv)); await verifie('camp-releve-faite', S, 1);
   await page.evaluate(av => { const d = window.kenbuDebug.campDebug, c = d.c; for (const k of Object.keys(c)) delete c[k]; Object.assign(c, JSON.parse(av)); }, avant);
   await va('sanctuaire', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan.length = Math.min(3, c.clan.length); c.koku = 2; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event: 'ronin' }; d.goto('sanctuaire'); }, 0);
-  // refuser ce que propose un sanctuaire ramène droit à la carte ; accepter montre le résultat (Hervé, 24/12/2026 : la seconde fenêtre « Tu poursuis ta route » faisait doublon)
+  /** Le petit papier : entier à l'écran, sans rien cacher d'écrit ni de cliquable. */
+  const verifieMot = async nom => { await page.waitForTimeout(700); await page.screenshot({ path: `shots/fenetres-mot-${nom}${suf}.png` });
+    const sous = await page.evaluate(() => { const p = document.querySelector('.cmot').getBoundingClientRect(); return [...(p.left < 0 || p.right > innerWidth || p.bottom > innerHeight / 2 ? ['hors de l\'écran'] : []), ...[...document.querySelectorAll('.campagne :is(button,h1,h2,b,small,p,span,text)')].filter(e => { const q = e.getBoundingClientRect(); return !e.closest('.cmot') && q.width && e.textContent.trim() && q.left < p.right && q.right > p.left && q.top < p.bottom && q.bottom > p.top; }).map(e => e.textContent.trim().slice(0, 30))]; });
+    if (sous.length) note(nom + suf, 'le petit papier couvre : ' + sous.join(' | ')); };
+  // refuser ce que propose un sanctuaire ramène droit à la carte ; accepter aussi, le résultat sur un petit papier qui part au premier clic (Hervé, 28/12/2026 : une question, un seul clic)
   for (const event of ['ronin', 'offrande', 'rumeur']) for (const oui of [false, true]) {
     await page.evaluate(event => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = c.clan.filter(m => m.cid === c.lord); c.koku = 20; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event }; d.goto('sanctuaire'); }, event);
     await page.click(`.campagne [data-act=${oui ? 'sanctYes' : 'sanctNo'}]`);
-    const r = await page.evaluate(() => { const d = window.kenbuDebug.campDebug; return { ecran: d.screen, fait: d.c.rest.used, koku: d.c.koku, dit: document.querySelector('.campagne .said')?.textContent || '' }; });
-    if (!r.fait || (oui ? r.ecran !== 'sanctuaire' || !r.dit : r.ecran !== 'carte' || r.koku !== 20)) note('sanctuaire' + suf, `${event}, ${oui ? 'accepté' : 'refusé'} : ${JSON.stringify(r)}`);
+    const r = await page.evaluate(() => { const d = window.kenbuDebug.campDebug; return { ecran: d.screen, fait: d.c.rest.used, koku: d.c.koku, dit: document.querySelector('.campagne .cmot')?.textContent || '' }; });
+    if (!r.fait || r.ecran !== 'carte' || (oui ? !r.dit : r.dit || r.koku !== 20)) note('sanctuaire' + suf, `${event}, ${oui ? 'accepté' : 'refusé'} : ${JSON.stringify(r)}`);
+    if (oui) { await verifieMot('sanctuaire-' + event); await page.mouse.click(5, 300); if (await page.$('.cmot')) note('sanctuaire' + suf, `${event} : le petit papier reste après un clic`); }
     if (event === 'ronin' && !oui) { await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-sanctuaire-refus${suf}.png` }); }
   }
-  // la vie la plus longue permise (330 signes, tests/noms.test.ts) à la place de celle du chef : de combien la fenêtre dépasse
-  const deborde = () => page.evaluate(() => { const p = document.querySelector('.arr .recit'), av = p.textContent, f = document.querySelector('.campagne .sheet'); p.textContent = (av + ' ' + av).slice(0, 330); const d = f.scrollHeight - f.clientHeight, bas = f.getBoundingClientRect().bottom - innerHeight; p.textContent = av; return Math.max(d, bas); });
   await va('arrivee-objectif', () => { const d = window.kenbuDebug.campDebug, c = d.c, at = k => c.nodes.find(n => n.step === k); c.rest = undefined; c.path = [0, 1, 2].map(k => at(k).id); Object.assign(at(2), { kind: 'bataille', goal: 'col', clan: 'Hayate' }); d.goto('arrivee'); }, 1);
-  { const d = await deborde(); if (d > 1) note('arrivee-objectif' + suf, `une vie de 330 signes avec un objectif dépasse de ${Math.round(d)} px`); }
-  // l'homme qui mène l'armée d'en face (Hervé, 24/12/2026) : son grand portrait, sa vie, et le combat en quatre lignes ; avec ou sans seigneur, au camp retranché, au château
+  // l'homme qui mène l'armée d'en face (Hervé, 24/12/2026) : son grand portrait et le combat en quatre lignes, sans sa vie, trop à lire (Hervé, 28/12/2026) ; avec ou sans seigneur, au camp retranché, au château
   for (const [nom, clan, kind] of [['arrivee-kurogane', 'Kurogane', 'elite'], ['arrivee-yukishiro', 'Yukishiro', 'bataille'], ['arrivee-sans-seigneur', 'Shiranami', 'bataille'], ['arrivee-shiranami', 'Shiranami', 'bataille'], ['arrivee-akagiri', 'Akagiri', 'bataille'], ['arrivee-homura', 'Homura', 'bataille'], ['arrivee-chateau', 'Kurogane', 'chateau']]) {
     await va(nom, `(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.step === 2); Object.assign(n, { kind: '${kind}', clan: '${clan}' }); delete n.goal; for (c.seed = 1; c.seed < 99; c.seed++) { d.goto('arrivee'); if (/à la tête du clan/.test(document.querySelector('.arr .titre').textContent) === ('${nom}' === 'arrivee-sans-seigneur')) break; } })()`, 1);
     const a = await page.evaluate(async () => { const i = document.querySelector('.arr .apor img'); await i?.decode().catch(() => {});
       // grand buste rangé dans une planche (Shiranami, Akagiri, Homura) : largeur d'une case de l'image reçue
       const u = i && /url\("?([^")]+)/.exec(i.style.backgroundImage)?.[1], p = u && Object.assign(new Image(), { src: u }); await p?.decode().catch(() => {});
-      return { grand: p ? Math.round(p.naturalWidth * 100 / parseFloat(getComputedStyle(i).backgroundSize)) : i?.naturalWidth, vie: document.querySelector('.arr .recit').textContent.length, titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
-    // la vie la plus longue permise (330 signes, tests/noms.test.ts) tient aussi, quel que soit le chef tiré
-    const depasse = await deborde();
-    if (depasse > 1) note(nom + suf, `une vie longue dépasse de ${Math.round(depasse)} px`);
-    if (!(a.grand >= 600) || a.vie < 150 || a.lignes !== 4 || !a.titre.includes(clan) || /tête/.test(a.titre) !== (nom === 'arrivee-sans-seigneur')) note(nom + suf, 'présentation du chef ' + JSON.stringify(a));
+      return { grand: p ? Math.round(p.naturalWidth * 100 / parseFloat(getComputedStyle(i).backgroundSize)) : i?.naturalWidth, vie: Math.max(...[...document.querySelectorAll('.arr p,.arr .txt>div:not(.facts)')].map(e => e.textContent.length)), titre: document.querySelector('.arr .titre').textContent, lignes: document.querySelectorAll('.arr .facts>div').length }; });
+    if (!(a.grand >= 600) || a.vie > 120 || a.lignes !== 4 || !a.titre.includes(clan) || /tête/.test(a.titre) !== (nom === 'arrivee-sans-seigneur')) note(nom + suf, 'présentation du chef ' + JSON.stringify(a));
     await page.screenshot({ path: `shots/fenetres-${nom}${suf}.png` });
   }
   await va('fin', () => { const d = window.kenbuDebug.campDebug, c = d.c; c.status = 'gagnee'; c.memorial = [{ name: 'Goro', type: 'soldat', portrait: c.clan[0].portrait, province: 'Kai' }]; d.goto('fin'); }, 1);

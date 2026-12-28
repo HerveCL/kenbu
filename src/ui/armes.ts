@@ -6,7 +6,7 @@ import './armes.css';
 import * as A from '../engine/annees';
 import { type Arme, type Porteur, VIEILLE, aGarder, parValeur, porteurActuel, toutes, tresor } from '../engine/armesClan';
 import type { Campaign } from '../engine/campaign';
-import { armeSvg, gardeImg, loupeSvg } from './dessinArmes';
+import { armeSvg, gardeImg, largeurGrande, loupeSvg } from './dessinArmes';
 import * as T from './armesTexte';
 import { portraitHtml } from './portraits';
 
@@ -50,7 +50,7 @@ export function armesHtml(c: Campaign, choisie: number | null): string {
   const confie = !!c.hiver && A.aConfier(c).some(x => x.id === a.id);
   const fl = (k: 'avant' | 'apres', x?: Arme) => (x ? `<button class="hfl ${k}" data-act="arme" data-arme="${x.id}" aria-label="${esc(T.nomArme(x))}"><svg viewBox="0 0 40 80" aria-hidden="true"><path d="${FLECHE[k]}"/></svg></button>` : '');
   return `<div class="armes">${tete(T.nomArme(a))}<p class="arsens">${[T.sens(a), T.raison(a)].filter(Boolean).map(fr).join(' \u00a0') || '\u00a0'}</p>
-    <div class="argrand">${armeSvg(a)}</div><p class="arquoi">${fr(T.quoi(a))}${T.effet(a) ? ` <b>${T.effet(a)}.</b>` : ''}</p>
+    <div class="argrand" style="--l:${largeurGrande(a)}">${armeSvg(a)}</div><p class="arquoi">${fr(T.quoi(a))}${T.effet(a) ? ` <b>${T.effet(a)}.</b>` : ''}</p>
     <div class="artrois${confie ? ' confie' : ''}"><section><h2>${fr(T.titreFacture(a))}</h2>${loupeSvg(a)}<p>${fr(T.signe(a))}</p></section>
       ${a.garde === undefined || confie ? '' : `<section><h2>Garde</h2>${gardeImg(a)}<p>${fr(T.garde(a))}</p></section>`}
       <section><h2>Ceux qui l'ont portée</h2>${porteurs(c, a, confie ? 2 : 3)}</section>

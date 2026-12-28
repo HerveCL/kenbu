@@ -56,6 +56,8 @@ const ENSEMBLE: Record<string, Cadre> = { katana: [-592, -62, 1400, 138], wakiza
 /** `centre` : au milieu ; `gauche` : tous les pommeaux alignés. */
 type Rang = 'centre' | 'gauche';
 const cadre = (a: Arme, rang?: Rang): Cadre => { if (estLame(a.type)) return rang === 'gauche' ? [SERRE[a.type][0], -62, 1400, 138] : (rang ? ENSEMBLE : SERRE)[a.type]; const g = a.type === 'yumi' ? 'yumi' : 'kanabo', p = P[g][(g === 'yumi' ? YUMI : KANABO).indexOf(a.facture)]; return [-4, -4, p.w + 8, p.h + 12]; };
+/** Largeur de l'arme en grand, à 1920 px d'écran : agrandie d'un quart au plus, sinon les poignées peintes deviennent floues (Hervé, 28/12/2026). */
+export const largeurGrande = (a: Arme) => Math.round(Math.min(1100, cadre(a)[2] * 1.25));
 /** L'arme entière ; `rang` : tous les sabres à la même échelle, pour une liste. */
 export const armeSvg = (a: Arme, rang?: Rang) => `<svg class="armec" viewBox="${cadre(a, rang).join(' ')}" aria-hidden="true">${corps(a)}</svg>`;
 /** Ce qui la fait reconnaître, agrandi : la trempe, le rotin ou la ferrure. */

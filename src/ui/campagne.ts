@@ -15,7 +15,7 @@ import { armesHtml, toutesHtml } from './armes';
 import * as R from '../engine/recit';
 import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
-import { acteHtml, recitHtml } from './recit';
+import { acteHtml, recitHtml, suite } from './recit';
 import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
 import { conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
@@ -117,7 +117,7 @@ let host: CampHost, c: Campaign | null = null, screen: Screen = 'carte', selId: 
 let pending: (ReturnType<typeof C.outcome> & { before: Member[]; /** la page « Qui couvre la retraite ? » est passée */ retraite: boolean; /** celui qui l'a couverte */ couvre?: number }) | null = null;
 /** Bataille perdue dont on demande qui couvre la retraite, et l'homme désigné (null : personne). */
 let defaite: { g: Game; reports: CombatReport[]; choix: number | null } | null = null;
-let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, /** tuile qu'on vient de cliquer : son papier se tait, il cacherait l'homme qui arrive */ muette = '', sanctMsg = '', /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
+let msg = '', armOpen: number | null = null, /** troupe dont on est en train de confier le kit */ kitFrom: number | null = null, /** tuile qu'on vient de cliquer : son papier se tait, il cacherait l'homme qui arrive */ muette = '', /** ce qu'a donné la réponse du joueur : un petit papier sur l'écran suivant, qui part au premier clic */ mots: string[] = [], /** ce qui vient d'arriver au camp, pour les usages */ faits: Faits = {};
 const root = () => document.getElementById('campagne')!;
 const save = () => { if (c) { if (c.status === 'en_cours') garderCampagne(c, place); else effacerCampagne(c.genre, place); } };
 
@@ -148,7 +148,7 @@ const recitVoulu = () => { try { return localStorage.getItem('kenbu.recit') !== 
 export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel, genre?: Genre) {
   const libre = placeLibre(genre); // l'accueil l'empêche déjà ; jamais une partie effacée sans l'avoir demandé
   if (libre === null) { host.home('Tu as déjà trois parties : efface-en une avant d\'en commencer une autre.'); return; }
-  place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
+  mots = []; place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
   if (!genre) c.cle = Date.now();
   c.log.push('Ton clan prend les armes en Mikawa.');
   save(); if (!genre) rangerImages(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
@@ -159,7 +159,7 @@ const rangerImages = () => void menage(parties().map(p => p.c.cle!));
 export function supprimer(genre: Genre, p: number) { if (ouverte(genre, p)) c = null; effacerCampagne(genre, p); if (!genre) rangerImages(); }
 /** Reprend une campagne sauvegardée ; une bataille interrompue reprend à son début. */
 export function resumeCampaign(genre?: Genre, p = 0) {
-  c = lireCampagne(genre, p); place = p; if (!c) return;
+  mots = []; c = lireCampagne(genre, p); place = p; if (!c) return;
   try { reprendre(c); save(); // elle devient la dernière jouée
   } catch (e) { // jamais d'écran vide sans explication : retour à l'accueil, la sauvegarde n'est pas touchée
     console.error(e); c = null; root().hidden = true;
@@ -204,7 +204,9 @@ export function coupDecisif(toile: HTMLCanvasElement, nous: boolean, heros?: str
 }
 /** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
 function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }
-function show() { const el = root(); retirerNote(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); }
+function show() { const el = root(); retirerNote(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); if (mots.length && (screen === 'carte' || screen === 'camp')) direMots(); }
+/** Une question se règle en un clic (Hervé, 28/12/2026) : ce que la réponse a donné se lit sur l'écran suivant, sans rien à fermer. */
+function direMots() { root().insertAdjacentHTML('beforeend', `<div class="cmot" role="status">${mots.map(t => `<p>${esc(fr(t))}</p>`).join('')}</div>`); mots = []; }
 export function hideCampaign() { if (marche) couper(); host.village(null); root().hidden = true; }
 
 /** Le rouleau s'ouvre sur la dernière année écrite ; `de` : l'écran où l'on revient. */
@@ -217,7 +219,7 @@ function draw() {
   if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.chef || (pending!.won && !pending!.goal) }); }
   if (screen === 'embuscade') return drawEmbuscade();
   if (screen === 'camp') { drawCamp(); usage('camp', faits); faits = {}; return; }
-  if (screen === 'sanctuaire') return drawSanctuary();
+  if (screen === 'sanctuaire') { drawSanctuary(); return usage('arrivee'); }
   if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
   if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return usage('carnet'); }
   if (screen === 'recit') return sheet(recitHtml(c, scene!, ici().province));
@@ -328,7 +330,9 @@ function drawMap() {
     else if (l.kind === 'choix' && sel && l.b.id === sel.id) svg += dots('r-sel');
     else svg += `<path class="r-${l.kind}" d="${d}" stroke-width="${(l.kind === 'choix' ? 3 : 2) * sc}" stroke-dasharray="${l.kind === 'choix' ? `${12 * sc} ${9 * sc}` : `${3 * sc} ${9 * sc}`}"/>`;
   });
+  // la province choisie : son nom en sépia plein, comme sur la carte des trois provinces, et son disque rempli (Hervé, 28/12/2026)
   const label = (n: MapNode, dy: number, op = 1) => { const x = X(POS[n.province][0]), y = Y(POS[n.province][1]) + dy;
+    if (n === sel) { imgs += `<div class="nomsel" style="left:${x.toFixed(1)}px;top:${(y - fs * 1.05).toFixed(1)}px;font-size:${(fs * 1.15).toFixed(1)}px"><b>${esc(n.province)}</b><span>${KANJI[n.province] || ''}</span></div>`; return ''; }
     return `<g opacity="${op}" filter="url(#chalo)"><text class="lb" x="${x}" y="${y}" font-size="${fs * 1.15}">${esc(n.province)}</text><text class="lbk" x="${x}" y="${y + fs}" font-size="${fs * 0.8}">${KANJI[n.province] || ''}</text></g>`; };
   const pic = (src: string, x: number, y: number, w: number, op = 1, cls = '') => `<img class="ob ${cls}" src="${src}" alt="" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;opacity:${op}">`;
   const hits: string[] = [];
@@ -339,7 +343,7 @@ function drawMap() {
     else if (st === 'halte') { imgs += pic(VIG[n.kind], x - vw / 2, y - vw * 0.62, vw); svg += label(n, 40 * sc); }
     else if (st === 'vu' && !known(n)) { svg += unknownMark(x, y - vw * 0.2, vw * 0.8, 0.5); svg += label(n, 30 * sc, 0.55); }
     else if (st === 'vu') { imgs += pic(VIG[n.kind], x - vw * 0.4, y - vw * 0.5, vw * 0.8, 0.45); svg += label(n, 30 * sc, 0.55); }
-    else if (st === 'choix') { if (known(n)) imgs += pic(VIG[n.kind], x - vw / 2, y - vw * 0.6, vw); else svg += unknownMark(x, y - vw * 0.22, vw); svg += label(n, 40 * sc); hits.push(`<button class="hit" data-node="${id}" aria-label="${esc(n.province)}${known(n) ? ', ' + KIND[n.kind] : ''}" style="left:${x - vw * 0.6}px;top:${y - vw * 0.7}px;width:${vw * 1.2}px;height:${vw * 1.05}px"></button>`); }
+    else if (st === 'choix') { if (known(n)) imgs += pic(VIG[n.kind], x - vw / 2, y - vw * 0.6, vw); else svg += unknownMark(x, y - vw * 0.22, vw, 1, n === sel); svg += label(n, 40 * sc); hits.push(`<button class="hit" data-node="${id}" aria-label="${esc(n.province)}${known(n) ? ', ' + KIND[n.kind] : ''}" style="left:${x - vw * 0.6}px;top:${y - vw * 0.7}px;width:${vw * 1.2}px;height:${vw * 1.05}px"></button>`); }
     else { imgs += pic(VIG[n.kind], x - vw * 0.55, y - vw * 0.75, vw * 1.1); svg += label(n, 40 * sc); }
   });
   // étendard planté là où se tient le clan (Hervé, 22/12/2026) ; pendant la marche, `marcher` le fait avancer
@@ -410,9 +414,10 @@ function repartir() {
 function entrer(id: number, de = 0) {
   const cc = c!; let g: Game | null = null;
   try { g = C.enter(cc, id); } catch (err) { msg = (err as Error).message; show(); return; }
-  arrival = g; sanctMsg = ''; save();
+  arrival = g; save();
   const n = cc.path.length, b2 = nodeOf(cc.path[n - 1]);
-  const arrive = (dans: number) => { passer('arrivee', 'arrivee'); show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
+  const arrive = (dans: number) => { passer(b2.kind === 'sanctuaire' ? 'sanctuaire' : 'arrivee', 'arrivee'); // au sanctuaire, la question tout de suite : pas de fenêtre avant (Hervé, 28/12/2026)
+    show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
   if (n < 2 || cc.genre) { arrive(300); return; } // déjà sur place : pas de marche
   jouer('C4'); let tot = true; // la marche se joue sur la carte encore affichée, puis la fenêtre d'arrivée s'ouvre
   marcher(nodeOf(cc.path[n - 2]), b2, jourDe(n - 2), jourDe(n - 1), () => arrive(tot ? 1300 : 200), de); tot = false;
@@ -449,9 +454,9 @@ function marcher(a: MapNode, b: MapNode, j0: number, j1: number, fin: () => void
   raf = requestAnimationFrame(pas);
 }
 /** Province inconnue : un cercle d'encre et un point d'interrogation, à la place de la vignette du lieu. */
-function unknownMark(x: number, y: number, w: number, op = 1) {
+function unknownMark(x: number, y: number, w: number, op = 1, choisi = false) {
   const r = w * 0.3;
-  return `<g class="unk" opacity="${op}"><circle cx="${x}" cy="${y}" r="${r}" stroke-width="${Math.max(1.5, w / 60)}" stroke-dasharray="${w / 18} ${w / 30}"/><text x="${x}" y="${y + r * 0.42}" font-size="${r * 1.25}">?</text></g>`;
+  return `<g class="unk${choisi ? ' on' : ''}" opacity="${op}"><circle cx="${x}" cy="${y}" r="${r}" stroke-width="${Math.max(1.5, w / 60)}" stroke-dasharray="${w / 18} ${w / 30}"/><text x="${x}" y="${y}" font-size="${r * 1.1}">?</text></g>`;
 }
 function enemyLine(n: MapNode) {
   const cc = c!; if (!C.isFight(n.kind)) return '';
@@ -643,23 +648,20 @@ function drawCamp() {
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
 const habitudes = (n: MapNode, taisho: boolean) => { const k = CARACTERES[n.clan!]; return `Ce clan ${k.texte}.${k.style ? ' ' + STYLE_TEXTE[k.style] : ''} ${taisho ? phraseClan(n.clan) : ''}`.trim(); };
-const HALTE: Record<'village' | 'sanctuaire', string> = {
-  village: 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.',
-  sanctuaire: 'Un sanctuaire au bord de la route. Quelqu\'un t\'y attend.',
-};
+const VILLAGE = 'Un village paisible t\'accueille. Ses guérisseurs soignent tes blessés à moitié prix, et tu peux recruter au camp.';
 const LIEU: Record<'bataille' | 'elite' | 'chateau', string> = { bataille: 'Bataille en', elite: 'Camp retranché en', chateau: 'Dernière bataille, au château d\'' };
 /** « au pied du mont Fuji », à la suite du nom de la province. */
 const repere = (p: string) => { const r = C.REPERES[p]; return r ? `<span class="repere">${r.charAt(0).toLowerCase()}${r.slice(1)}</span>` : ''; };
-/** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, sa vie, puis le combat en quelques lignes
- *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026). Village ou sanctuaire : ce qui t'y attend. */
+/** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, puis le combat en quelques lignes
+ *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026 ; sans sa vie, trop à lire : Hervé, 28/12/2026). Village : ce qui t'y attend. */
 function drawArrival() {
-  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]);
+  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]) as MapNode & { kind: Exclude<C.NodeKind, 'sanctuaire'> };
   const pied = (t: string) => `<div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${t}</button></div>`;
-  if (n.kind === 'village' || n.kind === 'sanctuaire') {
+  if (n.kind === 'village') {
     sheet(`<div class="arr"><img class="vig" src="${VIG[n.kind]}" alt=""><div class="txt">
     <div class="kind"><span class="kj">${KIND_KJ[n.kind]}</span>${KIND[n.kind]}</div>
     <h1>Arrivée en ${esc(n.province)} <span class="kj">${KANJI[n.province] || ''}</span></h1>
-    <p>${HALTE[n.kind]}</p></div></div>${pied(n.kind === 'village' ? 'Entrer au village' : 'Entrer au sanctuaire')}`);
+    <p>${VILLAGE}</p></div></div>${pied('Entrer au village')}`);
     return;
   }
   poserAdversaire(n.clan);
@@ -671,7 +673,6 @@ function drawArrival() {
     <div class="lieu"><span class="kj">${KIND_KJ[n.kind]}</span><span>${LIEU[n.kind]}${n.kind === 'chateau' ? '' : ' '}<b>${esc(n.province)}</b></span><span class="kj pk">${KANJI[n.province] || ''}</span>${repere(n.province)}</div>
     <h1>${esc(m.name!)}</h1>
     <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
-    <p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>
     <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Levée ${C.leveeEnnemie(cc, n)}</span>`)}${ligne('Au combat', esc(fr(habitudes(n, army.some(e => e.type === 'roi')))))}${lame ? ligne('À reprendre', `${esc(nomArme(lame))}${lame.surnom ? `, l'arme ${deNom(esc(cc.current!.lame!.nom))},` : ''} est aux mains ${deNom(esc(porte!.name))}, ${S.TYPES[porte!.type].name.toLowerCase()}.<br>Tue-le et gagne la bataille pour la reprendre.`) : ''}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
   </div></div>${pied('Au combat')}`);
 }
@@ -687,17 +688,16 @@ function drawSanctuary() {
   const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event || 'offrande'];
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), free = cap - pts, need = S.TYPES.cavalier.cost;
   let block = '', can = true;
-  if (r.event === 'ronin' && !r.used) {
+  if (r.event === 'ronin') {
     const room = free >= need, rich = cc.koku >= C.RONIN_PRICE; can = room && rich;
     const clan = cc.clan.map(m => `<span class="sp">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 34, false, true)}<b>${chevIcon(12)} ${S.TYPES[m.type].cost}</b></span>`).join('');
     block = `<div class="ptsbox"><div class="gauge">${clan}<span class="sp ronin${room ? '' : ' no'}"><span class="q">?</span><b>${chevIcon(12)} ${need}</b></span></div>
       <p><b>Levée : ${pts} sur ${cap}</b>, ${free > 0 ? `il t'en reste ${free}` : 'il ne t\'en reste pas'}. Le rōnin en demande ${need}.</p><p class="ptsinfo">${PTS_TXT(cap)}</p>
       ${!room ? `<p class="no">Ta levée ne suffit pas : renvoie un pion au camp pour lui faire de la place, ou poursuis ta route.</p>` : !rich ? `<p class="no">Il te manque ${C.RONIN_PRICE - cc.koku} koku.</p>` : ''}</div>`;
   }
-  const btns = r.used ? '<button class="btn main" data-act="map">Reprendre la route</button>'
-    : `<button class="btn" data-act="sanctNo">Poursuivre sans s'arrêter</button>${r.event === 'ronin' && free < need ? '<button class="btn" data-act="camp">Faire de la place au camp</button>' : ''}<button class="btn main" data-act="sanctYes" ${can ? '' : 'disabled'}>${e.yes}</button>`;
+  const btns = `<button class="btn" data-act="sanctNo">Poursuivre sans s'arrêter</button>${r.event === 'ronin' && free < need ? '<button class="btn" data-act="camp">Faire de la place au camp</button>' : ''}<button class="btn main" data-act="sanctYes" ${can ? '' : 'disabled'}>${e.yes}</button>`;
   sheet(`<div class="head"><h1>Le sanctuaire ${de(n.province)} <span class="kj">社</span></h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}</div></div>
-    <div class="halte"><img class="vig" src="${imgSanctuaire}" alt=""><div><h2>${e.t}</h2><p>${e.p}</p>${block}${sanctMsg ? `<p class="said">${esc(sanctMsg)}</p>` : ''}</div></div>
+    <div class="halte"><img class="vig" src="${imgSanctuaire}" alt=""><div><h2>${e.t}</h2><p>${e.p}</p>${block}</div></div>
     <div class="foot"><span class="ped"></span><span class="fb">${btns}</span></div>`);
 }
 
@@ -716,11 +716,15 @@ function drawEnd() {
 function act(fn: () => void, son?: Bruit) { try { fn(); if (son) jouer(son); } catch (e) { msg = (e as Error).message; jouer('B4'); } save(); show(); }
 /** Son de l'arrivée dans une province, après le bruit de la marche. */
 const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', chateau: 'C10' };
+/** Tourne la page de l'histoire ; la phrase qui suit une réponse se lit sur l'écran suivant. */
+function tournerPage() { jouer('C1'); act(() => { const dit = suite(c!, scene!); R.tourner(c!, scene!); if (dit) mots.push(dit); passer(apresRecit); }); }
 function onClick(e: Event) {
+  root().querySelector('.cmot')?.remove();
   if (marche) { marche(); return; }
   const r = root().querySelector('.ouvre'); if (chroOuvre) { chroOuvre = false; if (r?.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { r.classList.remove('ouvre'); return; } } // un clic montre le rouleau entier
   const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b || b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
+  if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
@@ -728,9 +732,9 @@ function onClick(e: Event) {
     case 'home': save(); host.village(null); root().hidden = true; host.home(); return;
     case 'camp': jouer('C11'); armOpen = kitFrom = null; screen = 'camp'; show(); return;
     // l'histoire (recit.ts)
-    case 'recitSuite': jouer('C1'); act(() => { R.tourner(cc, scene!); passer(apresRecit); }); return;
-    case 'recitRep': act(() => { if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); }, 'B1'); return;
-    case 'recitOtage': act(() => R.repondreHeritier(cc, 'oui', cid), 'B1'); return;
+    case 'recitSuite': tournerPage(); return;
+    case 'recitRep': if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); tournerPage(); return;
+    case 'recitOtage': R.repondreHeritier(cc, 'oui', cid); tournerPage(); return;
     case 'acte': jouer('C1'); screen = 'acte'; show(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;
     case 'go': {
@@ -742,8 +746,7 @@ function onClick(e: Event) {
     case 'arrive': {
       const g = arrival; arrival = null;
       if (g) { jouer('B2'); launch(g); return; }
-      jouer('C11');
-      if (cc.rest?.kind === 'sanctuaire') screen = 'sanctuaire'; else passer('camp', 'camp'); save(); show(); return;
+      jouer('C11'); passer('camp', 'camp'); save(); show(); return;
     }
     case 'repartir': repartir(); return;
     case 'couvre': jouer('B1'); defaite!.choix = defaite!.choix === cid ? null : cid; show(); return;
@@ -790,8 +793,8 @@ function onClick(e: Event) {
     case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, 'katana'); muette = d.type!; cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => { C.buyKit(cc); muette = 'kit'; }, 'C13'); return;
-    case 'sanctYes': act(() => { sanctMsg = C.sanctuary(cc, true); cc.log.push(sanctMsg); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
-    // passer son chemin ramène droit à la carte : rien à annoncer, donc pas de seconde fenêtre (Hervé, 24/12/2026)
+    case 'sanctYes': act(() => { const dit = C.sanctuary(cc, true); cc.log.push(dit); mots.push(dit); passer('carte', 'route'); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
+    // passer son chemin ramène droit à la carte : rien à annoncer (Hervé, 24/12/2026)
     case 'sanctNo': C.sanctuary(cc, false); jouer('C1'); passer('carte', 'route'); save(); show(); return;
     case 'recommencer': // second clic : la conquête en cours est effacée
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Effacer cette conquête et recommencer ?'; return; }
@@ -816,4 +819,4 @@ function sur(b: HTMLButtonElement, mot: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, porteLame: () => C.lameEnFace(c!, nodeOf(c!.current!.node))?.name, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, porteLame: () => C.lameEnFace(c!, nodeOf(c!.current!.node))?.name, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); if (s === 'recit') scene ||= R.sceneDue(c!, lieuRecit); screen = s; show(); } };

@@ -158,29 +158,31 @@ function objet(c: Campaign, s: R.Scene): [string, string] {
 }
 
 // ---------- les réponses du joueur ----------
-const reponse = (r: string, on: boolean, t: string, x: string, non = '') => `<button class="hrep${on ? ' on' : ''}" data-act="recitRep" data-r="${r}" role="radio" aria-checked="${on}"${non ? ' disabled' : ''}><b>${t}</b><span>${non || x}</span></button>`;
+/** Une réponse : un clic la donne et tourne la page (Hervé, 28/12/2026). */
+const reponse = (r: string, t: string, x: string, non = '') => `<button class="hrep" data-act="recitRep" data-r="${r}"${non ? ' disabled' : ''}><b>${t}</b><span>${non || x}</span></button>`;
 function reponses(c: Campaign, s: R.Scene): string {
-  const tient = (x: string) => `<div class="hreps" role="radiogroup" aria-label="Ta réponse">${x}</div>`;
+  const tient = (x: string) => `<div class="hreps" role="group" aria-label="Ta réponse">${x}</div>`;
   if (R.estDemande(s)) {
-    const n = R.DEMANDES[s], rep = c.demandes?.reponse, il = n - c.koku;
-    return tient(reponse('oui', rep === 'oui', s === 'pont' ? 'Payer les charpentiers' : 'Rendre le riz', `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, il > 0 ? `${n} koku ${kokuIcon(15)}. Il te manque ${il} koku.` : '')
-      + reponse('non', rep === 'non', 'Refuser', `Un homme rentre ${s === 'pont' ? 'les aider' : 'nourrir les siens'} : levée −1 à la prochaine bataille.`));
+    const n = R.DEMANDES[s], il = n - c.koku;
+    return tient(reponse('oui', s === 'pont' ? 'Payer les charpentiers' : 'Rendre le riz', `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, il > 0 ? `${n} koku ${kokuIcon(15)}. Il te manque ${il} koku.` : '')
+      + reponse('non', 'Refuser', `Un homme rentre ${s === 'pont' ? 'les aider' : 'nourrir les siens'} : levée −1 à la prochaine bataille.`));
   }
   const r = c.recit!;
-  if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', r.comptes === 'nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', r.comptes === 'deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
+  if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
   if (s !== 'heritier' || r.heritier!.mort) return '';
   const h = r.heritier!, n = R.prix(h), il = R.manque(c, h);
-  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme.';
+  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme. Lequel ?';
   const non = !il ? '' : h.condition === 'riz' ? `Il te manque ${il} koku.` : h.condition === 'soins' ? 'Tu n\'as pas assez de kits de soin.' : 'Tu n\'as personne à laisser.';
-  const otages = h.condition === 'otage' && h.reponse === 'oui' ? `<div class="hparmi" role="radiogroup" aria-label="L'homme qui reste">${R.otages(c).map(m => `<button class="${m.cid === h.otage ? 'on' : ''}" data-act="recitOtage" data-cid="${m.cid}" role="radio" aria-checked="${m.cid === h.otage}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 90, false, true)}</span><b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('')}</div>` : '';
-  return tient(reponse('oui', h.reponse === 'oui', 'Accepter', cout, non) + reponse('non', h.reponse === 'non', 'Refuser', 'La signature reste sur l\'acte.')) + otages;
+  // l'homme qu'on désigne est la réponse : accepter ne demande pas un clic de plus
+  const otages = () => `<div class="hparmi">${R.otages(c).map(m => `<button data-act="recitOtage" data-cid="${m.cid}" aria-label="Accepter et laisser ${esc(m.name)}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 90, false, true)}</span><b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('')}</div>`;
+  return tient((h.condition === 'otage' && !non ? `<div class="hrep qui"><b>Accepter</b><span>${fr(cout)}</span>${otages()}</div>` : reponse('oui', 'Accepter', cout, non)) + reponse('non', 'Refuser', 'La signature reste sur l\'acte.'));
 }
 
 // ---------- la page ----------
 export function recitHtml(c: Campaign, s: R.Scene, province: string): string {
-  const [o, leg] = objet(c, s), saison = saisonDu(jourEtape(Math.max(0, c.path.length - 1), stepsOf(c))).nom.toLowerCase(), apres = suite(c, s), attend = R.attend(c, s);
+  const [o, leg] = objet(c, s), saison = saisonDu(jourEtape(Math.max(0, c.path.length - 1), stepsOf(c))).nom.toLowerCase(), attend = R.attend(c, s);
   return `<div class="carnet recit r-${s}"><div class="hhaut"><h1>${TITRE[s]}</h1><span>${esc(province)}, ${saison} ${anReel(c)}</span></div>
-    <div class="rcorps"><figure>${o}${leg ? `<figcaption>${leg}</figcaption>` : ''}</figure><div class="rtxt">${texte(c, s).map(p => `<p>${fr(p)}</p>`).join('')}${reponses(c, s)}${apres ? `<p class="rsuite">${fr(apres)}</p>` : ''}</div></div>
+    <div class="rcorps"><figure>${o}${leg ? `<figcaption>${leg}</figcaption>` : ''}</figure><div class="rtxt">${texte(c, s).map(p => `<p>${fr(p)}</p>`).join('')}${reponses(c, s)}</div></div>
     <div class="foot"><span class="ped"></span>${attend ? '' : '<button class="btn main" data-act="recitSuite">Continuer</button>'}</div></div>`;
 }
 /** L'acte, relu depuis la carte : où en sont les signatures. */
