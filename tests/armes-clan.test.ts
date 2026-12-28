@@ -38,12 +38,30 @@ test('l\'arme d\'un mort revient s\'il avait une étoile et si la bataille est g
     expect(c.memorial[0].arme).toBe(revient ? id : undefined); if (revient) expect(ratelier(c)[0].porteurs.at(-1)).toMatchObject({ name: m.name, batailles: 1, fin: { quoi: 'mort', province: n.province, annee: 1 } });
   }
 });
-test('le chef ennemi tué laisse son arme, avec son nom et son clan, forgée au plus près de sa province ; pas s\'il s\'est échappé, ni après une défaite', () => {
+test('le taishō du dernier château laisse son arme quand on n\'y trouve plus de lame de renom, avec son nom et son clan, forgée au plus près de sa province ; pas s\'il s\'est échappé, ni après une défaite', () => {
+  const pris = (seed: number, o: Fin) => { const c = neuve(seed); c.renoms = W.MAX_RENOM; return { c, ...bataille(c, { chateau: true, ...o }) }; };
   for (let seed = 1; seed <= 25; seed++) {
-    const c = neuve(seed), { n, m } = bataille(c, { chef: true }), a = ratelier(c)[0]; expect([a.type, a.porteurs[0].name, a.porteurs[0].clan, a.porteurs[0].fin!.quoi]).toEqual([m.weapon, m.name, n.clan, 'pris']);
-    expect(a.qualite).not.toBe('serie'); if (W.estLame(a.type)) expect(a.facture).toBe('muramasa'); // Mikawa
+    const { c, n, m } = pris(seed, { chef: true }), a = ratelier(c)[0]; expect(m.type).toBe('roi'); expect([a.type, a.porteurs[0].name, a.porteurs[0].clan, a.porteurs[0].fin!.quoi]).toEqual([m.weapon, m.name, n.clan, 'pris']);
+    expect(a.qualite).not.toBe('serie'); if (W.estLame(a.type)) expect(a.facture).toBe('seki'); // Ōmi
   }
-  { const c = neuve(); bataille(c); expect(ratelier(c)).toEqual([]); } { const c = neuve(); bataille(c, { chef: true, gagnee: false }); expect(ratelier(c)).toEqual([]); }
+  expect(ratelier(pris(5, {}).c)).toEqual([]); expect(ratelier(pris(5, { chef: true, gagnee: false }).c)).toEqual([]);
+  const c = neuve(); bataille(c, { chateau: true, chef: true }); expect(ratelier(c).map(a => a.qualite)).toEqual(['renom']); // une seule arme : la lame de renom
+});
+test('une arme gagnée reste rare (Hervé, 28/12/2026) : jamais à la première bataille, seulement celle d\'un taishō, une fois sur trois en route, une seule par année', () => {
+  let rois = 0, prises = 0;
+  for (let seed = 1; seed <= 150; seed++) {
+    const c = neuve(seed); let annee = 0;
+    while (!c.hiver && c.status === 'en_cours') {
+      const l = C.choices(c), f = l.find(x => C.isFight(x.kind)); if (!f) { C.enter(c, l[0].id); continue; }
+      const avant = ratelier(c).length, { n, m } = bataille(c, { chef: true }), eu = ratelier(c).length - avant; expect((c.chronique?.length ? c.chronique : c.chroniques!.at(-1)!.faits).at(-1)!.chef).toBe(m.name); // la chronique dit toujours qu'il est tombé
+      if (n.kind === 'chateau') { expect(ratelier(c).at(-1)!.qualite).toBe('renom'); expect(eu).toBe(1); continue; }
+      if (n.step === 0 || m.type !== 'roi') expect(eu, `graine ${seed}, étape ${n.step}`).toBe(0); else if (!annee) { rois++; prises += eu; }
+      annee += eu;
+    }
+    expect(annee).toBeLessThanOrEqual(1);
+    if (annee) { const n = c.nodes.find(x => x.kind === 'chateau')!; c.renoms = W.MAX_RENOM; expect(C.laisseSonArme(c, n, { type: 'roi' })).toBe(false); c.annee = 2; expect(C.laisseSonArme(c, n, { type: 'roi' })).toBe(true); } // l'année suivante, de nouveau possible
+  }
+  expect(prises / rois).toBeGreaterThan(0.23); expect(prises / rois).toBeLessThan(0.43);
 });
 test('le surnom se gagne quand un porteur de deux étoiles meurt, une seule fois, jamais deux armes du même nom', () => {
   for (let seed = 1; seed <= 30; seed++) {

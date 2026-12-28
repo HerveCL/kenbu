@@ -84,16 +84,16 @@ test('l\'otage revient à l\'hiver, avec son arme et ses étoiles', () => {
   expect(n.kind).toBe('chateau'); livrer(c, true); expect(c.hiver).toBeTruthy(); expect(A.hommes(c).find(x => x.cid === m.cid)).toMatchObject({ name: m.name, xp: 5, arme: m.arme });
 });
 test('le seigneur ennemi mort au combat : son héritier refuse, on rend son corps et ses sabres ; relevé, il cède sa charge', () => {
-  let mort = 0, releve = 0;
+  let mort = 0, releve = 0, cedees = 0;
   for (let seed = 1; seed <= 120; seed++) {
     const c = neuve(seed); c.step = 1; c.path = [0]; c.results[0] = 'victoire'; c.recit!.vus = ['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues'];
     const n = C.choices(c).find(x => C.isFight(x.kind)); if (!n) continue; C.enter(c, n.id);
-    const roi = C.chef(C.armeeEnnemie(c, n)).type === 'roi', armes = c.ratelier?.length || 0, o = livrer(c, true, [], true), h = c.recit!.heritier!;
+    const roi = C.chef(C.armeeEnnemie(c, n)).type === 'roi', armes = c.ratelier?.length || 0, laisse = C.laisseSonArme(c, n, C.chef(C.armeeEnnemie(c, n))), o = livrer(c, true, [], true), h = c.recit!.heritier!;
     expect(h.mort).toBe(!!o.seigneurMort); if (!roi) expect(o.seigneurMort).toBeUndefined();
-    expect((c.ratelier?.length || 0) - armes).toBe(o.seigneurMort ? 0 : 1);
+    expect((c.ratelier?.length || 0) - armes).toBe(!o.seigneurMort && laisse ? 1 : 0); if (laisse && !o.seigneurMort) cedees++; // rare depuis le 28/12/2026
     if (h.mort) { mort++; expect(R.attend(c, 'heritier')).toBe(false); expect(texte(c, 'heritier')[0]).toMatch(/est mort au combat/); expect(() => R.repondreHeritier(c, 'oui')).toThrow(); R.tourner(c, 'heritier'); expect(c.recit!.retirees).toEqual([]); } else if (roi) releve++;
   }
-  expect(mort).toBeGreaterThan(8); expect(releve).toBeGreaterThan(8);
+  expect(mort).toBeGreaterThan(8); expect(releve).toBeGreaterThan(8); expect(cedees).toBeGreaterThan(1);
 });
 test('les comptes : tout aux nôtres double la prochaine condition ; partager retire 1 de levée, pour une seule bataille', () => {
   const pret = () => { const c = neuve(); c.step = 3; c.path = [0]; c.results[0] = 'victoire'; c.recit!.vus = ['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues']; c.koku = 10; return c; };
