@@ -5,6 +5,7 @@
 import { type ObjectiveKind, type UnitType, rng } from './board';
 import { type Arme, toutes } from './armesClan';
 import { type Moment, moments } from './moments';
+import { siteDe } from './sites';
 import type { Campaign, MapNode, NodeKind } from './campaign';
 
 export const AN_1 = 1538;
@@ -23,7 +24,7 @@ export interface Fait {
   armes?: number[];
   phrase?: string;
 }
-export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; /** hommes encore gardés en otage quand l'armée rentre */ otages?: number; armes: Arme[]; /** chaque homme parti cette année, et ce qu'il est devenu (absent avant le 28/12/2026) */ hommes?: Bilan; /** pages d'histoire de l'année, et signatures retirées quand l'année avait son histoire (absents avant le 29/12/2026) */ moments?: Moment[]; retirees?: string[] }
+export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; /** hommes encore gardés en otage quand l'armée rentre */ otages?: number; armes: Arme[]; /** chaque homme parti cette année, et ce qu'il est devenu (absent avant le 28/12/2026) */ hommes?: Bilan; /** pages d'histoire de l'année, et signatures retirées quand l'année avait son histoire (absents avant le 29/12/2026) */ moments?: Moment[]; /** province du dernier site */ but?: string; retirees?: string[] }
 /** Rentrés avec l'armée, blessés renvoyés plus tôt à Mikawa, otages, morts (avec la province, celle où ils allaient s'ils sont tombés en route). */
 export interface Bilan { rentres: Homme[]; blesses: Homme[]; otages: Homme[]; morts: Homme[] }
 
@@ -68,15 +69,17 @@ export function choisirPhrase(f: Fait, dites: (string | undefined)[], rand: () =
   return t.length ? t[Math.floor(rand() * t.length)][0] : undefined;
 }
 export const texteFait = (f: Fait) => (f.phrase && PHRASES[f.phrase] ? PHRASES[f.phrase].dit(f) : '');
+/** Site où l'année a fini ; perdue plus tôt, on ne le connaît que par son histoire. */
+const site = (a: Chronique) => siteDe(a.faits.find(f => f.kind === 'chateau')?.province ?? a.but);
 /** Dernière ligne de l'année. */
-export const texteFin = (a: Chronique) => (a.gagnee ? 'Le fort d\'Ōmi est à nous. Nous rentrons à Mikawa pour y passer l\'hiver.' : a.rentres ? 'Le fort d\'Ōmi a tenu. Nous rentrons à Mikawa. J\'écrirai au shogun moi-même.' : 'Aucun homme n\'est rentré. J\'ai refermé le registre et j\'ai fait appeler les familles.');
+export const texteFin = (a: Chronique) => (a.gagnee ? `${maj(site(a).le)} est à nous. Nous rentrons à Mikawa pour y passer l'hiver.` : a.rentres ? `${maj(site(a).le)} a tenu. Nous rentrons à Mikawa. J'écrirai au shogun moi-même.` : 'Aucun homme n\'est rentré. J\'ai refermé le registre et j\'ai fait appeler les familles.');
 
 /** Ce qui s'est passé, puis contre qui ou où : le lieu est toujours une province, l'ennemi toujours « le clan … » (Hervé, 28/12/2026 : « Ōmi contre Kurogane » mélangeait tout). */
 export function titres(f: Fait): [string, string] {
   if (f.kind === 'village') return ['Halte dans un village', `en ${f.province}`];
   if (f.kind === 'sanctuaire') return ['Halte au sanctuaire', `en ${f.province}`];
   const clan = `le clan ${f.clan}`;
-  if (f.kind === 'chateau') return [f.won ? `Prise du fort ${de(f.province)}` : `Échec au fort ${de(f.province)}`, `tenu par ${clan}`];
+  if (f.kind === 'chateau') return [f.won ? `Prise ${siteDe(f.province).du}` : `Échec ${siteDe(f.province).au}`, `tenu par ${clan}`];
   return [`${!f.won ? 'Bataille perdue' : f.goal === 'col' ? 'Col tenu' : f.goal === 'escorte' ? 'Escorte réussie' : f.kind === 'elite' ? 'Camp pris' : 'Bataille'} en ${f.province}`, `contre ${clan}`];
 }
 /** Les morts de l'année, dans l'ordre ; une chronique d'avant le 28/12/2026 ne connaît que ceux-là. */
@@ -106,6 +109,17 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
     case 'insigne': return ['L\'insigne', 'L\'homme qui a voulu tuer le shogun portait notre insigne. Il a été cousu dans nos ateliers.'];
     case 'pont': return ['Le pont', `La crue a emporté un pont à Mikawa. ${r === 'oui' ? 'J\'ai payé les charpentiers.' : 'Je n\'ai pas payé. Un de mes hommes est rentré les aider.'}`];
     case 'recolte': return ['La récolte', `À Mikawa, un grain sur trois est vide. ${r === 'oui' ? 'J\'ai rendu une part du riz.' : 'J\'ai gardé le riz pour l\'armée. Un homme est rentré.'}`];
+    // deuxième année, « L'ordre »
+    case 'mandat': return ['L\'ordre du shogun', 'Je dois soumettre les Mitsuboshi. Leur loi interdit un impôt qui n\'a pas été annoncé dans les villages.'];
+    case 'treve': return ['La trêve', 'Gyobu a demandé une trêve pour relever les morts. Il l\'a respectée.'];
+    case 'lettre': return ['La lettre à Doan', 'J\'ai prévenu Doan de notre arrivée. Il nous a indiqué où l\'eau est bonne.'];
+    case 'vivres': return ['Le riz de l\'armée', r === 'oui' ? 'J\'ai acheté du riz aux villages.' : 'J\'ai réduit les rations.'];
+    case 'offre': return ['L\'offre de Doan', 'Doan propose de payer cet hiver, comme sa loi le demande. Le shogun refuse.'];
+    case 'moisson': return ['La moisson', r === 'oui' ? 'Nous avons attendu la fin de la moisson. Doan a reçu des hommes.' : 'Nous sommes passés avant la moisson. Les villages ont fermé leurs portes.'];
+    case 'exigence': return ['La deuxième lettre', 'Le shogun exige la mort de Doan. J\'ai promis qu\'il mourrait seul.'];
+    case 'sel': return ['Le marchand de sel', r === 'oui' ? `${m.otage || 'Un homme'} est parti avec lui par le sentier de la falaise.` : 'Il proposait un sentier derrière la falaise. J\'ai refusé.'];
+    case 'doan': return ['La mort de Doan', 'Il s\'est fait seppuku pour que ses hommes gardent la vie. J\'ai rendu son corps aux siens.'];
+    case 'impot': return ['L\'impôt', 'Gyobu l\'a fait lire dans chaque village, puis il l\'a payé en entier.'];
     default: return null; // « Ceux qui rentrent » et l'héritier se lisent avec leur bataille, « Les lettres rendues » avec les lettres
   }
 }
@@ -116,7 +130,7 @@ export function evenements(faits: Fait[], l: Moment[], signes: boolean): Eveneme
     pages(k);
     if (f.won === undefined) { out.push({ titre: `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' ') }); return; }
     const h = l.find(m => m.scene === 'heritier' && m.clan === f.clan), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
-    const suite = f.kind === 'chateau' ? `${clan} ${f.won ? 'tenait' : 'garde'} le fort.` : signes && f.step === 0 ? (f.won ? 'Sa troupe est repoussée.' : 'Nous avons dû quitter la place.')
+    const suite = f.kind === 'chateau' ? `${clan} ${f.won ? 'tenait' : 'garde'} ${siteDe(f.province).feminin ? 'la barrière' : 'le fort'}.` : signes && f.step === 0 ? (f.won ? 'Sa troupe est repoussée.' : 'Nous avons dû quitter la place.')
       : signes && chemin && (h || !f.won) ? (h?.mort ? `${f.chef ? `${f.chef}, le seigneur du clan ${f.clan},` : `Le seigneur du clan ${f.clan}`} est mort. Son héritier garde la signature.` : h?.reponse === 'oui' ? `${clan} retire sa signature.${h.otage ? ` ${h.otage} reste chez lui en otage.` : ''}` : `${clan} garde sa signature.`)
         : `C'était contre le clan ${f.clan}.`;
     out.push({ titre: titres(f)[0], texte: [morts(f.enRoute || [], ' en route'), morts(f.morts), suite].filter(Boolean).join(' '), issue: f.won ? 'victoire' : 'defaite' });
@@ -147,7 +161,7 @@ export function clore(c: Campaign, gagnee: boolean) {
   const h = ({ name, type, portrait }: Homme, province?: string): Homme => ({ name, type, portrait, ...(province ? { province } : {}) }), ou = (step: number) => c.nodes.find(n => n.step === step && c.path.includes(n.id))?.province, village = c.village || [];
   const hommes: Bilan = { rentres: c.clan.map(m => h(m)), blesses: village.filter(m => m.repos).map(m => h(m)), otages: village.filter(m => m.otage).map(m => h(m)),
     morts: [...(c.embuscades || []).map(e => ({ step: e.step - 0.5, l: e.morts, p: ou(e.step) })), ...faits.map(f => ({ step: f.step, l: f.morts, p: f.province }))].sort((a, b) => a.step - b.step).flatMap(x => x.l.map(m => h(m, x.p))) };
-  (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, partis: morts + rentres + otages, rentres, ...(otages ? { otages } : {}), armes, hommes, moments: moments(c), ...(c.recit ? { retirees: c.recit.retirees } : {}) })));
+  (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, but: c.nodes.find(n => n.kind === 'chateau')?.province, partis: morts + rentres + otages, rentres, ...(otages ? { otages } : {}), armes, hommes, moments: moments(c), ...(c.recit ? { retirees: c.recit.retirees } : {}) })));
   c.chronique = undefined; c.moments = undefined;
 }
 /** Campagne commencée avant la chronique : ce qu'on sait encore de l'année en cours. */

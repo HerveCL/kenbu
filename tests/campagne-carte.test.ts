@@ -2,6 +2,7 @@
 // et la marche suit une boucle crédible (provinces de chaque étape tirées dans leur liste).
 import { describe, expect, it } from 'vitest';
 import { type Campaign, choices, enter, isFight, newCampaign, outcome, accept, sanctuary, repair, visible, makeMap, PROVINCES, REPERES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
+import { ROUTE_ORDRE } from '../src/engine/ordre';
 import ancienne from './fixtures/campagne-ancienne-carte.json';
 import DATA from '../src/ui/carteRoutes.json';
 
@@ -22,16 +23,19 @@ describe('carte de la campagne', () => {
     }
   });
   it('les provinces sont assez loin les unes des autres pour que leurs dessins ne se touchent pas (Hervé, 21/12/2026)', () => {
-    for (const a of PROVINCES) for (const b of PROVINCES) if (a.name < b.name) {
-      const [x1, y1] = pos[a.name], [x2, y2] = pos[b.name];
-      expect(Math.hypot(x1 - x2, y1 - y2), a.name + ' / ' + b.name).toBeGreaterThanOrEqual(140);
+    // toutes celles d'une même carte : Tōtōmi, voisine de Mikawa, n'est que sur celle de l'année 2, qui n'a pas Mikawa
+    const annee2 = ROUTE_ORDRE.flat(); expect(annee2).not.toContain(START_PROVINCE); expect([...STEP_PROVINCES.flat()]).not.toContain('Tōtōmi');
+    for (const carte of [[START_PROVINCE, ...STEP_PROVINCES.flat(), CASTLE_PROVINCE], annee2]) for (const a of carte) for (const b of carte) if (a < b) {
+      const [x1, y1] = pos[a], [x2, y2] = pos[b];
+      expect(Math.hypot(x1 - x2, y1 - y2), a + ' / ' + b).toBeGreaterThanOrEqual(140);
     }
   });
   it('chaque province du milieu appartient à une seule étape, départ et château à part', () => {
     const all = STEP_PROVINCES.flat();
     expect(new Set(all).size).toBe(all.length);
     expect(all).not.toContain(START_PROVINCE); expect(all).not.toContain(CASTLE_PROVINCE);
-    expect(all.length + 2).toBe(PROVINCES.length);
+    const annee2 = ROUTE_ORDRE.flat(); expect(new Set(annee2).size).toBe(annee2.length);
+    expect([...new Set([START_PROVINCE, CASTLE_PROVINCE, ...all, ...annee2])].sort()).toEqual(PROVINCES.map(p => p.name).sort());
     STEP_PROVINCES.slice(1).forEach(l => expect(l.length).toBeGreaterThanOrEqual(3));
   });
   it('sur 200 cartes, chaque route empruntable est tracée et chaque province est dans la liste de son étape', () => {

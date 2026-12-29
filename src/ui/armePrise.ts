@@ -7,7 +7,7 @@ import * as T from './armesTexte';
 
 const fr = (s: string) => s.replace(/ ([;:?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 /** Une arme : d'où elle vient, son dessin, son nom, ce qui la distingue. */
-export const priseHtml = (a: Arme) => `<figure><p>${repriseA(a) ? 'Arme perdue, revenue au clan' : a.chateau ? 'Lame de renom trouvée au château' : 'Arme prise au chef ennemi'}</p><div>${armeSvg(a, 'centre')}</div><figcaption><b>${T.nomArme(a)}</b><span>${fr([T.sens(a), T.effet(a)].filter(Boolean).join(' \u00a0') || T.titreFacture(a))}</span></figcaption></figure>`;
+export const priseHtml = (a: Arme) => `<figure><p>${repriseA(a) ? 'Arme perdue, revenue au clan' : a.chateau ? `Lame de renom trouvée ${a.site || 'au château'}` : 'Arme prise au chef ennemi'}</p><div>${armeSvg(a, 'centre')}</div><figcaption><b>${T.nomArme(a)}</b><span>${fr([T.sens(a), T.effet(a)].filter(Boolean).join(' \u00a0') || T.titreFacture(a))}</span></figcaption></figure>`;
 
 let pour: object | null = null;
 /** `combat` : le combat fini, ou null pour ranger ; ne se rejoue pas quand l'écran se redessine. `attente` : temps restant du dernier geste (ms). */

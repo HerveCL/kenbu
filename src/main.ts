@@ -694,7 +694,7 @@ function campSetupPage(pts: number) {
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
   const mode = choix('Mode de campagne', (['normal', 'honneur'] as const).map(m => ({ attr: `data-cmode="${m}"`, on: campMode === m, t: m === 'normal' ? 'Normal' : 'Honneur' })));
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
-    gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune, jusqu'au château d'Ōmi. Deux années perdues de suite, et le shogun reprend tes terres.</p>
+    gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune. Deux années perdues de suite, et le shogun reprend tes terres.</p>
       ${seigneur()}
       <h3>${emblemeTitre(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,

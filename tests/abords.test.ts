@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import * as S from '../src/engine/board';
 import { natureBoard, vnoise } from '../src/ui/nature3d';
 import { abordsDe, PONT_BOUT } from '../src/ui/abords';
+import { siteDe } from '../src/engine/sites';
+import { deLaPorte, falaise, RIVAGE, rivage } from '../src/ui/barriereKiyomi';
 import { DEBARCADERE, enceinte, LAC_Y, rive } from '../src/ui/fortLac';
 import { FONDS, LIEUX_BATAILLE, lieuPartie, lieuProvince, lireLieu } from '../src/ui/lieux';
 import { orbitDir, TILT_BAS } from '../src/ui/zoomPan';
@@ -20,7 +22,7 @@ const cadreDe = (cells: S.Hex[]) => { const l = cells.map(c => ({ x: toWorld(c.q
 
 test('abords : aucune case ne bouge, ni chemin ni torrent sur les cases, même avec une grille plus grande', () => {
   S.setSize(5, 'allonge');
-  for (const cells of [S.CELLS.slice(), grande]) for (const lieu of [...LIEUX_BATAILLE, 'fort'] as const) {
+  for (const cells of [S.CELLS.slice(), grande]) for (const lieu of [...LIEUX_BATAILLE, 'fort', 'barriere'] as const) {
     const { l, cadre } = cadreDe(cells), a = abordsDe(lieu, cadre, vnoise);
     for (const c of l) for (let k = 0; k < 13; k++) { // centre et tour de chaque case
       const x = c.x + (k ? Math.cos(k * Math.PI / 6) * 0.95 : 0), z = c.z + (k ? Math.sin(k * Math.PI / 6) * 0.95 : 0), d = Math.min(...l.map(q => Math.hypot(x - q.x, z - q.z)));
@@ -85,6 +87,19 @@ test('fort d\'Ōmi (Hervé, 26/12/2026) : lac et fort hors des cases, rien ne fl
   for (const c of l) assert.ok(rive(c.x - cadre.cx, c.z - cadre.fond) > 1.5 && enceinte(c.x - cadre.cx, c.z - cadre.fond) < -1.2, 'lac ou fort sur une case'); assert.ok(a.chemin(cadre.cx + DEBARCADERE[0], cadre.fond + DEBARCADERE[1]) < 0.4, 'le pont ne mène pas au chemin');
 }, 60000);
 test('fort d\'Ōmi : réservé à la bataille du château, visible dans l\'atelier, modèles légers et fins', () => {
-  assert.ok(FONDS.some(f => f.id === 'fort')); assert.ok(!(LIEUX_BATAILLE as string[]).includes('fort')); assert.strictEqual(lireLieu('?lieu=fort'), 'fort'); assert.match(readFileSync('src/ui/campagne.ts', 'utf8'), /n\.kind === 'chateau' \? 'fort'/);
+  assert.ok(FONDS.some(f => f.id === 'fort')); assert.ok(!(LIEUX_BATAILLE as string[]).includes('fort')); assert.strictEqual(lireLieu('?lieu=fort'), 'fort'); assert.match(readFileSync('src/ui/campagne.ts', 'utf8'), /n\.kind === 'chateau' \? siteDe\(n\.province\)\.lieu/);
   for (const [n, max] of [['porte', 45000], ['tour', 26000], ['logis', 43000]] as const) { const g = forme(JSON.parse(readFileSync(`src/assets/decor/fort-${n}.json`, 'utf8'))), f = g.index!.count / 3; assert.ok(f > 20000 && f < max, `${n} : ${f} facettes`); assert.ok(existsSync(`src/assets/decor/fort-${n}.webp`)); }
 });
+test('barrière de Kiyomi (Hervé, 29/12/2026) : mer et falaise hors des cases, porte visible et bien posée, réservée à la fin de l\'année 2', () => {
+  assert.ok(FONDS.some(f => f.id === 'barriere')); assert.ok(!(LIEUX_BATAILLE as string[]).includes('barriere')); assert.strictEqual(siteDe('Suruga').lieu, 'barriere'); assert.strictEqual(siteDe('Ōmi').lieu, 'fort');
+  assert.match(readFileSync('src/ui/campagne.ts', 'utf8'), /kiyomi \? 'automne'/); // jamais de neige à la barrière
+  S.setSize(5, 'allonge'); const cells = S.CELLS.slice(), { l, cadre } = cadreDe(cells), a = abordsDe('barriere', cadre, vnoise), loin = (x: number, z: number) => Math.min(...l.map(c => Math.hypot(x - c.x, z - c.z)));
+  for (const c of l) assert.ok(rivage(c.x - cadre.cx, c.z - cadre.fond) > 1.5 && falaise(c.x - cadre.cx, c.z - cadre.fond) < -1.2, 'mer ou falaise sur une case');
+  for (const pays of ['plaine', 'riziere'] as const) {
+    setSaison('automne'); const n = natureBoard({ cells, terrain: S.makeTerrain(42, true), pays, zone: S.zoneOf, sx: SX, objets: true, lieu: 'barriere' }), un = (k: string) => n.poses.filter(p => p.k === k), batis = ['fort-porte', 'fort-tour', 'fort-logis', 'temple'].map(k => { assert.strictEqual(un(k).length, 1, k); return un(k)[0]; });
+    for (const p of batis) { assert.ok(loin(p.x, p.z) > 2, p.k + ' trop près des cases'); assert.ok(p.y > LAC_Y + 0.1, p.k + ' les pieds dans l\'eau'); }
+    assert.ok(batis[0].z > cadre.fond - 1.6, 'porte hors de la vue habituelle'); assert.ok(batis[3].y > batis[0].y + 1.5, 'le temple n\'est pas au-dessus de la porte'); assert.strictEqual(n.feux.length, 2);
+    for (const p of n.poses.filter(p => ['pin', 'pin2', 'pin3', 'matsu', 'cedre-jeune', 'cedre-loin', 'arbre', 'bambou'].includes(p.k))) assert.ok(n.height(p.x, p.z) > LAC_Y - 0.05 || loin(p.x, p.z) < 1.3, `${p.k} dans la mer en ${(p.x - cadre.cx).toFixed(1)}, ${(p.z - cadre.fond).toFixed(1)}`);
+  }
+  const [px, pz] = deLaPorte(0, 0); assert.ok(a.chemin(cadre.cx + px, cadre.fond + pz) < 0.5, 'la route ne passe pas par la porte'); assert.ok(RIVAGE.length > 5);
+}, 60000);

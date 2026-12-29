@@ -228,7 +228,7 @@ export function natureBoard(v: NatureBoardIn) {
   const herbesAbords = (l: readonly number[]) => { const vers = new THREE.Color({ printemps: 0x5c6c34, ete: 0x5d6b35, automne: 0x55502f, hiver: 0x9c9c94 }[saisonOn()]);
     return [...l, ...l].map((c, i) => new THREE.Color(c).lerp(vers, i % 2 ? 0.8 : 0.55).multiplyScalar(0.88).getHex()); };
   const MOUSSE_AUTOMNE = new THREE.Color(0x6e6b45);
-  const LEVEE = new THREE.Color(0x5e5140); // flanc de la levée du fort d'Ōmi : terre battue, la neige n'y tient que par plaques
+  const LEVEE = new THREE.Color(v.lieu === 'barriere' ? 0x55534e : 0x5e5140); // flanc de la levée du fort d'Ōmi : terre battue, la neige n'y tient que par plaques
   const TERRE_CHEMIN = new THREE.Color(saisonOn() === 'hiver' ? 0x9a948a : 0xa08a66);
   // sol : grille régulière, couleurs par terrain
   const W = Math.max(...xs) - Math.min(...xs) + (ab ? 52 : 34), D = Math.max(...zs) - Math.min(...zs) + (ab ? 44 : 30), step = ab ? 0.19 : 0.13;

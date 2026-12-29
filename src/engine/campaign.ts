@@ -14,6 +14,8 @@ import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
+import { DOAN, GYOBU, ROUTE_ORDRE, SOUMIS, contournee, guideDe, meneurDe, garnison, villagesFermes, type Ordre } from './ordre';
+import { siteDe } from './sites';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
 import { jourEtape, saisonDu, type Saison } from './temps';
@@ -65,6 +67,7 @@ export const PROVINCES: Province[] = [
   { name: 'Mikawa', relief: 'plaine' }, { name: 'Musashi', relief: 'plaine' }, { name: 'Ōmi', relief: 'plaine' },
   { name: 'Suruga', relief: 'plaine' }, { name: 'Harima', relief: 'plaine' },
   { name: 'Shimotsuke', relief: 'montagne' }, { name: 'Tamba', relief: 'montagne' }, { name: 'Kazusa', relief: 'delta' }, { name: 'Izu', relief: 'foret' },
+  { name: 'Tōtōmi', relief: 'plaine' },
 ];
 /** Ce que chaque province a de connu, en quelques mots (accord d'Hervé, 26/12/2026) : une simple indication écrite, sans décor ni règle.
  *  Faits vérifiés pour 1538 à 1541, les années de la campagne. */
@@ -75,6 +78,7 @@ export const REPERES: Record<string, string> = {
   Echigo: 'Sur la côte des grandes neiges', Etchū: 'Au pied du mont Tateyama', Hida: 'Au pays des charpentiers',
   Echizen: 'Près de la vallée fortifiée d\'Ichijōdani', Tamba: 'Sur la route de Kyōto', Ise: 'Près du grand sanctuaire d\'Ise',
   Harima: 'Au bord de la mer Intérieure', Settsu: 'Près du port de Hyōgo', Kii: 'Près des monastères du mont Kōya', Ōmi: 'Au bord du lac Biwa',
+  Tōtōmi: 'Au bord du fleuve Ōi',
 };
 /** Clans inventés (aucun clan historique). */
 export const CLANS = ['Kurogane', 'Shiranami', 'Akagiri', 'Tsukikage', 'Mizuchi', 'Hayate', 'Kagaribi', 'Usugumo', 'Aonami', 'Yukishiro', 'Karasuba', 'Homura'];
@@ -143,7 +147,7 @@ export interface Campaign {
   /** Fin d'année : le clan passe l'hiver à Mikawa jusqu'au départ. */
   hiver?: Hiver;
   /** L'histoire de la première année (recit.ts) ; absente des campagnes commencées avant, des autres années et des trois provinces. */
-  recit?: Recit;
+  recit?: Recit; /** histoire de la deuxième année, « L'ordre » (absente des autres, et d'une deuxième année rejouée) */ ordre?: Ordre;
   /** Ce que Mikawa a demandé cette année (recit.ts). */
   demandes?: Demandes;
   /** Bilan des années finies, clans rivaux et chefs ennemis déjà rencontrés les années d'avant. */
@@ -181,17 +185,18 @@ const pick = <T>(arr: T[], rand: () => number) => arr[Math.floor(rand() * arr.le
 
 // ---------- carte ----------
 /** Carte mixte : étape 0 = bataille fixe, étapes 1 à 6 = 2 ou 3 provinces tirées au hasard, étape 7 = château. Chaque province a au moins une entrée et une sortie. */
-export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro et Shinano gardés pour l'étape 7 */ recit = false): MapNode[] {
+export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro et Shinano gardés pour l'étape 7 */ recit = false, /** la carte de la deuxième année, « L'ordre » : les Mitsuboshi au fleuve et à la barrière */ ordre = false): MapNode[] {
   const rand = rng(seed * 4241 + 7);
   const clans = CLANS.slice().sort(() => rand() - 0.5);
   if (recit) clans.splice(0, clans.length, GARDIEN, ...clans.filter(k => k !== GARDIEN && k !== ALLIE));
-  const neuf = clans.findIndex(k => !rivaux.includes(k)); if (neuf > 0) [clans[0], clans[neuf]] = [clans[neuf], clans[0]];
+  if (ordre) clans.splice(0, clans.length, SOUMIS, ...clans.filter(k => k !== ALLIE));
+  const neuf = ordre ? 0 : clans.findIndex(k => !rivaux.includes(k)); if (neuf > 0) [clans[0], clans[neuf]] = [clans[neuf], clans[0]];
   const nodes: MapNode[] = [];
   const prov = (name: string) => PROVINCES.find(p => p.name === name)!;
   let id = 0;
   const rows: MapNode[][] = [];
   for (let step = 0; step < STEPS; step++) {
-    const band = (STEP_PROVINCES[step] || []).filter(p => !recit || p !== 'Shinano');
+    const band = ((ordre ? ROUTE_ORDRE : STEP_PROVINCES)[step] || []).filter(p => !recit || p !== 'Shinano');
     const n = step === 0 || step === STEPS - 1 ? 1 : Math.min(band.length, 2 + (rand() < 0.5 ? 1 : 0));
     const row: MapNode[] = [];
     // une bataille au moins par étape : on ne traverse pas la campagne sans combattre
@@ -201,11 +206,11 @@ export function makeMap(seed: number, /** clans rivaux des années d'avant : jam
     // provinces de l'étape tirées au hasard dans sa liste, puis remises dans l'ordre du nord au sud
     const names = band.slice().sort(() => rand() - 0.5).slice(0, n).sort((x, y) => band.indexOf(x) - band.indexOf(y));
     kinds.forEach((kind, i) => {
-      const p = step === 0 ? prov(START_PROVINCE) : step === STEPS - 1 ? prov(CASTLE_PROVINCE) : prov(names[i]);
+      const p = step === 0 ? prov(ordre ? ROUTE_ORDRE[0][0] : START_PROVINCE) : step === STEPS - 1 ? prov(ordre ? ROUTE_ORDRE[STEPS - 1][0] : CASTLE_PROVINCE) : prov(names[i]);
       const fight = kind === 'bataille' || kind === 'elite' || kind === 'chateau';
       row.push({ id: id++, step, kind, province: p.name, relief: p.relief, next: [], ...(fight ? { clan: clans[1 + (id - 1) % (clans.length - 1)] } : {}) });
     });
-    if (step === STEPS - 1) row[0].clan = clans[0]; // le clan rival du château ne se rencontre qu'à la fin
+    if (step === STEPS - 1 || (ordre && step === 0)) row[0].clan = clans[0]; // le clan rival du château ne se rencontre qu'à la fin
     rows.push(row); nodes.push(...row);
   }
   // liens : chaque province mène à 1 ou 2 provinces voisines (rangées vues de haut en bas), chaque province suivante a une entrée
@@ -287,7 +292,7 @@ export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k =
 /** Points de l'armée ennemie : le plafond de l'étape, +1 en élite et pour tenir un col. */
 export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.goal === 'col' ? 1 : 0);
 /** Levée de l'armée qui attend dans une province : assez de signatures retirées, et le dernier ennemi a moins d'hommes. */
-export const leveeEnnemie = (c: Campaign, n: MapNode) => enemyPoints(n, stepsOf(c)) - (n.kind === 'chateau' && affaibli(c) ? 1 : 0);
+export const leveeEnnemie = (c: Campaign, n: MapNode) => enemyPoints(n, stepsOf(c)) - ((n.kind === 'chateau' && affaibli(c)) || garnison(c, n) ? 1 : 0);
 /** Armée ennemie d'une bataille (toujours la même pour une campagne donnée) : troupes et armes selon le caractère du clan, points du plafond, au plus un taishō, des vétérans au fil des étapes. */
 export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const rand = rng(c.seed * 9173 + n.id * 31 + 5);
@@ -295,7 +300,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   let pts = leveeEnnemie(c, n);
   const out: ClanEntry[] = [], car = CARACTERES[n.clan!];
   const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
-  if (n.kind === 'chateau' || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
+  if (n.kind === 'chateau' || meneurDe(c, n) || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
   while (pts > 0) {
     // un hatamoto au plus, et seulement s'il a un taishō à garder ; deux monomi au plus
     const garde = out[0]?.type === 'roi' && !out.some(e => e.type === 'hatamoto'), vus = out.filter(e => e.type === 'monomi').length;
@@ -388,7 +393,7 @@ export function enter(c: Campaign, id: number): Game | null {
     return null;
   }
   c.current = { node: id, before: JSON.parse(JSON.stringify(c.clan)), beforeKoku: c.koku, beforeKits: c.kits, retried: false };
-  const ferme = resteALaFerme(c); if (ferme) c.current.absent = ferme.cid;
+  const ferme = resteALaFerme(c) || (contournee(c, n) && guideDe(c)); if (ferme) c.current.absent = ferme.cid;
   const lame = tirerLame(c, n); if (lame) c.current.lame = lame;
   return battle(c);
 }
@@ -410,7 +415,7 @@ export function battle(c: Campaign): Game {
   g.rules = { renfort: true };
   const rand = rng(seed * 3 + 1);
   const part = c.clan.filter(m => m.cid !== c.current!.absent), kitOf = porteurs(c, part);
-  autoPlace(g, 0, part.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: m.wounds, cid: m.cid, kit: kitOf.get(m.cid), renom: m.arme?.qualite === 'renom' })), rand);
+  autoPlace(g, 0, part.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: c.ordre?.rations ? [...m.wounds, 'convalescence' as const] : m.wounds, cid: m.cid, kit: kitOf.get(m.cid), renom: m.arme?.qualite === 'renom' })), rand);
   setupEnemy(g, c, n, rand);
   const porte = lameEnFace(c, n); if (porte) g.units.find(u => u.owner === 1 && u.name === porte.name)!.revealed = true; // l'arrivée l'a nommé : on sait ce qu'il porte
   g.phase = 'placement';
@@ -424,6 +429,8 @@ export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
 export function armeeEnnemie(c: Campaign, n: MapNode): (ClanEntry & Identity)[] {
   const armee = enemyClan(c, n).map(e => ({ ...e, owner: 1 as const })), evites = visages(partis(c));
   (c.anciensChefs || []).forEach(k => evites.add(k));
+  const m = meneurDe(c, n); if (m) Object.assign(armee[0], m);
+  if (!c.genre) [DOAN, GYOBU].forEach(x => { if (m !== x) evites.add(visageDe({ owner: 1, type: 'roi', portrait: x.portrait })!); }); // gardés pour la deuxième année (Hervé, 26/12/2026)
   Object.entries(c.chefs || {}).forEach(([id, l]) => { if (+id !== n.id) l.forEach(k => evites.add(k)); });
   fillIdentities<Identity>([...c.clan, ...(c.village || []), ...armee], rng(c.seed * 389 + n.id * 31 + 5), evites, n.clan);
   const a = lameIci(c, n)?.arme, qui = a && tenant(armee, a); if (a && qui) { qui.weapon = a.type; if (a.qualite === 'renom') qui.renom = true; }
@@ -440,7 +447,7 @@ function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
   (c.chefs ||= {})[n.id] = armee.filter(e => e === meneur || e.type === 'roi').map(e => visageDe(e)!);
   const foes: ClanEntry[] = armee;
   g.style = CARACTERES[n.clan!].style; g.clan = n.clan;
-  if (!goal) { autoPlace(g, 1, foes, rand); return; }
+  if (!goal) { autoPlace(g, 1, foes, rand); if (contournee(c, n)) g.units.forEach(u => { if (u.owner === 1) u.leftZone = true; }); return; }
   const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
   g.objective = o;
   if (goal === 'col') {
@@ -527,7 +534,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
   const tue = (m: { name?: string }) => reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name)), porte = won && lameEnFace(c, n);
   if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
-  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name) {
+  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name && !meneurDe(c, n)) { // Gyobu et Doan sont relevés blessés : la suite de l'histoire a besoin d'eux
     if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
     else { res.chef = m.name; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
   } }
@@ -575,7 +582,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
-  if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!);
+  if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!, siteDe(n.province).lieu === 'fort' ? undefined : siteDe(n.province).au);
   const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;
   noter(c, n, {
     won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}),
@@ -585,7 +592,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   if (o.lordDead) { const s = second(c); if (s) { c.lord = s.cid; c.log.push(s.name + ' prend le commandement.'); } }
   apresBataille(c, n, o);
   if (c.genre && !choices(c).length) { c.status = 'gagnee'; c.log.push('Les trois provinces sont à toi.'); }
-  if (n.kind === 'chateau') { if (o.won) { c.log.push('Le château du clan ' + n.clan + ' est pris.'); finir(c, true); } else finir(c, false, 'Le château a tenu.'); }
+  if (n.kind === 'chateau') { if (o.won) { c.log.push(maj(siteDe(n.province).le) + (siteDe(n.province).feminin ? ' est prise.' : ' est pris.')); finir(c, true); } else finir(c, false, maj(siteDe(n.province).le) + ' a tenu.'); }
 }
 /** Trésor gardé pendant l'hiver ; le reste nourrit le village. */
 export const TRESOR_HIVER = 20;
@@ -625,6 +632,7 @@ export function visible(c: Campaign): MapNode[] {
 /** Fige les porteurs actuels : recruter ou promouvoir une troupe ne lui passe pas le kit d'une autre. */
 const figer = (c: Campaign) => { c.porteurs = [...porteurs(c).keys()]; };
 function ouvert(c: Campaign) { if (c.status !== 'en_cours' || c.current || c.hiver) throw new Error('Le camp est fermé pendant une bataille'); if (sansTaisho(c)) throw new Error('Nomme d\'abord un taishō'); }
+const maj = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 function pay(c: Campaign, price: number) {
   ouvert(c);
   if (c.koku < price) throw new Error('Pas assez de koku');
@@ -634,9 +642,12 @@ const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid 
 /** Plafond qui s'appliquera à la prochaine bataille. */
 export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c)) - (moinsDeLevee(c) ? 1 : 0);
 export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
+/** Pourquoi on ne recrute ni ne soigne au dernier camp de la deuxième année. */
+export const FERMES = 'Les villages ont fermé leurs portes';
 /** Troupes qu'on peut recruter au camp. */
 export type Recrue = Exclude<UnitType, 'roi'>;
 export function recruit(c: Campaign, type: Recrue, weapon: WeaponKey): Member {
+  if (villagesFermes(c)) throw new Error(FERMES);
   if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La levée du clan ne suffit pas');
   pay(c, PRICES[type]);
   const m = join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919)); m.neuf = true;
@@ -669,6 +680,7 @@ export function nommer(c: Campaign, cid: number) {
 export function heal(c: Campaign, cid: number, wound: WoundKey) {
   const m = member(c, cid), i = m.wounds.indexOf(wound);
   if (i < 0 || wound === 'convalescence') throw new Error('Pas cette blessure');
+  if (villagesFermes(c)) throw new Error(FERMES);
   pay(c, healPrice(c));
   m.wounds.splice(i, 1); if (!c.genre && wound !== 'cicatrice') m.wounds.push('convalescence');
 }

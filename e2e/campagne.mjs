@@ -260,7 +260,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     const coupe = await page.evaluate(() => [...document.querySelectorAll('.campagne .hit')].filter(e => { const b = e.getBoundingClientRect(), l = Math.min(b.right, innerWidth) - Math.max(b.left, 0), h = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); return l * h < 0.8 * b.width * b.height; }).map(e => e.getAttribute('aria-label')));
     if (coupe.length) note(vp.name, `carte depuis ${de} : zone à cliquer coupée par le bord (${coupe.join()})`);
   }
-  // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende ou le bandeau
+  // PC : les 21 provinces (Tōtōmi, année 2, depuis le 29/12/2026) de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende ou le bandeau
   if (!vp.mini) {
     await page.evaluate(() => {
       const d = window.kenbuDebug.campDebug, c = d.c, P = [...d.provinces.filter(p => p !== 'Ōmi'), 'Ōmi'], K = ['bataille', 'village', 'elite', 'sanctuaire'];
@@ -273,7 +273,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     const cov = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), over = ['.cart', '.leg', '.cband'].map(s => [s, box(document.querySelector('.campagne ' + s))]);
       const pts = [...document.querySelectorAll('.campagne .lb,.campagne .nomsel b')].map(t => { const b = box(t); return [t.textContent, b.left, b.right, b.top, b.bottom]; });
       return { n: pts.length, bad: pts.flatMap(([n, l, r, t, b]) => over.filter(([, o]) => r > o.left && l < o.right && b > o.top && t < o.bottom).map(([s]) => n + ' sous ' + s)) }; });
-    if (cov.n !== 20) note(vp.name, `carte : ${cov.n} provinces dessinées au lieu de 20`);
+    if (cov.n !== 21) note(vp.name, `carte : ${cov.n} provinces dessinées au lieu de 21`);
     if (cov.bad.length) note(vp.name, 'carte : ' + cov.bad.join(', '));
     await page.screenshot({ path: `shots/${vp.name}-carte-complete.png` });
   }

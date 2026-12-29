@@ -22,6 +22,8 @@ export interface Arme {
   poignee?: number; garde?: number;
   /** Prise dans un château : elle attendait au clan vaincu. */
   chateau?: string;
+  /** où elle a été trouvée, si ce n'est pas un château : « à la barrière de Kiyomi » (année 2) */
+  site?: string;
   porteurs: Porteur[];
 }
 export const LAMES: WeaponKey[] = ['katana', 'wakizashi', 'nodachi'];
@@ -31,7 +33,7 @@ export const MAX_RENOM = 2;
 
 /** Forge la plus proche de chaque province : un chef y fait faire son sabre. Muramasa travaillait en Ise, Tsunahiro à Odawara, Seki fournissait tout le centre. */
 const FORGE_DE: Record<string, Forge> = {
-  Suruga: 'shimada', Kai: 'shimada', Sagami: 'odawara', Izu: 'odawara', Musashi: 'odawara', Kazusa: 'odawara', Shimotsuke: 'odawara', 'Kōzuke': 'odawara',
+  Suruga: 'shimada', 'Tōtōmi': 'shimada', Kai: 'shimada', Sagami: 'odawara', Izu: 'odawara', Musashi: 'odawara', Kazusa: 'odawara', Shimotsuke: 'odawara', 'Kōzuke': 'odawara',
   Ise: 'muramasa', Kii: 'muramasa', Mikawa: 'muramasa', Shinano: 'seki', Hida: 'seki', Echizen: 'seki', 'Ōmi': 'seki', 'Etchū': 'norishige', Echigo: 'norishige',
   Tamba: 'osafune', Harima: 'osafune', Settsu: 'osafune',
 };
@@ -126,11 +128,11 @@ export function surnomPour(c: Campaign, a: Arme, xp: number, ou: { saison: Saiso
 export function surnommer(c: Campaign, a: Arme, nom: string) { if (nom) { a.surnom = nom; (c.surnoms ||= []).push(nom); } }
 
 /** Lame de renom trouvée dans un château pris ; rien si le clan en a déjà gagné deux. */
-export function lameDuChateau(c: Campaign, clan: string): Arme | null {
+export function lameDuChateau(c: Campaign, clan: string, site?: string): Arme | null {
   if ((c.renoms || 0) >= MAX_RENOM) return null;
   const rand = rng((c.seed * 173 + 29) >>> 0); rand();
   const a = forger(c, LAMES[Math.floor(rand() * LAMES.length)], 'roi', { renom: true });
   const l = SURNOMS.filter(s => s.renom && !(c.surnoms || []).includes(s.nom) && (!s.type || s.type === a.type)), propre = l.filter(s => s.type);
-  c.renoms = (c.renoms || 0) + 1; a.chateau = clan; surnommer(c, a, (propre[0] || l[0]).nom);
+  c.renoms = (c.renoms || 0) + 1; a.chateau = clan; if (site) a.site = site; surnommer(c, a, (propre[0] || l[0]).nom);
   (c.ratelier ||= []).push(a); return a;
 }
