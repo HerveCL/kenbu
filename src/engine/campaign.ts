@@ -14,7 +14,7 @@ import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
 import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
-import { DOAN, GYOBU, ROUTE_ORDRE, SOUMIS, contournee, guideDe, meneurDe, garnison, villagesFermes, type Ordre } from './ordre';
+import { DOAN, GYOBU, ROUTE_ORDRE, SOUMIS, contournee, meneurDe, garnison, villagesFermes, type Ordre } from './ordre';
 import { siteDe } from './sites';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
 import { type Chronique, type Fait, clore, noter, retrouver } from './chronique';
@@ -393,7 +393,7 @@ export function enter(c: Campaign, id: number): Game | null {
     return null;
   }
   c.current = { node: id, before: JSON.parse(JSON.stringify(c.clan)), beforeKoku: c.koku, beforeKits: c.kits, retried: false };
-  const ferme = resteALaFerme(c) || (contournee(c, n) && guideDe(c)); if (ferme) c.current.absent = ferme.cid;
+  const ferme = resteALaFerme(c); if (ferme) c.current.absent = ferme.cid;
   const lame = tirerLame(c, n); if (lame) c.current.lame = lame;
   return battle(c);
 }

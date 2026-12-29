@@ -50,11 +50,12 @@ describe('l\'ordre du shogun', () => {
     const d = a(annee2(), 5); jusqua(d, 'moisson'); O.repondreOrdre(d, 'moisson', 'non'); tourner(d, 'moisson' as never); expect(O.garnison(d, fin)).toBe(true); expect(C.leveeEnnemie(d, fin)).toBe(7); expect(O.villagesFermes(d)).toBe(false); a(d, 7); expect(O.villagesFermes(d)).toBe(true);
     d.koku = 50; const n = d.clan.length; expect(() => C.recruit(d, 'soldat', 'katana')).toThrow(); expect(d.clan.length).toBe(n);
   });
-  test('le marchand de sel : la barrière est tournée, le guide manque la bataille et revient ; jamais le taishō', () => {
-    const c = a(annee2(), 7), fin = c.nodes.find(n => n.kind === 'chateau')!; jusqua(c, 'sel'); const guide = c.clan.find(m => m.cid !== c.lord)!;
-    O.repondreOrdre(c, 'sel', 'oui', c.lord); expect(c.ordre!.guide).not.toBe(c.lord); O.repondreOrdre(c, 'sel', 'oui', guide.cid); tourner(c, 'sel' as never);
-    expect(O.contournee(c, fin)).toBe(true); expect(O.guideDe(c)?.cid).toBe(guide.cid); C.enter(c, C.choices(c)[0].id); expect(C.battle(c).units.filter(u => u.owner === 0).map(u => u.name)).not.toContain(guide.name);
-    const d = annee2(); a(d, 7); d.ordre!.guide = guide.cid; d.ordre!.sel = 'oui'; finir(d, true); expect(A.hommes(d).map(m => m.cid)).toContain(guide.cid);
+  test('le marchand de sel : 12 koku pour tourner la barrière, personne ne manque la bataille ; trop pauvre, on ne peut que refuser', () => {
+    const c = a(annee2(), 7), fin = c.nodes.find(n => n.kind === 'chateau')!; c.koku = 20; jusqua(c, 'sel'); const avant = c.clan.length;
+    O.repondreOrdre(c, 'sel', 'oui'); tourner(c, 'sel' as never); expect(c.koku).toBe(20 - O.SENTIER); expect(O.contournee(c, fin)).toBe(true); C.enter(c, C.choices(c)[0].id);
+    const g = C.battle(c); expect(g.units.filter(u => u.owner === 0).length).toBe(avant); expect(g.units.filter(u => u.owner === 1).every(u => u.leftZone)).toBe(true);
+    const d = a(annee2(), 7); d.koku = O.SENTIER - 1; jusqua(d, 'sel'); expect(O.refuse(d, 'sel')).toBe('Il te faut 12 koku.'); expect(() => O.repondreOrdre(d, 'sel', 'oui')).toThrow();
+    O.repondreOrdre(d, 'sel', 'non'); tourner(d, 'sel' as never); expect(d.koku).toBe(O.SENTIER - 1); expect(O.contournee(d, fin)).toBe(false);
   });
   test('la barrière prise, Doan puis l\'impôt ; la barrière tenue, aucune des deux pages', () => {
     const c = annee2(); a(c, 7); while (sceneDue(c)) tour(c, sceneDue(c)!);

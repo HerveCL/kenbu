@@ -115,9 +115,9 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
     case 'lettre': return ['La lettre à Doan', 'J\'ai prévenu Doan de notre arrivée, parce qu\'il avait refusé de m\'accuser. Il nous a indiqué où l\'eau est bonne.'];
     case 'vivres': return ['Le riz de l\'armée', r === 'oui' ? 'J\'ai acheté du riz aux villages.' : 'J\'ai réduit les rations.'];
     case 'offre': return ['L\'offre de Doan', 'Doan propose de payer cet hiver, comme sa loi le demande. Le shogun refuse.'];
-    case 'moisson': return ['La moisson', r === 'oui' ? 'Nous avons attendu la fin de la moisson. Doan a reçu des hommes.' : 'Nous sommes passés avant la moisson. Les villages ont fermé leurs portes.'];
+    case 'moisson': return ['La moisson', r === 'oui' ? 'Nous avons attendu la fin de la moisson. Doan a reçu des hommes.' : 'J\'ai emmené les porteurs avant la fin de la moisson. Les villages ont fermé leurs portes.'];
     case 'exigence': return ['La deuxième lettre', 'Le shogun exige la mort de Doan. J\'ai promis qu\'il mourrait seul.'];
-    case 'sel': return ['Le marchand de sel', r === 'oui' ? `${m.otage || 'Un homme'} est parti avec lui par le sentier de la falaise.` : 'Il proposait un sentier derrière la falaise. J\'ai refusé.'];
+    case 'sel': return ['Le marchand de sel', r === 'oui' ? 'Je l\'ai payé pour qu\'il nous montre un sentier derrière la falaise.' : 'Il voulait 12 koku pour nous montrer un sentier derrière la falaise. J\'ai refusé.'];
     case 'doan': return ['La mort de Doan', 'Il s\'est fait seppuku pour que ses hommes gardent la vie. J\'ai rendu son corps aux siens.'];
     case 'impot': return ['L\'impôt', 'Gyobu l\'a fait lire dans chaque village, puis il l\'a payé en entier.'];
     default: return null; // « Ceux qui rentrent » et l'héritier se lisent avec leur bataille, « Les lettres rendues » avec les lettres

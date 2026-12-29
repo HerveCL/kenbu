@@ -794,7 +794,7 @@ function onClick(e: Event) {
     // l'histoire (recit.ts)
     case 'recitSuite': tournerPage(); return;
     case 'recitRep': if (estChoix(scene!)) repondreOrdre(cc, scene, d.r as 'oui' | 'non'); else if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); tournerPage(); return;
-    case 'recitOtage': if (scene === 'sel') repondreOrdre(cc, 'sel', 'oui', cid); else R.repondreHeritier(cc, 'oui', cid); tournerPage(); return;
+    case 'recitOtage': R.repondreHeritier(cc, 'oui', cid); tournerPage(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;
     case 'go': {
       if (selId === null) return;

@@ -1,13 +1,10 @@
 /* Kenbu – l'histoire de la deuxième année, « L'ordre » : pages du carnet de Kamon, comme la première année (recit.ts, seul fichier à importer celui-ci).
  * « mandat » reprend mot pour mot les phrases acceptées par Hervé le 27/12/2026 ; les autres textes sont des brouillons de Claude (29/12/2026), à faire accepter un par un.
  * Quand chaque page arrive et ce que coûtent les réponses : src/engine/ordre.ts. */
-import * as S from '../engine/board';
 import type { Campaign } from '../engine/campaign';
-import { type Choix, type SceneOrdre, VIVRES, estChoix, refuse } from '../engine/ordre';
-import { otages } from '../engine/recit';
-import { ENCRE, FEUILLE, PAPIER, CROQUIS, colonne, esc, kamon, reponse, sceau, svg } from './recit';
+import { type Choix, type SceneOrdre, SENTIER, VIVRES, estChoix, refuse } from '../engine/ordre';
+import { ENCRE, FEUILLE, PAPIER, CROQUIS, colonne, kamon, reponse, sceau, svg } from './recit';
 import { kokuIcon } from './pictos';
-import { portraitHtml } from './portraits';
 import imgHauteur from '../assets/recit/hauteur.webp';
 import imgLettres from '../assets/recit/lettres.webp';
 
@@ -27,22 +24,22 @@ export function texteOrdre(c: Campaign, s: SceneOrdre): string[] {
       `Les villages acceptent de vendre. Le taishō a fait le compte : ${VIVRES} koku pour des rations entières.`];
     case 'offre': return ['Doan propose de payer l\'impôt cet hiver, en entier, dès qu\'il aura été lu dans ses villages. Leur loi ne demande rien de plus. J\'ai fait porter sa lettre au shogun le jour même.',
       'La réponse est arrivée. Le shogun refuse. Son ordre passe avant la loi d\'un clan, et la guerre continue.'];
-    case 'moisson': return ['Le riz est mûr, et la route passe au milieu des champs. Trois villages me demandent d\'attendre dix jours, le temps de tout couper. Si nous passons maintenant, nous écraserons une partie de la récolte.',
+    case 'moisson': return ['Il nous faut trente porteurs pour amener notre riz jusqu\'en Izu. Les trois villages d\'ici peuvent les donner, mais la moisson n\'est pas finie. Ils demandent dix jours, le temps de tout couper.',
       'Le taishō a fait un autre compte. En dix jours, Doan aura le temps de recevoir des hommes.'];
     case 'exigence': return ['Une deuxième lettre du shogun. Quand les Mitsuboshi seront battus, Doan devra mourir.',
       'J\'ai écrit à Doan ce que le shogun exige, et ce que je peux promettre : il mourra seul. Aucun de ses hommes ne sera exécuté.', 'Il ne m\'a rien demandé pour lui. Il veut seulement que cette promesse porte mon sceau. Je l\'ai renvoyée avec le sceau.'];
-    case 'sel': return ['Un marchand de sel est venu au camp. La barrière de Kiyomi ferme la route de la côte, et il ne peut plus vendre son sel. Il connaît un sentier derrière la falaise, et propose d\'y conduire l\'un de mes hommes.',
-      'Les Mitsuboshi verraient du monde au-dessus d\'eux et devraient quitter leurs défenses. Mais l\'homme qui part ne sera pas avec nous devant la porte.'];
+    case 'sel': return [`Un marchand de sel est venu au camp. La barrière de Kiyomi ferme la route, et il ne vend plus rien. Il connaît un sentier derrière la falaise, et demande ${SENTIER} koku pour nous le montrer.`,
+      'Si des hommes arrivent par là, les Mitsuboshi devront quitter leurs défenses.'];
     case 'doan': return ['La barrière est prise. J\'ai fait dire à la garnison de poser les armes et de rentrer chez elle.',
-      'Doan a relu la promesse qui portait mon sceau, puis il l\'a remise à Gyobu. Il s\'est fait seppuku dans la cour du temple, pour que ses hommes gardent la vie.', 'J\'ai rendu son corps aux siens, avec l\'armure et les sabres. Le soir, il n\'y avait plus personne à la barrière. J\'ai laissé la porte ouverte.'];
+      'Doan a relu la promesse qui portait mon sceau, puis il l\'a remise à Gyobu. Il s\'est fait seppuku dans la cour du temple, pour que ses hommes gardent la vie.', 'J\'ai rendu son corps aux siens, avec l\'armure et les sabres.'];
     case 'impot': return ['Gyobu est maintenant le seigneur des Mitsuboshi. Douze jours après la mort de Doan, il a fait lire l\'impôt dans chaque village. Puis il l\'a payé en entier.',
       'C\'est ce que Doan proposait l\'été dernier.', 'J\'ai noté la date.'];
   }
 }
 const REPONDU: Record<Choix, { oui: string; non: string }> = {
   vivres: { oui: 'J\'ai payé. Le chef du village a recompté devant moi. Le compte y était.', non: 'J\'ai réduit les rations, la mienne aussi. Le soir, personne n\'a laissé un grain dans son bol.' },
-  moisson: { oui: 'Nous avons attendu dix jours. Des hommes sont allés aider à porter les gerbes. Je ne l\'avais pas demandé.', non: 'Nous sommes passés le lendemain. Les paysans coupaient encore devant nous. Derrière nous, les villages ont fermé leurs portes.' },
-  sel: { oui: 'Ils sont partis à la nuit, avec une corde et du riz pour deux jours.', non: 'J\'ai refusé. Il a laissé un sac de sel pour les hommes et il est reparti.' },
+  moisson: { oui: 'Nous avons attendu dix jours. Une fois le riz rentré, trente hommes sont venus avec leurs cordes.', non: 'Trente hommes sont partis avec nous le lendemain. Les femmes et les enfants ont fini de couper le riz. Les autres villages ont fermé leurs portes.' },
+  sel: { oui: 'J\'ai payé. Il a marché devant nous une partie de la nuit. Le sentier était bien là.', non: 'J\'ai refusé. Il a repris son sac de sel et il est reparti.' },
 };
 export const suiteOrdre = (c: Campaign, s: SceneOrdre): string => (estChoix(s) && c.ordre?.[s] ? REPONDU[s][c.ordre[s]!] : '');
 
@@ -93,7 +90,6 @@ export function reponsesOrdre(c: Campaign, s: SceneOrdre): string {
   if (!estChoix(s)) return '';
   const non = refuse(c, s);
   if (s === 'vivres') return reponse('oui', 'Acheter le riz', `${VIVRES} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, non && `${VIVRES} koku ${kokuIcon(15)}. Il te manque ${VIVRES - c.koku} koku.`) + reponse('non', 'Réduire les rations', 'PV −1 pour chaque homme à la prochaine bataille.');
-  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', 'Le dernier ennemi aura une levée de plus.') + reponse('non', 'Passer maintenant', 'Ni recrue ni soin au dernier camp.');
-  const qui = otages(c).map(m => `<button data-act="recitOtage" data-cid="${m.cid}" aria-label="Accepter et envoyer ${esc(m.name)}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 90, false, true)}</span><b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('');
-  return (non ? reponse('oui', 'Accepter', '', non) : `<div class="hrep qui"><b>Accepter</b><span>L'ennemi perd le bonus de défense de sa zone. L'homme choisi manque la dernière bataille. Lequel ?</span><div class="hparmi">${qui}</div></div>`) + reponse('non', 'Refuser', 'Tout le monde sera devant la porte.');
+  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', 'Le dernier ennemi aura une levée de plus.') + reponse('non', 'Emmener les porteurs maintenant', 'Ni recrue ni soin au dernier camp.');
+  return reponse('oui', 'Payer le marchand', `${SENTIER} koku ${kokuIcon(15)}. Tu en as ${c.koku}. L'ennemi perd le bonus de défense de sa zone.`, non && `${SENTIER} koku ${kokuIcon(15)}. Il te manque ${SENTIER - c.koku} koku.`) + reponse('non', 'Refuser', 'L\'ennemi garde ses défenses.');
 }
