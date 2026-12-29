@@ -69,10 +69,8 @@
 #campagne .cbtn{height:40px;padding:0 6px;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
 #campagne .cbtn:hover{background:#4a2c1812;text-decoration-color:var(--sepia)}
 #campagne .cmode{height:40px;padding:0;background:none;box-shadow:none;color:var(--sepia2);font:400 15px/1 Faustina,serif}
-#campagne .chron{border-radius:0;padding:8px 14px 10px;background:#f1ead8e6;box-shadow:none;color:var(--sepia2);font-size:15px}
-#campagne .chron h4{font:700 17px/1.2 Faustina,serif;letter-spacing:0;color:var(--sepia)}#campagne .chron .last{padding:0;margin:0;background:none;font-weight:700;color:var(--sepia)}
 #campagne .leg{bottom:calc(var(--band,150px) + 4vh);background:#f1ead8e6;box-shadow:none}#campagne .leg h5{font:700 17px/1.3 Faustina,serif;border-bottom-color:#4a2c1833}#campagne .km{font-size:15px}
-#campagne .mem h5,#campagne .mem h5 b{font-size:17px;font-weight:700}#campagne .mf .n{font:700 17px/1.15 Faustina,serif}#campagne .mf .n small{font-size:15px;font-weight:400}
+#campagne .mf .n{font:700 17px/1.15 Faustina,serif}#campagne .mf .n small{font-size:15px;font-weight:400}
 #campagne .cart .t1{font-size:22px;font-weight:700}#campagne .cart .t2{font-size:15px;font-weight:400;letter-spacing:0}
 #campagne .cart .ct{top:31%}#campagne .cart .t2 b{font-weight:700}
 .campagne .sais{display:flex;justify-content:center;gap:16px;margin-top:7px}.campagne .sais>div{opacity:.45}.campagne .sais :is(.d,.n){opacity:1}
@@ -87,7 +85,7 @@
 .campagne .jours span{font:400 17px/1.5 Faustina,serif}.campagne .jours em{font-style:normal}
 .campagne .jours i{display:inline-block;margin-right:6px;font:600 22px/1 "Shippori Mincho",serif;color:var(--red)}
 .campagne .jours.passe i{animation:saison .7s ease-out}@keyframes saison{from{transform:scale(1.9);opacity:0}}
-.campagne.marche{cursor:pointer}.campagne.marche :is(.ctop,.cband,.hit){pointer-events:none}.campagne.marche :is(.ctop,.leg,.rose,.mem,.chron,.cart .t2){opacity:.25;transition:opacity .4s}.campagne.marche .cband>*{opacity:.35;transition:opacity .4s}
+.campagne.marche{cursor:pointer}.campagne.marche :is(.ctop,.cband,.hit){pointer-events:none}.campagne.marche :is(.ctop,.leg,.cart .t2){opacity:.25;transition:opacity .4s}.campagne.marche .cband>*{opacity:.35;transition:opacity .4s}
 #campagne .cband{z-index:0;left:0;right:0;bottom:0;min-height:138px;padding:8px 40px 12px;gap:28px;border-radius:0;background:none;box-shadow:none;color:#e9dfc8}
 #campagne .cband::before{content:"";position:absolute;left:0;right:0;bottom:0;top:calc(-1*var(--fondu));z-index:-1;pointer-events:none;background:linear-gradient(#141210f6,#141210f6) 0 100%/100% calc(100% - var(--fondu) - .6vh) no-repeat,url(../assets/bandeau/encre.png) 0 0/128px calc(var(--fondu) + .6vh) repeat-x}
 #campagne .sep{align-self:center;height:84px;background:#e9dfc82e}
@@ -106,7 +104,6 @@
 @media(max-width:1279px){#campagne .cband{padding:8px 20px 12px;gap:14px}#campagne .cband .pt{width:68px}#campagne .cband .go{min-width:0;padding:0 18px}}
 #campagne .cmsg{border-radius:3px;background:#b8332a;font:700 17px/1.3 Faustina,serif}
 
-#campagne .rose{bottom:calc(var(--band,150px) + 4vh);width:calc(172px*var(--ui,1))}
 
 /* ---------- petites fenêtres : réglages, aide, combats, fin de partie ---------- */
 .modal{--sepia:#4a2c18;--sepia2:#6b4a2e;--papier:#f3ead2;--filet:#4a2c1833;--ink:#4a2c18;--mute:#6b4a2e;--line:#4a2c1822;padding:24px;background:#14121099}

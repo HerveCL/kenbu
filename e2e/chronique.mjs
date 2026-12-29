@@ -40,7 +40,7 @@ async function tour(width, height, relief) {
     await page.waitForFunction(() => window.kenbuDebug.campDebug.c.current?.coup).catch(() => dit('le coup décisif ne laisse rien')); await page.waitForFunction(() => !window.kenbuArena3d.enScene()); await page.evaluate(() => { window.kenbuFast = true; });
     const h = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return [c.current.coup, c.clan[0].name]; }); if (!h[0].nous || h[0].heros !== h[1]) dit('héros du coup ' + JSON.stringify(h));
   }
-  await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForSelector('.campagne.camp');
+  await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForSelector('.lititre');
   const f0 = await page.evaluate(() => window.kenbuDebug.campDebug.c.chronique[0]); if (!!f0.image !== !!relief || f0.province !== 'Mikawa' || !f0.phrase) dit('premier fait ' + JSON.stringify(f0));
   // le milieu de l'année est écrit d'avance, avec les phrases les plus longues ; la dernière bataille est vraiment jouée
   const an = async (chargee) => { await page.evaluate(chargee => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined;
@@ -62,11 +62,13 @@ async function tour(width, height, relief) {
   if (!gens.includes('Otage, libéré cet hiver : Sakon') || !/^Morts : † Goro, † Yahei, † Kagemitsu, † Yoichi, † Matagoro, † Genta$/.test(gens.at(-1)) || !/^Rentrés avec l'armée/.test(gens[0])) dit('les hommes ' + gens.join(' / '));
   if (await page.$$eval('.chlieu', l => l.map(e => e.querySelector('i').textContent).join('')) !== '12345678') dit('les numéros de la carte'); if (await page.$$eval('.chc', l => l.length) !== 8) dit('il manque des étapes'); if (relief && !await page.$('.chim canvas')) dit('l\'estampe n\'est pas montrée');
   await verifie('1538');
-  await page.keyboard.press('Escape'); await page.waitForSelector('.htitre').catch(() => dit('« Fermer » ne mène pas à l\'hiver')); if (!/1538/.test(await texte('.htitre'))) dit('l\'hiver ne dit pas l\'année'); await page.screenshot({ path: `shots/chronique-village-${width}.png` });
-  // relire depuis le village
-  await click('.htitre .chlien'); await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfeuille'); await click('.chfermer'); await page.waitForSelector('.htitre').catch(() => dit('relire ne ramène pas au village'));
+  await page.keyboard.press('Escape'); await page.waitForSelector('.lititre,.p-adieux'); if (await page.$('.p-adieux')) await click('.p-adieux [data-act=adieu][data-r=non]'); await page.waitForSelector('.lititre').catch(() => dit('« Fermer » ne mène pas à l\'hiver')); if (!/1538/.test(await texte('.lititre'))) dit('l\'hiver ne dit pas l\'année'); await page.screenshot({ path: `shots/chronique-village-${width}.png` });
+  // relire depuis le village : dans le carnet, La chronique du clan, Les batailles
+  const relire = async () => { await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await click('[data-act=sous][data-s=batailles]'); await page.waitForSelector('.livre .chc'); };
+  await relire(); if (await page.$$eval('.livre .chc', l => l.length) !== 8 || !/† Goro/.test(await texte('.livre'))) dit('la chronique relue dans le carnet n\'est pas entière'); await page.screenshot({ path: `shots/chronique-carnet-${width}.png` });
+  await click('[data-act=carnetFermer]'); await page.waitForSelector('.lititre').catch(() => dit('relire ne ramène pas au village'));
   // l'année suivante : une autre feuille, et les flèches de l'une à l'autre
-  await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; if (c.hiver.adieu) c.hiver.adieu.reponse = 'non'; }); await click('.hband [data-act=carnet]'); await click('.hnoms [data-p=depart]'); await click('.foot [data-act=printemps]'); await page.waitForSelector('.cmapcv'); if (!/^1539/.test(await texte('.t2'))) dit('la carte ne dit pas 1539');
+  await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; if (c.hiver.adieu) c.hiver.adieu.reponse = 'non'; }); await click('.tcarnet'); await click('[data-act=onglet][data-o=hommes]'); await click('[data-act=carnetFermer]'); await click('[data-act=printemps]'); await page.waitForSelector('.cmapcv'); if (!/^1539/.test(await texte('.t2'))) dit('la carte ne dit pas 1539');
   await an(false); await click('[data-act=accept]'); await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); }); if (!/1539/.test(await texte('.chro h1'))) dit('deuxième chronique ' + await texte('.chro h1')); await verifie('1539');
   await page.keyboard.press('ArrowLeft'); if (!/1538/.test(await texte('.chro h1')) || await page.$('.ouvre')) dit('la flèche gauche ne montre pas 1538'); await verifie('relue');
   await ctx.close(); console.log(width, 'fini');

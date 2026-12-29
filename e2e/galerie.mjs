@@ -53,7 +53,7 @@ async function tour(width, height) {
   if (await page.textContent('#galerie .vis.pris b') !== n2 || await page.isEnabled('#galerie .vis.pris')) dit('pris', 'visage déjà dans le clan encore proposé'); await verifie('pris', 'soldat'); await page.click('#galerie [data-fermer]');
   // au camp : la recrue choisit son visage, les autres gardent le leur ; un mort ne revient pas
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
-  await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.step = 7; d.c.memorial = [{ name: 'Mort', type: 'cavalier', province: 'Kai', portrait: 3 }]; d.goto('camp'); });
+  await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.step = 7; d.c.memorial = [{ name: 'Mort', type: 'cavalier', province: 'Kai', portrait: 3 }]; d.goto('carnet'); });
   if (await page.$('.campement .bvisage')) dit('camp', 'un guerrier de départ peut encore changer de visage');
   // un clic sur la tuile suffit (Hervé, 26/12/2026 : il ne trouvait pas « Recruter ») ; la recrue choisit ensuite son arme sans payer, les autres paient
   await page.click('.campement [data-act=recruit][data-type=cavalier]'); await page.waitForSelector('.campement .bvisage'); await page.screenshot({ path: `shots/galerie-camp-${width}.png` });
@@ -66,7 +66,7 @@ async function tour(width, height) {
   if (!(await page.textContent('.campement .cgrille')).includes(n3) || !(await page.evaluate(() => localStorage.getItem('kenbu.campagne.v1'))).includes(n3)) dit('camp', 'le visage choisi n\'est pas gardé');
   // éclaireur et garde du corps : leurs six visages à eux (26/12/2026) ; quand les six sont morts, ceux des fantassins et des cavaliers prennent la relève
   for (const t of ['monomi', 'hatamoto']) for (const secours of [false, true]) {
-    await page.evaluate(([t, secours]) => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.clan = d.c.clan.slice(0, 2); d.c.memorial = secours ? Array.from({ length: 6 }, (_, i) => ({ name: 'Mort', type: t, province: 'Kai', portrait: 50 + i })) : []; d.goto('camp'); }, [t, secours]);
+    await page.evaluate(([t, secours]) => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.clan = d.c.clan.slice(0, 2); d.c.memorial = secours ? Array.from({ length: 6 }, (_, i) => ({ name: 'Mort', type: t, province: 'Kai', portrait: 50 + i })) : []; d.goto('carnet'); }, [t, secours]);
     await page.click(`.campement [data-act=recruit][data-type=${t}]`); await page.click('.campement .bvisage'); await verifie(t + (secours ? '-secours' : ''), t + (secours ? '-secours' : ''));
     const s = await src(); if (!s.includes(secours ? { monomi: 'hishi-soldat', hatamoto: 'hishi-cavalier' }[t] : 'hishi-' + t)) dit(t, 'visage inattendu : ' + s); await page.click('#galerie [data-fermer]');
   }

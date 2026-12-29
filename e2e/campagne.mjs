@@ -19,7 +19,7 @@ async function noOverflow(page, name, what) {
   const r = await page.evaluate(() => {
     const vw = innerWidth, vh = innerHeight, root = document.getElementById('campagne'), out = [];
     const scroller = root.querySelector('.sheet');
-    root.querySelectorAll('button, .cband, .cart, .leg, .chron').forEach(e => {
+    root.querySelectorAll('button, .cband, .cart, .leg').forEach(e => {
       const b = e.getBoundingClientRect(); if (!b.width) return;
       const inSheet = scroller && scroller.contains(e) && scroller.scrollHeight > scroller.clientHeight; // dans une petite fenêtre, la feuille défile
       if (b.left < -1 || b.right > vw + 1 || (!inSheet && (b.top < -1 || b.bottom > vh + 1))) out.push((e.className || e.tagName) + ' ' + (e.getAttribute('aria-label') || '') + ' hors écran ' + [b.left, b.top, b.right, b.bottom].map(Math.round));
@@ -212,22 +212,22 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       continue;
     }
     if (i === 0) {
-      await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` });
+      await noOverflow(page, vp.name, 'camp'); await page.screenshot({ path: `shots/${vp.name}-camp.png` }); await page.click('.tcarnet'); await page.waitForSelector('.campement'); await noOverflow(page, vp.name, 'carnet'); await page.screenshot({ path: `shots/${vp.name}-carnet.png` });
       // camp : tout tient sans faire défiler sur PC ; quatre troupes et le kit en tuiles, la raison sur le papier de celles qu'on ne peut pas prendre
       const cp = await page.evaluate(() => { const sh = document.querySelector('.campagne .sheet');
         return { scroll: sh.scrollHeight - sh.clientHeight, bad: [...document.querySelectorAll('.campement .dtuile')].filter(t => { const b = t.querySelector('button'), i = b.querySelector('.px'), n = b.querySelector('span:not(.rank)'); return b.disabled !== !!t.querySelector('.dbulle em') || b.scrollWidth > b.clientWidth + 1 || i.getBoundingClientRect().right > b.getBoundingClientRect().right - 24 || n.scrollWidth > n.clientWidth + 1; }).map(t => t.dataset.tuile), n: document.querySelectorAll('.campement .dtuile').length }; });
       if (!vp.mini && cp.scroll > 2) note(vp.name, `camp : il faut faire défiler (${cp.scroll} px)`);
       // gestes et prix alignés d'une ligne et d'une troupe à l'autre, rien qui se chevauche (Hervé, 23/12/2026)
-      await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; m[0].wounds = ['bras', 'cicatrice']; m[1].wounds = ['jambe', 'cotes']; d.goto('camp'); });
+      await page.evaluate(() => { const d = window.kenbuDebug.campDebug, m = d.c.clan; m[0].wounds = ['bras', 'cicatrice']; m[1].wounds = ['jambe', 'cotes']; d.goto('carnet'); });
       const al = await page.evaluate(() => { const g = e => e.getBoundingClientRect(), r = v => Math.round(v), T = [...document.querySelectorAll('.campement .ct:not(.libre)')], col = (sel, bord) => new Set(T.flatMap(t => [...t.querySelectorAll('.cl ' + sel)].map(e => r(g(t).right - g(e)[bord])))).size;
         return { verbes: col('.cg u', 'left'), prix: col('.px', 'right'), mots: T.flatMap(t => [...t.querySelectorAll('.cl')]).filter(l => { const m = l.querySelector('.cm'), b = l.querySelector('.cg'); return m.scrollWidth > m.clientWidth + 1 || b && g(m).right > g(b).left + 1; }).map(l => l.textContent.slice(0, 20)),
-          prixCoupe: [...document.querySelectorAll('.campement .px')].filter(p => p.scrollWidth > p.clientWidth + 1).length, koku: /koku/.test(document.querySelector('.campement .tresor').textContent) && [...document.querySelectorAll('.campement .px')].every(p => !/koku/.test(p.textContent)) }; });
+          prixCoupe: [...document.querySelectorAll('.campement .px')].filter(p => p.scrollWidth > p.clientWidth + 1).length, koku: /koku/.test(document.querySelector('.lvtete').textContent) && [...document.querySelectorAll('.campement .px')].every(p => !/koku/.test(p.textContent)) }; });
       if (al.verbes !== 1 || al.prix !== 1) note(vp.name, 'camp : gestes ou prix mal alignés ' + JSON.stringify(al));
       if (al.mots.length || al.prixCoupe) note(vp.name, 'camp : texte coupé ou sous un bouton ' + JSON.stringify(al));
       if (!al.koku) note(vp.name, 'camp : le mot koku manque en haut, ou reste dans les prix');
       // confier un kit : on voit son porteur, on le donne à une autre troupe
       const porte = () => page.evaluate(() => [...document.querySelectorAll('.campement .ct:not(.libre)')].map(t => !!t.querySelector('.cpor .kitp')));
-      await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.kits = 1; d.c.porteurs = []; d.goto('camp'); });
+      await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.kits = 1; d.c.porteurs = []; d.goto('carnet'); });
       if (await page.evaluate(() => [...document.querySelectorAll('.campement .kitp')].some(k => k.getBoundingClientRect().right > k.closest('.ct').querySelector('.cinf').getBoundingClientRect().left))) note(vp.name, 'camp : le kit du portrait touche les textes');
       await page.click('.campement .kitp'); await page.click('.campement .kitp'); if (await page.$('.campement [data-act=giveKit]')) note(vp.name, 'camp : un second clic sur le kit devrait le laisser à son porteur');
       const kp = await porte(); await page.click('.campement [data-act=kitFrom]'); await noOverflow(page, vp.name, 'camp, kit à confier'); await page.screenshot({ path: `shots/${vp.name}-camp-confier.png` });
@@ -235,7 +235,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       if (!kp[0] || kp[1] || kq[0] || !kq[1]) note(vp.name, 'camp : le kit confié ne change pas de porteur ' + JSON.stringify([kp, kq]));
       if (cp.bad.length || cp.n !== 5) note(vp.name, 'camp : tuiles coupées ou sans raison ' + JSON.stringify(cp));
     }
-    await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
+    if (await page.$('[data-act=carnetFermer]')) await page.click('[data-act=carnetFermer]'); await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
   }
   await noOverflow(page, vp.name, 'carte');
   // la légende reste au-dessus du bandeau ; la marche du clan est en pointillés, sans cercle autour du choix (Hervé, 21/12/2026)
@@ -259,7 +259,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     const coupe = await page.evaluate(() => [...document.querySelectorAll('.campagne .hit')].filter(e => { const b = e.getBoundingClientRect(), l = Math.min(b.right, innerWidth) - Math.max(b.left, 0), h = Math.min(b.bottom, innerHeight) - Math.max(b.top, 0); return l * h < 0.8 * b.width * b.height; }).map(e => e.getAttribute('aria-label')));
     if (coupe.length) note(vp.name, `carte depuis ${de} : zone à cliquer coupée par le bord (${coupe.join()})`);
   }
-  // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende, la rose des vents ou la chronique
+  // PC : les 20 provinces de la carte à la fois ; aucun nom ni lieu caché par le rouleau, la légende ou le bandeau
   if (!vp.mini) {
     await page.evaluate(() => {
       const d = window.kenbuDebug.campDebug, c = d.c, P = [...d.provinces.filter(p => p !== 'Ōmi'), 'Ōmi'], K = ['bataille', 'village', 'elite', 'sanctuaire'];
@@ -269,7 +269,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       d.goto('carte');
     });
     await page.waitForSelector('.cmapcv[data-painted]');
-    const cov = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), over = ['.cart', '.leg', '.rose', '.chron', '.cband'].map(s => [s, box(document.querySelector('.campagne ' + s))]);
+    const cov = await page.evaluate(() => { const box = e => e.getBoundingClientRect(), over = ['.cart', '.leg', '.cband'].map(s => [s, box(document.querySelector('.campagne ' + s))]);
       const pts = [...document.querySelectorAll('.campagne .lb,.campagne .nomsel b')].map(t => { const b = box(t); return [t.textContent, b.left, b.right, b.top, b.bottom]; });
       return { n: pts.length, bad: pts.flatMap(([n, l, r, t, b]) => over.filter(([, o]) => r > o.left && l < o.right && b > o.top && t < o.bottom).map(([s]) => n + ' sous ' + s)) }; });
     if (cov.n !== 20) note(vp.name, `carte : ${cov.n} provinces dessinées au lieu de 20`);

@@ -34,13 +34,15 @@ async function tour(width, height) {
   const lire = async (s, touche) => { await page.waitForSelector('.r-' + s, { timeout: 60000 }).catch(() => dit('page absente : ' + s)); await verifie(s); if (touche) await page.keyboard.press(touche); else await click('[data-act=recitSuite]'); await page.waitForSelector('.r-' + s, { state: 'detached', timeout: 10000 }).catch(() => dit('la page ne se tourne pas : ' + s)); };
   /** Un seul clic répond et tourne la page (Hervé, 28/12/2026) ; ce qu'a donné la réponse se lit sur l'écran suivant. */
   const repond = async (sel, s, mot) => { await click(sel); await page.waitForSelector('.r-' + s, { state: 'detached', timeout: 10000 }).catch(() => dit('il faut plus d\'un clic pour répondre : ' + s)); if (!mot.test(await texte('.cmot'))) dit(`${s} : la suite de la réponse ne se lit pas`); await page.waitForTimeout(300); await page.screenshot({ path: `shots/recit-mot-${s}-${width}.png` }); };
+  /** L'acte se relit dans le carnet : La chronique du clan, L'enjeu. */
+  const lireActe = async () => { await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await click('[data-act=sous][data-s=enjeu]'); await click('[data-act=acte]'); await page.waitForSelector('.lvacte'); };
   const livrer = async (morts = 0) => { await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(m => window.kenbuDebug.campFinish(true, m, 0), morts); await click('[data-act=accept]'); };
   const jeu = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, kits: c.kits, clan: c.clan.length, village: (c.village || []).length, vus: c.recit.vus, retirees: c.recit.retirees, double: !!c.recit.double, ecran: window.kenbuDebug.campDebug.screen }; });
 
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
-  if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu');
+  await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await page.waitForSelector('.lvsous'); if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu'); await click('[data-act=carnetFermer]');
   await click('.campagne .go'); await page.waitForSelector('.r-ordre');
   // le jeu fermé sur cette page : elle revient à la reprise
   await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await livrer();
@@ -49,7 +51,7 @@ async function tour(width, height) {
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; d.vrais = c.clan; c.clan = [...c.clan, ...[4, 5].map(i => ({ ...c.clan[2], cid: 70 + i, name: 'Kanbei', portrait: i, type: 'hatamoto' }))]; c.memorial.push({ type: 'soldat', portrait: 7, name: 'Magobei', province: 'Mikawa', step: 0 }); d.goto('recit'); }); await verifie('rentrent-six');
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = d.vrais; c.memorial.pop(); d.goto('recit'); }); await lire('rentrent'); await lire('sceaux', 'ArrowRight');
   await page.waitForSelector('.camp, [data-act=map]'); if ((await jeu()).ecran !== 'camp') dit('pas de camp après les pages'); await click('[data-act=map]'); await lire('lettres');
-  await click('[data-act=acte]'); await page.waitForSelector('.r-acte'); await verifie('acte'); await page.keyboard.press('Escape'); await page.waitForSelector('.r-acte', { state: 'detached' });
+  await lireActe(); await verifie('acte'); await page.keyboard.press('Escape'); await page.waitForSelector('.lvacte', { state: 'detached' }); await page.keyboard.press('Escape'); await page.waitForSelector('.cmapcv');
   // une bataille à l'étape 2, contre un clan dont l'héritier posera sa condition
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.nodes.filter(n => n.step === 1).forEach((n, i) => { if (!n.clan || !['bataille', 'elite'].includes(n.kind)) { n.kind = 'bataille'; n.clan = ['Usugumo', 'Homura', 'Aonami'][i]; } }); d.goto('carte'); });
   await click('.campagne .go'); await lire('rendues'); await livrer(1);
@@ -65,11 +67,11 @@ async function tour(width, height) {
   // les comptes, puis l'insigne, en rentrant au camp
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.step = 4; c.recit.tues = 11; c.koku = 20; d.goto('camp'); }); await click('[data-act=map]'); await page.waitForSelector('.r-comptes'); await verifie('comptes-attente');
   await click('.hrep[data-r=nous]'); await page.waitForSelector('.r-comptes', { state: 'detached' }); if (await page.$('.cmot')) dit('le petit papier couvre une page de l\'histoire'); const cp = await jeu(); if (cp.koku !== 14 || !cp.double) dit('comptes mal réglés ' + JSON.stringify(cp));
-  await lire('insigne'); if (!/Nos maisons ont reçu/.test(await texte('.cmot'))) dit('la suite des comptes ne se lit pas sur la carte'); await page.screenshot({ path: `shots/recit-mot-carte-${width}.png` }); if ((await jeu()).ecran !== 'carte') dit('après les pages, pas de carte'); await click('[data-act=acte]'); if (!/Usugumo/.test(await texte('.r-acte .rtxt'))) dit('la signature retirée manque sur l\'acte relu');
+  await lire('insigne'); if (!/Nos maisons ont reçu/.test(await texte('.cmot'))) dit('la suite des comptes ne se lit pas sur la carte'); await page.screenshot({ path: `shots/recit-mot-carte-${width}.png` }); if ((await jeu()).ecran !== 'carte') dit('après les pages, pas de carte'); await lireActe(); if (!/Usugumo/.test(await texte('.lvacte'))) dit('la signature retirée manque sur l\'acte relu');
   // les demandes de Mikawa (Hervé, 27/12/2026) : une page du même carnet, la première année et les suivantes, sans l'histoire
   const mikawa = (step, annee, koku) => camp(([step, annee, koku]) => { const d = window.kenbuDebug.campDebug, c = d.c; c.annee = annee; if (annee > 1) { c.recit = undefined; c.annees = [{ annee: 1, gagnee: true, rival: 'Kurogane' }]; } c.path = [c.nodes[0].id]; for (let s = 1; s < step; s++) c.path.push(c.nodes.find(n => n.step === s).id); c.step = step; c.koku = koku; c.demandes = undefined; if (c.recit) c.recit.vus.push('insigne'); d.goto('camp'); }, [step, annee, koku]);
   const tresor = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, moins: !!c.demandes?.moins }; });
-  await click('[data-act=map]'); await mikawa(6, 1, 31); await click('[data-act=map]'); await page.waitForSelector('.r-pont,.r-recolte'); const du = await page.$('.r-pont') ? ['pont', 23] : ['recolte', 19];
+  await mikawa(6, 1, 31); await click('[data-act=map]'); await page.waitForSelector('.r-pont,.r-recolte'); const du = await page.$('.r-pont') ? ['pont', 23] : ['recolte', 19];
   if (!/automne 1538/.test(await texte('.hhaut'))) dit('date de la demande : ' + await texte('.hhaut')); if (await page.$('[data-act=recitSuite]')) dit('on tourne la demande sans avoir répondu'); await verifie(du[0]); await repond('.hrep[data-r=oui]', du[0], /./);
   const t = await tresor(); if (t.koku !== du[1] || t.moins) dit('demande payée mal comptée ' + JSON.stringify(t));
   await mikawa(4, 2, 5); await click('[data-act=map]'); await page.waitForSelector('.r-recolte'); if (!/été 1539/.test(await texte('.hhaut'))) dit('date de la deuxième année : ' + await texte('.hhaut'));

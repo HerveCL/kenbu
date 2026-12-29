@@ -3,7 +3,8 @@ import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
 import * as A from '../src/engine/annees';
 import * as R from '../src/engine/recit';
-import { RAISON, SIGNES, acteHtml, recitHtml, suite, texte } from '../src/ui/recit';
+import { chroniqueCarnet } from '../src/ui/enjeu';
+import { RAISON, SIGNES, recitHtml, suite, texte } from '../src/ui/recit';
 // L'histoire de la première année, « Les signatures » (scènes, textes et règles acceptés par Hervé, 26/12/2026)
 const CLAN: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'yumi' }, { type: 'soldat', weapon: 'nodachi' }];
 const neuve = (seed = 5) => C.newCampaign({ seed, clan: CLAN, recit: true });
@@ -121,7 +122,7 @@ test('la fin de la bataille change ce que Kamon écrit : morts, retraite, papier
 });
 test('douze signataires sur l\'acte, chacun sa raison ; ni « enquête » ni nom du coupable ; l\'année suivante, plus de pages', () => {
   expect(SIGNES.map(([k]) => k).sort()).toEqual([...C.CLANS].sort()); expect(Object.keys(RAISON).sort()).toEqual(R.enRoute(neuve()).sort());
-  const { c } = annee(6); c.recit!.retirees = ['Hayate']; expect(acteHtml(c)).toMatch(/une signature retirée sur douze/); expect(acteHtml(c)).not.toMatch(/Ōmi/);
+  const { c } = annee(6); c.recit!.retirees = ['Hayate']; const acte = chroniqueCarnet(c, { sous: 'enjeu', k: 0, acte: true, relire: null }); expect(acte).toMatch(/signature retirée/i); expect(acte).not.toMatch(/Ōmi/);
   c.recit!.heritier = { clan: 'Hayate', mort: false, condition: 'riz', double: true, reponse: 'oui' }; expect(texte(c, 'heritier')[1]).toMatch(/douze koku/); expect(suite(c, 'heritier')).toMatch(/rayé un nom/);
   livrer(c, true); A.partir(c); expect(c.recit).toBeUndefined();
 });

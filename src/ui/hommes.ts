@@ -61,12 +61,10 @@ export const lesHommes = (c: Campaign) => (c.hiver ? parRang(A.disponibles(c)) :
 export function hommesHtml(c: Campaign, sel: number | null): string {
   const tous = lesHommes(c), m = tous.find(x => x.cid === sel) || tous[0], retenus = c.hiver ? [] : otages(c), village = c.hiver ? [] : auVillage(c), devant = tous.filter(x => !retenus.includes(x) && !village.includes(x));
   const groupe = (titre: string, l: Member[], note = '') => (l.length ? `${titre ? `<h2>${titre}${note ? `<small>${note}</small>` : ''}</h2>` : ''}<div class="hparmi" role="radiogroup" aria-label="${titre || 'Les hommes du clan'}">${l.map(x => `<button class="${x === m ? 'on' : ''}" data-act="homme" data-cid="${x.cid}" role="radio" aria-checked="${x === m}">${por(x)}<b>${esc(x.name)}</b>${rang(x)}</button>`).join('')}</div>` : '');
-  const haut = `<div class="arhaut"><h1>Les hommes du clan</h1><button class="btn" data-act="hommesFermer">Fermer</button></div>`;
-  if (!m) return `<div class="hmpage">${haut}<p class="hmvide">Aucun homme n'est rentré.</p></div>`;
+  if (!m) return `<div class="hmpage"><p class="hmvide">Aucun homme n'est rentré.</p></div>`;
   const n = m.batailles || 0, a = c.hiver ? A.armeDe(c, m) : m.arme, P = vie(m), chef = m.cid === c.lord && m.type === 'roi';
   const chiffres = [{ v: P.pv, mot: 'PV', bl: P.perdus > 0 }, ...caracteristiques(m).map(k => ({ v: k.v, mot: ABREGE[k.nom], bl: k.plaie < 0 }))];
-  return `<div class="hmpage">${haut}
-    <p class="hmcomptes"><b>${total(tous.length)}</b>${TROUPES.map(t => compte(t, tous.filter(x => x.type === t).length)).join('')}</p>
+  return `<div class="hmpage"><p class="hmcomptes"><b>${total(tous.length)}</b>${TROUPES.map(t => compte(t, tous.filter(x => x.type === t).length)).join('')}<button class="lvlien" data-act="onglet" data-o="hommes">Retour à l'armée</button></p>
     <div class="hmdeux"><div class="hmliste${tous.length > 8 ? ' foule' : ''}${tous.length > 6 && village.length && retenus.length ? ' trois' : ''}">${groupe(village.length || retenus.length ? 'En marche' : '', devant)}${groupe('Retenus en otage', retenus, retenus.length > 1 ? 'Ils reviennent cet hiver, avec leur arme.' : 'Il revient cet hiver, avec son arme.')}${groupe('À Mikawa', village)}</div>
     <div class="hmfiche"><div class="hmvisage">${por(m)}<div><h2 class="hnom">${esc(m.name)}</h2>${rang({ type: m.type })}${titre(m.xp)}${chef ? '<p>Ton taishō</p>' : ''}${m.otage && !c.hiver ? `<p>En otage ${m.chez ? `chez le clan ${esc(m.chez)} ` : ''}jusqu'à l'hiver</p>` : ''}<p>${n ? `${n} bataille${n > 1 ? 's' : ''} livrée${n > 1 ? 's' : ''}` : 'N\'a pas encore combattu'}</p>${plaies(m)}</div></div>
       <p class="hmvie">${esc(histoire(m))}</p>

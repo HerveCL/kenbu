@@ -18,11 +18,11 @@ import imgInsigne from '../assets/recit/insigne.webp';
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
 const NOMBRE = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
-const nb = (n: number) => NOMBRE[n] || String(n);
+export const nb = (n: number) => NOMBRE[n] || String(n);
 
 // ---------- les textes ----------
 export const TITRE: Record<R.Scene, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', pont: 'Le pont', recolte: 'La récolte' };
-const ACTE = 'C\'est la copie d\'un acte. À la fin de l\'hiver, un homme a voulu tuer le shogun. Il est mort sans parler, et il portait sur la manche l\'insigne des Hishi. Douze clans m\'accusent de l\'avoir envoyé. Ils ont signé en cercle, pour qu\'on ne sache pas qui a signé le premier. Je connais six de ces sceaux.';
+export const ACTE = 'C\'est la copie d\'un acte. À la fin de l\'hiver, un homme a voulu tuer le shogun. Il est mort sans parler, et il portait sur la manche l\'insigne des Hishi. Douze clans m\'accusent de l\'avoir envoyé. Ils ont signé en cercle, pour qu\'on ne sache pas qui a signé le premier. Je connais six de ces sceaux.';
 /** Ce que dit l'héritier de chaque clan. Kurogane et Yukishiro auront leur propre scène. */
 export const RAISON: Record<string, string> = {
   Hayate: 'Il m\'a dit que son frère aîné voulait se faire un nom, et qu\'il avait signé le jour même.',
@@ -101,7 +101,7 @@ const svg = (dit: string, corps: string) => `<svg class="robj" viewBox="0 0 720 
 const sceau = (x: number, y: number, k = 1, off = false) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-13" y="-13" width="26" height="26" rx="3" fill="${off ? 'none' : SCEAU}" stroke="${SCEAU}" stroke-width="2"/><path d="M-7-6H7M0-6V7M-7 7H7M-6 1H6" stroke="${off ? SCEAU : '#f3e6cb'}" stroke-width="2" fill="none"/></g>`;
 const colonne = (mot: string, x: number, y: number, px: number, pas = px * 1.06) => [...mot].map((ch, j) => `<text x="${x}" y="${y + j * pas}" font-size="${px}" text-anchor="middle" dominant-baseline="middle">${ch}</text>`).join('');
 /** L'acte : douze signatures en cercle ; les retirées sont rayées d'un trait d'encre et leur sceau s'efface. */
-function acte(retirees: string[]) {
+export function acte(retirees: string[]) {
   const signes = SIGNES.map(([clan, mot], i) => {
     const off = retirees.includes(clan);
     return `<g transform="translate(360 312) rotate(${i * 30})"><title>${clan}${off ? ', signature retirée' : ''}</title><g${off ? ' opacity=".42"' : ''}><g fill="${ENCRE}">${colonne(mot, 0, mot.length > 1 ? -236 : -212, 45, 48)}</g>${sceau(0, -134, 1.2, off)}</g>${off ? `<path d="M-3-272C5-230-5-180 3-108L-1-106C-9-170-2-225-7-271Z" fill="${ENCRE}"/>` : ''}</g>`;
@@ -185,9 +185,10 @@ export function recitHtml(c: Campaign, s: R.Scene, province: string): string {
     <div class="rcorps"><figure>${o}${leg ? `<figcaption>${leg}</figcaption>` : ''}</figure><div class="rtxt">${texte(c, s).map(p => `<p>${fr(p)}</p>`).join('')}${reponses(c, s)}</div></div>
     <div class="foot"><span class="ped"></span>${attend ? '' : '<button class="btn main" data-act="recitSuite">Continuer</button>'}</div></div>`;
 }
-/** L'acte, relu depuis la carte : où en sont les signatures. */
-export function acteHtml(c: Campaign): string {
-  const l = c.recit!.retirees, reste = SIGNES.map(([k]) => k).filter(k => !l.includes(k));
-  return `<div class="carnet recit r-acte"><div class="hhaut"><h1>L'acte</h1><button class="btn" data-act="map">Retour à la carte</button></div>
-    <div class="rcorps"><figure>${acte(l)}<figcaption>${signatures(l)}</figcaption></figure><div class="rtxt"><p>${fr(ACTE)}</p><h2>Signatures retirées</h2><p>${l.length ? l.join(', ') : 'Aucune pour l\'instant'}</p><h2>Encore sur l'acte</h2><p>${reste.join(', ')}</p><p class="rnote">${R.affaibli(c) ? 'Le dernier ennemi aura moins d\'hommes.' : `À ${nb(R.ASSEZ)} signatures retirées, le dernier ennemi aura moins d'hommes.`}</p></div></div></div>`;
+/** Une page déjà tournée, relue dans le carnet : ni question ni « Continuer », la réponse donnée à la place. */
+export function relireHtml(c: Campaign, s: R.Scene, province: string, avant?: number, apres?: number): string {
+  const [o, leg] = objet(c, s), saison = saisonDu(jourEtape(Math.max(0, c.path.length - 1), stepsOf(c))).nom.toLowerCase(), dit = suite(c, s);
+  const fl = (cls: string, i: number | undefined, d: string) => (i === undefined ? '' : `<button class="hfl ${cls}" data-act="relire" data-i="${i}" aria-label="Page ${cls === 'avant' ? 'précédente' : 'suivante'}"><svg viewBox="0 0 34 68"><path d="${d}"/></svg></button>`);
+  return `<div class="carnet recit r-${s}"><div class="hhaut"><h2 class="lvrt">${TITRE[s]}</h2><span>${esc(province)}, ${saison} ${anReel(c)}</span><button class="lvlien" data-act="relireFin">Retour à l'enjeu</button></div>
+    <div class="rcorps"><figure>${o}${leg ? `<figcaption>${leg}</figcaption>` : ''}</figure><div class="rtxt">${texte(c, s).map(p => `<p>${fr(p)}</p>`).join('')}${dit ? `<p>${fr(dit)}</p>` : ''}</div></div>${fl('avant', avant, 'M27 7 9 34l18 27')}${fl('apres', apres, 'M7 7l18 27L7 61')}</div>`;
 }

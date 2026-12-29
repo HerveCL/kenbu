@@ -5,6 +5,7 @@ import { PRISE, combat as combatDeRoute, graine, tomber, type Bande } from './en
 import { newCampaign } from './engine/campaign';
 import { effacerEmbuscade, ouvrirEmbuscade, poserEmbuscade, retirerEmbuscade } from './ui/embuscade';
 import { robeDe } from './ui/robes';
+import type { Campement } from './ui/camp3d';
 import { poserSaison, saisonOn, saisonPartie } from './ui/saisons';
 import { fondOn, lieuPartie, poserLieu } from './ui/lieux';
 import './style.css';
@@ -66,7 +67,7 @@ import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { QUALITES, dejaPropose, guetterLenteur, noterPropose, qualiteOn, reglerQualite, type Qualite } from './ui/qualite';
 import { legerOn } from './ui/leger';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost } from './ui/campagne';
+import { initCampaign, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost, type VueLieu } from './ui/campagne';
 import { min, parties, PLACES as MAX_PARTIES, quand, resumeBataille, resumeCampagne, type Resume } from './ui/parties';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
@@ -217,7 +218,7 @@ function ensure3d() {
   Promise.all([import('./ui/board3d'), import('./ui/arena3d')]).then(([M, MA]) => {
     if (!M.webglOk()) throw new Error('WebGL indisponible');
     const lost = () => { b3dFailed = true; b3d = null; a3d = null; window.kenbu3d = null; window.kenbuArena3d = null; render(); };
-    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, couvert: () => !$('campagne').hidden && !hiverMikawa, onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
+    b3d = new M.Board3D($('board3d') as HTMLCanvasElement, p => (p.mark ? boardPick(null, p.mark) : boardPick(p.unitId, p.cell)), { fast: () => !!window.kenbuFast, couvert: () => !$('campagne').hidden && (!enLieu || $('campagne').classList.contains('au-carnet')), onLost: lost, onSkip: () => abrege?.(), onView: z => { if (!arena) $('overview').hidden = !z; } });
     a3d = new MA.Arena3D($('arena3d') as HTMLCanvasElement, p => arenaPick(p.id, p.cell, p.near, p.at), { fast: () => !!window.kenbuFast, onLost: lost, onView: z => { if (arena) $('overview').hidden = !z; }, onImpact: () => setTimeout(() => { if (arena) render(); }), onHover: arenaTip, onEtiquettes: poserEtiquettes, onScene: on => { document.body.classList.toggle('en-scene', on); zoneSurvol(); }, onEstampe: garderCoup, onDraw: () => { placerGains(); zoneSurvol(); vueCalmee(); } });
     window.kenbu3d = b3d; window.kenbuArena3d = a3d; b3dLoading = false; render();
   }).catch(() => { b3dFailed = true; b3dLoading = false; render(); });
@@ -261,33 +262,40 @@ function attendreBataille() {
     jouable: () => !want3d() || !!b3d,
   }, () => { chargee = true; render(); });
 }
-/** L'hiver à Mikawa (campagne) : les hommes du clan devant les fermes, sur le vrai plateau vu de près, au crépuscule sous la neige.
+/** Les lieux de la campagne (camp, village, Mikawa l'hiver) : les hommes du clan sur le vrai plateau vu de près, au crépuscule, à la saison de la marche.
  *  Une partie à part, jamais jouée : la bataille et les sauvegardes n'en savent rien. */
-let hiverMikawa: { g: S.Game; hommes: { cid: number; type: S.UnitType; weapon: S.WeaponKey; xp: number }[] } | null = null;
-/** Où se tiennent les hommes devant les fermes (x, z, regard en degrés : 0 = vers le joueur), écartés pour qu'aucun fanion n'en cache un autre ; au-delà de huit, les autres sont chez eux. */
-const PLACES: [number, number, number][] = [[-6.22, -0.3, 12], [-4.63, -1.4, -50], [-6.93, -1.6, 42], [-2.38, -1, -32], [-7.82, -2.6, 55], [-2.38, -3.2, -15], [-8.9, -1.4, 60], [0.04, -2.4, -45]];
-const VUE_HIVER = { pos: [-9.4, 2.5, 9] as [number, number, number], cible: [-4.6, 1.25, -6] as [number, number, number], fov: 30 };
-function drawVillage() {
-  const h = hiverMikawa!, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
-  S.useGame(h.g); b3d.setVisible(true);
-  b3d.update({ terrainKey: 'hiver-mikawa', radius: S.radius(), shape: h.g.shape || 'hex', cells: S.CELLS.slice(), terrain: h.g.terrain, pays: h.g.pays, zone: S.zoneOf, sel: null, marks: [],
-    pawns: h.hommes.slice(0, PLACES.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, robe: robeDe({ ...m, id: m.cid, owner: 0 }), q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: PLACES[i][0], z: PLACES[i][1], regard: PLACES[i][2] * Math.PI / 180 } })) });
-  b3d.cadrer(VUE_HIVER);
+let enLieu: { g: S.Game; vue: VueLieu; hommes: VueLieu['hommes'] } | null = null;
+type Place = [number, number, number];
+/** Où se tiennent les hommes (x, z, regard en degrés : 0 = vers le joueur), écartés pour qu'aucun fanion n'en cache un autre ; au-delà, les autres sont chez eux ou sous la tente. */
+const PLACES_FERMES: Place[] = [[-6.22, -0.3, 12], [-4.63, -1.4, -50], [-6.93, -1.6, 42], [-2.38, -1, -32], [-7.82, -2.6, 55], [-2.38, -3.2, -15], [-8.9, -1.4, 60], [0.04, -2.4, -45]];
+const PLACES_FEU: Place[] = [[-6.9, -1.2, 25], [-3.3, -1.75, -30], [-7.9, -0.2, 60], [-3.4, 0.1, -65], [-8.9, -1.4, 45], [-5.3, -1.7, 0], [-2.4, -1.4, -40], [-1.5, -0.4, -55]];
+const CAMPEMENT: Campement = { toiles: [[-9.2, -3, -6.1, -3.4, 1.15], [-4.9, -3.4, -1.2, -3, 1.15], [-10.4, -1, -9.2, -3, 1.15]], feux: [[-5.4, -0.35]] };
+const VUE_LIEU = { pos: [-9.4, 2.5, 9] as [number, number, number], cible: [-4.6, 1.25, -6] as [number, number, number], fov: 30 };
+function drawLieu() {
+  const l = enLieu!, camp = l.vue.genre === 'camp', places = camp ? PLACES_FEU : PLACES_FERMES, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
+  S.useGame(l.g); b3d.setVisible(true);
+  b3d.update({ terrainKey: `lieu|${l.vue.genre}|${l.vue.saison}`, radius: S.radius(), shape: l.g.shape || 'hex', cells: S.CELLS.slice(), terrain: l.g.terrain, pays: l.g.pays, zone: S.zoneOf, sel: null, marks: [],
+    pawns: l.hommes.slice(0, places.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, robe: robeDe({ ...m, id: m.cid, owner: 0 }), q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: places[i][0], z: places[i][1], regard: places[i][2] * Math.PI / 180 } })) });
+  b3d.cadrer(VUE_LIEU); b3d.camper(camp ? CAMPEMENT : null);
 }
-function village(hommes: NonNullable<typeof hiverMikawa>['hommes'] | null, pret?: () => void) {
-  document.body.classList.toggle('hiver-mikawa', !!hommes);
-  if (!hommes) { if (hiverMikawa) { hiverMikawa = null; b3d?.cadrer(null); b3d?.setVisible(false); } return; }
-  hiverMikawa = { g: S.newGame({ seed: 5, size: boardSize, shape: 'allonge', pays: 'plaine' }), hommes }; const moi = hiverMikawa;
-  poserHeure('crepuscule'); poserSaison('hiver'); poserLieu('hameau'); ensure3d(); drawVillage();
-  // l'image du village tient la place tant que le relief n'est pas entièrement posé
+function lieu(vue: VueLieu | null, pret?: () => void) {
+  document.body.classList.toggle('en-lieu', !!vue);
+  if (!vue) { if (enLieu) { enLieu = null; b3d?.camper(null); b3d?.cadrer(null); b3d?.setVisible(false); } return; }
+  // le même lieu reste en place : seuls les hommes changent (une recrue arrive, un homme part)
+  const meme = enLieu && enLieu.vue.genre === vue.genre && enLieu.vue.saison === vue.saison;
+  enLieu = { g: meme ? enLieu!.g : S.newGame({ seed: 5, size: boardSize, shape: 'allonge', pays: 'plaine' }), vue, hommes: vue.hommes }; const moi = enLieu;
+  poserHeure('crepuscule'); poserSaison(vue.saison); poserLieu(vue.genre === 'camp' ? 'temple' : 'hameau'); ensure3d(); drawLieu();
+  // une image du lieu tient la place tant que le relief n'est pas entièrement posé
   let images = -1; const attendre = () => {
-    if (hiverMikawa !== moi) return; if (b3d && !$('boardwrap').classList.contains('v3d') && want3d()) drawVillage();
+    if (enLieu !== moi) return; if (b3d && !$('boardwrap').classList.contains('v3d') && want3d()) drawLieu();
     if (b3d && want3d() && b3d.figurines !== 'charge' && b3d.objets !== 'charge') { if (images < 0) images = b3d.frames; b3d.poke(); if (b3d.frames >= images + 3) { pret?.(); return; } }
     if (want3d()) setTimeout(attendre, 60);
   }; attendre();
 }
+/** L'homme du clan sous ce point de l'écran, dans un lieu en relief. */
+function hommeSous(x: number, y: number) { const v = enLieu && b3d && want3d() ? b3d.pionSous(x, y) : null; return v && { cid: v.id - 9000, x: v.x, y: v.y }; }
 function drawBoard() {
-  if (hiverMikawa) { ensure3d(); drawVillage(); return; }
+  if (enLieu) { ensure3d(); drawLieu(); return; }
   ensure3d(); attendreBataille();
   const use = !!b3d && want3d();
   $('boardwrap').classList.toggle('v3d', use);
@@ -1582,7 +1590,7 @@ initCampaign({
     hideAccueil(); $('modal').hidden = true; render();
   },
   playEmbuscade: jouerEmbuscade,
-  village, home(note) { showAccueil(note); },
+  lieu, hommeSous, home(note) { showAccueil(note); },
   recommencer() { conquete = campSetup = true; newGame(); newChosen = true; render(); },
 });
 if (qs.has('notuto')) hideAccueil(); else showAccueil();
