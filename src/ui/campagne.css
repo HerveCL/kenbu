@@ -11,10 +11,10 @@
 .campagne .cov{pointer-events:none}
 .campagne .ob{position:absolute;mix-blend-mode:multiply;pointer-events:none}
 .campagne .ob.seal{mix-blend-mode:multiply}
-.campagne .r-marche{fill:none;stroke:#a8302a;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
-.campagne .r-choix{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.8}
-.campagne .r-vu{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.45}
-.campagne .r-sel{fill:none;stroke:#b8332a;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
+.campagne svg .r-marche{fill:none;stroke:#a8302a;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+.campagne svg .r-choix{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.8}
+.campagne svg .r-vu{fill:none;stroke:#4a2c18;stroke-linecap:round;opacity:.45}
+.campagne svg .r-sel{fill:none;stroke:#b8332a;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
 .campagne .lb{font-family:"Faustina","Shippori Mincho",serif;fill:#4a2c18;text-anchor:middle}
 .campagne .lbk{font-family:"Shippori Mincho",serif;font-weight:600;fill:#5b3a22;text-anchor:middle}
 .campagne .nomsel{position:absolute;z-index:2;transform:translateX(-50%);display:grid;justify-items:center;padding:.12em .5em .2em;border-radius:6px;background:#4a2c18;color:#f3ead2;font:700 22px/1.15 Faustina,serif;white-space:nowrap;pointer-events:none}.campagne .nomsel span{font:600 .7em/1.2 "Shippori Mincho",serif}

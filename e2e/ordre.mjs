@@ -27,6 +27,7 @@ async function tour(width, height) {
         images: [...f.querySelectorAll('.rimg')].filter(e => !e.naturalWidth || Math.abs(e.clientWidth / e.clientHeight - e.naturalWidth / e.naturalHeight) > .02 || e.clientHeight < innerHeight * .3).map(e => 'image absente, déformée ou trop petite : ' + e.alt),
         sceaux: [...f.querySelectorAll('button:not(:disabled)')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
     });
+    if (await page.evaluate(() => getComputedStyle(document.querySelector('.carnet.recit')).opacity) !== '1') dit(`${nom} : la page est pâle`); // 29/12/2026 : « sel » prenait le style de la route choisie sur la carte (.r-sel)
     if (/undefined|\[object|NaN/.test(await texte('.carnet.recit'))) dit(`${nom} : un mot manque sur la page (« undefined »)`); // 29/12/2026 : titres lus avant d'exister
     for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile', 'portraits', 'images']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
   };
