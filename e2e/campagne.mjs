@@ -114,10 +114,11 @@ async function noOverflow(page, name, what) {
     if (after.screen !== 'camp' || after.step !== 1 || after.koku < 8) note(name, 'après le bilan : ' + JSON.stringify(after));
     await page.screenshot({ path: 'shots/campagne-jouee-3-camp.png', fullPage: true });
     await noOverflow(page, name, 'camp');
-    // le taishō peut mourir même dans une bataille gagnée : la carte ne s'ouvre qu'une fois son successeur nommé
-    if (await page.$('.vacant')) {
+    // le taishō peut mourir même dans une bataille gagnée : la carte ne s'ouvre qu'une fois son successeur nommé, dans le carnet
+    if (await page.evaluate(() => { const { c } = window.kenbuDebug.campDebug; return !c.clan.some(m => m.type === 'roi'); })) {
       if (await page.$('[data-act=map]')) note(name, 'camp sans taishō : on peut partir sans en nommer un');
-      console.log(name, 'taishō mort : un survivant est nommé'); await page.click('[data-act=nommer]');
+      console.log(name, 'taishō mort : un survivant est nommé');
+      await page.click('.cbfaire [data-act=carnet]'); await page.click('[data-act=nommer]'); await page.click('[data-act=carnetFermer]');
     }
     await page.click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]');
     if (!(await page.$('.campagne img.seal'))) note(name, 'carte : pas de sceau sur la province combattue');
