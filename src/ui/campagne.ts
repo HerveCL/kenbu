@@ -23,7 +23,7 @@ import { conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
 import { AN_1, anReel, cleImage } from '../engine/chronique';
 import { copier, garder, menage } from './estampes';
-import { effacerCampagne, garderCampagne, lireCampagne, parties, placeLibre } from './parties';
+import { ESSAI, effacerCampagne, garderCampagne, lireCampagne, parties, placeLibre } from './parties';
 import { bonusNiveaux, caracteristiques, jauge, vie } from '../engine/gains';
 import { motArme, phraseClan, titreArme } from './armeTexte';
 import { ABREGE, embleme, emblemeTitre } from './bandeau';
@@ -188,8 +188,13 @@ export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai:
   c.log.push('Ton clan prend les armes en Mikawa.');
   save(); if (!genre) rangerImages(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
 }
+/** Essai d'une année, depuis l'atelier (F9) : une campagne toute prête, rangée à part des trois places ; null : celle qu'on avait laissée. */
+export function essayerCampagne(neuve: Campaign | null) {
+  if (neuve) { neuve.cle = Date.now(); garderCampagne(neuve, ESSAI); rangerImages(); }
+  resumeCampaign(undefined, ESSAI);
+}
 /** Les images de la chronique suivent les campagnes qu'on peut encore reprendre. */
-const rangerImages = () => void menage(parties().map(p => p.c.cle!));
+const rangerImages = () => void menage([...parties().map(p => p.c), lireCampagne(undefined, ESSAI)].flatMap(x => (x?.cle ? [x.cle] : [])));
 /** Efface une partie gardée, à la demande du joueur. */
 export function supprimer(genre: Genre, p: number) { if (ouverte(genre, p)) c = null; effacerCampagne(genre, p); if (!genre) rangerImages(); }
 /** Reprend une campagne sauvegardée ; une bataille interrompue reprend à son début. */

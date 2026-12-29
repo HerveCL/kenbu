@@ -15,7 +15,9 @@ export const CAMP_KEY = 'kenbu.campagne.v1';
 export const PROV_KEY = 'kenbu.provinces.v1';
 /** Parties gardées par jeu (Hervé, 27/12/2026). */
 export const PLACES = 3;
-export const cle = (g: Genre, place = 0) => (g ? PROV_KEY : CAMP_KEY) + (place ? '.' + (place + 1) : '');
+/** Place de l'essai d'une année (F9, 29/12/2026) : hors des trois places, donc jamais à l'accueil, et aucune partie n'est touchée. */
+export const ESSAI = PLACES, ESSAI_KEY = 'kenbu.campagne.essai.v1';
+export const cle = (g: Genre, place = 0) => !g && place === ESSAI ? ESSAI_KEY : (g ? PROV_KEY : CAMP_KEY) + (place ? '.' + (place + 1) : '');
 
 const lire = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 /** La campagne d'une place ; null si la place est vide, ou illisible (elle n'est alors jamais effacée d'ici). */
