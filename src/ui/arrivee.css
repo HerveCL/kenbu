@@ -9,6 +9,10 @@
 #campagne .chef h1{margin:2px 0 0;font:700 42px/1.1 Faustina,serif}
 .chef .titre{display:flex;align-items:center;gap:9px;margin-top:6px;font:400 17px/1.3 Faustina,serif;color:var(--aigo)}.chef .titre .mon{flex:none;width:24px;height:24px}
 #campagne .chef .facts{margin-top:26px}
+/* dernière bataille de l'année : la vie du seigneur */
+#campagne .arr.chef .recit{max-width:none;margin:14px 0 0;font-size:22px;line-height:1.36;text-wrap:pretty}#campagne .chef .recit+.facts{margin-top:16px}
+/* écran peu haut : la vie passe à la taille des textes courants */
+@media(max-height:820px){#campagne .arr.chef .recit{font-size:17px;line-height:1.42;margin-top:10px}#campagne .chef .recit+.facts{margin-top:12px}}
 #campagne .chef .facts>div{grid-template-columns:96px minmax(0,1fr)}#campagne .chef :is(.foe,.titre) .rank{color:var(--aigo)}.chef .ren{color:var(--sepia2)}
 @media(max-height:700px){.chef .apor{width:min(360px,42vh)}#campagne .arr.chef{gap:32px}}
 /* le disque blanc de Yukishiro se perdrait sur le papier */

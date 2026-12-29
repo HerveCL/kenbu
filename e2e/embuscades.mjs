@@ -55,9 +55,13 @@ async function tour(width, height, bande, gagne) {
   for (let i = 0; i < 600 && !await page.$('#aNext'); i++) { await page.evaluate(() => { const b = document.querySelector('#aAuto:not(.run)'); if (b && !document.querySelector('#aMain')) b.click(); }); await page.waitForTimeout(100); }
   await page.waitForTimeout(1600); await photo('fin'); await click('#aNext'); await page.waitForSelector('.campagne.embuscade .sheet'); await page.waitForTimeout(200); await verifie('bilan', '.campagne .sheet', '.res h1,.res p,.ln,.card,.foot button,.grave');
   const e = await etat(), attendu = await page.evaluate(() => document.querySelector('.sealbig').alt); if (e.bilan !== (attendu === 'Victoire' ? 3 : -5) || e.koku !== 14 || !e.emb) dit('bilan faux ' + JSON.stringify([e, attendu])); if ((attendu === 'Victoire') !== gagne) console.log('  (issue inattendue du combat :', attendu, ')');
+  // les trois hommes peuvent mourir (la campagne, donc le tirage, change à chaque essai) ; ANEANTI=1 joue ce cas à coup sûr
+  if (process.env.ANEANTI && bande === 'ronin') await page.evaluate(() => window.kenbuDebug.campDebug.c.embuscade.bilan.hommes.forEach(h => { h.mort = true; }));
   await click('[data-act=repartir]'); const f = await etat(); if (f.koku !== 14 + e.bilan || f.emb) dit('embuscade mal réglée ' + JSON.stringify(f));
   const ecran = await page.evaluate(() => window.kenbuDebug.campDebug.screen);
-  if (ecran === 'camp') { if (f.chemin !== 2) dit('au camp avant d\'avoir nommé un taishō, la province est déjà atteinte'); }
+  const aneanti = await page.evaluate(() => !window.kenbuDebug.campDebug.c.clan.length);
+  if (aneanti) { if (ecran !== 'chronique' || f.chemin !== 2) dit('armée anéantie : l\'année ne finit pas sur sa chronique ' + JSON.stringify([ecran, f])); await photo('aneanti'); }
+  else if (ecran === 'camp') { if (f.chemin !== 2) dit('au camp avant d\'avoir nommé un taishō, la province est déjà atteinte'); }
   else { // au sanctuaire, la question tout de suite, sans fenêtre d'arrivée (28/12/2026)
     const halte = await page.evaluate(id => window.kenbuDebug.campDebug.c.nodes.find(n => n.id === id).kind, but);
     await page.waitForSelector(halte === 'sanctuaire' ? '.campagne [data-act=sanctNo]' : '.campagne.arrivee [data-act=arrive]', { timeout: 20000 }); if (f.chemin !== 3) dit('la marche ne reprend pas vers la province choisie'); await photo('arrivee'); }
