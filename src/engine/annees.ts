@@ -71,6 +71,11 @@ export function armeAdieu(c: Campaign): Arme | null {
 export const aConfier = (c: Campaign): Arme[] => { const a = armeAdieu(c); return [...(a ? [a] : []), ...(c.ratelier || [])]; };
 /** À qui cette arme est confiée pour le printemps (cid) ; null : elle reste au râtelier. */
 export const confieeA = (c: Campaign, arme: number) => c.hiver?.armes?.find(x => x.arme === arme)?.cid ?? null;
+/** Armes de l'année qui attendent encore une main : celles des morts, celles qu'on a prises, celle de l'homme qui part ; ni confiées, ni laissées au râtelier par le joueur. */
+export function aDonner(c: Campaign): Arme[] {
+  const an = new Set<number | undefined>([armeAdieu(c)?.id, ...mortsDeLAnnee(c).map(d => d.arme), ...(c.chroniques?.at(-1)?.faits || []).flatMap(f => f.armes || [])]);
+  return aConfier(c).filter(a => an.has(a.id) && confieeA(c, a.id) === null && !c.hiver?.laissees?.includes(a.id));
+}
 /** L'arme qu'un homme portera au printemps : celle qu'on lui confie, sinon la sienne. */
 export const armeDe = (c: Campaign, m: Member): Arme | undefined => { const x = c.hiver?.armes?.find(y => y.cid === m.cid); return (x && aConfier(c).find(a => a.id === x.arme)) || m.arme; };
 /** Confie une arme à un homme, ou la remet au râtelier (null). Une arme par homme, un homme par arme ; repris autant de fois qu'on veut jusqu'au départ. */
@@ -78,6 +83,7 @@ export function confier(c: Campaign, arme: number, cid: number | null) {
   const h = hiver(c); if (!aConfier(c).some(a => a.id === arme)) throw new Error('Cette arme n\'est pas au râtelier');
   if (cid !== null && !disponibles(c).some(m => m.cid === cid)) throw new Error('Cet homme n\'est plus au clan');
   h.armes = (h.armes || []).filter(x => x.arme !== arme && x.cid !== cid);
+  h.laissees = [...(h.laissees || []).filter(x => x !== arme), ...(cid === null ? [arme] : [])];
   if (cid !== null) h.armes.push({ arme, cid });
 }
 /** Le printemps : celui qui part laisse son arme, puis chacun prend celle qu'on lui confie ; la sienne va au râtelier si elle le mérite. */

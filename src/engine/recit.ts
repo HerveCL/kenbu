@@ -3,6 +3,7 @@
  * trois signatures retirées affaiblissent le dernier ennemi. Ici : quand chaque scène arrive, et ce que les réponses coûtent. Les textes sont dans src/ui/recit.ts.
  * Aucune scène tant que l'armée n'a pas de taishō : c'est lui qui parle à Kamon. */
 import { TYPES, rng } from './board';
+import { retenir } from './moments';
 import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
 
 export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | Demande;
@@ -119,6 +120,7 @@ export const attend = (c: Campaign, s: Scene) => (estDemande(s) ? !c.demandes?.r
 /** La page est tournée : elle ne revient plus, et la réponse donnée prend effet. */
 export function tourner(c: Campaign, s: Scene) {
   if (attend(c, s)) throw new Error('Kamon attend ta réponse');
+  retenir(c, s);
   if (estDemande(s)) {
     const d = c.demandes!, oui = d.reponse === 'oui'; delete d.reponse; d.vues.push(s);
     if (oui) c.koku -= DEMANDES[s]; else d.moins = true;

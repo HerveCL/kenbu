@@ -11,12 +11,14 @@ import * as A from '../engine/annees';
 import { MAX_RENOM, aGarder, precieuse } from '../engine/armesClan';
 import { deNom, leur, nomArme } from './armesTexte';
 import { couvrirHtml } from './couvrir';
-import { armesHtml, toutesHtml } from './armes';
+import { armesHtml, lienToutes, toutesHtml } from './armes';
+import { type Onglet, bande, boutonCarnet, cadreCarnet, enMarche, loinDeLArmee, sceauPartir, taches } from './carnet';
+import { type Vue, annees, chroniqueCarnet } from './enjeu';
 import * as R from '../engine/recit';
 import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
-import { acteHtml, recitHtml, suite } from './recit';
-import { carnetHtml, PAGES, villageHtml, type Page } from './hiver';
+import { recitHtml, suite } from './recit';
+import { adieuxHtml, departHtml, villageHtml } from './hiver';
 import { conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
 import { AN_1, anReel, cleImage } from '../engine/chronique';
@@ -47,12 +49,14 @@ import { lieuProvince, type Lieu } from './lieux';
 import { weaponPicto } from './weaponArt';
 import { type Tache, MH, MW, POS, graver, imgCarte, loadImg, route, tracer } from './carteEncre';
 import imgPapier from '../assets/campagne/papier.webp';
+import imgCampLoin from '../assets/campagne/lieu-camp.webp';
+import imgVillageLoin from '../assets/campagne/lieu-village.webp';
+import imgMikawa from '../assets/campagne/hiver-mikawa.webp';
 import imgBataille from '../assets/campagne/bataille.webp';
 import imgElite from '../assets/campagne/elite.webp';
 import imgVillage from '../assets/campagne/village.webp';
 import imgSanctuaire from '../assets/campagne/sanctuaire.webp';
 import imgChateau from '../assets/campagne/chateau.webp';
-import imgCiel from '../assets/campagne/rose-ciel.webp';
 import imgEchelle from '../assets/campagne/echelle.webp';
 import imgCartouche from '../assets/campagne/cartouche.webp';
 import imgVictoire from '../assets/campagne/sceau-victoire.webp';
@@ -86,27 +90,40 @@ let place = 0;
 const effacer = () => { if (c) effacerCampagne(c.genre, place); c = null; };
 
 // ---------- état ----------
+export interface VueLieu { genre: 'camp' | 'village' | 'mikawa'; saison: Saison; hommes: Member[] }
 export interface CampHost {
   /** Lance la partie d'une bataille (placement de ton clan puis jeu). */
   playBattle(g: Game, entries: ClanEntry[], ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu): void;
   /** Une embuscade sur la route (27/12/2026) : le combat commence tout de suite dans l'arène, vu d'abord par ceux qui attendent ; `fin` reçoit les hommes et le compte rendu. */
   playEmbuscade(c: S.Combat, graine: number, bande: E.Bande, province: string, ai: S.AiLevel, heure: Heure, saison: Saison, lieu: Lieu, fin: (units: S.Unit[], rep: CombatReport) => void): void;
-  /** L'hiver à Mikawa : montre ces hommes dans le village en relief, derrière l'écran de campagne ; `pret` quand l'image est là. null : c'est fini. */
-  village(hommes: Member[] | null, pret?: () => void): void;
+  /** Un lieu en relief (camp, village, Mikawa l'hiver) avec les hommes du clan, derrière l'écran de campagne ; `pret` quand l'image est là. null : c'est fini. */
+  lieu(vue: VueLieu | null, pret?: () => void): void;
+  /** L'homme du clan sous ce point de l'écran, dans le lieu montré, et le haut de sa tête. */
+  hommeSous(x: number, y: number): { cid: number; x: number; y: number } | null;
   /** Retour à l'écran d'accueil, avec un message si quelque chose n'a pas marché. */
   home(note?: string): void;
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'embuscade' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'carnet' | 'armes' | 'toutes' | 'hommes' | 'chronique' | 'recit' | 'acte';
+type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'embuscade' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'adieux' | 'carnet' | 'chronique' | 'recit';
 /** La chronique : année qu'on lit, écran où l'on revient (null : la suite de l'année), et si le rouleau doit encore s'ouvrir. */
 let chroK = 0, chroDe: Screen | null = null, chroOuvre = false;
-/** Carnet de l'hiver : page ouverte, mort qu'on regarde. */
-let page: Page = 'morts', mort = 0;
-/** Les armes du clan : celle qu'on regarde, et l'écran où l'on revient en fermant. */
-let armeSel: number | null = null, armesDe: Screen = 'camp';
-/** Les hommes du clan : celui qu'on regarde, et l'écran où l'on revient en fermant. */
-let hommeSel: number | null = null, hommesDe: Screen = 'carte';
+/** Le carnet (Hervé, 29/12/2026) : le même partout ; son onglet, l'homme et l'arme qu'on regarde, la partie de la chronique, et l'écran d'où il s'est ouvert. */
+let onglet: Onglet = 'hommes', hommeSel: number | null = null, armeSel: number | null = null, toutes = false, carnetDe: Screen = 'carte';
+let chro: Vue = { sous: 'enjeu', k: 0, acte: false, relire: null };
+/** Ouvre le carnet à cette page, sans perdre d'où l'on vient. */
+function ouvrirCarnet(o: Onglet, de?: Screen) {
+  if (screen !== 'carnet') { carnetDe = de || screen; chro = { sous: chro.sous, k: annees(c!).length - 1, acte: false, relire: null }; armeSel = null; }
+  onglet = o; hommeSel = null; toutes = false; armOpen = kitFrom = null; chro.acte = false; chro.relire = null; screen = 'carnet';
+}
+/** Le lieu en relief derrière l'écran : le camp, le village ou Mikawa, carnet ouvert ou non. */
+function lieuDe(): VueLieu | null {
+  const s = screen === 'carnet' ? carnetDe : screen, cc = c!;
+  if (s === 'hiver') return { genre: 'mikawa', saison: 'hiver', hommes: A.hommes(cc) };
+  if (s !== 'camp') return null;
+  return { genre: auVillage(cc) ? 'village' : 'camp', saison: cc.genre ? SAISONS[(cc.seed + cc.path.length) % SAISONS.length].key : saisonDu(jourDe(cc.path.length - 1)).key, hommes: cc.clan };
+}
+const auVillage = (cc: Campaign) => cc.rest?.kind === 'village' && !cc.current;
 /** Page de l'histoire affichée (recit.ts), l'écran qui la suit et le moment où elle vient. */
 let scene: R.Scene | null = null, apresRecit: Screen = 'carte', lieuRecit: 'arrivee' | 'camp' | 'route' = 'route';
 /** Va à un écran, en passant d'abord par les pages de l'histoire qui attendent. */
@@ -127,16 +144,28 @@ export function initCampaign(h: CampHost) {
   el.addEventListener('click', onClick);
   for (const [ev, sur] of [['pointerover', true], ['pointerout', false], ['focusin', true], ['focusout', false]] as const) el.addEventListener(ev, e => essayer(e, sur));
   el.addEventListener('pointermove', e => { if (muette && !(e.target as Element).closest('.dtuile.muet')) { muette = ''; el.querySelector('.dtuile.muet')?.classList.remove('muet'); } });
+  // dans un lieu en relief, la souris sur un homme montre son nom ; un clic ouvre sa page (Hervé, 29/12/2026)
+  let vu = 0; el.addEventListener('pointermove', e => { if (vu || !surLieu()) return; vu = requestAnimationFrame(() => { vu = 0; montrerHomme(e); }); });
   // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
-    if (!['carnet', 'armes', 'toutes', 'hommes', 'acte', 'recit', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
-    if (screen === 'hommes' && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { // d'un homme au suivant
+    if (!['carnet', 'recit', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    if (el.querySelector('.hmpage') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { // d'un homme au suivant
       const L = [...el.querySelectorAll<HTMLElement>('[data-act=homme]')], k = L.findIndex(b => b.classList.contains('on')); e.preventDefault(); L[(k + (/Right|Down/.test(e.key) ? 1 : L.length - 1)) % L.length]?.click(); return;
     }
-    const s = e.key === 'Escape' ? '.artoutes .arhaut [data-act=armesRetour],[data-act=village],[data-act=armesFermer],[data-act=hommesFermer],.r-acte [data-act=map],[data-act=chroFermer]' : e.key === 'ArrowLeft' ? '.hfl.avant' : e.key === 'ArrowRight' ? '.hfl.apres,[data-act=recitSuite]' : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? '[data-act=recitSuite]' : ''; if (!s) return;
-    e.preventDefault(); el.querySelector<HTMLElement>(s)?.click();
+    // Échap referme d'abord ce qui est ouvert dans le carnet, puis le carnet
+    const s = e.key === 'Escape' ? ['relireFin', 'acteFermer', 'trésor', 'armée', 'carnetFermer', 'chroFermer'].map(a => (a === 'trésor' ? '.lvtete [data-act=armesRetour]' : a === 'armée' ? '.hmpage .lvlien' : `[data-act=${a}]`)) : e.key === 'ArrowLeft' ? ['.hfl.avant'] : e.key === 'ArrowRight' ? ['.hfl.apres', '[data-act=recitSuite]'] : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? ['[data-act=recitSuite]'] : [];
+    const b = s.map(x => el.querySelector<HTMLElement>(x)).find(Boolean); if (!s.length) return;
+    e.preventDefault(); b?.click();
   }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
+}
+const surLieu = () => !!c && (screen === 'camp' || screen === 'hiver');
+const visé = (e: MouseEvent) => (surLieu() && !(e.target as Element).closest('button,.cband,.limenu') ? host.hommeSous(e.clientX, e.clientY) : null);
+function montrerHomme(e: MouseEvent) {
+  const el = root(), h = visé(e), m = h && A.homme(c!, h.cid); let t = el.querySelector<HTMLElement>('.linom');
+  el.classList.toggle('surhomme', !!m); if (!m) { t?.remove(); return; }
+  if (!t) { t = document.createElement('div'); t.className = 'linom'; el.append(t); }
+  t.textContent = m.name; t.style.left = `${h!.x}px`; t.style.top = `${h!.y}px`;
 }
 export const active = () => !!c && !root().hidden;
 export const current = () => c;
@@ -202,12 +231,12 @@ export function coupDecisif(toile: HTMLCanvasElement, nous: boolean, heros?: str
   if (!c?.current || c.genre || (c.current.coup?.nous && !nous)) return;
   c.current.coup = { nous, ...(nous && heros ? { heros } : {}) }; void garder(cleImage(c, anReel(c), nodeOf(c.current.node).step), copier(toile));
 }
-/** L'hiver s'ouvre toujours sur le village, première page du carnet prête. */
-function ouvrirHiver() { page = 'morts'; mort = 0; selId = null; screen = 'hiver'; show(); jouer('C8', { dans: 300 }); }
-function show() { const el = root(); retirerNote(); if (screen !== 'hiver') host.village(null); el.hidden = false; el.innerHTML = ''; el.className = 'campagne ' + screen; draw(); if (mots.length && (screen === 'carte' || screen === 'camp')) direMots(); }
+/** L'hiver : d'abord l'homme qui demande à partir, s'il y en a un, puis le village. */
+function ouvrirHiver() { selId = null; const a = c!.hiver!.adieu; screen = a && !a.reponse ? 'adieux' : 'hiver'; show(); jouer(screen === 'hiver' ? 'C8' : 'C1', { dans: 300 }); }
+function show() { const el = root(); retirerNote(); const l = c && lieuDe(); if (!l) { host.lieu(null); pose = ''; } el.hidden = false; el.innerHTML = ''; el.className = `campagne ${screen === 'carnet' ? 'au-carnet' : screen}${l ? ' lieu' : ''}`; draw(); if (mots.length && (screen === 'carte' || screen === 'camp')) direMots(); }
 /** Une question se règle en un clic (Hervé, 28/12/2026) : ce que la réponse a donné se lit sur l'écran suivant, sans rien à fermer. */
 function direMots() { root().insertAdjacentHTML('beforeend', `<div class="cmot" role="status">${mots.map(t => `<p>${esc(fr(t))}</p>`).join('')}</div>`); mots = []; }
-export function hideCampaign() { if (marche) couper(); host.village(null); root().hidden = true; }
+export function hideCampaign() { if (marche) couper(); host.lieu(null); root().hidden = true; }
 
 /** Le rouleau s'ouvre sur la dernière année écrite ; `de` : l'écran où l'on revient. */
 function lireChronique(de: Screen | null) { chroDe = de; chroK = c!.chroniques!.length - 1; chroOuvre = true; screen = 'chronique'; show(); }
@@ -218,22 +247,19 @@ function draw() {
   if (screen === 'couvrir') { const d = defaite!; return sheet(couvrirHtml(c, nodeOf(c.current!.node), { hommes: C.presents(c, d.g, d.reports), peuvent: C.couvreurs(c, d.g, d.reports).map(m => m.cid), choix: d.choix, sceau: imgDefaite, encore: C.outcome(c, d.g, d.reports).canRetry })); }
   if (screen === 'bilan') { drawBilan(); return usage('bilan', { chef: !!pending!.chef || (pending!.won && !pending!.goal) }); }
   if (screen === 'embuscade') return drawEmbuscade();
-  if (screen === 'camp') { drawCamp(); usage('camp', faits); faits = {}; return; }
+  if (screen === 'camp') return drawLieu();
   if (screen === 'sanctuaire') { drawSanctuary(); return usage('arrivee'); }
-  if (screen === 'hiver') { root().innerHTML = villageHtml(c); const ce = root().querySelector('.hvue'); host.village(A.hommes(c), () => ce?.classList.add('vif')); return; }
-  if (screen === 'carnet') { if (page === 'depart' && !c.hiver!.vu) { c.hiver!.vu = true; save(); } sheet(carnetHtml(c, page, mort)); fleches(); return usage('carnet'); }
+  if (screen === 'hiver') { root().innerHTML = villageHtml(c) + alerte(); poserLieu(); return; }
+  if (screen === 'adieux') { sheet(adieuxHtml(c)); return usage('carnet'); }
+  if (screen === 'carnet') return drawCarnet();
   if (screen === 'recit') return sheet(recitHtml(c, scene!, ici().province));
-  if (screen === 'acte') return sheet(acteHtml(c));
-  if (screen === 'hommes') return sheet(hommesHtml(c, hommeSel));
-  if (screen === 'armes') { sheet(armesHtml(c, armeSel)); fleches(); return; }
-  if (screen === 'toutes') return sheet(toutesHtml(c, armeSel));
   if (screen === 'chronique') { const el = root(); el.innerHTML = chroniqueHtml(c, chroK, chroOuvre); void poserImages(el, c.seed); return; }
   drawEnd();
 }
 /** La petite ligne « Au temps des samouraïs : … » au bas du papier, quand c'est le moment d'une note (Hervé, 26/12/2026). */
 function usage(ou: LieuUsage, f: Faits = {}) {
   const n = c!.usages?.length || 0, u = rencontrer(c!, ou, f); if (c!.usages!.length > n) save();
-  if (u) poserLigne(root().querySelector(ou === 'carnet' ? '.hnoms' : '.foot .ped'), u);
+  if (u) poserLigne(root().querySelector('.foot .ped'), u);
 }
 /** Flèches dans la marge, hors du papier. */
 const fleches = () => root().querySelectorAll('.hfl').forEach(f => root().append(f));
@@ -353,10 +379,9 @@ function drawMap() {
   const steps = C.stepsOf(cc), jour = jourDe(cc.path.length - 1), sais = saisonDu(jour);
   // le rouleau : date, et les étapes rangées par saison
   const saisons = SAISONS.map(s => `<div class="${s === sais ? 'n' : s.jour < sais.jour ? 'd' : ''}"><b title="${s.nom}">${s.kanji}</b><span class="dots">${Array.from({ length: steps }, (_, i) => i).filter(i => saisonDu(jourEtape(i, steps)) === s).map(i => `<i class="${i < cc.step ? 'd' : i === cc.step ? 'n' : ''}"></i>`).join('')}</span></div>`).join('');
-  const memo = A.mortsDeLAnnee(cc).map(m => `<div class="mf">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 46, false, true)}<div class="n">${esc(m.name)}<small>${S.TYPES[m.type].name} · tombé en ${esc(m.province)}</small></div></div>`).join('');
   const ex = (src: string) => `<img src="${src}" alt="">`;
   const line = (cls: string) => `<svg width="40" height="12" aria-hidden="true"><path class="${cls}" d="M2,6 H38"/></svg>`;
-  // écran peu haut (portable) : rouleau, légende, rose et chronique rapetissent avec la carte, pour ne cacher aucune province
+  // écran peu haut (portable) : rouleau et légende rapetissent avec la carte, pour ne cacher aucune province
   const ui = Math.min(1, Math.max(0.7, innerHeight / 1000));
   el.style.setProperty('--ui', String(ui));
   const kmW = 80 / KM_PX * v.k / ui;
@@ -365,19 +390,15 @@ function drawMap() {
     <div class="li"><span class="ic">${line('l-marche')}</span>Marche du clan</div><div class="li"><span class="ic">${line('l-choix')}</span>Prochaines routes</div><div class="li"><span class="ic">${line('l-vu')}</span>Route aperçue</div></div>
     <div>${(['bataille', 'elite', 'village', 'sanctuaire', 'chateau'] as C.NodeKind[]).map(k => `<div class="li"><span class="ic v">${ex(VIG[k])}</span>${KIND[k]}</div>`).join('')}</div></div>
     <div class="km" style="width:${kmW.toFixed(0)}px"><span>0</span><span>40</span><span>80 km</span></div><img class="bam" src="${imgEchelle}" alt="" style="width:${kmW.toFixed(0)}px"></div>`;
-  const memoBox = memo ? `<div class="mem"><h5><b>戦死者</b>Morts au combat</h5>${memo}</div>` : '';
   const cart = `<div class="cart"><img src="${imgCartouche}" alt=""><div class="ct"><div class="t1">${TITLE}</div><div class="t2">${cc.genre ? '' : anReel(cc) + ' · '}<b>Jour ${jour}</b> · ${sais.nom}</div><div class="sais" aria-label="étape ${Math.min(cc.step + 1, steps)} sur ${steps}">${saisons}</div></div></div>`;
-  const chron = `<div class="chron"><h4>Chronique</h4>${cc.log.slice(ui < 0.85 ? -2 : -4).map((l, i, a) => `<div class="${i === a.length - 1 ? 'last' : ''}">${esc(l)}</div>`).join('')}</div>`;
-  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button><span class="cmode">${cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span>${cc.recit?.vus.includes('sceaux') ? '<button class="cbtn" data-act="acte" title="Les signatures retirées, et celles qui restent">L\'acte</button>' : ''}<button class="cbtn" data-act="hommes" title="Qui compose ton clan, homme par homme">Les hommes du clan</button></div>`;
+  const top = `<div class="ctop"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button><span class="cmode">${cc.mode === 'honneur' ? 'Mode Honneur' : 'Mode Normal'}</span></div>`;
   el.innerHTML = `<div class="cstage" style="width:${W}px;height:${H}px"><canvas class="cmapcv" style="width:${W}px;height:${H}px"></canvas>
     <svg class="cov" width="${W}" height="${H}"><defs><filter id="cbrush" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="${4 * sc + 1}"/></filter>
     <filter id="cclear" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
     <filter id="chalo"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2"/><feGaussianBlur stdDeviation="2.4"/><feColorMatrix values="0 0 0 0 .94 0 0 0 0 .91 0 0 0 0 .84 0 0 0 .9 0"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${svg}</svg>
-    ${imgs}${flag}${hits.join('')}${cart}${memoBox}
-    <img class="rose ciel" src="${imgCiel}" alt="">${legend}
-    ${chron}</div>${top}${mapBand(sel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
+    ${imgs}${flag}${hits.join('')}${cart}${legend}</div>${top}${mapBand(sel)}${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`;
   msg = '';
-  // la légende et la rose restent au-dessus du bandeau, même quand sa fiche prend plus de lignes
+  // la légende reste au-dessus du bandeau, même quand sa fiche prend plus de lignes
   const b = el.querySelector<HTMLElement>('.cband'); if (b) el.style.setProperty('--band', `${b.offsetHeight + 14}px`);
   paint(el.querySelector('canvas')!, v, states, ls);
 }
@@ -473,30 +494,56 @@ function reward(n: MapNode) {
   return `${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu`;
 }
 const terrain = (n: MapNode) => `${terrainPicto(SOL[n.relief], 20)}${RELIEF[n.relief]}`;
-/** Deux routes au choix, en tirets comme sur la carte : le signe de la consigne, à part des informations (Hervé, 22/12/2026). */
-const ROUTE = '<svg viewBox="0 0 30 20" width="30" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10h5M12 8l4-2M20 4.4l4-1M12 12l4 2M20 15.6l4 1"/></svg>';
-/** Blessures ouvertes sous le portrait du bandeau ; un convalescent montre ce qui lui manque. */
-const plaieBandeau = (m: Member) => { const l = m.wounds.filter(w => w !== 'convalescence'), n = conval(m); return l.length || n ? `<span class="w"${n ? ` title="Convalescent, PV −${n} jusqu'à l'hiver"` : ''}>${l.length > 1 ? l.length + ' bless.' : l.length ? capF(WOUND_SHORT[l[0]]) : `PV −${n}`}</span>` : ''; };
 function mapBand(sel: MapNode | null) {
-  const cc = c!;
-  const pts = cc.clan.map(m => `<button class="pt" data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 54)}${plaieBandeau(m)}<div class="nm">${esc(m.name)}</div><div class="rk">${S.TYPES[m.type].name}</div></button>`).join('');
-  const kn = !!sel && known(sel);
-  // fiche de la province en lignes « intitulé : valeur », sans pastilles (Hervé, 21/12/2026 : les pastilles se touchaient)
-  const fact = (k: string, v: string) => v ? `<dt>${k}</dt><dd>${v}</dd>` : '';
-  const ban = fact('Ta levée', `${chevIcon(14)} ${C.clanPoints(cc)} sur ${C.nextCap(cc)}`);
-  const chips = !sel ? '' : kn ? fact('Lieu', `${KIND_KJ[sel.kind]} ${KIND[sel.kind]}`) + (C.isFight(sel.kind) ? fact('Terrain', terrain(sel)) : '') + fact('Objectif', sel.goal ? GOAL[sel.goal].name : '') + fact('Ennemi', enemyLine(sel)) + fact(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel)) + ban
-    : fact('Terrain', terrain(sel)) + ban;
-  const prov = sel ? `<div class="prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3>${C.REPERES[sel.province] ? `<p class="repere">${C.REPERES[sel.province]}</p>` : ''}<dl class="pfacts">${chips}</dl>
-    ${depart() ? '<p class="geste">Ton clan est ici. Clique sur Mikawa pour livrer bataille.</p>' : C.choices(cc).length > 1 ? `<p class="geste">${ROUTE}Clique sur une autre province pour changer de route.</p>` : ''}</div>` : '<div class="prov"><h3>Fin de la route</h3></div>';
-  const res = `<div class="res"><b>${cc.koku}</b> koku ${kokuIcon(14)}<br>Kits de soin <b>${cc.kits}</b>${redevanceTxt(cc, '<br>')}</div>`;
-  const go = sel ? `<button class="go" data-act="go">${depart() ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`}</button>` : '';
-  return `<div class="cband"><div class="clan">${pts}</div><div class="sep"></div>${prov}<div class="sep"></div>${res}<button class="camp" data-act="camp">Camp</button>${go}</div>`;
+  const cc = c!, kn = !!sel && known(sel), dit = (k: string, v: string) => (v ? `${k} : <b>${v}</b>` : '');
+  // la province choisie, en trois lignes ; ce qu'une rumeur a appris prend la place de l'indication
+  const lignes = !sel ? [] : kn && !depart() ? [[KIND[sel.kind], C.isFight(sel.kind) ? dit('Terrain', terrain(sel)) : '', sel.goal ? GOAL[sel.goal].name : ''].filter(Boolean).join(', '), dit('Ennemi', enemyLine(sel)), dit(C.isFight(sel.kind) ? 'Butin' : 'Halte', reward(sel))] : [C.REPERES[sel.province] || '', dit('Terrain', terrain(sel))];
+  const prov = sel ? `<div class="cbtxt prov"><h3>${esc(sel.province)} <small>${KANJI[sel.province] || ''}</small></h3>${lignes.filter(Boolean).map((t, i) => `<p${i === 0 && !kn ? ' class="repere"' : ''}>${t}</p>`).join('')}</div>` : '';
+  const go = sel ? sceauPartir('go', depart() ? 'Livrer bataille' : `${!kn || C.isFight(sel.kind) ? 'Marcher sur' : 'Aller à'} ${esc(sel.province)}`) : '';
+  return bande(enMarche(cc), boutonCarnet() + go, prov);
 }
 const capF = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // ---------- registre sur papier : bilan, camp, sanctuaire, fin ----------
 const lvOf = (m: { xp: number }) => S.level(m.xp);
-function sheet(inner: string) { root().innerHTML = `<div class="sheetbg" style="background-image:url(${imgPapier})"></div><div class="sheet" style="background-image:url(${imgPapier})">${inner}</div>${msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''}`; msg = ''; }
+const alerte = () => { const t = msg ? `<div class="cmsg" role="alert">${esc(msg)}</div>` : ''; msg = ''; return t; };
+function sheet(inner: string) { root().innerHTML = `<div class="sheetbg" style="background-image:url(${imgPapier})"></div><div class="sheet" style="background-image:url(${imgPapier})">${inner}</div>${alerte()}`; }
+
+// ---------- les lieux et le carnet (Hervé, 29/12/2026) ----------
+/** Image d'attente du lieu, le temps que le relief se pose. */
+const LOIN: Record<VueLieu['genre'], string> = { camp: imgCampLoin, village: imgVillageLoin, mikawa: imgMikawa };
+/** Le lieu dont le relief est déjà à l'écran : rien ne clignote quand on tourne les pages du carnet. */
+let pose = '';
+function poserLieu() {
+  const l = lieuDe()!, cle = l.genre + l.saison, ce = root().querySelector('.hvue'); if (pose === cle) ce?.classList.add('vif');
+  host.lieu(l, () => { pose = cle; ce?.classList.add('vif'); });
+}
+/** Le camp ou le village : on y voit ses hommes ; le carnet prépare, le sceau fait repartir. */
+function drawLieu() {
+  const cc = c!, l = lieuDe()!, ou = cc.path.length ? nodeOf(cc.path[cc.path.length - 1]).province : 'Mikawa', retraite = !cc.rest && cc.results[cc.path[cc.path.length - 1]] === 'defaite', jour = jourDe(cc.path.length - 1);
+  const vacant = C.sansTaisho(cc), mort = vacant ? chefMort(cc) : undefined, titre = l.genre === 'village' ? `Un village en ${esc(ou)} <span class="kj">村</span>` : retraite ? `Retraite ${de(ou)} <span class="kj">退</span>` : `Le camp ${de(ou)} <span class="kj">陣</span>`;
+  root().innerHTML = `<div class="hvue" style="background-image:url(${LOIN[l.genre]})"></div>
+    <div class="lititre"><h1>${titre}</h1><p>${cc.genre ? saisonNom(l.saison) : `${saisonDu(jour).nom} ${anReel(cc)}, jour ${jour}`}</p><p>${vacant ? (mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}.` : 'Ton taishō est mort.') : l.genre === 'village' ? 'Des guérisseurs soignent ici à moitié prix.' : 'Halte après la bataille.'}</p></div>
+    <div class="limenu"><button class="cbtn" data-act="home" title="Retour à l'accueil (la campagne est sauvegardée)">‹ Accueil</button></div>
+    ${bande(taches(cc), boutonCarnet() + (vacant ? '<span class="cbdit">Nomme<br>ton nouveau taishō</span>' : sceauPartir('map', 'Reprendre la route')))}${alerte()}`;
+  poserLieu();
+}
+const saisonNom = (k: Saison) => SAISONS.find(x => x.key === k)!.nom;
+const chefMort = (cc: Campaign) => [...cc.memorial].reverse().find(d => d.type === 'roi');
+/** Ce qu'on peut dépenser, sur la seule page où cela sert. */
+const avoir = (cc: Campaign) => `${C.sansTaisho(cc) ? '' : redevanceTxt(cc, '')}<span><b>${cc.koku}</b> koku ${kokuIcon(22)}</span><span><b>${cc.kits}</b> kit${cc.kits > 1 ? 's' : ''} de soin</span>`;
+function drawCarnet() {
+  const cc = c!, el = root(), l = lieuDe(), hiver = !!cc.hiver, homme = onglet === 'hommes' && hommeSel !== null;
+  if (onglet === 'hommes' && !homme && hiver && carnetDe === 'hiver' && !cc.hiver!.vu) { cc.hiver!.vu = true; save(); }
+  const corps = homme ? hommesHtml(cc, hommeSel) : onglet === 'hommes' ? (hiver ? departHtml(cc) + PIED('') : campHtml() + loinDeLArmee(cc)) : onglet === 'armes' ? (toutes ? toutesHtml(cc, armeSel) : armesHtml(cc, armeSel)) : chroniqueCarnet(cc, chro);
+  const droite = onglet === 'hommes' ? (homme || hiver ? '' : avoir(cc)) : onglet === 'armes' ? (toutes ? '<button class="lvlien" data-act="armesRetour">Retour au trésor</button>' : lienToutes(cc)) : '';
+  el.innerHTML = `${l ? `<div class="hvue" style="background-image:url(${LOIN[l.genre]})"></div><div class="lvvoile"></div>` : `<div class="sheetbg" style="background-image:url(${imgPapier})"></div>`}<div class="sheet livre" style="background-image:url(${imgPapier})">${cadreCarnet(cc, onglet, droite, corps, carnetDe === 'sanctuaire' ? 'Retour au sanctuaire' : undefined)}</div>${alerte()}`;
+  if (l) poserLieu(); fleches();
+  if (onglet === 'chronique') { void poserImages(el, cc.seed); return; }
+  if (onglet !== 'hommes' || homme) return;
+  if (hiver) usage('carnet'); else { usage('camp', faits); faits = {}; }
+}
+const PIED = (t: string) => `<div class="foot lvpied"><span class="ped">${t}</span></div>`;
 const typeTag = (t: S.UnitType, chef = false) => `<span class="ty">${rankIcon(t, 12)} ${chef ? 'Ton taishō' : S.TYPES[t].name}</span>`;
 /** Niveau en étoiles, comme sur le plateau et dans l'arène : quatre au plus, les gagnées seulement ; au bilan, celles qui viennent d'être gagnées sont plus grandes et vertes (Hervé, 23/12/2026). */
 const etoilesCamp = (niveau: number, avant = niveau) => (niveau < 2 ? '' : `<span class="et" role="img" aria-label="${niveau - 1} étoile${niveau > 2 ? 's' : ''}, ${S.TITRES[niveau - 1][0]}">${Array.from({ length: niveau - 1 }, (_, i) => `<i class="${i + 2 > avant ? 'n' : ''}">★</i>`).join('')}</span>`);
@@ -541,7 +588,7 @@ function drawBilan() {
     : `<button class="btn main" data-act="accept">${hiver ? 'Rentrer à Mikawa' : perdu || derniere ? `Voir la fin de ${ici}` : o.won || o.retraite ? 'Aller au camp' : 'Battre en retraite'}</button>`;
   sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? (o.goal ? (n.goal === 'col' ? 'Le col est à toi, l\'ennemi se retire.' : 'Ton taishō est passé.') : `Le clan ${esc(n.clan)} est vaincu.`) : `Le clan ${esc(n.clan)} tient la province.`}${cc.genre ? '' : ` Étape ${n.step + 1} sur ${C.stepsOf(cc)}.`}${o.canRetry ? `${cc.genre ? ' Tu' : ' Mode Normal : tu'} peux recommencer cette bataille une fois, ton clan comme avant.` : ''}</p></div></div>
     <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
-    <div class="foot"><span class="ped">${o.dead.length ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' rejoignent' : ' rejoint') + ' la liste des morts au combat, sur la carte.' : ''}</span><span class="fb">${btns}</span></div>`);
+    <div class="foot"><span class="ped">${o.dead.length && !cc.genre ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' : leurs noms sont écrits' : ' : son nom est écrit') + ' dans la chronique du clan.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
 
 /** Bilan d'une embuscade : le même registre, en plus court ; seulement les hommes qui ont combattu. */
@@ -586,16 +633,15 @@ function essayer(e: Event, sur: boolean) {
   if (m && l) l.innerHTML = chiffresCamp(m, sur && b!.dataset.wpn !== m.weapon ? b!.dataset.wpn as WeaponKey : undefined);
 }
 
-/** Camp : le clan en grands portraits sur toute la largeur, le recrutement en trois grandes cases dessous (maquette A choisie par Hervé, 23/12/2026). */
-function drawCamp() {
-  const cc = c!, village = cc.rest?.kind === 'village' && !cc.current, where = cc.path.length ? nodeOf(cc.path[cc.path.length - 1]).province : 'Mikawa';
-  const retraite = !cc.rest && cc.results[cc.path[cc.path.length - 1]] === 'defaite';
+/** « Les hommes », dans le carnet : le clan en grands portraits sur toute la largeur, le recrutement en grandes cases dessous (maquette A choisie par Hervé, 23/12/2026). */
+function campHtml(): string {
+  const cc = c!, village = auVillage(cc);
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = Math.max(0, cap - pts), kits = C.porteurs(cc), ferme = R.resteALaFerme(cc);
   const pauvre = (n: number) => (cc.koku < n ? `Il te manque ${n - cc.koku} koku.` : '');
   const por = (t: S.UnitType, portrait: number, name: string, plus = '', titre = '') => `<span class="cpor"${titre ? ` title="${titre}"` : ''}>${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
   const armes = (type: S.UnitType, on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${titreArme({ type, weapon: k })}" aria-label="${titreArme({ type, weapon: k })}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
   // plus de chef : chaque survivant porte « Nommer taishō », et tous les autres gestes s'effacent (Hervé, 26/12/2026)
-  const vacant = C.sansTaisho(cc), mort = vacant ? [...cc.memorial].reverse().find(d => d.type === 'roi') : undefined;
+  const vacant = C.sansTaisho(cc), mort = vacant ? chefMort(cc) : undefined;
   const donne = kitFrom !== null && !!kits.get(kitFrom), preneur = cc.clan.some(m => !kits.get(m.cid));
   const troupes = cc.clan.map(m => {
     const qui = `data-cid="${m.cid}"`, lv = lvOf(m), nk = kits.get(m.cid) || 0;
@@ -636,14 +682,13 @@ function drawCamp() {
     return tuile(k, `data-act="recruit" data-type="${k}"`, troupeIcon(k, 38), S.TYPES[k].name, rankIcon(k, 17), C.PRICES[k], papierTroupe(k, non), `Recruter : ${S.TYPES[k].name}, ${levee(S.TYPES[k].cost)}`, non); }).join('');
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const papierKit = `<div class="dbulle" role="tooltip" id="bulle-kit"><div><b>Kit de soin</b><span>En combat, il rend 3 PV sans coûter le tour. Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus.</span>${kitNon ? `<em>${kitNon}</em>` : ''}</div></div>`;
-  const atSanct = cc.rest?.kind === 'sanctuaire' && !cc.rest.used;
-  sheet(`<div class="campement"><div class="head"><h1>${village ? `Le village ${de(where)} <span class="kj">村</span>` : retraite ? `Retraite ${de(where)} <span class="kj">退</span>` : `Le camp ${de(where)} <span class="kj">陣</span>`}</h1><div class="tresor"><b>${cc.koku}</b> koku ${kokuIcon(24)}${vacant ? '' : redevanceTxt(cc, '')}</div></div>
+  return `<div class="campement">
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
     <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>
     ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta levée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
     <div class="drec">${recrues}${tuile('kit', 'data-act="kit"', `<img src="${imgKit}" alt="">`, 'Kit de soin', '', C.PRICES.kit, papierKit, 'Acheter un kit de soin', kitNon)}</div>
-    <div class="foot"><span class="ped">${village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ferme ? `Levée −1 : ${esc(ferme.name)} reste à la ferme pendant la prochaine bataille.` : ''}</span>${cc.village?.length ? '<button class="btn" data-act="hommes">Les hommes du clan</button>' : ''}${cc.genre ? '' : '<button class="btn" data-act="armes">Les armes du clan</button>'}${atSanct ? '<button class="btn main" data-act="sanct">Retour au sanctuaire</button>' : '<button class="btn main" data-act="map">Retour à la carte</button>'}</div></div>`}`);
+    ${PIED(village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.` : ferme ? `Levée −1 : ${esc(ferme.name)} reste à la ferme pendant la prochaine bataille.` : '')}</div>`}`;
 }
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
@@ -722,20 +767,25 @@ function onClick(e: Event) {
   root().querySelector('.cmot')?.remove();
   if (marche) { marche(); return; }
   const r = root().querySelector('.ouvre'); if (chroOuvre) { chroOuvre = false; if (r?.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { r.classList.remove('ouvre'); return; } } // un clic montre le rouleau entier
-  const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b || b.disabled || !c) return;
+  const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b) { const h = visé(e as MouseEvent); if (h) { jouer('C1'); ouvrirCarnet('hommes'); hommeSel = h.cid; show(); } return; }
+  if (b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
-  if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir
+  if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo|adieu)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
     case 'usage': ouvrirNote(b); return;
-    case 'home': save(); host.village(null); root().hidden = true; host.home(); return;
-    case 'camp': jouer('C11'); armOpen = kitFrom = null; screen = 'camp'; show(); return;
+    case 'home': save(); host.lieu(null); root().hidden = true; host.home(); return;
+    // le carnet
+    case 'camp': case 'carnet': case 'onglet': jouer('C1'); ouvrirCarnet((d.o as Onglet) || 'hommes'); show(); return;
+    case 'carnetFermer': jouer('C1'); screen = carnetDe; show(); return;
+    case 'sous': jouer('B1'); chro.sous = d.s as Vue['sous']; chro.acte = false; show(); return;
+    case 'acte': case 'acteFermer': jouer('B1'); chro.acte = d.act === 'acte'; show(); return;
+    case 'relire': case 'relireFin': jouer('C1'); chro.relire = d.i ? +d.i : null; show(); return;
     // l'histoire (recit.ts)
     case 'recitSuite': tournerPage(); return;
     case 'recitRep': if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); tournerPage(); return;
     case 'recitOtage': R.repondreHeritier(cc, 'oui', cid); tournerPage(); return;
-    case 'acte': jouer('C1'); screen = 'acte'; show(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;
     case 'go': {
       if (selId === null) return;
@@ -755,25 +805,17 @@ function onClick(e: Event) {
     case 'accept': C.accept(cc, pending!); jouer(cc.status === 'gagnee' ? 'C21' : cc.status === 'perdue' ? 'C20' : 'C12'); pending = null; if (!cc.genre && (cc.hiver || cc.status !== 'en_cours')) { save(); lireChronique(null); jouer('C1', { dans: 500 }); return; } if (cc.status === 'en_cours') passer('camp', 'camp'); else screen = 'fin'; save(); show(); return;
     // la chronique de l'année (Hervé, 26/12/2026)
     case 'chronique': jouer('C1'); lireChronique(screen); return;
-    case 'chroAn': jouer('B1'); chroK = +d.k!; show(); return;
+    case 'chroAn': jouer('B1'); if (screen === 'carnet') { chro.k = +d.k!; chro.acte = false; } else chroK = +d.k!; show(); return;
     case 'chroFermer': jouer('C1'); if (!chroDe) { if (cc.hiver) ouvrirHiver(); else { screen = 'fin'; show(); } return; } screen = chroDe; show(); return;
     // l'hiver à Mikawa (Hervé, 26/12/2026)
-    case 'carnet': jouer('C1'); screen = 'carnet'; show(); return;
-    case 'village': jouer('C1'); screen = 'hiver'; show(); return;
-    case 'page': page = PAGES.find(p => p === d.p)!; jouer('B1'); show(); return;
-    // les armes du clan
-    case 'hommes': jouer('C1'); if (screen !== 'armes' && screen !== 'toutes') hommesDe = screen; hommeSel = d.cid ? cid : null; screen = 'hommes'; show(); return;
+    case 'hommes': jouer('C1'); ouvrirCarnet('hommes'); hommeSel = d.cid ? cid : null; show(); return;
     case 'homme': jouer('B1'); hommeSel = cid; show(); return;
-    case 'hommesFermer': jouer('C1'); screen = hommesDe; show(); return;
-    case 'armes': jouer('C1'); armesDe = screen; armeSel = d.arme ? +d.arme : null; screen = 'armes'; show(); return;
+    case 'armes': jouer('C1'); ouvrirCarnet('armes'); armeSel = d.arme ? +d.arme : null; show(); return;
     case 'arme': jouer('B1'); armeSel = +d.arme!; show(); return;
-    case 'toutes': jouer('C1'); screen = 'toutes'; show(); return;
-    case 'armesRetour': jouer('C1'); if (d.arme) armeSel = +d.arme; screen = 'armes'; show(); return;
-    case 'armesFermer': jouer('C1'); screen = armesDe; show(); return;
+    case 'toutes': jouer('C1'); toutes = true; show(); return;
+    case 'armesRetour': jouer('C1'); if (d.arme) armeSel = +d.arme; toutes = false; show(); return;
     case 'confier': act(() => A.confier(cc, +d.arme!, d.cid ? cid : null), 'C15'); return;
-    case 'mort': jouer('B1'); mort = +d.i!; show(); return;
-    case 'adieu': act(() => A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cc.hiver!.adieu?.eleve ?? (A.eleves(cc).find(m => m.type !== 'roi') || A.eleves(cc)[0])?.cid ?? null : null), 'B1'); return;
-    case 'eleve': act(() => A.repondre(cc, 'oui', cid), 'B1'); return;
+    case 'adieu': try { A.repondre(cc, d.r as 'oui' | 'non', d.r === 'oui' ? cid || null : null); } catch (err) { msg = (err as Error).message; } save(); ouvrirHiver(); return; // une question, un seul clic
     case 'choisir': act(() => A.choisir(cc, cid), 'B1'); return;
     case 'appeler': act(() => A.appeler(cc, d.type as S.UnitType), 'C16'); return;
     case 'rendre': act(() => A.renvoyer(cc, cid), 'C18'); return;
@@ -785,11 +827,10 @@ function onClick(e: Event) {
     case 'giveKit': act(() => { C.giveKit(cc, kitFrom!, cid); kitFrom = null; }, 'C13'); return;
     case 'arms': jouer('B1'); armOpen = armOpen === cid ? null : cid; show(); return;
     case 'rearm': act(() => { C.rearm(cc, cid, d.wpn as WeaponKey); armOpen = null; if (!cc.clan.find(m => m.cid === cid)!.neuf) faits = { sabre: /^(wakizashi|katana|nodachi)$/.test(d.wpn!) }; }, 'C15'); return;
-    case 'nommer': act(() => { C.nommer(cc, cid); passer('camp', 'camp'); }, 'C17'); return;
+    case 'nommer': act(() => { C.nommer(cc, cid); passer('camp', 'camp'); if (!scene) screen = 'carnet'; }, 'C17'); return;
     case 'promote': act(() => C.promote(cc, cid), 'C17'); return;
     case 'dismiss': { const m = cc.clan.find(x => x.cid === cid); if (m && sur(b, `Renvoyer ${m.name} ?`)) act(() => C.dismiss(cc, cid), 'C18'); return; }
     case 'repos': if (sur(b, 'Le laisser rentrer ?')) act(() => C.rentrer(cc, cid), 'C18'); return;
-    case 'sanct': armOpen = kitFrom = null; screen = 'sanctuaire'; show(); return;
     case 'recruit': act(() => { const m = C.recruit(cc, d.type as C.Recrue, 'katana'); muette = d.type!; cc.log.push(m.name + ' rejoint ton clan.'); faits = { jeune: estJeune(m) }; }, 'C16'); return;
     case 'visage': jouer('B1'); galerie(cid); return;
     case 'kit': act(() => { C.buyKit(cc); muette = 'kit'; }, 'C13'); return;
@@ -819,4 +860,4 @@ function sur(b: HTMLButtonElement, mot: string) {
 }
 
 /** Pour les tests de bout en bout : état de la campagne et écran affiché. */
-export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, porteLame: () => C.lameEnFace(c!, nodeOf(c!.current!.node))?.name, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen) { if (s === 'arrivee' && c?.current) arrival = C.battle(c); if (s === 'recit') scene ||= R.sceneDue(c!, lieuRecit); screen = s; show(); } };
+export const campDebug = { provinces: C.PROVINCES.map(p => p.name), get c() { return c; }, get screen() { return screen; }, get hidden() { return root().hidden; }, chef() { return C.chef(C.armeeEnnemie(c!, nodeOf(c!.current!.node))).name; }, porteLame: () => C.lameEnFace(c!, nodeOf(c!.current!.node))?.name, guetteurs: (id: number) => E.guetteurs(c!, id), goto(s: Screen | 'armes' | 'toutes' | 'hommes' | 'acte') { if (s === 'armes' || s === 'toutes' || s === 'hommes' || s === 'acte' || s === 'carnet') { const de = screen; ouvrirCarnet(s === 'toutes' ? 'armes' : s === 'acte' ? 'chronique' : s === 'carnet' ? 'hommes' : s, de === 'carnet' ? undefined : de); toutes = s === 'toutes'; chro.acte = s === 'acte'; show(); return; } if (s === 'arrivee' && c?.current) arrival = C.battle(c); if (s === 'recit') scene ||= R.sceneDue(c!, lieuRecit); screen = s; show(); } };

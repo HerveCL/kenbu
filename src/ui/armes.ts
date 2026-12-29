@@ -44,9 +44,8 @@ function lesArmes(c: Campaign): Arme[] { const adieu = c.hiver ? A.armeAdieu(c) 
 /** Le trésor : une arme en grand, les autres en bande. Une arme ordinaire, choisie dans la petite fenêtre, s'y regarde aussi. « Fermer » ramène là d'où l'on vient (camp, village ou carnet). */
 export function armesHtml(c: Campaign, choisie: number | null): string {
   const tout = lesArmes(c), l = tresor(tout), a = tout.find(x => x.id === choisie) || l[0], file = !a || l.includes(a) ? l : parValeur(tout), i = file.indexOf(a);
-  const lien = tout.length ? `<button class="btn" data-act="toutes">Toutes les armes (${tout.length})</button>` : '';
-  const tete = (t: string) => `<div class="arhaut"><h1>${esc(t)}</h1><span>${lien}<button class="btn" data-act="armesFermer">Fermer</button></span></div>`;
-  if (!a) return `<div class="armes">${tete('Le trésor du clan')}<div class="arvide"><p>Ton clan n'a pas encore d'arme précieuse.</p><p>${fr(`Le trésor réunit celles qu'on prend aux chefs ennemis, celles qui gagnent un surnom, les lames anciennes, et celles qui ont livré ${VIEILLE} batailles.`)}</p></div></div>`;
+  const tete = (t: string) => `<h2 class="nomarme">${esc(t)}</h2>`;
+  if (!a) return `<div class="armes"><div class="arvide"><p>Ton clan n'a pas encore d'arme précieuse.</p><p>${fr(`Le trésor réunit celles qu'on prend aux chefs ennemis, celles qui gagnent un surnom, les lames anciennes, et celles qui ont livré ${VIEILLE} batailles.`)}</p></div></div>`;
   const confie = !!c.hiver && A.aConfier(c).some(x => x.id === a.id);
   const fl = (k: 'avant' | 'apres', x?: Arme) => (x ? `<button class="hfl ${k}" data-act="arme" data-arme="${x.id}" aria-label="${esc(T.nomArme(x))}"><svg viewBox="0 0 40 80" aria-hidden="true"><path d="${FLECHE[k]}"/></svg></button>` : '');
   return `<div class="armes">${tete(T.nomArme(a))}<p class="arsens">${[T.sens(a), T.raison(a)].filter(Boolean).map(fr).join(' \u00a0') || '\u00a0'}</p>
@@ -57,9 +56,11 @@ export function armesHtml(c: Campaign, choisie: number | null): string {
       ${confie ? `<section class="arqui2">${confierHtml(c, a)}</section>` : ''}</div>
     ${l.length ? `<h2 class="artresor">Le trésor du clan</h2><div class="arbande${l.length > 7 ? ' serre' : ''}" style="--n:${Math.max(6, l.length)}">${l.map(y => `<button class="arv${y === a ? ' on' : ''}" data-act="arme" data-arme="${y.id}" ${y === a ? 'aria-current="true"' : ''}>${armeSvg(y, 'centre')}<b>${esc(T.nomArme(y))}</b></button>`).join('')}</div>` : ''}</div>${fl('avant', file[i - 1])}${fl('apres', file[i + 1])}`;
 }
+/** Ce que l'en-tête du carnet porte sur cette page : le lien vers toutes les armes. */
+export const lienToutes = (c: Campaign) => { const n = lesArmes(c).length; return n ? `<button class="lvlien" data-act="toutes">Toutes les armes (${n})</button>` : ''; };
 /** La petite fenêtre : toutes les armes du clan, celle de chaque homme comprise ; un clic montre la sienne en grand. */
 export function toutesHtml(c: Campaign, choisie: number | null): string {
   const l = parValeur(lesArmes(c)), t = tresor(l), ou = (a: Arme) => { const p = porteurActuel(a), pour = c.hiver ? A.confieeA(c, a.id) : null; return pour !== null ? `Confié à ${A.homme(c, pour)!.name}` : p ? `Porté par ${p.name}` : 'Au râtelier'; };
   const bloc = (titre: string, x: Arme[]) => (x.length ? `<h2>${titre}</h2><div class="artas">${x.map(a => `<button class="arv${a.id === choisie ? ' on' : ''}" data-act="armesRetour" data-arme="${a.id}">${armeSvg(a, 'centre')}<b>${esc(T.nomArme(a))}</b><small>${esc(ou(a))}</small></button>`).join('')}</div>` : '');
-  return `<div class="armes artoutes"><div class="arhaut"><h1>Toutes les armes du clan</h1><button class="btn" data-act="armesRetour">Retour au trésor</button></div><div class="ardefile">${bloc('Le trésor', t)}${bloc('Les autres', l.filter(a => !t.includes(a)))}</div></div>`;
+  return `<div class="armes artoutes"><div class="ardefile">${bloc('Le trésor', t)}${bloc('Les autres', l.filter(a => !t.includes(a)))}</div></div>`;
 }

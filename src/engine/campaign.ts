@@ -2,6 +2,7 @@
  * 8 étapes (6 au départ, 8 depuis le 21/12/2026 au soir : trop court) sur une carte mixte (1re bataille et château fixes, provinces du milieu tirées au hasard), vraies provinces et clans inventés,
  * clan qui dure (XP, blessures, mort définitive), koku, un taishō qui la mène et qu'un survivant remplace s'il meurt, mode Honneur en option.
  * Les règles d'une bataille ne changent pas : la campagne prépare la partie (newGame) et en tire les conséquences (settle). */
+import type { Moment } from './moments';
 import type { LieuUsage, UsageKey } from './usages';
 import {
   type AiLevel, type ClanEntry, type CombatReport, type Game, type Hex, type Objective, type ObjectiveKind, type Player, type TerrainKey, type UnitType, type WeaponKey, type WoundKey,
@@ -110,6 +111,8 @@ export interface Hiver {
   adieu?: { cid: number; raison: 'veteran' | 'blesse'; reponse?: 'oui' | 'non'; eleve?: number | null; homme: Member };
   /** Ceux qui partent au printemps (cid). */
   partent: number[];
+  /** Armes que le joueur a choisi de laisser au râtelier cet hiver. */
+  laissees?: number[];
   /** Armes du râtelier confiées cet hiver : chacune à un homme (cid) ; appliqué au départ. */
   armes?: { arme: number; cid: number }[];
   /** Les hommes neufs que le domaine propose, un par troupe, avec leur visage et leur nom (Hervé, 27/12/2026). */
@@ -146,6 +149,8 @@ export interface Campaign {
   /** Bilan des années finies, clans rivaux et chefs ennemis déjà rencontrés les années d'avant. */
   annees?: { annee: number; gagnee: boolean; rival: string }[]; anciensChefs?: string[];
   /** La chronique (chronique.ts) : faits de l'année en cours, années finies, et nom sous lequel les images des coups décisifs sont rangées. */
+  /** Pages d'histoire tournées cette année, pour les relire (moments.ts) ; rangées avec l'année dans `chroniques`. */
+  moments?: Moment[];
   chronique?: Fait[]; chroniques?: Chronique[]; cle?: number;
   status: 'en_cours' | 'gagnee' | 'perdue'; lostWhy?: string;
   /** Dernier enregistrement (absent : avant le 27/12/2026) : l'accueil range les parties de la plus récente à la plus ancienne. */

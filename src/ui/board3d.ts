@@ -1,6 +1,7 @@
 /* Kenbu – plateau en relief (Three.js) : socle de bois sombre, collines en terrasses, marais en eau, bambouseraies schématiques,
    pions en bois laqué, lumière rasante chaude, ombres longues, brume de profondeur.
    Affichage seulement : les règles restent dans src/engine. On ne redessine que quand quelque chose change. */
+import { dresserCamp, plierCamp, type Campement } from './camp3d';
 import { aspectAdverse, RANK_COL, TEAM } from './blason';
 import { MONT } from './decorfin';
 import * as THREE from 'three';
@@ -432,6 +433,20 @@ export class Board3D {
   /** Vue fixe, posée comme un tableau (l'hiver à Mikawa) : ni grille, ni zones, ni caméra du joueur ; null : retour à la vue de bataille. */
   cadrer(v: VueFixe | null) { if (v === this.fixe) return; this.fixe = v; this.finOuverture?.(); this.camera.fov = v?.fov ?? 30; this.fit(); }
   private fixe: VueFixe | null = null;
+  /** Toiles et feux du camp, posés sur le sol du lieu (campagne) ; null : on plie le camp. */
+  camper(c: Campement | null) {
+    if (c === this.campement) return; this.campement = c; if (this.camp) { plierCamp(this.camp); this.camp = null; }
+    if (c) this.scene.add(this.camp = dresserCamp(c, (x, z) => this.sol?.(x, z) ?? 0, matchMedia('(prefers-reduced-motion: reduce)').matches)); this.request();
+  }
+  private campement: Campement | null = null; private camp: THREE.Group | null = null;
+  /** Le pion dont la silhouette est sous ce point de l'écran, et où finit sa tête : sans interroger les figurines, trop fines pour suivre la souris. */
+  pionSous(x: number, y: number): { id: number; x: number; y: number } | null {
+    let vu: { id: number; x: number; y: number; z: number } | null = null;
+    this.pawns.forEach((e, id) => {
+      const pied = this.toScreen(e.to), tete = this.toScreen(e.to.clone().add(new THREE.Vector3(0, e.h * e.obj.scale.x, 0))), h = pied.y - tete.y, z = e.to.distanceTo(this.camera.position);
+      if (Math.abs(x - pied.x) < h * 0.3 && y > tete.y && y < pied.y + h * 0.08 && (!vu || z < vu.z)) vu = { id, x: tete.x, y: tete.y, z };
+    }); return vu;
+  }
   get vueFixe() { return !!this.fixe; }
   private applyView() {
     ['grille', 'zones'].forEach(n => { const o = this.decor?.getObjectByName(n); if (o) o.visible = !this.fixe; });

@@ -56,11 +56,11 @@ function carte(faits: Fait[]): string {
 }
 const pl = (n: number, un: string, des: string) => (n > 1 ? des : un);
 /** Ce que chaque homme parti est devenu, en portraits. Les otages rentrent avec l'hiver, juste après cette page ; si la partie s'arrête là, ils sont encore chez l'autre. */
-function hommes(c: Campaign, a: Chronique): string {
+function hommes(c: Campaign, a: Chronique, carnet = false): string {
   const b = a.hommes, morts = mortsDe(a), finie = c.status !== 'en_cours' && a === c.chroniques!.at(-1), n = morts.length + (b ? b.rentres.length + b.blesses.length + b.otages.length : 0);
-  const groupe = (cls: string, nom: string, l: Homme[]) => (l.length ? `<div class="chg ${cls}"><b>${nom}</b><div>${l.map(m => `<span title="${esc(m.name)}${cls ? `, mort en ${esc(m.province)}` : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 66, false, true)}<em>${cls ? '† ' : ''}${esc(m.name)}</em></span>`).join('')}</div></div>` : '');
+  const groupe = (cls: string, nom: string, l: Homme[]) => (l.length ? `<div class="chg ${cls}"><b>${nom}</b><div>${l.map(m => `<span title="${esc(m.name)}${cls ? `, mort en ${esc(m.province)}` : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 66, false, true)}<em>${cls ? '† ' : ''}${esc(m.name)}</em>${cls && carnet ? `<small>${m.province ? 'en ' + esc(m.province) : ''}</small>` : ''}</span>`).join('')}</div></div>` : '');
   return `<div class="chh${n > 9 ? ' serre' : ''}">${b ? groupe('', pl(b.rentres.length, 'Rentré avec l\'armée', 'Rentrés avec l\'armée'), b.rentres) + groupe('', pl(b.blesses.length, 'Blessé, rentré plus tôt', 'Blessés, rentrés plus tôt'), b.blesses)
-    + groupe('', finie ? pl(b.otages.length, 'Encore otage', 'Encore otages') : pl(b.otages.length, 'Otage, libéré cet hiver', 'Otages, libérés cet hiver'), b.otages) : ''}${groupe('mort', pl(morts.length, 'Mort', 'Morts'), morts) || (b ? '' : '<p>Aucun mort cette année.</p>')}</div>`;
+    + groupe('', finie ? pl(b.otages.length, 'Encore otage', 'Encore otages') : pl(b.otages.length, 'Otage, libéré cet hiver', 'Otages, libérés cet hiver'), b.otages) : ''}${groupe('mort', pl(morts.length, 'Mort', 'Morts') + (carnet ? ' cette année' : ''), morts) || (b && !carnet ? '' : '<p>Aucun mort cette année.</p>')}</div>`;
 }
 const FL = (cls: string, k: number, an: number, d: string) => `<button class="hfl ${cls}" data-act="chroAn" data-k="${k}" aria-label="Année ${an}"><svg viewBox="0 0 34 68"><path d="${d}"/></svg></button>`;
 export function chroniqueHtml(c: Campaign, k: number, ouvre: boolean): string {
@@ -68,8 +68,14 @@ export function chroniqueHtml(c: Campaign, k: number, ouvre: boolean): string {
   return `<div class="chro${ouvre ? ' ouvre' : ''}${l.length > 1 ? ' plus' : ''}"><div class="chombre"></div>
     <section class="chfeuille" aria-label="${titre(a.an)}${a.hommes ? '. ' + resume(a).join(' ') : ''}"><div class="chhaut"><h1>${titre(a.an)}</h1><p>${fr(texteFin(a))}</p><button class="chfermer" data-act="chroFermer">Fermer</button></div>
       <div class="chcorps">${faits.length ? carte(faits) : ''}<div class="chgr">${faits.map((f, i) => etape(c, a.an, f, i)).join('')}</div></div>
-      <div class="chbas">${hommes(c, a)}${a.armes.map(x => `<figure>${armeSvg(x)}<figcaption>${esc(nomPrise(x))}</figcaption></figure>`).join('')}</div></section>
+      <div class="chbas">${hommes(c, a)}${armesHtml(a)}</div></section>
     <i class="chb g"></i><i class="chb d"></i>${av ? FL('avant', k - 1, av.an, 'M27 7 9 34l18 27') : ''}${ap ? FL('apres', k + 1, ap.an, 'M7 7l18 27L7 61') : ''}</div>`;
+}
+const armesHtml = (a: Chronique) => a.armes.map(x => `<figure>${armeSvg(x)}<figcaption>${esc(nomPrise(x))}</figcaption></figure>`).join('');
+/** « Les batailles », dans le carnet : la même page sans son rouleau (Hervé, 29/12/2026) ; pour l'année en cours aussi. */
+export function corpsChronique(c: Campaign, a: Chronique): string {
+  const faits = a.faits.slice(0, 8);
+  return `<div class="chro dans">${faits.length ? `<div class="chcorps">${carte(faits)}<div class="chgr">${faits.map((f, i) => etape(c, a.an, f, i)).join('')}</div></div>` : '<p class="chrien">Aucune bataille encore cette année.</p>'}<div class="chbas">${hommes(c, a, true)}${armesHtml(a)}</div></div>`;
 }
 /** La gravure, seulement autour de la route de l'année. */
 async function peindreCarte(cv: HTMLCanvasElement, seed: number) {
