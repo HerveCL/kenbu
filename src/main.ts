@@ -67,8 +67,8 @@ import { commandes, reglerCommandes, type Vitesse } from './ui/commandes';
 import { QUALITES, dejaPropose, guetterLenteur, noterPropose, qualiteOn, reglerQualite, type Qualite } from './ui/qualite';
 import { legerOn } from './ui/leger';
 import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/options';
-import { initCampaign, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost, type VueLieu } from './ui/campagne';
-import { min, parties, PLACES as MAX_PARTIES, quand, resumeBataille, resumeCampagne, type Resume } from './ui/parties';
+import { initCampaign, essayerCampagne, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost, type VueLieu } from './ui/campagne';
+import { ESSAI as ESSAI_ANNEE, lireCampagne, min, parties, PLACES as MAX_PARTIES, quand, resumeBataille, resumeCampagne, type Resume } from './ui/parties';
 import * as Camp from './engine/campaign';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
@@ -1570,7 +1570,9 @@ function ouvrirAtelier() {
       A.active = a.id; A.idx = A.order.indexOf(a.id); arenaNo++; arena = { c, A, prev: null, done: false }; coupEssai = busy = true; document.body.classList.add('atelier-coup'); suivreCadence(); render();
     },
     jouerCoup(e) { if (!arena || !a3d || !coupEssai) return false; a3d.sceneVoulue = e.scene; Arena.doAttack(arena.A, 951); arenaTick(); return a3d.enScene(); },
-    quitter: quitterAtelier, guide: essayerGuide, embuscade: essayerEmbuscade, usages: () => ouvrirUsages(undefined, true),
+    quitter: quitterAtelier, guide: essayerGuide, essai: !!lireCampagne(undefined, ESSAI_ANNEE),
+    annee(faire) { quitterAtelier(); $('modalBody').innerHTML = ''; hideAccueil(); essayerCampagne(faire && faire(aiLevel)); },
+    embuscade: essayerEmbuscade, usages: () => ouvrirUsages(undefined, true),
   }); }).catch(() => { atelier = null; showAccueil('L\'atelier des décors n\'a pas pu se charger.'); });
 }
 /** Fin d'un coup décisif de l'atelier : le jeu tire de nouveau ses scènes lui-même. */
