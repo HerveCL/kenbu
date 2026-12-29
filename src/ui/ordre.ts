@@ -21,11 +21,12 @@ export function texteOrdre(c: Campaign, s: SceneOrdre): string[] {
       'Il l\'a respectée. Au matin, le reste de leur armée tenait l\'autre rive. Nous n\'entrerons pas en Suruga par ici.',
       'Il faut passer par les montagnes, puis revenir par l\'est. Le taishō compte huit mois.'];
     case 'lettre': return ['J\'ai écrit à Doan, le seigneur des Mitsuboshi. Je lui ai dit que je serais en Suruga avant la fin de l\'hiver, et par quelle route.',
-      'Sa réponse est arrivée neuf jours plus tard. Il me remercie de l\'avoir prévenu. Il m\'indique aussi les villages où l\'eau est bonne, pour mes hommes.', 'J\'ai fait goûter l\'eau du premier village. Elle est bonne.'];
+      'L\'usage est d\'annoncer la guerre à celui qu\'on va combattre. Il n\'oblige pas à donner sa route. Je l\'ai fait parce que Doan a refusé de m\'accuser l\'an dernier, et pour que ses villages aient le temps de mettre les familles à l\'abri.',
+      'Sa réponse est arrivée neuf jours plus tard. Il me remercie de l\'avoir prévenu. Il m\'indique aussi les villages où l\'eau est bonne, pour mes hommes.'];
     case 'vivres': return ['Il nous reste du riz pour quatre jours. Les clans d\'ici ont reçu l\'ordre de nous laisser passer, pas celui de nous nourrir. J\'ai interdit de prendre quoi que ce soit dans les fermes.',
       `Les villages acceptent de vendre. Le taishō a fait le compte : ${VIVRES} koku pour des rations entières.`];
     case 'offre': return ['Doan propose de payer l\'impôt cet hiver, en entier, dès qu\'il aura été lu dans ses villages. Leur loi ne demande rien de plus. J\'ai fait porter sa lettre au shogun le jour même.',
-      'La réponse est arrivée. Le shogun refuse. Son ordre passe avant la loi d\'un clan, et la guerre continue.', 'J\'ai écrit à Doan pour le lui dire. Ma lettre tenait en deux lignes.'];
+      'La réponse est arrivée. Le shogun refuse. Son ordre passe avant la loi d\'un clan, et la guerre continue.'];
     case 'moisson': return ['Le riz est mûr, et la route passe au milieu des champs. Trois villages me demandent d\'attendre dix jours, le temps de tout couper. Si nous passons maintenant, nous écraserons une partie de la récolte.',
       'Le taishō a fait un autre compte. En dix jours, Doan aura le temps de recevoir des hommes.'];
     case 'exigence': return ['Une deuxième lettre du shogun. Quand les Mitsuboshi seront battus, Doan devra mourir.',

@@ -112,7 +112,7 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
     // deuxième année, « L'ordre »
     case 'mandat': return ['L\'ordre du shogun', 'Je dois soumettre les Mitsuboshi. Leur loi interdit un impôt qui n\'a pas été annoncé dans les villages.'];
     case 'treve': return ['La trêve', 'Gyobu a demandé une trêve pour relever les morts. Il l\'a respectée.'];
-    case 'lettre': return ['La lettre à Doan', 'J\'ai prévenu Doan de notre arrivée. Il nous a indiqué où l\'eau est bonne.'];
+    case 'lettre': return ['La lettre à Doan', 'J\'ai prévenu Doan de notre arrivée, parce qu\'il avait refusé de m\'accuser. Il nous a indiqué où l\'eau est bonne.'];
     case 'vivres': return ['Le riz de l\'armée', r === 'oui' ? 'J\'ai acheté du riz aux villages.' : 'J\'ai réduit les rations.'];
     case 'offre': return ['L\'offre de Doan', 'Doan propose de payer cet hiver, comme sa loi le demande. Le shogun refuse.'];
     case 'moisson': return ['La moisson', r === 'oui' ? 'Nous avons attendu la fin de la moisson. Doan a reçu des hommes.' : 'Nous sommes passés avant la moisson. Les villages ont fermé leurs portes.'];
