@@ -698,7 +698,7 @@ const LIEU: Record<'bataille' | 'elite' | 'chateau', string> = { bataille: 'Bata
 /** « au pied du mont Fuji », à la suite du nom de la province. */
 const repere = (p: string) => { const r = C.REPERES[p]; return r ? `<span class="repere">${r.charAt(0).toLowerCase()}${r.slice(1)}</span>` : ''; };
 /** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, puis le combat en quelques lignes
- *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026 ; sans sa vie, trop à lire : Hervé, 28/12/2026). Village : ce qui t'y attend. */
+ *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026 ; sa vie seulement à la dernière bataille de l'année, celle du seigneur qu'on est venu battre : Hervé, 29/12/2026). Village : ce qui t'y attend. */
 function drawArrival() {
   const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]) as MapNode & { kind: Exclude<C.NodeKind, 'sanctuaire'> };
   const pied = (t: string) => `<div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${t}</button></div>`;
@@ -718,6 +718,7 @@ function drawArrival() {
     <div class="lieu"><span class="kj">${KIND_KJ[n.kind]}</span><span>${LIEU[n.kind]}${n.kind === 'chateau' ? '' : ' '}<b>${esc(n.province)}</b></span><span class="kj pk">${KANJI[n.province] || ''}</span>${repere(n.province)}</div>
     <h1>${esc(m.name!)}</h1>
     <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
+    ${n.kind === 'chateau' && m.type === 'roi' ? `<p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>` : ''}
     <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Levée ${C.leveeEnnemie(cc, n)}</span>`)}${ligne('Au combat', esc(fr(habitudes(n, army.some(e => e.type === 'roi')))))}${lame ? ligne('À reprendre', `${esc(nomArme(lame))}${lame.surnom ? `, l'arme ${deNom(esc(cc.current!.lame!.nom))},` : ''} est aux mains ${deNom(esc(porte!.name))}, ${S.TYPES[porte!.type].name.toLowerCase()}.<br>Tue-le et gagne la bataille pour la reprendre.`) : ''}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
   </div></div>${pied('Au combat')}`);
 }
