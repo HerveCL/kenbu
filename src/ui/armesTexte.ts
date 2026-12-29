@@ -45,7 +45,7 @@ export const courte = (a: Arme) => { if (a.surnom) return courteAvecNom(a); cons
 export function quoi(a: Arme): string {
   if (!estLame(a.type)) return AUTRE[a.facture]!.quoi;
   const p = ` Poignée de ${POIGNEE[a.poignee!]}.`, nom = WEAPONS[a.type].name;
-  return { serie: `Lame faite en série pour les armées (taba-gatana).${p}`, commande: `${nom} forgé sur commande (chūmon-uchi), signé.${p}`, raccourcie: `Ancienne lame raccourcie (suriage), sans signature. On devine sa forge, on n'en est jamais sûr.`, renom: `Lame de renom (meibutsu), prise au château du clan ${a.chateau}.` }[a.qualite];
+  return { serie: `Lame faite en série pour les armées (taba-gatana).${p}`, commande: `${nom} forgé sur commande (chūmon-uchi), signé.${p}`, raccourcie: `Ancienne lame raccourcie (suriage), sans signature. On devine sa forge, on n'en est jamais sûr.`, renom: `Lame de renom (meibutsu), prise ${a.site ? a.site + ', tenue par le' : 'au château du'} clan ${a.chateau}.` }[a.qualite];
 }
 /** Seules les lames de renom comptent au combat. */
 export const effet = (a: Arme) => (a.qualite === 'renom' ? 'DÉG +1 au premier coup de chaque combat' : '');

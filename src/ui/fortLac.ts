@@ -24,8 +24,9 @@ export const PONT = { v: -1.72, h: 1.3, long: 2.7 };
 export const DEBARCADERE = duFort(0, PONT.v - PONT.long / 2 - 0.1);
 
 /** Distance à la rive : positive sur la terre ferme, négative dans l'eau (le fort n'y compte pas). */
-export function rive(x: number, z: number) {
-  let m = 99, zr = 0; for (let i = 0; i + 1 < RIVE.length; i++) { const [ax, az] = RIVE[i], [bx, bz] = RIVE[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
+export const rive = (x: number, z: number) => distRive(RIVE, x, z);
+export function distRive(l: P2[], x: number, z: number) {
+  let m = 99, zr = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
     m = Math.min(m, Math.hypot(x - ax - ux * t, z - az - uz * t)); if (x >= ax && x < bx) zr = az + uz * (x - ax) / ux; }
   return z > zr ? m : -m;
 }
@@ -45,7 +46,7 @@ export const flanc = (x: number, z: number) => { const e = enceinte(x, z); retur
 export interface Outils { cx: number; fond: number; hf(x: number, z: number): number; bois(g: THREE.BufferGeometry, clair?: number): void; bruit(x: number, z: number, k?: number): number; hiver: boolean; vagues?: THREE.Texture; soleil?: THREE.Vector3 }
 
 /** Barque à fond plat : coque en larges planches, arrière carré, avant relevé, deux bancs, une rame couchée. */
-function barque(o: Outils, x: number, z: number, rot: number, s = 1) {
+export function barque(o: Outils, x: number, z: number, rot: number, s = 1) {
   const pl = (g: THREE.BufferGeometry, k = 1) => o.bois(g.scale(s, s, s).rotateY(rot).translate(x + o.cx, LAC_Y + 0.01, z + o.fond), k);
   const N = 9, coupe = (i: number) => { const t = i / N, l = 0.27 * (t < 0.55 ? 0.86 + 0.14 * t / 0.55 : Math.pow(1 - (t - 0.55) / 0.45, 0.7)) + 0.012, y = 0.2 * Math.pow(Math.max(0, t - 0.45) / 0.55, 2); return { x: -1.05 + 2.1 * t, l, b: l * 0.68, y, h: y + 0.23 + 0.05 * t }; };
   const p: number[] = [], uv: number[] = [], quad = (a: number[], b: number[], c: number[], d: number[], u: number, v: number) => { p.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(v, u, v, u + 0.11, v + 0.2, u + 0.11, v, u, v + 0.2, u + 0.11, v + 0.2, u); };
@@ -58,7 +59,7 @@ function barque(o: Outils, x: number, z: number, rot: number, s = 1) {
   pl(new THREE.BoxGeometry(1.35, 0.025, 0.035).rotateY(0.09).translate(-0.12, 0.27, 0.1), 1.6);
 }
 /** Palissade : pieux serrés et inégaux, taillés en pointe, deux traverses du côté du fort. */
-function palissade(o: Outils, a: P2, b: P2, graine: number) {
+export function palissade(o: Outils, a: P2, b: P2, graine: number) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.15), r = E.rng(graine), ry = -Math.atan2(b[1] - a[1], b[0] - a[0]);
   for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t + o.cx, z = a[1] + (b[1] - a[1]) * t + o.fond, y = o.hf(x, z) - 0.1, h = 0.66 + r() * 0.13, q = 0.06 + r() * 0.012;
     o.bois(new THREE.CylinderGeometry(q * 0.94, q, h, 6, 1, true).translate(0, h / 2, 0).rotateZ((r() - 0.5) * 0.05).rotateY(r() * 6).translate(x, y, z), 1.15 + r() * 0.6); o.bois(new THREE.ConeGeometry(q * 0.94, 0.11, 6, 1, true).translate(0, h + 0.055, 0).rotateY(r() * 6).translate(x, y, z), 1.7 + r() * 0.3); }
@@ -70,17 +71,19 @@ function soutien(o: Outils, a: P2, b: P2, graine: number) {
   for (let i = 0; i <= n; i++) { const t = i / n, h = 0.62 + r() * 0.14, q = 0.075 + r() * 0.018; o.bois(new THREE.CylinderGeometry(q * 0.93, q, h, 7, 1).translate(0, h / 2, 0).rotateZ((r() - 0.5) * 0.06).rotateY(r() * 6).translate(a[0] + (b[0] - a[0]) * t + o.cx, LAC_Y - 0.3, a[1] + (b[1] - a[1]) * t + o.fond + (r() - 0.5) * 0.04), 0.95 + r() * 0.5); }
 }
 /** Corbeille à feu (kagaribi) : trois perches liées, une corbeille de fer, des bûches ; allumée à la nuit tombée. Rend la place de la flamme. */
-function corbeille(o: Outils, [x, z]: P2) {
+export function corbeille(o: Outils, [x, z]: P2) {
   const X = x + o.cx, Z = z + o.fond, y = o.hf(X, Z) - 0.04, H = 0.62;
   for (let i = 0; i < 3; i++) o.bois(new THREE.CylinderGeometry(0.018, 0.022, H * 1.12, 5, 1, true).translate(0, H * 0.56, 0).rotateZ(0.34).translate(0.19, 0, 0).rotateY(i * 2.094 + 0.4).translate(X, y, Z), 0.9);
   o.bois(new THREE.CylinderGeometry(0.15, 0.085, 0.15, 9, 1, true).translate(X, y + H + 0.02, Z), 0.3); for (let i = 0; i < 4; i++) o.bois(new THREE.CylinderGeometry(0.026, 0.026, 0.27, 5).rotateZ(1.35).rotateY(i * 0.8).translate(X, y + H + 0.07 + i * 0.022, Z), 1.1);
   return { x: X, y: y + H + 0.27 - 0.8 * 0.62, z: Z, h: 0.8 };
 }
 /** L'eau : transparente au bord, sombre au large ; l'hiver, un liseré de glace pâle contre la rive. */
-function lac(o: Outils) {
-  const xs: number[] = [], zs: number[] = []; for (let x = -27; x <= 27; x += 0.24) xs.push(x); for (let z = 11; z > -21; z -= z > -6 ? 0.24 : 0.8) zs.push(z);
-  const P: number[] = [], C: number[] = [], F: number[] = [], N: number[] = [], I: number[] = [], H = new Float32Array(xs.length * zs.length), L = new Uint8Array(xs.length * zs.length) /* 1 : au bord du lac ; les creux des marais du champ ont déjà leur eau */, peu = new THREE.Color(o.hiver ? 0x87928f : 0x82907c), creux = new THREE.Color(o.hiver ? 0x4d5f66 : 0x4c625f), glace = new THREE.Color(0xc9d0cf), c = new THREE.Color();
-  zs.forEach((z, j) => xs.forEach((x, i) => { L[j * xs.length + i] = +(rive(x, z) < 1.1); const X = x + o.cx, Z = z + o.fond, p = LAC_Y - (H[j * xs.length + i] = o.hf(X, Z)), f = ad(0, 0.5, p), g = o.hiver ? (1 - ad(0.13, 0.17, p + (o.bruit(X * 1.7, Z * 1.7, 75) - 0.5) * 0.26 + (o.bruit(X * 5, Z * 5, 77) - 0.5) * 0.08)) * 0.62 : 0;
+const lac = (o: Outils) => etendue(o, rive, { peu: o.hiver ? 0x87928f : 0x82907c, creux: o.hiver ? 0x4d5f66 : 0x4c625f, bord: 0xc9d0cf, large: 0.17, fort: o.hiver ? 0.62 : 0 });
+/** Lac ou mer : `bord`, `large`, `fort` = le liseré contre la rive, glace d'un lac ou écume d'une mer. */
+export function etendue(o: Outils, rive: (x: number, z: number) => number, t: { peu: number; creux: number; bord: number; large: number; fort: number; /** la mer va plus loin qu'un lac */ mer?: boolean }) {
+  const xs: number[] = [], zs: number[] = []; for (let x = -27; x <= 27; x += 0.24) xs.push(x); for (let z = 11; z > -21; z -= z > -6 ? 0.24 : 0.8) zs.push(z); if (t.mer) { for (let i = 1; i < 9; i++) { xs.unshift(-27 - i * 4); xs.push(27 + i * 4); } for (let z = -24; z > -62; z -= 4) zs.push(z); }
+  const P: number[] = [], C: number[] = [], F: number[] = [], N: number[] = [], I: number[] = [], H = new Float32Array(xs.length * zs.length), L = new Uint8Array(xs.length * zs.length) /* 1 : au bord du lac ; les creux des marais du champ ont déjà leur eau */, peu = new THREE.Color(t.peu), creux = new THREE.Color(t.creux), glace = new THREE.Color(t.bord), c = new THREE.Color();
+  zs.forEach((z, j) => xs.forEach((x, i) => { L[j * xs.length + i] = +(rive(x, z) < 1.1); const X = x + o.cx, Z = z + o.fond, p = LAC_Y - (H[j * xs.length + i] = o.hf(X, Z)), f = ad(0, 0.5, p), g = t.fort ? (1 - ad(t.large - 0.04, t.large, p + (o.bruit(X * 1.7, Z * 1.7, 75) - 0.5) * 0.26 + (o.bruit(X * 5, Z * 5, 77) - 0.5) * 0.08)) * t.fort : 0;
     c.copy(peu).lerp(creux, f).lerp(glace, g); P.push(X, -Z, 0); C.push(c.r, c.g, c.b, ad(-0.01, 0.05, p) * (0.6 + 0.36 * Math.max(f, g))); F.push(0.6 * f * (1 - g)); N.push(0, 0, 1); }));
   const w = xs.length; for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < w; i++) { const a = j * w + i, b = a + 1, d = a + w, e = d + 1; if (L[a] && L[b] && L[d] && L[e] && Math.min(H[a], H[b], H[d], H[e]) < LAC_Y) I.push(a, b, d, b, e, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aEau', new THREE.Float32BufferAttribute(C, 4)); g.setAttribute('aProf', new THREE.Float32BufferAttribute(F, 1)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I);

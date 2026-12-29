@@ -8,6 +8,7 @@ import * as E from './estampe3d';
 import { saisonOn } from './saisons';
 import { coursDuTorrent, pierresDuTorrent, torrent, type TorrentIn } from './torrent3d';
 import type { Lieu } from './lieux';
+import { barrage, construireBarriere, falaise, paroi, rivage, solDeKiyomi } from './barriereKiyomi';
 import { construireFort, type Feu, DEBARCADERE, enceinte, flanc, rive, solDuLac } from './fortLac';
 import type { ObjetKey, Pose } from './objets3d';
 import type { TerrainKey } from '../engine/board';
@@ -21,12 +22,13 @@ const CHEMIN: Record<Lieu, P2[][]> = {
   hameau: [[[0, -0.4], [0, -1.7], [0.6, -3.2], [1.6, -4], [5, -4.4], [9, -4.6], [12, -2.6], [13.4, 1], [15.5, 5], [19, 10]], [[1.6, -4], [-2, -4.3], [-6, -4.2], [-10, -4.6], [-15, -4], [-26, -6]], [[1.9, -4.1], [2.6, -6.4], [3.4, -9.5], [3, -13], [5, -20]]],
   torrent: [[[0, -0.4], [0, -1.7], [1, -3.2], [3.6, -4.6], [7, -5.4], [10, -7.4], [11, -10], [14, -13]], [[1.4, -3.5], [-3, -3.6], [-5.4, -2.95], [-7.1, -2.65], [-8.75, -3.2], [-10.4, -3.75], [-14, -4.2], [-22, -5]]],
   fort: [[[0, -0.4], [0, -1.6], [-3, -1.55], [-6.5, -1.5], [-9.5, -0.4], [-13, 1.8], [-20, 5]], [DEBARCADERE, [7.8, 2.5], [9.1, 4.5], [12, 6.4], [20, 9.4]]],
+  barriere: [[[0, -0.4], [0, -1.35], [3, -1.4], [5.9, -0.95], [7.7, 0.25], [8.45, -0.2], [8.95, -1.5], [9.6, -3], [11, -5.4], [13.4, -9], [17, -14]], [[0, -1.35], [-3, -1.3], [-6.5, -1.2], [-9.5, -0.2], [-13, 2], [-20, 5.5]]],
 };
 const EAU: P2[] = [[-3, -15], [-4.4, -11.5], [-6.6, -9], [-7.6, -6.8], [-8.2, -4.8], [-8.9, -2.8], [-11.2, -0.2], [-12, 3], [-14, 6], [-13.5, 10], [-16, 14]];
 const TERRASSE: Record<Lieu, [number, number, number, number, number][]> = { // x, z, hauteur, demi-largeur, demi-profondeur
   temple: [[9.1, -2.1, 0.4, 2.5, 2.4]],
   hameau: [[-3.9, -6.3, 0.5, 2.5, 1.7], [5.6, -6.6, 0.6, 2.5, 1.7], [0.4, -8.8, 0.95, 2.3, 1.8], [10.6, -6.9, 0.8, 2.3, 1.8], [9.5, -1.9, 0.4, 2.3, 2]],
-  torrent: [], fort: [],
+  torrent: [], fort: [], barriere: [],
 };
 const dseg = (x: number, z: number, l: P2[]) => { let m = 99; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz))); m = Math.min(m, Math.hypot(x - ax - ux * t, z - az - uz * t)); } return m; };
 const lisse = (l: P2[], n: number): P2[] => new THREE.CatmullRomCurve3(l.map(a => new THREE.Vector3(a[0], 0, a[1]))).getPoints(n).map(p => [p.x, p.z]);
@@ -40,7 +42,7 @@ export function abordsDe(lieu: Lieu, b: Cadre, bruit: (x: number, z: number, k?:
   const loc = (X: number, Z: number): P2 => [X - b.cx, Z - b.fond], auLac = (X: number, Z: number): P2 => [X - b.cx - plusLarge(b), Z - b.fond];
   const chemin = (X: number, Z: number) => { const [x, z] = loc(X, Z); if (z > 6) return 99; return Math.min(...chemins.map(l => dseg(x, z, l))) + (bruit(X * 1.6, Z * 1.6, 41) - 0.5) * 0.3; };
   /** distance au torrent ; au bord du lac, à sa rive (0,9 : les pieds dans l'eau) */
-  const riviere = (X: number, Z: number) => { if (lieu === 'fort') { const [x, z] = auLac(X, Z); return enceinte(x, z) > -0.1 ? 99 : rive(x, z) + 0.9 + (bruit(X * 1.1, Z * 1.1, 71) - 0.5) * 0.55; } if (lieu !== 'torrent') return 99; const [x, z] = loc(X, Z); return dseg(x, z, eau) + (bruit(X * 1.1, Z * 1.1, 42) - 0.5) * 0.5; };
+  const riviere = (X: number, Z: number) => { if (lieu === 'fort') { const [x, z] = auLac(X, Z); return enceinte(x, z) > -0.1 ? 99 : rive(x, z) + 0.9 + (bruit(X * 1.1, Z * 1.1, 71) - 0.5) * 0.55; } if (lieu === 'barriere') return rivage(...auLac(X, Z)) + 0.9 + (bruit(X * 1.1, Z * 1.1, 71) - 0.5) * 0.55; if (lieu !== 'torrent') return 99; const [x, z] = loc(X, Z); return dseg(x, z, eau) + (bruit(X * 1.1, Z * 1.1, 42) - 0.5) * 0.5; };
   const pente = (X: number, Z: number) => { const [x, z] = loc(X, Z), u = -z, s = Math.abs(x) - b.demi;
     let h = ad(2, 13, u) * (lieu === 'hameau' ? 1.9 : 3.4) * (0.72 + bruit(X * 0.13, Z * 0.13, 43) * 0.6);
     h += ad(2.5, 11, s) * (0.5 + bruit(X * 0.15, Z * 0.15, 44) * 2.1) * (lieu === 'torrent' && x < 0 ? 0.35 : 1);
@@ -52,12 +54,13 @@ export function abordsDe(lieu: Lieu, b: Cadre, bruit: (x: number, z: number, k?:
     const c = chemin(X, Z); h -= 0.13 * (1 - ad(0.25, 0.85, c));
     for (const [tx, tz, th, a, p] of terrasses) h += (th - h) * (1 - ad(0.72, 1.35, Math.hypot((x - tx) / a, (z - tz) / p)));
     if (lieu === 'fort') return solDuLac(...auLac(X, Z), h, bruit) * ad(1.15, 1.9, dmin);
+    if (lieu === 'barriere') return solDeKiyomi(...auLac(X, Z), h, bruit) * ad(1.15, 1.9, dmin);
     const r = riviere(X, Z); if (r < 3) h = h * ad(0.6, 3, r) + (h * 0.55 - 0.42) * (1 - ad(0.6, 3, r)) - 0.25 * (1 - ad(0.3, 1, r));
     return h * ad(1.15, 3, dmin);
   };
-  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); if (lieu === 'fort' && enceinte(...auLac(X, Z)) > -m) return false; return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05 + 0.2 * m); };
-  /** terre à nu : le flanc de la levée du fort */
-  const terre = (X: number, Z: number) => lieu === 'fort' ? flanc(...auLac(X, Z)) : 0;
+  const libre = (X: number, Z: number, m = 0.7) => { const [x, z] = loc(X, Z); if (lieu === 'fort' && enceinte(...auLac(X, Z)) > -m) return false; if (lieu === 'barriere' && (barrage(...auLac(X, Z)) < m || falaise(...auLac(X, Z)) > -0.6)) return false; return chemin(X, Z) > m && riviere(X, Z) > 1 + m * 0.5 && !terrasses.some(t => Math.hypot((x - t[0]) / t[3], (z - t[1]) / t[4]) < 1.05 + 0.2 * m); };
+  /** terre à nu : le flanc de la levée du fort ; roche de la falaise à Kiyomi */
+  const terre = (X: number, Z: number) => lieu === 'fort' ? flanc(...auLac(X, Z)) : lieu === 'barriere' ? paroi(...auLac(X, Z)) : 0;
   return { chemin, riviere, relief, libre, terre, chemins, eau };
 }
 export type Abords = ReturnType<typeof abordsDe>;
@@ -93,8 +96,8 @@ export function construire(lieu: Lieu, b: Cadre, a: Abords, hf: (x: number, z: n
     ([[-4, -6.4, 0.22, 1.95, 1], [5.6, -6.7, -0.2, 1.85, 1.06], [0.4, -8.9, 1.25, 1.8, 0.92], [10.7, -7, -0.75, 1.75, 0.95], [9.5, -1.9, -0.42, 1.9, 1]] as const).forEach(([x, z, rot, h, sx], i) => { const X = loin(x) + b.cx, Z = z + b.fond; poses.push({ k: 'ferme', x: X, y: hf(X, Z) - 0.03, z: Z, h, rot, sx, teinte: ([[1, 1, 1], [1.06, 1.02, 0.94], [0.92, 0.94, 0.96], [1.02, 1, 0.98], [1, 1, 1]] as const)[i] }); });
     [[-1.4, -5.8], [-0.8, -6.3], [7.9, -5.9]].forEach(([x, z]) => pos(meule(), x, z, 0, 1.1));
     cloture([[-7.4, -5], [-6.5, -5.1], [-5.6, -5.1], [-4.7, -5]]); cloture([[6.6, -5.2], [7.5, -5.3], [8.4, -5.3], [9.3, -5.2]]); lant(1.4, -3.2, 0.7);
-  } else if (lieu === 'fort') {
-    const f = construireFort({ cx: b.cx + plusLarge(b), fond: b.fond, hf, bruit, hiver, vagues: peintures.vagues, soleil: peintures.soleil, bois: (g, k = 1) => { const q = uvs(g, M.bois), c = q.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, k * 0.86, k * 0.97, k * 1.1); obj.push(q); } }); // bois grisé par le temps, comme celui de la porte
+  } else if (lieu === 'fort' || lieu === 'barriere') {
+    const f = (lieu === 'fort' ? construireFort : construireBarriere)({ cx: b.cx + plusLarge(b), fond: b.fond, hf, bruit, hiver, vagues: peintures.vagues, soleil: peintures.soleil, bois: (g, k = 1) => { const q = uvs(g, M.bois), c = q.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, k * 0.86, k * 0.97, k * 1.1); obj.push(q); } }); // bois grisé par le temps, comme celui de la porte
     poses.push(...f.poses); feux.push(...f.feux); out.add(f.eau);
   } else {
     { const X = loin(-8.75) + b.cx, Z = -3.2 + b.fond, h = 1.62, rot = -0.33, bout = (d: number) => hf(X + Math.cos(rot) * d, Z - Math.sin(rot) * d); // pont de Meshy (Hervé, 24/12/2026) : tablier au ras des deux berges, pieds dans l'eau

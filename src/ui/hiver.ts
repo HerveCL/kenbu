@@ -4,6 +4,7 @@
  * (`lieu` dans main.ts) ; tant qu'il n'est pas prêt, ou sans relief, l'image du même lieu tient sa place. */
 import './hiver.css';
 import * as A from '../engine/annees';
+import { siteDe } from '../engine/sites';
 import * as S from '../engine/board';
 import { ANNEES, capFor, type Campaign, type Member } from '../engine/campaign';
 import { titreArme } from './armeTexte';
@@ -51,7 +52,7 @@ export const pretAPartir = (c: Campaign) => !!c.hiver!.vu && !A.empeche(c);
 /** Mikawa, un lieu comme les autres (Hervé, 29/12/2026) : le sceau fait partir, le carnet prépare ; tant qu'il manque une décision, une phrase tient sa place. */
 export function villageHtml(c: Campaign): string {
   const h = c.hiver!, non = A.empeche(c);
-  const bilan = h.gagnee ? `Année gagnée : le fort du clan ${esc(c.annees!.at(-1)!.rival)} est pris.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))} Encore une, et le shogun reprend les terres du clan.`;
+  const bilan = h.gagnee ? `Année gagnée : ${siteDe(c.chroniques?.at(-1)?.but).le} est ${siteDe(c.chroniques?.at(-1)?.but).feminin ? 'prise' : 'pris'}.` : `Année perdue : ${fr((h.why || '').charAt(0).toLowerCase() + (h.why || '').slice(1))} Encore une, et le shogun reprend les terres du clan.`;
   const dit = h.vu && non ? fr(non) : 'Choisis qui part<br>au printemps';
   return `<div class="hvue" style="background-image:url(${imgVillage})"></div>
     <div class="lititre"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><p>${date(c)}</p><p>${bilan}</p></div>

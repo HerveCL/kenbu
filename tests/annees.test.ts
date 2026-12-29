@@ -19,7 +19,7 @@ const visages = (c: C.Campaign) => A.hommes(c).map(m => cleVisage(0, m.type, m.p
 test('l\'hiver vient après la huitième bataille, gagnée ou perdue : aucune route avant le printemps, et tout se garde dans la sauvegarde', () => {
   for (const g of [true, false]) {
     let c = fin(neuve(), g); expect([c.status, c.hiver?.gagnee, C.choices(c).length]).toEqual(['en_cours', g, 0]);
-    c = JSON.parse(JSON.stringify(c)); A.partir(c); expect(c.hiver).toBeUndefined(); expect(C.choices(c).map(n => n.province)).toEqual(['Mikawa']);
+    c = JSON.parse(JSON.stringify(c)); A.partir(c); expect(c.hiver).toBeUndefined(); expect(C.choices(c).map(n => n.province)).toEqual([g ? 'Tōtōmi' : 'Mikawa']); // l'année 2 part de la frontière des Mitsuboshi
   }
 });
 test('l\'hiver guérit toutes les blessures et rend les PV d\'un convalescent ; une cicatrice reste ; les étoiles, l\'arme et le nom aussi', () => {

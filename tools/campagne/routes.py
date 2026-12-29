@@ -29,7 +29,7 @@ g=np.asarray(im.convert('L').filter(ImageFilter.GaussianBlur(3))).astype(float)
 dark=np.clip((225-g)/110,0,1)
 cost=1+9*dark**1.5; cost[sea]=400
 cost[:10]+=60; cost[-10:]+=60; cost[:,:10]+=60; cost[:,-10:]+=60 # jamais au bord de la feuille
-P={'Harima':(95,440),'Settsu':(275,497),'Kii':(330,640),'Ise':(482,528),'Echizen':(430,230),'Ōmi':(445,392),'Mikawa':(655,452),'Hida':(660,290),'Etchū':(622,155),'Shinano':(790,180),'Kai':(960,290),'Suruga':(880,442),'Sagami':(1110,392),'Musashi':(1200,250),'Echigo':(930,60),'Kōzuke':(1080,160),'Shimotsuke':(1270,120),'Tamba':(225,365),'Kazusa':(1270,395),'Izu':(1003,510)}
+P={'Harima':(95,440),'Settsu':(275,497),'Kii':(330,640),'Ise':(482,528),'Echizen':(430,230),'Ōmi':(445,392),'Mikawa':(655,452),'Hida':(660,290),'Etchū':(622,155),'Shinano':(790,180),'Kai':(960,290),'Suruga':(880,442),'Sagami':(1110,392),'Musashi':(1200,250),'Echigo':(930,60),'Kōzuke':(1080,160),'Shimotsuke':(1270,120),'Tamba':(225,365),'Kazusa':(1270,395),'Izu':(1003,510),'Tōtōmi':(738,470)}
 H,W=cost.shape
 nb=[(1,0,1),(-1,0,1),(0,1,1),(0,-1,1),(1,1,1.414),(1,-1,1.414),(-1,1,1.414),(-1,-1,1.414)]
 def tree(s):

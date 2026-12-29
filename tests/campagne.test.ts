@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
 import * as C from '../src/engine/campaign';
+import { estChoix, refuse, repondreOrdre, villagesFermes } from '../src/engine/ordre';
 import * as R from '../src/engine/recit';
 import * as An from '../src/engine/annees';
 import { visages } from '../src/engine/names';
@@ -402,6 +403,7 @@ function pages(c: C.Campaign) {
   for (let s; (s = R.sceneDue(c, 'route')); R.tourner(c, s)) {
     if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, process.env.RECIT === 'oui' && !R.manque(c, c.recit!.heritier!) ? 'oui' : 'non');
     if (R.estDemande(s)) R.repondreDemande(c, process.env.DEMANDES !== 'non' && c.koku >= R.DEMANDES[s] ? 'oui' : 'non');
+    if (estChoix(s)) repondreOrdre(c, s, process.env.ORDRE !== 'non' && !refuse(c, s) ? 'oui' : 'non'); // année 2 : ORDRE=oui (tout accepté), non (tout refusé), sans (aucune scène)
     if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
   }
 }
@@ -410,6 +412,7 @@ let couvertes = 0; const lames = { vues: 0, reprises: 0 };
 function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ seed, ai, clan: CLAN, recit: !!process.env.RECIT })) {
   if (process.env.REDEVANCE === 'non') C.REDEVANCE.seuil = 9999; // mesure : sans la part du shogun
   if (process.env.RENOM) c.clan.slice(0, +process.env.RENOM).forEach(m => { m.arme!.qualite = 'renom'; }); // mesure : des lames de renom dès le départ
+  if (process.env.ORDRE === 'sans') delete c.ordre;
   let battles = 0, wins = 0, guard = 0;
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
     const opts = C.choices(c);
@@ -435,8 +438,8 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
     // camp : soins, puis recrues
     if (c.status !== 'en_cours' || c.hiver) break;
     pages(c);
-    c.clan.forEach(m => m.wounds.slice().forEach(w => { if (w !== 'convalescence' && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
-    while (c.status === 'en_cours' && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
+    c.clan.forEach(m => m.wounds.slice().forEach(w => { if (w !== 'convalescence' && !villagesFermes(c) && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
+    while (c.status === 'en_cours' && !villagesFermes(c) && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
     c.clan.forEach(m => expect(C.ouvertes(m)).toBeLessThanOrEqual(C.MAX_WOUNDS));
     expect(c.koku).toBeGreaterThanOrEqual(0);

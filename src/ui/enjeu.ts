@@ -4,6 +4,9 @@
 import { type Chronique, enCours, evenements } from '../engine/chronique';
 import type { Campaign } from '../engine/campaign';
 import { ASSEZ } from '../engine/recit';
+import { siteDe } from '../engine/sites';
+import { estOrdre } from '../engine/ordre';
+import { loi } from './ordre';
 import { revoir } from '../engine/moments';
 import { corpsChronique } from './chronique';
 import { ACTE, SIGNES, acte, nb, relireHtml } from './recit';
@@ -28,13 +31,13 @@ export function chroniqueCarnet(c: Campaign, v: Vue): string {
   return `<div class="lvsous">${sous}<div class="lvan">${ans}</div></div>${v.sous === 'batailles' ? corpsChronique(c, a) : v.acte && signes(a) ? pageActe(a, joue(a)) : enjeu(a, joue(a))}`;
 }
 function enjeu(a: Chronique, joue: boolean): string {
-  const s = signes(a), l = evenements(a.faits.slice(0, 8), a.moments || [], s), n = a.retirees?.length || 0, fort = a.faits.find(f => f.kind === 'chateau');
+  const s = signes(a), l = evenements(a.faits.slice(0, 8), a.moments || [], s), n = a.retirees?.length || 0, lieu = siteDe(a.faits.find(f => f.kind === 'chateau')?.province ?? a.but), ordre = !s && !!a.moments?.some(m => estOrdre(m.scene));
   const ev = l.map(e => `<div class="lvev">${e.issue ? `<i title="${e.issue === 'victoire' ? 'Victoire' : 'Défaite'}">${e.issue === 'victoire' ? '勝' : '敗'}</i>` : '<i class="pt"></i>'}${e.page === undefined ? `<b>${esc(e.titre)}</b>` : `<button data-act="relire" data-i="${e.page}" title="Relire cette page">${esc(e.titre)}</button>`}<p>${fr(e.texte)}</p></div>`);
-  if (!joue) ev.push(`<div class="lvev"><i class="pt"></i><b>${a.gagnee ? 'Année gagnée' : 'Année perdue'}</b><p>${a.gagnee ? `Le fort ${fort ? "d'" + esc(fort.province) : "d'Ōmi"} est pris.` : 'Le clan rentre à Mikawa.'}</p></div>`);
+  if (!joue) ev.push(`<div class="lvev"><i class="pt"></i><b>${a.gagnee ? 'Année gagnée' : 'Année perdue'}</b><p>${a.gagnee ? `${lieu.le.charAt(0).toUpperCase()}${lieu.le.slice(1)} est ${lieu.feminin ? 'prise' : 'pris'}.` : 'Le clan rentre à Mikawa.'}</p></div>`);
   if (!ev.length) return '<div class="lvenj seul"><p>L\'année commence. Rien n\'est encore écrit.</p></div>';
-  const deux = s && ev.length > 9, m = Math.ceil(ev.length / 2), col = (x: string[]) => `<div class="lvliste">${x.join('')}</div>`;
-  if (!s) return ev.length > 9 ? `<div class="lvenj deux sans">${col(ev.slice(0, m))}${col(ev.slice(m))}</div>` : `<div class="lvenj seul">${col(ev)}</div>`;
-  const fig = `<figure>${acte(a.retirees || [])}<figcaption><h2>L'acte des douze clans</h2><p>${compte(n)}</p>${promesse(n, !joue) ? `<p>${promesse(n, !joue)}</p>` : ''}<button class="lvlien" data-act="acte">Voir qui a signé</button></figcaption></figure>`;
+  const deux = (s || ordre) && ev.length > 9, m = Math.ceil(ev.length / 2), col = (x: string[]) => `<div class="lvliste">${x.join('')}</div>`;
+  if (!s && !ordre) return ev.length > 9 ? `<div class="lvenj deux sans">${col(ev.slice(0, m))}${col(ev.slice(m))}</div>` : `<div class="lvenj seul">${col(ev)}</div>`;
+  const fig = ordre ? `<figure>${loi()}<figcaption><h2>La loi des Mitsuboshi</h2><p>Aucun impôt ne peut être pris s'il n'a pas été annoncé dans les villages. Leur seigneur y obéit comme les paysans.</p></figcaption></figure>` : `<figure>${acte(a.retirees || [])}<figcaption><h2>L'acte des douze clans</h2><p>${compte(n)}</p>${promesse(n, !joue) ? `<p>${promesse(n, !joue)}</p>` : ''}<button class="lvlien" data-act="acte">Voir qui a signé</button></figcaption></figure>`;
   return `<div class="lvenj${deux ? ' deux' : ''}">${fig}${deux ? col(ev.slice(0, m)) + col(ev.slice(m)) : col(ev)}</div>`;
 }
 /** L'acte en grand : qui a retiré sa signature, qui la garde, qui n'a pas encore été rencontré. */

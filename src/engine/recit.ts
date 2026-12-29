@@ -4,9 +4,10 @@
  * Aucune scène tant que l'armée n'a pas de taishō : c'est lui qui parle à Kamon. */
 import { TYPES, rng } from './board';
 import { retenir } from './moments';
+import { type SceneOrdre, estChoix, estOrdre, finDue, ordreDue, tournerOrdre } from './ordre';
 import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
 
-export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | Demande;
+export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | Demande | SceneOrdre;
 /** Les demandes de Mikawa (textes, prix et règle acceptés par Hervé, 27/12/2026) : elles viennent toutes les années, même sans l'histoire de la première. */
 export type Demande = 'pont' | 'recolte';
 export interface Demandes { /** celles de l'année, déjà réglées */ vues: Demande[]; reponse?: 'oui' | 'non'; /** levée de moins à la prochaine bataille */ moins?: boolean }
@@ -69,7 +70,7 @@ export const seigneurMort = (c: Campaign, n: MapNode) => rng(c.seed * 211 + n.id
 export const otages = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord);
 /** Après une bataille : compte les morts d'en face et, après une victoire en route, prépare la rencontre avec l'héritier. */
 export function apresBataille(c: Campaign, n: MapNode, o: { won: boolean; kills: number; seigneurMort?: boolean }) {
-  delete c.demandes?.moins;
+  delete c.demandes?.moins; delete c.ordre?.rations;
   const r = c.recit; if (!r) return;
   r.tues += o.kills; delete r.moins; delete r.heritier;
   if (!o.won || n.step === 0 || n.kind === 'chateau') return;
@@ -97,10 +98,12 @@ export function repondreComptes(c: Campaign, reponse: 'nous' | 'deux') { if (!c.
 /** Koku versés aux familles : ce que le trésor permet. */
 export const comptesDus = (c: Campaign) => Math.min(COMPTES, c.koku);
 
-/** Pages qui attendent : `arrivee` (avant la fenêtre de la province), `camp` (en rentrant au camp), `route` (avant la carte). */
-export function sceneDue(c: Campaign, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
+export type Lieu = 'arrivee' | 'camp' | 'route' | 'fin';
+/** Pages qui attendent : `fin` (l'année gagnée, avant sa chronique), `arrivee` (avant la fenêtre de la province), `camp` (en rentrant au camp), `route` (avant la carte). */
+export function sceneDue(c: Campaign, lieu: Lieu): Scene | null {
+  if (lieu === 'fin') return finDue(c);
   if (c.status !== 'en_cours' || c.hiver) return null;
-  return (c.recit && histoire(c, c.recit, lieu)) || (lieu !== 'arrivee' && libre(c) ? demandeDue(c) : null);
+  return (c.recit && histoire(c, c.recit, lieu)) || (c.ordre && lieu !== 'arrivee' && libre(c) && ordreDue(c)) || (lieu !== 'arrivee' && libre(c) ? demandeDue(c) : null);
 }
 /** Ni bataille, ni rencontre au sanctuaire en cours, ni taishō à nommer : Kamon peut écrire. */
 const libre = (c: Campaign) => !(c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used));
@@ -116,11 +119,12 @@ function histoire(c: Campaign, r: Recit, lieu: 'arrivee' | 'camp' | 'route'): Sc
   return lieu === 'route' && c.step === 1 && neuf('lettres') ? 'lettres' : null;
 }
 /** Il manque une réponse du joueur avant de tourner la page. */
-export const attend = (c: Campaign, s: Scene) => (estDemande(s) ? !c.demandes?.reponse : s === 'heritier' ? !c.recit!.heritier!.mort && !c.recit!.heritier!.reponse : s === 'comptes' && !c.recit!.comptes);
+export const attend = (c: Campaign, s: Scene) => (estDemande(s) ? !c.demandes?.reponse : estOrdre(s) ? estChoix(s) && !c.ordre![s] : s === 'heritier' ? !c.recit!.heritier!.mort && !c.recit!.heritier!.reponse : s === 'comptes' && !c.recit!.comptes);
 /** La page est tournée : elle ne revient plus, et la réponse donnée prend effet. */
 export function tourner(c: Campaign, s: Scene) {
   if (attend(c, s)) throw new Error('Kamon attend ta réponse');
   retenir(c, s);
+  if (estOrdre(s)) return tournerOrdre(c, s);
   if (estDemande(s)) {
     const d = c.demandes!, oui = d.reponse === 'oui'; delete d.reponse; d.vues.push(s);
     if (oui) c.koku -= DEMANDES[s]; else d.moins = true;

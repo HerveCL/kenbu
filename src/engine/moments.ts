@@ -1,6 +1,8 @@
 /* Kenbu – les pages d'histoire déjà tournées (Hervé, 29/12/2026), sans affichage. Chaque page que Kamon a écrite garde ce qu'il faut pour être relue telle
  * qu'elle était, réponse comprise : les textes et les dessins suivent l'état de la partie, qui change ensuite. */
 import type { Campaign, Member } from './campaign';
+import { estChoix } from './ordre';
+import type { Ordre } from './ordre';
 import type { Heritier, Recit, Scene } from './recit';
 import type { UnitType } from './board';
 
@@ -15,8 +17,9 @@ const nu = (m: Vu): Vu => ({ name: m.name, type: m.type, portrait: m.portrait, .
 /** Appelé au moment où la page se tourne, avant que la réponse prenne effet. */
 export function retenir(c: Campaign, scene: Scene) {
   if (c.genre) return;
-  const r = c.recit, h = scene === 'heritier' ? r?.heritier : undefined, reponse = h ? h.reponse : scene === 'comptes' ? r?.comptes : scene === 'pont' || scene === 'recolte' ? c.demandes?.reponse : undefined;
-  (c.moments ||= anciens(c)).push(JSON.parse(JSON.stringify({ scene, apres: c.chronique?.length || 0, reponse, ...(h ? { clan: h.clan, mort: h.mort, otage: c.clan.find(m => m.cid === h.otage)?.name } : {}),
+  const r = c.recit, h = scene === 'heritier' ? r?.heritier : undefined, reponse = h ? h.reponse : scene === 'comptes' ? r?.comptes : scene === 'pont' || scene === 'recolte' ? c.demandes?.reponse : estChoix(scene) ? c.ordre?.[scene] : undefined;
+  const clos = c.hiver || c.status !== 'en_cours' ? c.chroniques?.at(-1) : undefined; // page de fin : l'année est déjà close
+  (clos ? clos.moments ||= [] : c.moments ||= anciens(c)).push(JSON.parse(JSON.stringify({ scene, apres: (clos ? clos.faits : c.chronique)?.length || 0, reponse, ...(h ? { clan: h.clan, mort: h.mort, otage: c.clan.find(m => m.cid === h.otage)?.name } : {}),
     vue: { province: c.nodes.find(n => n.id === c.path.at(-1))?.province || 'Mikawa', pas: Math.max(0, c.path.length - 1), clan: c.clan.map(nu), morts: c.memorial.map(d => ({ ...nu(d), province: d.province })), retirees: r?.retirees || [], tues: r?.tues || 0, heritier: h, victoire: c.results[c.path[0]] === 'victoire', halte: !!c.rest } })));
 }
 /** Année commencée avant que les pages soient gardées : on sait lesquelles ont été tournées, et qui a retiré sa signature. */
@@ -29,6 +32,7 @@ export const moments = (c: Campaign): Moment[] => c.moments || anciens(c);
 /** La partie telle qu'elle était quand la page a été écrite, assez pour l'afficher de nouveau. */
 export function revoir(c: Campaign, m: Moment, an: number): Campaign {
   const v = m.vue!, recit: Recit = { vus: [], retirees: v.retirees, tues: v.tues, heritier: v.heritier, comptes: m.scene === 'comptes' ? (m.reponse as 'nous' | 'deux') : undefined };
-  return { ...c, clan: v.clan as Member[], memorial: v.morts as Campaign['memorial'], recit, demandes: { vues: [], reponse: m.scene === 'pont' || m.scene === 'recolte' ? (m.reponse as 'oui' | 'non') : undefined },
+  const ordre: Ordre | undefined = estChoix(m.scene) ? { vus: [], [m.scene]: m.reponse } : c.ordre;
+  return { ...c, ordre, clan: v.clan as Member[], memorial: v.morts as Campaign['memorial'], recit, demandes: { vues: [], reponse: m.scene === 'pont' || m.scene === 'recolte' ? (m.reponse as 'oui' | 'non') : undefined },
     path: Array.from({ length: v.pas + 1 }, () => 0), results: { 0: v.victoire ? 'victoire' : 'defaite' }, rest: v.halte ? ({} as Campaign['rest']) : undefined, hiver: undefined, status: 'en_cours', annees: (c.annees || []).slice(0, an - 1538) };
 }
