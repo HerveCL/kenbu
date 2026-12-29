@@ -18,8 +18,8 @@ async function conquete(width, height) {
     const r = await page.evaluate(() => {
       const q = e => e.getBoundingClientRect(), el = document.getElementById('campagne'), dit = e => e.textContent.trim().slice(0, 24);
       const t = [...el.querySelectorAll('*')].filter(e => !e.closest('defs') && q(e).width && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()));
-      const blocs = [...el.querySelectorAll('.pnom,.ptitre,.pavoir,.pmenu,.pf,.camp,.go')], croise = (a, b) => q(a).left < q(b).right - 1 && q(b).left < q(a).right - 1 && q(a).top < q(b).bottom - 1 && q(b).top < q(a).bottom - 1;
-      const bas = q(el.querySelector('.pband')).top;
+      const blocs = [...el.querySelectorAll('.pnom,.ptitre,.pmenu,.cbg>*,.cbd>*,.tcarnet,.go')], croise = (a, b) => q(a).left < q(b).right - 1 && q(b).left < q(a).right - 1 && q(a).top < q(b).bottom - 1 && q(b).top < q(a).bottom - 1;
+      const bas = q(el.querySelector('.cband')).top;
       return { petits: t.filter(e => parseFloat(getComputedStyle(e).fontSize) < 15 || !/^"?Faustina/.test(getComputedStyle(e).fontFamily)).map(dit), coupes: t.filter(e => q(e).right > innerWidth + 1 || q(e).bottom > innerHeight + 1 || q(e).left < 0).map(dit),
         croises: blocs.flatMap((a, i) => blocs.slice(i + 1).filter(b => croise(a, b)).map(b => dit(a) + ' / ' + dit(b))), terres: [...el.querySelectorAll('.terre .trait')].filter(e => q(e).bottom > bas || q(e).left < 0 || q(e).right > innerWidth).length,
         sceaux: el.querySelectorAll('.go').length, prises: el.querySelectorAll('.terre:not([data-node])').length - 1, on: el.querySelectorAll('.pnom.on').length };
@@ -41,7 +41,7 @@ async function conquete(width, height) {
   const pt = await page.evaluate(() => { const n = document.querySelector('.pnom.on').getBoundingClientRect(); const ise = [...document.querySelectorAll('.pnom')].find(e => /Ise/.test(e.textContent)).getBoundingClientRect(); return { x: ise.left + ise.width / 2 - 20, y: ise.bottom + 14, n: n.top }; });
   await page.mouse.click(pt.x, pt.y); if (!/Attaquer Ise/.test(await txt('.go'))) dit('choix', 'clic sur la terre sans effet');
   await livrer(true, 0, 'Kurogane riziere'); await photo('bilan'); const b = await txt('.ledger'); if (!/Récolte d'Ise/.test(b) || !/\+12 koku/.test(b) || !/6 → 7/.test(b)) dit('bilan', 'récolte ou levée absente : ' + b);
-  await page.click('[data-act=accept]'); await page.waitForSelector('.campement'); await photo('camp'); if (!/Le camp d'Ise/.test(await txt('#campagne h1'))) dit('camp', await txt('#campagne h1')); await page.click('[data-act=map]');
+  await page.click('[data-act=accept]'); await page.waitForSelector('.lititre'); await photo('camp'); if (!/Le camp d'Ise/.test(await txt('#campagne h1'))) dit('camp', await txt('#campagne h1')); await page.click('.tcarnet'); await page.waitForSelector('.campement'); await photo('carnet'); if (await page.$('.lvnav')) dit('carnet', 'des onglets sans rien à montrer'); await page.click('[data-act=carnetFermer]'); await page.click('[data-act=map]');
   if ((await carte('une-prise')).prises !== 1) dit('une-prise', 'la province prise ne change pas de main');
   // reprise depuis le menu, sans toucher à la grande campagne
   await page.click('[data-act=home]'); if (!/Une province prise sur trois/.test(await txt('#aProv')) || !/^Les trois provinces, une province prise/.test(await txt('#aCont + .accou')) || !/Quatre années/.test(await txt('#aCamp'))) dit('menu', 'reprise mal annoncée : ' + await txt('.accbtns')); await photo('menu-en-cours');

@@ -12,7 +12,7 @@ async function tour(width, height) {
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`); await page.click('#toCamp');
   await page.waitForSelector('.campagne .go');
-  const poser = (step, koku) => page.evaluate(([step, koku]) => { const { c, goto } = window.kenbuDebug.campDebug; c.path = [c.nodes[0].id]; c.results[c.nodes[0].id] = 'victoire'; for (let s = 1; s < step; s++) { const n = c.nodes.find(x => x.step === s); c.path.push(n.id); c.results[n.id] = 'victoire'; } c.step = step; c.koku = koku; goto('camp'); }, [step, koku]);
+  const poser = (step, koku) => page.evaluate(([step, koku]) => { const { c, goto } = window.kenbuDebug.campDebug; c.path = [c.nodes[0].id]; c.results[c.nodes[0].id] = 'victoire'; for (let s = 1; s < step; s++) { const n = c.nodes.find(x => x.step === s); c.path.push(n.id); c.results[n.id] = 'victoire'; } c.step = step; c.koku = koku; goto('carte'); goto('carnet'); }, [step, koku]);
   const mot = s => page.evaluate(s => (document.querySelector(s)?.textContent || '').replace(/\s+/g, ' ').trim(), s), voir = async (nom, zone) => {
     await page.mouse.move(5, 5); await page.waitForTimeout(500); await page.screenshot({ path: `shots/redevance-${nom}-${width}.png` });
     const r = await page.evaluate(z => { const q = e => e.getBoundingClientRect(), L = [...document.querySelectorAll(z)].filter(e => q(e).width), croise = (x, y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1;
@@ -20,11 +20,11 @@ async function tour(width, height) {
     for (const k of Object.keys(r)) if (r[k]) dit(`${nom} : ${k} ${r[k]}`);
   };
   await poser(2, 41); const dite = 'Fin du printemps : le shogun en prend 13';
-  if (await mot('.tresor .du') !== dite) dit('annonce du camp : ' + await mot('.tresor .du')); await voir('camp', '#campagne .campement .head h1,#campagne .tresor>*');
-  await page.click('[data-act=kit]'); if (!/prend 10$/.test(await mot('.tresor .du'))) dit('la dépense ne compte pas : ' + await mot('.tresor .du'));
-  await page.click('[data-act=map]'); await page.waitForSelector('.cband .du'); if (!/prend 10$/.test(await mot('.cband .du'))) dit('annonce de la carte : ' + await mot('.cband .du')); await voir('carte', '#campagne .cband>*');
+  if (await mot('.lvtete .du') !== dite) dit('annonce du camp : ' + await mot('.lvtete .du')); await voir('camp', '#campagne .lvtete>*');
+  await page.click('[data-act=kit]'); if (!/prend 10$/.test(await mot('.lvtete .du'))) dit('la dépense ne compte pas : ' + await mot('.lvtete .du'));
+  await page.click('[data-act=carnetFermer]'); await page.waitForSelector('.cband'); if (await page.$('.cband .du') || /koku/.test(await mot('.cbg'))) dit('le trésor s\'affiche sur la carte, où l\'on ne dépense rien'); await voir('carte', '#campagne .cband>*');
   await poser(2, 15); if (await mot('.campagne .du')) dit('annonce sans rien à prendre'); await poser(3, 60); if (await mot('.campagne .du')) dit('annonce en milieu de saison');
-  await poser(4, 40); if (!/^Fin de l'été/.test(await mot('.tresor .du'))) dit('saison fausse'); await poser(6, 104); if (!/^Fin de l'automne : le shogun en prend 44$/.test(await mot('.tresor .du'))) dit('automne faux'); await voir('camp-automne', '#campagne .campement .head h1,#campagne .tresor>*');
+  await poser(4, 40); if (!/^Fin de l'été/.test(await mot('.lvtete .du'))) dit('saison fausse'); await poser(6, 104); if (!/^Fin de l'automne : le shogun en prend 44$/.test(await mot('.lvtete .du'))) dit('automne faux'); await voir('camp-automne', '#campagne .lvtete>*');
   await ctx.close();
 }
 const TAILLES = (process.env.TAILLES || '1920x1080,1366x768,1100x620').split(',').map(t => t.split('x').map(Number));

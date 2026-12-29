@@ -4,8 +4,6 @@ import * as C from '../src/engine/campaign';
 import * as A from '../src/engine/annees';
 import * as R from '../src/engine/recit';
 import { chroniqueCarnet } from '../src/ui/enjeu';
-import * as M from '../src/engine/moments';
-import { aFaire } from '../src/ui/carnet';
 import { RAISON, SIGNES, recitHtml, suite, texte } from '../src/ui/recit';
 // L'histoire de la première année, « Les signatures » (scènes, textes et règles acceptés par Hervé, 26/12/2026)
 const CLAN: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'yumi' }, { type: 'soldat', weapon: 'nodachi' }];

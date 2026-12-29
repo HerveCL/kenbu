@@ -148,7 +148,7 @@ export function initCampaign(h: CampHost) {
   let vu = 0; el.addEventListener('pointermove', e => { if (vu || !surLieu()) return; vu = requestAnimationFrame(() => { vu = 0; montrerHomme(e); }); });
   // le carnet et les armes se feuillettent aussi au clavier ; Échap referme
   document.addEventListener('keydown', e => {
-    if (!['carnet', 'recit', 'chronique'].includes(screen) || el.hidden || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
+    if (!['carnet', 'recit', 'chronique'].includes(screen) || el.hidden || document.querySelector('.unote') || document.getElementById('galerie') || !document.getElementById('modal')!.hidden) return;
     if (el.querySelector('.hmpage') && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { // d'un homme au suivant
       const L = [...el.querySelectorAll<HTMLElement>('[data-act=homme]')], k = L.findIndex(b => b.classList.contains('on')); e.preventDefault(); L[(k + (/Right|Down/.test(e.key) ? 1 : L.length - 1)) % L.length]?.click(); return;
     }

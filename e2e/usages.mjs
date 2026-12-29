@@ -35,13 +35,13 @@ async function tour(width, height) {
   // une bataille perdue à l'étape suivante, écran par écran
   const etape = (kind, ecran, plus = {}) => page.evaluate(([kind, ecran, plus]) => { const d = window.kenbuDebug.campDebug, c = d.c, n = { ...c.nodes[0], id: 900 + c.path.length, kind, goal: undefined, province: 'Shimotsuke' }; c.nodes.push(n); c.path.push(n.id); c.koku = 30;
     c.current = undefined; if (plus.r) c.results[n.id] = plus.r; if (kind === 'village') c.rest = { node: n.id, kind }; else c.rest = undefined; Object.assign(c, plus.c || {}); d.goto(ecran); }, [kind, ecran, plus]);
-  await click('[data-act=accept]'); await page.waitForSelector('.campement'); await etape('bataille', 'arrivee'); await ligne('marche', 'des sandales pour les chevaux');
-  await etape('village', 'arrivee'); await ligne('village', 'la petite porte'); await click('[data-act=arrive]'); await page.waitForSelector('.campement'); if (await page.$('.usage')) dit('la note du village revient au camp');
-  await etape('bataille', 'camp', { r: 'defaite' }); await ligne('defaite', 'la corde qui se mange');
-  await etape('bataille', 'camp', { r: 'victoire' }); if (await page.$('.usage')) dit('une note sans raison au camp');
+  await click('[data-act=accept]'); await page.waitForSelector('.lititre'); await etape('bataille', 'arrivee'); await ligne('marche', 'des sandales pour les chevaux');
+  await etape('village', 'arrivee'); await ligne('village', 'la petite porte'); await click('[data-act=arrive]'); await click('.tcarnet'); await page.waitForSelector('.campement'); if (await page.$('.usage')) dit('la note du village revient au camp');
+  await etape('bataille', 'carnet', { r: 'defaite' }); await ligne('defaite', 'la corde qui se mange');
+  await etape('bataille', 'carnet', { r: 'victoire' }); if (await page.$('.usage')) dit('une note sans raison au camp');
   await click('.ct [data-act=arms]'); await click('.ct .wc[data-wpn=wakizashi]'); await ligne('sabre', 'la lame raccourcie');
   // aucun réglage pour les masquer (Hervé, 26/12/2026) ; un ancien réglage « masqués » est oublié
-  await click('[data-act=map]'); await page.waitForSelector('.cmapcv'); await click('[data-act=home]'); await page.click('#aOpt'); await page.click('[data-onglet=partie]'); await page.screenshot({ path: `shots/usages-options-${width}.png` });
+  await click('[data-act=carnetFermer]'); await page.evaluate(() => window.kenbuDebug.campDebug.goto('carte')); await page.waitForSelector('.cmapcv'); await click('[data-act=home]'); await page.click('#aOpt'); await page.click('[data-onglet=partie]'); await page.screenshot({ path: `shots/usages-options-${width}.png` });
   const b = await page.evaluate(() => { const o = document.querySelector('.opage'); return o.scrollHeight > o.clientHeight + 1; }); if (b && height > 700) dit('l\'onglet Partie des Options défile');
   if (await page.$('[data-regle^="usages:"]')) dit('un réglage masque encore les notes');
   await page.evaluate(() => { const k = 'kenbu.usages.v1', g = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...g, masques: true })); }); await page.reload();

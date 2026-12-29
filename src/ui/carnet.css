@@ -92,3 +92,5 @@
 #campagne .livre:has(.lvloin) .campement .titre small{display:none}.livre:has(.lvloin) .crt>*{white-space:nowrap}#campagne .livre .lvloin .portrait{width:44px!important;height:44px!important}
 /* petite fenêtre : la page défile sous le titre et au-dessus des onglets, qui ne bougent pas */
 @media(max-width:1279px),(max-height:719px){.lvcorps{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a2c1866 transparent}.lvcorps>*{flex-shrink:0}.lv-armes>*,.lv-chronique>.dans{flex-shrink:1}}
+/* écran moyen, 1 600 de large : la page est moins large que le camp d'avant, « Jambe MVT −1 » touchait « Soigner » et l'étoile passait sous « À Mikawa » */
+@media(min-width:1501px) and (max-width:1760px){#campagne .livre .campement{--c:126px;--cv:76px;--cp:46px}#campagne .livre .campement .cgrille{column-gap:26px}#campagne .livre .campement .ct{gap:10px}#campagne .livre .campement .cl{column-gap:5px}#campagne .livre .campement .ct:has(.chez) .titre .et{right:78px}}
