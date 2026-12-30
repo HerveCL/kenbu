@@ -120,7 +120,9 @@ function acteDu(c: Campaign): Scene | null {
 }
 function histoire(c: Campaign, r: Recit, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
   const neuf = (s: Scene) => !r.vus.includes(s);
-  if (lieu === 'arrivee') return c.path.length === 1 && neuf('ordre') ? 'ordre' : c.path.length === 2 && neuf('rendues') ? 'rendues' : null;
+  // le pourquoi d'abord, avant la carte et « Livrer bataille » (Hervé, 30/12/2026) ; une partie enregistrée juste après ce bouton la lit encore
+  if (c.path.length < 2 && !c.step && neuf('ordre')) return lieu === 'camp' ? null : 'ordre';
+  if (lieu === 'arrivee') return c.path.length === 2 && neuf('rendues') ? 'rendues' : null;
   if (!libre(c)) return null;
   if (c.step >= 1 && neuf('rentrent')) return 'rentrent';
   if (c.step >= 1 && neuf('sceaux')) return 'sceaux';

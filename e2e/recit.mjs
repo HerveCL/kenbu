@@ -37,15 +37,17 @@ async function tour(width, height) {
   /** L'acte se relit dans le carnet : La chronique du clan, L'enjeu. */
   const lireActe = async () => { await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await click('[data-act=sous][data-s=enjeu]'); await click('[data-act=acte]'); await page.waitForSelector('.lvacte'); };
   const livrer = async (morts = 0) => { await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(m => window.kenbuDebug.campFinish(true, m, 0), morts); await click('[data-act=accept]'); };
+  /** La réponse pointée remplit toute sa zone, qu'on désigne un homme ou non (Hervé, 30/12/2026). */
+  const zone = async sel => { await page.hover(sel); await page.waitForTimeout(250); const r = await page.$eval(sel, e => getComputedStyle(e.closest('.hrep')).backgroundColor + ' / ' + getComputedStyle([...document.querySelectorAll('.hrep')].at(-1)).getPropertyValue('--sepia').trim()); if (!/74, 44, 24/.test(r)) dit('la réponse pointée ne se remplit pas en entier : ' + r); await page.screenshot({ path: `shots/recit-zone-${width}.png` }); };
   const jeu = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { koku: c.koku, kits: c.kits, clan: c.clan.length, village: (c.village || []).length, vus: c.recit.vus, retirees: c.recit.retirees, double: !!c.recit.double, ecran: window.kenbuDebug.campDebug.screen }; });
 
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  // le pourquoi d'abord (Hervé, 30/12/2026) ; le jeu fermé sur cette page : elle revient à la reprise
+  await page.waitForSelector('.r-ordre').catch(() => dit('la carte vient avant la raison de se battre')); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await page.waitForSelector('.cmapcv');
   await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await page.waitForSelector('.lvsous'); if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu'); await click('[data-act=carnetFermer]');
-  await click('.campagne .go'); await page.waitForSelector('.r-ordre');
-  // le jeu fermé sur cette page : elle revient à la reprise
-  await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await livrer();
+  await click('.campagne .go'); await page.waitForSelector('[data-act=arrive]').catch(() => dit('« Livrer bataille » ne mène pas droit à la bataille')); await livrer();
   if (await page.$('.r-rentrent .mort')) dit('un mort dans une bataille sans perte'); if (!await page.locator('.r-rentrent .rgens').isVisible()) dit('les hommes rentrés ne se voient pas');
   // l'armée la plus nombreuse, un mort compris, tient sous l'image de Kamon
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; d.vrais = c.clan; c.clan = [...c.clan, ...[4, 5].map(i => ({ ...c.clan[2], cid: 70 + i, name: 'Kanbei', portrait: i, type: 'hatamoto' }))]; c.memorial.push({ type: 'soldat', portrait: 7, name: 'Magobei', province: 'Mikawa', step: 0 }); d.goto('recit'); }); await verifie('rentrent-six');
@@ -62,7 +64,7 @@ async function tour(width, height) {
   await pose('soins', true); await verifie('heritier-soins'); await repond('.hrep[data-r=non]', 'heritier', /J.ai refusé/); if ((await jeu()).retirees.length) dit('refus : une signature retirée');
   await pose('riz', true); if (!/douze koku/.test(await texte('.rtxt'))) dit('condition doublée pas écrite'); await repond('.hrep[data-r=oui]', 'heritier', /J.ai accepté/); { const j = await jeu(); if (j.koku !== 2 || j.retirees.join() !== 'Usugumo') dit('condition acceptée mal comptée ' + JSON.stringify(j)); } await camp(() => { window.kenbuDebug.campDebug.c.recit.retirees = []; });
   await pose('riz', false, { h: { mort: true } }); await verifie('heritier-mort');
-  await pose('otage', false); await verifie('heritier-otage'); const av = await jeu(); await repond('.hparmi button:last-child', 'heritier', /J.ai accepté/); const ap = await jeu();
+  await pose('otage', false); await verifie('heritier-otage'); await zone('.hparmi button:last-child'); const av = await jeu(); await repond('.hparmi button:last-child', 'heritier', /J.ai accepté/); const ap = await jeu();
   if (ap.clan !== av.clan - 1 || ap.village !== av.village + 1 || ap.retirees.join() !== 'Usugumo') dit('otage ou signature mal comptés ' + JSON.stringify([av, ap]));
   // les comptes, puis l'insigne, en rentrant au camp
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.step = 4; c.recit.tues = 11; c.koku = 20; d.goto('camp'); }); await click('[data-act=map]'); await page.waitForSelector('.r-comptes'); await verifie('comptes-attente');

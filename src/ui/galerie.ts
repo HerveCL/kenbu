@@ -7,6 +7,7 @@ import { NAME_MAX } from '../engine/names';
 import { cleVisage, personnage, reserve, secours } from '../engine/personnages';
 import { rankIcon } from './pictos';
 import { portraitHtml } from './portraits';
+import { dehors } from './dehors';
 
 export interface Galerie {
   owner: Player; type: UnitType;
@@ -66,6 +67,7 @@ export function ouvrirGalerie(o: Galerie, origine?: string) {
   page = document.createElement('div'); page.id = 'galerie'; page.className = 'depart';
   page.setAttribute('role', 'dialog'); page.setAttribute('aria-modal', 'true'); page.setAttribute('aria-label', 'Choisir le visage d\'un guerrier');
   page.addEventListener('click', e => {
+    if (dehors(e, '.dpage')) { fermer(); return; }
     const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
     if (b.dataset.fermer !== undefined) { fermer(); return; }
     if (b.dataset.n === undefined) return;

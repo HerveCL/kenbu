@@ -21,6 +21,8 @@ export const sceau = (id: string, texte: string) => `<button id="${id}" class="b
 /** État d'une étape de l'arène : possible, à venir, faite, hors de portée. */
 export type Signe = 'on' | 'wait' | 'done' | 'non';
 export const signe = (dessin: string, etat: Signe, mot: string) => `<span class="sg ${etat}"><span class="g">${dessin}${etat === 'done' ? COCHE : ''}</span><small>${mot}</small></span>`;
+/** « Annuler » : un signe comme les autres, avec son mot, et qui se clique sur toute sa surface (Hervé, 30/12/2026 : la petite flèche entre deux signes disparaissait sous eux sur un portable). */
+export const signeAnnuler = (id: string, texte: string) => `<button id="${id}" class="sg soin annuler on" aria-label="Annuler le déplacement"><span class="g">${ANNULER}</span><small>Annuler</small>${bulle('Annuler le déplacement', texte, 'Retour arrière')}</button>`;
 /** Les deux signes (choix A d'Hervé) : ce que disent les sandales et l'arme selon le déplacement fait, la marche possible et les ennemis à portée. */
 export function etapes(marche: { fait: boolean; possible: boolean }, cible: boolean): { pas: Signe; arme: Signe } {
   return { pas: marche.fait ? 'done' : marche.possible ? 'on' : 'non', arme: cible ? 'on' : marche.fait || !marche.possible ? 'non' : 'wait' };

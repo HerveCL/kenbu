@@ -13,7 +13,7 @@ import { bande, boutonCarnet, sceauPartir, taches } from './carnet';
 import { courte, nomArme } from './armesTexte';
 import { armeSvg } from './dessinArmes';
 import { boutonVisage } from './galerie';
-import { bandeClan, dernier, esc, parRang, plaies, plaiesCourtes, por, rang, rangSerre } from './hommes';
+import { bandeClan, dernier, esc, parRang, plaies, plaiesCourtes, por, rang, rangSerre, reponseHommes } from './hommes';
 import { chevIcon, rankIcon } from './pictos';
 import { weaponPicto } from './weaponArt';
 import imgVillage from '../assets/campagne/hiver-mikawa.webp';
@@ -66,7 +66,7 @@ const grand = (m: { type: S.UnitType; portrait?: number; name: string; xp?: numb
 /** « Les adieux », avant d'arriver au village : une question, un seul clic (Hervé, 29/12/2026). Le jeune qu'on désigne vaut réponse. */
 export function adieuxHtml(c: Campaign): string {
   const a = c.hiver!.adieu!, jeunes = A.eleves(c), seul = dernier(c, a.homme), part = 'Il ne combattra plus, et son arme reste au clan. Avant le printemps, il forme un jeune.';
-  const oui = jeunes.length ? `<div class="hrep qui"><b>Le laisser partir</b><span>${part} Lequel ?</span>${seul ? `<span class="hseul">${seul}</span>` : ''}<div class="hparmi">${jeunes.map(m => `<button data-act="adieu" data-r="oui" data-cid="${m.cid}" aria-label="Le laisser partir, il forme ${esc(m.name)}">${por(m)}<b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('')}</div></div>`
+  const oui = jeunes.length ? reponseHommes(jeunes, 'Le laisser partir', part, seul ? `<span class="hseul">${seul}</span>` : '', 'data-act="adieu" data-r="oui"', n => `Le laisser partir, il forme ${n}`)
     : `<button class="hrep" data-act="adieu" data-r="oui"><b>Le laisser partir</b><span>Il ne combattra plus, et son arme reste au clan. Il formera le premier homme que le domaine t'enverra.</span>${seul ? `<span class="hseul">${seul}</span>` : ''}</button>`;
   return `<div class="carnet recit p-adieux"><div class="hhaut"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><span>Fin de l'année ${anReel(c)}</span></div>
     <div class="hpage"><div class="hdeux">${grand(a.homme, texteAdieu(a.homme))}<div class="hcote rtxt"><h2>Ta réponse</h2><div class="hreps" role="group" aria-label="Ta réponse">${oui}<button class="hrep" data-act="adieu" data-r="non"><b>Le garder dans l'armée</b><span>Il garde ses étoiles et pourra repartir au printemps.</span></button></div></div></div></div>

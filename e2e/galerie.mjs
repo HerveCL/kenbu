@@ -46,7 +46,9 @@ async function tour(width, height) {
   await page.evaluate(() => { const vrai = window.setTimeout; window.setTimeout = (f, ms) => vrai.call(window, f, (ms || 0) + 600); window.rendreTemps = () => { window.setTimeout = vrai; }; });
   await page.fill('#galerie .nmin', 'hervé'); const n2 = await autre(6); if (await grand() !== 'Hervé' || n2 === n1) dit('nom', 'le nom du joueur est perdu en changeant de visage : ' + await grand());
   await page.fill('#galerie .nmin', ''); await page.waitForTimeout(800); await page.evaluate(() => window.rendreTemps()); await page.keyboard.press('Enter'); await page.waitForTimeout(50); if (await grand() !== n2) dit('nom', 'un nom vidé ne revient pas à celui du personnage');
-  await page.mouse.click(5, 5); await page.keyboard.press('Escape'); if (await page.$('#galerie') || await page.isVisible('#accueil')) dit('échap', 'ne ferme pas seulement la galerie');
+  // un clic à côté de la feuille la ferme, et elle seule (Hervé, 30/12/2026) ; Échap de même, sans rien de sélectionné
+  await page.mouse.click(5, 5); if (await page.$('#galerie') || !await page.$('.dpage')) dit('dehors', 'le clic à côté ne ferme pas seulement la galerie'); else await page.click('[data-visage="2"]');
+  await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Escape'); if (await page.$('#galerie') || await page.isVisible('#accueil')) dit('échap', 'ne ferme pas seulement la galerie');
   if (await nomDe(2) !== n2) dit('choix', 'le clan n\'a pas reçu le guerrier choisi');
   // un deuxième fantassin ne peut pas prendre le même visage
   await page.click('[data-del="1"]'); await page.click('[data-add=soldat]'); await page.click('[data-visage="2"]');

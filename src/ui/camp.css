@@ -1,6 +1,7 @@
 /* Kenbu – le camp de la campagne (maquette A « Grands portraits » choisie par Hervé, 23/12/2026).
    Toutes les lignes d'une troupe partagent les mêmes colonnes : picto, mot, geste, prix ; les gestes et les prix s'alignent donc d'une ligne et d'une troupe à l'autre. */
 #campagne .tresor{display:flex;align-items:baseline;gap:9px;font-size:17px;color:var(--sepia)}#campagne .tresor b{font:700 32px/1 Faustina,serif}#campagne .tresor svg{align-self:center}
+#campagne .kitpicto{width:38px;height:28px;object-fit:contain;mix-blend-mode:multiply;vertical-align:-6px}
 /* part du shogun, annoncée à gauche du trésor */
 #campagne .tresor small{order:-1;margin-right:14px;font-size:17px;color:var(--sepia2);white-space:nowrap}
 #campagne .kokp{flex:none;vertical-align:-.12em}
@@ -31,9 +32,9 @@
 .campement .cr{display:flex;align-items:center;gap:7px;font-size:15px;line-height:1.3;color:var(--sepia2)}.campement .cn+.cr,.campement .crt>.cr{height:22px;margin-bottom:4px}
 .campement .cl{display:grid;grid-template-columns:24px minmax(0,1fr) var(--cv) var(--cp);column-gap:8px;align-items:center;height:30px;white-space:nowrap}
 .campement .ci{display:grid;place-items:center;height:26px}.campement .ci img{width:26px;height:24px;object-fit:contain;mix-blend-mode:multiply}
-.campement .plaie .cm{color:#a02a20;font-weight:700}.campement :is(.plaie,.conv) .ci::before{content:"";width:14px;height:17px;background:#a02a20;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
-/* convalescent : la même goutte, éteinte, la blessure est refermée (28/12/2026) */
-.campement .conv .ci::before{background:var(--sepia);opacity:.5}.campement .conv .cm{font-weight:700}
+.campement .plaie .cm{color:#a02a20;font-weight:700}.campement .plaie .ci::before{content:"";width:14px;height:17px;background:#a02a20;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}
+/* blessure soignée, pas encore guérie : un pansement et « −1 », l'explication au survol (Hervé, 30/12/2026) */
+.campement .conv{color:var(--sepia)}.campement .soin{position:relative;font-weight:700;cursor:help;padding:6px 14px 6px 0}.campement .conv:hover .btip,.campement .soin:focus-visible .btip{visibility:visible}#campagne .campement .soin .btip{left:-32px;right:auto;text-align:left}.campement .cl.conv:hover{z-index:9}
 
 .campement .cic .cm{color:var(--sepia2)}
 /* étoiles : dorées ; vertes et plus grandes au bilan quand elles viennent d'être gagnées. Aucun gain ni vert au camp (Hervé, 23/12/2026) */

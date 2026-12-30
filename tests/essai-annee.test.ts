@@ -13,7 +13,7 @@ test('essai d\'une année (Hervé, 29/12/2026) : chaque année s\'ouvre au print
     expect(c.clan.reduce((a, m) => a + TYPES[m.type].cost, 0), d).toBe(6); expect(c.clan.find(m => m.cid === c.lord)?.type, d).toBe('roi');
     expect((c.annees || []).map(a => a.gagnee), d).toEqual(Array(an - 1).fill(true)); expect(c.chroniques?.length || 0, d).toBe(an - 1);
     expect(c.koku, d).toBeGreaterThanOrEqual(0); expect(C.choices(c).length, d).toBeGreaterThan(0); expect(!!c.recit, d).toBe(an === 1); expect(!!c.ordre, d).toBe(an === 2);
-    expect(R.sceneDue(c, 'route'), d).toBe(an === 2 ? 'mandat' : null);
+    expect(R.sceneDue(c, 'route'), d).toBe(an === 1 ? 'ordre' : an === 2 ? 'mandat' : null);
     expect(C.repair(JSON.parse(JSON.stringify(c))).annee, d).toBe(c.annee); // elle s'enregistre et se reprend
     const n = C.choices(c)[0]; if (C.isFight(n)) expect(C.enter(c, n.id)!.units.some(u => u.owner === 1), d).toBe(true);
     xp[an - 1] += c.clan.find(m => m.cid === c.lord)!.xp / 60;
