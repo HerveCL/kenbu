@@ -603,7 +603,7 @@ function drawBilan() {
   const btns = o.canRetry ? `<button class="btn" data-act="retry">Recommencer la bataille</button><button class="btn main" data-act="accept">${perdu ? 'Accepter la défaite' : o.retraite ? 'Aller au camp' : 'Battre en retraite'}</button>`
     : `<button class="btn main" data-act="accept">${hiver ? 'Rentrer à Mikawa' : perdu || derniere ? `Voir la fin de ${ici}` : o.won || o.retraite ? 'Aller au camp' : 'Battre en retraite'}</button>`;
   sheet(`<div class="res"><img class="sealbig" src="${o.won ? imgVictoire : imgDefaite}" alt="${o.won ? 'Victoire' : 'Défaite'}"><div><h1>${o.won ? 'Victoire' : 'Défaite'} en ${esc(n.province)}</h1><p>${o.won ? (o.goal ? (n.goal === 'col' ? 'Le col est à toi, l\'ennemi se retire.' : 'Ton taishō est passé.') : `Le clan ${esc(n.clan)} est vaincu.`) : `Le clan ${esc(n.clan)} tient la province.`}${cc.genre ? '' : ` Étape ${n.step + 1} sur ${C.stepsOf(cc)}.`}${o.canRetry ? `${cc.genre ? ' Tu' : ' Mode Normal : tu'} peux recommencer cette bataille une fois, ton clan comme avant.` : ''}</p></div></div>
-    <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${end}</div></div>
+    <div class="bil"><div class="ledger"><h2>Butin</h2>${loot}</div><div class="bclan"><h2>Ton clan après la bataille</h2><div class="cards">${cards}</div>${end}</div></div>
     <div class="foot"><span class="ped">${o.dead.length && !cc.genre ? esc(o.dead.map(d => d.name).join(', ')) + (o.dead.length > 1 ? ' : leurs noms sont écrits' : ' : son nom est écrit') + ' dans la chronique du clan.' : ''}</span><span class="fb">${btns}</span></div>`);
 }
 
@@ -620,7 +620,7 @@ function drawEmbuscade() {
   const note = !restent.length ? 'Ton armée est anéantie : l\'année est perdue.' : chef ? (releve ? `Ton taishō est mort. ${esc(releve.name)} prend le commandement.` : 'Ton taishō est mort. Au camp, tu nommeras un survivant à sa place.') : '';
   sheet(`<div class="res"><img class="sealbig" src="${b.won ? imgVictoire : imgDefaite}" alt="${b.won ? 'Victoire' : 'Défaite'}"><div><h1>${b.won ? 'Embuscade repoussée' : 'Embuscade perdue'}</h1><p>${phraseEmbuscade(e.bande, esc(n.province)).replace('barrent', 'barraient')}</p></div></div>
     <div class="bil"><div class="ledger"><h2>${b.won ? 'Butin' : 'Trésor'}</h2>${line(b.won ? 'Pris aux bandits' : 'Volé par les bandits', `${b.koku > 0 ? '+' : b.koku ? '−' : ''}${Math.abs(b.koku)} koku`)}${line('Trésor du clan', `${cc.koku} → <em>${cc.koku + b.koku}</em> koku`, 'tot')}${line('Kits de soin', b.kits < C.KITS_START && restent.length ? `${b.kits} → ${C.KITS_START}` : String(Math.min(C.MAX_KITS, b.kits)), 'kits')}</div>
-    <div class="bclan"><h2>Tes hommes après le combat <small>PV remis au maximum</small></h2><div class="cards">${cards}</div>${note ? `<p class="grave">${note}</p>` : ''}</div></div>
+    <div class="bclan"><h2>Tes hommes après le combat</h2><div class="cards">${cards}</div>${note ? `<p class="grave">${note}</p>` : ''}</div></div>
     <div class="foot"><span class="ped"></span><span class="fb"><button class="btn main" data-act="repartir">${!restent.length ? 'Rentrer à Mikawa' : chef && !releve ? 'Aller au camp' : 'Reprendre la marche'}</button></span></div>`);
 }
 /** La redevance du shogun, annoncée avant le départ, au camp et sur la carte : il reste le temps de dépenser. */
