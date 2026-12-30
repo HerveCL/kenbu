@@ -3,6 +3,7 @@
  * Quand chaque page arrive et ce que coûtent les réponses : src/engine/ordre.ts. */
 import type { Campaign } from '../engine/campaign';
 import { type Choix, type SceneOrdre, SENTIER, VIVRES, estChoix, refuse } from '../engine/ordre';
+import { enRenom } from './affaires';
 import { ENCRE, FEUILLE, PAPIER, CROQUIS, colonne, kamon, reponse, sceau, svg } from './recit';
 import { kokuIcon } from './pictos';
 import imgHauteur from '../assets/recit/hauteur.webp';
@@ -90,6 +91,6 @@ export function reponsesOrdre(c: Campaign, s: SceneOrdre): string {
   if (!estChoix(s)) return '';
   const non = refuse(c, s);
   if (s === 'vivres') return reponse('oui', 'Acheter le riz', `${VIVRES} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, non && `${VIVRES} koku ${kokuIcon(15)}. Il te manque ${VIVRES - c.koku} koku.`) + reponse('non', 'Réduire les rations', 'PV −1 pour chaque homme à la prochaine bataille.');
-  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', 'Le dernier ennemi aura une levée de plus.') + reponse('non', 'Emmener les porteurs maintenant', 'Ni recrue ni soin au dernier camp.');
+  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', `Le dernier ennemi aura une levée de plus. ${enRenom(s, 'oui')}`) + reponse('non', 'Emmener les porteurs maintenant', `Ni recrue ni soin au dernier camp. ${enRenom(s, 'non')}`);
   return reponse('oui', 'Payer le marchand', `${SENTIER} koku ${kokuIcon(15)}. Tu en as ${c.koku}. L'ennemi perd le bonus de défense de sa zone.`, non && `${SENTIER} koku ${kokuIcon(15)}. Il te manque ${SENTIER - c.koku} koku.`) + reponse('non', 'Refuser', 'L\'ennemi garde ses défenses.');
 }

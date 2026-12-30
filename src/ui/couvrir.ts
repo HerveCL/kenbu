@@ -2,6 +2,8 @@
  * On choisit avant de savoir qui est mort : l'homme désigné reste, tous les autres rentrent. N'en choisir aucun est permis. Règles : couvreurs, COUVRE (campaign.ts). */
 import './couvrir.css';
 import { COUVRE, type Campaign, type MapNode, type Member } from '../engine/campaign';
+import { COUVERTE } from '../engine/renommee';
+import { renomTexte } from './affaires';
 import { leur } from './armesTexte';
 import { esc, parRang, plaies, plaiesCourtes, por, rang } from './hommes';
 
@@ -14,6 +16,6 @@ export function couvrirHtml(c: Campaign, n: MapNode, o: { hommes: Member[]; peuv
   const prix = !lui ? '' : [chef ? 'C\'est ton taishō : s\'il meurt, un autre devra prendre sa place.' : '', lui.arme ? `S'il meurt, ${lui.arme.surnom ? esc(leur(lui.arme)) : 'son arme'} reste là-bas avec lui.` : ''].filter(Boolean).join(' ');
   return `<div class="couvrir"><div class="res"><img class="sealbig" src="${o.sceau}" alt="Défaite"><div><h1>Défaite en ${esc(n.province)}</h1><p>Un homme aguerri peut tenir le passage pendant que les autres se retirent.</p></div></div>
     <h2>Qui couvre la retraite ?</h2><div class="hparmi${foule ? ' foule' : ''}">${parRang(o.hommes).map(homme).join('')}</div>
-    <div class="csort" aria-live="polite"><p>${sort}</p><p>${prix || '\u00a0'}</p></div></div>
+    <div class="csort" aria-live="polite"><p>${sort}</p><p>${[prix, lui && !c.genre ? `${renomTexte(COUVERTE)}.` : ''].filter(Boolean).join(' ') || '\u00a0'}</p></div></div>
     <div class="foot"><span class="ped"></span><span class="fb">${o.encore ? '<button class="btn" data-act="retry">Recommencer la bataille</button>' : ''}<button class="btn main" data-act="rentrer">Voir qui rentre</button></span></div>`;
 }

@@ -23,6 +23,8 @@ export interface Fait {
   fin?: boolean;
   /** Armes entrées au clan ce jour-là. */
   armes?: number[];
+  /** Ce que la bataille, ou le riz laissé aux moines, a changé à la renommée. */
+  renom?: number;
   phrase?: string;
 }
 export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; /** hommes encore gardés en otage quand l'armée rentre */ otages?: number; armes: Arme[]; /** chaque homme parti cette année, et ce qu'il est devenu (absent avant le 28/12/2026) */ hommes?: Bilan; /** pages d'histoire de l'année, et signatures retirées quand l'année avait son histoire (absents avant le 29/12/2026) */ moments?: Moment[]; /** province du dernier site */ but?: string; retirees?: string[] }
@@ -97,7 +99,7 @@ export function resume(a: Chronique): [string, string] {
 
 // ---------- l'année en quelques lignes (« L'enjeu », essai validé par Hervé le 29/12/2026) ----------
 /** Un événement de l'année : une bataille (son issue), une halte, ou une page d'histoire qu'on peut relire (`page` : sa place dans `moments`). */
-export interface Evenement { titre: string; texte: string; issue?: 'victoire' | 'defaite'; page?: number }
+export interface Evenement { titre: string; texte: string; issue?: 'victoire' | 'defaite'; page?: number; /** ce qu'il a changé à la renommée */ renom?: number }
 const morts = (l: Homme[], fin = '') => (l.length ? `${liste(l.map(m => m.name))} ${l.length > 1 ? 'sont morts' : 'est mort'}${fin}.` : '');
 /** Résumés écrits par Claude, à corriger par Hervé dans le jeu. */
 function page(m: Moment, tous: Moment[]): [string, string] | null {
@@ -111,8 +113,13 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
     case 'ami': return ['Le vieil ami', 'Le seigneur de Yukishiro a signé pour que ma peine soit l\'exil et non la mort. Il m\'a dit où est l\'acte : au fort d\'Ōmi.'];
     case 'remis': return ['L\'acte remis', 'Le clan Kurogane m\'a rendu l\'acte. Les douze signatures ne valent plus rien.'];
     case 'envoye': return ['L\'envoyé du shogun', 'Il a brûlé l\'acte devant moi. Je ne suis plus accusé de rien.'];
-    case 'pont': return ['Le pont', `La crue a emporté un pont à Mikawa. ${r === 'oui' ? 'J\'ai payé les charpentiers.' : 'Je n\'ai pas payé. Un de mes hommes est rentré les aider.'}`];
-    case 'recolte': return ['La récolte', `À Mikawa, un grain sur trois est vide. ${r === 'oui' ? 'J\'ai rendu une part du riz.' : 'J\'ai gardé le riz pour l\'armée. Un homme est rentré.'}`];
+    case 'pont': return ['Le pont', `La crue a emporté un pont à Mikawa. ${r === 'oui' ? 'J\'ai envoyé des hommes pour le rebâtir.' : 'Je n\'ai envoyé personne.'}`];
+    case 'recolte': return ['La récolte', `À Mikawa, un grain sur trois est vide. ${r === 'oui' ? 'J\'ai rendu une part du riz.' : 'J\'ai gardé le riz pour l\'armée.'}`];
+    // les pages de la renommée
+    case 'lame': return ['La lame de renom', r === 'oui' ? 'J\'ai gardé la lame du clan vaincu.' : 'J\'ai rendu la lame à la famille du clan vaincu.'];
+    case 'corps': return ['Le corps du seigneur', r === 'oui' ? `J'ai fait ramener le seigneur du clan ${m.clan} chez lui.` : `J'ai laissé le corps du seigneur du clan ${m.clan} au temple voisin.`];
+    case 'appel': return ['L\'appel d\'un clan', `Le clan ${m.clan} a demandé des hommes contre ses voisins. ${r === 'oui' ? 'J\'en ai envoyé.' : 'J\'ai refusé.'}`];
+    case 'refugies': return ['Les réfugiés', `Une trentaine de personnes se cachaient dans un bois. ${r === 'oui' ? 'Mes hommes les ont escortées jusqu\'à la vallée.' : 'Je leur ai montré le chemin le plus sûr.'}`];
     // deuxième année, « L'ordre »
     case 'mandat': return ['L\'ordre du shogun', 'Je dois soumettre les Mitsuboshi. Leur loi interdit un impôt qui n\'a pas été annoncé dans les villages.'];
     case 'treve': return ['La trêve', 'Gyobu a demandé une trêve pour relever les morts. Il l\'a respectée.'];
@@ -129,16 +136,16 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
 }
 /** Toute l'année, dans l'ordre. `signes` : l'année a son histoire de signatures. */
 export function evenements(faits: Fait[], l: Moment[], signes: boolean): Evenement[] {
-  const out: Evenement[] = [], pages = (k: number) => l.forEach((m, i) => { if (m.apres !== k) return; const t = page(m, l); if (t) out.push({ titre: t[0], texte: t[1], ...(m.vue ? { page: i } : {}) }); });
+  const out: Evenement[] = [], pages = (k: number) => l.forEach((m, i) => { if (m.apres !== k) return; const t = page(m, l); if (t) out.push({ titre: t[0], texte: t[1], ...(m.renom ? { renom: m.renom } : {}), ...(m.vue ? { page: i } : {}) }); });
   faits.forEach((f, k) => {
     pages(k);
-    if (f.won === undefined) { out.push({ titre: `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' ') }); return; }
-    const h = l.find(m => m.scene === 'heritier' && m.clan === f.clan), ami = f.clan === ALLIE && l.some(m => m.scene === 'ami'), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
+    if (f.won === undefined) { out.push({ titre: `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' '), ...(f.renom ? { renom: f.renom } : {}) }); return; }
+    const h = l.find(m => (m.scene === 'heritier' || (m.scene === 'corps' && m.apres === k + 1)) && m.clan === f.clan), ami = f.clan === ALLIE && l.some(m => m.scene === 'ami'), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
     const suite = f.kind === 'chateau' ? `${clan} ${f.won ? 'tenait' : 'garde'} ${siteDe(f.province).feminin ? 'la barrière' : 'le fort'}.` : signes && f.step === 0 ? (f.won ? 'Sa troupe est repoussée.' : 'Nous avons dû quitter la place.')
       : signes && chemin && ami && f.won ? `${clan} retire sa signature.`
-      : signes && chemin && (h || !f.won) ? (h?.mort ? `${f.chef ? `${f.chef}, le seigneur du clan ${f.clan},` : `Le seigneur du clan ${f.clan}`} est mort. Son héritier garde la signature.` : h?.reponse === 'oui' ? `${clan} retire sa signature.${h.otage ? ` ${h.otage} reste chez lui en otage.` : ''}` : `${clan} garde sa signature.`)
+      : signes && chemin && (h || !f.won) ? (h?.mort || h?.scene === 'corps' ? `${f.chef ? `${f.chef}, le seigneur du clan ${f.clan},` : `Le seigneur du clan ${f.clan}`} est mort. Son héritier garde la signature.` : h?.reponse === 'oui' ? `${clan} retire sa signature.${h.otage ? ` ${h.otage} reste chez lui en otage.` : ''}` : `${clan} garde sa signature.`)
         : `C'était contre le clan ${f.clan}.`;
-    out.push({ titre: titres(f)[0], texte: [morts(f.enRoute || [], ' en route'), morts(f.morts), suite].filter(Boolean).join(' '), issue: f.won ? 'victoire' : 'defaite' });
+    out.push({ titre: titres(f)[0], texte: [morts(f.enRoute || [], ' en route'), morts(f.morts), suite].filter(Boolean).join(' '), issue: f.won ? 'victoire' : 'defaite', ...(f.renom ? { renom: f.renom } : {}) });
   });
   for (let k = faits.length; k <= Math.max(faits.length, ...l.map(m => m.apres)); k++) pages(k);
   return out;

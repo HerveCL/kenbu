@@ -63,6 +63,7 @@ for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768').split(',').ma
   // la dernière bataille gagnée : la chronique, l'adieu, puis Mikawa
   await debug(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [...c.path, c.nodes.find(x => x.next.includes(n.id)).id]; c.clan[1].batailles = 7; d.goto('carte'); });
   await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await debug(() => window.kenbuDebug.campFinish(true, 0, 0)); await page.waitForSelector('[data-act=accept]'); await click('[data-act=accept]');
+  await click('.r-lame .hrep[data-r=oui]'); // la lame de renom : la garder ou la rendre (30/12/2026)
   // Ōmi pris : l'acte remis, puis l'envoyé du shogun, avant la chronique
   for (const titre of ['L\'acte remis', 'L\'envoyé du shogun']) { await page.waitForFunction(t => document.querySelector('.recit')?.textContent.replace(/’/g, '\'').includes(t), titre).catch(() => dit(`la page « ${titre} » ne vient pas`)); await click('.recit [data-act]'); }
   await page.waitForSelector('.chro'); await debug(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfermer'); await page.waitForSelector('.p-adieux').catch(() => dit('personne ne demande à partir')); await verifie('adieux', 0); await click('[data-act=adieu][data-r=non]');

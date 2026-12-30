@@ -19,6 +19,8 @@ import * as R from '../engine/recit';
 import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
 import { recitHtml, suite } from './recit';
+import { renomTexte } from './affaires';
+import { COUVERTE, DEFAITE, OFFRANDE, REPLI, VICTOIRE, SOIN, estAffaire, niveau, repondreAffaire } from '../engine/renommee';
 import { adieuxHtml, departHtml, villageHtml } from './hiver';
 import { ditSoin, conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
@@ -567,6 +569,12 @@ const typeTag = (t: S.UnitType, chef = false) => `<span class="ty">${rankIcon(t,
 /** Niveau en étoiles, comme sur le plateau et dans l'arène : quatre au plus, les gagnées seulement ; au bilan, celles qui viennent d'être gagnées sont plus grandes et vertes (Hervé, 23/12/2026). */
 const etoilesCamp = (niveau: number, avant = niveau) => (niveau < 2 ? '' : `<span class="et" role="img" aria-label="${niveau - 1} étoile${niveau > 2 ? 's' : ''}, ${S.TITRES[niveau - 1][0]}">${Array.from({ length: niveau - 1 }, (_, i) => `<i class="${i + 2 > avant ? 'n' : ''}">★</i>`).join('')}</span>`);
 
+/** Ce que la bataille a changé à la renommée ; les raisons ne s'écrivent que s'il y en a plusieurs. */
+function renomBilan(o: NonNullable<typeof pending>, line: (l: string, v: string, cls?: string) => string): string {
+  const signe = (d: number) => (d ? `${d > 0 ? '+' : '−'}${Math.abs(d)}` : '0');
+  const causes = [[o.won ? 'victoire' : 'défaite', o.won ? VICTOIRE : DEFAITE], ...(o.repli ? [['repli', REPLI]] : []), ...(o.couvre ? [['retraite couverte', COUVERTE]] : [])] as [string, number][];
+  return line(causes.length > 1 ? `Renommée (${causes.map(([m, d]) => `${m} ${signe(d)}`).join(', ')})` : 'Renommée', signe(o.renommee || 0), 'kits');
+}
 function drawBilan() {
   const cc = c!, o = pending!, n = nodeOf(cc.current!.node);
   const kills = o.kills, mult = n.kind === 'elite' ? 2 : 1;
@@ -586,7 +594,8 @@ function drawBilan() {
     + line('Kits de soin', o.kits < C.KITS_START && !fini ? `${o.kits} → ${C.KITS_START}` : String(Math.min(C.MAX_KITS, o.kits)), 'kits')
     + laissees.map(m => line('Laissée à l\'ennemi', esc(nomArme(m.arme!)))).join('')
     + (o.reprise ? line('Arme reprise à l\'ennemi', esc(nomArme(cc.current!.lame!.arme))) : '') + (o.prise ? line('Arme du chef vaincu', S.WEAPONS[o.prise.weapon].name) : '') + (o.won && n.kind === 'chateau' && !cc.genre && (cc.renoms || 0) < MAX_RENOM ? line(`Trouvée ${fin().au}`, 'Une lame de renom') : '')
-    + (cap1 > cap0 && !fini ? line(o.won ? 'Ta levée grandit' : 'Ta levée', `${cap0} → ${cap1}`, 'kits ren') : '');
+    + (cap1 > cap0 && !fini ? line(o.won ? 'Ta levée grandit' : 'Ta levée', `${cap0} → ${cap1}`, 'kits ren') : '')
+    + (cc.genre ? '' : renomBilan(o, line));
   const cards = o.before.filter(b => b.cid !== cc.current!.absent).map(b => {
     const after = o.members.find(m => m.cid === b.cid), dead = !after, wnd = o.wounded.find(w => w.name === b.name);
     const m = after || b, gain = after ? after.xp - b.xp : 0, up = after && lvOf(after) > lvOf(b) ? `${etoilesCamp(lvOf(after), lvOf(b))} ${[S.TITRES[lvOf(after) - 1][0], bonusNiveaux(lvOf(b), lvOf(after))].filter(Boolean).join(', ')}` : '';
@@ -707,8 +716,8 @@ function campHtml(): string {
   // recruter = un clic sur la tuile, comme à la composition du clan : l'homme prend la place libre et choisit son arme sous son nom
   // (Hervé, 26/12/2026 : il cliquait sur la troupe et ne trouvait pas « Recruter », écrit tout à droite) ; le kit de soin s'achète de même
   const tuile = (cle: string, act: string, dessin: string, nom: string, plus: string, n: number, papier: string, dit: string, non: string) => `<div class="dtuile${muette === cle ? ' muet' : ''}" data-tuile="${cle}"><button ${act} ${non ? 'disabled' : ''} aria-label="${dit}, ${n} koku" aria-describedby="bulle-${cle}">${dessin}<span>${nom}</span><i>${plus}${prix(n)}</i></button>${papier}</div>`;
-  const recrues = (['soldat', 'monomi', 'cavalier', 'hatamoto'] as C.Recrue[]).map(k => { const non = ferme2 ? C.FERMES + '.' : free < S.TYPES[k].cost ? 'Ta levée ne suffit pas.' : pauvre(C.PRICES[k]);
-    return tuile(k, `data-act="recruit" data-type="${k}"`, troupeIcon(k, 38), S.TYPES[k].name, rankIcon(k, 17), C.PRICES[k], papierTroupe(k, non), `Recruter : ${S.TYPES[k].name}, ${levee(S.TYPES[k].cost)}`, non); }).join('');
+  const recrues = (['soldat', 'monomi', 'cavalier', 'hatamoto'] as C.Recrue[]).map(k => { const non = ferme2 ? C.FERMES + '.' : free < S.TYPES[k].cost ? 'Ta levée ne suffit pas.' : pauvre(C.prixRecrue(cc, k));
+    return tuile(k, `data-act="recruit" data-type="${k}"`, troupeIcon(k, 38), S.TYPES[k].name, rankIcon(k, 17), C.prixRecrue(cc, k), papierTroupe(k, non), `Recruter : ${S.TYPES[k].name}, ${levee(S.TYPES[k].cost)}`, non); }).join('');
   const plein = cc.kits >= C.MAX_KITS, kitNon = plein ? 'Trois kits de soin au plus.' : pauvre(C.PRICES.kit);
   const papierKit = `<div class="dbulle" role="tooltip" id="bulle-kit"><div><b>Kit de soin</b><span>En combat, il rend 3 PV sans coûter le tour. Ton clan en a ${cc.kits}, ${C.MAX_KITS} au plus.</span>${kitNon ? `<em>${kitNon}</em>` : ''}</div></div>`;
   return `<div class="campement">
@@ -717,7 +726,7 @@ function campHtml(): string {
     <div class="cdeux"><div class="cgrille${cc.clan.length + (vacant ? 0 : free) > 6 ? ' large' : ''}">${troupes}${vacant ? '' : libres}</div>${fiche(vu)}</div>
     ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Levée au complet</small>'}</h2>
     <div class="drec">${recrues}${tuile('kit', 'data-act="kit"', `<img src="${imgKit}" alt="">`, 'Kit de soin', '', C.PRICES.kit, papierKit, 'Acheter un kit de soin', kitNon)}</div>
-    ${PIED(village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.`  : ferme2 ? `${C.FERMES} : ni recrue ni soin dans ce camp.` : cc.ordre?.rations ? 'Rations réduites : PV −1 pour chaque homme à la prochaine bataille.' : ferme ? `Levée −1 : ${esc(ferme.name)} reste à la ferme pendant la prochaine bataille.` : '')}</div>`}`;
+    ${PIED(village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${SOIN[niveau(cc)]}.`  : ferme2 ? `${C.FERMES} : ni recrue ni soin dans ce camp.` : cc.ordre?.rations ? 'Rations réduites : PV −1 pour chaque homme à la prochaine bataille.' : ferme ? `Levée −1 : ${esc(ferme.name)} reste à la ferme pendant la prochaine bataille.` : '')}</div>`}`;
 }
 
 /** Caractère du clan ennemi : ses troupes et sa manière de se battre (choix d'Hervé, 22/12/2026). */
@@ -753,7 +762,7 @@ function drawArrival() {
 }
 
 const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
-  offrande: { t: 'Les moines du sanctuaire', p: `Les moines bénissent ta cause et t'offrent ${C.OFFERING} koku pour la route.`, yes: 'Accepter l\'offrande' },
+  offrande: { t: 'L\'offrande des moines', p: 'Les moines du sanctuaire nous ont logés une nuit. Au matin, il y avait huit balles de riz devant la porte. Le plus vieux m\'a dit que c\'était pour la route.', yes: 'Accepter le riz' }, // textes acceptés par Hervé, 30/12/2026
   ronin: { t: 'Un rōnin au sanctuaire', p: `Un samouraï sans maître, kiba-musha de niveau 2, propose de rejoindre ton clan pour ${C.RONIN_PRICE} koku.`, yes: `Engager le rōnin (${C.RONIN_PRICE} koku)` },
   rumeur: { t: 'Une rumeur au sanctuaire', p: 'Un pèlerin a vu les armées en marche. Il te dit qui t\'attend à la prochaine bataille, et la route au-delà.', yes: 'Écouter la rumeur' },
 };
@@ -761,6 +770,13 @@ const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
 const PTS_TXT = (cap: number) => `Ta levée, ${cap} à la prochaine bataille, dit combien de troupes te suivent : taishō ${S.TYPES.roi.cost}, kiba-musha et hatamoto ${S.TYPES.cavalier.cost}, ashigaru et monomi ${S.TYPES.soldat.cost}.`;
 function drawSanctuary() {
   const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event || 'offrande'];
+  if (r.event === 'offrande') { // une page de Kamon comme les autres : ses mots, deux réponses, aucun sceau
+    const rep = (act: string, t: string, x: string) => `<button class="hrep" data-act="${act}"><b>${t}</b><span>${x}</span></button>`;
+    const [oui, non] = [rep('sanctYes', e.yes, `${C.OFFERING} koku gagnés.`), rep('sanctNo', 'Leur laisser leur riz', `${renomTexte(OFFRANDE)}.`)];
+    sheet(`<div class="carnet recit r-offrande"><div class="hhaut"><h1>${e.t}</h1><span>${esc(n.province)}, ${saisonDu(jourEtape(cc.path.length - 1, C.stepsOf(cc))).nom.toLowerCase()} ${anReel(cc)}</span></div>
+      <div class="rcorps"><figure><img class="rvig" src="${imgSanctuaire}" alt=""></figure><div class="rtxt"><p>${esc(fr(e.p))}</p><p>Le taishō a vu leur réserve en passant. Il leur en reste pour un mois.</p><div class="hreps" role="group" aria-label="Ta réponse">${oui}${non}</div></div></div>
+      <div class="foot"><span class="ped"></span></div></div>`); return;
+  }
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), free = cap - pts, need = S.TYPES.cavalier.cost;
   let block = '', can = true;
   if (r.event === 'ronin') {
@@ -818,7 +834,7 @@ function onClick(e: Event) {
     case 'relire': case 'relireFin': jouer('C1'); chro.relire = d.i ? +d.i : null; show(); return;
     // l'histoire (recit.ts)
     case 'recitSuite': tournerPage(); return;
-    case 'recitRep': if (estChoix(scene!)) repondreOrdre(cc, scene, d.r as 'oui' | 'non'); else if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); tournerPage(); return;
+    case 'recitRep': if (estChoix(scene!)) repondreOrdre(cc, scene, d.r as 'oui' | 'non'); else if (R.estDemande(scene!)) R.repondreDemande(cc, d.r as 'oui' | 'non'); else if (estAffaire(scene!)) repondreAffaire(cc, d.r as 'oui' | 'non'); else if (scene === 'comptes') R.repondreComptes(cc, d.r as 'nous' | 'deux'); else R.repondreHeritier(cc, d.r as 'oui' | 'non'); tournerPage(); return;
     case 'recitOtage': R.repondreHeritier(cc, 'oui', cid); tournerPage(); return;
     case 'map': jouer('C1'); armOpen = kitFrom = null; passer('carte', 'route'); save(); show(); return;
     case 'go': {
@@ -871,7 +887,7 @@ function onClick(e: Event) {
     case 'kit': act(() => { C.buyKit(cc); muette = 'kit'; }, 'C13'); return;
     case 'sanctYes': act(() => { const dit = C.sanctuary(cc, true); cc.log.push(dit); mots.push(dit); passer('carte', 'route'); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
     // passer son chemin ramène droit à la carte : rien à annoncer (Hervé, 24/12/2026)
-    case 'sanctNo': C.sanctuary(cc, false); jouer('C1'); passer('carte', 'route'); save(); show(); return;
+    case 'sanctNo': { const dit = C.sanctuary(cc, false); if (dit) { cc.log.push(dit); mots.push(dit); } } jouer('C1'); passer('carte', 'route'); save(); show(); return;
     case 'recommencer': // second clic : la conquête en cours est effacée
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Effacer cette conquête et recommencer ?'; return; }
       effacer(); root().hidden = true; host.recommencer(); return;

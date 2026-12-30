@@ -181,7 +181,7 @@ async function tour(width, height) {
     await page.evaluate(event => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = c.clan.filter(m => m.cid === c.lord); c.koku = 20; c.rest = { node: c.path[c.path.length - 1], kind: 'sanctuaire', event }; d.goto('sanctuaire'); }, event);
     await page.click(`.campagne [data-act=${oui ? 'sanctYes' : 'sanctNo'}]`);
     const r = await page.evaluate(() => { const d = window.kenbuDebug.campDebug; return { ecran: d.screen, fait: d.c.rest.used, koku: d.c.koku, dit: document.querySelector('.campagne .cmot')?.textContent || '' }; });
-    if (!r.fait || r.ecran !== 'carte' || (oui ? !r.dit : r.dit || r.koku !== 20)) note('sanctuaire' + suf, `${event}, ${oui ? 'accepté' : 'refusé'} : ${JSON.stringify(r)}`);
+    if (!r.fait || r.ecran !== 'carte' || (oui || event === 'offrande' ? !r.dit : r.dit) || (!oui && r.koku !== 20)) note('sanctuaire' + suf, `${event}, ${oui ? 'accepté' : 'refusé'} : ${JSON.stringify(r)}`);
     if (oui) { await verifieMot('sanctuaire-' + event); await page.mouse.click(5, 300); if (await page.$('.cmot')) note('sanctuaire' + suf, `${event} : le petit papier reste après un clic`); }
     if (event === 'ronin' && !oui) { await page.waitForTimeout(500); await page.screenshot({ path: `shots/fenetres-sanctuaire-refus${suf}.png` }); }
   }

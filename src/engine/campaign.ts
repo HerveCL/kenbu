@@ -13,6 +13,7 @@ import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visage
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
+import { type Affaires, COUVERTE, DEFAITE, OFFRANDE, RECRUE, REPLI, SOIN, VICTOIRE, bouger, corpsAttendu, niveau, trouverLame } from './renommee';
 import { ALLIE, GARDIEN, ROUTE_RECIT, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
 import { DOAN, GYOBU, ROUTE_ORDRE, SOUMIS, contournee, meneurDe, garnison, villagesFermes, type Ordre } from './ordre';
 import { siteDe } from './sites';
@@ -102,7 +103,7 @@ export interface MapNode { id: number; step: number; kind: NodeKind; province: s
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** le clan qui le garde (absent dans une campagne commencée avant le 28/12/2026) */ chez?: string; /** blessé renvoyé à Mikawa jusqu'à l'hiver : il se remet, il ne s'entraîne pas */ repos?: boolean; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export type SanctuaryEvent = 'offrande' | 'ronin' | 'rumeur';
 const RENCONTRES: SanctuaryEvent[] = ['offrande', 'ronin', 'rumeur'];
-export interface Pretendant { type: UnitType; name: string; portrait: number }
+export interface Pretendant { type: UnitType; name: string; portrait: number; /** déjà une étoile, quand le clan a bonne renommée */ xp?: number }
 export interface Hiver {
   gagnee: boolean; /** pourquoi l'année est perdue */ why?: string;
   /** Une blessure guérie par homme pendant l'hiver. */
@@ -112,7 +113,7 @@ export interface Hiver {
   /** Koku gardés (20 au plus) et koku donnés au village. */
   garde: number; donne: number;
   /** Le seul homme de l'hiver qui demande à quitter l'armée ; `reponse` absente : le joueur n'a pas encore répondu. `eleve` : celui qu'il forme (null : la première recrue du domaine). */
-  adieu?: { cid: number; raison: 'veteran' | 'blesse'; reponse?: 'oui' | 'non'; eleve?: number | null; homme: Member };
+  adieu?: { cid: number; raison: 'veteran' | 'blesse'; reponse?: 'oui' | 'non'; eleve?: number | null; homme: Member; /** renommée du clan avant la réponse, qu'on peut reprendre */ avant?: number };
   /** Ceux qui partent au printemps (cid). */
   partent: number[];
   /** Armes que le joueur a choisi de laisser au râtelier cet hiver. */
@@ -120,7 +121,7 @@ export interface Hiver {
   /** Armes du râtelier confiées cet hiver : chacune à un homme (cid) ; appliqué au départ. */
   armes?: { arme: number; cid: number }[];
   /** Les hommes neufs que le domaine propose, un par troupe, avec leur visage et leur nom (Hervé, 27/12/2026). */
-  pretendants?: Partial<Record<UnitType, Pretendant>>;
+  pretendants?: Partial<Record<UnitType, Pretendant>>; /** la troupe du prétendant aguerri, un seul par hiver ; `pris` : il a rejoint l'armée */ aguerri?: UnitType | 'pris';
   /** Le joueur a vu la page du départ : le village montre ceux qui partent et ceux qui restent. */
   vu?: boolean;
 }
@@ -150,6 +151,8 @@ export interface Campaign {
   recit?: Recit; /** histoire de la deuxième année, « L'ordre » (absente des autres, et d'une deuxième année rejouée) */ ordre?: Ordre;
   /** Ce que Mikawa a demandé cette année (recit.ts). */
   demandes?: Demandes;
+  /** La renommée du clan, de 0 à 10 (absente : 5), et les pages qu'elle a amenées, pour toute la partie (renommee.ts). */
+  renommee?: number; affaires?: Affaires;
   /** Bilan des années finies, clans rivaux et chefs ennemis déjà rencontrés les années d'avant. */
   annees?: { annee: number; gagnee: boolean; rival: string }[]; anciensChefs?: string[];
   /** La chronique (chronique.ts) : faits de l'année en cours, années finies, et nom sous lequel les images des coups décisifs sont rangées. */
@@ -477,6 +480,8 @@ export interface Outcome {
   reprise?: { name: string; type: UnitType; portrait?: number };
   /** Pendant l'histoire de la première année : le seigneur ennemi est mort au combat, on rend son corps et ses sabres. */
   seigneurMort?: boolean;
+  /** Ce que la bataille change à la renommée du clan, et l'homme qui s'est replié (absents des trois provinces). */
+  renommee?: number; repli?: boolean;
 }
 /** Chance qu'un taishō ennemi tombé en route laisse son arme. */
 export const CHANCE_PRISE = 1 / 3;
@@ -536,9 +541,10 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   const tue = (m: { name?: string }) => reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name)), porte = won && lameEnFace(c, n);
   if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
   if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name && !meneurDe(c, n) && !(c.recit && n.clan === ALLIE)) { // Gyobu, Doan et le vieil allié sont relevés blessés : la suite de l'histoire a besoin d'eux
-    if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
+    if ((c.recit || corpsAttendu(c)) && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
     else { res.chef = m.name; if (c.recit && m.type === 'roi' && n.kind === 'chateau') res.seigneurMort = true; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
   } }
+  if (!c.genre) { res.repli = !!g.replis?.[0]; res.renommee = (won ? VICTOIRE : DEFAITE) + (res.repli ? REPLI : 0) + (couvre !== undefined ? COUVERTE : 0); }
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
 }
@@ -583,10 +589,11 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
   c.current = undefined; if (c.genre) c.step = prises(c).length; else c.step++; c.scout = false;
   c.log.push(n.province + ' : ' + (o.won ? 'victoire' : 'défaite') + ', +' + o.koku + ' koku' + (o.dead.length ? ', morts : ' + o.dead.map(d => d.name).join(', ') : ''));
-  if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) lameDuChateau(c, n.clan!, siteDe(n.province).lieu === 'fort' ? undefined : siteDe(n.province).au);
+  if (n.kind === 'chateau' && o.won && c.clan.length && !c.genre) { const lame = lameDuChateau(c, n.clan!, siteDe(n.province).lieu === 'fort' ? undefined : siteDe(n.province).au); if (lame) trouverLame(c, lame.id); }
+  bouger(c, o.renommee || 0);
   const heros = coup?.heros && c.clan.some(m => m.name === coup.heros) ? coup.heros : undefined;
   noter(c, n, {
-    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}),
+    won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}), ...(o.renommee ? { renom: o.renommee } : {}),
     ...(o.lordDead ? { taisho: menait } : {}), ...(heros ? { heros } : {}), ...(coup ? { image: true } : {}), ...(n.kind === 'chateau' || !c.clan.length ? { fin: true } : {}), armes: (c.ratelier || []).filter(a => !avant.has(a.id)).map(a => a.id),
   });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');
@@ -642,7 +649,9 @@ function pay(c: Campaign, price: number) {
 const member = (c: Campaign, cid: number) => { const m = c.clan.find(x => x.cid === cid); if (!m) throw new Error('Pion absent du clan'); return m; };
 /** Plafond qui s'appliquera à la prochaine bataille. */
 export const nextCap = (c: Campaign) => capFor(Math.min(c.step, stepsOf(c) - 1), stepsOf(c)) - (moinsDeLevee(c) ? 1 : 0);
-export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : PRICES.soin);
+export const healPrice = (c: Campaign) => (c.rest?.kind === 'village' ? PRICES.soinVillage : c.genre ? PRICES.soin : SOIN[niveau(c)]);
+/** Koku d'une recrue : deux de plus quand la renommée du clan est mauvaise. */
+export const prixRecrue = (c: Campaign, type: Recrue) => PRICES[type] + RECRUE[niveau(c)];
 /** Pourquoi on ne recrute ni ne soigne au dernier camp de la deuxième année. */
 export const FERMES = 'Les villages ont fermé leurs portes';
 /** Troupes qu'on peut recruter au camp. */
@@ -650,7 +659,7 @@ export type Recrue = Exclude<UnitType, 'roi'>;
 export function recruit(c: Campaign, type: Recrue, weapon: WeaponKey): Member {
   if (villagesFermes(c)) throw new Error(FERMES);
   if (clanPoints(c) + cost(type) > nextCap(c)) throw new Error('La levée du clan ne suffit pas');
-  pay(c, PRICES[type]);
+  pay(c, prixRecrue(c, type));
   const m = join(c, type, weapon, rng(c.seed * 17 + c.nextCid * 7919)); m.neuf = true;
   return m;
 }
@@ -727,8 +736,9 @@ export function sanctuary(c: Campaign, accept = true): string {
   const r = c.rest;
   if (!r || r.kind !== 'sanctuaire' || r.used) throw new Error('Pas de sanctuaire ici');
   r.used = true;
+  if (!accept && r.event === 'offrande') { bouger(c, OFFRANDE); const f = c.chronique?.at(-1); if (f && !c.genre) f.renom = OFFRANDE; return 'J\'ai fait retourner les balles dans leur réserve. Le plus vieux m\'a donné une page de prières à la place.'; }
   if (!accept) return ''; // rien à annoncer : l'écran revient à la carte
-  if (r.event === 'offrande') { c.koku += OFFERING; return 'Les moines t\'offrent ' + OFFERING + ' koku.'; }
+  if (r.event === 'offrande') { c.koku += OFFERING; return 'J\'ai accepté. Ils ont aidé à charger les chevaux.'; }
   if (r.event === 'rumeur') {
     // la route au-delà tient compte de la prochaine halte : ce que la rumeur montre ne change plus
     const { village, events } = haltes(c);

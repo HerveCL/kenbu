@@ -4,6 +4,8 @@
  * Textes acceptés par Hervé les 26 et 27/12/2026 : ne rien y changer sans son accord. Quand chaque page arrive et ce que coûtent les réponses : src/engine/recit.ts. */
 import { reponseHommes } from './hommes';
 import { estOrdre } from '../engine/ordre';
+import { type Affaire, estAffaire } from '../engine/renommee';
+import { TITRE_AFFAIRE, enRenom, objetAffaire, reponsesAffaire, suiteAffaire, texteAffaire } from './affaires';
 import { TITRE_ORDRE, objetOrdre, reponsesOrdre, suiteOrdre, texteOrdre } from './ordre';
 export { loi } from './ordre';
 import './recit.css';
@@ -26,8 +28,8 @@ export const nb = (n: number) => NOMBRE[n] || String(n);
 
 // ---------- les textes ----------
 /** Les titres de l'année 2 sont lus au moment d'écrire la page : `ordre.ts` se sert des dessins de ce fichier, ses mots n'existent pas encore quand celui-ci se charge. */
-const titre = (s: R.Scene) => (TITRE as Record<string, string>)[s] ?? TITRE_ORDRE[s as keyof typeof TITRE_ORDRE];
-const TITRE: Record<Exclude<R.Scene, keyof typeof TITRE_ORDRE>, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', ami: 'Le vieil ami', remis: 'L\'acte remis', envoye: 'L\'envoyé du shogun', pont: 'Le pont', recolte: 'La récolte' };
+const titre = (s: R.Scene) => (TITRE as Record<string, string>)[s] ?? TITRE_AFFAIRE[s as Affaire] ?? TITRE_ORDRE[s as keyof typeof TITRE_ORDRE];
+const TITRE: Record<Exclude<R.Scene, keyof typeof TITRE_ORDRE | Affaire>, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', ami: 'Le vieil ami', remis: 'L\'acte remis', envoye: 'L\'envoyé du shogun', pont: 'Le pont', recolte: 'La récolte' };
 export const ACTE = 'C\'est la copie d\'un acte. À la fin de l\'hiver, un homme a voulu tuer le shogun. Il est mort sans parler, et il portait sur la manche l\'insigne des Hishi. Douze clans m\'accusent de l\'avoir envoyé. Ils ont signé en cercle, pour qu\'on ne sache pas qui a signé le premier. Je connais six de ces sceaux.';
 /** Ce que dit l'héritier de chaque clan. Kurogane et Yukishiro ont leur propre scène. */
 export const RAISON: Record<string, string> = {
@@ -46,6 +48,7 @@ const CONDITION = (h: R.Heritier) => ({ riz: `Il retirera la signature si je don
 /** Ce que Kamon écrit, un paragraphe par entrée. */
 export function texte(c: Campaign, s: R.Scene): string[] {
   if (estOrdre(s)) return texteOrdre(c, s);
+  if (estAffaire(s)) return texteAffaire(c, s);
   const premiere = c.results[c.path[0]], morts = c.memorial.length;
   switch (s) {
     case 'ordre': return ['Premier jour du printemps. Un officier attend devant ma porte avec une troupe. Il a l\'ordre de m\'emmener, parce que j\'aurais voulu faire tuer le shogun.',
@@ -88,19 +91,20 @@ export function texte(c: Campaign, s: R.Scene): string[] {
         'Il s\'est rasé la tête et a laissé sa charge à son héritier. Ses hommes sont repartis pour l\'Ise avec leurs armes et leurs blessés.']), 'Les douze signatures ne valent plus rien.'];
     case 'envoye': return ['L\'envoyé du shogun est venu chercher l\'acte. Il l\'a lu, puis il l\'a brûlé devant moi.', 'Il a écrit que le seigneur des Hishi n\'était plus accusé de rien.'];
     case 'pont': return ['Le chef d\'un village de Mikawa est arrivé au camp après six jours de marche. La crue a emporté le pont. Leur riz est coupé, mais il est sur l\'autre rive, et il pleut encore.',
-      'Il demande de quoi payer des charpentiers et trois bateaux. Il a fait le compte lui-même. Je l\'ai refait, il est juste.'];
+      'Il demande des hommes pour rebâtir le pont. Les arbres sont déjà coupés. Il compte dix jours de travail.'];
     case 'recolte': return ['Une lettre de Mikawa, écrite par l\'intendant. Il a plu pendant la floraison, et un grain sur trois est vide. Il en a mis une poignée dans la lettre pour que je le voie.',
       'Quarante maisons n\'auront pas de quoi passer l\'hiver. Onze d\'entre elles m\'ont donné un homme. Il demande que je rende une part du riz déjà versé.'];
   }
 }
 const REPONDU: Record<R.Demande, { oui: string; non: string }> = {
-  pont: { oui: 'J\'ai payé. Il a demandé s\'il pouvait dormir une heure avant de repartir, et il est reparti sans attendre le repas.', non: 'J\'ai refusé. Ils passeront le riz à gué, sac par sac. Un de mes hommes est rentré les aider.' },
-  recolte: { oui: 'J\'ai fait repartir les sacs par la même route. Il m\'a renvoyé un reçu, et rien d\'autre.', non: 'J\'ai répondu que l\'armée avait besoin de ce riz. Un homme a demandé à rentrer pour chasser et couper du bois. Je ne l\'ai pas retenu.' },
+  pont: { oui: 'J\'ai envoyé des hommes. Il a demandé s\'il pouvait dormir une heure avant de repartir, et il est reparti sans attendre le repas.', non: 'J\'ai refusé. Ils passeront le riz à gué, sac par sac.' },
+  recolte: { oui: 'J\'ai fait repartir les sacs par la même route.', non: 'J\'ai répondu que l\'armée avait besoin de ce riz.' },
 };
 /** La phrase que Kamon ajoute une fois la réponse donnée. */
 export function suite(c: Campaign, s: R.Scene): string {
   if (R.estDemande(s)) return c.demandes?.reponse ? REPONDU[s][c.demandes.reponse] : '';
   if (estOrdre(s)) return suiteOrdre(c, s);
+  if (estAffaire(s)) return suiteAffaire(c, s);
   const r = c.recit!;
   if (s === 'heritier') return { oui: 'J\'ai accepté. Il a écrit la rétractation de sa main, et j\'ai rayé un nom de ma liste.', non: 'J\'ai refusé. Il m\'a rendu la lettre, et le nom reste sur ma liste.', '': '' }[r.heritier!.reponse || ''];
   if (s === 'comptes') return { nous: 'Nos maisons ont reçu leur part entière. Aux autres, je n\'ai rien envoyé. Le prochain clan le saura avant notre arrivée.', deux: 'Chaque maison a reçu la moitié, chez nous et en face. Deux familles de Mikawa ont fait dire qu\'elles gardaient leur second fils à la ferme. Je n\'ai puni personne.', '': '' }[r.comptes || ''];
@@ -173,6 +177,7 @@ function objet(c: Campaign, s: R.Scene): [string, string] {
   if (s === 'pont') return [pont(), 'Le croquis du chef du village'];
   if (s === 'recolte') return [recolte(), 'Un grain sur trois est vide'];
   if (estOrdre(s)) return objetOrdre(c, s);
+  if (estAffaire(s)) return objetAffaire(c, s);
   const r = c.recit!;
   switch (s) {
     case 'ordre': return [kamon(imgOrdre, 'Kamon, assis devant l\'ordre déplié ; des soldats attendent derrière la cloison'), 'L\'ordre : la place du sceau du shogun est vide'];
@@ -196,12 +201,12 @@ function reponses(c: Campaign, s: R.Scene): string {
   const tient = (x: string) => `<div class="hreps" role="group" aria-label="Ta réponse">${x}</div>`;
   if (R.estDemande(s)) {
     const n = R.DEMANDES[s], il = n - c.koku;
-    return tient(reponse('oui', s === 'pont' ? 'Payer les charpentiers' : 'Rendre le riz', `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, il > 0 ? `${n} koku ${kokuIcon(15)}. Il te manque ${il} koku.` : '')
-      + reponse('non', 'Refuser', `Un homme rentre ${s === 'pont' ? 'les aider' : 'nourrir les siens'} : levée −1 à la prochaine bataille.`));
+    return tient((s === 'pont' ? reponse('oui', 'Envoyer des hommes', `Levée −1 à la prochaine bataille. ${enRenom(s, 'oui')}`) : reponse('oui', 'Rendre le riz', `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}. ${enRenom(s, 'oui')}`, il > 0 ? `${n} koku ${kokuIcon(15)}. Il te manque ${il} koku.` : '')) + reponse('non', 'Refuser', enRenom(s, 'non')));
   }
+  if (estAffaire(s)) return tient(reponsesAffaire(s));
   if (estOrdre(s)) { const x = reponsesOrdre(c, s); return x && tient(x); }
   const r = c.recit!;
-  if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
+  if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', 'Tout donner aux maisons des Hishi', `${k} ${enRenom(s, 'nous')}`) + reponse('deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille. ${enRenom(s, 'deux')}`)); }
   if (s !== 'heritier' || r.heritier!.mort) return '';
   const h = r.heritier!, n = R.prix(h), il = R.manque(c, h);
   const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme.';

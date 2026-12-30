@@ -9,6 +9,7 @@ import { estOrdre } from '../engine/ordre';
 import { loi } from './ordre';
 import { revoir } from '../engine/moments';
 import { corpsChronique } from './chronique';
+import { jaugeRenommee, renomTexte } from './affaires';
 import { ACTE, SIGNES, acte, nb, relireHtml } from './recit';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
@@ -31,11 +32,11 @@ export function chroniqueCarnet(c: Campaign, v: Vue): string {
   const nom = (x: Chronique) => `${x.an}${joue(x) ? ', en cours' : ''}`;
   const sous = ([['enjeu', 'L\'enjeu'], ['batailles', 'Les batailles']] as const).map(([k, n]) => `<button data-act="sous" data-s="${k}"${k === v.sous ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${n}</button>`).join('');
   const ans = l.length > 1 ? l.map((x, i) => `<button data-act="chroAn" data-k="${i}"${x === a ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${nom(x)}</button>`).join('') : `<span>${nom(a)}</span>`;
-  return `<div class="lvsous">${sous}<div class="lvan">${ans}</div></div>${v.sous === 'batailles' ? corpsChronique(c, a) : v.acte && signes(a) ? pageActe(a, joue(a)) : enjeu(a, joue(a))}`;
+  return `<div class="lvsous">${sous}${jaugeRenommee(c)}<div class="lvan">${ans}</div></div>${v.sous === 'batailles' ? corpsChronique(c, a) : v.acte && signes(a) ? pageActe(a, joue(a)) : enjeu(a, joue(a))}`;
 }
 function enjeu(a: Chronique, joue: boolean): string {
   const s = signes(a), l = evenements(a.faits.slice(0, 8), a.moments || [], s), n = a.retirees?.length || 0, lieu = siteDe(a.faits.find(f => f.kind === 'chateau')?.province ?? a.but), ordre = !s && !!a.moments?.some(m => estOrdre(m.scene));
-  const ev = l.map(e => `<div class="lvev">${e.issue ? `<i title="${e.issue === 'victoire' ? 'Victoire' : 'Défaite'}">${e.issue === 'victoire' ? '勝' : '敗'}</i>` : '<i class="pt"></i>'}${e.page === undefined ? `<b>${esc(e.titre)}</b>` : `<button data-act="relire" data-i="${e.page}" title="Relire cette page">${esc(e.titre)}</button>`}<p>${fr(e.texte)}</p></div>`);
+  const ev = l.map(e => `<div class="lvev">${e.issue ? `<i title="${e.issue === 'victoire' ? 'Victoire' : 'Défaite'}">${e.issue === 'victoire' ? '勝' : '敗'}</i>` : '<i class="pt"></i>'}${e.page === undefined ? `<b>${esc(e.titre)}</b>` : `<button data-act="relire" data-i="${e.page}" title="Relire cette page">${esc(e.titre)}</button>`}${e.renom ? `<small>${renomTexte(e.renom)}</small>` : ''}<p>${fr(e.texte)}</p></div>`);
   if (!joue) ev.push(`<div class="lvev"><i class="pt"></i><b>${a.gagnee ? 'Année gagnée' : 'Année perdue'}</b><p>${a.gagnee ? `${lieu.le.charAt(0).toUpperCase()}${lieu.le.slice(1)} est ${lieu.feminin ? 'prise' : 'pris'}.` : 'Le clan rentre à Mikawa.'}</p></div>`);
   if (!ev.length) return '<div class="lvenj seul"><p>L\'année commence. Rien n\'est encore écrit.</p></div>';
   const deux = (s || ordre) && ev.length > 9, m = Math.ceil(ev.length / 2), col = (x: string[]) => `<div class="lvliste">${x.join('')}</div>`;

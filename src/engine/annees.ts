@@ -8,6 +8,7 @@ import { type Campaign, type Hiver, type Member, type Pretendant, armeDuPartant,
 import { changerVisage, nomLibre, pickPortrait, renommer, visages } from './names';
 import { cleVisage, portraitPromu } from './personnages';
 import { nouvelOrdre } from './ordre';
+import { ADIEU, XP_PRETENDANT, bouger, niveau, oublier, renommee } from './renommee';
 
 const cout = (l: Member[]) => l.reduce((a, m) => a + TYPES[m.type].cost, 0);
 /** Tous les hommes du clan pendant l'hiver : ceux qui rentrent de la marche, puis ceux du village. */
@@ -52,6 +53,7 @@ export const eleves = (c: Campaign) => hommes(c).filter(m => m.xp < LEVELS[1] - 
 export function repondre(c: Campaign, reponse: 'oui' | 'non', eleve: number | null = null) {
   const h = hiver(c), a = h.adieu; if (!a) throw new Error('Personne ne demande à partir');
   if (reponse === 'oui') { if (eleve !== null && !eleves(c).some(m => m.cid === eleve)) throw new Error('Il n\'a plus rien à apprendre à cet homme'); }
+  if (a.avant === undefined) a.avant = renommee(c); c.renommee = a.avant; bouger(c, ADIEU[reponse]);
   a.reponse = reponse; a.eleve = reponse === 'oui' ? eleve : undefined;
   if (reponse === 'oui') h.partent = h.partent.filter(cid => cid !== a.cid);
   // l'arme de celui qui reste ne se confie plus ; celui qui part n'en reçoit pas
@@ -113,23 +115,25 @@ export function choisir(c: Campaign, cid: number) {
  * Jamais un homme du clan, un mort ni un retraité ; celui qu'on prend est remplacé par un autre de la même troupe. */
 export function pretendants(c: Campaign): Pretendant[] {
   const h = hiver(c), P = (h.pretendants ||= {});
+  // bonne renommée : l'un d'eux, jamais un taishō, a déjà une étoile
+  if (!h.aguerri && niveau(c) === 'bonne') { const l = TYPE_KEYS.filter(t => t !== 'roi'); h.aguerri = l[Math.floor(rng(c.seed * 83 + 41)() * l.length)]; const p = P[h.aguerri]; if (p) p.xp = XP_PRETENDANT; }
   return TYPE_KEYS.map((type, i) => {
     const siens = [...hommes(c), ...TYPE_KEYS.flatMap(t => (t !== type && P[t] ? [P[t]!] : []))], pris = visages(siens), noms = siens.map(m => m.name), p = P[type];
     if (p && !pris.has(cleVisage(0, type, p.portrait)) && !noms.includes(p.name)) return p;
     const r = rng(c.seed * 19 + c.nextCid * 6151 + i * 37), portrait = pickPortrait(0, type, pris, r, visages(partis(c)));
-    return (P[type] = { type, portrait, name: nomLibre(0, type, portrait, noms, r) });
+    return (P[type] = { type, portrait, name: nomLibre(0, type, portrait, noms, r), ...(h.aguerri === type ? { xp: XP_PRETENDANT } : {}) });
   });
 }
 /** Le prétendant de cette troupe rejoint l'armée, gratuitement et sans expérience, comme au premier départ. */
 export function appeler(c: Campaign, type: UnitType, weapon: WeaponKey = 'katana'): Member {
   const h = hiver(c); if (TYPES[type].cost > placeDepart(c)) throw new Error('La levée ne suffit pas');
-  const p = pretendants(c).find(x => x.type === type)!, m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151), p.name, p.portrait);
-  m.neuf = true; h.partent.push(m.cid); delete h.pretendants![type]; pretendants(c);
+  const p = pretendants(c).find(x => x.type === type)!, m = join(c, type, weapon, rng(c.seed * 19 + c.nextCid * 6151), p.name, p.portrait, p.xp || 0);
+  if (p.xp) h.aguerri = 'pris'; m.neuf = true; h.partent.push(m.cid); delete h.pretendants![type]; pretendants(c);
   return m;
 }
 const nouveau = (c: Campaign, cid: number) => { hiver(c); const m = homme(c, cid); if (!m.neuf) throw new Error('Un guerrier qui a combattu garde son arme et son visage'); return m; };
 /** Un homme neuf redevient prétendant : c'est lui qu'on retrouve, avec le visage et le nom qu'on lui a donnés. */
-export function renvoyer(c: Campaign, cid: number) { const { type, name, portrait } = nouveau(c, cid); (hiver(c).pretendants ||= {})[type] = { type, name, portrait }; c.clan = c.clan.filter(m => m.cid !== cid); const h = c.hiver!; h.partent = h.partent.filter(x => x !== cid); h.armes = h.armes?.filter(x => x.cid !== cid); }
+export function renvoyer(c: Campaign, cid: number) { const { type, name, portrait, xp } = nouveau(c, cid); (hiver(c).pretendants ||= {})[type] = { type, name, portrait, ...(xp ? { xp } : {}) }; if (xp) c.hiver!.aguerri = type; c.clan = c.clan.filter(m => m.cid !== cid); const h = c.hiver!; h.partent = h.partent.filter(x => x !== cid); h.armes = h.armes?.filter(x => x.cid !== cid); }
 export function armer(c: Campaign, cid: number, weapon: WeaponKey) { nouveau(c, cid).weapon = weapon; const h = c.hiver!; h.armes = h.armes?.filter(x => x.cid !== cid); equiper(c); }
 export function visageNouveau(c: Campaign, cid: number, portrait: number) {
   const m = nouveau(c, cid); changerVisage(m, portrait, [...hommes(c).filter(o => o !== m), ...partis(c).map(d => ({ type: d.type, portrait: d.portrait }))], rng(c.seed * 29 + cid * 103 + portrait));
@@ -172,7 +176,7 @@ export function partir(c: Campaign) {
   // la deuxième année a son histoire la première fois seulement : une année perdue se rejoue avec un autre enjeu, qui reste à écrire
   const ordre = c.annee === 2 && h.gagnee; c.ordre = ordre ? nouvelOrdre() : undefined;
   c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival), false, ordre);
-  c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.recit = undefined; c.demandes = undefined; c.embuscades = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
+  oublier(c); c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.recit = undefined; c.demandes = undefined; c.embuscades = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
   equiper(c);
   c.log.push(`Printemps de la ${ORDINAL[c.annee - 1]} année : ton clan reprend la route.`);
 }
