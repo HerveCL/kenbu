@@ -18,6 +18,9 @@ export type Sous = 'enjeu' | 'batailles';
 export const annees = (c: Campaign): Chronique[] => [...(c.chroniques || []), ...(c.hiver || c.status !== 'en_cours' ? [] : [enCours(c)])];
 const signes = (a: Chronique) => !!a.moments?.some(m => m.scene === 'sceaux');
 const compte = (n: number) => `${n} signature${n > 1 ? 's' : ''} retirée${n > 1 ? 's' : ''} sur 12.`;
+/** Où en est l'acte : gardé par l'un des douze, puis au fort d'Ōmi, puis rendu (accord d'Hervé, 30/12/2026). */
+const rendu = (a: Chronique) => !!a.moments?.some(m => m.scene === 'remis');
+const gardien = (a: Chronique) => (rendu(a) ? 'Son gardien l\'a rendu : les douze signatures ne valent plus rien.' : `${a.moments?.some(m => m.scene === 'ami') ? 'Il est gardé au fort d\'Ōmi, chez les Kurogane.' : 'L\'un des douze le garde.'} S'il est rendu, l'accusation tombe pour tous.`);
 const promesse = (n: number, fini: boolean) => (fini ? (n >= ASSEZ ? 'Le dernier ennemi avait moins d\'hommes.' : '') : n >= ASSEZ ? 'Le dernier ennemi aura moins d\'hommes.' : `À ${nb(ASSEZ)}, le dernier ennemi aura moins d'hommes.`);
 
 export interface Vue { sous: Sous; /** année choisie */ k: number; /** l'acte en grand */ acte: boolean; /** page d'histoire rouverte */ relire: number | null }
@@ -37,14 +40,14 @@ function enjeu(a: Chronique, joue: boolean): string {
   if (!ev.length) return '<div class="lvenj seul"><p>L\'année commence. Rien n\'est encore écrit.</p></div>';
   const deux = (s || ordre) && ev.length > 9, m = Math.ceil(ev.length / 2), col = (x: string[]) => `<div class="lvliste">${x.join('')}</div>`;
   if (!s && !ordre) return ev.length > 9 ? `<div class="lvenj deux sans">${col(ev.slice(0, m))}${col(ev.slice(m))}</div>` : `<div class="lvenj seul">${col(ev)}</div>`;
-  const fig = ordre ? `<figure>${loi()}<figcaption><h2>La loi des Mitsuboshi</h2><p>Aucun impôt ne peut être pris s'il n'a pas été annoncé dans les villages. Leur seigneur y obéit comme les paysans.</p></figcaption></figure>` : `<figure>${acte(a.retirees || [])}<figcaption><h2>L'acte des douze clans</h2><p>${compte(n)}</p>${promesse(n, !joue) ? `<p>${promesse(n, !joue)}</p>` : ''}<button class="lvlien" data-act="acte">Voir qui a signé</button></figcaption></figure>`;
+  const fig = ordre ? `<figure>${loi()}<figcaption><h2>La loi des Mitsuboshi</h2><p>Aucun impôt ne peut être pris s'il n'a pas été annoncé dans les villages. Leur seigneur y obéit comme les paysans.</p></figcaption></figure>` : `<figure>${acte(rendu(a) ? SIGNES.map(([k]) => k) : a.retirees || [])}<figcaption><h2>L'acte des douze clans</h2><p>${fr(gardien(a))}</p>${rendu(a) ? '' : `<p>${compte(n)}</p>`}${promesse(n, !joue) ? `<p>${promesse(n, !joue)}</p>` : ''}<button class="lvlien" data-act="acte">Voir qui a signé</button></figcaption></figure>`;
   return `<div class="lvenj${deux ? ' deux' : ''}">${fig}${deux ? col(ev.slice(0, m)) + col(ev.slice(m)) : col(ev)}</div>`;
 }
 /** L'acte en grand : qui a retiré sa signature, qui la garde, qui n'a pas encore été rencontré. */
 function pageActe(a: Chronique, joue: boolean): string {
   const r = a.retirees || [], vus = [...new Set(a.faits.filter(f => f.won !== undefined).map(f => f.clan || ''))].filter(Boolean).filter(k => !r.includes(k)), reste = SIGNES.map(([k]) => k).filter(k => !r.includes(k) && !vus.includes(k));
   const bloc = (t: string, l: string[], vide = '') => (l.length || vide ? `<h2>${t}</h2><p>${l.join(', ') || vide}</p>` : '');
-  return `<div class="lvacte"><figure>${acte(r)}</figure><div><p>${fr(ACTE)}</p>${bloc(`A retiré sa signature : ${r.length} sur 12`.replace(/^A retiré/, r.length > 1 ? 'Ont retiré' : 'A retiré').replace('sa signature', r.length > 1 ? 'leur signature' : 'sa signature'), r, 'Aucun clan pour l\'instant')}${bloc('Rencontrés, ils la gardent', vus)}${bloc(joue ? 'Pas encore rencontrés' : 'Jamais rencontrés', reste)}
+  return `<div class="lvacte"><figure>${acte(rendu(a) ? SIGNES.map(([k]) => k) : r)}</figure><div><p>${fr(ACTE)}</p><p>${fr(gardien(a))}</p>${bloc(`A retiré sa signature : ${r.length} sur 12`.replace(/^A retiré/, r.length > 1 ? 'Ont retiré' : 'A retiré').replace('sa signature', r.length > 1 ? 'leur signature' : 'sa signature'), r, 'Aucun clan pour l\'instant')}${bloc(rendu(a) ? 'Rencontrés, ils l\'avaient gardée' : 'Rencontrés, ils la gardent', vus)}${bloc(joue ? 'Pas encore rencontrés' : 'Jamais rencontrés', reste)}
     ${joue ? `<p class="rnote">${r.length >= ASSEZ ? 'Le dernier ennemi aura moins d\'hommes.' : `À ${nb(ASSEZ)} signatures retirées, le dernier ennemi aura moins d'hommes.`}</p>` : ''}<button class="lvlien" data-act="acteFermer">Retour à l'enjeu</button></div></div>`;
 }
 /** Une page d'histoire rouverte, telle qu'elle était ; les flèches passent aux autres pages de l'année. */

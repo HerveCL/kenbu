@@ -5,6 +5,7 @@
 import { type ObjectiveKind, type UnitType, rng } from './board';
 import { type Arme, toutes } from './armesClan';
 import { type Moment, moments } from './moments';
+import { ALLIE } from './recit';
 import { siteDe } from './sites';
 import type { Campaign, MapNode, NodeKind } from './campaign';
 
@@ -103,10 +104,13 @@ function page(m: Moment, tous: Moment[]): [string, string] | null {
   const r = m.reponse;
   switch (m.scene) {
     case 'ordre': return ['L\'ordre', 'Un officier est venu m\'arrêter. L\'ordre ne portait pas le sceau de mon maître. Je n\'ai pas suivi cet homme.'];
-    case 'sceaux': return ['L\'acte', 'Douze clans m\'accusent d\'avoir voulu faire tuer le shogun. Un clan peut retirer sa signature.'];
+    case 'sceaux': return ['L\'acte', 'Douze clans m\'accusent d\'avoir voulu faire tuer le shogun. Un clan peut retirer sa signature. L\'un des douze garde l\'acte : s\'il le rend, l\'accusation tombe.'];
     case 'lettres': return ['Les lettres', 'J\'ai écrit aux douze clans.' + (tous.some(x => x.scene === 'rendues') ? ' Les lettres sont revenues sans avoir été ouvertes.' : '')];
     case 'comptes': return ['Les comptes', r === 'nous' ? 'J\'ai donné tout le riz aux familles des Hishi.' : r === 'deux' ? 'J\'ai partagé le riz entre nos familles et celles d\'en face.' : 'J\'ai compté le riz dû aux familles.'];
     case 'insigne': return ['L\'insigne', 'L\'homme qui a voulu tuer le shogun portait notre insigne. Il a été cousu dans nos ateliers.'];
+    case 'ami': return ['Le vieil ami', 'Le seigneur de Yukishiro a signé pour que ma peine soit l\'exil et non la mort. Il m\'a dit où est l\'acte : au fort d\'Ōmi.'];
+    case 'remis': return ['L\'acte remis', 'Le clan Kurogane m\'a rendu l\'acte. Les douze signatures ne valent plus rien.'];
+    case 'envoye': return ['L\'envoyé du shogun', 'Il a brûlé l\'acte devant moi. Je ne suis plus accusé de rien.'];
     case 'pont': return ['Le pont', `La crue a emporté un pont à Mikawa. ${r === 'oui' ? 'J\'ai payé les charpentiers.' : 'Je n\'ai pas payé. Un de mes hommes est rentré les aider.'}`];
     case 'recolte': return ['La récolte', `À Mikawa, un grain sur trois est vide. ${r === 'oui' ? 'J\'ai rendu une part du riz.' : 'J\'ai gardé le riz pour l\'armée. Un homme est rentré.'}`];
     // deuxième année, « L'ordre »
@@ -129,8 +133,9 @@ export function evenements(faits: Fait[], l: Moment[], signes: boolean): Eveneme
   faits.forEach((f, k) => {
     pages(k);
     if (f.won === undefined) { out.push({ titre: `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' ') }); return; }
-    const h = l.find(m => m.scene === 'heritier' && m.clan === f.clan), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
+    const h = l.find(m => m.scene === 'heritier' && m.clan === f.clan), ami = f.clan === ALLIE && l.some(m => m.scene === 'ami'), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
     const suite = f.kind === 'chateau' ? `${clan} ${f.won ? 'tenait' : 'garde'} ${siteDe(f.province).feminin ? 'la barrière' : 'le fort'}.` : signes && f.step === 0 ? (f.won ? 'Sa troupe est repoussée.' : 'Nous avons dû quitter la place.')
+      : signes && chemin && ami && f.won ? `${clan} retire sa signature.`
       : signes && chemin && (h || !f.won) ? (h?.mort ? `${f.chef ? `${f.chef}, le seigneur du clan ${f.clan},` : `Le seigneur du clan ${f.clan}`} est mort. Son héritier garde la signature.` : h?.reponse === 'oui' ? `${clan} retire sa signature.${h.otage ? ` ${h.otage} reste chez lui en otage.` : ''}` : `${clan} garde sa signature.`)
         : `C'était contre le clan ${f.clan}.`;
     out.push({ titre: titres(f)[0], texte: [morts(f.enRoute || [], ' en route'), morts(f.morts), suite].filter(Boolean).join(' '), issue: f.won ? 'victoire' : 'defaite' });
