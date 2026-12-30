@@ -26,9 +26,9 @@ export const nb = (n: number) => NOMBRE[n] || String(n);
 // ---------- les textes ----------
 /** Les titres de l'année 2 sont lus au moment d'écrire la page : `ordre.ts` se sert des dessins de ce fichier, ses mots n'existent pas encore quand celui-ci se charge. */
 const titre = (s: R.Scene) => (TITRE as Record<string, string>)[s] ?? TITRE_ORDRE[s as keyof typeof TITRE_ORDRE];
-const TITRE: Record<Exclude<R.Scene, keyof typeof TITRE_ORDRE>, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', pont: 'Le pont', recolte: 'La récolte' };
+const TITRE: Record<Exclude<R.Scene, keyof typeof TITRE_ORDRE>, string> = { ordre: 'L\'ordre', rentrent: 'Ceux qui rentrent', sceaux: 'Douze sceaux', lettres: 'Douze lettres', rendues: 'Les lettres rendues', heritier: 'L\'héritier', comptes: 'Les comptes', insigne: 'L\'insigne', ami: 'Le vieil ami', remis: 'L\'acte remis', envoye: 'L\'envoyé du shogun', pont: 'Le pont', recolte: 'La récolte' };
 export const ACTE = 'C\'est la copie d\'un acte. À la fin de l\'hiver, un homme a voulu tuer le shogun. Il est mort sans parler, et il portait sur la manche l\'insigne des Hishi. Douze clans m\'accusent de l\'avoir envoyé. Ils ont signé en cercle, pour qu\'on ne sache pas qui a signé le premier. Je connais six de ces sceaux.';
-/** Ce que dit l'héritier de chaque clan. Kurogane et Yukishiro auront leur propre scène. */
+/** Ce que dit l'héritier de chaque clan. Kurogane et Yukishiro ont leur propre scène. */
 export const RAISON: Record<string, string> = {
   Hayate: 'Il m\'a dit que son frère aîné voulait se faire un nom, et qu\'il avait signé le jour même.',
   Shiranami: 'Il m\'a dit qu\'on leur avait promis du riz contre la signature. Le riz n\'est jamais arrivé.',
@@ -58,7 +58,7 @@ export function texte(c: Campaign, s: R.Scene): string[] {
       return morts ? [retraite + 'Des hommes sont restés là-bas.', 'J\'ai écrit leurs noms en premier. Puis j\'ai demandé qui connaissait assez le terrain pour aller chercher les corps avant l\'aube.'] : [retraite + 'Tous ont pu rentrer.', page];
     }
     case 'sceaux': return [premiere === 'victoire' ? 'Le taishō a posé devant moi un papier trouvé sur l\'officier.' : 'Le taishō a posé devant moi un papier que l\'ennemi avait cloué à ma porte.', ACTE,
-      'Le taishō m\'a demandé contre qui marcher. Je lui ai relu la dernière ligne de l\'acte : un clan peut retirer sa signature, s\'il le fait par écrit. Nous irons donc les voir l\'un après l\'autre.',
+      'Le taishō m\'a demandé contre qui marcher. Je lui ai relu la dernière ligne de l\'acte : un clan peut retirer sa signature, s\'il le fait par écrit. L\'acte lui-même est gardé par l\'un des douze. S\'il le rend, l\'accusation tombe pour tous. Ils n\'ont pas écrit lequel. Nous irons donc les voir l\'un après l\'autre.',
       'J\'ai recopié les douze noms. Yukishiro est notre voisin, mais je l\'ai écrit en dernier. Puis j\'ai demandé lequel des autres était le plus près, et à combien de jours.'];
     case 'lettres': return ['J\'ai écrit douze fois la même lettre. Je demande à chaque clan de retirer sa signature, et je l\'avertis que je viens avec mes hommes.',
       'Le taishō voulait rayer la dernière phrase, parce qu\'elle laisse à l\'ennemi le temps de se préparer. Je n\'entre pas chez un seigneur sans le prévenir. La phrase est restée.',
@@ -76,6 +76,16 @@ export function texte(c: Campaign, s: R.Scene): string[] {
     case 'insigne': return ['Un moine a demandé à me voir. Il a enterré l\'homme qui a voulu tuer le shogun, et il veut savoir quel nom écrire sur la tombe. Il pensait que je le connaissais. Je ne le connais pas.',
       'Il m\'a laissé l\'insigne que cet homme portait sur la manche. Depuis le printemps, je le croyais faux. J\'ai retourné le tissu, et la couture est celle de nos ateliers, à Mikawa. On a pu nous le voler. L\'homme a pu être l\'un des miens.',
       'Le taishō voulait le brûler avant que quelqu\'un le voie. Je l\'ai gardé. J\'ai envoyé mon meilleur cavalier à Mikawa chercher le registre des insignes. Il y est écrit à qui nous les avons donnés.'];
+    // le gardien de l'acte (accord d'Hervé, 30/12/2026)
+    case 'ami': return c.recit!.ami === 'victoire' ? ['Le seigneur de Yukishiro s\'est rasé la tête et a laissé sa charge à son héritier. Il m\'a servi le thé lui-même. Je lui ai demandé pourquoi il avait signé.',
+      'Les autres clans voulaient ma mort. Il a accepté de signer à une condition : que la peine soit l\'exil. Personne d\'autre n\'avait parlé pour moi. Je ne le savais pas quand j\'ai envoyé mes hommes contre les siens.',
+      'Il m\'a dit : « L\'acte est au fort d\'Ōmi, chez les Kurogane. »',
+      'Ses écuries étaient vides. Il y a des années, il nous avait donné ses chevaux pour une guerre. Je lui ai demandé combien étaient revenus. Il m\'a demandé si je voulais encore du thé.']
+      : ['Le seigneur de Yukishiro m\'a écrit. Il a signé pour que ma peine soit l\'exil et non la mort.', 'Il écrit aussi : « L\'acte est au fort d\'Ōmi, chez les Kurogane. »', 'Il ajoute qu\'il a fait soigner nos blessés.'];
+    case 'remis': return [...(c.recit!.gardienMort ? ['Le seigneur de Kurogane est mort en défendant la porte. Ses hommes m\'ont remis l\'acte. Il en était le gardien.', 'Ils sont repartis pour l\'Ise avec son corps, son armure et leurs armes.']
+      : ['Le seigneur de Kurogane m\'a ouvert la porte lui-même et m\'a remis l\'acte. Il en était le gardien.', 'Il m\'a dit qu\'il l\'avait gardé tant qu\'il avait assez d\'hommes pour le faire. Je lui ai répondu qu\'il n\'avait commis aucune faute.',
+        'Il s\'est rasé la tête et a laissé sa charge à son héritier. Ses hommes sont repartis pour l\'Ise avec leurs armes et leurs blessés.']), 'Les douze signatures ne valent plus rien.'];
+    case 'envoye': return ['L\'envoyé du shogun est venu chercher l\'acte. Il l\'a lu, puis il l\'a brûlé devant moi.', 'Il a écrit que le seigneur des Hishi n\'était plus accusé de rien.'];
     case 'pont': return ['Le chef d\'un village de Mikawa est arrivé au camp après six jours de marche. La crue a emporté le pont. Leur riz est coupé, mais il est sur l\'autre rive, et il pleut encore.',
       'Il demande de quoi payer des charpentiers et trois bateaux. Il a fait le compte lui-même. Je l\'ai refait, il est juste.'];
     case 'recolte': return ['Une lettre de Mikawa, écrite par l\'intendant. Il a plu pendant la floraison, et un grain sur trois est vide. Il en a mis une poignée dans la lettre pour que je le voie.',
@@ -115,6 +125,16 @@ export function acte(retirees: string[]) {
   }).join('');
   return svg(`L'acte, signé en cercle par douze clans${retirees.length ? `. Signatures retirées : ${retirees.join(', ')}` : ''}`, `<path d="${FEUILLE}" fill="${PAPIER}" filter="url(#rob)"/><path d="M182 12V613M540 14V611" stroke="#8a6b46" stroke-opacity=".28" stroke-width="2"/><path d="M185 12V613M543 14V611" stroke="#fff" stroke-opacity=".8" stroke-width="2"/><circle cx="360" cy="312" r="96" fill="none" stroke="#2b211a" stroke-width="1.6" opacity=".55"/>${signes}`);
 }
+/** L'acte brûlé : ce qu'il en reste, la feuille mangée par le feu et ses cendres. */
+const brule = () => {
+  // le bord mangé par le feu : de grandes morsures, puis de petites dents
+  const r = S.rng(31), N = 110, bord = Array.from({ length: N + 1 }, (_, i) => { const t = i / N, x = 712 - t * 704; return [x, 118 + 300 * Math.sin(Math.PI * t) ** .55 - 46 * Math.abs(Math.sin(t * 13 + .6)) + 24 * Math.sin(t * 31) + (r() - .5) * 13]; });
+  const feu = bord.map(([x, y]) => `L${x.toFixed(1)} ${y.toFixed(1)}`).join(''), reste = `M8 14L240 9 470 16 712 10${feu}Z`, ligne = 'M' + feu.slice(1);
+  const signes = SIGNES.map(([, mot], i) => `<g transform="translate(360 312) rotate(${i * 30})"><g fill="${ENCRE}">${colonne(mot, 0, mot.length > 1 ? -236 : -212, 45, 48)}</g>${sceau(0, -134, 1.2)}</g>`).join('');
+  const cendres = Array.from({ length: 46 }, () => { const x = 110 + r() * 500, y = 452 + r() * r() * 150, p = Array.from({ length: 6 }, (_, k) => { const a = k * Math.PI / 3, d = (3 + r() * 9) * (k % 3 ? 1 : 1.5); return `${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d * .55).toFixed(1)}`; }); return `<path d="M${p.join('L')}Z" fill="${ENCRE}" opacity="${(.3 + r() * .55).toFixed(2)}"/>`; }).join('');
+  return svg('Ce qui reste de l\'acte, brûlé : le haut de la feuille, et des cendres', `<defs><clipPath id="rbr"><path d="${reste}"/></clipPath><filter id="rbf" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="13"/></filter><filter id="rbn" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+    <path d="${reste}" fill="${PAPIER}" filter="url(#rob)"/><g clip-path="url(#rbr)">${signes}<g fill="none"><path d="${ligne}" stroke="#7a4d28" stroke-opacity=".75" stroke-width="72" filter="url(#rbf)"/><path d="${ligne}" stroke="#24150b" stroke-width="30" filter="url(#rbn)"/><path d="${ligne}" stroke="${ENCRE}" stroke-width="9"/></g></g>${cendres}`);
+};
 /** Les douze lettres rendues, au nom de chaque clan, encore nouées. */
 const rendues = () => svg('Douze lettres rendues, encore nouées', SIGNES.map(([clan, mot], i) => {
   const x = 66 + (i % 6) * 118, y = 24 + Math.floor(i / 6) * 304, a = [-2, 1.4, -.8, 2.2, -1.5, .9][(i * 5 + 2) % 6];
@@ -161,6 +181,9 @@ function objet(c: Campaign, s: R.Scene): [string, string] {
     case 'rendues': return [rendues(), 'Douze lettres, aucune ouverte'];
     case 'heritier': { const h = r.heritier!, l = h.reponse === 'oui' ? [...r.retirees, h.clan] : r.retirees; return [acte(l), signatures(l) + (R.affaibli(c) ? '' : `<br>À ${nb(R.ASSEZ)} signatures retirées, le dernier ennemi aura moins d'hommes`)]; }
     case 'comptes': return [comptes(c.memorial.length, r.tues), 'Un trait pour chaque mort'];
+    case 'ami': return [acte(r.ami === 'victoire' && !r.retirees.includes(R.ALLIE) ? [...r.retirees, R.ALLIE] : r.retirees), signatures(r.ami === 'victoire' && !r.retirees.includes(R.ALLIE) ? [...r.retirees, R.ALLIE] : r.retirees) + '<br>Il est gardé au fort d\'Ōmi'];
+    case 'remis': return [acte(SIGNES.map(([k]) => k)), 'L\'acte : les douze signatures ne valent plus rien'];
+    case 'envoye': return [brule(), 'Ce qui reste de l\'acte'];
     case 'insigne': return [kamon(imgInsigne, 'Kamon examine la couture de l\'insigne'), 'L\'insigne trouvé sur l\'homme'];
   }
 }

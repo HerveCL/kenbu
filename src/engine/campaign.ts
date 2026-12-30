@@ -13,7 +13,7 @@ import { changerVisage, fillIdentities, nomLibre, pickPortrait, renommer, visage
 import { cleVisage, portraitPromu, portraitValide } from './personnages';
 import { entrerHiver } from './annees';
 import { equiper, forger, lameDuChateau, MAX_RENOM, porteurActuel, precieuse, prisA, ranger, rendre, surnommer, surnomPour, toutes, type Arme } from './armesClan';
-import { ALLIE, GARDIEN, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
+import { ALLIE, GARDIEN, ROUTE_RECIT, affaibli, apresBataille, enRoute, moinsDeLevee, nouveauRecit, resteALaFerme, sansDoublon, seigneurMort, type Demandes, type Recit } from './recit';
 import { DOAN, GYOBU, ROUTE_ORDRE, SOUMIS, contournee, meneurDe, garnison, villagesFermes, type Ordre } from './ordre';
 import { siteDe } from './sites';
 import { egarer, tenant, tirerLame, type LamePerdue } from './lamePerdue';
@@ -185,7 +185,7 @@ const pick = <T>(arr: T[], rand: () => number) => arr[Math.floor(rand() * arr.le
 
 // ---------- carte ----------
 /** Carte mixte : étape 0 = bataille fixe, étapes 1 à 6 = 2 ou 3 provinces tirées au hasard, étape 7 = château. Chaque province a au moins une entrée et une sortie. */
-export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro et Shinano gardés pour l'étape 7 */ recit = false, /** la carte de la deuxième année, « L'ordre » : les Mitsuboshi au fleuve et à la barrière */ ordre = false): MapNode[] {
+export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro en Shinano à l'étape 7 */ recit = false, /** la carte de la deuxième année, « L'ordre » : les Mitsuboshi au fleuve et à la barrière */ ordre = false): MapNode[] {
   const rand = rng(seed * 4241 + 7);
   const clans = CLANS.slice().sort(() => rand() - 0.5);
   if (recit) clans.splice(0, clans.length, GARDIEN, ...clans.filter(k => k !== GARDIEN && k !== ALLIE));
@@ -196,7 +196,7 @@ export function makeMap(seed: number, /** clans rivaux des années d'avant : jam
   let id = 0;
   const rows: MapNode[][] = [];
   for (let step = 0; step < STEPS; step++) {
-    const band = ((ordre ? ROUTE_ORDRE : STEP_PROVINCES)[step] || []).filter(p => !recit || p !== 'Shinano');
+    const band = (ordre ? ROUTE_ORDRE : recit ? ROUTE_RECIT : STEP_PROVINCES)[step] || [];
     const n = step === 0 || step === STEPS - 1 ? 1 : Math.min(band.length, 2 + (rand() < 0.5 ? 1 : 0));
     const row: MapNode[] = [];
     // une bataille au moins par étape : on ne traverse pas la campagne sans combattre
@@ -210,6 +210,7 @@ export function makeMap(seed: number, /** clans rivaux des années d'avant : jam
       const fight = kind === 'bataille' || kind === 'elite' || kind === 'chateau';
       row.push({ id: id++, step, kind, province: p.name, relief: p.relief, next: [], ...(fight ? { clan: clans[1 + (id - 1) % (clans.length - 1)] } : {}) });
     });
+    if (recit && step === STEPS - 2) Object.assign(row[0], { kind: 'bataille', clan: ALLIE });
     if (step === STEPS - 1 || (ordre && step === 0)) row[0].clan = clans[0]; // le clan rival du château ne se rencontre qu'à la fin
     rows.push(row); nodes.push(...row);
   }
@@ -534,9 +535,9 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
   const tue = (m: { name?: string }) => reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name)), porte = won && lameEnFace(c, n);
   if (porte && tue(porte)) res.reprise = { name: porte.name!, type: porte.type, portrait: porte.portrait };
-  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name && !meneurDe(c, n)) { // Gyobu et Doan sont relevés blessés : la suite de l'histoire a besoin d'eux
+  if (won && !c.genre) { const m = chef(armeeEnnemie(c, n)); if (tue(m) && m.name !== res.reprise?.name && !meneurDe(c, n) && !(c.recit && n.clan === ALLIE)) { // Gyobu, Doan et le vieil allié sont relevés blessés : la suite de l'histoire a besoin d'eux
     if (c.recit && m.type === 'roi' && n.kind !== 'chateau' && n.step > 0 && seigneurMort(c, n)) res.seigneurMort = true;
-    else { res.chef = m.name; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
+    else { res.chef = m.name; if (c.recit && m.type === 'roi' && n.kind === 'chateau') res.seigneurMort = true; if (laisseSonArme(c, n, m)) res.prise = { name: m.name!, type: m.type, portrait: m.portrait, weapon: m.weapon }; }
   } }
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };

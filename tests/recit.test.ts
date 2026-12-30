@@ -18,7 +18,7 @@ function livrer(c: C.Campaign, gagnee: boolean, morts: number[] = [], chef = fal
   C.accept(c, o); return o;
 }
 /** Tourne toutes les pages dues, en refusant ce qui coûte, et rend leur nom. */
-function lire(c: C.Campaign, lieu: 'arrivee' | 'camp' | 'route', rep: 'oui' | 'non' = 'non') {
+function lire(c: C.Campaign, lieu: R.Lieu, rep: 'oui' | 'non' = 'non') {
   const l: R.Scene[] = []; let s: R.Scene | null;
   while ((s = R.sceneDue(c, lieu))) {
     if (l.length > 5) throw new Error('les pages ne finissent pas'); l.push(s);
@@ -51,13 +51,13 @@ test('les pages viennent dans l\'ordre, une seule fois, sur toutes les cartes', 
   for (let seed = 1; seed <= 60; seed++) {
     const { pages } = annee(seed), tout = pages.join('+').split('+').filter(s => s && s !== 'heritier' && !R.estDemande(s as R.Scene));
     expect(pages[0]).toBe('ordre+rentrent+sceaux+lettres'); expect(pages[1].startsWith('rendues')).toBe(true);
-    expect(tout).toEqual(['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues', 'comptes', 'insigne']);
+    expect(tout).toEqual(['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues', 'comptes', 'insigne', 'ami']);
   }
 });
-test('Kurogane tient toujours le dernier château, Yukishiro et Shinano attendent leur scène, aucun clan ne revient deux fois', () => {
+test('Kurogane tient toujours le dernier château, Yukishiro attend chez lui, en Shinano, à l\'étape 7, aucun clan ne revient deux fois', () => {
   for (let seed = 1; seed <= 60; seed++) {
     const { clans, n, c } = annee(seed); expect(n.clan).toBe('Kurogane'); expect(new Set(clans).size).toBe(clans.length);
-    expect(clans).not.toContain('Yukishiro'); expect(clans).not.toContain('Kurogane'); expect(c.nodes.filter(x => x.step === 1 && x.province === 'Shinano')).toEqual([]);
+    expect(clans.at(-1)).toBe('Yukishiro'); expect(c.nodes.filter(x => x.clan === 'Yukishiro' || x.province === 'Shinano').map(x => [x.step, x.kind, x.province, x.clan])).toEqual([[6, 'bataille', 'Shinano', 'Yukishiro']]); expect(clans).not.toContain('Kurogane');
     expect(new Set(c.nodes.map(x => x.province)).size).toBe(c.nodes.length);
   }
 });
@@ -122,9 +122,30 @@ test('la fin de la bataille change ce que Kamon écrit : morts, retraite, papier
 });
 test('douze signataires sur l\'acte, chacun sa raison ; ni « enquête » ni nom du coupable ; l\'année suivante, plus de pages', () => {
   expect(SIGNES.map(([k]) => k).sort()).toEqual([...C.CLANS].sort()); expect(Object.keys(RAISON).sort()).toEqual(R.enRoute(neuve()).sort());
-  const { c } = annee(6); c.recit!.retirees = ['Hayate']; const acte = chroniqueCarnet(c, { sous: 'enjeu', k: 0, acte: true, relire: null }); expect(acte).toMatch(/signature retirée/i); expect(acte).not.toMatch(/Ōmi/);
+  const { c } = annee(6); c.recit!.retirees = ['Hayate']; const lue = () => chroniqueCarnet(c, { sous: 'enjeu', k: 0, acte: true, relire: null });
+  // le fort n'est nommé qu'une fois que le vieil allié l'a dit
+  expect(lue()).toMatch(/Il est gardé au fort d&#39;Ōmi|Il est gardé au fort d.Ōmi/); c.moments = c.moments!.filter(m => m.scene !== 'ami'); expect(lue()).toMatch(/signature retirée/i); expect(lue()).toMatch(/L(&#39;|.)un des douze le garde/); expect(lue()).not.toMatch(/Ōmi/);
   c.recit!.heritier = { clan: 'Hayate', mort: false, condition: 'riz', double: true, reponse: 'oui' }; expect(texte(c, 'heritier')[1]).toMatch(/douze koku/); expect(suite(c, 'heritier')).toMatch(/rayé un nom/);
   livrer(c, true); A.partir(c); expect(c.recit).toBeUndefined();
+});
+
+// Le gardien de l'acte (accord d'Hervé, 30/12/2026) : cinq signatures retirées sur douze n'expliquaient pas que Kamon soit lavé
+/** Une année menée jusqu'à la bataille contre le vieil allié. */
+const devantYukishiro = (seed: number) => { const c = neuve(seed); while (c.step < 6) { C.enter(c, C.choices(c)[0].id); lire(c, 'arrivee'); if (c.current) livrer(c, true); else if (c.rest?.kind === 'sanctuaire') C.sanctuary(c, false); lire(c, 'camp'); lire(c, 'route'); } C.enter(c, C.choices(c)[0].id); return c; };
+test('le vieil allié dit où est l\'acte, gagné ou perdu ; gagné, il retire sa signature sans condition ; il ne meurt pas et garde son arme', () => {
+  for (let seed = 1; seed <= 12; seed++) for (const gagnee of [true, false]) {
+    const c = devantYukishiro(seed), armes = c.ratelier?.length || 0, o = livrer(c, gagnee, [], true); expect([o.chef, o.prise, o.seigneurMort, c.recit!.heritier]).toEqual([undefined, undefined, undefined, undefined]); expect(c.ratelier?.length || 0).toBe(armes);
+    expect(R.sceneDue(c, 'camp')).toBe('ami'); const mots = texte(c, 'ami').join(' '); expect(mots).toMatch(/L'acte est au fort d'Ōmi, chez les Kurogane/); expect(mots).toMatch(gagnee ? /servi le thé/ : /m'a écrit/);
+    R.tourner(c, 'ami'); expect(c.recit!.retirees).toEqual(gagnee ? ['Yukishiro'] : []); expect(R.sceneDue(c, 'route')).toBeNull();
+    expect(texte(c, 'sceaux').join(' ')).toMatch(/gardé par l'un des douze/); expect(texte(c, 'sceaux').join(' ')).not.toMatch(/Kurogane|Ōmi/); // Kamon ne le sait pas encore
+  }
+});
+test('Ōmi pris : l\'acte est remis, puis brûlé, quel que soit le nombre de signatures ; Ōmi manqué, rien', () => {
+  for (const [gagnee, chef] of [[true, false], [true, true], [false, false]]) {
+    const { c, n } = annee(7), roi = C.chef(C.armeeEnnemie(c, n)).type === 'roi'; c.recit!.retirees = []; livrer(c, gagnee, [], chef); expect(c.hiver).toBeTruthy();
+    if (gagnee) { expect(texte(c, 'remis').join(' ')).toMatch(chef && roi ? /mort en défendant la porte/ : /m'a ouvert la porte lui-même/); expect(texte(c, 'remis').at(-1)).toMatch(/Les douze signatures ne valent plus rien/); }
+    expect(lire(c, 'fin')).toEqual(gagnee ? ['remis', 'envoye'] : []); expect(R.sceneDue(c, 'fin')).toBeNull();
+  }
 });
 
 // Les demandes de Mikawa (règle, prix et textes acceptés par Hervé, 27/12/2026)

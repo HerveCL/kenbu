@@ -1,13 +1,14 @@
 /* Kenbu – l'histoire de la première année, « Les signatures » (textes et déroulé acceptés par Hervé, 26/12/2026), sans affichage.
  * Douze clans ont signé l'acte qui accuse Kamon. Après une victoire, l'héritier du clan battu pose une condition pour retirer sa signature ;
- * trois signatures retirées affaiblissent le dernier ennemi. Ici : quand chaque scène arrive, et ce que les réponses coûtent. Les textes sont dans src/ui/recit.ts.
+ * trois signatures retirées affaiblissent le dernier ennemi. L'un des douze garde l'acte lui-même (Hervé, 30/12/2026) : s'il le rend, l'accusation tombe pour tous. Kamon l'ignore
+ * jusqu'à l'étape 7, où son vieil allié lui dit où il est ; à la fin de l'année, l'acte est remis, puis brûlé. Ici : quand chaque scène arrive, et ce que les réponses coûtent. Les textes sont dans src/ui/recit.ts.
  * Aucune scène tant que l'armée n'a pas de taishō : c'est lui qui parle à Kamon. */
 import { TYPES, rng } from './board';
 import { retenir } from './moments';
 import { type SceneOrdre, estChoix, estOrdre, finDue, ordreDue, tournerOrdre } from './ordre';
 import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
 
-export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | Demande | SceneOrdre;
+export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | 'ami' | 'remis' | 'envoye' | Demande | SceneOrdre;
 /** Les demandes de Mikawa (textes, prix et règle acceptés par Hervé, 27/12/2026) : elles viennent toutes les années, même sans l'histoire de la première. */
 export type Demande = 'pont' | 'recolte';
 export interface Demandes { /** celles de l'année, déjà réglées */ vues: Demande[]; reponse?: 'oui' | 'non'; /** levée de moins à la prochaine bataille */ moins?: boolean }
@@ -21,11 +22,14 @@ export interface Recit {
   vus: Scene[]; /** clans qui ont retiré leur signature */ retirees: string[]; /** ennemis tombés depuis le départ */ tues: number;
   heritier?: Heritier; /** réponse à « Les comptes » : tout aux maisons des Hishi, ou partagé avec celles d'en face */ comptes?: 'nous' | 'deux';
   /** le prochain héritier doublera sa condition */ double?: boolean; /** levée de moins à la prochaine bataille */ moins?: boolean;
+  /** la bataille contre le vieil allié, à l'étape 7 : sa page attend, ou il l'a déjà écrite */ ami?: 'victoire' | 'defaite'; /** le seigneur de Kurogane est mort en défendant l'acte */ gardienMort?: boolean;
 }
 export const nouveauRecit = (): Recit => ({ vus: [], retirees: [], tues: 0 });
 
-/** Kurogane garde l'acte et ne se rencontre qu'à la dernière étape ; Yukishiro, le vieil allié, aura sa propre scène à l'étape 7. */
+/** Kurogane garde l'acte et ne se rencontre qu'à la dernière étape ; Yukishiro, le vieil allié, à l'étape 7, chez lui, en Shinano. */
 export const GARDIEN = 'Kurogane', ALLIE = 'Yukishiro';
+/** La route de cette année-là : l'est, le nord, puis Shinano par ses voisines, et Ōmi. Listes rangées du nord au sud ; l'ouest attend les années suivantes. */
+export const ROUTE_RECIT: string[][] = [[], ['Kai', 'Suruga'], ['Sagami', 'Kazusa', 'Izu'], ['Shimotsuke', 'Musashi'], ['Echigo', 'Kōzuke'], ['Etchū', 'Hida'], ['Shinano']];
 export const SIGNATAIRES = CLANS;
 /** Clans qu'on peut rencontrer en route pendant cette histoire. */
 export const enRoute = (c: { recit?: Recit }, clans = CLANS) => (c.recit ? clans.filter(k => k !== GARDIEN && k !== ALLIE) : clans);
@@ -73,6 +77,8 @@ export function apresBataille(c: Campaign, n: MapNode, o: { won: boolean; kills:
   delete c.demandes?.moins; delete c.ordre?.rations;
   const r = c.recit; if (!r) return;
   r.tues += o.kills; delete r.moins; delete r.heritier;
+  if (n.kind === 'chateau' && o.won && o.seigneurMort) r.gardienMort = true;
+  if (n.clan === ALLIE) { r.ami = o.won ? 'victoire' : 'defaite'; return; } // sa signature ne demande aucune condition
   if (!o.won || n.step === 0 || n.kind === 'chateau') return;
   const mort = !!o.seigneurMort, double = !mort && !!r.double;
   // un otage de plus n'aurait pas de sens : deux fois plus lourd, ce sera du riz ou des soins
@@ -101,12 +107,17 @@ export const comptesDus = (c: Campaign) => Math.min(COMPTES, c.koku);
 export type Lieu = 'arrivee' | 'camp' | 'route' | 'fin';
 /** Pages qui attendent : `fin` (l'année gagnée, avant sa chronique), `arrivee` (avant la fenêtre de la province), `camp` (en rentrant au camp), `route` (avant la carte). */
 export function sceneDue(c: Campaign, lieu: Lieu): Scene | null {
-  if (lieu === 'fin') return finDue(c);
+  if (lieu === 'fin') return acteDu(c) || finDue(c);
   if (c.status !== 'en_cours' || c.hiver) return null;
   return (c.recit && histoire(c, c.recit, lieu)) || (c.ordre && lieu !== 'arrivee' && libre(c) && ordreDue(c)) || (lieu !== 'arrivee' && libre(c) ? demandeDue(c) : null);
 }
 /** Ni bataille, ni rencontre au sanctuaire en cours, ni taishō à nommer : Kamon peut écrire. */
 const libre = (c: Campaign) => !(c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used));
+/** L'année gagnée : l'acte est remis, puis brûlé. */
+function acteDu(c: Campaign): Scene | null {
+  if (!c.recit || !c.clan.length || c.results[c.nodes.find(n => n.kind === 'chateau')!.id] !== 'victoire') return null;
+  return (['remis', 'envoye'] as const).find(s => !c.recit!.vus.includes(s)) || null;
+}
 function histoire(c: Campaign, r: Recit, lieu: 'arrivee' | 'camp' | 'route'): Scene | null {
   const neuf = (s: Scene) => !r.vus.includes(s);
   if (lieu === 'arrivee') return c.path.length === 1 && neuf('ordre') ? 'ordre' : c.path.length === 2 && neuf('rendues') ? 'rendues' : null;
@@ -114,6 +125,7 @@ function histoire(c: Campaign, r: Recit, lieu: 'arrivee' | 'camp' | 'route'): Sc
   if (c.step >= 1 && neuf('rentrent')) return 'rentrent';
   if (c.step >= 1 && neuf('sceaux')) return 'sceaux';
   if (r.heritier) return 'heritier';
+  if (r.ami && neuf('ami')) return 'ami';
   if (c.step >= 3 && neuf('comptes') && (c.koku >= COMPTES || c.step >= 4)) return 'comptes';
   if (c.step >= 4 && neuf('insigne')) return 'insigne';
   return lieu === 'route' && c.step === 1 && neuf('lettres') ? 'lettres' : null;
@@ -143,6 +155,7 @@ export function tourner(c: Campaign, s: Scene) {
     r.retirees.push(h.clan); c.log.push(`Le clan ${h.clan} retire sa signature.`); return;
   }
   r.vus.push(s);
+  if (s === 'ami') { if (r.ami === 'victoire') { r.retirees.push(ALLIE); c.log.push(`Le clan ${ALLIE} retire sa signature.`); } c.log.push('L\'acte est au fort d\'Ōmi.'); }
   if (s === 'comptes') { c.koku -= comptesDus(c); if (r.comptes === 'nous') r.double = true; else r.moins = true; }
 }
 
