@@ -40,8 +40,8 @@ async function tour(width, height) {
   // le carnet : les hommes, ceux qui sont loin, les batailles ; un clic sur un portrait ouvre sa page
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, m = window.modele, h = (cid, name, type, portrait, x) => ({ ...JSON.parse(JSON.stringify(m)), cid, name, type, portrait, wounds: [], ...x }); c.koku = 40;
     if (!c.clan.some(x => x.type === 'roi')) c.clan.unshift(h(c.lord, 'Danjo', 'roi', 1)); c.clan.push(h(90, 'Rokuro', 'soldat', 4), h(91, 'Kisuke', 'soldat', 6)); c.village = [h(92, 'Heita', 'soldat', 8, { otage: true, chez: 'Homura' })]; c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Kai', batailles: 3 }); d.goto('carnet'); });
-  await lit('hommes', '.campement .ct:not(.libre) .cpor', /de près/); await lit('loin', '.lvloin .portrait', /de près/);
-  await clic('.campement .ct:has(.bvoir) .bvoir'); await page.waitForSelector('.hmfiche'); await lit('fiche', '.hmliste button:not(.on) .portrait'); await page.locator('.hmvisage .portrait').hover(); await page.waitForTimeout(800); if (await ouvert()) dit('fiche : la vie est écrite deux fois');
+  await lit('hommes', '.campement .ho:not(.libre) .cpor', /fiche/i); await lit('hommes-fiche', '.campement .ct .cpor', /de près/); await lit('loin', '.lvloin .portrait', /de près/);
+  await clic('.campement .ct .bvoir'); await page.waitForSelector('.hmfiche'); await lit('fiche', '.hmliste button:not(.on) .portrait'); await page.locator('.hmvisage .portrait').hover(); await page.waitForTimeout(800); if (await ouvert()) dit('fiche : la vie est écrite deux fois');
   await clic('[data-act=onglet][data-o=chronique]'); await clic('[data-act=sous][data-s=batailles]').catch(() => {}); await lit('batailles', '.chh .portrait');
   // l'hiver : adieux, départ, armes
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.recit = undefined; c.clan.find(m => m.cid !== c.lord).xp = 12; d.goto('carte'); });

@@ -45,8 +45,7 @@
 #campagne .lvloin button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px}#campagne .lvloin button:is(:hover,:focus-visible) b{text-decoration:underline;text-underline-offset:3px}
 #campagne .lvloin .portrait{width:72px!important;height:72px!important;border:0;background:none;mix-blend-mode:multiply}
 /* les pages d'avant, posées dans le carnet */
-#campagne .livre .campement{display:block;height:auto;flex:none}#campagne .livre .campement .ct{min-height:176px}
-#campagne .livre .campement:has(.ct:nth-child(6):not(.libre)) .ct{min-height:0}
+#campagne .livre .campement{display:block;height:auto;flex:none}
 .livre .artresor{margin-top:16px}.livre .argrand{flex:1 1 0;min-height:0}#campagne .livre h2.nomarme{margin:6px 0 0;padding:0;border:0;font:700 32px/1.1 Faustina,serif}.livre .arbande{margin-top:10px}
 .livre .hmliste{padding-top:10px}.livre .hmliste .hparmi+h2{margin-top:8px}.livre .hmliste .hparmi{--por:118px}
 
@@ -71,15 +70,13 @@
 .cbfaire{gap:3px}#campagne .cbfaire button{grid-template-columns:24px 16px auto;height:25px;font-size:17px}.cbfaire i{width:21px;height:21px}
 .lititre{left:40px;top:62px}#campagne .lititre h1{font-size:32px}.lititre h1 .kj{font-size:22px}.lititre p{font-size:15px}.lititre p+p{margin-top:8px;font-size:17px}#campagne .limenu{left:40px;top:16px}
 #campagne .sheet.livre{width:calc(100vw - 120px);height:calc(100vh - 28px);padding:14px 36px 10px}#campagne .sheet .lvtete h1{font-size:32px}.lvcorps{margin-top:4px}.lvnav{margin-top:6px;padding-top:6px}#campagne .lvnav button{font-size:17px;padding:6px 18px}
-#campagne .livre .campement .ct{min-height:0}.lvloin{font-size:15px}#campagne .lvloin .portrait{width:46px!important;height:46px!important}.lvloin>b{font-size:17px}
+.lvloin{font-size:15px}#campagne .lvloin .portrait{width:46px!important;height:46px!important}.lvloin>b{font-size:17px}
 #campagne .livre h2.nomarme{margin:0;font-size:22px}.livre .artresor{margin-top:8px}.livre .hmliste{padding-top:4px}.livre .hmliste .hparmi{--por:70px}.livre .hmliste .hparmi+h2{margin-top:2px}
-#campagne .livre .ct .cm{letter-spacing:-.2px}
 #campagne .lvsous button,.lvsous{font-size:17px}#campagne .lvsous button{padding:6px 14px}
 .lvenj{grid-template-columns:400px minmax(0,1fr);gap:40px}.lvenj.deux{grid-template-columns:250px minmax(0,1fr) minmax(0,1fr);gap:24px}.lvenj figcaption{font-size:15px}#campagne .livre .lvenj h2{font-size:17px}
 .lvliste{padding-top:6px;font-size:17px;line-height:1.27}.lvenj.deux .lvliste{font-size:15px}.lvev{grid-template-columns:34px 1fr;gap:0 6px;padding:3px 0}.lvev>i{width:30px;height:30px;font-size:22px}.lvev b,#campagne .lvev button{font-size:17px}
 .lvacte{gap:36px;font-size:17px;line-height:1.35}#campagne .livre .lvacte h2{margin-top:12px;font-size:17px}.lvacte .rnote{margin-top:12px;padding-top:10px;font-size:17px}
 }
-@media(max-width:1599px){#campagne .livre .campement .cgrille{column-gap:22px}#campagne .livre .campement .ct{gap:6px}#campagne .livre .campement .cl{column-gap:4px}}
 @media(max-width:1279px){#campagne .cband.cblieu{gap:12px}#campagne .cbhommes button{width:52px}#campagne .go.cbgo{min-width:0}#campagne .tcarnet{padding:0 14px}}
 #campagne .livre .chro.dans{position:relative;inset:auto;flex:1;min-height:0;display:flex;flex-direction:column;--x:0px}.chro.dans .chrien{margin:auto;font-size:22px}.chro.dans .mort small{display:block;font-size:15px;line-height:1.1;color:var(--sepia2)}
 .lvenj.deux.sans{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:60px}
@@ -87,10 +84,6 @@
 
 /* la même feuille quel que soit l'onglet, même quand elle porte une page d'avant (camp, armes, hommes) */
 @media(max-width:1599px),(max-height:899px){#campagne .sheet.livre.livre{width:calc(100vw - 112px);height:calc(100vh - 24px);padding:14px 32px 8px}#campagne .livre .hmpage .titre small{display:none}}
-#campagne .livre:has(.lvloin) .campement .ct{min-height:0}#campagne .livre:has(.lvloin) .campement .drec button{height:66px}#campagne .livre .lvloin .portrait{width:52px!important;height:52px!important}
-#campagne .livre:has(.lvloin) .campement .crt{display:flex;align-items:center;gap:0 12px}#campagne .livre:has(.lvloin) .campement .titre{margin:0}#campagne .livre:has(.lvloin) .campement .drec{padding:6px 0 2px}
-#campagne .livre:has(.lvloin) .campement .titre small{display:none}.livre:has(.lvloin) .crt>*{white-space:nowrap}#campagne .livre .lvloin .portrait{width:44px!important;height:44px!important}
+#campagne .livre .lvloin .portrait{width:52px!important;height:52px!important}#campagne .livre:has(.lvloin) .campement .drec{padding:6px 0 2px}#campagne .livre:has(.lvloin) .campement .drec button{height:62px}
 /* petite fenêtre : la page défile sous le titre et au-dessus des onglets, qui ne bougent pas */
 @media(max-width:1279px),(max-height:719px){.lvcorps{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a2c1866 transparent}.lvcorps>*{flex-shrink:0}.lv-armes>*,.lv-chronique>.dans{flex-shrink:1}}
-/* écran moyen, 1 600 de large : la page est moins large que le camp d'avant, « Jambe MVT −1 » touchait « Soigner » et l'étoile passait sous « À Mikawa » */
-@media(min-width:1501px) and (max-width:1760px){#campagne .livre .campement{--c:126px;--cv:76px;--cp:46px}#campagne .livre .campement .cgrille{column-gap:26px}#campagne .livre .campement .ct{gap:10px}#campagne .livre .campement .cl{column-gap:5px}#campagne .livre .campement .ct:has(.chez) .titre .et{right:78px}}
