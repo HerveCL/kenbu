@@ -2,7 +2,7 @@
    toucher au choix du joueur ; jeu lent (joué par `kenbuLent`) : « Normal » proposé une seule fois. Photos : shots/qualite-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, atelier } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 const errors = [], ok = (c, m) => { console.log(c ? '✓' : '✗', m); if (!c) errors.push(m); };
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium);
@@ -20,9 +20,9 @@ await pose('normale'); const moins = await herbe(); ok(Math.abs(moins / plein - 
 await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await pret(); const a = await herbe(); await pose('elevee'); const A = await herbe(); ok(Math.abs(a / A - .35) < .02, `arène : ${a} touffes sur ${A}`);
 await pose('normale'); await page.reload(); await page.click('#aOpt'); await page.click('[data-onglet=affichage]'); ok(await page.textContent('[data-regle^="qualite:"].on') === 'Normal', 'gardé après avoir fermé le jeu'); await page.click('#setDone');
 
-await page.evaluate(() => { window.kenbuFast = true; }); await page.keyboard.press('F9'); await page.waitForSelector('#atelier'); await page.click('#atelier [data-lieu=a-plaine]'); await page.waitForFunction(() => window.kenbuDebug.arena); await pret(); await page.waitForFunction(() => !document.querySelector('#atelier [data-dit]').textContent);
-const b = await herbe(); await page.click('#atelier [data-qualite=elevee]'); ok(await herbe() > b * 2 && await garde() === 'normale', 'F9 : autre mode montré, choix du joueur intact');
-await page.click('#atelier [data-fait=mesure]'); await page.waitForFunction(() => /Normal : \d+[^]*Élevé : \d+[^]*Poids en ms[^]*herbe[^]*Image \d+ × \d+, carte ./.test(document.querySelector('#atelier [data-dit]').textContent)); ok(await page.getAttribute('#atelier [data-qualite=elevee]', 'aria-pressed') === 'true', 'mesure des deux modes, puis retour au mode montré');
+await page.evaluate(() => { window.kenbuFast = true; }); await page.keyboard.press('F9'); await page.waitForSelector('#atelier'); await atelier(page, '[data-lieu=a-plaine]'); await page.waitForFunction(() => window.kenbuDebug.arena); await pret(); await page.waitForFunction(() => !document.querySelector('#atelier [data-dit]').textContent);
+const b = await herbe(); await atelier(page, '[data-qualite=elevee]'); ok(await herbe() > b * 2 && await garde() === 'normale', 'F9 : autre mode montré, choix du joueur intact');
+await atelier(page, '[data-fait=mesure]'); await page.waitForFunction(() => /Normal : \d+[^]*Élevé : \d+[^]*Poids en ms[^]*herbe[^]*Image \d+ × \d+, carte ./.test(document.querySelector('#atelier [data-dit]').textContent)); ok(await page.getAttribute('#atelier [data-qualite=elevee]', 'aria-pressed') === 'true', 'mesure des deux modes, puis retour au mode montré');
 ok(await herbe() > b * 2 && await page.evaluate(() => { let n = 0; window.kenbuArena3d.scene.traverse(o => { if (o.isMesh && o.name === 'natureGround' && !o.visible) n++; }); return n === 0 && window.kenbuArena3d.renderer.shadowMap.autoUpdate; }), 'tout est remis après la mesure');
 const deb = await page.evaluate(() => { return ['#atelier', '#atelier [data-dit]'].every(q => { const r = document.querySelector(q).getBoundingClientRect(); return r.bottom <= innerHeight && r.right <= innerWidth; }); }); ok(deb, 'panneau entier'); await page.screenshot({ path: 'shots/qualite-atelier.png' });
 await page.keyboard.press('F9'); await page.waitForSelector('#atelier', { state: 'detached' }); await page.waitForSelector('#accueil');

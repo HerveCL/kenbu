@@ -36,3 +36,16 @@ export async function lancerChrome(chromium, { ouverture = false, recit = false,
 
 /** Version allégée (?leger, src/ui/leger.ts) par défaut en local ; version complète sur GitHub (CI) ou avec KENBU_COMPLET=1. */
 export const LEGER = !process.env.CI && process.env.KENBU_COMPLET !== '1';
+
+/** Un geste dans l'atelier (F9), comme un joueur : le bon onglet, « Plus… » ou la liste repliée d'abord, puis le bouton. */
+export async function atelier(page, sel) {
+  const s = '#atelier ' + sel; await page.waitForSelector(s, { state: 'attached' });
+  const chemin = () => page.evaluate(s => {
+    const b = document.querySelector(s), on = document.querySelector('#atelier [data-page][aria-pressed=true]').dataset.page, vu = x => !!x && x.getClientRects().length > 0; if (vu(b)) return null;
+    const o = b.closest('[data-seul]:not([data-seul=plus])')?.dataset.seul.split(' '), pg = o ? o : b.closest('[data-plus]') ? ['decors'] : null; if (pg && !pg.includes(on)) return `[data-page=${pg[0]}]`;
+    if (b.closest('[data-plus]') && !vu(document.querySelector('#atelier [data-plus]'))) return '[data-fait=plus]';
+    const l = b.closest('[data-liste]'); return l && l.hidden ? `[data-ouvre=${l.dataset.liste}]` : null;
+  }, s);
+  for (let c, i = 0; i < 4 && (c = await chemin()); i++) await page.click('#atelier ' + c + ':not([disabled])');
+  await page.waitForSelector(s + ':not([disabled])'); await page.click(s);
+}
