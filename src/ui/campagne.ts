@@ -7,6 +7,7 @@ import './camp.css';
 import './arrivee.css';
 import { estJeune, rencontrer, type Faits, type LieuUsage } from '../engine/usages';
 import { ouvrirNote, poserLigne, retirerNote } from './usages';
+import { dehors } from './dehors';
 import * as A from '../engine/annees';
 import { MAX_RENOM, aGarder, precieuse } from '../engine/armesClan';
 import { deNom, leur, nomArme } from './armesTexte';
@@ -159,12 +160,14 @@ export function initCampaign(h: CampHost) {
       const L = [...el.querySelectorAll<HTMLElement>('[data-act=homme]')], k = L.findIndex(b => b.classList.contains('on')); e.preventDefault(); L[(k + (/Right|Down/.test(e.key) ? 1 : L.length - 1)) % L.length]?.click(); return;
     }
     // Échap referme d'abord ce qui est ouvert dans le carnet, puis le carnet
-    const s = e.key === 'Escape' ? ['relireFin', 'acteFermer', 'trésor', 'armée', 'carnetFermer', 'chroFermer'].map(a => (a === 'trésor' ? '.lvtete [data-act=armesRetour]' : a === 'armée' ? '.hmpage .lvlien' : `[data-act=${a}]`)) : e.key === 'ArrowLeft' ? ['.hfl.avant'] : e.key === 'ArrowRight' ? ['.hfl.apres', '[data-act=recitSuite]'] : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? ['[data-act=recitSuite]'] : [];
+    const s = e.key === 'Escape' ? FERMER : e.key === 'ArrowLeft' ? ['.hfl.avant'] : e.key === 'ArrowRight' ? ['.hfl.apres', '[data-act=recitSuite]'] : e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement) ? ['[data-act=recitSuite]'] : [];
     const b = s.map(x => el.querySelector<HTMLElement>(x)).find(Boolean); if (!s.length) return;
     e.preventDefault(); b?.click();
   }, true);
   addEventListener('resize', () => { if (marche) marche(); else if (!el.hidden) show(); });
 }
+/** Ce qu'Échap, ou un clic à côté de la feuille, referme : d'abord ce qui est ouvert dans le carnet, puis le carnet ou le rouleau. */
+const FERMER = ['[data-act=relireFin]', '[data-act=acteFermer]', '.lvtete [data-act=armesRetour]', '.hmpage .lvlien', '[data-act=carnetFermer]', '[data-act=chroFermer]'];
 const surLieu = () => !!c && (screen === 'camp' || screen === 'hiver');
 const visé = (e: MouseEvent) => (surLieu() && !(e.target as Element).closest('button,.cband,.limenu') ? host.hommeSous(e.clientX, e.clientY) : null);
 function montrerHomme(e: MouseEvent) {
@@ -782,7 +785,8 @@ function onClick(e: Event) {
   root().querySelector('.cmot')?.remove();
   if (marche) { marche(); return; }
   const r = root().querySelector('.ouvre'); if (chroOuvre) { chroOuvre = false; if (r?.getAnimations({ subtree: true }).some(a => a.playState === 'running')) { r.classList.remove('ouvre'); return; } } // un clic montre le rouleau entier
-  const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b) { const h = visé(e as MouseEvent); if (h) { jouer('C1'); ouvrirCarnet('hommes'); hommeSel = h.cid; show(); } return; }
+  const b = (e.target as Element).closest<HTMLButtonElement>('button,[data-node]'); if (!b && (screen === 'carnet' || screen === 'chronique') && dehors(e, '.sheet,.chfeuille,.chb,button')) { FERMER.map(x => root().querySelector<HTMLElement>(x)).find(Boolean)?.click(); return; }
+  if (!b) { const h = visé(e as MouseEvent); if (h) { jouer('C1'); ouvrirCarnet('hommes'); hommeSel = h.cid; show(); } return; }
   if (b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
   if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo|adieu)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir

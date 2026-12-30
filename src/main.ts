@@ -56,6 +56,7 @@ import imgVictoire from './assets/fin/victoire.webp';
 import imgDefaite from './assets/fin/defaite.webp';
 import { boutonVisage, ouvrirGalerie } from './ui/galerie';
 import { ouvrirUsages, TITRE as TITRE_USAGES, usagesVus } from './ui/usages';
+import { dehors } from './ui/dehors';
 import { ouvrirClans } from './ui/clans';
 import { pageApropos, pageLicences } from './ui/apropos';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
@@ -239,6 +240,16 @@ $('frise').addEventListener('click', e => {
   arenaTerrOpen = !arenaTerrOpen; render();
 });
 let legendOpen = false;
+/** Referme les petits panneaux posés sur le champ (terrain de l'arène, terrains du plateau, journal) ; `e` : seulement ceux que ce clic laisse dehors. Vrai si l'un d'eux était ouvert. */
+function fermerVolets(e?: Event): boolean {
+  const hors = (dedans: string) => !e || dehors(e, dedans); let fait = false;
+  if (arena && arenaTerrOpen && hors('#frise')) { arenaTerrOpen = false; $('frise').innerHTML = arenaTagHtml(); fait = true; }
+  if (legendOpen && hors('#legend,#terrChip')) { legendOpen = false; terrInfo = null; $('legend').innerHTML = legendHtml(); $('terrChip')?.setAttribute('aria-expanded', 'false'); fait = true; }
+  const j = document.querySelector<HTMLDetailsElement>('#logBox'); if (j?.open && logOpen && hors('#logBox')) { logOpen = j.open = false; fait = true; }
+  return fait;
+}
+// un clic en dehors les ferme ; sur le champ de bataille, ce clic ne fait rien d'autre : ni marche ni coup sans le vouloir (Hervé, 30/12/2026)
+document.addEventListener('click', e => { if (fermerVolets(e) && (e.target as Element).closest?.('#boardwrap') && !(e.target as Element).closest('button')) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('legend').addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('button[data-terr]'); if (!b) return;
   const t = b.dataset.terr as TerrainKey;
@@ -1467,13 +1478,15 @@ function quitter() {
 }
 /** Le casque rouge ou Échap, en pleine partie. */
 function ouvrirMenu() { if (atelier) { quitterAtelier(); return; } menuEnJeu = g.phase !== 'setup' && (g.winner === null || !!finPlateau); showAccueil(); }
+function fermerModale() { if (!$('accueil').hidden && document.querySelector('#modal #guideNon')) $('modal').hidden = true; else document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); }
 // Échap : ferme la fenêtre ouverte, sinon passe du jeu au menu principal et retour
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.defaultPrevented || /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) && (e.target as HTMLInputElement).type !== 'range') return;
-  if (!$('modal').hidden) { if (!$('accueil').hidden && document.querySelector('#modal #guideNon')) $('modal').hidden = true; else document.querySelector<HTMLElement>('#modal :is(#setDone,#tSkip,#keep)')?.click(); return; }
+  if (!$('modal').hidden) { fermerModale(); return; }
   if (!$('accueil').hidden) { if (vue !== 'tuiles') retourAccueil(); else if (menuEnJeu) hideAccueil(); return; }
   if (!$('campagne').hidden) { document.querySelector<HTMLElement>('.campagne:not(.marche) [data-act=home]')?.click(); return; }
   if (arena && ordonne !== null) { choisirOrdre(false); return; }
+  if (fermerVolets()) return;
   ouvrirMenu();
 });
 $('accueil').addEventListener('click', e => {
@@ -1499,6 +1512,7 @@ $('accueil').addEventListener('click', e => {
   else if (d.oui) effacerPartie(vue, +d.oui);
 });
 $('modal').addEventListener('click', e => {
+  if (dehors(e, '#modalBody')) { fermerModale(); return; }
   const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b || b.disabled) return;
   if (b.id === 'tNext') { showTuto(tutoStep + 1); return; }
   if (b.id === 'tPrev') { showTuto(tutoStep - 1); return; }
