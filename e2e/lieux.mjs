@@ -72,8 +72,9 @@ for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768').split(',').ma
 // après un vrai combat dans l'arène, le camp prend tout l'écran (Hervé, 30/12/2026 : page coupée en deux, l'arène restant affichée dessous)
 if (RELIEF) {
   const { page, dit, click } = await tour(1366, 768, true);
-  for (let k = 0; k < 6 && await page.$('.recit [data-act]'); k++) { await click('.recit .foot button, .recit [data-act]'); await page.waitForTimeout(150); }
-  await click('.campagne .go'); await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start');
+  // les pages d'histoire viennent avant la carte ou avant l'arrivée : les tourner toutes
+  for (let k = 0; k < 40 && !await page.$('[data-act=arrive]'); k++) { await page.evaluate(() => (document.querySelector('.recit [data-act]') || document.querySelector('.campagne .go'))?.click()); await page.waitForTimeout(250); }
+  await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));
   await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; g.units = [...g.units.filter(u => u.owner === 0), ...g.units.filter(u => u.owner === 1).slice(0, 3)]; d.arenaTest('plaine'); });
   await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
