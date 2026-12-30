@@ -28,7 +28,7 @@ export function maraisPlateau(centres: { x: number; z: number }[], info: (x: num
   const group = new THREE.Group(); group.name = 'marais';
   { // rive et fond : vase peinte, plus sombre une fois mouillée
     const P: number[] = [], U: number[] = [], C: number[] = [], N: number[] = [], t = o.ton || [1, 1, 1];
-    const I = mailler(n => V[n] > 0, (n, x, z, i, j) => { const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * PAS), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * PAS), l = Math.hypot(gx, 1, gz);
+    const I = mailler(n => V[n] > 0, (n, x, z, i, j) => { const gx = (at(i + 1, j) - at(i - 1, j)) / (2 * PAS), gz = (at(i, j + 1) - at(i, j - 1)) / (2 * PAS), l = Math.sqrt(gx * gx + 1 + gz * gz);
       const k = (1.5 - 0.62 * doux(0.055, 0.004, H[n] - WATER_Y)) * (0.88 + bruit(x * 1.9, z * 1.9, 122) * 0.24);
       P.push(x, H[n] + 0.004, z); U.push(x / ECH, z / ECH); N.push(-gx / l, 1 / l, -gz / l); C.push(t[0] * k, t[1] * k, t[2] * k, V[n]); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));

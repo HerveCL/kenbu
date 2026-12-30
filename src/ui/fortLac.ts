@@ -3,6 +3,7 @@
    Seul lieu propre à une province, réservé à la bataille du château. Même repère que `abords.ts` : x depuis le milieu du champ, z depuis sa dernière rangée. */
 import * as THREE from 'three';
 import * as E from './estampe3d';
+import { distanceLigne, longueur } from './distances';
 import { eauVivante } from './eau3d';
 import type { Pose } from './objets3d';
 
@@ -25,9 +26,10 @@ export const DEBARCADERE = duFort(0, PONT.v - PONT.long / 2 - 0.1);
 
 /** Distance à la rive : positive sur la terre ferme, négative dans l'eau (le fort n'y compte pas). */
 export const rive = (x: number, z: number) => distRive(RIVE, x, z);
+const LIGNES = new Map<P2[], (x: number, z: number) => number>();
 export function distRive(l: P2[], x: number, z: number) {
-  let m = 99, zr = 0; for (let i = 0; i + 1 < l.length; i++) { const [ax, az] = l[i], [bx, bz] = l[i + 1], ux = bx - ax, uz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz)));
-    m = Math.min(m, Math.hypot(x - ax - ux * t, z - az - uz * t)); if (x >= ax && x < bx) zr = az + uz * (x - ax) / ux; }
+  let zr = 0; for (let i = 0; i + 1 < l.length; i++) { const ax = l[i][0], bx = l[i + 1][0]; if (x >= ax && x < bx) zr = l[i][1] + (l[i + 1][1] - l[i][1]) * (x - ax) / (bx - ax); }
+  let d = LIGNES.get(l); if (!d) LIGNES.set(l, d = distanceLigne(l)); const m = d(x, z);
   return z > zr ? m : -m;
 }
 /** Distance au bord de la levée du fort : positive dessus. */
@@ -60,14 +62,14 @@ export function barque(o: Outils, x: number, z: number, rot: number, s = 1) {
 }
 /** Palissade : pieux serrés et inégaux, taillés en pointe, deux traverses du côté du fort. */
 export function palissade(o: Outils, a: P2, b: P2, graine: number) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.15), r = E.rng(graine), ry = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const L = longueur(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.15), r = E.rng(graine), ry = -Math.atan2(b[1] - a[1], b[0] - a[0]);
   for (let i = 0; i <= n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t + o.cx, z = a[1] + (b[1] - a[1]) * t + o.fond, y = o.hf(x, z) - 0.1, h = 0.66 + r() * 0.13, q = 0.06 + r() * 0.012;
     o.bois(new THREE.CylinderGeometry(q * 0.94, q, h, 6, 1, true).translate(0, h / 2, 0).rotateZ((r() - 0.5) * 0.05).rotateY(r() * 6).translate(x, y, z), 1.15 + r() * 0.6); o.bois(new THREE.ConeGeometry(q * 0.94, 0.11, 6, 1, true).translate(0, h + 0.055, 0).rotateY(r() * 6).translate(x, y, z), 1.7 + r() * 0.3); }
   for (const k of [0.22, 0.5]) { const m = Math.max(1, Math.round(L / 1.6)); for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, x = a[0] + (b[0] - a[0]) * t + o.cx, z = a[1] + (b[1] - a[1]) * t + o.fond; o.bois(new THREE.BoxGeometry(L / m, 0.05, 0.04).translate(0, 0, -0.08).rotateY(ry).translate(x, o.hf(x, z) + k, z), 1.4); } }
 }
 /** Pied de la levée : rondins serrés et inégaux, battus dans la vase pour que les vagues n'emportent pas la terre. */
 function soutien(o: Outils, a: P2, b: P2, graine: number) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.17), r = E.rng(graine);
+  const L = longueur(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 0.17), r = E.rng(graine);
   for (let i = 0; i <= n; i++) { const t = i / n, h = 0.62 + r() * 0.14, q = 0.075 + r() * 0.018; o.bois(new THREE.CylinderGeometry(q * 0.93, q, h, 7, 1).translate(0, h / 2, 0).rotateZ((r() - 0.5) * 0.06).rotateY(r() * 6).translate(a[0] + (b[0] - a[0]) * t + o.cx, LAC_Y - 0.3, a[1] + (b[1] - a[1]) * t + o.fond + (r() - 0.5) * 0.04), 0.95 + r() * 0.5); }
 }
 /** Corbeille à feu (kagaribi) : trois perches liées, une corbeille de fer, des bûches ; allumée à la nuit tombée. Rend la place de la flamme. */
@@ -102,7 +104,7 @@ export function construireFort(o: Outils): { eau: THREE.Mesh; poses: Pose[]; feu
   const feux = [corbeille(o, duFort(-1.32, -0.3)), corbeille(o, duFort(1.32, -0.3))];
   barque(o, -5.6, -3.7, 0.28); barque(o, -2.2, -4.7, -0.2, 0.95); barque(o, 5.6, -2.75, 1.9, 0.9);
   const r = E.rng(1538); for (let i = 0, n = 0; i < 900 && n < 46; i++) { // la rive : roseaux par bouquets, quelques pierres mouillées ; rien devant le pont
-    const x = -17 + r() * 27, z = -4 + r() * 8, w = rive(x, z), X = x + o.cx, Z = z + o.fond, h = o.hf(X, Z); if (Math.abs(w) > 0.6 || h > LAC_Y + 0.05 || h < LAC_Y - 0.22 || enceinte(x, z) > -1 || Math.hypot(x - DEBARCADERE[0], z - DEBARCADERE[1]) < 1.3 || Math.abs(x) < 1.3) continue;
+    const x = -17 + r() * 27, z = -4 + r() * 8, w = rive(x, z), X = x + o.cx, Z = z + o.fond, h = o.hf(X, Z); if (Math.abs(w) > 0.6 || h > LAC_Y + 0.05 || h < LAC_Y - 0.22 || enceinte(x, z) > -1 || longueur(x - DEBARCADERE[0], z - DEBARCADERE[1]) < 1.3 || Math.abs(x) < 1.3) continue;
     if (o.bruit(x * 0.7, z * 0.7, 76) > 0.5) { mettre('roseaux', [x, z], 0.36 + r() * 0.24, r() * 6.28); n++; } else if (r() < 0.35) { mettre('rochers-petit', [x, z], 0.14 + r() * 0.2, r() * 6.28); n++; } }
   for (let i = 0; i < 26; i++) { const bord = r(), p = bord < 0.72 ? duFort(ENCEINTE.u0 + r() * (u1 - u0), -1 - r() * 0.26) : duFort(u0 - 0.6 - r() * 0.24, r() * 5), [u] = auFort(...p); if (Math.abs(u) < 1.15) continue; // pierres au pied de la levée, contre les vagues
     const h = 0.16 + r() * r() * 0.34; mettre(h > 0.36 ? 'rochers' : 'rochers-petit', p, h, r() * 6.28, Math.max(LAC_Y - 0.1, o.hf(p[0] + o.cx, p[1] + o.fond) - h * 0.25)); }

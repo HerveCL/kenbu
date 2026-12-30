@@ -69,4 +69,18 @@ for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768').split(',').ma
   await enRelief(); await page.waitForTimeout(300); await verifie('mikawa-vu', await debug(() => +!!document.querySelector('[data-act=printemps]')));
   await page.close();
 }
+// après un vrai combat dans l'arène, le camp prend tout l'écran (Hervé, 30/12/2026 : page coupée en deux, l'arène restant affichée dessous)
+if (RELIEF) {
+  const { page, dit, click } = await tour(1366, 768, true);
+  for (let k = 0; k < 6 && await page.$('.recit [data-act]'); k++) { await click('.recit .foot button, .recit [data-act]'); await page.waitForTimeout(150); }
+  await click('.campagne .go'); await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start');
+  await page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));
+  await page.evaluate(() => { const d = window.kenbuDebug, g = d.game; g.units = [...g.units.filter(u => u.owner === 0), ...g.units.filter(u => u.owner === 1).slice(0, 3)]; d.arenaTest('plaine'); });
+  await page.waitForFunction(() => window.kenbuArena3d.figurines === 'ok');
+  await page.evaluate(() => { const a = window.kenbuDebug.arena, A = a.A = structuredClone(a.A); A.fighters.filter(f => f.owner === 1).forEach(f => { f.hp = 0; }); A.winner = A.fighters.find(f => f.owner === 0).side; a.done = true; window.kenbuDebug.render(); });
+  await click('#aNext'); await click('[data-act=accept]');
+  for (let k = 0; k < 8 && !await page.$('.hvue.vif'); k++) { await page.waitForTimeout(600); await page.evaluate(() => document.querySelector('.recit [data-act]')?.click()); }
+  await page.waitForSelector('.hvue.vif', { state: 'attached' }); const h = await page.evaluate(() => ['board3d', 'arena3d'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().height)));
+  await page.screenshot({ path: 'shots/lieux-camp-apres-combat.png' }); if (h[0] !== 768 || h[1]) dit(`camp après un combat : écran partagé, camp ${h[0]} px et arène ${h[1]} px de haut`); await page.close();
+}
 stop(); await nav.close(); if (erreurs.length) { console.log(erreurs.length, 'défaut(s)'); process.exit(1); } console.log('✓ lieux et carnet');

@@ -272,7 +272,9 @@ const PLACES_FEU: Place[] = [[-6.9, -1.2, 25], [-3.3, -1.75, -30], [-7.9, -0.2, 
 const CAMPEMENT: Campement = { toiles: [[-9.2, -3, -6.1, -3.4, 1.15], [-4.9, -3.4, -1.2, -3, 1.15], [-10.4, -1, -9.2, -3, 1.15]], feux: [[-5.4, -0.35]] };
 const VUE_LIEU = { pos: [-9.4, 2.5, 9] as [number, number, number], cible: [-4.6, 1.25, -6] as [number, number, number], fov: 30 };
 function drawLieu() {
-  const l = enLieu!, camp = l.vue.genre === 'camp', places = camp ? PLACES_FEU : PLACES_FERMES, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use); if (!use || !b3d) return;
+  const l = enLieu!, camp = l.vue.genre === 'camp', places = camp ? PLACES_FEU : PLACES_FERMES, use = !!b3d && want3d(); $('boardwrap').classList.toggle('v3d', use);
+  $('boardwrap').classList.remove('a3d'); a3d?.setVisible(false); // après un combat, l'arène restait affichée sous le lieu : l'écran était coupé en deux (Hervé, 30/12/2026)
+  if (!use || !b3d) return;
   S.useGame(l.g); b3d.setVisible(true);
   b3d.update({ terrainKey: `lieu|${l.vue.genre}|${l.vue.saison}`, radius: S.radius(), shape: l.g.shape || 'hex', cells: S.CELLS.slice(), terrain: l.g.terrain, pays: l.g.pays, zone: S.zoneOf, sel: null, marks: [],
     pawns: l.hommes.slice(0, places.length).map((m, i) => ({ id: 9000 + m.cid, owner: 0, type: m.type, robe: robeDe({ ...m, id: m.cid, owner: 0 }), q: 0, r: 0, guard: false, level: S.level(m.xp), slot: 0, of: 1, weapon: m.weapon, pose: { x: places[i][0], z: places[i][1], regard: places[i][2] * Math.PI / 180 } })) });

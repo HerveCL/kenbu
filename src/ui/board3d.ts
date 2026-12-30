@@ -48,7 +48,7 @@ import { marcher } from './son';
 import { gridPath, cheminDe, walkAt, walkMs, angleDiff, turnToward, PLATEAU_STEP_MS, TURN_MS, TURN_STEPS, type Walk } from './marche';
 import { moveCost } from '../engine/board';
 import type { Robe } from './robes';
-import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimLib, type AnimCtl } from './anim3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimFig, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
 import { fanion, etendardObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
@@ -57,6 +57,7 @@ import { surHeure } from './heures';
 import { noterImage, poserQualite, surQualite } from './qualite';
 import { pousse, solDeSaison } from './saisons';
 import * as E from './estampe3d';
+import { Chauffe } from './chauffe';
 // couleurs du fond, du socle inférieur et du sol : suivent l'ambiance choisie (le bois du plateau reste le même)
 const TH = () => currentTheme();
 export const TERRAIN_COL: Record<TerrainKey, number> = { plaine: 0xb3a07a, bambou: 0x5a6646, colline: 0x8a8476, riziere: 0x5c503f };
@@ -238,6 +239,7 @@ export class Board3D {
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
+  private chauffe: Chauffe;
   private animLib: AnimLib | null = null;
   private floor: THREE.Object3D | null = null;
   /** Grand écran avec décor (PC) : pions plus gros, décor visible. */
@@ -251,7 +253,7 @@ export class Board3D {
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: Pick) => void, private opts: { fast: () => boolean; /** une page opaque couvre tout l'écran : plus de respiration ni de vent, redessinés pour rien */ couvert?: () => boolean; onLost: () => void; /** marche écourtée par un clic */ onSkip?: () => void; onView?: (zoomed: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(R.pixelRatio);
+    this.renderer.setPixelRatio(R.pixelRatio); this.chauffe = new Chauffe(this.renderer);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = R.ombres;
@@ -370,8 +372,8 @@ export class Board3D {
       if (paint && nat.poses.length) { // objets modélisés (Meshy), chargés à part : posés dès qu'ils arrivent
         // d'abord rochers, pins, bambous… ; troncs et plantes ensuite, une fois le plateau affiché (leur préparation est plus lourde)
         const fl = (k: ObjetKey) => (FLORE_PLATEAU as ObjetKey[]).includes(k), ps = nat.poses.filter(p => pousse(p.k)), p1 = ps.filter(p => !fl(p.k)).map((p, i) => (p.front ? { ...p, front: p.front + ':' + i } : p)), p2 = ps.filter(p => fl(p.k));
-        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; const po = poser(lib, p1); nat.group.add(po.group); this.planter(po.fronts); this.request();
-          return p2.length ? new Promise(r => setTimeout(r, 300)).then(() => charger(p2)).then(lb => { if (this.decor === nat.group) nat.group.add(poser(lb, p2, undefined, false).group); }) : undefined; })
+        this.attente = () => { this.objets = 'charge'; charger(p1).then(lib => { if (this.decor !== nat.group) return; const po = poser(lib, p1), reste = () => (p2.length ? new Promise(r => setTimeout(r, 300)).then(() => charger(p2)).then(lb => { if (this.decor === nat.group) return this.montrer(nat.group, poser(lb, p2, undefined, false).group); }) : undefined);
+          const pret = this.montrer(nat.group, po.group, () => this.planter(po.fronts)); return pret ? pret.then(reste) : reste(); })
           .then(() => { this.objets = 'ok'; this.request(); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
       }
@@ -476,7 +478,7 @@ export class Board3D {
     const fin = () => { cancelAnimationFrame(vue); ['pointerdown', 'wheel', 'keydown'].forEach(n => window.removeEventListener(n, passer, true)); this.finOuverture = null; this.tiltOff = this.orbYaw = 0; this.zoom = 1; this.pan.set(0, 0, 0); this.applyView(); };
     const passer = (e: Event) => { if (e.target === this.canvas) { e.stopPropagation(); if (e.type === 'pointerdown') this.dragged = true; } fin(); }; // ce clic-là ne choisit aucune case
     const pas = (t: number) => {
-      part ||= this.objets !== 'charge' && this.figurines !== 'charge' || t - demande > 2500; if (part) limite = Math.min(limite, t + 6000); // on attend que le décor soit posé ; jamais plus de 6 s, même sur un PC très lent
+      part ||= this.objets !== 'charge' && this.figurines !== 'charge' || t - demande > 3500; if (part) limite = Math.min(limite, t + 6000); // on attend que le décor soit posé ; jamais plus de 6 s, même sur un PC très lent
       if (part && avant) ms += Math.min(100, t - avant); avant = t; // sur un PC lent, le geste dure plus longtemps au lieu de sauter
       const k = Math.max(0, Math.min(1, (ms - 500) / 2200)); if (k > 0) pose(k); // une demi-seconde sur le lieu, puis le recul
       if (k < 1 && t < limite) vue = requestAnimationFrame(pas); else fin();
@@ -553,7 +555,9 @@ export class Board3D {
     const ch = big !== this.big; this.big = big; if (big && this.attente) { const f = this.attente; this.attente = null; f(); } this.placeLights();
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
-      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(async ([lib, al]) => { this.figLib = lib; this.animLib = al;
+        await this.chauffe.peintures((this.last?.pawns ?? []).flatMap(p => { const f = this.animFor(p) || this.figFor(p); return [f?.mat, (f as AnimFig | null)?.horse?.mat].filter(m => !!m); })); // leurs peintures d'abord, une par une
+        this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
     }
     return ch;
@@ -663,6 +667,11 @@ export class Board3D {
   regard3d() { return { cam: this.camera.position, arbres: this.arbres.map(a => ({ geo: (a.objs[0] as THREE.Mesh).geometry, inv: a.inv, efface: a.op < 1 })), pions: [...this.pawns.values()].map(e => this.reperes(e)) }; }
   /** Termine tout de suite les marches en cours ; vrai s'il y en avait une. */
   finirMarche() { let oui = false; this.pawns.forEach(e => { if (e.walk?.turn) { oui = true; e.walk.t0 = -1e9; } }); if (oui) this.request(); return oui; }
+  /** Ajoute un objet au décor ; il n'apparaît qu'une fois prêt, sans figer l'image (chauffe.ts). Rien à préparer : tout de suite. */
+  private montrer(dans: THREE.Object3D, o: THREE.Object3D, puis?: () => void) {
+    o.visible = false; dans.add(o); const voir = () => { if (this.decor !== dans) return; o.visible = true; puis?.(); this.request(); }, p = this.chauffe.objet(o, this.camera, this.scene);
+    if (!p) { voir(); return null; } return p.then(voir);
+  }
   private pawnObj(p: PawnView) {
     const fig = this.figFor(p), enRoute = !fig && this.enRoute();
     const H = fig || enRoute ? FIG_H : PAWN_H[p.type];
