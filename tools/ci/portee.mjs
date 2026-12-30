@@ -20,7 +20,7 @@ export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
 const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs'],
   ['bandeaux.mjs', 'chargement.mjs', 'face-a-face.mjs', 'provinces.mjs', 'regles-combat.mjs', 'survol-ennemi.mjs'],
-  ['abords.mjs', 'atelier.mjs', 'chronique.mjs', 'clans.mjs', 'coup-decisif.mjs', 'couvrir.mjs', 'etendards.mjs', 'galerie.mjs']];
+  ['abords.mjs', 'atelier.mjs', 'chronique.mjs', 'clans.mjs', 'coup-decisif.mjs', 'couvrir.mjs', 'etendards.mjs', 'galerie.mjs', 'vies.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const ecrans = essais.filter(f => f.endsWith('.mjs') && !A_PART.includes(f)).sort();
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));

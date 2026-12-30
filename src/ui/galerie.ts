@@ -22,7 +22,7 @@ export interface Galerie {
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const CRAYON = '<svg class="crayon" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M2.5 13.5l.8-3L10.8 3l2.2 2.2-7.5 7.5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 /** Bouton posé sur un portrait : ouvre la galerie ; un petit crayon dit que le visage se choisit. */
-export const boutonVisage = (attr: string, nom: string) => `<button class="bvisage" ${attr} title="Choisir son visage" aria-label="Choisir le visage de ${esc(nom)}">${CRAYON}</button>`;
+export const boutonVisage = (attr: string, nom: string) => `<button class="bvisage" ${attr} title="Un clic : choisir son visage" aria-label="Choisir le visage de ${esc(nom)}">${CRAYON}</button>`;
 
 let page: HTMLElement | null = null, ouverte: Galerie | null = null, refus = '', retour: string | null = null;
 

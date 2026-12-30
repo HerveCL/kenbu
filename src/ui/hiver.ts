@@ -13,7 +13,7 @@ import { bande, boutonCarnet, sceauPartir, taches } from './carnet';
 import { courte, nomArme } from './armesTexte';
 import { armeSvg } from './dessinArmes';
 import { boutonVisage } from './galerie';
-import { bandeClan, dernier, esc, histoire, parRang, plaies, plaiesCourtes, por, rang, rangSerre } from './hommes';
+import { bandeClan, dernier, esc, parRang, plaies, plaiesCourtes, por, rang, rangSerre } from './hommes';
 import { chevIcon, rankIcon } from './pictos';
 import { weaponPicto } from './weaponArt';
 import imgVillage from '../assets/campagne/hiver-mikawa.webp';
@@ -85,11 +85,11 @@ export function departHtml(c: Campaign): string {
       ${chef && !m.neuf ? `<button class="hnomme" data-act="nommerHiver" ${qui}>Nommer taishō</button>` : ''}</div></div>`;
   };
   const neufs = A.pretendants(c).map(p => { const trop = S.TYPES[p.type].cost > libre;
-    return `<div class="hc${trop ? ' non' : ''}"><button class="hqui" data-act="appeler" data-type="${p.type}" ${trop ? 'disabled title="La levée ne suffit pas"' : `title="${esc(histoire(p))}"`}>${por(p)}<b>${esc(p.name)}</b></button><div class="hinfos"><span class="hrang">${rankIcon(p.type, 14)}${S.TYPES[p.type].name}</span></div></div>`; });
+    return `<div class="hc${trop ? ' non' : ''}"><button class="hqui" data-act="appeler" data-type="${p.type}" ${trop ? 'disabled title="La levée ne suffit pas"' : ''}>${por(p)}<b>${esc(p.name)}</b></button><div class="hinfos"><span class="hrang">${rankIcon(p.type, 14)}${S.TYPES[p.type].name}</span></div></div>`; });
   const bloc = (cls: string, titre: string, aCote: string, cartes: string[], rien: string, col: number, t: number) => `<section class="hbloc ${cls}"><div class="htete"><h2>${titre}</h2>${aCote}</div>${cartes.length ? `<div class="hcadre"><div class="hcartes" style="--c:${col};--r:${Math.ceil(cartes.length / col)};--t:${t}">${cartes.join('')}</div></div>` : `<p class="hrien">${rien}</p>`}</section>`;
   const n = part.length, foule = reste.length > 4, serre = reste.length > 7;
   return `<div class="carnet p-depart"><p class="hintro">${chef ? 'Ton armée n\'a plus de taishō : nomme un de tes hommes, ou prends celui qui se propose.' : 'Choisis qui part au printemps. Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
     <div class="htrois${serre ? ' serre' : ''}">${bloc('reste' + (foule ? ' foule' : ''), 'Restent à Mikawa', '', parRang(reste).map(m => carte(m, foule, serre)), l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.', foule ? (serre ? 2 : 1) : reste.length > 1 ? 2 : 1, 3)}
-      ${bloc('armee', 'Partent au printemps', levee(c), part.map(m => carte(m)), 'Personne ne part encore.', n > 4 ? 3 : n === 4 ? 2 : Math.max(2, n), part.some(m => m.neuf) ? 5 : 4)}
+      ${bloc('armee' + (n > 3 ? ' deux' : ''), 'Partent au printemps', levee(c), part.map(m => carte(m)), 'Personne ne part encore.', n > 4 ? 3 : n === 4 ? 2 : Math.max(2, n), part.some(m => m.neuf) ? 5 : 4)}
       ${bloc('neufs', 'Les prétendants', '<span>N\'ont jamais combattu</span>', neufs, '', 2, 2)}</div></div>`;
 }

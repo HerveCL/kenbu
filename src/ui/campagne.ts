@@ -651,7 +651,7 @@ function campHtml(): string {
   const cc = c!, village = auVillage(cc);
   const pts = C.clanPoints(cc), cap = C.nextCap(cc), hp = C.healPrice(cc), free = Math.max(0, cap - pts), kits = C.porteurs(cc), ferme = R.resteALaFerme(cc);
   const pauvre = (n: number) => (cc.koku < n ? `Il te manque ${n - cc.koku} koku.` : '');
-  const por = (t: S.UnitType, portrait: number, name: string, plus = '', titre = '') => `<span class="cpor"${titre ? ` title="${titre}"` : ''}>${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
+  const por = (t: S.UnitType, portrait: number, name: string, plus = '') => `<span class="cpor">${portraitHtml({ owner: 0, type: t, portrait, name }, 120, false, true)}${plus}</span>`;
   const armes = (type: S.UnitType, on: WeaponKey, data: (k: WeaponKey) => string, cher = false) => `<div class="carmes">${S.WEAPON_KEYS.map(k => `<button class="wc ${on === k ? 'on' : ''}" ${data(k)} title="${titreArme({ type, weapon: k })}" aria-label="${titreArme({ type, weapon: k })}" ${on !== k && cher ? 'disabled' : ''}>${weaponPicto(k, 24)}</button>`).join('')}</div>`;
   // plus de chef : chaque survivant porte « Nommer taishō », et tous les autres gestes s'effacent (Hervé, 26/12/2026)
   const vacant = C.sansTaisho(cc), mort = vacant ? chefMort(cc) : undefined;
@@ -684,7 +684,7 @@ function campHtml(): string {
     const chez = rentre ? geste({ act: 'repos', data: qui, verbe: 'À Mikawa', cls: 'cret chez', titre: `${esc(m.name)} rentre à Mikawa`, dit: 'Il sera guéri pour la campagne de l\'année prochaine.' }) : '';
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne && !vacant ? ligne(rankIcon('roi', 15), 'Taishō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un taishō', non: free < 1 ? 'Ta levée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
-    return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne && !vacant ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '') + kit, esc(personnage(0, m.type, m.portrait).histoire))}<div class="cinf"><span class="cn">${esc(m.name)}</span>
+    return `<div class="ct">${por(m.type, m.portrait, m.name, (m.neuf && !donne && !vacant ? boutonVisage(`data-act="visage" ${qui}`, m.name) : donne || vacant ? '' : `<button class="bvoir" data-act="hommes" ${qui} title="Un clic : le voir de près" aria-label="Voir ${esc(m.name)} de près"></button>`) + kit)}<div class="cinf"><span class="cn">${esc(m.name)}</span>
       <div class="crt"><span class="cr" title="${m.xp} XP${m.type === 'cavalier' && lv < C.PROMO_LEVEL ? '. À deux étoiles, il peut devenir taishō' : ''}">${rankIcon(m.type, 13)}${m.cid === cc.lord ? 'Ton taishō' : S.TYPES[m.type].name}</span>${titre(m.xp)}</div>${pv}${avancee}<div class="car">${chiffresCamp(m)}</div>${arme}${plaies}${repos}${promo}</div>
       ${m.cid === cc.lord || donne || vacant || rentre ? chez : `<button class="cret" data-act="dismiss" ${qui} title="Renvoyer ${esc(m.name)}" aria-label="Renvoyer ${esc(m.name)}">${CORBEILLE}</button>`}</div>`;
   }).join('');

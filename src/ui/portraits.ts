@@ -88,5 +88,6 @@ export function retryBrokenPortraits(root: Document = document) {
 export function portraitHtml(u: { owner: Player; type: UnitType; portrait?: number; name?: string }, size = 56, dim = false, buste = false): string {
   const url = u.portrait === undefined || !buste ? null : portraitUrl(u.owner, u.type, u.portrait), fichier = u.portrait === undefined || url ? null : portraitFichier(u.owner, u.type, u.portrait), petit = fichier && ((buste && grandeCase(fichier)) || caseDe(fichier));
   const inner = url ? `<img src="${url}" alt="">` : petit ? `<img data-planche src="${VIDE}" alt="" style="background:url(${petit.url}) ${petit.position}/${petit.taille} no-repeat">` : sealHtml(u.type, u.owner, Math.round(size * 0.72));
-  return `<span class="portrait p${u.owner}${url || petit ? '' : ' empty'}${dim ? ' dim' : ''}" style="width:${size}px;height:${size}px" aria-hidden="true">${inner}</span>`;
+  const vie = u.owner || u.portrait === undefined || !u.name ? '' : ` data-vie="${u.type}.${u.portrait}" data-nom="${u.name.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"`; // sa vie au survol, partout (vie.ts)
+  return `<span class="portrait p${u.owner}${url || petit ? '' : ' empty'}${dim ? ' dim' : ''}" style="width:${size}px;height:${size}px"${vie} aria-hidden="true">${inner}</span>`;
 }

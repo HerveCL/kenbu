@@ -47,7 +47,7 @@ const total = (n: number) => `${n} homme${n > 1 ? 's' : ''}`;
 export function bandeClan(c: Campaign, lui?: number, don?: Arme): string {
   const l = parRang(A.disponibles(c)), pour = don ? A.confieeA(c, don.id) : null, recoit = don && l.find(m => m.cid === pour);
   const tete = don ? `<div class="hmdon"><h2>À qui la confier ?</h2><button class="argarde${pour === null ? ' on' : ''}" data-act="confier" data-arme="${don.id}" aria-pressed="${pour === null}">La garder au râtelier</button></div>` : `<h2>Ton clan<small>${total(l.length)}</small></h2>`;
-  const homme = (m: Member) => { if (!don) return `<button class="hmtete${m.cid === lui ? ' on' : ''}" data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${por(m)}<b>${esc(m.name)}</b>${etoiles(m.xp)}</button>`;
+  const homme = (m: Member) => { if (!don) return `<button class="hmtete${m.cid === lui ? ' on' : ''}" data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)}. Un clic : le voir de près">${por(m)}<b>${esc(m.name)}</b>${etoiles(m.xp)}</button>`;
     const x = A.armeDe(c, m)?.id === don.id ? m.arme : A.armeDe(c, m); return `<button class="hmtete${m === recoit ? ' on' : ''}" data-act="confier" data-arme="${don.id}" data-cid="${m.cid}" aria-pressed="${m === recoit}" title="${esc(laisse(c, don, m))}">${por(m)}<b>${esc(m.name)}</b><small>${S.WEAPONS[x?.type || m.weapon].name}</small></button>`; };
   return `<section class="hmbande${l.length > 7 ? ' foule' : ''}" aria-label="Ton clan : ${total(l.length)}">${tete}${TROUPES.map(t => { const g = l.filter(m => m.type === t);
     return `<div class="hmtroupe${g.length ? '' : ' zero'}">${compte(t, g.length)}<div>${g.map(homme).join('')}</div></div>`; }).join('')}</section>`;

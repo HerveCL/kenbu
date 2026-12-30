@@ -25,7 +25,7 @@ export const sceauPartir = (act: string, mot: string, data = '') => `<button cla
 /** Blessures qui gênent encore : ni cicatrice, ni blessure déjà soignée. */
 export const aSoigner = (m: Member) => m.wounds.some(w => w !== 'cicatrice' && w !== 'convalescence');
 /** Les hommes en marche, sur les deux cartes, où on ne les voit pas ; un clic ouvre leur page. */
-export const enMarche = (c: Campaign) => `<div class="cbhommes"><i>En marche</i><div>${c.clan.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 56)}<b>${esc(m.name)}</b>${aSoigner(m) ? '<em class="cbal">Blessé</em>' : `<em>${rankIcon(m.type, 12)}</em>`}</button>`).join('')}</div></div>`;
+export const enMarche = (c: Campaign) => `<div class="cbhommes"><i>En marche</i><div>${c.clan.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)}. Un clic : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 56)}<b>${esc(m.name)}</b>${aSoigner(m) ? '<em class="cbal">Blessé</em>' : `<em>${rankIcon(m.type, 12)}</em>`}</button>`).join('')}</div></div>`;
 
 // ---------- ce qu'il reste à faire ----------
 export interface Tache { cle: 'taisho' | 'soigner' | 'place' | 'arme' | 'promouvoir'; n: number; mot: string; /** l'onglet où cela se fait */ onglet: Onglet; alerte?: boolean }
@@ -54,5 +54,5 @@ export function cadreCarnet(c: Campaign, o: Onglet, droite: string, corps: strin
 /** Ceux qui ne marchent pas avec l'armée : au bas des hommes. */
 export function loinDeLArmee(c: Campaign): string {
   const l = c.village || []; if (!l.length) return '';
-  return `<div class="lvloin"><b>Loin de l'armée</b>${l.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)} : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 72, false, true)}<span><b>${esc(m.name)}</b><small>${m.otage ? 'En otage jusqu\'à l\'hiver' : m.repos ? 'À Mikawa, il se soigne' : 'À Mikawa'}</small></span></button>`).join('')}</div>`;
+  return `<div class="lvloin"><b>Loin de l'armée</b>${l.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)}. Un clic : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 72, false, true)}<span><b>${esc(m.name)}</b><small>${m.otage ? 'En otage jusqu\'à l\'hiver' : m.repos ? 'À Mikawa, il se soigne' : 'À Mikawa'}</small></span></button>`).join('')}</div>`;
 }
