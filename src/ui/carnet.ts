@@ -24,6 +24,8 @@ export const boutonCarnet = () => `<button class="tcarnet" data-act="carnet">${L
 export const sceauPartir = (act: string, mot: string, data = '') => `<button class="go cbgo" data-act="${act}" ${data}>${mot}</button>`;
 /** Blessures qui gênent encore : ni cicatrice, ni blessure déjà soignée. */
 export const aSoigner = (m: Member) => m.wounds.some(w => w !== 'cicatrice' && w !== 'convalescence');
+/** Kiba-musha assez aguerri pour devenir taishō. */
+export const promouvable = (m: Member) => m.type === 'cavalier' && S.level(m.xp) >= C.PROMO_LEVEL;
 /** Les hommes en marche, sur les deux cartes, où on ne les voit pas ; un clic ouvre leur page. */
 export const enMarche = (c: Campaign) => `<div class="cbhommes"><i>En marche</i><div>${c.clan.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)}. Un clic : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 56)}<b>${esc(m.name)}</b>${aSoigner(m) ? '<em class="cbal">Blessé</em>' : `<em>${rankIcon(m.type, 12)}</em>`}</button>`).join('')}</div></div>`;
 
@@ -37,10 +39,10 @@ export function aFaire(c: Campaign): Tache[] {
   if (C.sansTaisho(c)) return t('taisho', 1, 'hommes', true);
   const libres = Math.max(0, C.nextCap(c) - C.clanPoints(c));
   return [...t('soigner', c.clan.filter(aSoigner).length, 'hommes', true), ...t('place', libres),
-    ...t('promouvoir', libres > 0 && c.koku >= C.PRICES.promotion ? c.clan.filter(m => m.type === 'cavalier' && S.level(m.xp) >= C.PROMO_LEVEL).length : 0)];
+    ...t('promouvoir', libres > 0 && c.koku >= C.PRICES.promotion ? c.clan.filter(promouvable).length : 0)];
 }
 const PICTO: Record<Tache['cle'], () => string> = { taisho: () => troupeIcon('roi', 26), soigner: () => SOIN, place: () => PLACE, arme: () => weaponPicto('katana', 26), promouvoir: () => rankIcon('roi', 20) };
-export const taches = (c: Campaign) => { const l = aFaire(c); return l.length ? `<div class="cbfaire">${l.map(t => `<button data-act="carnet" data-o="${t.onglet}"${t.alerte ? ' class="cbal"' : ''}><i>${PICTO[t.cle]()}</i><b>${t.n}</b><span>${t.mot}</span></button>`).join('')}</div>` : ''; };
+export const taches = (c: Campaign) => { const l = aFaire(c); return l.length ? `<div class="cbfaire">${l.map(t => `<button data-act="carnet" data-o="${t.onglet}" data-t="${t.cle}"${t.alerte ? ' class="cbal"' : ''}><i>${PICTO[t.cle]()}</i><b>${t.n}</b><span>${t.mot}</span></button>`).join('')}</div>` : ''; };
 
 // ---------- le carnet ----------
 const ONGLETS: [Onglet, string][] = [['hommes', 'Les hommes'], ['armes', 'Les armes'], ['chronique', 'La chronique du clan']];
