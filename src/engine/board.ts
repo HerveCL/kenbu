@@ -127,7 +127,7 @@ export const WOUNDS: Record<WoundKey, { name: string; effect: string }> = {
   cotes: { name: 'Côtes brisées', effect: 'PV −2' },
   oeil: { name: 'Œil blessé', effect: 'INI −1 ; un archer perd 1 case de portée' },
   cicatrice: { name: 'Cicatrice', effect: 'aucun effet' },
-  convalescence: { name: 'Convalescent', effect: 'PV −1 jusqu\'à l\'hiver' },
+  convalescence: { name: 'Blessure soignée', effect: 'PV −1 jusqu\'à l\'hiver' },
 };
 /** Blessures qu'un combat peut laisser. */
 export const WOUND_KEYS = (Object.keys(WOUNDS) as WoundKey[]).filter(w => w !== 'convalescence');

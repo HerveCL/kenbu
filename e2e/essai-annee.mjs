@@ -14,7 +14,7 @@ await page.evaluate(() => { const f = JSON.stringify({ version: 1, illisible: tr
 const camp = () => page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return { an: c.annee || 1, pas: c.step, clan: c.clan.length, ecran: window.kenbuDebug.campDebug.screen, ordre: !!c.ordre }; }), places = () => page.evaluate(() => JSON.stringify(['', '.2', '.3'].map(p => localStorage.getItem('kenbu.campagne.v1' + p)))), P = await places(), partie = await garde();
 for (const an of [1, 2, 3, 4]) {
   await page.keyboard.press('F9'); await A(`[data-annee="${an}"]`); await page.waitForFunction(() => !document.querySelector('#campagne').hidden && !document.querySelector('#atelier')); await page.waitForTimeout(500);
-  const c = await camp(); ok(c.an === an && c.pas === 0 && c.clan >= 2 && c.ordre === (an === 2) && c.ecran === (an === 2 ? 'recit' : 'carte') && !await page.isVisible('#accueil'), `année ${an} : ${JSON.stringify(c)}`); await page.screenshot({ path: `shots/atelier-annee${an}.png` });
+  const c = await camp(); ok(c.an === an && c.pas === 0 && c.clan >= 2 && c.ordre === (an === 2) && c.ecran === (an <= 2 ? 'recit' : 'carte') && !await page.isVisible('#accueil'), `année ${an} : ${JSON.stringify(c)}`); await page.screenshot({ path: `shots/atelier-annee${an}.png` });
 }
 await page.keyboard.press('F9'); await A('[data-annee="2"]'); await click('[data-act=recitSuite]'); await page.waitForFunction(() => window.kenbuDebug.campDebug.screen === 'carte');
 await page.goto(base + '?leger'); await page.evaluate(() => { window.kenbuFast = true; }); await page.waitForSelector('#aCamp'); ok(!await page.$('#aCont') && !/tape/.test(await page.textContent('#aCamp')), 'l’essai ne prend pas la place de « Continuer »');

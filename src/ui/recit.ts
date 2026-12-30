@@ -2,6 +2,7 @@
  * contre un texte posé sur la carte et des scènes peintes). À gauche Kamon (images, choix A d'Hervé, 28/12/2026) ou un objet qui suit la partie, à droite ce que Kamon écrit ; un clic tourne la page.
  * Les demandes de Mikawa (27/12/2026) se lisent sur la même page, toutes les années.
  * Textes acceptés par Hervé les 26 et 27/12/2026 : ne rien y changer sans son accord. Quand chaque page arrive et ce que coûtent les réponses : src/engine/recit.ts. */
+import { reponseHommes } from './hommes';
 import { estOrdre } from '../engine/ordre';
 import { TITRE_ORDRE, objetOrdre, reponsesOrdre, suiteOrdre, texteOrdre } from './ordre';
 export { loi } from './ordre';
@@ -203,11 +204,9 @@ function reponses(c: Campaign, s: R.Scene): string {
   if (s === 'comptes') { const n = R.comptesDus(c), k = `${n} koku ${kokuIcon(15)}.`; return tient(reponse('nous', 'Tout donner aux maisons des Hishi', `${k} Le prochain héritier posera une condition deux fois plus lourde.`) + reponse('deux', 'Partager entre les deux camps', `${k} Levée −1 à la prochaine bataille.`)); }
   if (s !== 'heritier' || r.heritier!.mort) return '';
   const h = r.heritier!, n = R.prix(h), il = R.manque(c, h);
-  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme. Lequel ?';
+  const cout = h.condition === 'riz' ? `${n} koku ${kokuIcon(15)}. Tu en as ${c.koku}.` : h.condition === 'soins' ? `${n} kit${n > 1 ? 's' : ''} de soin. Tu en as ${c.kits}.` : 'Un homme retenu en otage jusqu\'à l\'hiver. Il revient ensuite, avec son arme.';
   const non = !il ? '' : h.condition === 'riz' ? `Il te manque ${il} koku.` : h.condition === 'soins' ? 'Tu n\'as pas assez de kits de soin.' : 'Tu n\'as personne à laisser.';
-  // l'homme qu'on désigne est la réponse : accepter ne demande pas un clic de plus
-  const otages = () => `<div class="hparmi">${R.otages(c).map(m => `<button data-act="recitOtage" data-cid="${m.cid}" aria-label="Accepter et laisser ${esc(m.name)}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 90, false, true)}</span><b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small></button>`).join('')}</div>`;
-  return tient((h.condition === 'otage' && !non ? `<div class="hrep qui"><b>Accepter</b><span>${fr(cout)}</span>${otages()}</div>` : reponse('oui', 'Accepter', cout, non)) + reponse('non', 'Refuser', 'La signature reste sur l\'acte.'));
+  return tient((h.condition === 'otage' && !non ? reponseHommes(R.otages(c), 'Accepter', fr(cout), '', 'data-act="recitOtage"', n => `Accepter et laisser ${n}`) : reponse('oui', 'Accepter', cout, non)) + reponse('non', 'Refuser', 'La signature reste sur l\'acte.'));
 }
 
 // ---------- la page ----------

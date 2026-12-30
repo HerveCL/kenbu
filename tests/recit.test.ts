@@ -34,7 +34,7 @@ function lire(c: C.Campaign, lieu: R.Lieu, rep: 'oui' | 'non' = 'non') {
 function annee(seed: number, rep: 'oui' | 'non' = 'non') {
   const c = neuve(seed), pages: string[] = [], clans: string[] = [];
   while (!c.hiver && c.status === 'en_cours') {
-    const l = C.choices(c), n = l[seed % l.length]; C.enter(c, n.id); const ici = [...lire(c, 'arrivee', rep)];
+    const debut = c.path.length ? [] : lire(c, 'route', rep), l = C.choices(c), n = l[seed % l.length]; C.enter(c, n.id); const ici = [...debut, ...lire(c, 'arrivee', rep)];
     if (c.current) { if (n.kind === 'chateau') return { c, pages, clans, n }; if (n.step > 0) clans.push(n.clan!); livrer(c, true); ici.push(...lire(c, 'camp', rep)); }
     else if (c.rest?.kind === 'sanctuaire') C.sanctuary(c, false);
     ici.push(...lire(c, 'route', rep)); pages.push(ici.join('+'));
@@ -53,6 +53,12 @@ test('les pages viennent dans l\'ordre, une seule fois, sur toutes les cartes', 
     expect(pages[0]).toBe('ordre+rentrent+sceaux+lettres'); expect(pages[1].startsWith('rendues')).toBe(true);
     expect(tout).toEqual(['ordre', 'rentrent', 'sceaux', 'lettres', 'rendues', 'comptes', 'insigne', 'ami']);
   }
+});
+test('« L\'ordre » dit pourquoi on se bat avant la carte et « Livrer bataille », jamais après (Hervé, 30/12/2026)', () => {
+  const c = neuve(); expect(R.sceneDue(c, 'route')).toBe('ordre'); R.tourner(c, 'ordre'); expect(c.moments![0].vue.province).toBe('Mikawa');
+  expect(R.sceneDue(c, 'route')).toBeNull(); C.enter(c, C.choices(c)[0].id); expect(R.sceneDue(c, 'arrivee')).toBeNull();
+  // enregistrée juste après « Livrer bataille », avant cette correction : la page n'est pas perdue
+  const d = neuve(); C.enter(d, C.choices(d)[0].id); expect(R.sceneDue(d, 'arrivee')).toBe('ordre');
 });
 test('Kurogane tient toujours le dernier château, Yukishiro attend chez lui, en Shinano, à l\'étape 7, aucun clan ne revient deux fois', () => {
   for (let seed = 1; seed <= 60; seed++) {

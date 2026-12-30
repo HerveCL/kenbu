@@ -19,7 +19,7 @@ import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
 import { recitHtml, suite } from './recit';
 import { adieuxHtml, departHtml, villageHtml } from './hiver';
-import { conval, hommesHtml, titre } from './hommes';
+import { ditSoin, conval, hommesHtml, titre } from './hommes';
 import { chroniqueHtml, lienChronique, poserImages } from './chronique';
 import { AN_1, anReel, cleImage } from '../engine/chronique';
 import { copier, garder, menage } from './estampes';
@@ -38,7 +38,7 @@ import type { Campaign, MapNode, Member } from '../engine/campaign';
 import type { ClanEntry, CombatReport, Game, TerrainKey, WeaponKey } from '../engine/board';
 import { terrainPicto } from './statPictos';
 import { papierTroupe } from './troupes';
-import { rankIcon, chevIcon, kokuIcon, levee, troupeIcon } from './pictos';
+import { rankIcon, chevIcon, pansementIcon, kokuIcon, levee, troupeIcon } from './pictos';
 import { GOAL } from './objectif';
 import { portraitHtml } from './portraits';
 import { boutonVisage, ouvrirGalerie } from './galerie';
@@ -186,7 +186,7 @@ export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai:
   mots = []; place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
   if (!genre) c.cle = Date.now();
   c.log.push('Ton clan prend les armes en Mikawa.');
-  save(); if (!genre) rangerImages(); selId = null; screen = 'carte'; show(); jouer('C1', { dans: 200 });
+  save(); if (!genre) rangerImages(); selId = null; passer('carte', 'route'); show(); jouer('C1', { dans: 200 });
 }
 /** Essai d'une année, depuis l'atelier (F9) : une campagne toute prête, rangée à part des trois places ; null : celle qu'on avait laissée. */
 export function essayerCampagne(neuve: Campaign | null) {
@@ -544,7 +544,7 @@ function drawLieu() {
 const saisonNom = (k: Saison) => SAISONS.find(x => x.key === k)!.nom;
 const chefMort = (cc: Campaign) => [...cc.memorial].reverse().find(d => d.type === 'roi');
 /** Ce qu'on peut dépenser, sur la seule page où cela sert. */
-const avoir = (cc: Campaign) => `${C.sansTaisho(cc) ? '' : redevanceTxt(cc, '')}<span><b>${cc.koku}</b> koku ${kokuIcon(22)}</span><span><b>${cc.kits}</b> kit${cc.kits > 1 ? 's' : ''} de soin</span>`;
+const avoir = (cc: Campaign) => `${C.sansTaisho(cc) ? '' : redevanceTxt(cc, '')}<span><b>${cc.koku}</b> koku ${kokuIcon(22)}</span><span><b>${cc.kits}</b> kit${cc.kits > 1 ? 's' : ''} de soin <img class="kitpicto" src="${imgKit}" alt=""></span>`;
 function drawCarnet() {
   const cc = c!, el = root(), l = lieuDe(), hiver = !!cc.hiver, homme = onglet === 'hommes' && hommeSel !== null;
   if (onglet === 'hommes' && !homme && hiver && carnetDe === 'hiver' && !cc.hiver!.vu) { cc.hiver!.vu = true; save(); }
@@ -680,7 +680,7 @@ function campHtml(): string {
       : geste({ act: 'heal', data: `${qui} data-w="${w}"`, verbe: 'Soigner', prix: hp, titre: `Soigner ${WOUND_SHORT[w]}`, non: ferme2 ? C.FERMES + '.' : pauvre(hp), dit: cc.genre ? '' : 'Elle ne le gêne plus, mais il garde PV −1 jusqu\'à l\'hiver.' }), w === 'cicatrice' ? 'cic' : 'plaie', `${S.WOUNDS[w].name} : ${S.WOUNDS[w].effect}`)).join('');
     // un blessé peut finir l'année à Mikawa : il revient l'hiver, guéri ; la corbeille, qui le renverrait pour de bon, lui laisse sa place (Hervé, 28/12/2026)
     const n = conval(m), rentre = C.peutRentrer(cc, m) && !donne && !vacant;
-    const repos = n ? ligne('', `Soigné PV −${n}`, '', 'conv', `${n > 1 ? n + ' blessures soignées' : 'Une blessure soignée'} : l'hiver à Mikawa lui rendra ses PV`) : '';
+    const repos = n ? ligne(pansementIcon(20), `<span class="soin" tabindex="0">−${n}<span class="btip" role="tooltip"><b>${ditSoin(n)}</b>L'hiver à Mikawa le guérira tout à fait.</span></span>`, '', 'conv') : '';
     const chez = rentre ? geste({ act: 'repos', data: qui, verbe: 'À Mikawa', cls: 'cret chez', titre: `${esc(m.name)} rentre à Mikawa`, dit: 'Il sera guéri pour la campagne de l\'année prochaine.' }) : '';
     const promo = m.type === 'cavalier' && lv >= C.PROMO_LEVEL && !donne && !vacant ? ligne(rankIcon('roi', 15), 'Taishō',
       geste({ act: 'promote', data: qui, verbe: 'Promouvoir', prix: C.PRICES.promotion, titre: 'En faire un taishō', non: free < 1 ? 'Ta levée ne suffit pas : il en faut 1 de plus.' : pauvre(C.PRICES.promotion) })) : '';
@@ -700,7 +700,7 @@ function campHtml(): string {
     ${vacant ? `<div class="vacant"><h2>${mort ? `${esc(mort.name)}, ton taishō, est mort en ${esc(mort.province)}` : 'Ton taishō est mort'}</h2><p>Choisis celui qui mènera l'armée. Il garde son nom, son arme et son expérience, et prend les forces d'un taishō.</p></div>` : ''}
     <h2><span class="cclan">${emblemeTitre(0, 24)}Ton clan</span><span class="cren" title="${PTS_TXT(cap)}"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= pts ? 'v' : ''}">${chevIcon(19)}</i>`).join('')}</span>Levée : <b>${pts} sur ${cap}</b></span></h2>
     <div class="cgrille">${troupes}${vacant ? '' : libres}</div>
-    ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Ta levée est au complet : renvoie une troupe pour en recruter une autre.</small>'}</h2>
+    ${vacant ? '</div>' : `<h2 class="shop"><span>Recruter et s'équiper</span>${free ? '' : '<small>Levée au complet</small>'}</h2>
     <div class="drec">${recrues}${tuile('kit', 'data-act="kit"', `<img src="${imgKit}" alt="">`, 'Kit de soin', '', C.PRICES.kit, papierKit, 'Acheter un kit de soin', kitNon)}</div>
     ${PIED(village ? `Au village, les soins coûtent ${C.PRICES.soinVillage} koku au lieu de ${C.PRICES.soin}.`  : ferme2 ? `${C.FERMES} : ni recrue ni soin dans ce camp.` : cc.ordre?.rations ? 'Rations réduites : PV −1 pour chaque homme à la prochaine bataille.' : ferme ? `Levée −1 : ${esc(ferme.name)} reste à la ferme pendant la prochaine bataille.` : '')}</div>`}`;
 }

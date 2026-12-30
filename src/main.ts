@@ -39,7 +39,7 @@ import { terrainPlateau, terrainCombat } from './ui/terrainText';
 import { motArme, phraseClan, titreArme } from './ui/armeTexte';
 import { survolCase } from './ui/survolCase';
 import { weaponImg } from './ui/weaponImages';
-import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, etapes, lames, embleme, emblemeTitre, etoiles, chiffres } from './ui/bandeau';
+import { ANNULER, AUTO, PAUSE, SOIN, bulle, picto, sceau, signe, signeAnnuler, etapes, lames, embleme, emblemeTitre, etoiles, chiffres } from './ui/bandeau';
 import { etendard } from './ui/etendard';
 import { armePrise } from './ui/armePrise';
 import type { Arme } from './engine/armesClan';
@@ -848,7 +848,7 @@ function terrChip(t?: TerrainKey) {
 /** PC, plateau : les sandales à dépenser, puis à la même place que « Terminer » de l'arène le sceau « Finir le tour ». */
 function boardAct(mine: boolean, can: boolean, note: string) {
   if (!mine) return '<div class="bact"><span class="bpas"><b>L\'adversaire joue</b></span></div>';
-  const undo = history.length ? picto('undo', ANNULER, 'Annuler le déplacement', 'Ton dernier pion déplacé revient sur ses pas.', 'Retour arrière') : '';
+  const undo = history.length ? signeAnnuler('undo', 'Ton dernier pion déplacé revient sur ses pas.') : '';
   // trois places fixes (Hervé, 23/12/2026 : « Annuler » bougeait d'un clic à l'autre) : sandales ou combats à venir, « Annuler », puis le texte ou le sceau
   const places = (g1: string, g3: string) => `<div class="bact btour"><span class="bt1">${g1}</span><span class="bt2">${undo}</span><span class="bt3">${g3}</span></div>`;
   const pas = [0, 1, 2].map(i => `<i class="step ${i < g.movesLeft ? 'on' : ''}">${statPicto('move', 34)}</i>`).join('');
@@ -893,7 +893,8 @@ function arenaBand() {
   else if (!mine) act = `<div class="bact"><span class="bpas"><b>${f!.owner ? `Tour ${esc(nomme(f!, true))}` : 'Un instant…'}</b>${f!.owner ? `<span>${f!.bande ? 'sans clan' : 'clan adverse'}</span>` : ''}</span>${auto}</div>`;
   else {
     const e = etapes({ fait: A.moved, possible: Arena.reach(A, f!).size > 0 }, p.arme);
-    const undo = A.moved && view.prev ? picto('aUndo', ANNULER, 'Annuler le déplacement', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`, 'Retour arrière') : '';
+    // marche faite : le signe des sandales devient « Annuler », à la même place et de la même taille
+    const pas = A.moved && view.prev ? signeAnnuler('aUndo', `${esc(f!.name || S.TYPES[f!.type].name)} revient à sa case de départ.`) : signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué');
     const soin = Arena.healTargets(A, f!).length ? `<button id="aHeal" class="sg soin" aria-label="Kit de soin : +${Arena.KIT_HEAL} PV"><span class="g">${SOIN}</span><small>Soin +${Arena.KIT_HEAL}</small><span class="btip" role="tooltip"><b>Kit de soin</b>+${Arena.KIT_HEAL} PV à toi ou à un allié collé, sans perdre ton tour. Un par tour. Reste ${f!.kit} kit${(f!.kit || 0) > 1 ? 's' : ''}.</span></button>` : '';
     // se mettre en garde (choix d'Hervé, 25/12/2026) : à la place de l'attaque, jamais deux tours de suite
     const pg = Arena.peutGarder(A, f!), garde = `<button id="aGarde" class="sg soin garde ${pg ? 'on' : 'non'}" aria-label="Se mettre en garde"${pg ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('garde', 32)}</span><small>Garde</small><span class="btip" role="tooltip"><b>Se mettre en garde</b>${pg ? 'Au lieu d\'attaquer. Le premier coup reçu au contact est divisé par deux, puis ton pion riposte.' : 'Pas deux tours de suite : il était en garde au tour d\'avant.'}</span></button>`;
@@ -902,7 +903,7 @@ function arenaBand() {
     const r = Arena.repliDe(A, f!), qui = esc(f!.name || S.TYPES[f!.type].name), sort = !!r?.sortie && !r.mortel;
     const repli = r ? `<button id="aRepli" class="sg soin garde repli ${sort ? 'on' : 'non'}" aria-label="Se replier"${sort ? '' : ' aria-disabled="true"'}><span class="g">${bonusIcon('repli', 32)}</span><small>Repli</small><span class="btip" role="tooltip"><b>Se replier</b>${!r.sortie ? `${qui} est trop loin du bord de ton camp ce tour-ci.` : r.mortel ? `${qui} tomberait en quittant l'ennemi.` : `${qui} sort par le bord de ton camp et reste en vie${r.sortie.prix ? `, avec ${r.sortie.prix} PV de moins en quittant l'ennemi` : ''}. Pas d'expérience pour lui. Un seul homme par bataille.`}</span></button>` : '';
     // place gardée pour les signes qui peuvent encore apparaître pendant ce tour (kit, droit au repli) : « Annuler » ne bouge pas
-    act = `<div class="bact n${[garde, ordre, A.repli?.includes(f!.id), f!.kit || A.soigne].filter(Boolean).length}"><div class="steps">${signe(statPicto('move', 29), e.pas, e.pas === 'done' ? 'Déplacé' : e.pas === 'on' ? 'Déplace-toi' : 'Bloqué')}<span class="li">${undo}</span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${garde}${ordre}${repli}${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
+    act = `<div class="bact n${[garde, ordre, A.repli?.includes(f!.id), f!.kit || A.soigne].filter(Boolean).length}"><div class="steps">${pas}<span class="li"></span>${signe(weaponPicto(f!.weapon, 44), e.arme, e.arme === 'non' ? 'Hors de portée' : 'Attaque')}<p class="btip ahint" id="ahint" role="tooltip">${p.hint}</p></div>${garde}${ordre}${repli}${soin}${sceau('aPass', 'Terminer')}${auto}</div>`;
   }
   return `<div class="bin abar" id="aturn">${sheet}<i class="bv"></i>${strip}${act}</div>`;
 }

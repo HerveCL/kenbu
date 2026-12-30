@@ -4,9 +4,15 @@
 .recit figcaption{margin-top:12px;text-align:center;color:var(--sepia2)}
 .rtxt{max-width:660px;font-size:22px;line-height:1.5}.carnet .rtxt p+p{margin-top:18px}.rtxt .hreps{margin-top:22px;font-size:17px;line-height:1.4}.rtxt .hreps .kokp{vertical-align:-.12em}
 /* un clic répond : la réponse pointée se remplit de sépia */
-.carnet .rtxt button.hrep:not(:disabled):is(:hover,:focus-visible){background:var(--sepia);color:#f3ead2;outline:none}.carnet .rtxt .hrep.qui:hover{background:#4a2c180d}
+.carnet .rtxt button.hrep:not(:disabled):is(:hover,:focus-visible){background:var(--sepia);color:#f3ead2;outline:none}
+/* répondre en désignant un homme : la même zone se remplit, en entier ; rien quand la souris n'est sur aucun homme */
+.carnet .rtxt .hrep.qui:hover{background:#4a2c180d}.carnet .rtxt .hrep.qui:has(button:is(:hover,:focus-visible)){background:var(--sepia);color:#f3ead2}
+.carnet .rtxt .hrep :is(button,.hun):is(:hover,:focus-visible){background:none;outline:none}.rtxt .hrep.qui:has(button:is(:hover,:focus-visible)) small,.rtxt button.hrep:is(:hover,:focus-visible) :is(small,.hseul),.rtxt .hrep.qui:has(button:is(:hover,:focus-visible)) .hseul{color:#f3ead2}
+.rtxt .hun{display:grid;justify-items:center;gap:2px;width:104px;text-align:center}
+.rtxt .hrep.qui:has(button:is(:hover,:focus-visible)) .hpor,.rtxt button.hrep:is(:hover,:focus-visible) .hpor{mix-blend-mode:normal;isolation:isolate;border-radius:50%;overflow:hidden;background:#f3ead2}.rtxt .hrep.qui:has(button:is(:hover,:focus-visible)) .hpor::before,.rtxt button.hrep:is(:hover,:focus-visible) .hpor::before{background:#e2cfa9}
+.carnet .rtxt .hrep.qui:has(button:is(:hover,:focus-visible)) button:not(:hover,:focus-visible) .hpor{opacity:.7}
 .carnet .rtxt .hrep:disabled{opacity:1;background:none;color:#4a2c1899;cursor:default}
-.rtxt .hparmi{margin-top:12px;--por:62px;font-size:15px;line-height:1.3}.rtxt .hparmi button{width:104px}.rtxt .hparmi button:is(:hover,:focus-visible) b{background:var(--sepia);color:#f3ead2}
+.rtxt .hparmi{margin-top:12px;--por:62px;font-size:15px;line-height:1.3}.rtxt .hparmi button{width:104px}.rtxt .hparmi button:is(:hover,:focus-visible) b{background:#f3ead2;color:var(--sepia)}
 #campagne .recit .rtxt h2{margin:22px 0 2px;padding:0;border:0}.recit .rnote{font-size:17px;color:var(--sepia2)}
 #campagne .recit .foot{min-height:54px}
 /* Kamon dans la scène : le blanc de l'image se fond dans le papier */
@@ -18,5 +24,5 @@
 .rpor::before{content:"";position:absolute;inset:6% 3% 3%;background:linear-gradient(#8f453638,#8f45365c);-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 #campagne .rpor .portrait{position:relative;display:block;width:100%!important;height:100%!important;border:0;background:none;overflow:visible;mix-blend-mode:multiply}
 .rgens .mort .rpor::before{background:#4a433c44}.rgens .mort .portrait{filter:grayscale(1)}
-@media(max-width:1599px),(max-height:899px){.recit .rcorps{gap:40px}.rtxt{font-size:17px;line-height:1.45}.carnet .rtxt p+p{margin-top:12px}.rtxt .hreps{margin-top:12px;font-size:15px}.rtxt .hparmi{--por:56px;margin-top:6px;gap:2px}.rtxt .hparmi button{width:96px}.rtxt .hparmi b{font-size:15px;padding:1px 8px}.rgens b{font-size:15px}#campagne .recit .rtxt h2{margin-top:12px}.recit .rnote{font-size:15px}#campagne .recit .foot{min-height:44px}.recit figcaption{margin-top:6px;font-size:15px}}
-@media(max-height:719px),(max-width:1279px){.recit .rcorps{gap:26px}.rtxt{line-height:1.35}.carnet .rtxt p+p,.rtxt .hreps{margin-top:8px}.carnet .rtxt .hrep{padding:4px 10px}.rtxt .hrep+.hrep{margin-top:3px}.rtxt .hparmi{--por:40px}.rtxt .hparmi button{width:84px}.rgens{gap:0 6px}}
+@media(max-width:1599px),(max-height:899px){.recit .rcorps{gap:40px}.rtxt{font-size:17px;line-height:1.45}.carnet .rtxt p+p{margin-top:12px}.rtxt .hreps{margin-top:12px;font-size:15px}.rtxt .hparmi{--por:56px;margin-top:6px;gap:2px}.rtxt .hparmi :is(button,.hun){width:96px}.rtxt .hparmi b{font-size:15px;padding:1px 8px}.rgens b{font-size:15px}#campagne .recit .rtxt h2{margin-top:12px}.recit .rnote{font-size:15px}#campagne .recit .foot{min-height:44px}.recit figcaption{margin-top:6px;font-size:15px}}
+@media(max-height:719px),(max-width:1279px){.recit .rcorps{gap:26px}.rtxt{line-height:1.35}.carnet .rtxt p+p,.rtxt .hreps{margin-top:8px}.carnet .rtxt .hrep{padding:4px 10px}.rtxt .hrep+.hrep{margin-top:3px}.rtxt .hparmi{--por:40px}.rtxt .hparmi :is(button,.hun){width:84px}.rgens{gap:0 6px}}

@@ -12,12 +12,19 @@ import { laisse } from './armes';
 import { courte, nomArme } from './armesTexte';
 import { ABREGE } from './bandeau';
 import { armeSvg } from './dessinArmes';
-import { rankIcon, troupeIcon } from './pictos';
+import { rankIcon, pansementIcon, troupeIcon } from './pictos';
 import { portraitHtml } from './portraits';
 
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 export const por = (m: { type: S.UnitType; portrait?: number; name: string }, cls = '', plus = '') => `<span class="hpor ${cls}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}${plus}</span>`;
 /** Étoiles gagnées seulement, leur titre au survol ; rien sans étoile (Hervé, 27/12/2026). */
+/** Répondre en désignant un homme : le même bouton que les autres réponses, toute la zone se remplit (Hervé, 30/12/2026 : tantôt la zone, tantôt le nom sous le portrait).
+    Un seul homme possible : la zone entière est le bouton. Plusieurs : celui qu'on pointe remplit la zone et porte son nom en clair. */
+export function reponseHommes(l: { cid: number; type: S.UnitType; portrait: number; name: string }[], titre: string, texte: string, plus: string, attrs: string, dit: (nom: string) => string): string {
+  const homme = (m: typeof l[0]) => `${por(m)}<b>${esc(m.name)}</b><small>${S.TYPES[m.type].name}</small>`, geste = (m: typeof l[0]) => `${attrs} data-cid="${m.cid}" aria-label="${dit(esc(m.name))}"`;
+  if (l.length === 1) return `<button class="hrep" ${geste(l[0])}><b>${titre}</b><span>${texte}</span>${plus}<span class="hparmi seul"><span class="hun">${homme(l[0])}</span></span></button>`;
+  return `<div class="hrep qui"><b>${titre}</b><span>${texte} Lequel ?</span>${plus}<div class="hparmi">${l.map(m => `<button ${geste(m)}>${homme(m)}</button>`).join('')}</div></div>`;
+}
 export const etoiles = (xp: number) => { const n = S.level(xp) - 1; return n ? `<span class="et" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''}, ${S.TITRES[n][0]}" title="${S.TITRES[n][0]}">${'<i>★</i>'.repeat(n)}</span>` : ''; };
 /** Titre d'un guerrier sur sa propre ligne : le mot français, le mot japonais en petit, puis ses étoiles ; rien sans étoile. */
 export const titre = (xp: number) => { const [fr, jp] = S.TITRES[S.level(xp) - 1]; return fr ? `<span class="titre" title="${fr} (${jp})"><b>${fr}</b><small>${jp}</small>${etoiles(xp)}</span>` : ''; };
@@ -25,13 +32,16 @@ export const rang = (m: { type: S.UnitType; xp?: number }) => `<span class="hran
 /** Le même rang quand les hommes sont nombreux : le sigle de la troupe à la place de son nom, qui vient au survol. */
 export const rangSerre = (m: { type: S.UnitType; xp?: number }) => `<span class="hrang" title="${S.TYPES[m.type].name}">${rankIcon(m.type, 14)}${troupeIcon(m.type, 17)}${etoiles(m.xp || 0)}</span>`;
 /** Plaies qui restent, une goutte vermillon et des mots. */
-const PLAIE: Record<S.WoundKey, string> = { bras: 'Bras, ATT −1', jambe: 'Jambe, MVT −1', cotes: 'Côtes, PV −2', oeil: 'Œil, INI −1', cicatrice: 'Cicatrice', convalescence: 'Convalescent, PV −1' };
-/** Blessures à écrire, une par ligne : les convalescences n'en font qu'une, avec leur total. */
+const PLAIE: Record<Exclude<S.WoundKey, 'convalescence'>, string> = { bras: 'Bras, ATT −1', jambe: 'Jambe, MVT −1', cotes: 'Côtes, PV −2', oeil: 'Œil, INI −1', cicatrice: 'Cicatrice' };
+/** Combien de blessures soignées, pas encore guéries. */
 export const conval = (m: Member) => m.wounds.filter(w => w === 'convalescence').length;
-export const mots = (m: Member) => { const n = conval(m); return [...m.wounds.filter(w => w !== 'convalescence').map(w => ({ w, mot: PLAIE[w] })), ...(n ? [{ w: 'convalescence' as const, mot: `Convalescent, PV −${n}` }] : [])]; };
+/** Un pansement et « −1 », l'explication au survol ; « Convalescent » se dit seulement d'un homme rentré à Mikawa (Hervé, 30/12/2026). */
+export const ditSoin = (n: number) => `${n > 1 ? n + ' blessures soignées' : 'Blessure soignée'} : PV −${n} jusqu'à l'hiver`;
+const soin = (m: Member) => { const n = conval(m); return m.repos ? '<span class="hplaie soin">Convalescent</span>' : n ? `<span class="hplaie soin" title="${ditSoin(n)}">${pansementIcon(17)}−${n}</span>` : ''; };
+const mots = (m: Member) => m.wounds.filter((w): w is Exclude<S.WoundKey, 'convalescence'> => w !== 'convalescence').map(w => ({ w, mot: PLAIE[w] }));
 /** Les plaies sur une seule ligne, chiffres seuls, là où les hommes sont nombreux ; les mots entiers au survol. Une cicatrice n'enlève rien : au survol seulement. */
-export const plaiesCourtes = (m: Member) => { const tout = mots(m), l = tout.filter(x => x.w !== 'cicatrice'); return l.length ? `<span class="hplaie${l.every(x => x.w === 'convalescence') ? ' conv' : ''}" title="${tout.map(x => x.mot).join(' ; ')}">${l.map(x => x.mot.split(', ')[1]).join(', ')}</span>` : ''; };
-export const plaies = (m: Member) => mots(m).map(({ w, mot }) => `<span class="hplaie${w === 'cicatrice' ? ' cic' : w === 'convalescence' ? ' conv' : ''}">${mot}</span>`).join('');
+export const plaiesCourtes = (m: Member) => { const tout = mots(m), l = tout.filter(x => x.w !== 'cicatrice'); return (l.length ? `<span class="hplaie" title="${tout.map(x => x.mot).join(' ; ')}">${l.map(x => x.mot.split(', ')[1]).join(', ')}</span>` : '') + soin(m); };
+export const plaies = (m: Member) => mots(m).map(({ w, mot }) => `<span class="hplaie${w === 'cicatrice' ? ' cic' : ''}">${mot}</span>`).join('') + soin(m);
 /** La vie d'un homme, telle que la galerie la raconte. */
 export const histoire = (m: { type: S.UnitType; portrait: number }) => personnage(0, m.type, m.portrait).histoire;
 

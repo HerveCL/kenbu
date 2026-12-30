@@ -29,6 +29,11 @@ const verifie = async (nom, un = null) => {
   if (r.petits.length) note(nom, 'textes sous 15 px : ' + r.petits.join(', ')); if (!r.police) note(nom, 'une autre police que Faustina dans le bandeau');
   if (r.inactifs) note(nom, 'bouton inactif affiché : il doit disparaître'); if (un !== null && r.sceaux !== un) note(nom, `${r.sceaux} sceau(x) au lieu de ${un}`);
 };
+/** « Annuler » (Hervé, 30/12/2026 : illisible et presque impossible à cliquer sur un portable) : assez grand, cliquable partout, à toutes les tailles. */
+const franc = async (sel, nom) => { for (const [width, height] of [[1100, 620], [1280, 650], [1366, 650], [1459, 760], [1536, 730], [1649, 900], [1750, 950], [1920, 1080]]) { await page.setViewportSize({ width, height });
+  const r = await page.evaluate(sel => { const e = document.querySelector(sel), q = e.getBoundingClientRect(); let n = 0; for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) if (e.contains(document.elementFromPoint(q.x + q.width * i / 10, q.y + q.height * j / 10))) n++;
+    return { l: Math.round(q.width), h: Math.round(q.height), n, mot: e.querySelector('small').textContent, coupe: (m => m.left < q.left - 1 || m.right > q.right + 1)(e.querySelector('small').getBoundingClientRect()) }; }, sel);
+  if (r.l < 44 || r.h < 44 || r.n < 81 || r.coupe || r.mot !== 'Annuler') note(`${nom} ${width}`, '« Annuler » trop petit ou couvert ' + JSON.stringify(r)); } await page.setViewportSize({ width: 1920, height: 1080 }); };
 const place = sel => page.evaluate(s => { const q = document.querySelector(s)?.getBoundingClientRect(); return q && { x: q.left, y: q.top, r: q.right }; }, sel);
 
 await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
@@ -67,7 +72,7 @@ const joue = async () => { // un déplacement d'un point, aux clics ; un pion ou
 await joue(); const n1 = await page.evaluate(() => window.kenbuDebug.game.movesLeft);
 if (n1 !== 2) note('plateau', 'premier déplacement pas joué (' + n1 + ')');
 if ((await page.locator('#actionbar .step.on').count()) !== n1 || !(await page.$('#undo'))) note('plateau', 'sandales ou « Annuler » faux après un déplacement');
-await survol('#undo'); if (!(await page.isVisible('#undo .btip'))) note('plateau', '« Annuler » sans infobulle'); await photo('plateau-annuler');
+await franc('#undo', 'plateau'); await survol('#undo'); if (!(await page.isVisible('#undo .btip'))) note('plateau', '« Annuler » sans infobulle'); await photo('plateau-annuler');
 await page.keyboard.press('Backspace'); if ((await page.evaluate(() => window.kenbuDebug.game.movesLeft)) !== 3 || (await page.$('#undo'))) note('plateau', 'Retour arrière n\'annule pas, ou « Annuler » reste affiché');
 { const ou = []; for (let i = 0; i < 3; i++) { await joue(); const u = await place('#undo'); ou.push(u ? Math.round(u.x) : null); } // « Annuler » ne bouge pas d'un clic à l'autre (Hervé, 23/12/2026)
   if (ou.includes(null) || new Set(ou).size !== 1) note('plateau', '« Annuler » change de place : ' + ou.join(', ')); }
@@ -94,15 +99,15 @@ await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Ar
 /** Pictos des signes : ils ne mordent jamais sur leur mot (Hervé, 23/12/2026). */
 const mord = () => page.evaluate(() => [...document.querySelectorAll('#actionbar .sg')].filter(e => { const g = document.createRange(); g.selectNodeContents(e.querySelector('small')); return Math.max(...[...e.querySelectorAll('.g > svg *')].map(x => x.getBoundingClientRect().bottom)) > g.getBoundingClientRect().top + 1; }).map(e => e.textContent));
 { const m = await mord(); if (m.length) note('arène', 'picto qui mord sur son mot : ' + m.join(', ')); }
-if (!/^done,(on|non)$/.test(await signes())) note('arène', 'signes après la marche : ' + await signes());
+if (!/^soin annuler on,(on|non)$/.test(await signes())) note('arène', 'signes après la marche : ' + await signes());
 { const avec = await place('#aUndo'), n = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active); A.soigne = true; d.render(); const x = document.querySelector('#aUndo').getBoundingClientRect().left; A.soigne = false; d.render(); return x; });
 // … ni quand le repli devient possible en cours de tour (coup reçu en quittant un ennemi)
 { const [sans, avec] = await page.evaluate(() => { const d = window.kenbuDebug, A = d.arena.A, f = d.Arena.fighter(A, A.active), x = () => document.querySelector('#aUndo').getBoundingClientRect().left, etait = f.engage; f.engage = false; d.render(); const a = x(), r0 = !!document.querySelector('#aRepli'); f.engage = true; d.render(); const b = x(), r1 = !!document.querySelector('#aRepli'); f.engage = etait; d.render(); return [[a, r0], [b, r1]]; });
   if (sans[1] || !avec[1] || Math.abs(sans[0] - avec[0]) > 1) note('arène', '« Annuler » bouge quand le repli apparaît : ' + JSON.stringify([sans, avec])); }
   if (Math.abs(avec.x - n) > 0.5) note('arène', `« Annuler » bouge quand le soin apparaît : ${n} puis ${avec.x}`); }
-await verifie('arène, après la marche', 1); await survol('#aUndo'); await photo('arene-annuler');
+await franc('#aUndo', 'arène'); await verifie('arène, après la marche', 1); await survol('#aUndo'); await photo('arene-annuler');
 if (!(await page.isVisible('#aUndo .btip')) || !(await page.$('#aHeal'))) note('arène', 'infobulle d\'« Annuler » ou kit de soin absents');
-await page.keyboard.press('Backspace'); if ((await signes()).startsWith('done')) note('arène', 'Retour arrière n\'annule pas la marche');
+await page.keyboard.press('Backspace'); if ((await signes()).includes('annuler')) note('arène', 'Retour arrière n\'annule pas la marche');
 
 await page.setViewportSize({ width: 1280, height: 800 }); // plus petit : les vrais mouvements se dessinent plus vite
 // combat automatique : il se déroule (pas réglé d'un coup), puis la pause rend la main
