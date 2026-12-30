@@ -2,7 +2,7 @@
    normalement ; une seule par étape ; la page du menu ne montre que celles qu'on a croisées ; aucun réglage ne les masque. Mise en page à trois tailles. Photos : shots/usages-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, atelier } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -50,7 +50,7 @@ async function tour(width, height) {
   await photo('page'); const av = await texte('.usfiche h1'); await page.keyboard.press('ArrowDown'); if (await texte('.usfiche h1') === av) dit('flèches sans effet dans la page'); await page.keyboard.press('Escape');
   if (await page.$('#usages') || await page.evaluate(() => document.activeElement.id) !== 'aUsages') dit('Échap ne ramène pas au menu');
   // atelier (F9) : toutes les notes, chacune entière à l'écran
-  await page.keyboard.press('F9'); await page.click('[data-fait=usages]'); if (await page.locator('.usliste button').count() !== 8) dit('F9 ne montre pas les huit notes');
+  await page.keyboard.press('F9'); await atelier(page, '[data-fait=usages]'); if (await page.locator('.usliste button').count() !== 8) dit('F9 ne montre pas les huit notes');
   for (let i = 0; i < 8; i++) { await page.click(`[data-u="${i}"]`); const r = await page.evaluate(() => { const q = s => document.querySelector('#usages ' + s).getBoundingClientRect(), f = q('.usfiche'), l = q('.usliste'); return [f.top < 8 || f.bottom > innerHeight - 8, l.top < 8 || l.bottom > innerHeight - 8, l.right > f.left, q('h1').right > innerWidth, [...document.querySelectorAll('#usages *')].some(e => [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15)]; }); if (r.some(Boolean)) dit(`page, note ${i + 1} : mise en page ${r}`); }
   await photo('huit'); await page.click('.usfermer'); if (await page.$('#usages')) dit('« Fermer » sans effet');
   await ctx.close();
