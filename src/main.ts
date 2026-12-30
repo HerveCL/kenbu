@@ -59,6 +59,7 @@ import { ouvrirUsages, TITRE as TITRE_USAGES, usagesVus } from './ui/usages';
 import { ouvrirClans } from './ui/clans';
 import { pageApropos, pageLicences } from './ui/apropos';
 import { portraitHtml, preloadPortraits, retryBrokenPortraits, portraitsLoaded, portraitCount } from './ui/portraits';
+import { viesAuSurvol } from './ui/vie';
 import * as Names from './engine/names';
 import { GOAL, goalScroll } from './ui/objectif';
 import { cadence, reglerCadence } from './ui/horloge';
@@ -1541,7 +1542,7 @@ for (const k of ['save', 'settings', 'tuto']) {
   if (old !== null && store.get('kenbu.' + k + '.v1') === null) store.set('kenbu.' + k + '.v1', old);
   store.del('shobu.' + k + '.v1');
 }
-retryBrokenPortraits(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
+retryBrokenPortraits(); viesAuSurvol(); preloadPortraits(); // tous les portraits, ceux de l'adversaire compris, sont prêts avant qu'on en ait besoin
 loadSettings();
 const qs = new URLSearchParams(location.search);
 surveillerLenteur(); if (navigator.webdriver) (window as { kenbuLent?: () => void }).kenbuLent = proposerNormal; // pour l'essai du navigateur : comme si le jeu était lent

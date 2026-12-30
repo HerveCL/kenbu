@@ -1,0 +1,8 @@
+/* Kenbu – la vie d'un homme (vie.ts) : petit papier clair, comme celui des troupes et des usages */
+#viepapier{position:fixed;z-index:70;box-sizing:border-box;width:min(430px,calc(100vw - 24px));display:grid;gap:3px;padding:14px 20px 16px;border-radius:3px;background:#fffdf6;box-shadow:0 8px 22px #0007;color:#4a2c18;font:400 17px/1.4 Faustina,serif;text-align:left;pointer-events:none;animation:viepapier .15s both}
+#viepapier[hidden]{display:none}
+#viepapier b{font-size:22px;line-height:1.15}#viepapier small{font-size:15px;line-height:1.2;color:#6b4a2e}#viepapier p{margin:6px 0 0;text-wrap:pretty}
+#viepapier em{margin-top:4px;font-size:15px;font-style:normal;font-weight:700;line-height:1.3}
+[data-vie]{cursor:help}button [data-vie]{cursor:inherit}
+@keyframes viepapier{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#viepapier{animation:none}}
