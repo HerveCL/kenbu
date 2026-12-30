@@ -6,6 +6,7 @@ import { QUALITE } from './qualite';
 import { BRUME, BRUME_GLSL } from './brume3d';
 import { BRUIT } from './bruit';
 import * as E from './estampe3d';
+import { longueur } from './distances';
 import { EAU_TEMPS } from './eau3d';
 import { EMPRISE, type ObjetKey, type Pose } from './objets3d';
 
@@ -23,7 +24,7 @@ const doux = (a: number, b: number, x: number) => { const t = Math.min(1, Math.m
 /** Le cours de l'eau : points réguliers du milieu, sens du courant, hauteur de l'eau. */
 export function coursDuTorrent(eau: P2[], hf: (x: number, z: number) => number, pas = 0.1) {
   const c = new THREE.CatmullRomCurve3(eau.map(([x, z]) => new THREE.Vector3(x, 0, z))), long = c.getLength(), n = Math.round(long / pas), pts = c.getSpacedPoints(n), S = long / n;
-  const dir = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / l, (b.z - a.z) / l] as P2; });
+  const dir = pts.map((_, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], l = longueur(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / l, (b.z - a.z) / l] as P2; });
   const fond = pts.map(p => hf(p.x, p.z)), F = Math.round(0.9 / S), lisse = fond.map((_, i) => { let t = 0, k = 0; for (let j = -F; j <= F; j++) { t += fond[Math.min(n, Math.max(0, i + j))]; k++; } return t / k; });
   const y: number[] = [], palier: number[] = [];
   for (let i = 0; i <= n; i++) { // l'eau ne remonte pas ; dans une forte pente, elle descend par marches
@@ -39,7 +40,7 @@ const lieu = (c: Cours, s: number, w: number) => { const i = Math.min(c.n, Math.
 export function pierresDuTorrent(c: Cours, hf: (x: number, z: number) => number, libre: (x: number, z: number) => boolean, r: () => number) {
   const poses: Pose[] = [], obs: Obstacle[] = [];
   const poser = (s: number, w: number, k: ObjetKey, h: number) => {
-    const p = lieu(c, s, w), sol = hf(p.x, p.z), e = EMPRISE[k.replace('-petit', '') as ObjetKey] || [0.6, 0.5], R = (e[0] + e[1]) / 2 * h * 0.62; if (!libre(p.x, p.z) || p.y - sol < 0.05 || obs.some(o => Math.hypot(o.s - s, o.w - w) < (o.r + R) * 1.2)) return false;
+    const p = lieu(c, s, w), sol = hf(p.x, p.z), e = EMPRISE[k.replace('-petit', '') as ObjetKey] || [0.6, 0.5], R = (e[0] + e[1]) / 2 * h * 0.62; if (!libre(p.x, p.z) || p.y - sol < 0.05 || obs.some(o => longueur(o.s - s, o.w - w) < (o.r + R) * 1.2)) return false;
     poses.push({ k, x: p.x, y: sol - h * 0.06, z: p.z, h, rot: r() * 6.28 }); obs.push({ s, w, r: R }); return true; };
   let dernier = -9;
   for (let i = 1; i < c.n; i++) { const s = i * c.S; if (c.pente[i] < 0.3 || c.pente[i] < c.pente[i - 1] || c.pente[i] < c.pente[i + 1] || s - dernier < 0.6) continue; dernier = s; // un ressaut : deux ou trois pierres qui retiennent l'eau
@@ -54,7 +55,7 @@ export function carteDuCourant(long: number, obs: Obstacle[], W = 1024, H = 96) 
   const D = new Uint8Array(W * H * 4), col = new Float32Array(W * H), tr = new Float32Array(W * H), ec = new Float32Array(W * H);
   for (const o of obs) { const queue = o.r * 5.5 + 0.35, i0 = Math.max(0, Math.floor((o.s - o.r * 4) / long * W)), i1 = Math.min(W - 1, Math.ceil((o.s + queue) / long * W));
     for (let i = i0; i <= i1; i++) for (let j = 0; j < H; j++) {
-      const ds = (i + 0.5) / W * long - o.s, dw = ((j + 0.5) / H - 0.5) * 2 * LARGE - o.w, d = Math.hypot(ds, dw), k = j * W + i, amont = doux(0.4, -1, ds / Math.max(d, 1e-3));
+      const ds = (i + 0.5) / W * long - o.s, dw = ((j + 0.5) / H - 0.5) * 2 * LARGE - o.w, d = longueur(ds, dw), k = j * W + i, amont = doux(0.4, -1, ds / Math.max(d, 1e-3));
       col[k] = Math.max(col[k], (1 - doux(o.r * 0.95, o.r * (1.12 + 0.3 * amont) + 0.035, d)) * (0.72 + 0.28 * amont)); // plus épaisse côté amont, où l'eau bute
       if (ds > 0) { const l = o.r * (0.95 - 0.35 * ds / queue), v = o.r + ds * 0.3, fin = 1 - doux(queue * 0.35, queue, ds); // eau brassée juste derrière, puis deux rides qui s'ouvrent en V
         tr[k] = Math.max(tr[k], (1 - doux(l * 0.35, l * 1.15, Math.abs(dw))) * fin * 0.95, (1 - doux(0.02, 0.09, Math.abs(Math.abs(dw) - v))) * fin * 0.62); }

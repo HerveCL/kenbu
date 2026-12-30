@@ -28,7 +28,7 @@ const solUrl = (nom: string) => SOL_URLS['../assets/sols/' + nom + '.webp'];
 import { charger, poser, peinture, ROCHES, rocheTaille } from './objets3d';
 import { pose, animPart, souffle, FX_MS, IDLE_FPS, type Fx, type FxKind } from './vie3d';
 import type { Robe } from './robes';
-import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, TIR, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
+import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, MOUNTED_H, TIR, type AnimFig, type AnimLib, type AnimCtl, type AnimRole } from './anim3d';
 /** Geste de la figurine animée pour chaque mouvement de vie. */
 const FX_ROLE: Record<FxKind, AnimRole> = { frappe: 'attack', tir: 'shoot', touche: 'hit', mort: 'death' };
 const ctlOf = (o: THREE.Object3D) => o.getObjectByName('figurine')?.userData.anim as AnimCtl | undefined;
@@ -51,6 +51,7 @@ import type { Pose } from './objets3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure, heureOn } from './heures';
 import * as E from './estampe3d';
+import { Chauffe } from './chauffe';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PAWN_H, RANK_LINES, rankLineY, PAWN_W, arWorld, arCell, arSize, arCoins, AR_CASE, AR_COIN, ARENA_TOP, ARENA_PAWN } from './hexmath';
 import type { ArGrid } from './hexmath';
@@ -243,7 +244,7 @@ export class Arena3D {
   constructor(private canvas: HTMLCanvasElement, private onPick: (p: ArenaPick) => void, private opts: { fast: () => boolean; onLost: () => void; onView?: (zoomed: boolean) => void; onImpact?: () => void; /** après chaque dessin : ce qui est posé par-dessus suit la caméra */ onDraw?: () => void; /** pion survolé à la souris, et le haut de sa tête à l'écran */ onHover?: (id: number | null) => void; /** à chaque dessin : ce qui flotte au-dessus des pions */ onEtiquettes?: (l: Etiquette[]) => void; /** coup décisif : l'écran s'efface (vrai), puis revient */ onScene?: (on: boolean) => void; /** estampe d'un coup décisif, entière à l'écran ; `dernier` : plus aucun ennemi debout */ onEstampe?: (toile: HTMLCanvasElement, frappeur: number, dernier: boolean) => void }) {
     const R = rendu(); // ?leger : version allégée pour les tests et les captures (src/ui/leger.ts)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: R.antialias, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(R.pixelRatio);
+    this.renderer.setPixelRatio(R.pixelRatio); this.chauffe = new Chauffe(this.renderer);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.45;
     this.renderer.shadowMap.enabled = R.ombres;
@@ -367,7 +368,8 @@ export class Arena3D {
       this.lanternes = poses.filter(p => p.k === 'lanterne'); if (this.lanternes.length) this.applyBig(); // allumées à la nuit tombée
       if (paint && poses.length) {
         const ex0 = this.extra;
-        this.attente = () => { this.objets = 'charge'; charger(poses).then(lib => { if (this.extra !== ex0) return; ex0.add(poser(lib, poses).group); this.objets = 'ok'; this.request(); })
+        this.attente = () => { this.objets = 'charge'; charger(poses).then(lib => { if (this.extra !== ex0) return; const o = poser(lib, poses).group, voir = () => { if (this.extra !== ex0) return; o.visible = true; this.objets = 'ok'; this.request(); }; o.visible = false; ex0.add(o); // il n'apparaît qu'une fois prêt, sans figer l'image (chauffe.ts)
+          const p = this.chauffe.objet(o, this.camera, this.scene); if (!p) voir(); else return p.then(voir); })
           .catch(e => { console.warn('objets 3D', e); this.objets = 'erreur'; }); };
         if (this.big) this.poserObjets();
       }
@@ -601,13 +603,16 @@ export class Arena3D {
     const { ex, ez } = arSize(this.g), v = this.last; this.amb.appliquer(big, { lanternes: this.lanternes, ex, ez, sol: ARENA_TOP, marge: 1.18, haut: v?.terrain === 'colline' ? 2.6 : 1, /* les pentes montent autour de la grille : une brume basse passait dessous */ hauteurMin: 32, terrain: v?.terrain });
     if (big && !this.figurines && figurinesOn()) { // figurines modélisées (Meshy), chargées à part : remplacent les pions dès qu'elles arrivent
       this.figurines = 'charge';
-      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(([lib, al]) => { this.figLib = lib; this.animLib = al; this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
+      Promise.all([loadFigurines(), animOn() ? loadAnimFigs() : Promise.resolve({} as AnimLib)]).then(async ([lib, al]) => { this.figLib = lib; this.animLib = al;
+        await this.chauffe.peintures((this.last?.figs ?? []).flatMap(f => { const a = this.animFor(f) || this.figFor(f); return [a?.mat, (a as AnimFig | null)?.horse?.mat].filter(m => !!m); })); // leurs peintures d'abord, une par une
+        this.figurines = 'ok'; if (this.last) this.update(this.last); this.request(); })
         .catch(e => { console.warn('figurines 3D', e); this.figurines = 'erreur'; });
     }
   }
   /** Figurines modélisées (PC) : en cours de chargement, prêtes, en erreur (lu par les tests du navigateur). */
   figurines: '' | 'charge' | 'ok' | 'erreur' = '';
   private figLib: FigLib | null = null;
+  private chauffe: Chauffe;
   private figFor(f: { type: UnitType; owner: Player; bande?: boolean }) { return this.big ? pickFig(this.figLib, corpsDe(f), f.owner) : null; }
   /** Figurine en route : le pion attend sans corps, au lieu de montrer l'ancien pion en bois. */
   private enRoute() { return this.big && this.figurines === 'charge'; }
