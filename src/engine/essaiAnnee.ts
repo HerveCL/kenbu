@@ -7,6 +7,7 @@ import { TYPES, rng } from './board';
 import * as C from './campaign';
 import * as A from './annees';
 import * as R from './recit';
+import { estAffaire, repondreAffaire } from './renommee';
 import { estChoix, refuse, repondreOrdre } from './ordre';
 import { fillIdentities } from './names';
 
@@ -27,6 +28,7 @@ function pages(c: C.Campaign, lieu: R.Lieu) {
     if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, R.manque(c, c.recit!.heritier!) || c.recit!.heritier!.condition === 'otage' ? 'non' : 'oui');
     else if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
     else if (R.estDemande(s)) R.repondreDemande(c, c.koku >= R.DEMANDES[s] ? 'oui' : 'non');
+    else if (estAffaire(s)) repondreAffaire(c, 'oui');
     else if (estChoix(s)) repondreOrdre(c, s, refuse(c, s) ? 'non' : 'oui');
   }
 }

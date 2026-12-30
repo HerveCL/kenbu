@@ -164,7 +164,9 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
     if (!st.vu) note(vp.name, when + ' : pion qui joue hors de l\'écran');
     if (st.calls > 120) note(vp.name, when + ' : arène 3D, trop d\'appels de dessin (' + st.calls + ')');
   };
-  const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: 15000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
+  // délai : 15 s en version allégée ; 60 s en version complète, comme la respiration plus bas : une seule image peut prendre 30 s sur la machine que prête GitHub
+  // (30/12/2026) ; un relief qui ne démarre pas échoue toujours
+  const ready3d = () => vp.v3d && page.waitForFunction(() => window.kenbu3d && document.getElementById('boardwrap').classList.contains('v3d'), null, { timeout: LEGER ? 15000 : 60000 }).catch(() => note(vp.name, 'relief 3D jamais affiché'));
   const check3d = async when => {
     if (!vp.v3d) return;
     const st = await page.evaluate(() => { const b = window.kenbu3d, g = window.kenbuDebug.game; if (!b) return null;

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import * as S from '../src/engine/board';
 import * as C from '../src/engine/campaign';
 import * as A from '../src/engine/annees';
+import { estAffaire, repondreAffaire } from '../src/engine/renommee';
 import * as O from '../src/engine/ordre';
 import { estDemande, repondreDemande, sceneDue, tourner, type Scene } from '../src/engine/recit';
 import { siteFinal } from '../src/engine/sites';
@@ -15,7 +16,7 @@ function finir(c: C.Campaign, gagnee: boolean) {
 }
 const annee2 = (seed = 5) => { const c = C.newCampaign({ seed, clan: CLAN }); finir(c, true); A.partir(c); return c; };
 const a = (c: C.Campaign, step: number) => { c.step = step; const n = c.nodes.find(x => x.step === step - 1); c.path = n ? [n.id] : []; c.rest = undefined; return c; };
-const tour = (c: C.Campaign, s: Scene) => { if (O.estChoix(s)) O.repondreOrdre(c, s, 'non'); else if (estDemande(s)) repondreDemande(c, 'non'); tourner(c, s); };
+const tour = (c: C.Campaign, s: Scene) => { if (O.estChoix(s)) O.repondreOrdre(c, s, 'non'); else if (estDemande(s)) repondreDemande(c, 'non'); else if (estAffaire(s)) repondreAffaire(c, 'oui'); tourner(c, s); };
 /** Tourne les pages jusqu'à celle-ci, en refusant tout. */
 function jusqua(c: C.Campaign, s: O.SceneOrdre) { for (let i = 0; i < 12 && sceneDue(c) !== s; i++) tour(c, sceneDue(c)!); expect(sceneDue(c)).toBe(s); }
 
@@ -59,7 +60,7 @@ describe('l\'ordre du shogun', () => {
   });
   test('la barrière prise, Doan puis l\'impôt ; la barrière tenue, aucune des deux pages', () => {
     const c = annee2(); a(c, 7); while (sceneDue(c)) tour(c, sceneDue(c)!);
-    finir(c, true); expect(O.finDue(c)).toBe('doan'); O.tournerOrdre(c, 'doan'); expect(O.finDue(c)).toBe('impot'); O.tournerOrdre(c, 'impot'); expect(O.finDue(c)).toBeNull();
+    finir(c, true); expect(sceneDue(c, 'fin')).toBe('lame'); tour(c, 'lame'); expect(sceneDue(c, 'fin')).toBe('doan'); expect(O.finDue(c)).toBe('doan'); O.tournerOrdre(c, 'doan'); expect(O.finDue(c)).toBe('impot'); O.tournerOrdre(c, 'impot'); expect(O.finDue(c)).toBeNull();
     const d = finir(annee2(), false); expect(O.finDue(d)).toBeNull();
   });
   test('la barrière prise donne aussi sa lame de renom, comme un château ; tenue, rien', () => {

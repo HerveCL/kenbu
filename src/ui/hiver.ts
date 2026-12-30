@@ -6,6 +6,8 @@ import './hiver.css';
 import * as A from '../engine/annees';
 import { siteDe } from '../engine/sites';
 import * as S from '../engine/board';
+import { ADIEU } from '../engine/renommee';
+import { renomTexte } from './affaires';
 import { ANNEES, capFor, type Campaign, type Member } from '../engine/campaign';
 import { titreArme } from './armeTexte';
 import { anReel } from '../engine/chronique';
@@ -13,7 +15,7 @@ import { bande, boutonCarnet, sceauPartir, taches } from './carnet';
 import { courte, nomArme } from './armesTexte';
 import { armeSvg } from './dessinArmes';
 import { boutonVisage } from './galerie';
-import { bandeClan, dernier, esc, parRang, plaies, plaiesCourtes, por, rang, rangSerre, reponseHommes } from './hommes';
+import { bandeClan, dernier, esc, etoiles, parRang, plaies, plaiesCourtes, por, rang, rangSerre, reponseHommes } from './hommes';
 import { chevIcon, rankIcon } from './pictos';
 import { weaponPicto } from './weaponArt';
 import imgVillage from '../assets/campagne/hiver-mikawa.webp';
@@ -65,11 +67,11 @@ const grand = (m: { type: S.UnitType; portrait?: number; name: string; xp?: numb
 
 /** « Les adieux », avant d'arriver au village : une question, un seul clic (Hervé, 29/12/2026). Le jeune qu'on désigne vaut réponse. */
 export function adieuxHtml(c: Campaign): string {
-  const a = c.hiver!.adieu!, jeunes = A.eleves(c), seul = dernier(c, a.homme), part = 'Il ne combattra plus, et son arme reste au clan. Avant le printemps, il forme un jeune.';
+  const a = c.hiver!.adieu!, jeunes = A.eleves(c), seul = dernier(c, a.homme), part = 'Il ne combattra plus, et son arme reste au clan. Avant le printemps, il forme un jeune.' + ` ${renomTexte(ADIEU.oui)}.`;
   const oui = jeunes.length ? reponseHommes(jeunes, 'Le laisser partir', part, seul ? `<span class="hseul">${seul}</span>` : '', 'data-act="adieu" data-r="oui"', n => `Le laisser partir, il forme ${n}`)
-    : `<button class="hrep" data-act="adieu" data-r="oui"><b>Le laisser partir</b><span>Il ne combattra plus, et son arme reste au clan. Il formera le premier homme que le domaine t'enverra.</span>${seul ? `<span class="hseul">${seul}</span>` : ''}</button>`;
+    : `<button class="hrep" data-act="adieu" data-r="oui"><b>Le laisser partir</b><span>Il ne combattra plus, et son arme reste au clan. Il formera le premier homme que le domaine t'enverra. ${renomTexte(ADIEU.oui)}.</span>${seul ? `<span class="hseul">${seul}</span>` : ''}</button>`;
   return `<div class="carnet recit p-adieux"><div class="hhaut"><h1>L'hiver à Mikawa <span class="kj">冬</span></h1><span>Fin de l'année ${anReel(c)}</span></div>
-    <div class="hpage"><div class="hdeux">${grand(a.homme, texteAdieu(a.homme))}<div class="hcote rtxt"><h2>Ta réponse</h2><div class="hreps" role="group" aria-label="Ta réponse">${oui}<button class="hrep" data-act="adieu" data-r="non"><b>Le garder dans l'armée</b><span>Il garde ses étoiles et pourra repartir au printemps.</span></button></div></div></div></div>
+    <div class="hpage"><div class="hdeux">${grand(a.homme, texteAdieu(a.homme))}<div class="hcote rtxt"><h2>Ta réponse</h2><div class="hreps" role="group" aria-label="Ta réponse">${oui}<button class="hrep" data-act="adieu" data-r="non"><b>Le garder dans l'armée</b><span>Il garde ses étoiles et pourra repartir au printemps. ${renomTexte(ADIEU.non)}.</span></button></div></div></div></div>
     ${bandeClan(c, a.cid)}<div class="foot"><span class="ped"></span></div></div>`;
 }
 /** Le départ (choix B d'Hervé, 27/12/2026 : « L'armée au milieu », les trois blocs bien séparés) : ceux qui restent, l'armée sur sa feuille claire, les prétendants.
@@ -85,11 +87,11 @@ export function departHtml(c: Campaign): string {
       ${chef && !m.neuf ? `<button class="hnomme" data-act="nommerHiver" ${qui}>Nommer taishō</button>` : ''}</div></div>`;
   };
   const neufs = A.pretendants(c).map(p => { const trop = S.TYPES[p.type].cost > libre;
-    return `<div class="hc${trop ? ' non' : ''}"><button class="hqui" data-act="appeler" data-type="${p.type}" ${trop ? 'disabled title="La levée ne suffit pas"' : ''}>${por(p)}<b>${esc(p.name)}</b></button><div class="hinfos"><span class="hrang">${rankIcon(p.type, 14)}${S.TYPES[p.type].name}</span></div></div>`; });
+    return `<div class="hc${trop ? ' non' : ''}"><button class="hqui" data-act="appeler" data-type="${p.type}" ${trop ? 'disabled title="La levée ne suffit pas"' : ''}>${por(p)}<b>${esc(p.name)}</b></button><div class="hinfos"><span class="hrang">${rankIcon(p.type, 14)}${S.TYPES[p.type].name}${etoiles(p.xp || 0)}</span></div></div>`; });
   const bloc = (cls: string, titre: string, aCote: string, cartes: string[], rien: string, col: number, t: number) => `<section class="hbloc ${cls}"><div class="htete"><h2>${titre}</h2>${aCote}</div>${cartes.length ? `<div class="hcadre"><div class="hcartes" style="--c:${col};--r:${Math.ceil(cartes.length / col)};--t:${t}">${cartes.join('')}</div></div>` : `<p class="hrien">${rien}</p>`}</section>`;
   const n = part.length, foule = reste.length > 4, serre = reste.length > 7;
   return `<div class="carnet p-depart"><p class="hintro">${chef ? 'Ton armée n\'a plus de taishō : nomme un de tes hommes, ou prends celui qui se propose.' : 'Choisis qui part au printemps. Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
     <div class="htrois${serre ? ' serre' : ''}">${bloc('reste' + (foule ? ' foule' : ''), 'Restent à Mikawa', '', parRang(reste).map(m => carte(m, foule, serre)), l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.', foule ? (serre ? 2 : 1) : reste.length > 1 ? 2 : 1, 3)}
       ${bloc('armee' + (n > 3 ? ' deux' : ''), 'Partent au printemps', levee(c), part.map(m => carte(m)), 'Personne ne part encore.', n > 4 ? 3 : n === 4 ? 2 : Math.max(2, n), part.some(m => m.neuf) ? 5 : 4)}
-      ${bloc('neufs', 'Les prétendants', '<span>N\'ont jamais combattu</span>', neufs, '', 2, 2)}</div></div>`;
+      ${bloc('neufs', 'Les prétendants', A.pretendants(c).some(p => p.xp) ? '<span>Un seul a déjà combattu</span>' : '<span>N\'ont jamais combattu</span>', neufs, '', 2, 2)}</div></div>`;
 }

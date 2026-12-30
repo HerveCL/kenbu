@@ -26,3 +26,7 @@
 .rgens .mort .rpor::before{background:#4a433c44}.rgens .mort .portrait{filter:grayscale(1)}
 @media(max-width:1599px),(max-height:899px){.recit .rcorps{gap:40px}.rtxt{font-size:17px;line-height:1.45}.carnet .rtxt p+p{margin-top:12px}.rtxt .hreps{margin-top:12px;font-size:15px}.rtxt .hparmi{--por:56px;margin-top:6px;gap:2px}.rtxt .hparmi :is(button,.hun){width:96px}.rtxt .hparmi b{font-size:15px;padding:1px 8px}.rgens b{font-size:15px}#campagne .recit .rtxt h2{margin-top:12px}.recit .rnote{font-size:15px}#campagne .recit .foot{min-height:44px}.recit figcaption{margin-top:6px;font-size:15px}}
 @media(max-height:719px),(max-width:1279px){.recit .rcorps{gap:26px}.rtxt{line-height:1.35}.carnet .rtxt p+p,.rtxt .hreps{margin-top:8px}.carnet .rtxt .hrep{padding:4px 10px}.rtxt .hrep+.hrep{margin-top:3px}.rtxt .hparmi{--por:40px}.rtxt .hparmi :is(button,.hun){width:84px}.rgens{gap:0 6px}}
+
+/* les pages de la renommée (affaires.ts) : la lame elle-même, et la gravure du sanctuaire pour l'offrande */
+.recit .rvig{display:block;width:100%;max-height:min(560px,54vh);object-fit:contain;mix-blend-mode:multiply}
+.rlame{display:grid;place-items:center;padding:20px 0}.rlame .armec{width:min(100%,var(--l));height:auto}

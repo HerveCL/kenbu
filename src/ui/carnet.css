@@ -87,3 +87,10 @@
 #campagne .livre .lvloin .portrait{width:52px!important;height:52px!important}#campagne .livre:has(.lvloin) .campement .drec{padding:6px 0 2px}#campagne .livre:has(.lvloin) .campement .drec button{height:62px}
 /* petite fenêtre : la page défile sous le titre et au-dessus des onglets, qui ne bougent pas */
 @media(max-width:1279px),(max-height:719px){.lvcorps{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a2c1866 transparent}.lvcorps>*{flex-shrink:0}.lv-armes>*,.lv-chronique>.dans{flex-shrink:1}}
+/* la renommée du clan : dix losanges à droite des sous-parties (modèle C d'Hervé, 29/12/2026) ; pleins ou en creux, ils se lisent sans la couleur */
+.lvsous .renom{position:relative;margin-left:auto;display:flex;align-items:center;gap:10px;font:400 17px/1.1 Faustina,serif;color:var(--sepia);cursor:default;outline-offset:6px}.renom b{font-weight:700}.renom svg{width:200px;height:19px;overflow:visible}.renom path{fill:none;stroke:#4a2c18;stroke-opacity:.5;stroke-width:1.5}.renom path.plein{fill:#8f4536;stroke:#8f4536;stroke-opacity:1}
+.renbulle{position:absolute;right:0;top:calc(100% + 10px);z-index:6;width:400px;padding:14px 18px;background:#f3ead2;box-shadow:0 6px 22px #2a18084d;font:400 17px/1.35 Faustina,serif;color:var(--sepia2);visibility:hidden;opacity:0;transition:opacity .15s;pointer-events:none}.renom:is(:hover,:focus-visible) .renbulle{visibility:visible;opacity:1}.carnet .renbulle p{margin:0}.carnet .renbulle p+p{margin-top:8px}.renbulle p.on{color:var(--sepia)}
+.lvsous .renom+.lvan{margin-left:28px}
+.lvev :is(b,button){grid-column:2;grid-row:1}.lvev p{grid-column:2;grid-row:2}.lvev>i{grid-column:1}#campagne .lvev button{grid-column:2;grid-row:1;justify-self:start}
+.lvev small{grid-column:2;grid-row:1;justify-self:end;align-self:center;font:700 15px/1.2 Faustina,serif;color:var(--sepia2);white-space:nowrap}
+@media(max-width:1599px),(max-height:899px){.lvsous .renom{font-size:15px;gap:8px}.renom svg{width:160px;height:15px}.renbulle{width:350px;font-size:15px}}

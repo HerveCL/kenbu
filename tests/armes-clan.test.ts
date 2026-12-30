@@ -50,7 +50,7 @@ test('le taishō du dernier château laisse son arme quand on n\'y trouve plus d
 test('une arme gagnée reste rare (Hervé, 28/12/2026) : jamais à la première bataille, seulement celle d\'un taishō, une fois sur trois en route, une seule par année', () => {
   let rois = 0, prises = 0;
   for (let seed = 1; seed <= 150; seed++) {
-    const c = neuve(seed); let annee = 0;
+    const c = neuve(seed); let annee = 0; c.affaires = { vues: ['corps'] }; // le corps d'un seigneur, rendu avec ses sabres une seule fois dans la partie : voir renommee.test.ts
     while (!c.hiver && c.status === 'en_cours') {
       const l = C.choices(c), f = l.find(x => C.isFight(x.kind)); if (!f) { C.enter(c, l[0].id); continue; }
       const avant = ratelier(c).length, { n, m } = bataille(c, { chef: true }), eu = ratelier(c).length - avant; expect((c.chronique?.length ? c.chronique : c.chroniques!.at(-1)!.faits).at(-1)!.chef).toBe(m.name); // la chronique dit toujours qu'il est tombé
