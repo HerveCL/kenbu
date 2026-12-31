@@ -29,11 +29,10 @@ function porteurs(c: Campaign, a: Arme, max: number): string {
 export function laisse(c: Campaign, a: Arme, m: ReturnType<typeof A.disponibles>[number]): string {
   const x = A.armeDe(c, m)?.id === a.id ? m.arme : A.armeDe(c, m); return !x ? '' : m.cid === A.confieeA(c, a.id) && aGarder(x, m.xp) ? `${T.leur(x)} ira au râtelier` : x.surnom || T.courteAvecNom(x);
 }
-/** À qui confier une arme cet hiver : chaque homme avec l'arme qu'il quitterait, ou le râtelier ; le choix en sépia plein, repris autant qu'on veut. */
+/** À qui confier une arme cet hiver : chaque homme avec l'arme qu'il quitterait (sa forge au survol), ou le râtelier ; le choix en sépia plein, repris autant qu'on veut. */
 export function confierHtml(c: Campaign, a: Arme): string {
   const l = A.disponibles(c), pour = A.confieeA(c, a.id), qui = `data-act="confier" data-arme="${a.id}"`;
-  const petit = (t: string) => fr(t).replace(/, (.*)/, '<span>, $1</span>'); // sur un petit écran, le nom de l'arme seul
-  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="deux serre arqui" role="group" aria-label="À qui la confier">${groupe(l.map(m => caseHomme(m, { cle: '', attrs: `${qui} data-cid="${m.cid}" aria-pressed="${m.cid === pour}"`, on: m.cid === pour, etat: `<small>${petit(laisse(c, a, m))}</small>` })), l.length > 8 ? 5 : 4)}</div>`;
+  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="deux serre arqui" role="group" aria-label="À qui la confier">${groupe(l.map(m => caseHomme(m, { cle: '', attrs: `${qui} data-cid="${m.cid}" aria-pressed="${m.cid === pour}"`, on: m.cid === pour, dit: fr(laisse(c, a, m)), etat: `<small>${fr(laisse(c, a, m).replace(/, .*/, ''))}</small>` })), l.length > 8 ? 5 : 4)}</div>`;
 }
 
 const FLECHE = { avant: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', apres: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };

@@ -25,6 +25,7 @@ async function tour(width, height, relief) {
         sceaux: [...f.querySelectorAll('button:not(:disabled)')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
     }, boite);
     if (await page.evaluate(() => { const d = document.querySelector('.argrand .armec'), q = d?.parentElement.getBoundingClientRect(), r = d?.getBoundingClientRect(); return !!d && (q.height < 60 || r.top < q.top - 2 || r.bottom > q.bottom + 2); })) dit(`${nom} : l'arme en grand déborde sur les textes ${await page.evaluate(() => { const d = document.querySelector('.argrand .armec'), f = r => [r.top, r.height].map(Math.round).join('+'); return f(d.parentElement.getBoundingClientRect()) + ' / ' + f(d.getBoundingClientRect()); })}`);
+    const depasse = await page.$$eval('.ho .cr, .ho .het', l => l.filter(e => { const g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(), h = e.closest('.ho').getBoundingClientRect(); return t.width && (t.right > h.right + 1 || t.left < h.left - 1); }).map(e => e.textContent)); if (depasse.length) dit(`${nom} : textes plus larges que leur homme, ils se chevauchent : ${depasse.slice(0, 3).join(' ; ')}`);
     for (const k of ['petits', 'dehors', 'coupes', 'croises']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux > 1) dit(`${nom} : ${r.sceaux} sceaux`);
   };
   /** La chronique s'ouvre d'elle-même à la fin de l'année (e2e/chronique.mjs) : un clic la montre entière, puis « Fermer ». */
