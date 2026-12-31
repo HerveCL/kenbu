@@ -8,10 +8,11 @@ import { portraitHtml } from './portraits';
 export const versProvince = (p: string) => (/^[AEIOUYŌŪ]/.test(p) ? 'd\'' : 'de ') + p;
 export const phraseEmbuscade = (b: Bande, province: string) => `${BANDES[b].des} barrent la route ${versProvince(province)}.`;
 /** Encre noire sur tout l'écran tant que l'arène n'est pas dessinée, le texte déjà lisible. */
-export function poserEmbuscade(b: Bande, province: string) {
+export function poserEmbuscade(b: Bande | 'mikawa', province: string) {
+  const chez = b === 'mikawa', bande: Bande = chez ? 'nobushi' : b; // l'attaque du village (version 0.5) se présente de la même façon
   retirerEmbuscade();
   const el = document.createElement('div'); el.id = 'guet'; el.setAttribute('role', 'status');
-  el.innerHTML = `<div class="gbande">${portraitHtml({ owner: 1, type: 'soldat', portrait: BANDES[b].visage }, 128, false, true)}<div><h2>Embuscade</h2><p>${phraseEmbuscade(b, province)}</p></div></div>`;
+  el.innerHTML = `<div class="gbande">${portraitHtml({ owner: 1, type: 'soldat', portrait: BANDES[bande].visage }, 128, false, true)}<div><h2>${chez ? 'Mikawa attaqué' : 'Embuscade'}</h2><p>${chez ? 'Des pillards entrent dans le village.' : phraseEmbuscade(bande, province)}</p></div></div>`;
   document.body.append(el);
 }
 /** L'arène est là : l'encre s'ouvre sur elle. */

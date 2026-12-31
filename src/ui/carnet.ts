@@ -6,6 +6,7 @@ import * as C from '../engine/campaign';
 import * as S from '../engine/board';
 import type { Campaign, Member } from '../engine/campaign';
 import { aDonner } from '../engine/annees';
+import { auVillage, empecheVenir } from '../engine/maison';
 import { rankIcon, troupeIcon } from './pictos';
 import { portraitHtml } from './portraits';
 import { weaponPicto } from './weaponArt';
@@ -38,7 +39,8 @@ export function aFaire(c: Campaign): Tache[] {
   if (c.hiver) return t('arme', aDonner(c).length, 'armes');
   if (C.sansTaisho(c)) return t('taisho', 1, 'hommes', true);
   const libres = Math.max(0, C.nextCap(c) - C.clanPoints(c));
-  return [...t('soigner', c.clan.filter(aSoigner).length, 'hommes', true), ...t('place', libres),
+  return [...t('soigner', c.clan.filter(aSoigner).length, 'hommes', true), ...t('place', c.maison && !auVillage(c).some(m => !empecheVenir(c, m)) ? 0 : libres), // on ne montre une place que si quelqu'un peut la prendre
+    
     ...t('promouvoir', libres > 0 && c.koku >= C.PRICES.promotion ? c.clan.filter(promouvable).length : 0)];
 }
 const PICTO: Record<Tache['cle'], () => string> = { taisho: () => troupeIcon('roi', 26), soigner: () => SOIN, place: () => PLACE, arme: () => weaponPicto('katana', 26), promouvoir: () => rankIcon('roi', 20) };

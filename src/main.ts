@@ -143,7 +143,7 @@ let campSetup = false, campBattle = false, campReports: CombatReport[] = [], cam
 let conquete = false;
 
 /** Embuscade en cours (27/12/2026) : un combat de l'arène sans plateau, entre deux provinces ; `fin` le rend à la campagne. */
-let piege: { fin: (units: Unit[], rep: CombatReport) => void } | null = null;
+let piege: { /** koku pris aux bandits */ prise: number; fin: (units: Unit[], rep: CombatReport) => void } | null = null;
 /** Première bataille guidée (choix C d'Hervé, 26/12/2026 ; src/ui/guide.ts) : jamais enregistrée, et tes réglages (`avant`) reviennent à la fin. */
 let guide: Guide | null = null, avant: { aiLevel: S.AiLevel } | null = null, guideAttente = 0;
 /** Ce joueur connaît déjà le jeu : on ne lui propose plus d'apprendre. Même clé que l'ancien tutoriel : qui a déjà joué n'est pas interrogé. */
@@ -1168,7 +1168,7 @@ function nextArena() {
 }
 /** Un combat de route, sans plateau : trois hommes au plus contre des bandits, puis `fin`. */
 const jouerEmbuscade: CampHost['playEmbuscade'] = (c, graine, bande, province, ai, heure, saison, lieu, fin) => {
-  nouvellePartie(); campBattle = true; piege = { fin }; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai; seed = graine;
+  nouvellePartie(); campBattle = true; piege = { fin, prise: bande === 'mikawa' ? 0 : PRISE }; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai; seed = graine;
   g = S.newGame({ seed }); g.units = [...c.att, ...c.def]; g.clan = SANS_CLAN; g.kanabo = kanabo; g.phase = 'play'; g.turn = turnWho = 1; S.useGame(g);
   clan = []; maison = null; etape = 'reglages'; placing = null; sel = null; busy = false; log = []; arena = null; newChosen = true; reports = []; queue = [];
   hideAccueil(); $('modal').hidden = true;
@@ -1193,7 +1193,7 @@ function finDeCombat() {
   if (finPlateau) { armePrise(finPlateau, () => finPlateau!.armes || []); gainsChamp(null, () => ({ xp: [], tombes: [], parEnnemi: 0 }), 0, () => null, () => null); return etendard(finPlateau, g.winner === 0, 0, () => finPlateau!.koku); }
   const v = !coupEssai && arena && (arena.done || arena.A.winner) && !a3d?.enScene() ? arena : null, A = v?.A || null, attente = v ? gestLeft() : 0;
   let k: GainKoku | null = null, lu = false;
-  const koku = piege ? () => (gagneCombat(A!) ? { total: PRISE, parEnnemi: 0 } as GainKoku : null) : () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
+  const prise = piege?.prise, koku = piege ? () => (prise && gagneCombat(A!) ? { total: prise, parEnnemi: 0 } as GainKoku : null) : () => { const camp = campagneEnCours(); if (!lu) { lu = true; k = campBattle && camp?.current && !queue.length ? kokuFinal(camp, g, v!.c, Arena.result(A!), [...campReports, ...reports], reports.length) : null; if (k) kokuVu = true; } return k; };
   etendard(A, !!A && gagneCombat(A), attente, () => koku()?.total ?? null);
   armePrise(A, () => koku()?.armes || [], attente); // avant les gains, qui lui laissent la place
   const plan = (x: number, y: number) => { const m = ($('board') as unknown as SVGSVGElement).getScreenCTM(); return m && new DOMPoint(x, y).matrixTransform(m); };
