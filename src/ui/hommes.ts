@@ -32,3 +32,11 @@ export const histoire = (m: { type: S.UnitType; portrait: number }) => personnag
 export const parRang = (l: Member[]) => [...l].sort((a, b) => S.TYPES[b.type].cost - S.TYPES[a.type].cost || S.TYPE_KEYS.indexOf(a.type) - S.TYPE_KEYS.indexOf(b.type) || b.xp - a.xp);
 /** L'homme qui part est-il le seul de sa troupe ? */
 export const dernier = (c: Campaign, m: Member) => (A.hommes(c).filter(x => x.type === m.type).length < 2 ? `C'est ton seul ${S.TYPES[m.type].name.toLowerCase()}.` : '');
+/** Ceux qui ne marchent pas avec l'armée, par groupe : un otage ou un homme en garde n'est jamais montré comme resté à Mikawa (Hervé, 28/12/2026). */
+export function loinDeLArmee(c: Campaign): { titre: string; note?: string; hommes: Member[] }[] {
+  const l = c.village || [], ot = parRang(l.filter(m => m.otage));
+  return [{ titre: 'Retenus en otage', note: ot.length > 1 ? 'Ils reviennent l\'hiver' : 'Il revient l\'hiver', hommes: ot }, { titre: 'En garde au village', note: 'Il revient l\'hiver', hommes: parRang(l.filter(m => m.garde)) },
+    { titre: 'À Mikawa', hommes: parRang(l.filter(m => !m.otage && !m.garde)) }].filter(g => g.hommes.length);
+}
+/** Où il est, sur sa fiche. */
+export const absence = (m: Member) => (m.otage ? `En otage ${m.chez ? `chez le clan ${esc(m.chez)} ` : ''}jusqu'à l'hiver` : m.garde ? `En garde dans un village en ${esc(m.garde)} jusqu'à l'hiver` : m.repos ? 'À Mikawa, il se soigne jusqu\'à l\'hiver' : 'À Mikawa jusqu\'au printemps');

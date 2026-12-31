@@ -201,7 +201,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   if (/enquête|trahi|traître/i.test(await page.textContent('.campagne'))) note(vp.name, 'carte : reste de l\'enquête (retirée par Hervé, 22/12/2026)');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
   for (let i = 0; i < 2; i++) {
-    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive],[data-act=sanctNo]'); // au sanctuaire, la question vient tout de suite (Hervé, 28/12/2026)
+    await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive],[data-act=sanctNo],[data-act=rencontre]'); // au sanctuaire, la question vient tout de suite (Hervé, 28/12/2026)
     if (i === 0) { await noOverflow(page, vp.name, 'arrivée'); await page.screenshot({ path: `shots/${vp.name}-arrivee.png` }); }
     if (await page.$('[data-act=arrive]')) await page.click('[data-act=arrive]');
     if (await page.evaluate(() => window.kenbuDebug.campBattle)) {
@@ -209,6 +209,7 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
       if (i === 0) { await noOverflow(page, vp.name, 'bilan'); await page.screenshot({ path: `shots/${vp.name}-bilan.png` }); }
       await page.click('[data-act=accept]');
     }
+    else if (await page.$('[data-act=rencontre]')) { await page.click('[data-act=rencontre][data-r]:not([disabled])'); await page.waitForSelector('.cmapcv[data-painted]'); continue; } // sur la route, la question aussi vient tout de suite (31/12/2026)
     else if (await page.$eval('[data-act=sanctYes]', b => !b.disabled).catch(() => false)) { await page.click('[data-act=sanctYes]'); await page.waitForSelector('.cmapcv[data-painted]'); continue; }
     else if (await page.isVisible('[data-act=sanctNo]')) { // passer son chemin ramène droit à la carte, sans seconde fenêtre (Hervé, 24/12/2026)
       await page.click('[data-act=sanctNo]'); await page.waitForSelector('.cmapcv[data-painted]');

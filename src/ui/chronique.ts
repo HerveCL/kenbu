@@ -18,7 +18,7 @@ import imgVictoire from '../assets/campagne/sceau-victoire.webp';
 import imgDefaite from '../assets/campagne/sceau-defaite.webp';
 
 /** Sans estampe : la gravure du lieu. Ōmi est un fort de bois et de terre en 1538, jamais un château de pierre. */
-const GRAVURE: Record<NodeKind, string> = { bataille: imgBataille, elite: imgFort, chateau: imgFort, village: imgVillage, sanctuaire: imgSanctuaire };
+const GRAVURE: Record<NodeKind, string> = { bataille: imgBataille, elite: imgFort, chateau: imgFort, village: imgVillage, sanctuaire: imgSanctuaire, rencontre: imgVillage };
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1'));
 
@@ -57,10 +57,10 @@ function carte(faits: Fait[]): string {
 const pl = (n: number, un: string, des: string) => (n > 1 ? des : un);
 /** Ce que chaque homme parti est devenu, en portraits. Les otages rentrent avec l'hiver, juste après cette page ; si la partie s'arrête là, ils sont encore chez l'autre. */
 function hommes(c: Campaign, a: Chronique, carnet = false): string {
-  const b = a.hommes, morts = mortsDe(a), finie = c.status !== 'en_cours' && a === c.chroniques!.at(-1), n = morts.length + (b ? b.rentres.length + b.blesses.length + b.otages.length : 0);
+  const b = a.hommes, morts = mortsDe(a), finie = c.status !== 'en_cours' && a === c.chroniques!.at(-1), n = morts.length + (b ? b.rentres.length + b.blesses.length + b.otages.length + (b.gardes?.length || 0) : 0);
   const groupe = (cls: string, nom: string, l: Homme[]) => (l.length ? `<div class="chg ${cls}"><b>${nom}</b><div>${l.map(m => `<span title="${esc(m.name)}${cls ? `, mort en ${esc(m.province)}` : ''}">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 66, false, true)}<em>${cls ? '† ' : ''}${esc(m.name)}</em>${cls && carnet ? `<small>${m.province ? 'en ' + esc(m.province) : ''}</small>` : ''}</span>`).join('')}</div></div>` : '');
   return `<div class="chh${n > 9 ? ' serre' : ''}">${b ? groupe('', pl(b.rentres.length, 'Rentré avec l\'armée', 'Rentrés avec l\'armée'), b.rentres) + groupe('', pl(b.blesses.length, 'Blessé, rentré plus tôt', 'Blessés, rentrés plus tôt'), b.blesses)
-    + groupe('', finie ? pl(b.otages.length, 'Encore otage', 'Encore otages') : pl(b.otages.length, 'Otage, libéré cet hiver', 'Otages, libérés cet hiver'), b.otages) : ''}${groupe('mort', pl(morts.length, 'Mort', 'Morts') + (carnet ? ' cette année' : ''), morts) || (b && !carnet ? '' : '<p>Aucun mort cette année.</p>')}</div>`;
+    + groupe('', finie ? pl(b.otages.length, 'Encore otage', 'Encore otages') : pl(b.otages.length, 'Otage, libéré cet hiver', 'Otages, libérés cet hiver'), b.otages) + groupe('', finie ? 'Encore en garde au village' : 'En garde au village, de retour cet hiver', b.gardes || []) : ''}${groupe('mort', pl(morts.length, 'Mort', 'Morts') + (carnet ? ' cette année' : ''), morts) || (b && !carnet ? '' : '<p>Aucun mort cette année.</p>')}</div>`;
 }
 const FL = (cls: string, k: number, an: number, d: string) => `<button class="hfl ${cls}" data-act="chroAn" data-k="${k}" aria-label="Année ${an}"><svg viewBox="0 0 34 68"><path d="${d}"/></svg></button>`;
 export function chroniqueHtml(c: Campaign, k: number, ouvre: boolean): string {

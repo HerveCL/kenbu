@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { lancerChrome, serveur } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 /** Fin d'une marche : la fenêtre d'arrivée, ou la question du sanctuaire. */
-const ARRIVE = /^(arrivee|sanctuaire)$/;
+const ARRIVE = /^(arrivee|sanctuaire|rencontre)$/;
 const { base } = await serveur(), nav = await lancerChrome(chromium), bugs = [];
 const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
 const campagne = async (taille, opts = {}) => {
