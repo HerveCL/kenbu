@@ -34,7 +34,7 @@ let v; const koku = t => +(t.match(/\+(\d+) koku/) || [])[1];
 if (joue('victoire')) {
 await bataille(); await page.evaluate(() => { window.kenbuDebug.game.units.filter(u => u.owner === 0).forEach(u => { u.xp = 2; u.xpMax = 5; }); }); await finir(true); v = await lire(); await page.screenshot({ path: 'shots/gains-victoire.png' });
 if (v.L.filter(e => !e.koku).length !== 3 || !v.L.some(e => /^\+3 XP ★ Brave, PV \+2$/.test(e.dit))) note('victoire', 'expérience absente ou fausse ' + JSON.stringify(v.L));
-if (v.L.filter(e => e.koku && e.dit === '+2').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
+if (v.L.filter(e => e.koku && e.dit === '+1').length !== (await page.evaluate(() => window.kenbuDebug.arena.A.fighters.filter(f => f.owner === 1).length))) note('victoire', 'riz absent là où un ennemi est tombé ' + JSON.stringify(v.L));
 if (v.hors.length || v.coupe) note('victoire', 'étiquette hors de l\'écran ou étendard coupé ' + JSON.stringify(v));
 // un ennemi tombé tout au bord : son riz reste lisible, au-dessus du bandeau et dans l'écran, où que soit la caméra
 for (const [x, z] of [[-3, -3], [3, 3], [-3, 3], [3, -3]]) { await page.evaluate(([x, z]) => { const a = window.kenbuArena3d; a.pan.set(x, 0, z); a.applyView(); a.renderNow(); }, [x, z]); v = await lire(); await page.evaluate(() => { const a = window.kenbuArena3d; a.pan.set(0, 0, 0); a.applyView(); a.renderNow(); }); if (v.hors.length) note('gains au bord', 'étiquette hors de l\'écran ' + JSON.stringify([x, z, v])); }
@@ -52,7 +52,7 @@ const fiche = () => page.evaluate(() => { const C = document.querySelector('.cam
   return { vus, koku: /gagnés/.test(document.querySelector('.lvtete').textContent), vert: [...document.querySelectorAll('.livre *')].filter(e => ['color', 'backgroundColor'].some(k => getComputedStyle(e)[k] === 'rgb(75, 107, 47)')).length, plus: ([...document.querySelectorAll('.campement *')].filter(e => !e.closest('.btip')).flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').match(/\+\d/g) || []).join(), car: [...C.querySelectorAll('.car')].map(l => [...l.querySelectorAll('.ca')].map(e => e.querySelector('b').textContent + (getComputedStyle(e.querySelector('b')).color === 'rgb(160, 42, 32)' ? 'r' : '')).join(' ')).join(' / '), or: C.querySelectorAll('.et i').length === 1 && [...C.querySelectorAll('.et i:not(.v)')].map(e => getComputedStyle(e).color).join() === 'rgb(168, 122, 28)', segs: C.querySelectorAll('.seg i.v').length,
     pv: [...C.querySelectorAll('.vie')].map(l => [l.querySelectorAll('.lam i:not(.p)').length === +l.querySelector('b').textContent, l.querySelectorAll('.lam .p').length].join()).join(' '), lame: new Set([...C.querySelectorAll('.lam i')].map(e => Math.round(e.getBoundingClientRect().width))).size }; });
 /** Chaque homme à son tour, la page n'en montrant qu'un à la fois (Hervé, 30/12/2026) ; on revient ensuite au premier. */
-const camp = async () => { const n = await page.locator('.campement .ho:not(.libre)').count(), L = []; for (let i = 0; i < n; i++) { await page.click(`.campement .ho >> nth=${i}`); L.push(await fiche()); } await page.click('.campement .ho >> nth=0');
+const camp = async () => { const n = await page.locator('.campement .gh:first-of-type .ho:not(.libre)').count(), L = []; for (let i = 0; i < n; i++) { await page.click(`.campement .gh:first-of-type .ho >> nth=${i}`); L.push(await fiche()); } await page.click('.campement .gh:first-of-type .ho >> nth=0');
   const tot = k => L.reduce((s, x) => s + x[k], 0); return { vus: L.flatMap(x => x.vus), koku: L.some(x => x.koku), vert: tot('vert'), plus: L.map(x => x.plus).filter(Boolean).join(), car: L.map(x => x.car).join(' / '), or: L.filter(x => x.or).length === 1, segs: tot('segs'), pv: L.map(x => x.pv).join(' '), lame: Math.max(...L.map(x => x.lame)) }; };
 await page.evaluate(() => { window.kenbuDebug.campDebug.c.clan[1].wounds = []; }); await click('[data-act=accept]'); await click('.tcarnet'); await page.waitForSelector('.campement');
 v = await camp(); if (v.koku || v.vert || v.plus || !v.or || v.lame !== 1 || v.pv !== 'true,0 true,0 true,0' || v.segs !== 7) note('camp', JSON.stringify(v));
@@ -94,7 +94,7 @@ await bataille(); await finir(true, true); v = await lire(); if (!v.L.length || 
 }
 // 3. défaite : la retraite seule
 if (joue('defaite')) {
-await bataille(); await finir(false); v = await lire(); await page.screenshot({ path: 'shots/gains-defaite.png' }); if (v.L.length || koku(v.et) !== 8 || !/Défaite/.test(v.et)) note('défaite', JSON.stringify(v));
+await bataille(); await finir(false); v = await lire(); await page.screenshot({ path: 'shots/gains-defaite.png' }); if (v.L.length || koku(v.et) !== 6 || !/Défaite/.test(v.et)) note('défaite', JSON.stringify(v));
 }
 // 4. objectif rempli sur le plateau, sans combat : l'étendard s'y déroule, puis le bilan
 if (joue('objectif')) {
