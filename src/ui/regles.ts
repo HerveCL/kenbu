@@ -83,8 +83,8 @@ export const CHAPITRES: Chapitre[] = [
   { nom: 'Les bonus', titre: 'Bien se battre, c\'est bien se placer', schemas: true },
   { nom: 'La campagne', titre: 'La campagne', intro: 'Mène le même clan de province en province.', image: carte, phrases: [
     'Tes pions gardent leur expérience, leurs armes et leurs blessures d\'une bataille à l\'autre.',
-    'Entre deux batailles, le camp te permet de soigner, de recruter et de t\'équiper, contre des koku.',
-    'Si ton taishō meurt, tu choisis au camp un survivant qui prend sa place.'] },
+    'Ton clan compte dix-huit hommes. Entre deux batailles, au camp, tu soignes les blessés et tu fais venir ceux restés à Mikawa.',
+    'Un homme mort n\'est pas remplacé. Si ton taishō meurt, ton second taishō ou un survivant prend sa place.'] },
 ];
 
 const FLECHE = { tPrev: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', tNext: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };

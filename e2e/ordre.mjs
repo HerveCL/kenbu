@@ -1,6 +1,6 @@
 /* L'année 2, « L'ordre » (Hervé, 29/12/2026) : elle commence par le vrai bouton de l'hiver ; chaque page de Kamon vient à son étape, une seule fois ; les trois choix coûtent ce
    qu'ils annoncent ; Doan tient la barrière ; ses deux dernières pages passent avant la chronique. Rien de coupé, rien sous 15 px, à trois tailles d'écran. Photos : shots/ordre-*.png */
-import { serveur, lancerChrome, armee } from './serveur.mjs';
+import { serveur, lancerChrome, armee, paixMikawa } from './serveur.mjs';
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
@@ -48,7 +48,7 @@ async function tour(width, height) {
   const j = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { an: c.annee, koku: c.koku, o: c.ordre, step: c.step, ecran: window.kenbuDebug.campDebug.screen, prov: c.nodes.filter(n => n.step === 0 || n.step === 7).map(n => n.province).join() }; });
   { const x = await j(); if (x.an !== 2 || !x.o || x.prov !== 'Tōtōmi,Suruga') dit('deuxième année mal commencée ' + JSON.stringify(x)); } await page.screenshot({ path: `shots/ordre-carte1-${width}.png` });
   await click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (!/Gyobu/.test(await texte('.sheet'))) dit('Gyobu ne mène pas la première bataille'); await page.screenshot({ path: `shots/ordre-arrivee1-${width}.png` });
-  await livrer(); await lire('treve');
+  await paixMikawa(page); await livrer(); await lire('treve');
   // chaque page suivante, à son étape ; les trois choix répondent d'un seul clic
   const etape = (k, koku = 20) => camp(([k, koku]) => { const d = window.kenbuDebug.campDebug, c = d.c; c.demandes = { vues: ['pont', 'recolte'] }; c.affaires = { vues: ['refugies'] }; c.path = [c.nodes[0].id]; for (let s = 1; s < k; s++) c.path.push(c.nodes.find(n => n.step === s && c.nodes.find(x => x.id === c.path[c.path.length - 1]).next.includes(n.id)).id); c.step = k; c.koku = koku; c.rest = undefined; d.goto('recit'); }, [k, koku]);
   await etape(2); await lire('lettre'); await etape(3, 5); await page.waitForSelector('.r-vivres'); if (!await page.$('.hrep[data-r=oui]:disabled') || !/Il te manque 3 koku/.test(await texte('.hreps'))) dit('riz trop cher sans sa raison'); if (await page.$('[data-act=recitSuite]')) dit('on tourne la page sans avoir répondu'); await verifie('vivres-cher');

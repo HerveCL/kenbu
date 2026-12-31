@@ -58,5 +58,7 @@ export async function armee(page, troupes = ['roi', 'cavalier', 'soldat']) {
     for (const t of l) cases(false).find(b => b.textContent.includes(NOMS[t])).click();
   }, troupes);
 }
+/** Mikawa ne sera plus attaqué : pour un essai qui saute d'une étape à l'autre (l'attaque a le sien, dix-huit.mjs). */
+export const paixMikawa = page => page.evaluate(() => { const M = window.kenbuDebug.campDebug.c.maison; if (M) M.attaques = [0, 1, 2, 3, 4].map(tour => ({ annee: tour + 1, tour, won: true, koku: 0, morts: [] })); });
 /** Une campagne commencée avant la version 0.5 : elle garde ses règles (recrutement au camp, prétendants l'hiver). */
 export const avant05 = page => page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; delete c.maison; c.village = []; c.clan.forEach(m => { delete m.neuf; }); });
