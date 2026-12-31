@@ -49,3 +49,14 @@ export async function atelier(page, sel) {
   for (let c, i = 0; i < 4 && (c = await chemin()); i++) await page.click('#atelier ' + c + ':not([disabled])');
   await page.waitForSelector(s + ':not([disabled])'); await page.click(s);
 }
+/** Premier départ d'une campagne (version 0.5 : dix-huit hommes au village) : partent ceux-là, dans cet ordre, et personne d'autre. */
+export async function armee(page, troupes = ['roi', 'cavalier', 'soldat']) {
+  await page.waitForSelector('.mdepart');
+  await page.evaluate(l => {
+    const cases = part => [...document.querySelectorAll(`.mdepart [data-part][aria-pressed="${part}"]`)], NOMS = { roi: 'Taishō', cavalier: 'Kiba', hatamoto: 'Hatamoto', monomi: 'Monomi', soldat: 'Ashigaru' };
+    for (let b; (b = cases(true)[0]);) b.click();
+    for (const t of l) cases(false).find(b => b.textContent.includes(NOMS[t])).click();
+  }, troupes);
+}
+/** Une campagne commencée avant la version 0.5 : elle garde ses règles (recrutement au camp, prétendants l'hiver). */
+export const avant05 = page => page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; delete c.maison; c.village = []; c.clan.forEach(m => { delete m.neuf; }); });

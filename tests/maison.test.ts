@@ -13,7 +13,7 @@ import { estChoix, refuse, repondreOrdre, villagesFermes } from '../src/engine/o
 import { gardiens, repondreSeul } from '../src/engine/rencontres';
 
 // Le clan de dix-huit hommes (version 0.5, règles acceptées par Hervé le 31/12/2026).
-// Mesures : SIM=1 N=10 FROM=1 AI=normal SORTIE=/tmp/m.txt npx vitest run tests/maison.test.ts -t mesures
+// Mesures : SIM=1 N=10 FROM=1 AI=normal KITS=8 KOKU=victoire=8,ennemi=1 SORTIE=/tmp/m.txt npx vitest run tests/maison.test.ts -t mesures
 /** Une campagne de la 0.5 : un général, un cavalier et un fantassin partent, quinze hommes restent. */
 export function neuve(seed: number, ai: S.AiLevel = 'normal', part: S.UnitType[] = ['roi', 'cavalier', 'soldat'], recit = false) {
   const tous = M.effectif(seed), clan = part.map(t => tous.splice(tous.findIndex(m => m.type === t), 1)[0]);
@@ -47,13 +47,13 @@ describe('le premier jour', () => {
   test('la levée ne change pas : trois partent, quinze restent, avec leur nom et leur arme', () => {
     const c = neuve(5); expect([c.clan.length, c.village!.length, C.clanPoints(c), C.nextCap(c)]).toEqual([3, 15, 6, 6]);
     expect(An.hommes(c).map(m => m.name).sort()).toEqual(M.effectif(5).map(m => m.name).sort()); expect(new Set(An.hommes(c).map(m => m.cid)).size).toBe(18);
-    expect(c.clan.find(m => m.cid === c.lord)!.type).toBe('roi'); expect(An.hommes(c).every(m => m.neuf && m.arme)).toBe(true);
+    expect(c.clan.find(m => m.cid === c.lord)!.type).toBe('roi'); expect(An.hommes(c).every(m => m.neuf && m.arme)).toBe(true); expect(C.gains(c)).toEqual({ victoire: 8, ennemi: 1, defaite: 6 }); // plus de recrue à payer : les batailles rapportent moins
   });
   test('une campagne d\'avant et les trois provinces gardent leurs règles : on y recrute, rien ne vient de Mikawa', () => {
     const clan: S.ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }];
     for (const genre of [undefined, 'provinces'] as const) {
       const c = C.newCampaign({ seed: 3, clan, genre, ...(genre ? { village: [{ type: 'soldat', weapon: 'katana' }] } : {}) }); c.koku = 50; expect(c.maison).toBeUndefined();
-      expect(M.survie(c)).toBe(C.SURVIVE); expect(M.attaqueDue({ ...c, step: 5 })).toBe(false); expect(() => C.recruit(c, 'soldat', 'katana')).not.toThrow();
+      expect(C.gains(c)).toBe(C.GAINS); expect(M.survie(c)).toBe(C.SURVIVE); expect(M.attaqueDue({ ...c, step: 5 })).toBe(false); expect(() => C.recruit(c, 'soldat', 'katana')).not.toThrow();
     }
   });
 });
@@ -179,7 +179,9 @@ function annee(c: C.Campaign, graine: number, livre: Livre) {
     k('soins', () => c.clan.forEach(m => M.plaies(m).forEach(w => { if (!villagesFermes(c) && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); })));
     [...c.clan].forEach(m => { if (M.plaies(m).length && !M.empecheRentrer(c, m) && M.auVillage(c).some(x => !M.plaies(x).length && poids(x) === poids(m))) M.renvoyerAMikawa(c, m.cid); });
     for (;;) { const x = M.auVillage(c).filter(m => m.type !== 'roi' && !M.empecheVenir(c, m)).sort((a, b) => b.xp - a.xp || poids(b) - poids(a))[0]; if (!x) break; M.faireVenir(c, x.cid); }
-    k('kits', () => { while (c.koku > 15 + (process.env.KITS ? 0 : 99) && c.kits < 3) C.buyKit(c); });
+    // KITS=8 : il achète des kits en gardant de quoi soigner un homme
+    k('kits', () => { while (process.env.KITS && c.koku >= C.PRICES.kit + +process.env.KITS && c.kits < 3) C.buyKit(c); });
+    const plus = (q: string, n: number) => { livre[q] = (livre[q] || 0) + n; }; plus('camps', 1); plus('plaies', An.hommes(c).filter(m => M.plaies(m).length).length); plus('trop', c.koku > 15 ? 1 : 0); plus('vide', c.koku < C.healPrice(c) ? 1 : 0);
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8); expect(c.koku).toBeGreaterThanOrEqual(0); expect(new Set(An.hommes(c).map(m => m.cid)).size).toBe(An.hommes(c).length);
   }
 }
@@ -202,6 +204,7 @@ function partie(seed: number, ai: S.AiLevel, noter: (x: object) => void = () => 
 }
 test('une partie entière se joue jusqu\'au bout, sans jamais dépasser vingt et un hommes', () => { const c = partie(4, 'facile'); expect(c.status).not.toBe('en_cours'); expect(An.hommes(c).length).toBeLessThanOrEqual(21); }, 300000);
 test.skipIf(!process.env.SIM)('mesures : parties entières', () => {
-  const N = +(process.env.N || 10), from = +(process.env.FROM || 1);
+  const GAINS = C.GAINS_18, N = +(process.env.N || 10), from = +(process.env.FROM || 1);
+  for (const x of (process.env.KOKU || '').split(',').filter(Boolean)) { const [q, v] = x.split('='); for (const t of [C.PRICES, GAINS] as unknown as Record<string, number>[]) if (q in t) t[q] = +v; } // KOKU=victoire=8,ennemi=1 : essayer d'autres chiffres
   for (let i = from; i < from + N; i++) partie(i, (process.env.AI || 'normal') as S.AiLevel, x => appendFileSync(process.env.SORTIE || '/tmp/maison.txt', JSON.stringify(x) + '\n'));
 }, 3600000);

@@ -15,7 +15,7 @@
    Images dans shots/capture-<scène>[-complet].png ; le temps de chaque scène s'affiche. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
@@ -83,7 +83,7 @@ async function campagne(s) {
   await clic('#aCamp');
   if (s === 'campagne-regles') return;
   await clic('#composer'); if (s === 'campagne-clan0') return;
-  for (const t of s === 'campagne-clan6' ? Array(6).fill('soldat') : ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
+  await armee(page, s === 'campagne-clan6' ? Array(6).fill('soldat') : undefined);
   if (s.startsWith('campagne-clan')) return;
   await clic('#toCamp');
   const carte = () => page.waitForSelector('.cmapcv[data-painted]');

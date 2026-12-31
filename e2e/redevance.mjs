@@ -2,7 +2,7 @@
    Rien de coupé, sous 15 px ni l'un sur l'autre. Photos : shots/redevance-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -10,7 +10,7 @@ async function tour(width, height) {
   const ctx = await nav.newContext({ viewport: { width, height } }), page = await ctx.newPage(), dit = m => { erreurs.push(m); console.log('✗', width, ':', m); }; page.setDefaultTimeout(process.env.CI ? 90000 : 20000);
   page.on('pageerror', e => dit('erreur JS ' + e.message));
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp'); await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`); await page.click('#toCamp');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp'); await page.click('#composer'); await armee(page); await page.click('#toCamp');
   await page.waitForSelector('.campagne .go');
   const poser = (step, koku) => page.evaluate(([step, koku]) => { const { c, goto } = window.kenbuDebug.campDebug; c.path = [c.nodes[0].id]; c.results[c.nodes[0].id] = 'victoire'; for (let s = 1; s < step; s++) { const n = c.nodes.find(x => x.step === s); c.path.push(n.id); c.results[n.id] = 'victoire'; } c.step = step; c.koku = koku; goto('carte'); goto('carnet'); }, [step, koku]);
   const mot = s => page.evaluate(s => (document.querySelector(s)?.textContent || '').replace(/\s+/g, ' ').trim(), s), voir = async (nom, zone) => {

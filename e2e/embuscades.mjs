@@ -3,7 +3,7 @@
    Rien de coupé, rien sous 15 px, un seul sceau, à trois tailles d'écran. Photos : shots/embuscade-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const COMPLET = process.argv.includes('--complet'), { base, stop } = await serveur(), nav = await lancerChrome(chromium, { embuscades: true }), erreurs = [];
@@ -27,7 +27,7 @@ async function tour(width, height, bande, gagne) {
   };
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.goto(base + (COMPLET ? '?' : '?leger&') + 'seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   // deux provinces plus loin, sur une route où ces hommes-là attendent
   const but = await page.evaluate(bande => {
     const d = window.kenbuDebug.campDebug, c = d.c, chemin = [c.nodes.find(n => n.step === 0).id]; chemin.push(c.nodes.find(n => n.id === chemin[0]).next[0]);

@@ -2,7 +2,7 @@
    Rien de coupé, rien sous 15 px, aucun sceau ; le nom suit le visage sauf si le joueur l'a changé ; visages déjà pris grisés. Photos : shots/galerie-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee, avant05 } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
@@ -33,7 +33,7 @@ async function tour(width, height) {
     for (const k of ['deborde', 'chevauche', 'ecran', 'nom']) if (r[k]) dit(nom, k); if (!r.dessus) dit(nom, 'la page passe sous un autre écran');
   };
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aProv'); // le clan s'y recrute homme par homme
   await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`);
   await page.mouse.move(5, 5); await page.screenshot({ path: `shots/galerie-clan-${width}.png` });
   const homme = async i => { await page.click(`[data-pion="${i}"]`); await page.waitForSelector(`[data-visage="${i}"]`); }, nomDe = i => page.locator(`[data-pion="${i}"] .hn`).textContent(), on = () => page.textContent('#galerie .vis.on b'), grand = () => page.inputValue('#galerie .nmin');
@@ -53,8 +53,11 @@ async function tour(width, height) {
   // un deuxième fantassin ne peut pas prendre le même visage
   await homme(1); await page.click('[data-del="1"]'); await page.click('[data-add=soldat]'); await page.click('[data-visage="2"]');
   if (await page.textContent('#galerie .vis.pris b') !== n2 || await page.isEnabled('#galerie .vis.pris')) dit('pris', 'visage déjà dans le clan encore proposé'); await verifie('pris', 'soldat'); await page.click('#galerie [data-fermer]');
-  // au camp : la recrue choisit son visage, les autres gardent le leur ; un mort ne revient pas
-  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  // premier départ de la campagne (0.5) : chacun des dix-huit hommes peut changer de visage, jamais pour celui d'un autre
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp'); await page.click('#composer'); await armee(page);
+  await page.click('.mdepart .bvisage'); await verifie('depart', 'soldat'); if (await page.locator('#galerie .vis.pris').count() !== 5) dit('départ', 'les cinq autres fantassins devraient être déjà pris'); await page.click('#galerie [data-fermer]');
+  // au camp d'une campagne d'avant : la recrue choisit son visage, les autres gardent le leur ; un mort ne revient pas
+  await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await avant05(page);
   await page.evaluate(() => { const d = window.kenbuDebug.campDebug; d.c.koku = 60; d.c.step = 7; d.c.memorial = [{ name: 'Mort', type: 'cavalier', province: 'Kai', portrait: 3 }]; d.goto('carnet'); });
   if (await page.$('.campement .bvisage')) dit('camp', 'un guerrier de départ peut encore changer de visage');
   // un clic sur la tuile suffit (Hervé, 26/12/2026 : il ne trouvait pas « Recruter ») ; la recrue choisit ensuite son arme sans payer, les autres paient

@@ -1,7 +1,7 @@
 /* Saisons (22/12/2026) : une saison fixe par bataille, la même sur le plateau, dans l'arène et à la reprise ; en campagne, celle de la marche
    (printemps à la 1re bataille, hiver au château) ; décors posés, aucun ancien fichier demandé. */
 import { chromium } from 'playwright';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 const errors = [], ok = (c, m) => { console.log(c ? '✓' : '✗', m); if (!c) errors.push(m); };
 const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
@@ -25,7 +25,7 @@ const simple = async () => {
 };
 const campagne = async () => {
   const { page, click, saison } = await ouvrir(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); });
-  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   const combat = async () => { await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); return saison(); };
   ok(await combat() === 'printemps', 'campagne : 1re bataille au printemps');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0)); await click('[data-act=accept]');

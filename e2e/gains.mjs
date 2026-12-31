@@ -2,7 +2,7 @@
    sont tombés, koku sur l'étendard ; les mêmes que dans le bilan. En campagne (combat final, défaite, objectif rempli) et en partie simple. */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); }, complet = process.argv.includes('--complet');
@@ -13,7 +13,7 @@ const page = await (await browser.newContext({ viewport: { width: 1600, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.stack));
 const click = async s => { await page.waitForSelector(s + ':not([disabled])'); await page.click(s); };
 const ouvrir = async q => { await page.goto(base + '?' + (complet ? '' : 'leger&') + 'seed=5' + q); await page.evaluate(() => { window.kenbuFast = true; localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); }); };
-const bataille = async but => { await ouvrir(''); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+const bataille = async but => { await ouvrir(''); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   if (but) await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but);
   await click('.campagne .go'); await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start'); await pret(); };
 const pret = () => page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));

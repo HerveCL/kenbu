@@ -528,7 +528,7 @@ function reward(n: MapNode) {
   if (n.kind === 'village') return 'Soins à moitié prix';
   if (n.kind === 'sanctuaire' || n.kind === 'rencontre') return n.kind === 'rencontre' ? 'Une rencontre' : 'Une rencontre au sanctuaire';
   const m = n.kind === 'elite' ? 2 : 1;
-  return `${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu`;
+  return `${C.gains(c!).victoire * m} koku + ${C.gains(c!).ennemi * m} par ennemi vaincu`;
 }
 const terrain = (n: MapNode) => `${terrainPicto(SOL[n.relief], 20)}${RELIEF[n.relief]}`;
 function mapBand(sel: MapNode | null) {
@@ -603,10 +603,10 @@ function drawBilan() {
   const laissees = o.won ? [] : o.before.filter(b => b.arme && !o.members.some(m => m.cid === b.cid) && b.cid !== cc.current!.absent && (precieuse(b.arme) || S.level(o.dead.find(d => d.name === b.name)?.xp || 0) >= 2));
   // butin en liste, comme un livre de comptes, avec son total (Hervé, 21/12/2026 : les cases côte à côte n'étaient pas claires)
   const line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
-  const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur un camp retranché' : 'Victoire', `+${C.GAINS.victoire * mult} koku`)
-      + line(`${plural(kills, 'ennemi')} vaincu${kills > 1 ? 's' : ''} × ${C.GAINS.ennemi * mult} koku`, `+${C.GAINS.ennemi * mult * kills} koku`)
+  const loot = (o.won ? line(n.kind === 'elite' ? 'Victoire sur un camp retranché' : 'Victoire', `+${C.gains(c!).victoire * mult} koku`)
+      + line(`${plural(kills, 'ennemi')} vaincu${kills > 1 ? 's' : ''} × ${C.gains(c!).ennemi * mult} koku`, `+${C.gains(c!).ennemi * mult * kills} koku`)
       + (o.goal && n.goal ? line(`Objectif rempli : ${GOAL[n.goal].name.toLowerCase()}`, `+${C.OBJECTIVE_KOKU} koku`) : '')
-    : line('Défaite, retraite', `+${C.GAINS.defaite} koku`))
+    : line('Défaite, retraite', `+${C.gains(c!).defaite} koku`))
     + (o.recolte ? line(C.prises(cc).length ? 'Récolte de tes provinces' : `Récolte ${de(n.province)}`, `+${o.recolte} koku`) : '')
     + line('Butin de la bataille', `+${o.koku} koku`, 'sum')
     + line('Trésor du clan', `${cc.koku} → <em>${cc.koku + o.koku}</em> koku`, 'tot')
@@ -781,7 +781,7 @@ function drawArrival() {
     <h1>${esc(m.name!)}</h1>
     <div class="titre">${embleme(1)}${rankIcon(m.type, 14)}<span>${m.type === 'roi' ? `Seigneur du clan ${clan}` : `${T.name} à la tête du clan ${clan}`}</span></div>
     ${n.kind === 'chateau' && m.type === 'roi' ? `<p class="recit">${esc(fr(personnage(1, m.type, m.portrait!).histoire))}</p>` : ''}
-    <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Levée ${C.leveeEnnemie(cc, n)}</span>`)}${ligne('Au combat', esc(fr(habitudes(n, army.some(e => e.type === 'roi')))))}${lame ? ligne('À reprendre', `${esc(nomArme(lame))}${lame.surnom ? `, l'arme ${deNom(esc(cc.current!.lame!.nom))},` : ''} est aux mains ${deNom(esc(porte!.name))}, ${S.TYPES[porte!.type].name.toLowerCase()}.<br>Tue-le et gagne la bataille pour la reprendre.`) : ''}${ligne('Butin', `${C.GAINS.victoire * x} koku, et ${C.GAINS.ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
+    <div class="facts">${ligne('Terrain', RELIEF[n.relief])}${ligne('Son armée', `${troupes}<span class="ren">Levée ${C.leveeEnnemie(cc, n)}</span>`)}${ligne('Au combat', esc(fr(habitudes(n, army.some(e => e.type === 'roi')))))}${lame ? ligne('À reprendre', `${esc(nomArme(lame))}${lame.surnom ? `, l'arme ${deNom(esc(cc.current!.lame!.nom))},` : ''} est aux mains ${deNom(esc(porte!.name))}, ${S.TYPES[porte!.type].name.toLowerCase()}.<br>Tue-le et gagne la bataille pour la reprendre.`) : ''}${ligne('Butin', `${C.gains(c!).victoire * x} koku, et ${C.gains(c!).ennemi * x} par ennemi vaincu${x > 1 ? ' : doublé, car ce sont ses meilleurs guerriers' : ''}${cc.genre ? `<br>Et la récolte : ${C.recolteDe(n.province)} koku après chaque victoire` : ''}`)}</div>
   </div></div>${pied('Au combat')}`);
 }
 

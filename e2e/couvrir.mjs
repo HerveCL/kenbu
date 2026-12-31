@@ -3,7 +3,7 @@
    Photos : shots/couvrir-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -25,7 +25,7 @@ async function tour(width, height) {
     for (const k of ['petits', 'coupes', 'dehors', 'croises', 'defile', 'hors']) if (r[k].length && (tient || !/dehors|defile/.test(k))) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux !== 1) dit(`${nom} : ${r.sceaux} sceau(x)`);
   };
   const camp = f => page.evaluate(f), finir = (...a) => page.evaluate(a => window.kenbuDebug.campFinish(...a), a);
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`); await clic('#toCamp');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); await armee(page); await clic('#toCamp');
   const bataille = async () => { await page.waitForSelector('[data-act=arrive]'); await clic('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); };
   await page.waitForSelector('.campagne .go'); await clic('.campagne .go'); await bataille();
 

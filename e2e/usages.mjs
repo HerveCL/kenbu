@@ -2,7 +2,7 @@
    normalement ; une seule par étape ; la page du menu ne montre que celles qu'on a croisées ; aucun réglage ne les masque. Mise en page à trois tailles. Photos : shots/usages-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome, atelier } from './serveur.mjs';
+import { serveur, lancerChrome, atelier, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -20,14 +20,14 @@ async function tour(width, height) {
     await page.click('.usage'); await photo(nom);
     const r = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), l = q('.usage'), p = q('.sheet'), n = q('.unote'), croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
       return { seules: document.querySelectorAll('.usage').length === 1, papier: l.left >= p.left && l.right <= p.right && l.bottom <= p.bottom + 1, ecran: n.left >= 0 && n.right <= innerWidth && n.top >= 0, dessus: n.bottom <= l.top,
-        libre: ![...document.querySelectorAll('.sheet button:not(.usage),.foot .ped')].some(b => !b.contains(document.querySelector('.usage')) && b.getClientRects().length && croise(b.getBoundingClientRect(), l)), lisible: [...document.querySelectorAll('.usage,.unote *')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 15 && /^"?Faustina/.test(getComputedStyle(e).fontFamily)),
+        libre: ![...document.querySelectorAll('.sheet button:not(.usage),.foot .ped')].filter(b => { /* ce qu'une colonne qui défile cache ne gêne pas */ const v = b.closest('.cgauche'); return !v || b.getBoundingClientRect().top < v.getBoundingClientRect().bottom - 1; }).some(b => !b.contains(document.querySelector('.usage')) && b.getClientRects().length && croise(b.getBoundingClientRect(), l)), lisible: [...document.querySelectorAll('.usage,.unote *')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 15 && /^"?Faustina/.test(getComputedStyle(e).fontFamily)),
         defile: (() => { const s = document.querySelector('.sheet'), u = document.querySelector('.usage'), h = s.scrollHeight; u.style.display = 'none'; const sans = s.scrollHeight; u.style.display = ''; return s.scrollHeight > s.clientHeight + 1 && h > sans; })() }; });
     for (const k of ['seules', 'papier', 'ecran', 'dessus', 'libre', 'lisible']) if (!r[k]) dit(`${nom} : ligne ou note mal placée (${k})`); if (r.defile) dit(nom + ' : la ligne fait défiler le papier');
     await page.keyboard.press('Escape'); if (await page.$('.unote') || !await page.$('.usage')) dit(nom + ' : Échap doit fermer la note, et elle seule');
   };
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); }); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   await click('#aDecouvrir'); if (await page.$('#aUsages')) dit('le menu propose une page encore vide'); await click('#aRetour');
-  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp'); await page.waitForSelector('.cmapcv');
+  await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await page.waitForSelector('.cmapcv');
   // première bataille : les trois coupes ; un clic sur « Au combat » marche du premier coup, même note ouverte
   await click('.campagne .go'); await ligne('arrivee', 'trois coupes avant le départ'); await page.click('.usage'); await page.click('.usage'); if (await page.$('.unote')) dit('un second clic sur la ligne ne referme pas la note');
   await page.click('.usage'); await page.click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle).catch(() => dit('la note ouverte bloque « Au combat »'));

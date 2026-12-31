@@ -3,7 +3,7 @@
    à trois tailles d'écran. CHRO_IMAGES=dossier : remplit les huit étapes avec c0.jpg à c7.jpg. Photos : shots/chronique-*.png */
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [], IM = process.env.CHRO_IMAGES;
 const images = IM ? Array.from({ length: 8 }, (_, i) => `${IM}/c${i}.jpg`).map(f => existsSync(f) ? readFileSync(f).toString('base64') : '') : [];
@@ -26,7 +26,7 @@ async function tour(width, height, relief) {
   // machine lente : l'image du coup n'est prête qu'une fois le rouleau ouvert ; il doit l'attendre (27/12/2026 : la gravure la remplaçait)
   if (relief) await page.addInitScript(() => { const toBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { const i = setInterval(() => { if (document.querySelector('.chro')) { clearInterval(i); toBlob.apply(this, a); } }, 50); }; });
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
-  await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp');
   await page.waitForSelector('.cmapcv'); if (!/^1538/.test(await texte('.t2'))) dit('la carte ne dit pas 1538 : ' + await texte('.t2'));
   await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
   if (relief) { // un vrai coup décisif dans la bataille de campagne : son image est gardée, avec le nom de celui qui a frappé

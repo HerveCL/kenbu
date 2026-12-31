@@ -14,3 +14,5 @@ b.pt.mo{display:inline-block;width:15px;font:700 20px/19px Faustina,serif;color:
 /* dix-sept hommes au village : des cases un peu plus serrées, pour les voir tous */
 @media(max-height:820px){.deux:is(.mdepart,.campement,.p-depart) .gh.petit{--c:44px}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .cgrille{row-gap:0}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .ho{padding:0 4px}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .ho *{line-height:1.12}}
 @media(max-width:1599px),(max-height:899px){.ens{gap:16px}.ens>span{gap:2px}.pt{width:12px;height:15px}b.pt.mo{width:12px;font-size:17px;line-height:15px}.cbmik>span{gap:9px}#campagne button.cbmik{margin-left:12px;padding-left:12px}}
+/* la plus petite fenêtre : les partants plus petits, pour voir au moins deux rangées du village */
+@media(max-height:680px){.deux:is(.mdepart,.campement,.p-depart) .gh.clair{--c:46px}.deux.campement .bas.rang{padding-block:2px}.drec.un .dtuile{min-height:0}}

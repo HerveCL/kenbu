@@ -3,7 +3,7 @@
    sa vue. Rien de coupé, rien sous 15 px, un seul sceau, à trois tailles d'écran et avec beaucoup de monde. Photos : shots/hiver-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee, avant05 } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -32,7 +32,8 @@ async function tour(width, height, relief) {
   const fermerChronique = async () => { await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfermer'); };
   const camp = (f, x) => page.evaluate(f, x), texte = s => page.textContent(s).catch(() => '');
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp');
+  await avant05(page); // l'hiver d'une campagne commencée avant la 0.5 (prétendants) ; celui des dix-huit hommes : dix-huit.mjs
   // dernière étape : un vétéran et un mort dans le clan, puis le château
   const chateau = async plus => { await page.evaluate(plus => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.koku = 50;
     c.clan[1].xp = 11; c.clan[1].batailles = 7; c.clan.slice(2).forEach(m => { m.xp = 0; }); c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Kai', batailles: 3 }); c.chronique = [{ step: 3, province: 'Kai', kind: 'bataille', clan: 'Hayate', won: true, morts: [{ name: 'Goro', type: 'soldat', portrait: 11 }], blesses: 0, phrase: 'un1' }];

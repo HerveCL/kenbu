@@ -46,6 +46,9 @@ export const GREEN_STEPS = 2;
 export const PRICES = { soldat: 5, monomi: 5, cavalier: 10, hatamoto: 10, promotion: 15, soin: 8, soinVillage: 4, arme: 4, kit: 6 };
 /** Gains : victoire, ennemi achevé, défaite (8 depuis la retraite, Hervé le 21/12/2026) ; doublés en bataille d'élite. */
 export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
+/** Le clan de dix-huit hommes ne recrute plus : ses batailles rapportent moins, sinon le trésor déborde (0.5). */
+export const GAINS_18: typeof GAINS = { victoire: 8, ennemi: 1, defaite: 6 };
+export const gains = (c: Campaign) => c.maison ? GAINS_18 : GAINS;
 /** Koku en plus quand la bataille est gagnée en remplissant son objectif (Hervé, 21/12/2026). */
 export const OBJECTIVE_KOKU = 5;
 /** Tours à tenir pour chaque objectif (l'escorte se gagne en arrivant). */
@@ -499,7 +502,7 @@ export function laisseSonArme(c: Campaign, n: MapNode, m: { type: UnitType }): b
   const rand = rng((c.seed * 307 + n.id * 53 + an * 19) >>> 0); rand(); return rand() < CHANCE_PRISE;
 }
 /** Koku par ennemi vaincu dans la bataille en cours, si elle est gagnée. */
-export const primeEnnemi = (c: Campaign) => GAINS.ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
+export const primeEnnemi = (c: Campaign) => gains(c).ennemi * (node(c, c.current!.node).kind === 'elite' ? 2 : 1);
 /** Après une défaite, ceux qui peuvent couvrir la retraite des autres : au moins une étoile, et au moins un compagnon à sauver (Hervé, 27/12/2026). Vide : rien à demander. */
 export function couvreurs(c: Campaign, g: Game, reports: CombatReport[]): Member[] {
   if (g.winner === 0) return [];
@@ -539,7 +542,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   });
   res.kills = reports.reduce((a, r) => a + r.dead.filter(d => d.owner === 1).length, 0);
   const mult = n.kind === 'elite' ? 2 : 1;
-  res.koku = won ? (GAINS.victoire + GAINS.ennemi * res.kills) * mult + (res.goal ? OBJECTIVE_KOKU : 0) : GAINS.defaite;
+  res.koku = won ? (gains(c).victoire + gains(c).ennemi * res.kills) * mult + (res.goal ? OBJECTIVE_KOKU : 0) : gains(c).defaite;
   if (won && c.genre) { res.recolte = [...prises(c), n].reduce((a, p) => a + recolteDe(p.province), 0); res.koku += res.recolte; }
   res.lordDead = res.dead.some(d => members.find(m => m.name === d.name)?.cid === c.lord);
   const tue = (m: { name?: string }) => reports.some(r => r.dead.some(d => d.owner === 1 && d.name === m.name)), porte = won && lameEnFace(c, n);

@@ -4,7 +4,7 @@
    rien ne déborde de l'écran. Captures dans shots/campagne-*.png. */
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { serveur, lancerChrome, LEGER } from './serveur.mjs';
+import { serveur, lancerChrome, LEGER, armee, avant05 } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur();
@@ -46,13 +46,12 @@ async function noOverflow(page, name, what) {
   await page.click('#aCamp'); if (await page.$('[data-add]') || await page.$$eval('.dregles .dopt', l => l.length) !== 2) note(name, 'la première page ne montre pas seulement l\'adversaire et le mode');
   await page.click('[data-cmode="honneur"]'); if (!/chaque défaite compte/.test(await page.textContent('.dregles'))) note(name, 'mode Honneur pas pris'); await page.click('[data-cmode="normal"]'); await page.click('#composer');
   if (!(await page.isVisible('#toCamp'))) note(name, 'pas de fenêtre « Nouvelle campagne »');
-  if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans clan');
-  await page.click('[data-add="cavalier"]'); await page.click('[data-add="soldat"]');
+  await armee(page, ['cavalier', 'soldat']);
   if (await page.isEnabled('#toCamp')) note(name, '« Partir en campagne » actif sans taishō');
-  await page.click('[data-add="roi"]');
+  await armee(page);
   if (!(await page.isEnabled('#toCamp'))) note(name, '« Partir en campagne » inactif avec un taishō et 6 points');
   // « Retour » ramène au mode sans perdre les hommes choisis
-  await page.click('#campBack'); if (!await page.isVisible('[data-cmode]')) note(name, '« Retour » ne ramène pas à la première page'); await page.click('#composer'); if (await page.locator('.ho:not(.libre)').count() !== 3) note(name, 'le clan est perdu en revenant en arrière');
+  await page.click('#campBack'); if (!await page.isVisible('[data-cmode]')) note(name, '« Retour » ne ramène pas à la première page'); await page.click('#composer'); if (await page.locator('.mdepart [data-part][aria-pressed="true"]').count() !== 3) note(name, 'le clan est perdu en revenant en arrière');
   await page.click('#toCamp');
   await page.waitForSelector('.cmapcv[data-painted]');
   await page.screenshot({ path: 'shots/campagne-jouee-1-carte.png' });
@@ -175,8 +174,8 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
   page.on('pageerror', e => note(vp.name, 'erreur JS ' + e.message));
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(Q + 'seed=4');
-  await page.click('#aCamp');
-  // « Nouvelle campagne » sur PC : une grande page (Hervé, 22/12/2026), sans champ de bataille visible, sans défilement, quel que soit le nombre de pions
+  await page.click(vp.mini ? '#aCamp' : '#aProv'); // le clan des trois provinces se recrute encore homme par homme
+  // la page du départ sur PC : une grande page (Hervé, 22/12/2026), sans champ de bataille visible, sans défilement, quel que soit le nombre de pions
   const page0 = async quoi => { const r = await page.evaluate(() => { const d = document.querySelector('.depart'); if (!d) return 'pas de grande page'; const b = d.getBoundingClientRect();
     if (b.width < innerWidth || b.height < innerHeight || b.left || b.top) return 'la page ne couvre pas l\'écran ' + JSON.stringify(b);
     for (const s of ['.dpage', ...(d.querySelector('.dregles') ? ['.dreg'] : d.querySelector('.dpres') ? ['.dpres'] : ['.cgauche', '.ct'])]) { const e = d.querySelector(s); if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1) return s + ' déborde ' + e.scrollHeight + '/' + e.clientHeight + ' ' + e.scrollWidth + '/' + e.clientWidth; }
@@ -193,10 +192,12 @@ for (const vp of [{ name: 'campagne-1920', width: 1920, height: 1080 }, { name: 
     if (!/taishō/.test(await page.textContent('.manque')) || await page.isEnabled('#toCamp')) note(vp.name, 'départ : la raison du bouton grisé manque');
     await page.screenshot({ path: `shots/${vp.name}-depart.png` });
     for (let i = 0; i < 6; i++) await page.click('.cret');
+    await page.goto(Q + 'seed=4'); await page.click('#aCamp'); await page.click('#composer');
   }
-  for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await armee(page, ['roi', 'soldat', 'soldat', 'soldat']);
   if (!vp.mini) await page0('clan prêt');
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); // le départ mène droit à la carte
+  await avant05(page); // le camp d'une campagne commencée avant la 0.5 ; celui des dix-huit hommes : dix-huit.mjs
   await page.screenshot({ path: `shots/${vp.name}-depart-carte.png` });
   if (/enquête|trahi|traître/i.test(await page.textContent('.campagne'))) note(vp.name, 'carte : reste de l\'enquête (retirée par Hervé, 22/12/2026)');
   // deux étapes passées (batailles gagnées sans les jouer), pour une carte avec routes et sceaux
@@ -316,7 +317,7 @@ const objectif = async ([kind, [width, height]]) => {
   const page = await ctx.newPage(); page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.goto(Q + 'seed=4'); await page.evaluate(() => { window.kenbuFast = true; });
-  await page.click('#aCamp'); await page.click('#composer'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await page.click('#aCamp'); await page.click('#composer'); await armee(page, ['roi', 'soldat', 'soldat', 'soldat']);
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, kind);
   await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]');
