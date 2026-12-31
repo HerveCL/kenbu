@@ -240,16 +240,16 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.evaluate(() => { window.kenbuFast = true; });
   { // « Bataille rapide » en une grande page de papier (Hervé, 22/12/2026)
     const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
-      return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: d.querySelector('#lvx').textContent,
+      return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: /équilibrée|voit mal les menaces|sans tricher/.test(d.textContent),
         clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.filter(b => /\d/.test(b.textContent)).length, coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1) || ad.some(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('span')); const q = r.getBoundingClientRect(); return q.height > 30 || (k => k.left < q.right + 2 && k.right > q.left - 2 && k.top < q.bottom - 6 && k.bottom > q.top)(b.querySelector('svg.rank').getBoundingClientRect()); }), pts: d.querySelector('.dban').textContent.trim() }; });
-    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || !/équilibrée/.test(p.phrase) || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de levée,2 de levée,1 de levée,1 de levée,2 de levée' || p.chiffres !== 0 || !/^Levée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
+    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || p.phrase || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de levée,2 de levée,1 de levée,1 de levée,2 de levée' || p.chiffres !== 0 || !/^Levée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
-    // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, avec sa phrase
+    // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, sans phrase dessous (Hervé, 31/12/2026)
     if (vp.name === 'difficile') {
       await page.click('#panel [data-lvl="difficile"]');
       const kept = await page.evaluate(() => [JSON.parse(localStorage.getItem('kenbu.settings.v1') || '{}').aiLevel, document.querySelector('#panel [data-lvl].on')?.dataset.lvl]);
       if (kept.join() !== 'difficile,difficile') note(vp.name, 'niveau « Difficile » non enregistré ou pas affiché : ' + kept);
-      if (!/fin des combats/.test(await page.textContent('#lvx'))) note(vp.name, 'phrase du niveau pas mise à jour après le choix « Difficile »');
+      if (/fin des combats/.test(await page.textContent('#panel .dpage'))) note(vp.name, 'phrase du niveau encore écrite sous « Difficile »');
     }
   }
   if (await page.$('#bsize') || await page.$('#kmode')) note(vp.name, 'réglages plateau 4 / kanabō A encore proposés');
