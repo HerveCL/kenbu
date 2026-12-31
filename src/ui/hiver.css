@@ -7,16 +7,12 @@ html[data-pc=N] body.en-lieu .boardwrap::after{display:none}
 .hvue{position:absolute;inset:0;z-index:-1;background:#14110f center/cover;transition:opacity .8s}.hvue.vif{opacity:0}
 .campagne.lieu::before{content:"";position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse 66vw max(46vh,380px) at 0 0,#141210f0 25%,#141210a8 58%,#14121000)}
 .carnet .kj{margin-left:10px;font:400 32px/1 "Shippori Mincho",serif;opacity:.75}
-.hg{display:grid;justify-items:center;gap:2px;width:78px;line-height:1.15}.hg b{font:700 15px/1.15 Faustina,serif}.hg .rank{color:#e08b74;margin:0}
-#campagne .hg .portrait{border:0;border-radius:0;background:url(../assets/bandeau/washi.webp) center/106% 106% no-repeat}#campagne .hg .portrait img{-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
-.hlev{white-space:nowrap;display:flex;align-items:center;gap:8px;font:400 15px/1 Faustina,serif}.hlev b{font:700 22px/1 Faustina,serif}
 /* le carnet */
 #campagne .sheet:has(.carnet){width:min(1600px,calc(100vw - 176px));height:min(910px,calc(100vh - 48px));max-height:none;padding:44px 60px 30px;overflow:hidden}
 .carnet{--por:176px;height:100%;display:flex;flex-direction:column;color:var(--sepia);font:400 17px/1.4 Faustina,serif}
 .carnet button{min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:0;text-shadow:none;text-transform:none}.carnet button:not(.btn):focus-visible,.hfl:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 .carnet p{margin:0}.carnet .rank{color:var(--bengara);margin:0}
 .hhaut{display:flex;align-items:baseline;gap:26px}.hhaut h1{flex:1}.hhaut>span{color:var(--sepia2)}
-.hpage{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:10px}
 #campagne .hfl{position:fixed;top:50%;z-index:1;width:80px;height:200px;margin-top:-100px;padding:0;display:grid;place-items:center;border:0;background:none;box-shadow:none;color:#e9dfc8;transition:transform .2s}
 .hfl svg{width:34px;height:68px}.hfl path{fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .hfl.avant{left:max(4px,calc(50vw - 888px))}.hfl.apres{right:max(4px,calc(50vw - 888px))}.hfl.avant:hover{transform:translateX(-5px)}.hfl.apres:hover{transform:translateX(5px)}
@@ -25,47 +21,16 @@ html[data-pc=N] body.en-lieu .boardwrap::after{display:none}
 .hpor::before{content:"";position:absolute;inset:6% 3% 3%;background:linear-gradient(#8f453638,#8f45365c);-webkit-mask:url(../assets/bandeau/washi.webp) center/100% 100%;mask:url(../assets/bandeau/washi.webp) center/100% 100%}
 #campagne .hpor .portrait{position:relative;display:block;width:100%!important;height:100%!important;border:0;background:none;overflow:visible;mix-blend-mode:multiply}
 .hpor.mort::before{background:#4a433c44}.hpor.mort .portrait{filter:grayscale(1)}
-.hpor.geant{--por:min(430px,46vh,25vw)}
-.hdeux{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:64px;align-items:center}.hdeux.un{grid-template-columns:minmax(0,1100px);justify-content:center}
-.hgrand{display:grid;grid-template-columns:auto minmax(0,1fr);gap:36px;align-items:center}
-#campagne .sheet .hnom{margin:0 0 4px;padding:0;border:0;font:700 42px/1.1 Faustina,serif}.hrang{display:flex;align-items:center;gap:8px;color:var(--sepia2);white-space:nowrap}
-.carnet .hrecit{margin-top:18px;font-size:22px;line-height:1.45}.carnet .hrecit.seul{margin:auto;max-width:760px;text-align:center}
-.hcote h2+*{margin-bottom:26px}
 .hparmi{--por:112px;display:flex;flex-wrap:wrap;gap:10px 14px}.hparmi button{display:grid;justify-items:center;gap:2px;width:128px;padding:0}.hparmi button:not(.on,:hover) .hpor{opacity:.55;mix-blend-mode:multiply}
-.hparmi b,.hqui b{padding:3px 14px;font:700 17px/1.25 Faustina,serif}.hparmi .on b,.hqui .on{background:var(--sepia);color:#f3ead2}.hparmi small{font-size:15px;color:var(--sepia2)}
+.hparmi b{padding:3px 14px;font:700 17px/1.25 Faustina,serif}.hparmi .on b{background:var(--sepia);color:#f3ead2}.hparmi small{font-size:15px;color:var(--sepia2)}
 .carnet .hrep{display:block;background:#4a2c180d;width:100%;padding:12px 18px;text-align:left}.hrep b{display:block;font-size:22px;line-height:1.25}.carnet .hrep:hover{background:#4a2c181f}.carnet .hrep.on{background:var(--sepia);color:#f3ead2}.hrep+.hrep{margin-top:6px}
 /* le départ */
 .carnet .hintro{font-size:22px;line-height:1.35}
-.htrois{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1.15fr);gap:22px;margin-top:12px}
-/* trois supports de valeur différente, lisibles en noir et blanc : lavis d'ombre pour ceux qui restent, feuille claire posée sur la page pour l'armée, page nue entre deux filets pour les prétendants */
-.hbloc{min-width:0;min-height:0;display:flex;flex-direction:column;padding:14px 18px 10px}
-.hbloc.reste{background:#4a2c1824;border-radius:4px}.hbloc.armee{margin:-6px 0;padding:20px 22px 14px;background:#fffaec;box-shadow:0 2px 5px #4a2c1830,0 14px 30px -10px #4a2c1875}.hbloc.neufs{border:solid #4a2c1859;border-width:1.5px 0}
-.htete{flex:none;display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:30px}#campagne .sheet .htete h2{margin:0;padding:0;border:0;font:700 22px/1.2 Faustina,serif;white-space:nowrap}.htete>span:not(.hlev){font-size:15px;color:var(--sepia2)}.htete .hlev{align-self:center}.htete .chevs{color:var(--bengara)}.htete .chevs .v{color:var(--sepia);opacity:.28}
 .hrien{margin:auto!important;color:var(--sepia2);text-align:center}
-/* la taille des portraits se déduit de la place : la plus grande qui laisse tenir toutes les cartes et leurs textes */
-.hcadre{flex:1;min-height:0;container-type:size}.hcartes{--l:23px;--por:min(var(--pmax,220px),calc(100cqw/var(--c) - 14px),calc(100cqh/var(--r) - (var(--t) + var(--e,0))*var(--l) - 16px));height:100%;display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:6px 8px;align-content:space-evenly}
-.hc{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;text-align:center}
-.hqui{display:grid;justify-items:center;gap:4px;padding:0!important}.hqui b{font-size:22px}.carnet .hrend{display:block;padding:0;line-height:inherit}.hrend b{display:block}
-.hinfos{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;max-width:100%}.hinfos .hrang{justify-content:center}
-/* deux rangées : rien ne dépasse de la feuille (30/12/2026 : les armes de la seconde rangée passaient dessous) */
-.hbloc.armee.deux{--e:2.4}.hbloc.armee{--pmax:220px}.hbloc:is(.reste,.neufs){--pmax:124px}.hbloc:is(.reste,.neufs) .hqui b{font-size:17px}.hbloc.reste .harme,.hbloc.reste .hanom small{display:none}
-.hbloc .hqui:not(:disabled):hover .hpor::before{filter:brightness(.8) saturate(1.3)}.hbloc button.hqui:not(:disabled):hover b:not(.on),.hrend:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
-.hc.non .portrait{opacity:.38;filter:grayscale(1)}.hc.non .hpor::before{opacity:.35}.carnet .hc.non{color:#4a2c18a6}.hc.non .hqui{opacity:1;cursor:not-allowed}.hc.non .rank{color:inherit}
-/* beaucoup d'hommes à Mikawa : le portrait à gauche, les mots à côté */
-.foule .hc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center;text-align:left}.foule .hqui{display:contents!important}.foule .hqui .hpor{grid-row:1/3}.foule .hqui b{align-self:end;justify-self:start;margin-left:-6px;padding:0 6px}.foule .hinfos{align-self:start;align-items:flex-start}.foule .hinfos .hrang{justify-content:flex-start;flex-wrap:wrap;gap:0 5px;font-size:15px;line-height:1.2;white-space:nowrap}.foule .hrang .et{margin:0!important;font-size:15px!important}
-.hbloc.foule{--pmax:92px}.foule .hcartes{--por:min(var(--pmax),calc(100cqw/var(--c)*.42),calc(100cqh/var(--r) - 8px))}.foule .harmeb{display:none}
-/* huit hommes ou plus : le bloc s'élargit, chevrons, sigle et étoiles sur une ligne, plaies sur la suivante ; au-delà d'une douzaine, il défile */
-.htrois.serre{grid-template-columns:minmax(0,1.4fr) minmax(0,1.5fr) minmax(0,1fr)}.serre .foule .hcadre{overflow-y:auto;scrollbar-width:thin}.serre .foule .hcartes{height:auto;min-height:100%}.serre .foule .hinfos .hrang{flex-wrap:nowrap}.serre .foule .hplaie{white-space:nowrap}.serre .foule .hplaie::before{margin-right:4px}
-.harme{display:grid;place-items:center;width:min(100%,210px);height:34px}.harme .wart{max-height:34px;object-fit:contain;mix-blend-mode:multiply}.harme .wart.yumi{height:22px}.hanom{line-height:1.2}
-.hplaie{color:#a02a20;font-weight:700;font-size:15px;line-height:1.2}.hplaie::before{content:"";display:inline-block;width:10px;height:13px;margin-right:6px;vertical-align:-1px;background:currentColor;-webkit-mask:var(--gt) center/contain no-repeat;mask:var(--gt) center/contain no-repeat;--gt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M8 0C10 5 15 9 15 13.4A7 6.6 0 0 1 1 13.4C1 9 6 5 8 0Z'/%3E%3C/svg%3E")}.hplaie.cic{color:var(--sepia2);font-weight:400}.hplaie.cic::before{display:none}.hplaie.soin{color:var(--sepia)}.hplaie.soin::before{display:none}.hplaie .pansp{margin-right:4px;vertical-align:-3px}
-.harmes{display:flex;gap:2px}.carnet .harmes .wc{display:grid;place-items:center;width:32px;height:28px;padding:0;border-radius:6px;opacity:.6}.harmes .wc:hover{background:#4a2c1812;opacity:1}.carnet .harmes .wc.on{background:var(--sepia);color:#f3ead2;opacity:1}
-.carnet .hnomme{margin-top:4px;padding:5px 14px;border-radius:4px;background:var(--sepia);color:#f3ead2;font-weight:700}.hnomme:hover{filter:brightness(1.2)}
 #campagne .carnet .foot{margin-top:8px}#campagne .carnet .ped{font-size:17px}#campagne .carnet .ped.manque,#campagne .carnet .ped .btn{color:#a02a20;font-weight:700}
 @media(max-width:1599px),(max-height:899px){
-#campagne .sheet:has(.carnet){padding:22px 40px 14px}.carnet{--por:118px}#campagne .sheet .carnet h1{font-size:32px}.carnet .hintro,.carnet .hrecit{font-size:17px}.carnet .hrecit{margin-top:12px}.hqui b,.hrep b{font-size:17px}#campagne .sheet .hnom{font-size:32px}
-.hdeux{gap:36px}.hgrand{gap:22px}.hpor.geant{--por:min(300px,42vh,22vw)}.hparmi{--por:82px;gap:6px}.hparmi button{width:100px}.hcote h2+*{margin-bottom:14px}.carnet .hrep{padding:7px 12px}
-.htete .chevs svg{width:13px}.neufs .htete>span,.serre .htete .chevs{display:none}.htrois.serre{grid-template-columns:minmax(0,1.65fr) minmax(0,1.45fr) minmax(0,1fr)}.serre .foule .hc{gap:0 5px}.armee{--e:1}.hbloc.armee.deux{--e:3}.armee .hrang{flex-wrap:wrap;row-gap:0}.armee .hrang .et{flex:0 0 100%;justify-content:center;margin:0!important}.htrois{gap:14px;margin-top:8px}.hbloc{padding:8px 12px 4px}.hbloc.armee{margin:-4px 0;padding:12px 14px 6px}.hcartes{--l:20px;gap:2px 6px}.hrang{font-size:15px;gap:5px}
-.hg{width:66px}
+#campagne .sheet:has(.carnet){padding:22px 40px 14px}.carnet{--por:118px}#campagne .sheet .carnet h1{font-size:32px}.carnet .hintro{font-size:17px}.hrep b{font-size:17px}
+.hparmi{--por:82px;gap:6px}.hparmi button{width:100px}.carnet .hrep{padding:7px 12px}
 }
 @media(prefers-reduced-motion:reduce){.hvue,.hfl{transition:none}}
 /* fin de la partie : une ligne par année ; beaucoup de morts en quatre ans, donc portraits et noms seuls au-delà de seize */
@@ -73,8 +38,6 @@ html[data-pc=N] body.en-lieu .boardwrap::after{display:none}
 #campagne .memfin.serre{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:4px 10px}#campagne .memfin.serre .portrait{width:34px!important;height:34px!important}#campagne .memfin.serre small{display:none}
 /* la plus petite fenêtre permise (1 100 × 600) : l'arme garde son nom, sans dessin ; portraits encore réduits */
 @media(max-height:719px),(max-width:1279px){
-#campagne .sheet:has(.carnet){width:calc(100vw - 120px);height:calc(100vh - 20px);padding:12px 26px 8px}.hhaut{gap:16px}.hpage{margin-top:2px}.carnet{--por:88px;line-height:1.3}.carnet .hintro{font-size:15px}.harme{display:none}.hc{gap:1px}.hrang{gap:3px}#campagne .hrang .et{font-size:15px;gap:0}.hanom{font-size:15px}
-.hbloc.armee.deux{--e:1}.htrois{gap:10px;margin-top:4px}.hbloc{padding:4px 8px 2px}.hbloc.armee{margin:0;padding:4px 10px 2px}.hcartes{--l:19px;gap:1px 4px}#campagne .sheet .htete h2{font-size:17px}.htete{min-height:22px}.htete .hlev b{font-size:17px}.htete .chevs{display:none}.carnet .harmes{gap:0}.carnet .harmes .wc{width:25px}
-.hpor.geant{--por:min(200px,34vh)}.hdeux{gap:22px}.hgrand{gap:14px}.hparmi{--por:52px;gap:2px}.hparmi button{width:88px}.hparmi b{padding:1px 6px;font-size:15px}.hcote h2+*{margin-bottom:6px}#campagne .carnet .foot{margin-top:2px}#campagne .hfl{width:50px}.hfl svg{width:24px;height:48px}
-.hg{width:56px}#campagne .hg .portrait{width:44px!important;height:44px!important}
+#campagne .sheet:has(.carnet){width:calc(100vw - 120px);height:calc(100vh - 20px);padding:12px 26px 8px}.hhaut{gap:16px}.carnet{--por:88px;line-height:1.3}.carnet .hintro{font-size:15px}
+.hparmi{--por:52px;gap:2px}.hparmi button{width:88px}.hparmi b{padding:1px 6px;font-size:15px}#campagne .carnet .foot{margin-top:2px}#campagne .hfl{width:50px}.hfl svg{width:24px;height:48px}
 }

@@ -26,7 +26,7 @@ export function placer(h: { left: number; right: number; top: number; bottom: nu
 let papier: HTMLElement | null = null, sur: Element | null = null, minuteur = 0, veille = 0, bulles: [Element, string][] = [], touche: { x: number; y: number } | null = null;
 /** L'homme sous la souris : son portrait, ou le bouton qui ne montre que lui (portrait et nom). */
 function homme(cible: Element): { hote: Element; por: HTMLElement } | null {
-  if (cible.closest('.fpart')) return null;
+  if (cible.closest('.fpart,[data-vu]')) return null; // la page standard montre déjà sa fiche entière à droite (fiche.ts)
   const direct = cible.closest<HTMLElement>('[data-vie]'), b = cible.closest('.bvisage,.bvoir')?.parentElement || cible.closest('button');
   const dans = b ? b.querySelectorAll<HTMLElement>('[data-vie]') : [], por = dans.length === 1 ? dans[0] : direct;
   return por ? { hote: b && dans.length === 1 ? b : por, por } : null;
@@ -38,7 +38,7 @@ function effacer() {
 function montrer(hote: Element, por: HTMLElement) {
   if (!hote.isConnected) { effacer(); return; }
   const [type, n] = por.dataset.vie!.split('.') as [UnitType, string], nom = por.dataset.nom!, vie = personnage(0, type, +n)?.histoire; if (!vie) return;
-  if (document.body.textContent!.includes(vie)) return; // déjà écrite sur la page (sa fiche, la galerie)
+  const page = [...document.body.children].find(e => e.contains(por)) as HTMLElement | undefined; if ((page || document.body).innerText.includes(vie)) return; // déjà écrite sur cette page (pas sur celle qu'elle recouvre) (sa fiche, la galerie)
   for (let e: Element | null = por; e && e !== hote.parentElement?.parentElement; e = e.parentElement) if (e.hasAttribute('title')) bulles.push([e, e.getAttribute('title')!]);
   hote.querySelectorAll(':is(.bvisage,.bvoir)[title]').forEach(e => bulles.push([e, e.getAttribute('title')!]));
   bulles.forEach(([e]) => e.removeAttribute('title'));

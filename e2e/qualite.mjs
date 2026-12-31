@@ -14,7 +14,7 @@ const options = async () => { await page.click('#menu'); await page.click('#aOpt
 const pose = async q => { await options(); await page.click(`[data-regle="qualite:${q}"]`); await page.screenshot({ path: `shots/qualite-options-${q}.png` }); await retour(); };
 
 await page.goto(base + '?leger&seed=5&heure=jour&saison=ete'); await page.evaluate(() => { window.kenbuFast = true; });
-await page.click('#aNew'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0); await pret();
+await page.click('#aNew'); await page.click('#composer'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0); await pret();
 const plein = await herbe(); await options(); ok(await page.textContent('[data-regle^="qualite:"].on') === 'Élevé' && await garde() === null, '« Élevé » au départ'); await retour();
 await pose('normale'); const moins = await herbe(); ok(Math.abs(moins / plein - .6) < .02, `plateau : ${moins} touffes sur ${plein}`); ok(await garde() === 'normale', 'choix gardé');
 await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await pret(); const a = await herbe(); await pose('elevee'); const A = await herbe(); ok(Math.abs(a / A - .35) < .02, `arène : ${a} touffes sur ${A}`);
@@ -28,7 +28,7 @@ const deb = await page.evaluate(() => { return ['#atelier', '#atelier [data-dit]
 await page.keyboard.press('F9'); await page.waitForSelector('#atelier', { state: 'detached' }); await page.waitForSelector('#accueil');
 
 // jeu lent : le papier vient une fois, ne couvre ni le bandeau ni un autre papier, et change de mode d'un clic
-await page.evaluate(() => localStorage.clear()); await page.goto(base + '?leger&seed=5&heure=jour&saison=ete'); await page.click('#aNew'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.click('#start').catch(() => {});
+await page.evaluate(() => localStorage.clear()); await page.goto(base + '?leger&seed=5&heure=jour&saison=ete'); await page.click('#aNew'); await page.click('#composer'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.click('#start').catch(() => {});
 await page.waitForFunction(() => window.kenbuDebug.game.phase === 'play'); await pret(); ok(!await page.$('#lent'), 'rien au premier instant');
 await page.evaluate(() => window.kenbuLent()); await page.waitForSelector('#lent');
 const p = await page.evaluate(() => { const r = document.querySelector('#lent').getBoundingClientRect(), b = document.querySelector('#actionbar').getBoundingClientRect(), t = [...document.querySelectorAll('#lent :is(h3,p,button)')]; return { bas: r.bottom <= b.top, dedans: r.right <= innerWidth && r.top > 0, petits: t.filter(e => parseFloat(getComputedStyle(e).fontSize) < 15 || !/Faustina/.test(getComputedStyle(e).fontFamily)).length }; });

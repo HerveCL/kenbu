@@ -15,7 +15,7 @@ const etat = () => page.evaluate(() => { const d = window.kenbuDebug; return { a
 await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.settings.v1', JSON.stringify({ aiLevel: 'facile', autoDouble: false })); });
 await page.reload(); await page.evaluate(() => { window.kenbuFast = true; });
 ok(!await page.$('#atelier'), 'jeu normal : pas d’atelier');
-if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+if (await page.isVisible('#aNew')) await click('#aNew'); await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
 await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d?.objets === 'ok'); await page.waitForTimeout(500);
 const avant = await garde(); ok(/"units"/.test(avant.replace(/\\/g, '')), 'une partie est sauvegardée avant d’ouvrir l’atelier');
 await page.keyboard.press('F9'); await page.waitForSelector('#atelier'); await pret(); let e = await etat(); ok(!e.arene && e.lieu, 'F9 : plateau et son lieu');

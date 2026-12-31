@@ -27,7 +27,7 @@ async function tour(width, height, relief) {
     for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 4).join(' | ')}`); if (r.sceaux !== sceaux) dit(`${nom} : ${r.sceaux} sceau(x) au lieu de ${sceaux}`);
   };
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
-  await page.goto(base + (process.env.KENBU_COMPLET === '1' ? '?seed=4' : '?leger&seed=4')); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.goto(base + (process.env.KENBU_COMPLET === '1' ? '?seed=4' : '?leger&seed=4')); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   await page.waitForSelector('#campagne > *'); return { page, dit, click, verifie };
 }
 export { tour };

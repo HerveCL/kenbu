@@ -17,7 +17,7 @@ async function tour(width, height) {
     await page.mouse.move(5, 5); await page.waitForFunction(() => [...document.querySelectorAll('.campagne .sheet img')].every(i => i.complete)); await page.waitForTimeout(400); await page.screenshot({ path: `shots/couvrir-${nom}-${width}.png` });
     const r = await page.evaluate(() => {
       const f = document.querySelector('.campagne .sheet'), b = f.getBoundingClientRect(), q = e => e.getBoundingClientRect(), vu = e => q(e).width > 0 && q(e).height > 0 && getComputedStyle(e).visibility !== 'hidden', mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`;
-      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2, blocs = [...f.querySelectorAll('.couvrir .res,.couvrir h2,.couvrir .hparmi :is(b,.hrang>*,.hplaie,small),.csort p,.foot button')];
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), croise = (x, y) => x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2, blocs = [...f.querySelectorAll('.couvrir .res,.couvrir h2,.couvrir .ho :is(.hn,.cr>*,.het>*),.couvrir .ct :is(.cn,.cvie,.csit,.car),.csort p,.foot button')];
       return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 && !/[\u3000-\u9fff]/.test(e.textContent)).map(mot), coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(mot), dehors: txt.filter(e => q(e).left < b.left || q(e).right > b.right + 1 || q(e).bottom > b.bottom + 1).map(mot),
         croises: blocs.flatMap((x, i) => blocs.slice(i + 1).filter(y => croise(q(x), q(y))).map(y => mot(x) + ' / ' + mot(y))), defile: [f, ...f.querySelectorAll('*')].filter(e => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1).map(mot),
         hors: b.top < -1 || b.bottom > innerHeight + 1 ? ['la fenêtre'] : [], sceaux: [...f.querySelectorAll('button')].filter(e => vu(e) && /143, 69, 54/.test(getComputedStyle(e, '::before').backgroundColor)).length };
@@ -25,7 +25,7 @@ async function tour(width, height) {
     for (const k of ['petits', 'coupes', 'dehors', 'croises', 'defile', 'hors']) if (r[k].length && (tient || !/dehors|defile/.test(k))) dit(`${nom} : ${k} ${r[k].slice(0, 5).join(' | ')}`); if (r.sceaux !== 1) dit(`${nom} : ${r.sceaux} sceau(x)`);
   };
   const camp = f => page.evaluate(f), finir = (...a) => page.evaluate(a => window.kenbuDebug.campFinish(...a), a);
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`); await clic('#toCamp');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`); await clic('#toCamp');
   const bataille = async () => { await page.waitForSelector('[data-act=arrive]'); await clic('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); };
   await page.waitForSelector('.campagne .go'); await clic('.campagne .go'); await bataille();
 
@@ -34,8 +34,8 @@ async function tour(width, height) {
   // un vétéran et un taishō étoilé : la question vient avant le bilan, sans dire qui est mort
   await camp(() => { const c = window.kenbuDebug.campDebug.c; c.clan[0].xp = 5; c.clan[1].xp = 12; c.clan[1].wounds = ['bras', 'cotes']; }); await finir(false); await page.waitForSelector('.couvrir'); if (await page.$('.bil')) dit('le bilan se montre avant le choix');
   const noms = await camp(() => window.kenbuDebug.campDebug.c.clan.map(m => m.name)); await verifie('personne'); if (!/Personne ne reste/.test(await texte('.csort'))) dit('un homme est désigné d\'office');
-  if (await page.$$eval('.couvrir .hparmi button:disabled', l => l.length) !== 1) dit('l\'homme sans étoile peut rester');
-  const homme = n => `.couvrir .hparmi button:has-text("${n}")`;
+  if (await page.$$eval('.couvrir .ho.non', l => l.length) !== 1) dit('l\'homme sans étoile peut rester');
+  const homme = n => `.couvrir .ho:has-text("${n}")`;
   await clic(homme(noms[1])); await verifie('choisi'); if (!(await texte('.csort')).includes(noms[1] + ' reste.')) dit('le choix ne se lit pas : ' + await texte('.csort'));
   await clic(homme(noms[0])); if (!/taishō/.test(await texte('.csort'))) dit('rien ne dit que c\'est le taishō'); await clic(homme(noms[0])); if (!/Personne ne reste/.test(await texte('.csort'))) dit('un second clic ne renonce pas'); await clic(homme(noms[1]));
   // la graine où il ne revient pas : les autres rentrent tous

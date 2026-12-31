@@ -22,6 +22,7 @@ export const presentation = (consigne: string) => `<p class="pvide">${consigne}<
 /** Petit papier sous une tuile, sans visage : l'homme qu'on recrute en aura un autre (Hervé, 28/12/2026) ; `raison` : pourquoi on ne peut pas recruter cette troupe. */
 export const papierTroupe = (t: S.UnitType, raison: string) => `<div class="dbulle" role="tooltip" id="bulle-${t}"><div>${texte(t)}${raison ? `<em>${raison}</em>` : ''}</div></div>`;
 
-/** Kamon, le seigneur du clan, dans la colonne de gauche des deux campagnes (choix A d'Hervé, 27/12/2026) : on comprend, en choisissant ses hommes, qu'il commande et que le taishō est son général.
- *  Il reste affiché une fois le clan complet. Ne jamais écrire qu'il « ne combat pas » : il dirige la bataille. */
-export const seigneur = () => `<div class="dkamon"><span class="dpor">${portraitHtml({ owner: 0, type: 'roi', portrait: KAMON }, 120, false, true)}</span><div><b>Fujikawa Kamon</b><small>Daimyō, le seigneur du clan</small><span>Il commande et dirige la bataille. Le taishō mène ses hommes au combat.</span></div></div>`;
+export const portraitKamon = () => `<span class="dpor">${portraitHtml({ owner: 0, type: 'roi', portrait: KAMON }, 120, false, true)}</span>`;
+/** Kamon, le seigneur du clan, en grand sur la première page des deux campagnes, en petit sur la composition du clan (choix A d'Hervé, 27/12/2026) : on comprend qu'il commande et que le taishō est son général.
+ *  Ne jamais écrire qu'il « ne combat pas » : il dirige la bataille. */
+export const seigneur = () => `<div class="dkamon">${portraitKamon()}<div><b>Fujikawa Kamon</b><small>Daimyō, le seigneur du clan</small><span>Il commande et dirige la bataille. Le taishō mène ses hommes au combat.</span></div></div>`;

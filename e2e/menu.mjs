@@ -14,7 +14,7 @@ const ouvrir = async (taille, essai, reglages = {}) => {
 };
 const etat = page => page.evaluate(() => { const d = window.kenbuDebug, A = d.arena?.A; return JSON.stringify([d.game.turn, d.game.turnCount, d.game.units.map(u => [u.id, u.q, u.r, u.hp]), A && [A.active, A.fighters?.map(f => [f.id, f.x, f.y, f.hp])]]); });
 const ids = page => page.evaluate(() => [...document.querySelectorAll('#accueil button')].map(b => b.id).join());
-const commencer = async page => { await page.click('#aNew'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); };
+const commencer = async page => { await page.click('#aNew'); await page.click('#composer'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); };
 
 /** Mise en page de l'accueil, de « Découvrir » ou d'une liste de parties : tout à l'écran, rien de coupé ni de superposé, bonne police, et le bon nombre de sceaux. */
 const range = async (page, nom, sceaux) => {
@@ -31,7 +31,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)); await range(page, nom + ' premier lancement', 0); await page.screenshot({ path: `shots/${nom}-premier.png` });
   // une campagne commencée, puis une partie en cours
-  await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#aCamp'); await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.keyboard.press('Escape'); if (!await page.isVisible('#accueil') || !/^aCont,aCamp,/.test(await ids(page))) note(nom, 'Échap sur la carte ne ramène pas à l\'accueil ' + await ids(page));
   await commencer(page); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar'));
   const avant = await etat(page); await page.evaluate(() => { window.kenbuPC = { quitter() { window.quitte = 1; }, plein(v) { window.pl = v; }, estPlein: () => !!window.pl }; });
@@ -58,7 +58,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.keyboard.press('Escape'); await page.click('#aNew'); if (!/en ce moment/.test(await texte(page, '.lparties'))) note(nom, 'la partie en pause n\'est pas signalée ' + await texte(page, '.lparties'));
   await range(page, nom + ' liste rapide', 0); await page.screenshot({ path: `shots/${nom}-rapide.png` }); await page.click('.lgo'); if (await page.isVisible('#accueil') || await etat(page) !== avant) note(nom, 'cliquer sur la partie en pause ne ramène pas exactement à elle');
   // une autre partie : l'ancienne se reprend toujours, tant que la nouvelle n'a pas commencé
-  await page.keyboard.press('Escape'); await page.click('#aNew'); await page.click('#aNeuf'); if (!await page.isVisible('#randClan')) note(nom, '« Nouvelle bataille » ne mène pas à la composition du clan');
+  await page.keyboard.press('Escape'); await page.click('#aNew'); await page.click('#aNeuf'); if (!await page.isVisible('#composer')) note(nom, '« Nouvelle bataille » ne mène pas à la composition du clan');
   await page.keyboard.press('Escape'); if (!/^aCont,/.test(await ids(page)) || !/^Bataille rapide, tour/.test(await texte(page, '#aCont + .accou'))) note(nom, 'la partie laissée n\'est plus proposée ' + await texte(page, '.accbtns'));
   // trois campagnes, la dernière jouée en haut : plus de place pour une quatrième
   await page.evaluate(() => { const k = 'kenbu.campagne.v1', c = JSON.parse(localStorage.getItem(k)), J = 864e5; [[2, 3], [3, 7]].forEach(([n, etape]) => { const b = { ...c, step: etape, path: [c.nodes.find(x => x.step === etape).id], cle: n, date: Date.now() - n * J, mode: 'honneur', annee: 2, annees: [{ annee: 1, gagnee: true, rival: 'Kurogane' }] }; localStorage.setItem(k + '.' + n, JSON.stringify(b)); }); });
@@ -77,7 +77,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
 { // trois vraies campagnes, menées l'une après l'autre : chacune garde sa place, « Continuer » suit la dernière jouée, et effacer celle qui est en pause l'arrête
   const page = await ouvrir({ width: 1366, height: 768 }, 'plan'), nom = 'trois campagnes'; await page.evaluate(() => { window.kenbuFast = true; });
   const graines = () => page.evaluate(() => ['', '.2', '.3'].map(k => { const c = JSON.parse(localStorage.getItem('kenbu.campagne.v1' + k) || 'null'); return c && [c.cle, c.clan.length, !!c.current].join(':'); }));
-  for (const n of [1, 2, 3]) { await page.click('#aCamp'); if (n > 1) await page.click('#aNeuf'); await page.click('[data-add="roi"]'); for (let i = 1; i < n; i++) await page.click('[data-add="soldat"]'); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await page.keyboard.press('Escape'); }
+  for (const n of [1, 2, 3]) { await page.click('#aCamp'); if (n > 1) await page.click('#aNeuf'); await page.click('#composer'); await page.click('[data-add="roi"]'); for (let i = 1; i < n; i++) await page.click('[data-add="soldat"]'); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await page.keyboard.press('Escape'); }
   const g = await graines(); if (g.map(x => x?.split(':')[1]).join() !== '1,2,3') note(nom, 'mal rangées : ' + g);
   await page.click('#aCamp'); await page.click('[data-partie="0"]'); await page.waitForSelector('.cmapcv[data-painted]'); await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); await page.click('[data-act=arrive]'); await page.waitForSelector('#autoPlace');
   if ((await graines()).slice(1).join() !== g.slice(1).join()) note(nom, 'jouer l\'une change les autres'); await page.keyboard.press('Escape'); if (!/^Campagne, placement/.test(await texte(page, '#aBack + .accou'))) note(nom, 'pause mal annoncée : ' + await texte(page, '.accbtns'));
@@ -98,7 +98,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   // partie quittée pendant que l'adversaire joue : rien de l'ancienne ne continue dans la nouvelle
   await page.keyboard.press('Escape'); await page.click('#aNew'); await page.click('#aNeuf'); await page.waitForTimeout(2500); if (await page.evaluate(() => window.kenbuDebug.game.phase !== 'setup' || !!window.kenbuDebug.arena)) note('nouvelle partie', 'l\'ancienne continue dessous');
   // menu ouvert en plein combat, joué en automatique
-  await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.evaluate(() => { window.kenbuFast = true; document.getElementById('start').click(); }); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar').offsetHeight);
+  await page.click('#composer'); await page.click('#randClan'); await page.click('#toPlace'); await page.click('#autoPlace'); await page.evaluate(() => { window.kenbuFast = true; document.getElementById('start').click(); }); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar').offsetHeight);
   await page.evaluate(() => { window.kenbuFast = false; window.kenbuDebug.arenaTest('plaine'); }); await page.waitForSelector('#aAuto'); await page.click('#aAuto'); await page.waitForTimeout(700);
   await page.keyboard.press('Escape'); if (!/combat en cours/.test(await page.textContent('#accueil'))) note('arène', 'le menu ne dit pas qu\'un combat est en cours'); await page.keyboard.press('Escape'); await pause('arène'); await page.close();
 }

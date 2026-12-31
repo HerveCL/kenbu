@@ -11,7 +11,7 @@ const page = await (await browser.newContext({ viewport: { width: 1600, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=' + (process.env.HEURE || 'jour') + '&cam=non'); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
 /** Pose trois pions contre deux ; c'est au premier des tiens de jouer. Chaque pion : [type, arme, x, y, options]. */
 const scene = async (moi, lui) => {
   await page.evaluate(() => { window.kenbuFast = true; window.kenbuDebug.arenaTest('plaine'); });

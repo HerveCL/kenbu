@@ -15,8 +15,8 @@ const sons = () => page.evaluate(() => window.kenbuDebug.sonsVus.map(v => v.k)),
 const attend = (l, quoi) => { pas(quoi); return page.waitForFunction(l => l.every(k => window.kenbuDebug.sonsVus.some(v => k.split('|').includes(v.k))), l).catch(async () => note(quoi, `manque un de ${l.join(', ')} ; joués : ${[...new Set(await sons())].join(' ')}`)); };
 
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5');
-await page.hover('#randClan'); await page.waitForTimeout(300); if ((await sons()).length) note('survol', 'un bouton survolé ne doit faire aucun bruit');
-await click('#randClan'); await attend(['B1|B2|B6'], 'boutons');
+await page.hover('#composer'); await page.waitForTimeout(300); if ((await sons()).length) note('survol', 'un bouton survolé ne doit faire aucun bruit');
+await click('#composer'); await click('#randClan'); await attend(['B1|B2|B6'], 'boutons');
 const p = await page.evaluate(() => window.kenbuDebug.sonPret());
 if (p.etat !== 'running' || !(p.duree > 20)) note('bande', 'non chargée ou navigateur muet ' + JSON.stringify(p));
 
@@ -65,6 +65,6 @@ await vider(); await click('#aAuto'); await attend(['A25'], 'combat automatique'
 await page.close();
 { const p2 = await (await browser.newContext({ viewport: { width: 1366, height: 768 }, isMobile: true, hasTouch: true })).newPage(); p2.setDefaultTimeout(T);
   await p2.goto(base + '?leger&notuto&seed=5'); if (await p2.evaluate(() => matchMedia('(pointer:fine)').matches)) note('écran tactile', 'mise en place du test inopérante');
-  await p2.click('#randClan'); const q = await p2.evaluate(() => window.kenbuDebug.sonPret()); if (q.etat !== 'running' || !(q.duree > 20)) note('écran tactile', 'muet ' + JSON.stringify(q)); }
+  await p2.click('#composer'); await p2.click('#randClan'); const q = await p2.evaluate(() => window.kenbuDebug.sonPret()); if (q.etat !== 'running' || !(q.duree > 20)) note('écran tactile', 'muet ' + JSON.stringify(q)); }
 if (errors.length) { console.log(errors.length + ' erreur(s)'); } else console.log('✓ bruitages : boutons, tour, volume, pas, coups et fin de combat');
 await browser.close(); await stop?.(); process.exit(errors.length ? 1 : 0);

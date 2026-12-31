@@ -1,17 +1,6 @@
-/* Kenbu – « Qui couvre la retraite ? » (couvrir.ts) : tailles 42 / 22 / 17 / 15, homme choisi en sépia plein, un seul sceau. */
-#campagne .sheet:has(.couvrir){width:min(1240px,calc(100vw - 40px))}
-.couvrir{color:var(--sepia);font:400 17px/1.35 Faustina,serif}.couvrir .rank{color:var(--bengara);margin:0}
-#campagne .sheet .couvrir h2{margin:0 0 14px;padding:0;border:0;font:700 22px/1.2 Faustina,serif}
-.couvrir .hparmi{--por:148px;justify-content:center;gap:12px 18px}
-.couvrir .hparmi button{width:178px;min-height:0;align-content:start;border:0;background:none;box-shadow:none;color:inherit;font:inherit;letter-spacing:0;text-shadow:none;text-transform:none;cursor:pointer}
-.couvrir .hparmi button:not(:disabled) .hpor{opacity:1}.couvrir .hparmi button:not(:disabled,.on):hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
-.couvrir .hparmi button:disabled{cursor:not-allowed;color:#4a2c18b0;opacity:1}.couvrir .hparmi button:disabled .hpor{opacity:.4;filter:grayscale(1)}
-.couvrir .hparmi button:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
-.csort{margin-top:22px;text-align:center}.csort p{margin:0}.csort p:first-child{font-size:22px;line-height:1.36}.csort p+p{margin-top:4px;color:var(--sepia2)}
-/* étoiles sur leur propre ligne, pour que les rangs ne se touchent jamais ; nombreux, tous sur une seule rangée */
-.couvrir .hrang{flex-wrap:wrap;justify-content:center;row-gap:0}.couvrir .hrang .et{flex:0 0 100%;justify-content:center;text-align:center;margin:0!important}
-.couvrir .foule{--por:112px;gap:0 2px}.couvrir .foule button{width:min(150px,calc((100vw - 170px) / 7))}
-@media(max-height:820px){.couvrir .hparmi{--por:104px;gap:6px 10px}.couvrir .hparmi button{width:150px}.couvrir .foule{--por:92px;gap:0 2px}.couvrir .foule button{width:min(150px,calc((100vw - 170px) / 7))}.csort{margin-top:12px}}
-@media(max-height:700px){#campagne .sheet:has(.couvrir){padding:22px 40px 18px}.couvrir .sealbig{width:84px;height:84px}#campagne .sheet .couvrir h2{margin-bottom:6px}.couvrir .hparmi{--por:88px}}
+/* Kenbu – « Qui couvre la retraite ? » (couvrir.ts) : la page standard des hommes (fiche.css) ; en bas, ce qui va se passer et un seul sceau. */
+.cbas{flex:none;display:flex;align-items:center;justify-content:space-between;gap:30px;padding-top:12px;border-top:1px solid #4a2c1833}.cbas .fb{flex:none;display:flex;align-items:center;gap:22px}
+#campagne .csort p{margin:0;font-size:17px;color:var(--sepia2)}#campagne .csort p:first-child{font-size:22px;line-height:1.36;color:var(--sepia)}
+@media(max-width:1599px),(max-height:899px){.cbas{padding-top:6px}#campagne .csort p:first-child{font-size:17px}#campagne .csort p{font-size:15px}}
 /* bilan : celui qui est resté pour les autres */
 #campagne .card .tenu{display:block;margin-top:2px;font:400 15px/1.35 Faustina,serif;color:var(--sepia)}

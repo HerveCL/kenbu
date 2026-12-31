@@ -73,10 +73,18 @@ async function tour(width, height) {
   await page.click('.rchap button:nth-child(3)'); if (await chapitre() !== 3) regles('clic sur un nom de chapitre'); await page.click('#tPrev'); if (await chapitre() !== 2) regles('flèche de gauche');
   await page.keyboard.press('Escape'); if (await page.isVisible('#modal') || await page.$('#modalBody video')) regles('Échap ne ferme pas les règles');
   await click('#aRetour'); await click('#aNew'); await verifie('premiere-bataille', '#modalBody', 1); await click('#guideNon'); if (await page.isVisible('#modal')) regles('elles s\'ouvrent toutes seules (retiré le 26/12/2026)');
+  // d'abord l'adversaire, seul sur sa page, puis le clan (demande d'Hervé, 31/12/2026)
+  await verifie('partie-reglages', '.dpage', 1); await click('[data-lvl=difficile]');
+  if (await page.$('[data-add],.ho')) note('partie' + suf, 'le clan se compose déjà sur la page de la difficulté');
+  if (await page.$('[data-regle^="cmode:"]')) note('partie' + suf, 'combats automatiques encore proposés (retirés par Hervé, 27/12/2026)');
+  if (await page.$('[data-regle^="terr:"]') || /Plaine seulement/.test(await page.textContent('.dpage'))) note('partie' + suf, 'le choix des terrains est encore proposé (retiré par Hervé, 23/12/2026)');
+  const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: s.aiLevel, on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
+  if (etat.s !== 'difficile' || etat.on !== 'Difficile' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
+  await click('#composer'); if (await page.$('[data-lvl]')) note('partie' + suf, 'la difficulté est encore sur la page du clan');
   await verifie('partie-vide', '.dpage', 0);
-  { // clan vide : les cinq troupes se présentent, chacune sous sa tuile, sans rien toucher (choix A d'Hervé, 26/12/2026)
+  { // clan vide : les cinq troupes se présentent, chacune juste au-dessus de sa tuile, sans rien toucher (choix A d'Hervé, 26/12/2026)
     const t = page.viewportSize(), colonnes = async l => { for (const m of await page.evaluate(() => { const e = [], q = x => x.getBoundingClientRect(), pied = q(document.querySelector('.dpied')).top; for (const d of document.querySelectorAll('.dpres [data-pres]')) { const n = d.dataset.pres, a = q(document.querySelector(`[data-add=${n}]`)), b = q(d);
-      if (Math.abs(a.left - b.left) > 2 || Math.abs(a.right - b.right) > 2) e.push(n + ' : pas sous sa tuile'); if (b.top - q(document.querySelector('.pvide')).bottom > 40) e.push(n + ' : grand vide sous la consigne'); if (b.bottom > pied) e.push(n + ' : passe sur les boutons du bas'); if (d.scrollWidth > d.clientWidth + 1) e.push(n + ' : texte trop large'); if (!d.querySelector('b + small') || !document.querySelector(`[data-add=${n}]`).textContent.startsWith(d.querySelector('b').textContent)) e.push(n + ' : le nom japonais de la tuile manque sous la tuile'); if (d.querySelector('img,.portrait,.dpor')) e.push(n + ' : un portrait, qui ne serait pas celui de l\'homme recruté'); } return document.querySelectorAll('.dpres [data-pres]').length === 5 ? e : ['pas cinq troupes']; })) note('troupes' + suf + ' ' + l, m); };
+      if (Math.abs(a.left - b.left) > 2 || Math.abs(a.right - b.right) > 2) e.push(n + ' : pas au-dessus de sa tuile'); if (b.top - q(document.querySelector('.pvide')).bottom > 40) e.push(n + ' : grand vide sous la consigne'); if (b.bottom > a.top || a.bottom > pied) e.push(n + ' : passe sur les tuiles ou les boutons du bas'); if (d.scrollWidth > d.clientWidth + 1) e.push(n + ' : texte trop large'); if (!d.querySelector('b + small') || !document.querySelector(`[data-add=${n}]`).textContent.startsWith(d.querySelector('b').textContent)) e.push(n + ' : le nom japonais de la tuile manque'); if (d.querySelector('img,.portrait,.dpor')) e.push(n + ' : un portrait, qui ne serait pas celui de l\'homme recruté'); } return document.querySelectorAll('.dpres [data-pres]').length === 5 ? e : ['pas cinq troupes']; })) note('troupes' + suf + ' ' + l, m); };
     await colonnes(t.width); await page.setViewportSize({ width: 1100, height: 640 }); await colonnes(1100); await page.screenshot({ path: 'shots/fenetres-troupes-1100.png' }); await page.setViewportSize(t);
   }
   await click('[data-add=roi]'); await click('[data-add=cavalier]'); await verifie('partie-5', '.dpage', 0);
@@ -89,7 +97,7 @@ async function tour(width, height) {
   { // petit papier au survol : jamais sur l'homme qu'on vient de recruter, puis pour toute tuile, avec la raison si on ne peut pas ; entier dans la page
     if (await page.$('.dpres')) note('troupes' + suf, 'la présentation reste une fois le clan commencé');
     const vus = () => page.evaluate(() => [...document.querySelectorAll('.dbulle')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.id).join());
-    await page.click('.dpion .dret >> nth=1'); await page.hover('[data-add=soldat]'); if (await vus() !== 'bulle-soldat') note('troupes' + suf, 'pas de petit papier au survol : ' + await vus());
+    await page.click('[data-pion="1"]'); await page.click('.cret'); await page.hover('[data-add=soldat]'); if (await vus() !== 'bulle-soldat') note('troupes' + suf, 'pas de petit papier au survol : ' + await vus());
     await page.click('[data-add=cavalier]'); if (await vus()) note('troupes' + suf, 'le petit papier cache l\'homme qu\'on vient de recruter');
     for (const k of ['roi', 'cavalier', 'soldat', 'monomi', 'hatamoto']) { await page.hover(`[data-add=${k}]`, { force: true }); await page.waitForTimeout(500); const v = await vus(); if (v !== 'bulle-' + k) note('troupes' + suf, `survol de ${k} : « ${v} »`);
       const r = await page.evaluate(k => { const b = document.getElementById('bulle-' + k), q = b.getBoundingClientRect(), p = document.querySelector('.dpage').getBoundingClientRect(); return { visage: !!b.querySelector('.dpor'), dedans: q.left >= p.left && q.right <= p.right, raison: /levée ne suffit/.test(b.textContent), non: document.querySelector(`[data-add=${k}]`).disabled }; }, k);
@@ -99,12 +107,7 @@ async function tour(width, height) {
   }
   if (!/il t'en reste 1/.test(await page.textContent('.manque'))) note('partie' + suf, 'la raison du sceau grisé manque');
   await click('[data-add=soldat]'); await verifie('partie', '.dpage', 1);
-  for (let i = 0; i < 3; i++) await click('.dret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
-  await click('[data-lvl=difficile]');
-  if (await page.$('[data-regle^="cmode:"]')) note('partie' + suf, 'combats automatiques encore proposés (retirés par Hervé, 27/12/2026)');
-  if (await page.$('[data-regle^="terr:"]') || /Plaine seulement/.test(await page.textContent('.dpage'))) note('partie' + suf, 'le choix des terrains est encore proposé (retiré par Hervé, 23/12/2026)');
-  const etat = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('kenbu.settings.v1')); return { s: s.aiLevel, on: [...document.querySelectorAll('.dopt .on')].map(b => b.textContent.replace(/[●○]/g, '')).join(), t: new Set(Object.values(window.kenbuDebug.game.terrain)).size }; });
-  if (etat.s !== 'difficile' || etat.on !== 'Difficile' || etat.t < 2) note('partie' + suf, 'choix mal pris en compte ' + JSON.stringify(etat));
+  for (let i = 0; i < 3; i++) await click('.cret'); await click('[data-add=roi]'); for (let i = 0; i < 3; i++) await click('[data-add=soldat]'); await verifie('partie-4pions', '.dpage', 1);
   await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0);
   await click('#menu'); await click('#aOpt'); for (const o of ['son', 'affichage', 'raccourcis', 'langue', 'partie']) { await click(`[data-onglet=${o}]`); await verifie('options-' + o, '#modalBody', 1); }
   await click('[data-onglet=apropos]'); await verifie('options-apropos', '#modalBody', 1); await click('#voirLicences');
@@ -118,10 +121,10 @@ async function tour(width, height) {
   // campagne : départ, carte, arrivée, bilan, camp, sanctuaire, fin
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); }); await click('#aCamp');
   // Kamon, le daimyō, se présente avant et après le recrutement, bien plus grand que ses hommes ; jamais « ne combat pas » (Hervé, 27/12/2026)
-  const kamon = async quand => { const k = await page.evaluate(() => { const e = document.querySelector('.dkamon'), l = x => document.querySelector(x)?.getBoundingClientRect().width || 0; return { dit: e?.textContent || '', lui: l('.dkamon .dpor'), eux: l('.dclan .dpor') }; });
-    if (!/Fujikawa Kamon.*Daimyō, le seigneur du clan/.test(k.dit) || /combat(tre)? pas/.test(k.dit) || k.lui < k.eux) note('kamon' + suf, `mal présenté (${quand}) ${JSON.stringify(k)}`); };
-  await verifie('campagne-vide', '.dpage', 0); await kamon('clan vide');
-  for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('campagne', '.dpage', 1); await kamon('clan prêt'); await click('#toCamp');
+  const kamon = async quand => { const k = await page.evaluate(() => { const e = document.querySelector('.dkamon,.dtete'), l = x => document.querySelector(x)?.getBoundingClientRect().width || 0; return { dit: e?.textContent || '', lui: l('.dkamon .dpor,.dtete .dpor'), eux: l('.dclan .ho .cpor') }; });
+    if (!/Fujikawa Kamon.*daimyō/i.test(k.dit) || /combat(tre)? pas/.test(k.dit) || k.lui < k.eux) note('kamon' + suf, `mal présenté (${quand}) ${JSON.stringify(k)}`); };
+  await verifie('campagne-reglages', '.dpage', 1); await kamon('réglages');
+  await click('#composer'); await verifie('campagne-vide', '.dpage', 0); await kamon('clan vide'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('campagne', '.dpage', 1); await kamon('clan prêt'); await click('#toCamp');
   const S = '.campagne .sheet'; await page.waitForSelector('.cmapcv[data-painted]');
   const enc = await page.evaluate(() => { const b = document.querySelector('.campagne .cband'), r = b.getBoundingClientRect(); return { bas: Math.abs(r.bottom - innerHeight) < 1 && r.left === 0, encre: /encre/.test(getComputedStyle(b, '::before').backgroundImage), petits: [...b.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).map(e => e.textContent) }; });
   if (!enc.bas || !enc.encre || enc.petits.length) note('carte' + suf, 'bandeau pas en lavis d\'encre ' + JSON.stringify(enc)); await page.screenshot({ path: `shots/fenetres-carte${suf}.png` });
@@ -156,7 +159,7 @@ async function tour(width, height) {
   if (blesses.map(x => x.conv).join('|') !== '−2||−1' + '|'.repeat(blesses.length - 3) || blesses.map(x => x.rentrer).join() !== blesses.map((_, i) => i < 3).join() || blesses.some(x => x.rentrer === x.corbeille) || chefCv.rentrer || chefCv.conv !== '−1') note('camp-convalescents' + suf, JSON.stringify(cv));
   const place = cv.findIndex(x => x.plaies === 2), pv = cv[place].pv, cible = `.campement .ho >> nth=${place}`; await page.click(cible); await page.hover('.campement .ct [data-act=heal]'); await page.screenshot({ path: `shots/fenetres-camp-soigner${suf}.png` }); await page.click('.campement .ct [data-act=heal]'); cv = await conv();
   if (cv[place].conv !== '−1' || cv[place].plaies !== 1 || +cv[place].pv !== +pv - 1) note('camp-convalescents' + suf, `soin sans convalescence ${pv} ${JSON.stringify(cv[place])}`);
-  const R = '.campement .ct [data-act=repos]', reste = () => page.locator('.campement .ho:not(.libre)').count(); await page.click(cible); await page.click(R); if (await reste() !== cv.length) note('camp-convalescents' + suf, 'renvoyé à Mikawa sans second clic'); await page.screenshot({ path: `shots/fenetres-camp-rentrer${suf}.png` }); await page.click(R);
+  const R = '.campement .ct [data-act=repos]', reste = () => page.locator('.campement .gh:first-child .ho:not(.libre)').count(); await page.click(cible); await page.click(R); if (await reste() !== cv.length) note('camp-convalescents' + suf, 'renvoyé à Mikawa sans second clic'); await page.screenshot({ path: `shots/fenetres-camp-rentrer${suf}.png` }); await page.click(R);
   if (await reste() !== cv.length - 1 || !await page.evaluate(() => window.kenbuDebug.campDebug.c.village?.some(m => m.repos))) note('camp-convalescents' + suf, 'le blessé n\'est pas rentré à Mikawa');
   await page.evaluate(av => { const d = window.kenbuDebug.campDebug, c = d.c; for (const k of Object.keys(c)) delete c[k]; Object.assign(c, JSON.parse(av)); d.goto('camp'); }, sauve);
   await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.results[c.path[c.path.length - 1]] = 'defaite'; d.goto('camp'); });
