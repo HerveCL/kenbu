@@ -17,7 +17,7 @@ import { dernier, esc, etoiles, parRang, reponseHommes } from './hommes';
 import { type Homme, batailles, caseHomme, caseLibre, cinqArmes, deuxVolets, enTete, fiche, geste, groupe, ligne } from './fiche';
 import { chevIcon, kokuIcon, rankIcon } from './pictos';
 import * as M from '../engine/maison';
-import { titreMarche, titreMikawa } from './maison';
+import { levee as leveeNote, titreMarche, titreMikawa } from './maison';
 import { weaponPicto } from './weaponArt';
 import imgVillage from '../assets/campagne/hiver-mikawa.webp';
 
@@ -105,10 +105,11 @@ export function departHtml(c: Campaign, vue: string | null, ouvert: number | nul
       dit: trop ? 'La levée ne suffit pas : laisse d\'abord un homme à Mikawa' : m.neuf && !c.maison ? `Un clic : ${esc(m.name)} redevient prétendant` : on ? 'Il part. Un clic : il reste à Mikawa' : 'Il reste. Un clic : il part' }); };
   const neufs = pr.map(p => { const trop = S.TYPES[p.type].cost > libre;
     return caseHomme({ ...p, portrait: p.portrait!, weapon: 'katana' }, { cle: cleP(p.type), attrs: trop ? `data-act="voir" data-cid="${cleP(p.type)}"` : `data-act="appeler" data-type="${p.type}"`, vu: cleP(p.type) === vu, pale: trop, etat: p.xp ? etoiles(p.xp) : '', dit: trop ? 'La levée ne suffit pas' : 'Un clic : il part avec l\'armée' }); });
-  const j = c.hiver!.jeune, seul = j && !j.cid ? [caseHomme({ ...j, portrait: j.portrait!, weapon: 'katana' }, { cle: 'jeune', attrs: 'data-act="voir" data-cid="jeune"', vu: vu === 'jeune', etat: j.xp ? etoiles(j.xp) : '', dit: 'Un clic : sa fiche' })] : [];
+  const j = c.hiver!.jeune, seul = j && !j.cid ? [caseHomme({ ...j, portrait: j.portrait!, weapon: 'katana' }, { cle: 'jeune', attrs: 'data-act="voir" data-cid="jeune"', vu: vu === 'jeune', etat: j.xp ? etoiles(j.xp) : undefined, dit: 'Un clic : sa fiche' })] : [];
   const foule = reste.length > 5, mi = !!c.maison;
   return `<div class="carnet p-depart deux${part.length > 4 || foule ? ' serre' : ''}"><p class="hintro">${chef ? `Ton armée n'a plus de taishō : nomme un de tes hommes, ${c.maison ? 'ou choisis ton second général' : 'ou prends celui qui se propose'}.` : 'Choisis qui part au printemps. Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
-    ${deuxVolets(groupe([...part.map(tuile), ...(libre ? [caseLibre] : [])], 5, { titre: mi ? titreMarche('Partent au printemps') : 'Partent au printemps', note: levee(c), cls: 'clair' })
+    ${deuxVolets(groupe([...part.map(tuile), ...(libre ? [caseLibre] : [])], 5, { titre: mi ? titreMarche('Partent au printemps') : 'Partent au printemps', note: mi ? leveeNote(A.leveeDepart(c), capFor(0)) : levee(c), cls: 'clair' })
+      + (seul.length ? groupe(seul, 5, { titre: 'Un jeune du village se présente', cls: 'petit' }) : '')
       + groupe(reste.map(tuile), foule ? 4 : 5, { titre: mi ? titreMikawa('Restent à Mikawa') : 'Restent à Mikawa', cls: foule ? 'petit' : '', vide: l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.' })
-      + (mi ? (seul.length ? groupe(seul, 5, { titre: 'Un jeune du village se présente', cls: 'petit' }) : '') : groupe(neufs, 5, { titre: 'Les prétendants', note: pr.some(p => p.xp) ? 'Un seul a déjà combattu' : 'N\'ont jamais combattu', cls: 'neufs' })), ficheDepart(c, vu, ouvert))}</div>`;
+      + (mi ? '' : groupe(neufs, 5, { titre: 'Les prétendants', note: pr.some(p => p.xp) ? 'Un seul a déjà combattu' : 'N\'ont jamais combattu', cls: 'neufs' })), ficheDepart(c, vu, ouvert))}</div>`;
 }

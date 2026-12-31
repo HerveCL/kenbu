@@ -91,6 +91,6 @@ export function reponsesOrdre(c: Campaign, s: SceneOrdre): string {
   if (!estChoix(s)) return '';
   const non = refuse(c, s);
   if (s === 'vivres') return reponse('oui', 'Acheter le riz', `${VIVRES} koku ${kokuIcon(15)}. Tu en as ${c.koku}.`, non && `${VIVRES} koku ${kokuIcon(15)}. Il te manque ${VIVRES - c.koku} koku.`) + reponse('non', 'Réduire les rations', 'PV −1 pour chaque homme à la prochaine bataille.');
-  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', `Le dernier ennemi aura une levée de plus. ${enRenom(s, 'oui')}`) + reponse('non', 'Emmener les porteurs maintenant', `Ni recrue ni soin au dernier camp. ${enRenom(s, 'non')}`);
+  if (s === 'moisson') return reponse('oui', 'Attendre la fin de la moisson', `Le dernier ennemi aura une levée de plus. ${enRenom(s, 'oui')}`) + reponse('non', 'Emmener les porteurs maintenant', `${c.maison ? 'Aucun soin' : 'Ni recrue ni soin'} au dernier camp. ${enRenom(s, 'non')}`);
   return reponse('oui', 'Payer le marchand', `${SENTIER} koku ${kokuIcon(15)}. Tu en as ${c.koku}. L'ennemi perd le bonus de défense de sa zone.`, non && `${SENTIER} koku ${kokuIcon(15)}. Il te manque ${SENTIER - c.koku} koku.`) + reponse('non', 'Refuser', 'L\'ennemi garde ses défenses.');
 }

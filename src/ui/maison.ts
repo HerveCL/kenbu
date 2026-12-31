@@ -7,6 +7,7 @@ import type { ClanEntry } from '../engine/board';
 import * as C from '../engine/campaign';
 import type { Campaign, Member } from '../engine/campaign';
 import * as M from '../engine/maison';
+import { disponibles, partants } from '../engine/annees';
 import { anReel } from '../engine/chronique';
 import { batailles, caseHomme, deuxVolets, enTete, fiche, groupe, type Homme } from './fiche';
 import { esc, parRang } from './hommes';
@@ -27,9 +28,9 @@ export const levee = (n: number, sur: number, mot = 'Levée') => `<span class="h
 
 /** Tout le clan d'un regard : un signe par homme, rangés par troupe. Un homme promu compte dans sa nouvelle troupe ; un homme de passage n'est pas du clan ; un vétéran parti n'a plus de signe. */
 export function ensemble(c: Campaign): string {
-  const ici = c.clan.filter(m => !m.passage), la = M.auVillage(c), loin = M.absents(c), morts = c.memorial.filter(d => !d.passage), partis = (c.retires || []).filter(d => !d.passage);
+  const part = c.hiver ? partants(c) : c.clan, ici = part.filter(m => !m.passage), la = c.hiver ? disponibles(c).filter(m => !part.includes(m)) : M.auVillage(c), loin = M.absents(c), morts = c.memorial.filter(d => !d.passage), partis = (c.retires || []).filter(d => !d.passage);
   return `<div class="ens">${TROUPES.map(t => { const [a, b, l, d, p] = [ici, la, loin, morts, partis].map(x => (x as { type: S.UnitType }[]).filter(m => m.type === t).length);
-    const dit = [`${a} en marche`, `${b} à Mikawa`, l ? pluriel(l, 'retenu ailleurs', 'retenus ailleurs') : '', d ? pluriel(d, 'mort', 'morts') : '', p ? `${p} parti${p > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
+    const dit = [`${a} ${c.hiver ? 'au départ' : 'en marche'}`, `${b} à Mikawa`, l ? pluriel(l, 'retenu ailleurs', 'retenus ailleurs') : '', d ? pluriel(d, 'mort', 'morts') : '', p ? `${p} parti${p > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ');
     return `<span title="${S.TYPES[t].name} : ${dit}" role="img" aria-label="${S.TYPES[t].name} : ${dit}">${troupeIcon(t, 24)}${homme(true).repeat(a)}${homme(false).repeat(b + l)}${MORT.repeat(d)}</span>`; }).join('')}</div>`;
 }
 /** Sur la carte : le village à côté des hommes en marche, un compte par troupe ; un clic ouvre la page des hommes. */
