@@ -349,7 +349,6 @@ html[data-pc=N] body.inarena #logTop{width:min(400px,calc(50vw - 110px))}
 
 
 .lvd{display:flex;gap:3px;font-size:15px;line-height:1}.lvd em{font-style:normal;color:#0000004d}.lvd em.f{color:var(--bengara)}
-.lvx{margin:8px 0 0;font-size:13.5px;color:var(--mute)}
 
 /* batailles à objectif (campagne) : rouleau de papier, comme sur la carte (maquette A choisie par Hervé le 21/12/2026) */
 .objectif{position:absolute;top:44px;left:8px;z-index:2;width:172px;pointer-events:none;color:#4a2c18;text-align:center}

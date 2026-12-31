@@ -702,7 +702,7 @@ function campSetupPage(pts: number) {
     return departPage({ titre: 'Les trois provinces', cap: Camp.capFor(0), chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
       gauche: `<p>Ton clan tient Mikawa. Prends les trois provinces voisines, dans l'ordre que tu veux. Chaque terre prise te donne son riz après chaque victoire. Si ton taishō meurt, un survivant prend sa place.</p>
         ${seigneur()}
-        <h3>Tes adversaires</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>`,
+        <h3>Tes adversaires</h3>${choixNiveau()}`,
       pied: `<button id="campBack">Retour</button><button id="toCamp" ${lord && pts <= Camp.capFor(0) ? '' : 'disabled'}>Partir à la conquête</button>` });
   }
   const cap = Camp.capFor(0), lord = clan.some(c => c.type === 'roi'), ok = lord && pts <= cap;
@@ -710,7 +710,7 @@ function campSetupPage(pts: number) {
   return departPage({ titre: 'Nouvelle campagne', cap, chef: true, vide: 'Choisis un taishō, qui mènera l\'armée, puis ses troupes.', manque: clan.length && !lord ? 'Il faut un taishō pour mener l\'armée.' : '',
     gauche: `<p>Quatre années, ${Camp.STEPS} étapes chacune. Deux années perdues de suite, et le shogun reprend tes terres.</p>
       ${seigneur()}
-      <h3>${emblemeTitre(1, 24)}Ton adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p>
+      <h3>${emblemeTitre(1, 24)}Ton adversaire</h3>${choixNiveau()}
       <h3>Mode</h3>${mode}<p class="petit">${CAMP_MODE[campMode]}</p>`,
     pied: `<button id="campBack">Retour</button><button id="toCamp" ${ok ? '' : 'disabled'}>Partir en campagne</button>` });
 }
@@ -720,13 +720,11 @@ function partiePage(pts: number) {
   const reprise = s ? `<div class="dreprise"><h3>Partie en cours</h3><p>Tour ${Math.floor(s.g.turnCount / 2) + 1}, sauvegardée le ${new Date(s.date).toLocaleDateString('fr-FR')}.</p><button id="resume">Reprendre la partie</button><button id="dropSave">Abandonner</button></div>` : '';
   return departPage({ titre: 'Bataille rapide', cap: 6, chef: false, vide: 'Choisis tes troupes : ta levée est de 6.', manque: clan.length && reste > 0 ? `Ta levée n\'est pas complète : il t\'en reste ${reste}.` : '',
     gauche: `<p>Une seule bataille : le clan rival, le terrain, la saison et l'heure sont tirés au hasard. L'adversaire ne verra l'arme d'un pion qu'après l'avoir combattu.</p>${reprise || `<img class="dchat" src="${imgBataille}" alt="">`}
-      <h3>Ton adversaire</h3>${choixNiveau()}<p class="petit" id="lvx">${AI_DESC[aiLevel]}</p>`,
+      <h3>Ton adversaire</h3>${choixNiveau()}`,
     pied: `<button id="campBack">Retour</button><button id="randClan">Clan au hasard</button><button id="toPlace" ${pts === 6 ? '' : 'disabled'}>Placer mes pions</button>` });
 }
 const CAMP_MODE = { normal: 'Une bataille perdue peut être recommencée une fois.', honneur: 'Aucun retour en arrière : chaque défaite compte.' };
 const AI_NAMES: Record<S.AiLevel, string> = { facile: 'Facile', normal: 'Normal', difficile: 'Difficile' };
-/** Une phrase par niveau, sous les tuiles de la fenêtre « Bataille rapide » (aucun niveau ne triche). */
-const AI_DESC: Record<S.AiLevel, string> = { facile: 'Place mal ses pions et voit mal les menaces : pour découvrir le jeu.', normal: 'Joue juste, sans tricher : une partie équilibrée.', difficile: 'Prévoit ta réponse et calcule la fin des combats, sans tricher.' };
 const volTxt = () => (volumeSons() ? volumeSons() + ' %' : 'Coupés');
 /** Réglages sur PC : les pages du menu « Options » (version A choisie par Hervé, 22/12/2026). */
 const DIT_ESSAI: Record<Essai, string> = {
@@ -745,7 +743,7 @@ function optionsContenu(o: Onglet) {
     + ligne('Vitesse', 'vitesse', [{ v: 'lente', t: 'Lente' }, { v: 'normale', t: 'Normale' }, { v: 'rapide', t: 'Rapide' }], c.vitesse)
     + '<h3>Image</h3>' + ligne('Qualité', 'qualite', QUALITES, qualiteOn(), 'Normal : moins d\'herbe et d\'ombres de feuilles, pour un ordinateur modeste. La netteté est la même.') + (pleinPossible() ? ouiNon('Plein écran', 'plein', estPlein()) : '')
     + (b3dFailed ? '<p class="petit">Le relief n\'a pas pu démarrer sur cet ordinateur : le plateau s\'affiche à plat.</p>' : '');
-  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<p class="petit">${AI_DESC[aiLevel]}</p><h3>Combats</h3>`
+  if (o === 'partie') return `<h3>Adversaire</h3>${choixNiveau()}<h3>Combats</h3>`
     + ouiNon('Coups décisifs', 'scenes', c.scenes, 'Une courte scène quand un chef ou le dernier ennemi tombe ; un clic la passe');
   if (o === 'raccourcis') return raccourcis(lettres.g, lettres.d);
   if (o === 'apropos') return pageApropos();
@@ -1069,7 +1067,6 @@ document.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLButtonElement>('.dopt button'); if (!b || !(b.dataset.regle || b.closest('#modal'))) return;
   if (b.dataset.regle) { const [id, v] = b.dataset.regle.split(':'); regler(id, v); } else regler('ailevel', b.dataset.lvl || '');
   saveSettings();
-  if (b.dataset.lvl && b.closest('.opts')) { const p = b.closest('.dopt')!.nextElementSibling; if (p) p.textContent = AI_DESC[aiLevel]; }
   if (b.isConnected) for (const x of b.parentElement!.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
 });
 // nom d'un pion, dans la composition du clan
