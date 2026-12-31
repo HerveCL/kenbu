@@ -1,5 +1,6 @@
 // Carte de la campagne : chaque province a sa place sur la gravure, chaque route possible est tracée d'avance (vallées et côtes),
 // et la marche suit une boucle crédible (provinces de chaque étape tirées dans leur liste).
+import { RENCONTRES, repondreSeul } from '../src/engine/rencontres';
 import { describe, expect, it } from 'vitest';
 import { type Campaign, choices, enter, isFight, newCampaign, outcome, accept, sanctuary, repair, visible, makeMap, PROVINCES, REPERES, STEP_PROVINCES, START_PROVINCE, CASTLE_PROVINCE, STEPS } from '../src/engine/campaign';
 import { ROUTE_ORDRE } from '../src/engine/ordre';
@@ -69,25 +70,25 @@ describe('carte de la campagne', () => {
 
   /** Une campagne entière qui choisit toujours une halte quand il y en a une ; `tour` est appelé à chaque étape. */
   const route = (seed: number, tour?: (c: Campaign) => void) => {
-    const c = newCampaign({ seed, clan: [{ type: 'roi', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }] });
+    const c = newCampaign({ seed, clan: [{ type: 'roi', weapon: 'katana' }, { type: 'soldat', weapon: 'katana' }, { type: 'soldat', weapon: 'yumi' }] });
     const vus: string[] = [];
     while (c.status === 'en_cours' && !c.hiver) {
       tour?.(c);
       const l = choices(c), n = l.find(x => !isFight(x.kind)) || l[seed % l.length], prevu = n.kind, g = enter(c, n.id);
-      expect(n.kind).toBe(prevu); // ce qui attendait dans la province ne change pas en y entrant
+      if (isFight(prevu)) expect(n.kind).toBe(prevu); // une bataille annoncée reste une bataille ; une halte se décide en arrivant (31/12/2026)
       if (g) { expect(n.clan, `graine ${seed}`).toBeTruthy(); if (n.kind !== 'chateau') expect(n.clan).not.toBe(c.nodes.find(x => x.kind === 'chateau')!.clan); g.winner = 0; accept(c, outcome(c, g, [])); }
-      else { vus.push(c.rest!.event || 'village'); if (c.rest!.event) sanctuary(c, c.rest!.event !== 'ronin'); }
+      else { vus.push(c.rest!.event || 'village'); repondreSeul(c, seed % 2 > 0); }
     }
     return { c, vus };
   };
-  it('chaque rencontre une seule fois par campagne : village, offrande, rōnin, rumeur (Hervé, 25/12/2026)', () => {
-    let quatre = 0;
+  it('deux rencontres par année au plus, jamais deux fois la même (Hervé, 29/12/2026)', () => {
+    let deux = 0; const tout = new Set<string>();
     for (let seed = 1; seed <= 300; seed++) {
       const { c, vus } = route(seed);
-      expect(new Set(vus).size, `graine ${seed} : ${vus}`).toBe(vus.length);
-      expect(c.path.length).toBe(STEPS); if (vus.length === 4) quatre++;
+      expect(new Set(vus).size, `graine ${seed} : ${vus}`).toBe(vus.length); expect(vus.length).toBeLessThanOrEqual(2); expect(c.rencontres).toEqual(vus);
+      expect(c.path.length).toBe(STEPS); if (vus.length === 2) deux++; vus.forEach(v => tout.add(v));
     }
-    expect(quatre).toBeGreaterThan(0); // le cas où tout a été vu est bien joué
+    expect(deux).toBeGreaterThan(200); expect([...tout].sort()).toEqual([...RENCONTRES].sort());
   });
   it('après une rumeur, la route montrée est celle qu\'on trouve', () => {
     let rumeurs = 0;
@@ -96,7 +97,7 @@ describe('carte de la campagne', () => {
       route(seed, c => {
         if (!c.scout) { montre = null; return; }
         if (!montre) { montre = Object.fromEntries(visible(c).map(n => [n.id, n.kind])); rumeurs++; }
-        choices(c).forEach(n => { if (montre![n.id]) expect(n.kind, `graine ${seed}`).toBe(montre![n.id]); });
+        choices(c).forEach(n => { if (montre![n.id]) expect(isFight(n.kind), `graine ${seed}`).toBe(isFight(montre![n.id] as never)); });
       });
     }
     expect(rumeurs).toBeGreaterThan(20);
@@ -107,8 +108,7 @@ describe('carte de la campagne', () => {
       const [a, b] = [c.nodes.find(n => n.step === 1)!, c.nodes.find(n => n.step === 2)!];
       a.kind = 'village'; b.kind = 'sanctuaire'; c.path = [c.nodes[0].id, a.id, b.id]; c.step = 3; // sans `event` : ancienne sauvegarde
       repair(c);
-      expect(c.nodes.filter(n => n.kind === 'village').map(n => n.id)).toEqual([a.id]);
-      expect(b.kind).toBe('sanctuaire');
+      expect(c.nodes.filter(n => !isFight(n.kind)).map(n => n.id)).toEqual([a.id, b.id]);
     }
   });
 });

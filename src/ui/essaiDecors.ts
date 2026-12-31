@@ -13,7 +13,9 @@ import { QUALITES, essayerQualite, qualiteOn, type Qualite } from './qualite';
 import { avis, mesurer } from './essaiHeures';
 import { peser, type Scene3D } from './essaiPoids';
 import { COUPS, ESSAIS, type Essai } from './essaiCoups';
-import { anneeDEssai } from '../engine/essaiAnnee';
+import { anneeDEssai, rencontreDEssai } from '../engine/essaiAnnee';
+import { ROUTE, type Route } from '../engine/rencontres';
+import { TITRE_ROUTE } from './rencontres';
 import { ANNEES, type Campaign } from '../engine/campaign';
 import type { AiLevel, TerrainKey } from '../engine/board';
 
@@ -60,6 +62,7 @@ export function atelierDecors(acces: Acces) {
 ${['coup', 'lieu', 'fond', 'saison', 'heure', 'clan', 'cam'].map(ligne).join('')}
 <div data-seul="jouer">${bloc('Campagne, au printemps de l\'année', Array.from({ length: ANNEES }, (_, i) => `<button class="lien" data-annee="${i + 1}" title="${acces.essai ? 'Remplace l\'essai laissé en route' : 'Tes parties gardées ne changent pas'}">${i ? i + 1 + 'e' : '1re'}</button>`).join('') + (acces.essai ? lien('reprendre', 'Reprendre') : ''))}
 ${bloc('Embuscade sur la route', '<button class="lien" data-bande="nobushi">Nobushi</button><button class="lien" data-bande="ronin">Rōnin</button><button class="lien" data-bande="chasseurs">Chasseurs</button>')}
+${bloc('Rencontre sur la route', ROUTE.map(r => `<button class="lien" data-rencontre="${r}">${TITRE_ROUTE[r]}</button>`).join(''))}
 ${bloc('Première bataille guidée', lien('guide', 'La bataille') + lien('question', 'Depuis la question'))}${bloc('Au temps des samouraïs', lien('usages', 'Toutes les notes'))}</div>
 <div class="plus" data-plus hidden>${ligne('qualite')}<div class="gestes">${lien('defile', 'Tout faire défiler', 'decors')}${lien('ouverture', 'Revoir l\'ouverture', 'decors')}${lien('mesure', 'Mesurer la fluidité', 'decors')}</div></div>
 <div class="gestes bas">${lien('tirage', 'Autre tirage', 'decors')}${lien('cacher', 'Image seule', 'decors')}${lien('rejouer', 'Rejouer', 'coups')}${lien('suite', 'Tous à la suite', 'coups')}<button class="lien" data-fait="plus" data-seul="decors coups" aria-expanded="false">Plus…</button>${lien('quitter', 'Quitter')}</div>
@@ -139,6 +142,7 @@ ${bloc('Première bataille guidée', lien('guide', 'La bataille') + lien('questi
     else if (d.fait === 'usages') { jouait = true; acces.usages(); }
     else if (d.annee) { jouait = true; acces.annee(ai => anneeDEssai(+d.annee!, 1 + Math.floor(Math.random() * 99990), ai)); }
     else if (d.fait === 'reprendre') { jouait = true; acces.annee(null); }
+    else if (d.rencontre) { jouait = true; acces.annee(ai => rencontreDEssai(d.rencontre as Route, 1 + Math.floor(Math.random() * 99990), ai)); }
     else if (d.bande) { jouait = true; acces.embuscade(d.bande as Bande); }
     else if (d.fait === 'mesure') {
       const bs = [...el.querySelectorAll('button')], n = tour; bs.forEach(x => { x.disabled = true; }); const q = qualiteOn(); dire('Mesure en cours…');

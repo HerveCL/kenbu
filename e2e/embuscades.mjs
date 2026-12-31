@@ -64,7 +64,7 @@ async function tour(width, height, bande, gagne) {
   else if (ecran === 'camp') { if (f.chemin !== 2) dit('au camp avant d\'avoir nommé un taishō, la province est déjà atteinte'); }
   else { // au sanctuaire, la question tout de suite, sans fenêtre d'arrivée (28/12/2026)
     const halte = await page.evaluate(id => window.kenbuDebug.campDebug.c.nodes.find(n => n.id === id).kind, but);
-    await page.waitForSelector(halte === 'sanctuaire' ? '.campagne [data-act=sanctNo]' : '.campagne.arrivee [data-act=arrive]', { timeout: 20000 }); if (f.chemin !== 3) dit('la marche ne reprend pas vers la province choisie'); await photo('arrivee'); }
+    await page.waitForSelector(halte === 'sanctuaire' ? '.campagne [data-act=sanctNo]' : halte === 'rencontre' ? '.campagne [data-act=rencontre]' : '.campagne.arrivee [data-act=arrive]', { timeout: 20000 }); if (f.chemin !== 3) dit('la marche ne reprend pas vers la province choisie'); await photo('arrivee'); }
   await page.close();
 }
 const TOUT = [[1920, 1080, 'nobushi', true], [1366, 768, 'ronin', false], [1100, 600, 'chasseurs', true]], SEUL = process.env.BANDE;

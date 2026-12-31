@@ -7,7 +7,7 @@ import { TYPES, rng } from './board';
 import { retenir } from './moments';
 import { type Affaire, RIZ_HERITIER, affaireDue, bouger, corpsAttendu, estAffaire, lameDue, laisserCorps, niveau, tournerAffaire } from './renommee';
 import { type SceneOrdre, estChoix, estOrdre, finDue, ordreDue, tournerOrdre } from './ordre';
-import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, clanPoints, nextCap, sansTaisho } from './campaign';
+import { type Campaign, type MapNode, type Member, CLANS, SURVIVE, aRepondre, clanPoints, nextCap, sansTaisho } from './campaign';
 
 export type Scene = 'ordre' | 'rentrent' | 'sceaux' | 'lettres' | 'rendues' | 'heritier' | 'comptes' | 'insigne' | 'ami' | 'remis' | 'envoye' | Demande | SceneOrdre | Affaire;
 /** Les demandes de Mikawa (textes, prix et règle acceptés par Hervé, 27/12/2026) : elles viennent toutes les années, même sans l'histoire de la première. */
@@ -114,7 +114,7 @@ export function sceneDue(c: Campaign, lieu: Lieu): Scene | null {
   return (affaire === 'corps' && affaire) || (c.recit && histoire(c, c.recit, lieu)) || (c.ordre && pose && ordreDue(c)) || affaire || (pose ? demandeDue(c) : null);
 }
 /** Ni bataille, ni rencontre au sanctuaire en cours, ni taishō à nommer : Kamon peut écrire. */
-const libre = (c: Campaign) => !(c.current || sansTaisho(c) || (c.rest?.kind === 'sanctuaire' && !c.rest.used));
+const libre = (c: Campaign) => !(c.current || sansTaisho(c) || aRepondre(c));
 /** L'année gagnée : l'acte est remis, puis brûlé. */
 function acteDu(c: Campaign): Scene | null {
   if (!c.recit || !c.clan.length || c.results[c.nodes.find(n => n.kind === 'chateau')!.id] !== 'victoire') return null;

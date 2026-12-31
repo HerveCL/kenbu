@@ -8,6 +8,7 @@ import { type Moment, moments } from './moments';
 import { ALLIE } from './recit';
 import { siteDe } from './sites';
 import type { Campaign, MapNode, NodeKind } from './campaign';
+import { dit as ditRencontre, titre as titreRencontre, type Reponse } from './rencontres';
 
 export const AN_1 = 1538;
 export type Homme = { name: string; type: UnitType; portrait?: number; province?: string };
@@ -26,10 +27,12 @@ export interface Fait {
   /** Ce que la bataille, ou le riz laissé aux moines, a changé à la renommée. */
   renom?: number;
   phrase?: string;
+  /** Rencontre sur la route (rencontres.ts) : ce que Kamon a répondu, et l'homme dont il parle. */
+  reponse?: Reponse; homme?: string;
 }
 export interface Chronique { an: number; gagnee: boolean; faits: Fait[]; partis: number; rentres: number; /** hommes encore gardés en otage quand l'armée rentre */ otages?: number; armes: Arme[]; /** chaque homme parti cette année, et ce qu'il est devenu (absent avant le 28/12/2026) */ hommes?: Bilan; /** pages d'histoire de l'année, et signatures retirées quand l'année avait son histoire (absents avant le 29/12/2026) */ moments?: Moment[]; /** province du dernier site */ but?: string; retirees?: string[] }
 /** Rentrés avec l'armée, blessés renvoyés plus tôt à Mikawa, otages, morts (avec la province, celle où ils allaient s'ils sont tombés en route). */
-export interface Bilan { rentres: Homme[]; blesses: Homme[]; otages: Homme[]; morts: Homme[] }
+export interface Bilan { rentres: Homme[]; blesses: Homme[]; otages: Homme[]; morts: Homme[]; /** laissés en garde dans un village */ gardes?: Homme[] }
 
 /** Première année de la marche en cours, ou de celle qui vient de finir quand le clan passe l'hiver ou que la partie est finie. */
 export const anReel = (c: Campaign) => { const n = (c.annees || []).length; return AN_1 + (n && (c.hiver || c.status !== 'en_cours') ? n - 1 : n); };
@@ -71,7 +74,7 @@ export function choisirPhrase(f: Fait, dites: (string | undefined)[], rand: () =
   const l = Object.entries(PHRASES).filter(([k, p]) => !dites.includes(k) && p.quand(f)), r = Math.min(...l.map(([, p]) => p.rang)), t = l.filter(([, p]) => p.rang === r);
   return t.length ? t[Math.floor(rand() * t.length)][0] : undefined;
 }
-export const texteFait = (f: Fait) => (f.phrase && PHRASES[f.phrase] ? PHRASES[f.phrase].dit(f) : '');
+export const texteFait = (f: Fait) => (f.kind === 'rencontre' ? ditRencontre(f) : f.phrase && PHRASES[f.phrase] ? PHRASES[f.phrase].dit(f) : '');
 /** Site où l'année a fini ; perdue plus tôt, on ne le connaît que par son histoire. */
 const site = (a: Chronique) => siteDe(a.faits.find(f => f.kind === 'chateau')?.province ?? a.but);
 /** Dernière ligne de l'année. */
@@ -81,6 +84,7 @@ export const texteFin = (a: Chronique) => (a.gagnee ? `${maj(site(a).le)} est à
 export function titres(f: Fait): [string, string] {
   if (f.kind === 'village') return ['Halte dans un village', `en ${f.province}`];
   if (f.kind === 'sanctuaire') return ['Halte au sanctuaire', `en ${f.province}`];
+  if (f.kind === 'rencontre') return [titreRencontre(f), `en ${f.province}`];
   const clan = `le clan ${f.clan}`;
   if (f.kind === 'chateau') return [f.won ? `Prise ${siteDe(f.province).du}` : `Échec ${siteDe(f.province).au}`, `tenu par ${clan}`];
   return [`${!f.won ? 'Bataille perdue' : f.goal === 'col' ? 'Col tenu' : f.goal === 'escorte' ? 'Escorte réussie' : f.kind === 'elite' ? 'Camp pris' : 'Bataille'} en ${f.province}`, `contre ${clan}`];
@@ -139,7 +143,7 @@ export function evenements(faits: Fait[], l: Moment[], signes: boolean): Eveneme
   const out: Evenement[] = [], pages = (k: number) => l.forEach((m, i) => { if (m.apres !== k) return; const t = page(m, l); if (t) out.push({ titre: t[0], texte: t[1], ...(m.renom ? { renom: m.renom } : {}), ...(m.vue ? { page: i } : {}) }); });
   faits.forEach((f, k) => {
     pages(k);
-    if (f.won === undefined) { out.push({ titre: `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' '), ...(f.renom ? { renom: f.renom } : {}) }); return; }
+    if (f.won === undefined) { out.push({ titre: f.kind === 'rencontre' ? titreRencontre(f) : `Halte en ${f.province}`, texte: [morts(f.enRoute || [], ' en route'), f.kind === 'rencontre' ? ditRencontre(f) : f.kind === 'village' ? 'Des guérisseurs y soignaient les blessés.' : 'Les hommes ont dormi à l\'abri, au sanctuaire.'].filter(Boolean).join(' '), ...(f.renom ? { renom: f.renom } : {}) }); return; }
     const h = l.find(m => (m.scene === 'heritier' || (m.scene === 'corps' && m.apres === k + 1)) && m.clan === f.clan), ami = f.clan === ALLIE && l.some(m => m.scene === 'ami'), clan = `Le clan ${f.clan}`, chemin = f.step > 0 && f.kind !== 'chateau';
     const suite = f.kind === 'chateau' ? `${clan} ${f.won ? 'tenait' : 'garde'} ${siteDe(f.province).feminin ? 'la barrière' : 'le fort'}.` : signes && f.step === 0 ? (f.won ? 'Sa troupe est repoussée.' : 'Nous avons dû quitter la place.')
       : signes && chemin && ami && f.won ? `${clan} retire sa signature.`
@@ -160,7 +164,7 @@ export function enCours(c: Campaign): Chronique {
 // ---------- tenir la chronique ----------
 export function noter(c: Campaign, n: MapNode, x: Partial<Fait> = {}) {
   if (c.genre) return;
-  const l = c.chronique ||= [], f: Fait = { step: n.step, province: n.province, kind: n.kind, ...(n.kind === 'village' || n.kind === 'sanctuaire' ? {} : { clan: n.clan }), morts: [], blesses: 0, ...x }, pieges = (c.embuscades || []).filter(e => e.step === n.step).flatMap(e => e.morts);
+  const l = c.chronique ||= [], f: Fait = { step: n.step, province: n.province, kind: n.kind, ...(n.kind === 'village' || n.kind === 'sanctuaire' || n.kind === 'rencontre' ? {} : { clan: n.clan }), morts: [], blesses: 0, ...x }, pieges = (c.embuscades || []).filter(e => e.step === n.step).flatMap(e => e.morts);
   if (pieges.length) f.enRoute = pieges;
   f.phrase = choisirPhrase(f, l.map(y => y.phrase), rng(c.seed * 233 + n.id * 41)); l.push(f);
 }
@@ -169,9 +173,9 @@ export function clore(c: Campaign, gagnee: boolean) {
   const faits = c.chronique || [], ids = faits.flatMap(f => f.armes || []), prix = (a: Arme) => (a.qualite === 'renom' ? 2 : a.surnom ? 1 : 0), morts = faits.reduce((n, f) => n + f.morts.length, 0) + (c.embuscades || []).reduce((n, e) => n + e.morts.length, 0);
   const armes = toutes(c).filter(a => ids.includes(a.id)).sort((a, b) => prix(b) - prix(a) || ids.indexOf(b.id) - ids.indexOf(a.id)).slice(0, 2);
   // un otage est parti avec l'armée et n'est pas encore rentré ; un blessé renvoyé à Mikawa est déjà rentré (on ne le compte pas si personne d'autre ne rentre : la dernière ligne de l'année le dit)
-  const otages = (c.village || []).filter(m => m.otage).length, rentres = c.clan.length && c.clan.length + (c.village || []).filter(m => m.repos).length;
+  const otages = (c.village || []).filter(m => m.otage).length, rentres = c.clan.length && c.clan.length + (c.village || []).filter(m => m.repos || m.garde).length;
   const h = ({ name, type, portrait }: Homme, province?: string): Homme => ({ name, type, portrait, ...(province ? { province } : {}) }), ou = (step: number) => c.nodes.find(n => n.step === step && c.path.includes(n.id))?.province, village = c.village || [];
-  const hommes: Bilan = { rentres: c.clan.map(m => h(m)), blesses: village.filter(m => m.repos).map(m => h(m)), otages: village.filter(m => m.otage).map(m => h(m)),
+  const hommes: Bilan = { rentres: c.clan.map(m => h(m)), blesses: village.filter(m => m.repos).map(m => h(m)), otages: village.filter(m => m.otage).map(m => h(m)), ...(village.some(m => m.garde) ? { gardes: village.filter(m => m.garde).map(m => h(m)) } : {}),
     morts: [...(c.embuscades || []).map(e => ({ step: e.step - 0.5, l: e.morts, p: ou(e.step) })), ...faits.map(f => ({ step: f.step, l: f.morts, p: f.province }))].sort((a, b) => a.step - b.step).flatMap(x => x.l.map(m => h(m, x.p))) };
   (c.chroniques ||= []).push(JSON.parse(JSON.stringify({ an: AN_1 + (c.annees || []).length, gagnee, faits, but: c.nodes.find(n => n.kind === 'chateau')?.province, partis: morts + rentres + otages, rentres, ...(otages ? { otages } : {}), armes, hommes, moments: moments(c), ...(c.recit ? { retirees: c.recit.retirees } : {}) })));
   c.chronique = undefined; c.moments = undefined;

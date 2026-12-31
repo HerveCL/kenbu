@@ -29,10 +29,10 @@ export const estJeune = (m: { type: UnitType; portrait?: number }) => (m.type ==
 export const TRESOR_BAS = 5;
 /** Notes dont c'est le moment, la plus juste d'abord. */
 export function moments(c: Campaign, ou: LieuUsage, f: Faits = {}): UsageKey[] {
-  const n = c.nodes.find(x => x.id === c.path[c.path.length - 1]), halte = n?.kind === 'village' || n?.kind === 'sanctuaire', oui = (k: UsageKey, si?: boolean) => (si ? [k] : []);
+  const n = c.nodes.find(x => x.id === c.path[c.path.length - 1]), halte = n?.kind === 'village' || n?.kind === 'sanctuaire' || n?.kind === 'rencontre', oui = (k: UsageKey, si?: boolean) => (si ? [k] : []);
   if (ou === 'carnet') return ['lettre'];
   if (ou === 'bilan') return oui('dents', f.chef);
-  if (ou === 'arrivee') return [...oui('coupes', c.path.length === 1 && (c.annee || 1) === 1), ...oui('porte', halte), ...oui('sandales', c.path.length > 1 && c.clan.some(m => m.type === 'cavalier'))];
+  if (ou === 'arrivee') return [...oui('coupes', c.path.length === 1 && (c.annee || 1) === 1), ...oui('porte', halte && n!.kind !== 'rencontre'), ...oui('sandales', c.path.length > 1 && c.clan.some(m => m.type === 'cavalier'))];
   return [...oui('lame', f.sabre), ...oui('nom', f.jeune), ...oui('corde', !!n && !halte && (c.results[n.id] === 'defaite' || c.koku < TRESOR_BAS))];
 }
 /** Une étape : une province de la marche, ou l'hiver. */
