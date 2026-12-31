@@ -99,7 +99,7 @@ export function reprendre(c: Campaign): MapNode | null {
     if (!h.mort) { delete m.neuf; if (m.arme) porteurActuel(m.arme)!.batailles++; if (h.blessure) m.wounds.push(h.blessure); return; }
     c.clan = c.clan.filter(x => x !== m); morts.push({ name: m.name, type: m.type, portrait: m.portrait });
     const arme = armeDuMort(c, n, m.arme, m.xp, b.won);
-    c.memorial.push({ name: m.name, type: m.type, portrait: m.portrait, xp: m.xp, weapon: m.weapon, ...(m.batailles !== undefined ? { batailles: m.batailles } : {}), province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) });
+    c.memorial.push({ name: m.name, type: m.type, portrait: m.portrait, xp: m.xp, weapon: m.weapon, ...(m.passage ? { passage: true } : {}), ...(m.batailles !== undefined ? { batailles: m.batailles } : {}), province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) });
   });
   c.koku += b.koku; c.kits = kitsApres(b.kits); c.porteurs = b.porteurs;
   (c.embuscades ||= []).push({ step: e.step, bande: e.bande, won: b.won, morts }); c.embuscade = undefined;

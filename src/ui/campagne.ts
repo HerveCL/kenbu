@@ -189,10 +189,10 @@ export const ouverte = (genre: Genre, p: number) => !!c && c.genre === genre && 
 /** L'histoire de la première année ; les essais qui ne portent pas sur elle s'en passent (e2e/serveur.mjs). */
 const recitVoulu = () => { try { return localStorage.getItem('kenbu.recit') !== 'non'; } catch { return true; } };
 /** Nouvelle campagne à partir du clan composé (levée de 6 au plus, un taishō au moins). */
-export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel, genre?: Genre) {
+export function startCampaign(clan: ClanEntry[], mode: 'normal' | 'honneur', ai: S.AiLevel, genre?: Genre, /** les hommes du clan qui restent à Mikawa */ village?: ClanEntry[]) {
   const libre = placeLibre(genre); // l'accueil l'empêche déjà ; jamais une partie effacée sans l'avoir demandé
   if (libre === null) { host.home('Tu as déjà trois parties : efface-en une avant d\'en commencer une autre.'); return; }
-  mots = []; place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu() });
+  mots = []; place = libre; c = C.newCampaign({ seed: (Date.now() % 99991) + 1, mode, ai, clan, genre, recit: recitVoulu(), village });
   if (!genre) c.cle = Date.now();
   c.log.push('Ton clan prend les armes en Mikawa.');
   save(); if (!genre) rangerImages(); selId = null; passer('carte', 'route'); show(); jouer('C1', { dans: 200 });

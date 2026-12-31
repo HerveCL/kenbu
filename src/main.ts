@@ -72,6 +72,8 @@ import { ligne, ouiNon, pageOptions, raccourcis, type Onglet } from './ui/option
 import { initCampaign, essayerCampagne, startCampaign, resumeCampaign, supprimer, ouverte as campagneOuverte, battleOver, coupDecisif, preloadCampaign, campDebug, current as campagneEnCours, type CampHost, type VueLieu } from './ui/campagne';
 import { ESSAI as ESSAI_ANNEE, lireCampagne, min, parties, PLACES as MAX_PARTIES, quand, resumeBataille, resumeCampagne, type Resume } from './ui/parties';
 import * as Camp from './engine/campaign';
+import * as Maison from './engine/maison';
+import { premierDepart } from './ui/maison';
 import type { Board3D, BoardView } from './ui/board3d';
 import type { Arena3D } from './ui/arena3d';
 
@@ -196,7 +198,7 @@ function newGame(sd?: number) {
   seed = sd || (Date.now() % 100000) + 1; poserHeure(heurePartie(seed)); poserSaison(saisonPartie(seed)); poserLieu(lieuPartie(seed)); // une heure fixe par bataille (Hervé, 22/12/2026)
   g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed);
   g.kanabo = kanabo; g.rules = { renfort };
-  clan = []; etape = 'reglages'; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
+  clan = []; maison = null; etape = 'reglages'; placing = null; sel = null; busy = false; log = []; arena = null; queue = [];
   if (campBattle) { campBattle = false; loadSettings(); }
   $('modal').hidden = true; render();
 }
@@ -647,12 +649,12 @@ let newChosen = false;
 let nameMsg = '';
 function nameClan() { Names.fillIdentities(clan, S.rng((Date.now() % 99991) + clan.length + 1)); }
 function renameEntry(i: number, raw: string) {
-  const c = clan[i]; if (!c) return;
-  nameMsg = Names.renommer(c, raw, clan.filter(o => o !== c)); render();
+  const l = composes(), c = l[i]; if (!c) return;
+  nameMsg = Names.renommer(c, raw, l.filter(o => o !== c)); render();
 }
 /** « La galerie » : choisir le visage d'un guerrier pendant la composition du clan. */
 function choisirVisage(i: number) {
-  const c = clan[i], autres = clan.filter(o => o !== c); nameMsg = '';
+  const l = composes(), c = l[i], autres = l.filter(o => o !== c); nameMsg = '';
   ouvrirGalerie({ owner: 0, type: c.type, lire: () => ({ name: c.name!, portrait: c.portrait! }), pris: new Map([...Names.visages(autres)].map(k => [k, 'Déjà dans ton clan'])),
     visage: n => Names.changerVisage(c, n, autres, S.rng(Date.now() % 99991)), nom: n => Names.renommer(c, n, autres), fermer: render }, `[data-visage="${i}"]`);
 }
@@ -677,6 +679,21 @@ document.addEventListener('pointermove', e => { if (recrutee && !(e.target as El
 let etape: 'reglages' | 'clan' = 'reglages';
 /** L'homme dont la fiche est à droite, à la composition du clan. */
 let pionVu = 0;
+/** Version 0.5 : les dix-huit hommes du clan, au premier départ de la campagne ; `clan` ne garde que ceux qui partent. */
+let maison: ClanDe | null = null;
+/** L'homme montré à droite, dans `maison`. */
+let maisonVu = 0;
+type ClanDe = S.ClanEntry[];
+const enMaison = () => campSetup && !conquete;
+/** Les hommes dont on change le nom, le visage ou l'arme : tout le clan au premier départ, sinon ceux qu'on compose. */
+const composes = (): ClanDe => (enMaison() && maison ? maison : clan);
+function ouvrirMaison() { if (maison) return; maison = Maison.effectif((Date.now() % 99991) + 1); maisonVu = 0; clan = [maison[0]]; }
+function basculer(i: number) { const e = maison![i]; clan = clan.includes(e) ? clan.filter(x => x !== e) : maison!.filter(x => x === e || clan.includes(x)); maisonVu = i; }
+function departMaison() {
+  const l = maison!, lord = clan.some(e => e.type === 'roi');
+  return page(NEUF.campagne.titre, 'dclan dmaison', premierDepart({ tous: l, partent: clan, vu: l[maisonVu], fiche: fichePion(maisonVu), manque: esc(nameMsg || (lord ? '' : 'Il faut un taishō pour mener l\'armée.')),
+    boutons: `<button class="btn" id="campBack">Retour</button><button class="btn main" id="toCamp" ${lord ? '' : 'disabled'}>${NEUF.campagne.go}</button>` }));
+}
 const CAMP_MODE = { normal: 'Une bataille perdue peut être recommencée une fois.', honneur: 'Aucun retour en arrière : chaque défaite compte.' };
 const jeuNeuf = () => (!campSetup ? 'rapide' : conquete ? 'provinces' : 'campagne');
 const NEUF = {
@@ -697,14 +714,15 @@ function reglagesNeufs() {
 }
 /** La fiche d'un homme qu'on compose : son nom et son visage se changent, son arme se choisit. */
 function fichePion(i: number): string {
-  const c = clan[i], T = S.TYPES[c.type], lord = campSetup && i === clan.findIndex(x => x.type === 'roi');
+  const c = composes()[i], T = S.TYPES[c.type], lord = campSetup && c === clan.find(x => x.type === 'roi');
   return fiche(c as Homme, { cle: String(i), rang: lord ? 'Ton taishō' : T.name, plus: boutonVisage(`data-visage="${i}"`, c.name || T.name),
     nom: `<input class="nmin" data-nm="${i}" value="${esc(c.name || '')}" maxlength="${Names.NAME_MAX}" autocomplete="off" autocapitalize="words" spellcheck="false" title="Changer le nom" aria-label="Nom du ${T.name.toLowerCase()} (3 à 6 lettres)">`,
-    actes: cinqArmes(c as Homme, k => `data-wc="${i}:${k}"`), coin: `<button class="cret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button>` });
+    actes: cinqArmes(c as Homme, k => `data-wc="${i}:${k}"`), coin: enMaison() ? '' : `<button class="cret" data-del="${i}" aria-label="Retirer ce pion" title="Retirer ce pion">${TRASH}</button>` });
 }
 /** La page standard des hommes (fiche.ts), pour composer son clan : ses hommes à gauche, la fiche d'un seul à droite, le recrutement dessous. */
 function setupPanel() {
   if (etape === 'reglages') return reglagesNeufs();
+  if (enMaison()) { ouvrirMaison(); return departMaison(); }
   const jeu = jeuNeuf(), T = NEUF[jeu], cap = campSetup ? Camp.capFor(0) : 6, pts = S.clanCost(clan.map(c => c.type)), reste = Math.max(0, cap - pts), lord = clan.findIndex(c => c.type === 'roi');
   pionVu = Math.max(0, Math.min(pionVu, clan.length - 1));
   const ok = campSetup ? lord >= 0 && pts <= cap : pts === cap;
@@ -1018,22 +1036,23 @@ $('panel').addEventListener('click', e => {
   // difficulté choisie sur l'écran de démarrage, bien en vue (Hervé, 21/12/2026) ; aussi dans les Réglages du menu
   if (d.lvl && S.AI_LEVELS.includes(d.lvl as S.AiLevel)) { aiLevel = d.lvl as S.AiLevel; saveSettings(); render(); return; }
   if (d.cmode) { campMode = d.cmode as 'normal' | 'honneur'; render(); return; }
-  if (b.id === 'toCamp') { campSetup = false; startCampaign(clan.map(c => ({ ...c })), conquete ? 'normal' : campMode, aiLevel, conquete ? 'provinces' : undefined); return; }
+  if (b.id === 'toCamp') { const provinces = conquete, reste = enMaison() && maison ? maison.filter(e => !clan.includes(e)).map(e => ({ ...e })) : undefined; campSetup = false; maison = null; startCampaign(clan.map(c => ({ ...c })), provinces ? 'normal' : campMode, aiLevel, provinces ? 'provinces' : undefined, reste); return; }
   if (b.id === 'composer') { etape = 'clan'; render(); return; }
   if (b.id === 'campBack' && etape === 'clan') { etape = 'reglages'; nameMsg = ''; render(); return; }
-  if (b.id === 'campBack') { campSetup = false; clan = []; render(); showAccueil(); return; }
+  if (b.id === 'campBack') { campSetup = false; clan = []; maison = null; render(); showAccueil(); return; }
   if (d.visage) { choisirVisage(+d.visage); return; }
+  if (d.part) { basculer(+d.part); nameMsg = ''; render(); return; }
   if (d.add) { recrutee = d.add as S.UnitType; clan.push({ type: d.add as S.UnitType, weapon: 'katana' }); pionVu = clan.length - 1; nameClan(); nameMsg = ''; render(); }
   else if (d.del) { clan.splice(+d.del, 1); nameMsg = ''; render(); }
   else if (d.pion) { pionVu = +d.pion; render(); }
-  else if (d.wc) { const [i, k] = d.wc.split(':'); clan[+i].weapon = k as S.WeaponKey; render(); }
+  else if (d.wc) { const [i, k] = d.wc.split(':'); composes()[+i].weapon = k as S.WeaponKey; maisonVu = +i; render(); }
   else if (b.id === 'randClan') { clan = S.randomClan(S.rng(Date.now() % 9999 + 1)); pionVu = 0; nameClan(); nameMsg = ''; render(); }
   else if (b.id === 'toPlace') { g = S.newGame({ seed, size: boardSize, shape: boardShape }); g.clan = clanEssai || clanPartie(seed); g.kanabo = kanabo; g.rules = { renfort }; g.phase = 'placement'; clan = S.avecKits(clan); placing = clan.slice(); render(); }
   else if (b.id === 'restart') { if (!guide) store.del(SAVE_KEY); newGame(); newChosen = true; etape = 'reglages'; render(); }
   else if (b.id === 'resume') resumeGame();
   else if (b.id === 'dropSave') { store.del(SAVE_KEY); render(); }
 });
-brancher($('panel'), cle => (g.phase === 'setup' && etape === 'clan' && clan[+cle] ? { m: clan[+cle] as Homme, html: fichePion(+cle) } : null));
+brancher($('panel'), cle => (g.phase === 'setup' && etape === 'clan' && composes()[+cle] ? { m: composes()[+cle] as Homme, html: fichePion(+cle) } : null), cle => { if (!enMaison() || !maison) return false; maisonVu = +cle; return true; }); // au premier départ, un clic fait partir : la dernière fiche montrée reste
 // ---------- jeu lent : « Normal » proposé une seule fois ----------
 /** Bande de papier en haut au milieu : elle ne bloque rien et reste jusqu'à la réponse. */
 function proposerNormal() {
@@ -1151,7 +1170,7 @@ function nextArena() {
 const jouerEmbuscade: CampHost['playEmbuscade'] = (c, graine, bande, province, ai, heure, saison, lieu, fin) => {
   nouvellePartie(); campBattle = true; piege = { fin }; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai; seed = graine;
   g = S.newGame({ seed }); g.units = [...c.att, ...c.def]; g.clan = SANS_CLAN; g.kanabo = kanabo; g.phase = 'play'; g.turn = turnWho = 1; S.useGame(g);
-  clan = []; etape = 'reglages'; placing = null; sel = null; busy = false; log = []; arena = null; newChosen = true; reports = []; queue = [];
+  clan = []; maison = null; etape = 'reglages'; placing = null; sel = null; busy = false; log = []; arena = null; newChosen = true; reports = []; queue = [];
   hideAccueil(); $('modal').hidden = true;
   if (essaiCombats) { reports.push(S.applyCombat(g, c, Arena.resolver(kanabo, seed, { 1: aiLevel })(c, g))); return nextArena(); }
   poserAdversaire(SANS_CLAN); poserEmbuscade(bande, province); queue = [c]; nextArena();

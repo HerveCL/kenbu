@@ -134,7 +134,7 @@ export interface Campaign {
   /** Troupes à qui le joueur a confié un kit (cid) ; voir porteurs(), qui complète et corrige cette liste. */
   porteurs?: number[];
   /** `annee` : année de sa mort (absente : la première) ; `xp`, `cid` : pour la page « Les morts » de l'hiver */
-  memorial: { name: string; type: UnitType; province: string; portrait?: number; annee?: number; xp?: number; weapon?: WeaponKey; batailles?: number; /** son arme, si elle est revenue au clan (numéro) */ arme?: number; /** mort une année d'avant */ vieux?: boolean }[];
+  memorial: { name: string; type: UnitType; province: string; portrait?: number; annee?: number; xp?: number; weapon?: WeaponKey; batailles?: number; /** son arme, si elle est revenue au clan (numéro) */ arme?: number; /** mort une année d'avant */ vieux?: boolean; /** il n'était que de passage (rōnin) */ passage?: boolean }[];
   /** Armes du clan que personne ne porte (armesClan.ts) ; numéro de la dernière forgée, lames de renom gagnées et surnoms déjà donnés. */
   ratelier?: Arme[]; nextArme?: number; renoms?: number; surnoms?: string[];
   /** Lames perdues dans une défaite, qui peuvent reparaître (lamePerdue.ts) ; dernière année où l'une d'elles a reparu. */
@@ -148,7 +148,7 @@ export interface Campaign {
   /** Le clan de dix-huit hommes (maison.ts, version 0.5) ; absent d'une campagne commencée avant et des trois provinces, qui recrutent. */
   maison?: Maison;
   /** Hommes qui ont quitté l'armée : ils ne combattent plus et ne se recrutent plus. */
-  retires?: { name: string; type: UnitType; portrait?: number }[];
+  retires?: { name: string; type: UnitType; portrait?: number; passage?: boolean }[];
   /** Fin d'année : le clan passe l'hiver à Mikawa jusqu'au départ. */
   hiver?: Hiver;
   /** L'histoire de la première année (recit.ts) ; absente des campagnes commencées avant, des autres années et des trois provinces. */
@@ -584,10 +584,10 @@ function prendre(c: Campaign, n: MapNode, p: NonNullable<Outcome['prise']>) {
 /** Applique le résultat. Fin de campagne si toute l'armée tombe, ou si le château n'est pas pris. */
 export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   const n = node(c, c.current!.node), coup = c.current!.coup, avant = new Set((c.ratelier || []).map(a => a.id)), menait = c.clan.find(m => m.cid === c.lord)?.name;
-  const tombes = o.dead.map(d => c.clan.find(m => m.name === d.name)?.arme);
+  const morts = o.dead.map(d => c.clan.find(m => m.name === d.name)), tombes = morts.map(m => m?.arme);
   const absent = c.current!.absent, lame = c.current!.lame;
   c.clan = o.members; c.clan.forEach(m => { if (m.cid === absent) return; delete m.neuf; if (m.arme) porteurActuel(m.arme)!.batailles++; });
-  o.dead.forEach((d, i) => { const arme = armeDuMort(c, n, tombes[i], d.xp || 0, o.won); c.memorial.push({ ...d, province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) }); });
+  o.dead.forEach((d, i) => { const arme = armeDuMort(c, n, tombes[i], d.xp || 0, o.won); c.memorial.push({ ...d, ...(morts[i]?.passage ? { passage: true } : {}), province: n.province, ...(c.annee ? { annee: c.annee } : {}), ...(arme ? { arme } : {}) }); });
   if (o.prise) prendre(c, n, o.prise);
   if (o.reprise && lame) reprendre(c, n, lame, o.reprise);
   c.koku += o.koku; c.kits = kitsApres(o.kits); c.porteurs = o.porteurs; c.results[n.id] = o.won ? 'victoire' : 'defaite';
@@ -600,7 +600,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
     won: o.won, ...(o.goal && n.goal ? { goal: n.goal } : {}), morts: o.dead.map(({ name, type, portrait }) => ({ name, type, portrait })), blesses: o.wounded.length, ...(o.chef ? { chef: o.chef } : {}), ...(o.renommee ? { renom: o.renommee } : {}),
     ...(o.lordDead ? { taisho: menait } : {}), ...(heros ? { heros } : {}), ...(coup ? { image: true } : {}), ...(n.kind === 'chateau' || !c.clan.length ? { fin: true } : {}), armes: (c.ratelier || []).filter(a => !avant.has(a.id)).map(a => a.id),
   });
-  c.clan.filter(m => m.passage).forEach(m => { c.clan = c.clan.filter(x => x !== m); c.porteurs = c.porteurs?.filter(x => x !== m.cid); (c.retires ||= []).push({ name: m.name, type: m.type, portrait: m.portrait }); c.log.push(m.name + ' a repris sa route.'); });
+  c.clan.filter(m => m.passage).forEach(m => { c.clan = c.clan.filter(x => x !== m); c.porteurs = c.porteurs?.filter(x => x !== m.cid); (c.retires ||= []).push({ name: m.name, type: m.type, portrait: m.portrait, passage: true }); c.log.push(m.name + ' a repris sa route.'); });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');
   if (o.lordDead) { const s = second(c); if (s) { c.lord = s.cid; c.log.push(s.name + ' prend le commandement.'); } }
   apresBataille(c, n, o); delete c.detour; delete c.nouvelles;
