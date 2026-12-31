@@ -5,6 +5,7 @@
 import { type UnitType, type WeaponKey, LEVELS, TYPES, TYPE_KEYS, level, rng } from './board';
 import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
 import { type Campaign, type Hiver, type Member, type Pretendant, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
+import { attendreJeune } from './maison';
 import { changerVisage, nomLibre, pickPortrait, renommer, visages } from './names';
 import { cleVisage, portraitPromu } from './personnages';
 import { nouvelOrdre } from './ordre';
@@ -32,6 +33,7 @@ export function entrerHiver(c: Campaign, gagnee: boolean, why?: string) {
   const garde = Math.min(TRESOR_HIVER, c.koku), donne = c.koku - garde;
   c.koku = garde; c.kits = kitsApres(c.kits); c.porteurs = undefined; c.rest = undefined; c.scout = false; delete c.detour; delete c.nouvelles;
   const h: Hiver = c.hiver = { gagnee, ...(why ? { why } : {}), gueris, garde, donne, partent: [], ...(entraines.length ? { entraines } : {}) };
+  if (c.maison) { const j = attendreJeune(c); if (j) h.jeune = j; }
   // un seul homme par hiver : un vétéran de deux étoiles ou plus (plus personne n'est encore blessé au printemps)
   const l = c.clan.filter(veteran);
   if (l.length) { const m = l[Math.floor(rng(c.seed * 97 + 13)() * l.length)]; h.adieu = { cid: m.cid, raison: 'veteran', homme: JSON.parse(JSON.stringify(m)) }; }
@@ -94,7 +96,7 @@ function distribuer(c: Campaign, parti: Member | null) {
   const an = c.annee || 1, l = c.hiver!.armes || [];
   if (parti?.arme) armeDuPartant(c, parti, 'hiver', true);
   l.forEach(({ arme, cid }) => {
-    const m = hommes(c).find(x => x.cid === cid), i = (c.ratelier || []).findIndex(a => a.id === arme); if (!m || i < 0 || (m.neuf && !c.hiver!.partent.includes(cid))) return;
+    const m = hommes(c).find(x => x.cid === cid), i = (c.ratelier || []).findIndex(a => a.id === arme); if (!m || i < 0 || (m.neuf && !c.maison && !c.hiver!.partent.includes(cid))) return;
     const [a] = c.ratelier!.splice(i, 1); if (m.arme) ranger(c, m.arme, m.xp, { quoi: 'change', annee: an });
     confierA(a, m, c.hiver!.gagnee ? an + 1 : an);
   });
@@ -114,7 +116,8 @@ export function choisir(c: Campaign, cid: number) {
 /** Les prétendants (Hervé, 27/12/2026 : des hommes, pas des boutons) : un homme neuf par troupe, avec son visage et son nom, connus avant de le prendre.
  * Jamais un homme du clan, un mort ni un retraité ; celui qu'on prend est remplacé par un autre de la même troupe. */
 export function pretendants(c: Campaign): Pretendant[] {
-  const h = hiver(c), P = (h.pretendants ||= {});
+  const h = hiver(c); if (c.maison) return []; // un clan de dix-huit hommes ne se complète pas
+  const P = (h.pretendants ||= {});
   // bonne renommée : l'un d'eux, jamais un taishō, a déjà une étoile
   if (!h.aguerri && niveau(c) === 'bonne') { const l = TYPE_KEYS.filter(t => t !== 'roi'); h.aguerri = l[Math.floor(rng(c.seed * 83 + 41)() * l.length)]; const p = P[h.aguerri]; if (p) p.xp = XP_PRETENDANT; }
   return TYPE_KEYS.map((type, i) => {
@@ -160,14 +163,14 @@ export function partir(c: Campaign) {
   const non = empeche(c); if (non) throw new Error(non);
   const h = hiver(c), a = h.adieu, an = c.annee || 1, tous = hommes(c);
   if (a?.reponse === 'oui') {
-    const vieux = homme(c, a.cid), e = tous.find(m => m.cid === a.eleve) || tous.find(m => m.neuf); // élève rendu au domaine : le premier homme envoyé le remplace
+    const vieux = homme(c, a.cid), e = tous.find(m => m.cid === a.eleve) || (c.maison ? undefined : tous.find(m => m.neuf)); // élève rendu au domaine : le premier homme envoyé le remplace
     (c.retires ||= []).push({ name: vieux.name, type: vieux.type, portrait: vieux.portrait });
     c.log.push(`${vieux.name} quitte l'armée.`);
     const gain = e ? entrainer(e, XP_ELEVE) : 0; if (gain) c.log.push(`${e!.name} a appris de ${vieux.name} : +${gain} XP.`);
   }
   distribuer(c, a?.reponse === 'oui' ? homme(c, a.cid) : null);
   const part = partants(c), reste = disponibles(c).filter(m => !part.includes(m)); // `part` lu avant de toucher aux listes
-  c.clan = part; c.village = reste.filter(m => !m.neuf);
+  c.clan = part; c.village = c.maison ? reste : reste.filter(m => !m.neuf);
   c.lord = (part.find(m => m.cid === c.lord && m.type === 'roi') || part.find(m => m.type === 'roi')!).cid;
   c.memorial.forEach(d => { d.vieux = true; });
   c.anciensChefs = [...(c.anciensChefs || []), ...Object.values(c.chefs || {}).flat()].slice(-CHEFS_RETENUS);
