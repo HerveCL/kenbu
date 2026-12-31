@@ -43,7 +43,7 @@ async function tour(width, height) {
 
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   // le pourquoi d'abord (Hervé, 30/12/2026) ; le jeu fermé sur cette page : elle revient à la reprise
   await page.waitForSelector('.r-ordre').catch(() => dit('la carte vient avant la raison de se battre')); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCont'); await lire('ordre', 'Enter'); await page.waitForSelector('.cmapcv');
   await click('.tcarnet'); await click('[data-act=onglet][data-o=chronique]'); await page.waitForSelector('.lvsous'); if (await page.$('[data-act=acte]')) dit('« L\'acte » se lit avant que Kamon l\'ait reçu'); await click('[data-act=carnetFermer]');

@@ -26,7 +26,7 @@ async function tour(width, height, relief) {
   // machine lente : l'image du coup n'est prête qu'une fois le rouleau ouvert ; il doit l'attendre (27/12/2026 : la gravure la remplaçait)
   if (relief) await page.addInitScript(() => { const toBlob = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function (...a) { const i = setInterval(() => { if (document.querySelector('.chro')) { clearInterval(i); toBlob.apply(this, a); } }, 50); }; });
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
-  await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.goto(base + '?leger&seed=4&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   await page.waitForSelector('.cmapcv'); if (!/^1538/.test(await texte('.t2'))) dit('la carte ne dit pas 1538 : ' + await texte('.t2'));
   await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle);
   if (relief) { // un vrai coup décisif dans la bataille de campagne : son image est gardée, avec le nom de celui qui a frappé
@@ -37,7 +37,7 @@ async function tour(width, height, relief) {
       A.active = 901; A.idx = A.order.indexOf(901); A.moved = false; d.arena.A = A; d.arena.prev = null; d.arena.auto = false; d.arena.done = false; d.render(); a.overview(); a.renderNow(); a.sceneVoulue = 'duel'; window.kenbuFast = false;
       const dessiner = a.dessiner; a.dessiner = function () { if (this.film?.on && !this.film.c.entiere) return; dessiner.call(this); }; // sans carte graphique : on ne dessine que l'estampe
       d.Arena.doAttack(A, 951); d.reprendreArene(); });
-    await page.waitForFunction(() => window.kenbuDebug.campDebug.c.current?.coup).catch(() => dit('le coup décisif ne laisse rien')); await page.waitForFunction(() => !window.kenbuArena3d.enScene()); await page.evaluate(() => { window.kenbuFast = true; });
+    await page.waitForFunction(() => window.kenbuDebug.campDebug.c.current?.coup, null, { timeout: 120000 }).catch(() => dit('le coup décisif ne laisse rien')); await page.waitForFunction(() => !window.kenbuArena3d.enScene()); await page.evaluate(() => { window.kenbuFast = true; });
     const h = await page.evaluate(() => { const c = window.kenbuDebug.campDebug.c; return [c.current.coup, c.clan[0].name]; }); if (!h[0].nous || h[0].heros !== h[1]) dit('héros du coup ' + JSON.stringify(h));
   }
   await page.evaluate(() => window.kenbuDebug.campFinish(true, 0, 0)); await click('[data-act=accept]'); await page.waitForSelector('.lititre');

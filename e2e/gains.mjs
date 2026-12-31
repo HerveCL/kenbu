@@ -13,7 +13,7 @@ const page = await (await browser.newContext({ viewport: { width: 1600, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.stack));
 const click = async s => { await page.waitForSelector(s + ':not([disabled])'); await page.click(s); };
 const ouvrir = async q => { await page.goto(base + '?' + (complet ? '' : 'leger&') + 'seed=5' + q); await page.evaluate(() => { window.kenbuFast = true; localStorage.clear(); localStorage.setItem('kenbu.tuto.v1', '1'); }); };
-const bataille = async but => { await ouvrir(''); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+const bataille = async but => { await ouvrir(''); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   if (but) await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but);
   await click('.campagne .go'); await click('[data-act=arrive]'); await click('#autoPlace'); await click('#start'); await pret(); };
 const pret = () => page.waitForFunction(() => window.kenbu3d && window.kenbuArena3d && window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar .dots, #endTurn'));
@@ -46,10 +46,10 @@ const bilan = koku(await page.textContent('.ledger .sum')); if (!dit || dit !== 
 if (await page.isVisible('#gains') || await page.isVisible('#etendard')) note('victoire', 'gains encore là après « Continuer »');
 // camp : ni vert ni gain, pas même les koku de la bataille (Hervé, 28/12/2026) ; seulement les étoiles gagnées, dorées (27/12/2026), une lame de même largeur par PV (Hervé, 23/12/2026) ; rien ne se chevauche, même avec une blessure à la jambe
 /** Lu sur la fiche affichée. */
-const fiche = () => page.evaluate(() => { const C = document.querySelector('.campement').closest('.sheet'), r = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, vus = [];
+const fiche = () => page.evaluate(() => { const C = document.querySelector('.campement .ct'), r = e => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); }, vus = [];
   C.querySelectorAll('.cl').forEach(l => { const m = l.querySelector('.cm'), u = l.querySelector('.cg u'); if (u && r(m).right > r(u).left - 4) vus.push(m.textContent + ' / ' + u.textContent); });
   C.querySelectorAll('.cr,.gx,.car').forEach(l => { if (r(l).right > l.parentElement.getBoundingClientRect().right + 1) vus.push(l.textContent); });
-  return { vus, koku: /gagnés/.test(C.querySelector('.lvtete').textContent), vert: [...C.querySelectorAll('*')].filter(e => ['color', 'backgroundColor'].some(k => getComputedStyle(e)[k] === 'rgb(75, 107, 47)')).length, plus: ([...C.querySelectorAll('.campement *')].filter(e => !e.closest('.btip')).flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').match(/\+\d/g) || []).join(), car: [...C.querySelectorAll('.car')].map(l => [...l.querySelectorAll('.ca')].map(e => e.querySelector('b').textContent + (getComputedStyle(e.querySelector('b')).color === 'rgb(160, 42, 32)' ? 'r' : '')).join(' ')).join(' / '), or: C.querySelectorAll('.et i').length === 1 && [...C.querySelectorAll('.et i:not(.v)')].map(e => getComputedStyle(e).color).join() === 'rgb(168, 122, 28)', segs: C.querySelectorAll('.seg i.v').length,
+  return { vus, koku: /gagnés/.test(document.querySelector('.lvtete').textContent), vert: [...document.querySelectorAll('.livre *')].filter(e => ['color', 'backgroundColor'].some(k => getComputedStyle(e)[k] === 'rgb(75, 107, 47)')).length, plus: ([...document.querySelectorAll('.campement *')].filter(e => !e.closest('.btip')).flatMap(e => [...e.childNodes]).filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').match(/\+\d/g) || []).join(), car: [...C.querySelectorAll('.car')].map(l => [...l.querySelectorAll('.ca')].map(e => e.querySelector('b').textContent + (getComputedStyle(e.querySelector('b')).color === 'rgb(160, 42, 32)' ? 'r' : '')).join(' ')).join(' / '), or: C.querySelectorAll('.et i').length === 1 && [...C.querySelectorAll('.et i:not(.v)')].map(e => getComputedStyle(e).color).join() === 'rgb(168, 122, 28)', segs: C.querySelectorAll('.seg i.v').length,
     pv: [...C.querySelectorAll('.vie')].map(l => [l.querySelectorAll('.lam i:not(.p)').length === +l.querySelector('b').textContent, l.querySelectorAll('.lam .p').length].join()).join(' '), lame: new Set([...C.querySelectorAll('.lam i')].map(e => Math.round(e.getBoundingClientRect().width))).size }; });
 /** Chaque homme à son tour, la page n'en montrant qu'un à la fois (Hervé, 30/12/2026) ; on revient ensuite au premier. */
 const camp = async () => { const n = await page.locator('.campement .ho:not(.libre)').count(), L = []; for (let i = 0; i < n; i++) { await page.click(`.campement .ho >> nth=${i}`); L.push(await fiche()); } await page.click('.campement .ho >> nth=0');
@@ -105,7 +105,7 @@ await click('#bFin'); await page.waitForSelector('[data-act=accept]'); const bil
 }
 // 5. partie simple : expérience seulement
 if (joue('simple')) {
-await ouvrir('&notuto'); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await pret();
+await ouvrir('&notuto'); await page.reload(); await page.evaluate(() => { window.kenbuFast = true; }); if (await page.isVisible('#aNew')) await click('#aNew'); await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await pret();
 await finir(true); v = await lire(); if (!v.L.length || v.L.some(e => e.koku) || /koku/.test(v.et)) note('partie simple', JSON.stringify(v));
 }
 await browser.close(); stop();

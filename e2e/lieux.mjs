@@ -17,7 +17,7 @@ async function tour(width, height, relief) {
     const r = await page.evaluate(() => {
       const f = document.querySelector('#campagne'), mot = e => `${e.className?.baseVal ?? e.className} « ${e.textContent.trim().slice(0, 40)} »`, vu = e => { const q = e.getBoundingClientRect(); return q.width > 0 && q.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
       const bas = e => { const p = e.closest('.lvcorps, .hcartes, .hcadre'); return p && p.scrollHeight > p.clientHeight + 2; };
-      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && !e.closest('svg') && !e.closest('.nomsel') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.lititre,.limenu,.cbg>*,.cbc>*,.cbd>*,.lvhaut>*,.lvonglets,.cart,.leg')].filter(vu);
+      const txt = [...f.querySelectorAll('*')].filter(e => vu(e) && !e.closest('svg') && !e.closest('.nomsel') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())), blocs = [...f.querySelectorAll('.lititre,.limenu,.cbg>*,.cbc>*,.cbd>*,.lvhaut>*,.lvtete>*,.lvonglets,.cac>*,.deux .drec,.cart,.leg')].filter(vu);
       const croise = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return x.left < y.right - 2 && y.left < x.right - 2 && x.top < y.bottom - 2 && y.top < x.bottom - 2; };
       return { petits: txt.filter(e => parseFloat(getComputedStyle(e).fontSize) < 14.9 || !/^"?(Faustina|Shippori)/.test(getComputedStyle(e).fontFamily)).map(mot),
         dehors: txt.filter(e => { const q = e.getBoundingClientRect(); return !bas(e) && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1 || q.bottom > innerHeight + 1); }).map(mot), coupes: txt.filter(e => getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 2).map(mot),
@@ -27,11 +27,11 @@ async function tour(width, height, relief) {
     for (const k of ['petits', 'dehors', 'coupes', 'croises', 'defile']) if (r[k].length) dit(`${nom} : ${k} ${r[k].slice(0, 4).join(' | ')}`); if (r.sceaux !== sceaux) dit(`${nom} : ${r.sceaux} sceau(x) au lieu de ${sceaux}`);
   };
   await page.addInitScript(v => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', v); }, relief ? '' : 'plan');
-  await page.goto(base + (process.env.KENBU_COMPLET === '1' ? '?seed=4' : '?leger&seed=4')); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
+  await page.goto(base + (process.env.KENBU_COMPLET === '1' ? '?seed=4' : '?leger&seed=4')); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp');
   await page.waitForSelector('#campagne > *'); return { page, dit, click, verifie };
 }
 export { tour };
-for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768').split(',').map(t => t.split('x').map(Number))) {
+for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768,1100x620').split(',').map(t => t.split('x').map(Number))) {
   const { page, dit, click, verifie } = await tour(w, h, RELIEF), debug = (f, x) => page.evaluate(f, x);
   const enRelief = async () => { await page.waitForSelector('.hvue', { state: 'attached' }); if (RELIEF) await page.waitForSelector('.hvue.vif', { state: 'attached' }).catch(() => dit('le relief n\'arrive pas')); };
   for (let k = 0; k < 6 && await page.$('.recit [data-act]'); k++) { await click('.recit .foot button, .recit [data-act]'); await page.waitForTimeout(150); }
@@ -56,7 +56,7 @@ for (const [w, h] of (process.env.TAILLES || '1920x1080,1366x768').split(',').ma
   const t0 = Date.now(); await debug(() => window.kenbuDebug.campDebug.goto('camp')); await enRelief(); console.log(w, 'camp en relief :', Date.now() - t0, 'ms'); await page.waitForTimeout(900); await verifie('camp', 1);
   // un homme montré du doigt dit son nom ; un clic ouvre sa page, et « Fermer » ramène au camp
   let vu = false; for (let y = .45; y < .85 && !vu && RELIEF; y += .05) for (let x = .2; x < .8 && !vu; x += .02) { await page.mouse.move(w * x, h * y); await page.waitForTimeout(40); vu = !!await page.$('.linom'); }
-  if (!RELIEF) { /* aucun homme à montrer sur l'image d'attente */ } else if (!vu) dit('aucun homme du camp ne répond à la souris'); else { const nom = await page.textContent('.linom'); await page.screenshot({ path: `shots/lieux-camp-nom-${w}.png` }); await page.mouse.down(); await page.mouse.up(); await page.waitForSelector('.hmfiche').catch(() => dit('le clic sur un homme n\'ouvre pas sa page')); if (!(await page.textContent('.hmfiche .hnom')).includes(nom.trim())) dit('ce n\'est pas l\'homme montré'); await verifie('homme', 0); await click('[data-act=carnetFermer]'); await page.waitForSelector('.cbfaire'); }
+  if (!RELIEF) { /* aucun homme à montrer sur l'image d'attente */ } else if (!vu) dit('aucun homme du camp ne répond à la souris'); else { const nom = await page.textContent('.linom'); await page.screenshot({ path: `shots/lieux-camp-nom-${w}.png` }); await page.mouse.down(); await page.mouse.up(); await page.waitForSelector('#campagne .cdeux>.ct').catch(() => dit('le clic sur un homme n\'ouvre pas sa page')); if (!(await page.textContent('#campagne .cdeux>.ct .cn')).includes(nom.trim())) dit('ce n\'est pas l\'homme montré'); await verifie('homme', 0); await click('[data-act=carnetFermer]'); await page.waitForSelector('.cbfaire'); }
   // taishō mort : une phrase à la place du sceau, un nom à choisir
   const sauve = await debug(() => JSON.stringify(window.kenbuDebug.campDebug.c)); await debug(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.clan = c.clan.filter(m => m.cid !== c.lord); d.goto('camp'); }); await verifie('camp-releve', 0); await click('.cbfaire button'); await verifie('hommes-releve', 0);
   await debug(s => { const d = window.kenbuDebug.campDebug, c = d.c; for (const k of Object.keys(c)) delete c[k]; Object.assign(c, JSON.parse(s)); }, sauve);

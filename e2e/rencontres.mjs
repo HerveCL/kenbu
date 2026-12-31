@@ -28,7 +28,7 @@ async function taille([width, height]) {
     }
     await page.click(`[data-act=rencontre][data-r=${rep}]:not([disabled])`); await page.waitForSelector(`.r-${r}`, { state: 'detached' }); await page.waitForSelector('.cmot');
     const ap = await etat(); ok(ap.ecran === 'carte' && ap.dit.length > 10 && ap.n.every((v, k) => v - av.n[k] === ecart[k]), `${t} ${r}, ${rep} : ${JSON.stringify([av.n, ap])}`);
-    if (rep === 'laisser') { await page.mouse.click(5, height / 2); await page.click('.tcarnet'); await page.waitForSelector('.campement'); await page.waitForTimeout(200); await page.screenshot({ path: `shots/rencontre-carnet-${t}.png` }); ok(/En garde au village jusqu'à l'hiver/.test(await page.textContent('.campagne')), `${t} : l'homme en garde se lit dans le carnet`); }
+    if (rep === 'laisser') { await page.mouse.click(5, height / 2); await page.click('.tcarnet'); await page.waitForSelector('.campement'); await page.waitForTimeout(200); await page.screenshot({ path: `shots/rencontre-carnet-${t}.png` }); ok(/En garde au village.*Il revient l'hiver/s.test(await page.textContent('.campagne')), `${t} : l'homme en garde se lit dans le carnet`); }
   }
   await page.close();
 }

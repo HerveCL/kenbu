@@ -17,7 +17,7 @@ await click('#aOpt'); await page.waitForSelector('#modal:not([hidden])');
   await page.mouse.click(q.x / 2, 400); if (await page.isVisible('#modal')) dit('Options : le clic en dehors ne ferme pas'); }
 
 // carnet et armes : le clic à côté de la feuille referme ce qui est ouvert, puis ramène à la carte
-await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`);
+await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`);
 await page.mouse.click(4, 400); if (!await a('.dpage')) dit('composition du clan : un clic à côté la fait perdre');
 await click('#toCamp'); await page.waitForSelector('.cmapcv');
 await click('[data-act=carnet]'); await page.waitForSelector('.sheet.livre'); await click('[data-act=onglet][data-o=armes]'); await click('.lvtete [data-act=toutes]'); await page.waitForSelector('.lvtete [data-act=armesRetour]');
@@ -27,7 +27,7 @@ await page.mouse.click(5, 380); await page.waitForSelector('.cmapcv').catch(() =
 
 // champ de bataille
 await page.goto(base + '?leger&notuto&seed=5&heure=jour'); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d && window.kenbuDebug.game?.phase === 'play');
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d && window.kenbuDebug.game?.phase === 'play');
 await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#terrChip'));
 const jeu = () => page.evaluate(() => JSON.stringify(window.kenbuDebug.game.units.map(u => [u.id, u.q, u.r])));
 { const av = await jeu(); await ouvre('#terrChip'); if (!await page.isVisible('#legend .tinfo')) dit('terrains du plateau : ne s\'ouvrent pas'); await page.mouse.click(683, 330); if (await page.isVisible('#legend .tinfo')) dit('terrains du plateau : le clic en dehors ne ferme pas');

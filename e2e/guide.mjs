@@ -60,9 +60,9 @@ try {
     ok(fini, 'la bataille va jusqu’au bout'); for (const e of ['avance', 'groupe', 'attaque', 'frappe', 'garde', 'fin']) ok(vues.includes(e), 'étape vue : ' + e);
     ok(await etape(page) === null, 'plus de papier à la fin'); await page.screenshot({ path: 'shots/guide-fin.png' });
     ok(await page.evaluate(() => localStorage.getItem('kenbu.save.v1')) === '"garde"', 'la partie sauvegardée est intacte');
-    await page.click('#guideNon'); ok(await page.isVisible('#randClan') && !await page.isVisible('#resume'), '« Composer mon clan » mène à la page du clan');
+    await page.click('#guideNon'); ok(await page.isVisible('#composer') && !await page.isVisible('#resume'), '« Composer mon clan » mène à la page du clan');
     ok(await page.evaluate(() => document.querySelector('[data-lvl].on').dataset.lvl) === 'difficile' && await reglages(page) === 'difficile', 'les réglages du joueur reviennent');
-    await page.keyboard.press('Escape'); await page.click('#aNew'); ok(!await page.isVisible('#modal') && await page.isVisible('#randClan'), 'la question n’est posée qu’une fois');
+    await page.keyboard.press('Escape'); await page.click('#aNew'); ok(!await page.isVisible('#modal') && await page.isVisible('#composer'), 'la question n’est posée qu’une fois');
     // toujours accessible depuis les règles ; « Jouer sans aide » enlève les papiers, pas la bataille
     await page.keyboard.press('Escape'); await page.click('#aDecouvrir'); await page.click('#aHelp'); await page.screenshot({ path: 'shots/guide-regles.png' }); await page.click('#guideGo'); ok(await etape(page) === 'pose' && await page.isHidden('#accueil'), 'relancée depuis les règles');
     await page.click('#guideMuet'); ok(await etape(page) === null, '« Jouer sans aide » enlève le papier'); await page.click('#autoPlace'); await page.click('#start'); ok(await etape(page) === null && await page.evaluate(() => window.kenbuDebug.game.units.length) === 6, 'la bataille continue sans aide');
@@ -70,7 +70,7 @@ try {
     await page.context().close();
   }
   if (joue('partie')) { // « Composer mon clan » dès la question
-    const page = await ouvrir({ width: 1366, height: 768 }, 'plan'); await page.click('#aNew'); await page.click('#guideNon'); ok(await page.isVisible('#randClan') && await etape(page) === null, '« Composer mon clan » : pas de guide');
+    const page = await ouvrir({ width: 1366, height: 768 }, 'plan'); await page.click('#aNew'); await page.click('#guideNon'); ok(await page.isVisible('#composer') && await etape(page) === null, '« Composer mon clan » : pas de guide');
     await page.context().close();
   }
   for (const [width, height] of [[1920, 1080], [1366, 768], [1100, 640]].filter(t => joue(String(t[0])))) { // en relief : papier entier, lisible, sans couvrir une case où poser un homme

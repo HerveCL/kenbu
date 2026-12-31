@@ -8,6 +8,7 @@ import { type Arme, type Porteur, VIEILLE, aGarder, parValeur, porteurActuel, to
 import type { Campaign } from '../engine/campaign';
 import { armeSvg, gardeImg, largeurGrande, loupeSvg } from './dessinArmes';
 import * as T from './armesTexte';
+import { caseHomme, groupe } from './fiche';
 import { portraitHtml } from './portraits';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
@@ -16,7 +17,6 @@ const fr = (s: string) => esc(s.replace(/ ([;:?!»])/g, '\u00a0$1').replace(/« 
 
 /** L'arme sur une page du carnet : un clic ouvre celles du clan. */
 export const armeVue = (a: Arme, cls = '') => `<button class="arvue ${cls}" data-act="armes" data-arme="${a.id}" aria-label="Voir ${esc(T.nomArme(a))} de près">${armeSvg(a)}</button>`;
-export const voirDePres = (a: Arme) => `<button class="btn arpres" data-act="armes" data-arme="${a.id}">Voir de près</button>`;
 const visage = (p: Porteur) => `<span class="hpor${['mort', 'pris', 'repris'].includes(p.fin?.quoi || '') ? ' mort' : ''}">${portraitHtml({ owner: p.clan ? 1 : 0, type: p.type, portrait: p.portrait, name: p.name }, 120, false, true)}</span>`;
 /** Ceux qui l'ont portée, le dernier en bas ; au-delà de `max`, les plus anciens sont comptés. */
 function porteurs(c: Campaign, a: Arme, max: number): string {
@@ -29,14 +29,11 @@ function porteurs(c: Campaign, a: Arme, max: number): string {
 export function laisse(c: Campaign, a: Arme, m: ReturnType<typeof A.disponibles>[number]): string {
   const x = A.armeDe(c, m)?.id === a.id ? m.arme : A.armeDe(c, m); return !x ? '' : m.cid === A.confieeA(c, a.id) && aGarder(x, m.xp) ? `${T.leur(x)} ira au râtelier` : x.surnom || T.courteAvecNom(x);
 }
-/** À qui confier une arme cet hiver : chaque homme avec l'arme qu'il quitterait, ou le râtelier ; le choix en sépia plein, repris autant qu'on veut. */
+/** À qui confier une arme cet hiver : chaque homme avec l'arme qu'il quitterait (sa forge au survol), ou le râtelier ; le choix en sépia plein, repris autant qu'on veut. */
 export function confierHtml(c: Campaign, a: Arme): string {
   const l = A.disponibles(c), pour = A.confieeA(c, a.id), qui = `data-act="confier" data-arme="${a.id}"`;
-  const petit = (t: string) => fr(t).replace(/, (.*)/, '<span>, $1</span>'); // sur un petit écran, le nom de l'arme seul
-  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="hparmi arqui" role="radiogroup" aria-label="À qui la confier">${l.map(m => `<button class="${m.cid === pour ? 'on' : ''}" ${qui} data-cid="${m.cid}" role="radio" aria-checked="${m.cid === pour}"><span class="hpor">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 120, false, true)}</span><b>${esc(m.name)}</b><small>${petit(laisse(c, a, m))}</small></button>`).join('')}</div>`;
+  return `<div class="artete"><h3>À qui la confier ?</h3><button class="argarde${pour === null ? ' on' : ''}" ${qui} aria-pressed="${pour === null}">La garder au râtelier</button></div><div class="deux serre arqui" role="group" aria-label="À qui la confier">${groupe(l.map(m => caseHomme(m, { cle: '', attrs: `${qui} data-cid="${m.cid}" aria-pressed="${m.cid === pour}"`, on: m.cid === pour, dit: fr(laisse(c, a, m)), etat: `<small>${fr(laisse(c, a, m).replace(/, .*/, ''))}</small>` })), l.length > 8 ? 5 : 4)}</div>`;
 }
-/** Une arme à transmettre, sur une page du carnet : son dessin, ce qui la fait reconnaître, son nom. */
-export const armeCarnet = (a: Arme, plus = '') => `<div class="arcarnet"><div>${armeVue(a)}<h3>${esc(T.nomArme(a))}</h3><p>${a.surnom ? fr(T.sens(a)) + ', ' + T.mot(a) : fr(T.raison(a))}</p>${T.effet(a) ? `<p><b>${T.effet(a)}</b></p>` : ''}<div class="arliens">${voirDePres(a)}${plus}</div></div><figure>${loupeSvg(a)}<figcaption>${fr(T.titreFacture(a))}</figcaption></figure></div>`;
 
 const FLECHE = { avant: 'M31 6C23 20 15 31 7 40 16 50 24 61 32 74', apres: 'M9 6C17 20 25 31 33 40 24 50 16 61 8 74' };
 /** Toutes les armes du clan, comme on les voit : l'hiver, celle de l'homme qui part a déjà son surnom. */

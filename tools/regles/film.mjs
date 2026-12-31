@@ -25,7 +25,7 @@ await p.goto(base + '?notuto&seed=5&saison=ete&heure=jour' + (leger ? '&leger' :
 await p.evaluate(() => { window.kenbuFast = true; });
 const clic = async s => { await p.waitForSelector(s + ':not([disabled])'); await p.click(s); };
 if (await p.isVisible('#aNew')) await clic('#aNew');
-for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
+await clic('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
 await clic('#toPlace');
 const pret = a => p.waitForFunction(a => { const o = window[a]; return o && o.objets !== 'charge' && o.figurines !== 'charge' && (a !== 'kenbuArena3d' || !o.bigView() || o.solsLoaded >= 2); }, a);
 let vue = 'kenbu3d', n = 0, x = 900, y = 600, visible = true, appui = 0;

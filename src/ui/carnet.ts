@@ -53,8 +53,3 @@ export function cadreCarnet(c: Campaign, o: Onglet, droite: string, corps: strin
   const l = onglets(c);
   return `<div class="lvtete"><h1>${ONGLETS.find(x => x[0] === o)![1]}</h1>${droite}<button class="lvlien" data-act="carnetFermer">${fermer}</button></div><div class="lvcorps lv-${o}">${corps}</div>${l.length > 1 ? `<nav class="lvnav" aria-label="Pages du carnet">${l.map(([k, n]) => `<button data-act="onglet" data-o="${k}"${k === o ? ' class="on" aria-current="page"' : ''}>${n}</button>`).join('')}</nav>` : ''}`;
 }
-/** Ceux qui ne marchent pas avec l'armée : au bas des hommes. */
-export function loinDeLArmee(c: Campaign): string {
-  const l = c.village || []; if (!l.length) return '';
-  return `<div class="lvloin"><b>Loin de l'armée</b>${l.map(m => `<button data-act="hommes" data-cid="${m.cid}" title="${esc(m.name)}. Un clic : le voir de près">${portraitHtml({ owner: 0, type: m.type, portrait: m.portrait, name: m.name }, 72, false, true)}<span><b>${esc(m.name)}</b><small>${m.otage ? 'En otage jusqu\'à l\'hiver' : m.garde ? 'En garde au village jusqu\'à l\'hiver' : m.repos ? 'À Mikawa, il se soigne' : 'À Mikawa'}</small></span></button>`).join('')}</div>`;
-}

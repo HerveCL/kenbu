@@ -11,7 +11,7 @@ const campagne = async (taille, opts = {}) => {
   const page = await nav.newPage({ viewport: taille, ...opts }); page.setDefaultTimeout(process.env.CI ? 120000 : 30000); page.on('pageerror', e => note('erreur', e.message));
   await page.addInitScript(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await page.clock.install(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  await page.click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`);
+  await page.click('#aCamp'); await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`);
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); return page;
 };
 /** Carte à la k-ième étape, clan posé sur la dernière province traversée. */

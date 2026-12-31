@@ -12,7 +12,7 @@ page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 const [terrains, heure] = [(process.env.TERRAINS || 'plaine').split(','), process.env.HEURE || 'jour'];
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=' + heure + (process.env.Q || '')); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
 const zone = () => page.evaluate(() => { const a = window.kenbuArena3d; a.renderNow(); return a.zoneMontree(); });
 const cam = () => page.evaluate(() => JSON.stringify(window.kenbuArena3d.camState().now));
 // sur une machine lente (GitHub, version complète), la souris n'est prise en compte qu'au dessin suivant, parfois plusieurs secondes après :

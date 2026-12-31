@@ -16,7 +16,7 @@ const lit = () => page.evaluate(() => { const e = document.querySelector('#caset
 try {
   await page.goto(base + '?notuto&seed=8' + (process.env.COMPLET ? '' : '&leger')); await page.evaluate(() => { window.kenbuFast = true; });
   if (await page.isVisible('#aNew')) await click('#aNew');
-  await click('#randClan'); await click('#toPlace');
+  await click('#composer'); await click('#randClan'); await click('#toPlace');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbu3d.figurines === 'ok');
   const cases = () => page.evaluate(() => { const b = window.kenbu3d, vus = {}; for (const c of b.last.cells) { const t = b.last.terrain[c.q + ',' + c.r]; if (vus[t] || b.last.pawns.some(p => p.q === c.q && p.r === c.r)) continue; const p = b.tapCell(c.q, c.r); if (p) vus[t] = { ...p, ...c, t, x: p.x, y: p.y }; } return Object.values(vus); });
   { const c = (await cases())[0]; await arrete(c); ok((await lit()).t === NOMS[c.t], 'pendant le placement : ' + NOMS[c.t]); }

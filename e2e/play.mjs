@@ -57,7 +57,7 @@ if (joue('divers')) for (const v of [{ name: 'acc-1920', width: 1920, height: 10
 if (joue('divers')) {
   const name = 'petite fenêtre', ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }), page = await ctx.newPage();
   page.on('pageerror', e => note(name, 'erreur JS ' + e.message));
-  await page.goto(Q + 'notuto&seed=5'); await page.click('#randClan'); await page.click('#toPlace');
+  await page.goto(Q + 'notuto&seed=5'); await page.click('#composer'); await page.click('#randClan'); await page.click('#toPlace');
   const vu = () => page.evaluate(() => { const m = document.querySelector('.petit-ecran'), b = m.getBoundingClientRect(), e = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
     return { visible: m.checkVisibility(), couvre: b.width >= innerWidth && b.height >= innerHeight && m.contains(e), deborde: document.documentElement.scrollWidth > innerWidth }; });
   if ((await vu()).visible) note(name, 'message affiché alors que la fenêtre est assez grande');
@@ -231,6 +231,7 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.click('#aRetour'); await page.click('#aNew'); await page.click('#guideNon'); // toute première visite : « Apprendre en jouant » ou « Composer mon clan » (e2e/guide.mjs)
   if (!(await page.isHidden('#accueil'))) note(vp.name, 'écran d\'accueil ne se ferme pas');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la première visite');
+  await page.click('#composer'); // d'abord l'adversaire, puis le clan (31/12/2026)
   if (await page.locator('.dpres [data-pres]').count() !== 5) note(vp.name, 'les cinq troupes ne se présentent pas à la première visite');
   if (!vp.v3d) await page.evaluate(() => localStorage.setItem('kenbu.essai', 'plan')); // plan à plat, le secours quand le relief ne démarre pas
   await page.reload();
@@ -238,11 +239,13 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
   await page.click('#aNew');
   if (!(await page.isHidden('#modal'))) note(vp.name, 'les règles s\'ouvrent toutes seules à la visite suivante');
   await page.evaluate(() => { window.kenbuFast = true; });
-  { // « Bataille rapide » en une grande page de papier (Hervé, 22/12/2026)
-    const p = await page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
-      return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size === 1, phrase: /équilibrée|voit mal les menaces|sans tricher/.test(d.textContent),
-        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.filter(b => /\d/.test(b.textContent)).length, coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1) || ad.some(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('span')); const q = r.getBoundingClientRect(); return q.height > 30 || (k => k.left < q.right + 2 && k.right > q.left - 2 && k.top < q.bottom - 6 && k.bottom > q.top)(b.querySelector('svg.rank').getBoundingClientRect()); }), pts: d.querySelector('.dban').textContent.trim() }; });
-    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.ligne || !p.clan || p.coupe || p.phrase || p.lv !== 'facile,normal,difficile/normal' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de levée,2 de levée,1 de levée,1 de levée,2 de levée' || p.chiffres !== 0 || !/^Levée : 0 sur 6/.test(p.pts)) note(vp.name, 'grande page « Bataille rapide » mal construite : ' + JSON.stringify(p));
+  { // « Bataille rapide » en deux pages de papier (Hervé, 31/12/2026) : l'adversaire seul, puis les hommes
+    const lire = () => page.evaluate(() => { const d = document.querySelector('#panel .dpage'); if (!d) return null; const q = d.getBoundingClientRect(), lv = [...d.querySelectorAll('[data-lvl]')], ad = [...d.querySelectorAll('[data-add]')];
+      return { titre: d.querySelector('h2').textContent, dedans: q.top >= 0 && q.bottom <= innerHeight && q.right <= innerWidth, lv: lv.map(b => b.dataset.lvl).join() + '/' + lv.find(b => b.classList.contains('on'))?.dataset.lvl, ligne: new Set(lv.map(b => Math.round(b.getBoundingClientRect().top))).size, phrase: /équilibrée|voit mal les menaces|sans tricher/.test(d.textContent),
+        clan: /Ton clan/.test(d.textContent) && !!d.querySelector('#randClan') && !!d.querySelector('#toPlace'), rangs: ad.map(b => b.querySelectorAll('svg.rank path').length).join(), couts: ad.map(b => b.getAttribute('aria-label').split(', ')[1]).join(), chiffres: ad.filter(b => /\d/.test(b.textContent)).length, coupe: [...d.querySelectorAll('button')].some(b => b.scrollWidth > b.clientWidth + 1) || ad.some(b => { const r = document.createRange(); r.selectNodeContents(b.querySelector('span')); const q = r.getBoundingClientRect(); return q.height > 30 || (k => k.left < q.right + 2 && k.right > q.left - 2 && k.top < q.bottom - 6 && k.bottom > q.top)(b.querySelector('svg.rank').getBoundingClientRect()); }), pts: d.querySelector('.dban')?.textContent.trim() }; });
+    const r = await lire(); if (!r || r.titre !== 'Bataille rapide' || !r.dedans || r.ligne !== 1 || r.phrase || r.coupe || r.lv !== 'facile,normal,difficile/normal' || r.clan || r.rangs) note(vp.name, 'première page « Bataille rapide » mal construite : ' + JSON.stringify(r));
+    const p = await (async () => { await page.click('#composer'); const x = await lire(); await page.click('#campBack'); return x; })();
+    if (!p || p.titre !== 'Bataille rapide' || !p.dedans || !p.clan || p.coupe || p.lv !== '/undefined' || p.rangs !== '3,2,1,1,2' || p.couts !== '3 de levée,2 de levée,1 de levée,1 de levée,2 de levée' || p.chiffres !== 0 || !/^Levée : 0 sur 6/.test(p.pts)) note(vp.name, 'page des hommes « Bataille rapide » mal construite : ' + JSON.stringify(p));
     if (vp.v3d) { await ready3d(); if (await page.isVisible('#board')) note(vp.name, 'plan 2D encore visible en mode relief'); }
     // niveau de l'adversaire (Hervé 15/12/2026) : enregistré, sans phrase dessous (Hervé, 31/12/2026)
     if (vp.name === 'difficile') {
@@ -283,27 +286,20 @@ for (const vp of [{ name: 'desktop', width: 1280, height: 800, v3d: true }, { na
 
   // 2) clan : roi + cavalier + soldat
   if (await page.$('#shape') || await page.$('#renfort')) note(vp.name, 'réglages plateau / renforts encore proposés (règles tranchées)');
+await page.click('#composer');
   await page.click('button[data-add="roi"]'); await page.click('button[data-add="cavalier"]'); await page.click('button[data-add="soldat"]');
   if (await page.isEnabled('button[data-add="soldat"]')) note(vp.name, 'le + reste actif à 6 points');
+  if (await page.locator('[data-del]').count() !== 1 || !await page.$('button[data-del="2"]')) note(vp.name, 'la fiche de droite n\'est pas celle du dernier recruté');
   await page.click('button[data-del="2"]');
-  if (await page.evaluate(() => document.querySelectorAll('.dpion:not(.libre)').length) !== 2) note(vp.name, 'retrait de pion raté');
+  if (await page.evaluate(() => document.querySelectorAll('.ho:not(.libre)').length) !== 2) note(vp.name, 'retrait de pion raté');
   await page.click('button[data-add="soldat"]');
-  await page.click('button[data-wc="0:nodachi"]');
+  await page.click('[data-pion="0"]'); await page.click('button[data-wc="0:nodachi"]');
   if (!(await page.evaluate(() => document.querySelector('button[data-wc="0:nodachi"]').classList.contains('on')))) note(vp.name, 'choix d\'arme raté');
-  // choix d'arme : picto dans chaque bouton, illustration de l'arme choisie sous le pion, sans débordement
-  const art = await page.evaluate(() => ({
-    pictos: document.querySelectorAll('.darmes svg.wpic').length,
-    imgs: [...document.querySelectorAll('.darme img')].map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })),
-    over: Math.max(...[...document.querySelectorAll('.dpion:not(.libre)')].map(r => r.scrollWidth - r.clientWidth)),
-  }));
-  if (art.pictos !== 15) note(vp.name, 'choix d\'arme : ' + art.pictos + ' pictos au lieu de 15');
-  if (art.imgs.length !== 3 || !/nodachi/.test(art.imgs[0].src)) note(vp.name, 'choix d\'arme : illustration de l\'arme choisie absente ou fausse');
-  if (art.over > 0) note(vp.name, 'choix d\'arme : une ligne de pion déborde');
-  // Compose ton clan, maquette A (Hervé 15/12/2026) : corbeille ronde sans fond, différente des cases d'armes
-  { const c = await page.evaluate(() => { const d = document.querySelector('.dret'), a = document.querySelector('.darmes button:not(.on)'), q = getComputedStyle(d); return { rond: parseFloat(q.borderTopLeftRadius) >= 20 || q.borderTopLeftRadius === '50%', nu: q.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)/.test(q.backgroundColor), autre: q.borderRadius !== getComputedStyle(a).borderRadius, trash: !!d.querySelector('svg.trash'), rk: document.querySelectorAll('.dpion .drang svg.rank').length }; });
-    if (!c.rond || !c.nu || !c.autre || !c.trash || c.rk !== 3) note(vp.name, 'grande page : corbeille ou rangs des pions ' + JSON.stringify(c)); }
+  // une seule fiche, cinq armes en pictos, le nom de l'arme choisie sur la fiche et sur la case, la corbeille ronde sans fond (Hervé, 15 et 31/12/2026)
+  { const a = await page.evaluate(() => { const f = document.querySelector('.deux .ct'), d = f.querySelector('.cret'), q = getComputedStyle(d); return { pictos: f.querySelectorAll('[data-wc] svg').length, arme: /Nodachi/.test(f.textContent) && /Nodachi/.test(document.querySelector('[data-pion="0"]').textContent), large: Math.max(...[f, ...document.querySelectorAll('.ho')].map(r => r.scrollWidth - r.clientWidth)), nu: q.backgroundImage === 'none' && /rgba\(0, 0, 0, 0\)/.test(q.backgroundColor), trash: !!d.querySelector('svg.trash'), rk: document.querySelectorAll('.ho svg.rank').length, on: document.querySelectorAll('.ho.on').length }; });
+    if (a.pictos !== 5 || !a.arme || a.large > 0 || !a.nu || !a.trash || a.rk !== 3 || a.on !== 1) note(vp.name, 'fiche de l\'homme mal construite : ' + JSON.stringify(a)); }
   // noms et portraits (demande d'Hervé) : un nom par pion, tous différents, renommable ; un cadre de portrait par pion
-  const nm = await page.evaluate(() => ({ names: [...document.querySelectorAll('.dpion input.nmin')].map(i => i.value), frames: document.querySelectorAll('.dpion .portrait').length }));
+  const nm = { names: [], frames: await page.locator('.ho .portrait').count() }; for (const i of [2, 1, 0]) { await page.click(`[data-pion="${i}"]`); nm.names.unshift(await page.inputValue(`input[data-nm="${i}"]`)); }
   if (nm.names.length !== 3 || nm.names.some(n => !/^[A-Z][a-z]{2,5}$/.test(n)) || new Set(nm.names).size !== 3) note(vp.name, 'noms du clan absents ou en double : ' + JSON.stringify(nm.names));
   if (nm.frames !== 3) note(vp.name, 'cadres de portrait : ' + nm.frames + ' au lieu de 3');
   await page.fill('input[data-nm="0"]', 'Al'); await page.press('input[data-nm="0"]', 'Tab');
@@ -892,7 +888,7 @@ if (joue('divers')) { // PC à écran tactile : pincer à deux doigts zoome le p
   page.on('pageerror', e => note('pincement', 'erreur JS ' + e.message));
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: process.env.CI ? 90000 : 15000 }); await page.click(sel); await page.waitForTimeout(150); };
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d && window.kenbu3d.frames > 1, null, { timeout: 30000 }).catch(() => {});
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })) });
@@ -939,7 +935,7 @@ if (joue('divers')) { // « Bataille rapide » sur l'accueil alors qu'une partie
   if (!(await page.isVisible('#aCont'))) note('accueil', 'pas de « Continuer » avec une sauvegarde');
   await page.click('#aNew'); if (!/Tour 1,/.test(await page.textContent('.lparties'))) note('accueil', 'la partie sauvegardée n\'est pas dans la liste'); await page.click('#aNeuf'); await page.waitForTimeout(200);
   if (await page.isVisible('#resume') || await page.isVisible('#dropSave')) note('accueil', '« Bataille rapide » redemande de reprendre ou d\'abandonner la partie');
-  if (!(await page.isVisible('#randClan'))) note('accueil', '« Bataille rapide » ne mène pas à la composition du clan');
+  if (!(await page.isVisible('#composer'))) note('accueil', '« Bataille rapide » ne mène pas à la composition du clan');
   await page.screenshot({ path: 'shots/accueil-nouvelle-partie.png' });
   await ctx.close();
 }
@@ -950,7 +946,7 @@ if (joue('divers')) { // arène : pas de sol noir pendant que l'image du sol arr
   // version allégée partout : on ne regarde que le sol, et la version complète dépassait parfois l'attente sur GitHub (22/12/2026)
   await page.goto(BASE + '?leger&notuto&seed=5', { waitUntil: 'domcontentloaded' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: process.env.CI ? 90000 : 15000 }); await page.click(sel); await page.waitForTimeout(150); };
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbuArena3d, null, { timeout: 30000 }).catch(() => {});
   await page.waitForTimeout(2500); // sols chargés d'avance pendant la partie sur le plateau
   if (asked.size < 8) note('sol de l\'arène', 'sols peints pas chargés d\'avance pendant la partie sur le plateau ' + JSON.stringify([...asked]));
@@ -969,7 +965,7 @@ if (joue('divers')) { // jeu publié : page sous politique de sécurité stricte
   await page.goto(Q + 'notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
   // version complète dessinée sans carte graphique : plus d'une seconde par image sur GitHub, et Playwright attend plusieurs images avant chaque clic
   const click = async sel => { await page.waitForSelector(sel + ':not([disabled])', { timeout: 60000 }); await page.click(sel, { timeout: 60000 }); await page.waitForTimeout(150); };
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   const ob = await page.waitForFunction(() => window.kenbu3d?.objets && window.kenbu3d.objets !== 'charge' && window.kenbu3d.objets, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');
   if (ob !== 'ok') note('page sécurisée', 'objets 3D non posés sous la politique de sécurité du jeu publié (' + ob + ')');
   const fg = await page.waitForFunction(() => window.kenbu3d?.figurines && window.kenbu3d.figurines !== 'charge' && window.kenbu3d.figurines, null, { timeout: 60000 }).then(h => h.jsonValue()).catch(() => 'charge');

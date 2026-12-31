@@ -19,7 +19,7 @@ import { serveur, lancerChrome } from './serveur.mjs';
 
 const args = process.argv.slice(2), opt = k => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : null; };
 const ARENES = { 'arene-plaine': 'plaine', 'arene-bambou': 'bambou', 'arene-colline': 'colline', 'arene-marais': 'riziere' };
-const CAMPAGNE = ['campagne-clan', 'campagne-clan0', 'campagne-clan6', 'campagne-fin', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan', 'campagne-col-pret', 'campagne-escorte-pret'];
+const CAMPAGNE = ['regles', 'campagne-regles', 'campagne-clan', 'campagne-clan0', 'campagne-clan6', 'campagne-fin', 'campagne-carte', 'campagne-arrivee', 'campagne-bilan', 'campagne-camp', 'campagne-sanctuaire', 'campagne-carte4', 'campagne-carte8', 'campagne-col', 'campagne-escorte', 'campagne-col-arrivee', 'campagne-escorte-arrivee', 'campagne-col-bilan', 'campagne-col-pret', 'campagne-escorte-pret'];
 const TOUT = ['accueil', 'clan', 'placement', 'placement-fini', 'plateau', ...Object.keys(ARENES), ...CAMPAGNE];
 let scenes = args.filter(a => !a.startsWith('--')).flatMap(s => s === 'arene' ? ['arene-plaine'] : s === 'campagne' ? CAMPAGNE : [s]);
 if (!scenes.length) scenes = ['plateau', 'arene-plaine'];
@@ -59,7 +59,8 @@ for (const s of scenes) { // chaque scène part d'une page neuve
   else if (s === 'accueil') { await ouvrir(true); await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)).catch(() => {}); }
   else {
     await ouvrir(false); if (await page.isVisible('#aNew')) await clic('#aNew');
-    await clic('#randClan');
+    if (s === 'regles') { console.log(await shot(s)); continue; }
+    await clic('#composer'); await clic('#randClan');
     if (s !== 'clan') await clic('#toPlace');
     if (s !== 'clan' && s !== 'placement') {
       await clic('#autoPlace'); if (s !== 'placement-fini') await clic('#start'); await pret('kenbu3d');
@@ -80,7 +81,8 @@ await browser.close();
 async function campagne(s) {
   await ouvrir(true); await page.evaluate(() => localStorage.setItem('kenbu.tuto.v1', '1'));
   await clic('#aCamp');
-  if (s === 'campagne-clan0') return;
+  if (s === 'campagne-regles') return;
+  await clic('#composer'); if (s === 'campagne-clan0') return;
   for (const t of s === 'campagne-clan6' ? Array(6).fill('soldat') : ['roi', 'cavalier', 'soldat']) await clic(`[data-add="${t}"]`);
   if (s.startsWith('campagne-clan')) return;
   await clic('#toCamp');

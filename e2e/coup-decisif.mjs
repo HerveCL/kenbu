@@ -11,7 +11,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.message)); page.on('console', m => { if (/THREE|WebGL.*(error|INVALID)|shader/i.test(m.text()) && !/GPU stall|deprecated/i.test(m.text())) note('dessin', m.text().slice(0, 300)); });
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=jour&cam=non'); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start'); await page.waitForFunction(() => window.kenbuArena3d);
 
 /** Pose le combat : [type, arme, x, y, options] ; `actif` = 901 (toi) ou 951 (l'adversaire). */
 const debut = Date.now();

@@ -37,7 +37,7 @@ const franc = async (sel, nom) => { for (const [width, height] of [[1100, 620], 
 const place = sel => page.evaluate(s => { const q = document.querySelector(s)?.getBoundingClientRect(); return q && { x: q.left, y: q.top, r: q.right }; }, sel);
 
 await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await verifie('placement', 0); await photo('placement');
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await verifie('placement', 0); await photo('placement');
 await click('#autoPlace'); await verifie('placement fini', 0); await photo('placement-fini');
 // tous placés : un seul sceau, au milieu du champ, dégagé ; « Replacer mes hommes » le fait partir (Hervé, 26/12/2026)
 { const vu = () => page.evaluate(() => { const e = document.querySelector('#start'), q = e?.getBoundingClientRect(); return e && { mx: Math.abs((q.left + q.right) / 2 - innerWidth / 2), my: (q.top + q.bottom) / 2 / innerHeight, dessus: document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2) === e, n: document.querySelectorAll('.bsc,.psceau').length }; });

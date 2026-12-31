@@ -34,10 +34,10 @@ async function tour(width, height) {
   };
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await page.click('#aCamp');
-  for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`);
+  await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add=${t}]`);
   await page.mouse.move(5, 5); await page.screenshot({ path: `shots/galerie-clan-${width}.png` });
-  const nomDe = i => page.inputValue(`[data-nm="${i}"]`), on = () => page.textContent('#galerie .vis.on b'), grand = () => page.inputValue('#galerie .nmin');
-  for (const [i, t] of ['roi', 'cavalier', 'soldat'].entries()) { await page.click(`[data-visage="${i}"]`); await verifie(t, t); if (await grand() !== await nomDe(i) || await on() !== await nomDe(i)) dit(t, 'le nom ne correspond pas au visage'); if (i < 2) await page.click('#galerie [data-fermer]'); }
+  const homme = async i => { await page.click(`[data-pion="${i}"]`); await page.waitForSelector(`[data-visage="${i}"]`); }, nomDe = i => page.locator(`[data-pion="${i}"] .hn`).textContent(), on = () => page.textContent('#galerie .vis.on b'), grand = () => page.inputValue('#galerie .nmin');
+  for (const [i, t] of ['roi', 'cavalier', 'soldat'].entries()) { await homme(i); await page.click(`[data-visage="${i}"]`); await verifie(t, t); if (await grand() !== await nomDe(i) || await on() !== await nomDe(i)) dit(t, 'le nom ne correspond pas au visage'); if (i < 2) await page.click('#galerie [data-fermer]'); }
   // fantassin : un autre visage, le nom et le grand portrait suivent ; puis un nom à soi, gardé d'un visage à l'autre ; vidé, il revient
   const autre = async k => { await page.click(`#galerie .vis:not(.on,.pris) >> nth=${k}`); return on(); };
   const src = () => page.getAttribute('#galerie .un img', 'src'), avant = await src(), n1 = await autre(3); if (await grand() !== n1 || await src() === avant) dit('choix', 'le nom ou le portrait ne suit pas le visage');
@@ -51,7 +51,7 @@ async function tour(width, height) {
   await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press('Escape'); if (await page.$('#galerie') || await page.isVisible('#accueil')) dit('échap', 'ne ferme pas seulement la galerie');
   if (await nomDe(2) !== n2) dit('choix', 'le clan n\'a pas reçu le guerrier choisi');
   // un deuxième fantassin ne peut pas prendre le même visage
-  await page.click('[data-del="1"]'); await page.click('[data-add=soldat]'); await page.click('[data-visage="2"]');
+  await homme(1); await page.click('[data-del="1"]'); await page.click('[data-add=soldat]'); await page.click('[data-visage="2"]');
   if (await page.textContent('#galerie .vis.pris b') !== n2 || await page.isEnabled('#galerie .vis.pris')) dit('pris', 'visage déjà dans le clan encore proposé'); await verifie('pris', 'soldat'); await page.click('#galerie [data-fermer]');
   // au camp : la recrue choisit son visage, les autres gardent le leur ; un mort ne revient pas
   await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');

@@ -25,7 +25,7 @@ const bois = () => page.evaluate(() => window.bois);
 if (!CHOIX) try {
   await page.goto(base + '?notuto&leger&seed=5', { waitUntil: 'commit' }); await page.waitForFunction(() => window.kenbuDebug); await page.evaluate(() => { window.kenbuFast = true; });
   if (await page.isVisible('#aNew')) await click('#aNew');
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace');
+  await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace');
   ok(await page.evaluate(() => !window.kenbu3d && getComputedStyle(document.querySelector('#board')).visibility === 'hidden'), 'relief pas encore arrivé : le plan 2D et ses jetons restent cachés');
   relief.ouvrir(); await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); await click('#start');
   await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d.walkLeft() === 0);
@@ -47,7 +47,7 @@ if (!CHOIX) try {
 } catch (e) { ok(false, String(e)); }
 
 // ---------- écran de chargement « L'estampe se peint » (Hervé, 24/12/2026), au rythme normal du jeu ----------
-const partie = async page => { await click2(page, '#randClan'); await click2(page, '#toPlace'); };
+const partie = async page => { await click2(page, '#composer'); await click2(page, '#randClan'); await click2(page, '#toPlace'); };
 const click2 = async (page, sel) => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 const nouvelle = async (vue, retenir) => {
   const c = await browser.newContext({ viewport: vue }), p = await c.newPage(); p.setDefaultTimeout(process.env.CI ? 120000 : 60000); p.on('pageerror', e => ok(false, 'erreur JS ' + e.message));

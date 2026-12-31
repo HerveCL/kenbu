@@ -15,7 +15,7 @@ const SAISONS = ['printemps', 'ete', 'automne', 'hiver'];
 
 const simple = async () => {
   const { page, click, saison } = await ouvrir(); await page.goto(base + '?leger&notuto&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  if (await page.isVisible('#aNew')) await click('#aNew'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  if (await page.isVisible('#aNew')) await click('#aNew'); await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); const s = await saison(); ok(SAISONS.includes(s), 'partie simple : ' + s);
   for (const t of ['plaine', 'colline', 'bambou', 'riziere']) { await page.evaluate(t => window.kenbuDebug.arenaTest(t), t); await page.waitForTimeout(200);
     ok(await page.waitForFunction(() => window.kenbuArena3d?.objets === 'ok').then(() => true, () => false), 'arène ' + t + ' : décors posés'); }
@@ -25,7 +25,7 @@ const simple = async () => {
 };
 const campagne = async () => {
   const { page, click, saison } = await ouvrir(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); });
-  await click('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   const combat = async () => { await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); return saison(); };
   ok(await combat() === 'printemps', 'campagne : 1re bataille au printemps');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0)); await click('[data-act=accept]');

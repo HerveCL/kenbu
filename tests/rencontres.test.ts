@@ -6,7 +6,7 @@ import { rencontreDEssai } from '../src/engine/essaiAnnee';
 import { evenements, titres } from '../src/engine/chronique';
 import { renommee } from '../src/engine/renommee';
 import { rencontreHtml } from '../src/ui/rencontres';
-import { hommesHtml, lesHommes } from '../src/ui/hommes';
+import { absence, loinDeLArmee } from '../src/ui/hommes';
 import { TYPES, level } from '../src/engine/board';
 
 /** Clan arrêté devant cette rencontre, réponse pas encore donnée. */
@@ -27,7 +27,7 @@ test('un homme pour le village : 6 koku, il s\'en va avec son arme et revient l\
   const c = devant('garde'), m = pion(c, 'monomi'), k = c.koku, arme = m.arme;
   expect(() => Q.repondreRencontre(c, 'laisser', c.lord)).toThrow(); expect(() => Q.repondreRencontre(c, 'laisser')).toThrow();
   Q.repondreRencontre(c, 'laisser', m.cid); expect(c.koku).toBe(k + Q.SACS); expect(c.clan).not.toContain(m); expect(m.garde).toBe(c.nodes.find(n => n.id === c.path.at(-1))!.province);
-  expect(lesHommes(c)).toContain(m); const h = hommesHtml(c, m.cid); expect(h).toContain('En garde au village'); expect(h).toContain('En garde dans un village en'); expect(h).not.toContain('À Mikawa<');
+  const loin = loinDeLArmee(c); expect(loin.find(g => g.titre === 'En garde au village')!.hommes).toEqual([m]); expect(loin.map(g => g.titre)).not.toContain('À Mikawa'); expect(absence(m)).toContain('En garde dans un village en');
   c.step = 7; A.entrerHiver(c, true); const r = c.clan.find(x => x.cid === m.cid)!; expect(r.garde).toBeUndefined(); expect(r.arme).toEqual(arme); expect(A.disponibles(c)).toContain(r);
   const d = devant('garde'), av = renommee(d); Q.repondreRencontre(d, 'refuser'); expect(renommee(d)).toBe(av - 1);
 });

@@ -11,7 +11,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on('pageerror', e => note('page', 'erreur JS ' + e.message));
 const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'); await page.click(sel); };
 await page.goto(base + '?' + (LEGER ? 'leger&' : '') + 'notuto&seed=5&heure=jour'); await page.evaluate(() => { window.kenbuFast = true; });
-await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
 await page.waitForFunction(() => window.kenbuArena3d);
 
 /** Un duel posé à la main : le pion d'Hervé joue, l'ennemi est sur la case `en` ; les autres sont loin. `suivant` = camp de celui qui joue après. */

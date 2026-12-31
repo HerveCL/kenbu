@@ -11,7 +11,7 @@ const click = async sel => { await page.waitForSelector(sel + ':not([disabled])'
 try {
   await page.goto(base + '?notuto&seed=5' + (process.env.COMPLET ? '' : '&leger')); await page.evaluate(() => { window.kenbuFast = true; });
   if (await page.isVisible('#aNew')) await click('#aNew');
-  await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
+  await click('#composer'); await click('#randClan'); await click('#toPlace'); await click('#autoPlace'); await click('#start');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok' && window.kenbu3d.figurines === 'ok');
   await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && window.kenbu3d.walkLeft() === 0);
   // un de mes pions avance au contact de deux ennemis (posés là pour l'essai), puis on le choisit comme le ferait le joueur

@@ -27,14 +27,14 @@ async function conquete(width, height) {
     for (const k of ['petits', 'coupes', 'croises']) if (r[k].length) dit(nom, k + ' : ' + [...new Set(r[k])].join(', ')); if (r.terres) dit(nom, r.terres + ' terre(s) hors de l\'écran ou sous le bandeau'); if (r.sceaux !== 1 || r.on !== 1) dit(nom, `${r.sceaux} sceau(x), ${r.on} province(s) choisie(s)`);
     return r;
   };
-  const partir = async () => { for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); };
+  const partir = async () => { await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); };
   /** Attaque la province choisie et finit la bataille sans la jouer. */
   const livrer = async (gagne, morts = 0, nom = '') => { await page.click('[data-act=go]'); await page.waitForSelector('.arr.chef'); if (nom) await photo('arrivee-' + nom); await page.click('[data-act=arrive]'); await page.waitForSelector('#autoPlace');
     if (nom) { const d = await page.evaluate(() => { const g = window.kenbuDebug.game; return g.clan + ' ' + g.pays; }); if (d !== nom) dit('bataille', d + ' au lieu de ' + nom); }
     await page.evaluate(([w, n]) => window.kenbuDebug.campFinish(w, n, 0, !w), [gagne, morts]); await page.waitForSelector('.bil'); };
 
   await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await photo('menu');
-  await page.click('#aProv'); if (await page.isEnabled('#toCamp')) dit('départ', 'on peut partir sans clan'); await photo('depart'); await partir();
+  await page.click('#aProv'); if (await page.$('[data-cmode]')) dit('départ', 'un mode proposé, il n\'y en a pas ici'); await photo('depart'); await page.click('#composer'); if (await page.isEnabled('#toCamp')) dit('départ', 'on peut partir sans clan'); await photo('depart-clan'); await page.click('#campBack'); await partir();
   await carte('debut'); if (!/Attaquer Suruga/.test(await txt('.go'))) dit('debut', 'Suruga n\'est pas choisie au départ');
   // choisir une autre terre, par son nom puis par son dessin
   await page.click('.pnom:has-text("Shinano")'); if (!/Attaquer Shinano/.test(await txt('.go'))) dit('choix', 'clic sur le nom sans effet');
@@ -53,7 +53,7 @@ async function conquete(width, height) {
   await livrer(true, 0, 'Mitsuboshi plaine'); if (!/Voir la fin de la conquête/.test(await txt('.foot'))) dit('fin', await txt('.foot')); await page.click('[data-act=accept]'); await photo('fin'); if (!/Batailles livrées 4/.test(await txt('.loot'))) dit('fin', await txt('.loot')); if (!/Les trois provinces sont à toi/.test(await txt('#campagne h1'))) dit('fin', await txt('#campagne h1'));
   await page.click('[data-act=end]'); if (await page.$('#aCont') || !/Une conquête/.test(await txt('#aProv'))) dit('fin', 'la conquête finie est encore proposée');
   // recommencer : un second clic, puis la composition du clan
-  await page.click('#aProv'); await partir(); await page.click('[data-act=recommencer]'); if (!await page.isVisible('.pcarte')) dit('recommencer', 'efface dès le premier clic'); await page.click('[data-act=recommencer]'); if (!await page.isVisible('#toCamp') || !/trois provinces/.test(await txt('.dreg h2'))) dit('recommencer', 'pas de retour à la composition');
+  await page.click('#aProv'); await partir(); await page.click('[data-act=recommencer]'); if (!await page.isVisible('.pcarte')) dit('recommencer', 'efface dès le premier clic'); await page.click('[data-act=recommencer]'); if (!await page.isVisible('#composer') || !/trois provinces/.test(await txt('.dreg h2'))) dit('recommencer', 'pas de retour à la composition');
   await page.click('#campBack'); await page.click('#aNew'); if (await page.isVisible('#guideNon')) await page.click('#guideNon'); await photo('rapide'); if (!/Bataille rapide/.test(await txt('.dreg h2'))) dit('rapide', await txt('.dreg h2'));
   await page.close();
 }

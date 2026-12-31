@@ -26,38 +26,41 @@ async function tour(width, height) {
     }
     await page.mouse.move(2, 2); await page.waitForTimeout(80); if (await ouvert()) dit(`${nom} : le papier reste quand la souris s'en va`);
   };
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`);
-  await lit('composition', '.dpion .portrait', /visage/); await clic('#toCamp'); await page.waitForSelector('.campagne .go'); await lit('carte', '.cbhommes .portrait', /de près/);
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`);
+  // page standard des hommes (31/12/2026) : la souris arrêtée sur un homme montre sa fiche, avec sa vie, à la place du petit papier
+  const fiches = async (nom, sel = '.cgauche .ho[data-vu]') => { const l = page.locator(sel), n = await l.count(); for (const i of n > 1 ? [n - 1, 0] : [0]) { await page.mouse.move(2, 2); await l.nth(i).scrollIntoViewIfNeeded(); const q = await l.nth(i).boundingBox(); await page.mouse.move(q.x + q.width / 2, q.y + q.height * .4); await page.waitForTimeout(700);
+      const r = await l.nth(i).evaluate(e => { const f = document.querySelector('.cdeux > .ct'); return { lui: e.querySelector('.hn').textContent, nom: (f.querySelector('.cn')?.textContent ?? f.querySelector('.nmin')?.value), vie: f.querySelector('.cvie').textContent.length }; }); if (r.nom !== r.lui || r.vie < 80) dit(`${nom} : la fiche ne raconte pas ${r.lui} ${JSON.stringify(r)}`); if (await ouvert()) dit(`${nom} : le petit papier double la fiche`); } await page.mouse.move(2, 2); };
+  await fiches('composition'); await clic('#toCamp'); await page.waitForSelector('.campagne .go'); await lit('carte', '.cbhommes .portrait', /de près/);
   // placement, plateau : les mêmes hommes dans le bandeau
   await clic('.campagne .go'); await clic('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await lit('placement', '.pqueue .portrait');
   await clic('#autoPlace'); await clic('#start').catch(() => {}); await page.waitForFunction(() => window.kenbuDebug.game?.turn === 0);
   const u = await page.evaluate(() => { const u = window.kenbuDebug.game.units.find(u => u.owner === 0); return { q: u.q, r: u.r }; }); await page.locator(`polygon.hex[data-q="${u.q}"][data-r="${u.r}"]`).first().click({ force: true }); await page.waitForSelector('.selchip.p0 .portrait'); await lit('plateau', '.selchip.p0 .portrait');
   // défaite : qui couvre la retraite, puis le bilan (sort fixé : un mort, deux blessés ; au hasard, tous mouraient une fois sur dix et l'année finissait là)
-  await camp(() => { const c = window.kenbuDebug.campDebug.c; window.modele = JSON.parse(JSON.stringify(c.clan.at(-1))); c.retried = true; c.seed = 19; c.clan[0].xp = 5; c.clan[1].xp = 12; window.kenbuDebug.campFinish(false); }); await page.waitForSelector('.couvrir'); await lit('retraite', '.couvrir .hparmi .portrait'); await lit('retraite-sans-etoile', '.couvrir .hparmi button:disabled .portrait', /étoile/);
+  await camp(() => { const c = window.kenbuDebug.campDebug.c; window.modele = JSON.parse(JSON.stringify(c.clan.at(-1))); c.retried = true; c.seed = 19; c.clan[0].xp = 5; c.clan[1].xp = 12; window.kenbuDebug.campFinish(false); }); await page.waitForSelector('.couvrir'); await fiches('retraite', '.couvrir .ho'); if (!/étoile/i.test(await page.textContent('.couvrir .ho.non'))) dit('retraite : la raison des hommes sans étoile manque');
   // un clic choisit toujours ; le papier s'efface et ne revient pas tant que la souris ne repart pas
-  const b = page.locator('.couvrir .hparmi button').first(); await b.hover(); await papier(); await b.click(); if (await page.locator('.couvrir .hparmi .on').count() !== 1) dit('retraite : le papier gêne le clic'); await page.waitForTimeout(700); if (await ouvert()) dit('retraite : le papier cache le choix qu\'on vient de faire'); await clic('.couvrir .hparmi .on');
+  const b = page.locator('.couvrir .ho:not(.non)').first(); await b.hover(); await b.click(); if (await page.locator('.couvrir .ho.on').count() !== 1) dit('retraite : le papier gêne le clic'); await page.waitForTimeout(700); if (await ouvert()) dit('retraite : le papier cache le choix qu\'on vient de faire'); await clic('.couvrir .ho.on');
   await clic('[data-act=rentrer]'); await page.waitForSelector('.bil'); await lit('bilan', '.bil .portrait'); await clic('[data-act=accept]');
-  // le carnet : les hommes, ceux qui sont loin, les batailles ; un clic sur un portrait ouvre sa page
+  // le carnet : les hommes, ceux qui sont loin, les batailles ; la fiche dit la vie de chacun
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, m = window.modele, h = (cid, name, type, portrait, x) => ({ ...JSON.parse(JSON.stringify(m)), cid, name, type, portrait, wounds: [], ...x }); c.koku = 40;
     if (!c.clan.some(x => x.type === 'roi')) c.clan.unshift(h(c.lord, 'Danjo', 'roi', 1)); c.clan.push(h(90, 'Rokuro', 'soldat', 4), h(91, 'Kisuke', 'soldat', 6)); c.village = [h(92, 'Heita', 'soldat', 8, { otage: true, chez: 'Homura' })]; c.memorial.push({ name: 'Goro', type: 'soldat', portrait: 11, province: 'Kai', batailles: 3 }); d.goto('carnet'); });
-  await lit('hommes', '.campement .ho:not(.libre) .cpor', /fiche/i); await lit('hommes-fiche', '.campement .ct .cpor', /de près/); await lit('loin', '.lvloin .portrait', /de près/);
-  await clic('.campement .ct .bvoir'); await page.waitForSelector('.hmfiche'); await lit('fiche', '.hmliste button:not(.on) .portrait'); await page.locator('.hmvisage .portrait').hover(); await page.waitForTimeout(800); if (await ouvert()) dit('fiche : la vie est écrite deux fois');
+  await fiches('hommes');
+  await page.locator('.ct .portrait').hover(); await page.waitForTimeout(800); if (await ouvert()) dit('fiche : la vie est écrite deux fois');
   await clic('[data-act=onglet][data-o=chronique]'); await clic('[data-act=sous][data-s=batailles]').catch(() => {}); await lit('batailles', '.chh .portrait');
   // l'hiver : adieux, départ, armes
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.recit = undefined; c.clan.find(m => m.cid !== c.lord).xp = 12; d.goto('carte'); });
   await clic('.campagne .go'); await clic('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(() => window.kenbuDebug.campFinish(true, 0, 0)); await clic('[data-act=accept]');
   await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await lit('chronique', '.chh .portrait'); await clic('.chfermer');
-  await page.waitForSelector('.p-adieux'); await lit('adieux', '.hparmi .portrait'); await lit('adieux-clan', '.hmbande .portrait', /de près/); await clic('[data-act=adieu][data-r=non]'); await clic('.tcarnet'); await lit('depart', '.p-depart .hbloc.reste .portrait', /part|levée/); await lit('pretendants', '.hbloc.neufs .portrait');
-  // quatre hommes sur deux rangées : leurs armes restent sur la feuille claire
-  for (let i = 0; i < 9 && await page.$('.armee button.hqui, .armee .hrend'); i++) await clic('.armee button.hqui, .armee .hrend'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await clic(`[data-act=appeler][data-type=${t}]`);
-  if (await page.evaluate(() => { const b = document.querySelector('.hbloc.armee').getBoundingClientRect().bottom, l = [...document.querySelectorAll('.armee .hinfos')]; return l.length !== 4 || l.some(e => e.getBoundingClientRect().bottom > b); })) dit('quatre hommes : une arme dépasse de la feuille');
+  await page.waitForSelector('.p-adieux'); await lit('adieux', '.hparmi .portrait'); await clic('[data-act=adieu][data-r=non]'); await clic('.tcarnet'); await page.waitForSelector('.p-depart'); await fiches('depart', '.gh:not(.neufs) .ho[data-vu]'); await fiches('pretendants', '.neufs .ho');
+  // quatre hommes partent : tous sur la feuille claire
+  for (let i = 0; i < 9 && await page.$('.clair button.ho'); i++) await clic('.clair button.ho'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await clic(`[data-act=appeler][data-type=${t}]`);
+  if (await page.evaluate(() => { const b = document.querySelector('.gh.clair').getBoundingClientRect().bottom, l = [...document.querySelectorAll('.clair button.ho')]; return l.length !== 4 || l.some(e => e.getBoundingClientRect().bottom > b); })) dit('quatre hommes : un homme dépasse de la feuille');
   await clic('[data-act=onglet][data-o=armes]'); if (await page.$('.arqui .portrait')) await lit('armes', '.arqui .portrait');
   await ctx.close();
 }
 /** L'arène : la fiche raconte ; la file garde son rôle, montrer où l'homme peut aller. */
 async function arene() {
   const page = await (await nav.newContext({ viewport: { width: 1600, height: 900 } })).newPage(), dit = m => { erreurs.push(m); console.log('✗ arène :', m); }; page.setDefaultTimeout(process.env.CI ? 120000 : 40000); page.on('pageerror', e => dit('erreur JS ' + e.message));
-  await page.goto(base + '?leger&notuto&seed=5&heure=jour'); await page.evaluate(() => { window.kenbuFast = true; }); for (const s of ['#randClan', '#toPlace', '#autoPlace', '#start']) await page.click(s); await page.waitForFunction(() => window.kenbuArena3d);
+  await page.goto(base + '?leger&notuto&seed=5&heure=jour'); await page.evaluate(() => { window.kenbuFast = true; }); for (const s of ['#composer', '#randClan', '#toPlace', '#autoPlace', '#start']) await page.click(s); await page.waitForFunction(() => window.kenbuArena3d);
   await page.evaluate(() => window.kenbuDebug.arenaTest('plaine')); await page.waitForFunction(() => { const d = window.kenbuDebug, A = d.arena.A; return !A.winner && d.Arena.fighter(A, A.active).owner === 0; });
   const ouvert = async sel => { await page.mouse.move(800, 300); await page.hover(sel); return page.waitForSelector('#viepapier:not([hidden])', { timeout: 2500 }).then(() => true, () => false); };
   if (!await ouvert('#asheet.p0 .portrait')) dit('la fiche ne raconte pas la vie du guerrier qui joue'); await page.screenshot({ path: 'shots/vies-arene.png' });
