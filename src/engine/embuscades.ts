@@ -39,12 +39,11 @@ export function etapesPrevues(c: Campaign): number[] {
   return l.sort((a, b) => a - b);
 }
 const perduAvant = (c: Campaign) => c.results[c.path[c.path.length - 1]] === 'defaite';
-/** Chaque bande une seule fois par année (Hervé, 28/12/2026 : des rōnin deux fois la même année). Pour les rōnin, celui du sanctuaire compte aussi ;
- *  et la route ne prend jamais la dernière rencontre qui reste au sanctuaire : une province déjà montrée changerait. */
+/** Chaque bande une seule fois par année (Hervé, 28/12/2026 : des rōnin deux fois la même année). Pour les rōnin, celui du sanctuaire compte aussi. */
 function dejaVue(c: Campaign, bande: Bande): boolean {
   if (c.embuscades?.some(e => e.bande === bande)) return true;
   if (bande !== 'ronin') return false;
-  const { events } = haltes(c); return events.has('ronin') || events.size >= 2;
+  return haltes(c).events.has('ronin');
 }
 /** Qui attend sur la route de cette province : toujours la même réponse tant que la campagne n'a pas avancé. */
 export function guetteurs(c: Campaign, id: number): Bande | null {

@@ -108,12 +108,16 @@ export function reserve(owner: Player, type: UnitType, clan?: string): number[] 
 export const nbVisages = (owner: Player, type: UnitType, clan?: string): number => reserve(owner, type, clan).length;
 /** Un homme devenu taishō garde son visage : son portrait est son numéro dans la réserve de sa troupe d'origine, plus le nombre de cette troupe. */
 export const PROMU = 100, PROMU_SOLDAT = 200, PROMU_MONOMI = 300, PROMU_HATAMOTO = 400;
+/** Un fantassin qui monte à cheval (rencontres.ts) garde son visage lui aussi : son numéro de fantassin plus ce nombre. */
+export const MONTE = 500;
+export const portraitMonte = (portrait: number): number => portrait + MONTE;
 const PROMUS = { cavalier: PROMU, soldat: PROMU_SOLDAT, monomi: PROMU_MONOMI, hatamoto: PROMU_HATAMOTO };
 export const portraitPromu = (type: UnitType, portrait: number): number => { const d = dessin(type, portrait); return d.type === 'roi' ? portrait : d.n + PROMUS[d.type]; };
 /** Rang et numéro du dessin d'un portrait : la réserve d'où vient cet homme. */
 export const dessin = (type: UnitType, portrait: number): { type: UnitType; n: number } => {
   if (type === 'roi') return portrait < PROMU ? { type, n: portrait } : { type: (['cavalier', 'soldat', 'monomi', 'hatamoto'] as const)[Math.min(3, Math.floor(portrait / 100) - 1)], n: portrait >= PROMU_HATAMOTO ? portrait - PROMU_HATAMOTO : portrait % 100 };
   if (type === 'monomi' || type === 'hatamoto') return portrait >= PROPRE ? { type, n: portrait - PROPRE } : { type: type === 'monomi' ? 'soldat' : 'cavalier', n: portrait };
+  if (type === 'cavalier' && portrait >= MONTE) return { type: 'soldat', n: portrait - MONTE };
   return { type, n: portrait };
 };
 const homme = (owner: Player, d: { type: UnitType; n: number }): Personnage | undefined => (d.type === 'roi' ? SEIGNEURS[owner] : HOMMES[d.type])[d.n];

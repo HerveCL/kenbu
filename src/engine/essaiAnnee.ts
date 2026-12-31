@@ -5,6 +5,7 @@
 import type { AiLevel, ClanEntry, CombatReport } from './board';
 import { TYPES, rng } from './board';
 import * as C from './campaign';
+import { RENCONTRES, type Route, repondreSeul } from './rencontres';
 import * as A from './annees';
 import * as R from './recit';
 import { estAffaire, repondreAffaire } from './renommee';
@@ -32,12 +33,21 @@ function pages(c: C.Campaign, lieu: R.Lieu) {
     else if (estChoix(s)) repondreOrdre(c, s, refuse(c, s) ? 'non' : 'oui');
   }
 }
-/** Une année entière, gagnée, jusqu'à l'hiver. */
-function vivre(c: C.Campaign) {
-  while (!c.hiver) {
+/** Une rencontre de la route, juste avant la réponse : trois étapes déjà gagnées, et un clan pour qui chaque réponse est possible. */
+export function rencontreDEssai(r: Route, seed: number, ai: AiLevel = 'normal'): C.Campaign {
+  const c = anneeDEssai(1, seed, ai); vivre(c, 3); pages(c, 'route');
+  const l = C.choices(c), n = l[0], taisho = c.clan.find(m => m.cid === c.lord)!;
+  c.clan = [taisho]; c.koku = 60; const hommes = [C.recruit(c, 'soldat', 'yumi'), C.recruit(c, 'monomi', 'katana')];
+  hommes.forEach((m, i) => { delete m.neuf; m.batailles = 2; m.xp = i ? 2 : 5; }); hommes[0].wounds = ['bras']; c.koku = 14; c.kits = 2;
+  c.rencontres = RENCONTRES.filter(x => x !== r); n.kind = 'rencontre'; C.enter(c, n.id); c.rencontres = [r];
+  return c;
+}
+/** Une année entière, gagnée, jusqu'à l'hiver ; `etapes` : seulement les premières, sans halte. */
+function vivre(c: C.Campaign, etapes = 0) {
+  while (!c.hiver && (!etapes || c.path.length < etapes)) {
     pages(c, 'route');
-    const l = C.choices(c), n = l[(c.seed + c.step) % l.length], g = C.enter(c, n.id);
-    if (g) { pages(c, 'arrivee'); gagner(c); } else if (c.rest?.kind === 'sanctuaire') C.sanctuary(c, false);
+    const l = C.choices(c), n = (etapes && l.find(x => C.isFight(x.kind))) || l[(c.seed + c.step) % l.length], g = C.enter(c, n.id);
+    if (g) { pages(c, 'arrivee'); gagner(c); } else repondreSeul(c);
     if (c.hiver) break;
     pages(c, 'camp');
     c.clan.forEach(m => C.ouvertes(m) && m.wounds.slice().forEach(w => { if (w !== 'convalescence' && w !== 'cicatrice' && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));

@@ -19,6 +19,8 @@ import * as R from '../engine/recit';
 import * as E from '../engine/embuscades';
 import { phraseEmbuscade, versProvince } from './embuscade';
 import { recitHtml, suite } from './recit';
+import { rencontreHtml } from './rencontres';
+import { type Reponse, type Sanctuaire, estRoute, repondreRencontre } from '../engine/rencontres';
 import { renomTexte } from './affaires';
 import { COUVERTE, DEFAITE, OFFRANDE, REPLI, VICTOIRE, SOIN, estAffaire, niveau, repondreAffaire } from '../engine/renommee';
 import { adieuxHtml, departHtml, villageHtml } from './hiver';
@@ -71,13 +73,13 @@ import imgKit from '../assets/campagne/kit.webp';
 
 // ---------- textes (rassemblés pour les traductions à venir) ----------
 const KANJI: Record<string, string> = { Harima: '播磨', Settsu: '摂津', Kii: '紀伊', Ise: '伊勢', 'Ōmi': '近江', Echizen: '越前', 'Etchū': '越中', 'Kōzuke': '上野', Mikawa: '三河', Hida: '飛騨', Shinano: '信濃', Kai: '甲斐', Suruga: '駿河', Sagami: '相模', Musashi: '武蔵', Echigo: '越後', Shimotsuke: '下野', Tamba: '丹波', Kazusa: '上総', Izu: '伊豆', 'Tōtōmi': '遠江' };
-const KIND: Record<C.NodeKind, string> = { bataille: 'Bataille', elite: 'Camp retranché', village: 'Village', sanctuaire: 'Sanctuaire', chateau: 'Château' };
-const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '砦', village: '村', sanctuaire: '社', chateau: '城' };
+const KIND: Record<C.NodeKind, string> = { bataille: 'Bataille', elite: 'Camp retranché', village: 'Village', sanctuaire: 'Sanctuaire', rencontre: 'Rencontre', chateau: 'Château' };
+const KIND_KJ: Record<C.NodeKind, string> = { bataille: '戦', elite: '砦', village: '村', sanctuaire: '社', rencontre: '道', chateau: '城' };
 const RELIEF: Record<C.Relief, string> = { plaine: 'Plaine', montagne: 'Collines', foret: 'Forêts', delta: 'Marais' };
 const SOL: Record<C.Relief, TerrainKey> = { plaine: 'plaine', montagne: 'colline', foret: 'bambou', delta: 'riziere' };
 /** Le site où finit l'année : un fort en Ōmi, une barrière en Suruga (Hervé, 29/12/2026). */
 const fin = () => siteFinal(c!), barriere = () => fin().lieu === 'barriere', motKind = (k: C.NodeKind) => (k === 'chateau' ? fin().court : KIND[k]), kjKind = (k: C.NodeKind) => (k === 'chateau' && barriere() ? '関' : KIND_KJ[k]), vig = (k: C.NodeKind) => (k === 'chateau' && barriere() ? imgElite : VIG[k]);
-const VIG: Record<C.NodeKind, string> = { bataille: imgBataille, elite: imgElite, village: imgVillage, sanctuaire: imgSanctuaire, chateau: imgChateau };
+const VIG: Record<C.NodeKind, string> = { bataille: imgBataille, elite: imgElite, village: imgVillage, sanctuaire: imgSanctuaire, rencontre: imgVillage, chateau: imgChateau };
 const WOUND_SHORT: Record<S.WoundKey, string> = { bras: 'le bras', jambe: 'la jambe', cotes: 'les côtes', oeil: 'l\'œil', cicatrice: 'la cicatrice', convalescence: '' };
 const TITLE = 'Campagne'; // titre neutre en attendant le nouveau récit ; jamais « La marche sur Ōmi » : le château reste secret (Hervé, 22/12/2026)
 
@@ -112,7 +114,7 @@ export interface CampHost {
   /** « Les trois provinces » : recomposer un clan et repartir de Mikawa. */
   recommencer(): void;
 }
-type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'embuscade' | 'camp' | 'sanctuaire' | 'fin' | 'hiver' | 'adieux' | 'carnet' | 'chronique' | 'recit';
+type Screen = 'carte' | 'arrivee' | 'couvrir' | 'bilan' | 'embuscade' | 'camp' | 'sanctuaire' | 'rencontre' | 'fin' | 'hiver' | 'adieux' | 'carnet' | 'chronique' | 'recit';
 /** La chronique : année qu'on lit, écran où l'on revient (null : la suite de l'année), et si le rouleau doit encore s'ouvrir. */
 let chroK = 0, chroDe: Screen | null = null, chroOuvre = false;
 /** Le carnet (Hervé, 29/12/2026) : le même partout ; son onglet, l'homme et l'arme qu'on regarde, la partie de la chronique, et l'écran d'où il s'est ouvert. */
@@ -219,7 +221,7 @@ function reprendre(c: Campaign) {
   if (c.current && R.sceneDue(c, 'arrivee')) { arrival = C.battle(c); passer('arrivee', 'arrivee'); show(); return; } // fermé pendant la page d'avant la bataille
   if (c.current) { launch(C.battle(c)); return; }
   if (c.hiver) { if (recitVoulu() && R.sceneDue(c, 'fin')) finAnnee(); else ouvrirHiver(); return; }
-  screen = c.rest?.kind === 'sanctuaire' && !c.rest.used ? 'sanctuaire' : C.sansTaisho(c) ? 'camp' : 'carte'; if (screen === 'carte') passer('carte', 'route'); selId = null; show(); jouer('C1', { dans: 200 });
+  screen = C.aRepondre(c) ? c.rest!.kind as Screen : C.sansTaisho(c) ? 'camp' : 'carte'; if (screen === 'carte') passer('carte', 'route'); selId = null; show(); jouer('C1', { dans: 200 });
 }
 /** Fin d'une bataille de campagne : bilan (rien n'est appliqué tant qu'on ne continue pas). */
 export function battleOver(g: Game, reports: CombatReport[]) {
@@ -270,6 +272,7 @@ function draw() {
   if (screen === 'embuscade') return drawEmbuscade();
   if (screen === 'camp') return drawLieu();
   if (screen === 'sanctuaire') { drawSanctuary(); return usage('arrivee'); }
+  if (screen === 'rencontre') { const r = c.rest!, n = nodeOf(r.node); if (estRoute(r.event)) sheet(rencontreHtml(c, r.event, quand(n))); return usage('arrivee'); }
   if (screen === 'hiver') { root().innerHTML = villageHtml(c) + alerte(); poserLieu(); return; }
   if (screen === 'adieux') { sheet(adieuxHtml(c)); return usage('carnet'); }
   if (screen === 'carnet') return drawCarnet();
@@ -458,7 +461,7 @@ function entrer(id: number, de = 0) {
   try { g = C.enter(cc, id); } catch (err) { msg = (err as Error).message; show(); return; }
   arrival = g; save();
   const n = cc.path.length, b2 = nodeOf(cc.path[n - 1]);
-  const arrive = (dans: number) => { passer(b2.kind === 'sanctuaire' ? 'sanctuaire' : 'arrivee', 'arrivee'); // au sanctuaire, la question tout de suite : pas de fenêtre avant (Hervé, 28/12/2026)
+  const arrive = (dans: number) => { passer(C.aRepondre(cc) ? cc.rest!.kind as Screen : 'arrivee', 'arrivee'); // au sanctuaire ou sur la route, la question tout de suite : pas de fenêtre avant (Hervé, 28/12/2026)
     show(); jouer(SON_ARRIVEE[b2.kind], { dans }); };
   if (n < 2 || cc.genre) { arrive(300); return; } // déjà sur place : pas de marche
   jouer('C4'); let tot = true; // la marche se joue sur la carte encore affichée, puis la fenêtre d'arrivée s'ouvre
@@ -510,7 +513,7 @@ function enemyLine(n: MapNode) {
 }
 function reward(n: MapNode) {
   if (n.kind === 'village') return 'Soins à moitié prix';
-  if (n.kind === 'sanctuaire') return 'Une rencontre au sanctuaire';
+  if (n.kind === 'sanctuaire' || n.kind === 'rencontre') return n.kind === 'rencontre' ? 'Une rencontre' : 'Une rencontre au sanctuaire';
   const m = n.kind === 'elite' ? 2 : 1;
   return `${C.GAINS.victoire * m} koku + ${C.GAINS.ennemi * m} par ennemi vaincu`;
 }
@@ -738,7 +741,7 @@ const repere = (p: string) => { const r = C.REPERES[p]; return r ? `<span class=
 /** Fenêtre d'arrivée dans une province. Bataille : l'homme qui mène l'armée d'en face, puis le combat en quelques lignes
  *  (maquette A « Le seigneur » choisie par Hervé, 24/12/2026 ; sa vie seulement à la dernière bataille de l'année, celle du seigneur qu'on est venu battre : Hervé, 29/12/2026). Village : ce qui t'y attend. */
 function drawArrival() {
-  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]) as MapNode & { kind: Exclude<C.NodeKind, 'sanctuaire'> };
+  const cc = c!, n = nodeOf(cc.path[cc.path.length - 1]) as MapNode & { kind: Exclude<C.NodeKind, 'sanctuaire' | 'rencontre'> };
   const pied = (t: string) => `<div class="foot"><span class="ped"></span><button class="btn main" data-act="arrive">${t}</button></div>`;
   if (n.kind === 'village') {
     sheet(`<div class="arr"><img class="vig" src="${vig(n.kind)}" alt=""><div class="txt">
@@ -761,19 +764,21 @@ function drawArrival() {
   </div></div>${pied('Au combat')}`);
 }
 
-const SANCT: Record<C.SanctuaryEvent, { t: string; p: string; yes: string }> = {
+const SANCT: Record<Sanctuaire, { t: string; p: string; yes: string }> = {
   offrande: { t: 'L\'offrande des moines', p: 'Les moines du sanctuaire nous ont logés une nuit. Au matin, il y avait huit balles de riz devant la porte. Le plus vieux m\'a dit que c\'était pour la route.', yes: 'Accepter le riz' }, // textes acceptés par Hervé, 30/12/2026
   ronin: { t: 'Un rōnin au sanctuaire', p: `Un samouraï sans maître, kiba-musha de niveau 2, propose de rejoindre ton clan pour ${C.RONIN_PRICE} koku.`, yes: `Engager le rōnin (${C.RONIN_PRICE} koku)` },
   rumeur: { t: 'Une rumeur au sanctuaire', p: 'Un pèlerin a vu les armées en marche. Il te dit qui t\'attend à la prochaine bataille, et la route au-delà.', yes: 'Écouter la rumeur' },
 };
 /** Chaque troupe demande une part de la levée (« bannières » avant le 23/12/2026), qui est le plafond du clan à la prochaine bataille : explication commune au camp et au sanctuaire (Hervé, 21/12/2026 : « de quel point s'agit-il ? »). */
 const PTS_TXT = (cap: number) => `Ta levée, ${cap} à la prochaine bataille, dit combien de troupes te suivent : taishō ${S.TYPES.roi.cost}, kiba-musha et hatamoto ${S.TYPES.cavalier.cost}, ashigaru et monomi ${S.TYPES.soldat.cost}.`;
+/** « Kai, été 1538 », en haut des pages de Kamon. */
+const quand = (n: MapNode) => `${n.province}, ${saisonDu(jourEtape(c!.path.length - 1, C.stepsOf(c!))).nom.toLowerCase()} ${anReel(c!)}`;
 function drawSanctuary() {
-  const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event || 'offrande'];
+  const cc = c!, r = cc.rest!, n = nodeOf(r.node), e = SANCT[r.event as Sanctuaire] || SANCT.offrande;
   if (r.event === 'offrande') { // une page de Kamon comme les autres : ses mots, deux réponses, aucun sceau
     const rep = (act: string, t: string, x: string) => `<button class="hrep" data-act="${act}"><b>${t}</b><span>${x}</span></button>`;
     const [oui, non] = [rep('sanctYes', e.yes, `${C.OFFERING} koku gagnés.`), rep('sanctNo', 'Leur laisser leur riz', `${renomTexte(OFFRANDE)}.`)];
-    sheet(`<div class="carnet recit r-offrande"><div class="hhaut"><h1>${e.t}</h1><span>${esc(n.province)}, ${saisonDu(jourEtape(cc.path.length - 1, C.stepsOf(cc))).nom.toLowerCase()} ${anReel(cc)}</span></div>
+    sheet(`<div class="carnet recit r-offrande"><div class="hhaut"><h1>${e.t}</h1><span>${esc(quand(n))}</span></div>
       <div class="rcorps"><figure><img class="rvig" src="${imgSanctuaire}" alt=""></figure><div class="rtxt"><p>${esc(fr(e.p))}</p><p>Le taishō a vu leur réserve en passant. Il leur en reste pour un mois.</p><div class="hreps" role="group" aria-label="Ta réponse">${oui}${non}</div></div></div>
       <div class="foot"><span class="ped"></span></div></div>`); return;
   }
@@ -806,7 +811,7 @@ function drawEnd() {
 // ---------- actions ----------
 function act(fn: () => void, son?: Bruit) { try { fn(); if (son) jouer(son); } catch (e) { msg = (e as Error).message; jouer('B4'); } save(); show(); }
 /** Son de l'arrivée dans une province, après le bruit de la marche. */
-const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', chateau: 'C10' };
+const SON_ARRIVEE: Record<C.NodeKind, Bruit> = { bataille: 'C6', elite: 'C7', village: 'C8', sanctuaire: 'C9', rencontre: 'C8', chateau: 'C10' };
 /** Tourne la page de l'histoire ; la phrase qui suit une réponse se lit sur l'écran suivant. */
 function tournerPage() { jouer('C1'); act(() => { const dit = suite(c!, scene!); R.tourner(c!, scene!); if (dit) mots.push(dit); passer(apresRecit); }); }
 function onClick(e: Event) {
@@ -817,7 +822,7 @@ function onClick(e: Event) {
   if (!b) { const h = visé(e as MouseEvent); if (h) { jouer('C1'); ouvrirCarnet('hommes'); hommeSel = h.cid; show(); } return; }
   if (b.disabled || !c) return;
   const d = b.dataset, cc = c, cid = d.cid ? +d.cid : 0;
-  if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo|adieu)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir
+  if ((e as MouseEvent).detail > 1 && /^(recitRep|recitOtage|sanctYes|sanctNo|rencontre|adieu)$/.test(d.act || '')) return; // le second coup d'un double-clic ne répond pas à la question qui vient de s'ouvrir
   if (d.node && depart() && !cc.genre) { d.act = 'go'; selId = +d.node; }
   else if (d.node) { selId = +d.node; jouer('C3'); show(); return; }
   switch (d.act) {
@@ -888,6 +893,7 @@ function onClick(e: Event) {
     case 'sanctYes': act(() => { const dit = C.sanctuary(cc, true); cc.log.push(dit); mots.push(dit); passer('carte', 'route'); }, cc.rest?.event === 'offrande' ? 'C12' : cc.rest?.event === 'ronin' ? 'C16' : undefined); return;
     // passer son chemin ramène droit à la carte : rien à annoncer (Hervé, 24/12/2026)
     case 'sanctNo': { const dit = C.sanctuary(cc, false); if (dit) { cc.log.push(dit); mots.push(dit); } } jouer('C1'); passer('carte', 'route'); save(); show(); return;
+    case 'rencontre': { const r = d.r as Reponse; act(() => { mots.push(repondreRencontre(cc, r, cid || undefined)); passer('carte', 'route'); }, r === 'pere' || r === 'laisser' ? 'C12' : r === 'cheval' || r === 'soigner' ? 'C16' : r === 'onguent' ? 'C13' : 'C1'); return; }
     case 'recommencer': // second clic : la conquête en cours est effacée
       if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Effacer cette conquête et recommencer ?'; return; }
       effacer(); root().hidden = true; host.recommencer(); return;

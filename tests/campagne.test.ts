@@ -1,4 +1,6 @@
 import { describe, test, expect } from 'vitest';
+import { estAffaire, repondreAffaire } from '../src/engine/renommee';
+import { repondreSeul } from '../src/engine/rencontres';
 import { appendFileSync } from 'node:fs';
 import * as S from '../src/engine/board';
 import * as A from '../src/engine/arena';
@@ -211,7 +213,7 @@ test('kits de soin : on choisit qui les porte (Hervé, 23/12/2026)', () => {
 
 test('au moins 2 kits au début de chaque bataille, offerts ; un kit acheté et gardé reste (Hervé, 25/12/2026)', () => {
   expect([0, 1, 2, 3, 4].map(C.kitsApres)).toEqual([2, 2, 2, 3, 3]);
-  const c = C.newCampaign({ seed: 6, clan: CLAN }); c.kits = 0; expect(C.repair(c).kits).toBe(2); // campagne commencée avant la règle
+  const c = C.newCampaign({ seed: 6, clan: CLAN }); c.kits = 0; delete c.rencontres; expect(C.repair(c).kits).toBe(2); // campagne commencée avant la règle
   C.enter(c, C.choices(c)[0].id); c.current!.beforeKits = 0; const g = C.retry(c);
   expect(g.units.filter(u => u.owner === 0).reduce((a, u) => a + (u.kit || 0), 0)).toBe(2);
 });
@@ -403,6 +405,7 @@ function pages(c: C.Campaign) {
   for (let s; (s = R.sceneDue(c, 'route')); R.tourner(c, s)) {
     if (s === 'heritier' && R.attend(c, s)) R.repondreHeritier(c, process.env.RECIT === 'oui' && !R.manque(c, c.recit!.heritier!) ? 'oui' : 'non');
     if (R.estDemande(s)) R.repondreDemande(c, process.env.DEMANDES !== 'non' && c.koku >= R.DEMANDES[s] ? 'oui' : 'non');
+    if (estAffaire(s)) repondreAffaire(c, c.step % 2 ? 'oui' : 'non'); // renommée : une fois sur deux
     if (estChoix(s)) repondreOrdre(c, s, process.env.ORDRE !== 'non' && !refuse(c, s) ? 'oui' : 'non'); // année 2 : ORDRE=oui (tout accepté), non (tout refusé), sans (aucune scène)
     if (s === 'comptes') R.repondreComptes(c, c.seed % 2 ? 'nous' : 'deux');
   }
@@ -417,7 +420,7 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
   while (c.status === 'en_cours' && !c.hiver && guard++ < 20) {
     const opts = C.choices(c);
     const wounded = c.clan.some(m => m.wounds.length);
-    const nd = opts.find(n => wounded && n.kind === 'village') || opts.find(n => n.kind === 'bataille') || opts[0];
+    const nd = opts.find(n => wounded && n.kind === 'village') || (process.env.HALTES && opts.find(n => !C.isFight(n.kind))) || opts.find(n => n.kind === 'bataille') || opts[0]; // HALTES=oui ou non : cherche les rencontres, et accepte ou refuse
     let g = C.enter(c, nd.id);
     if (g) {
       let reps: S.CombatReport[] = [], tries = 0;
@@ -434,12 +437,12 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
         st.n++; if (o.won) st.won++; if (o.goal) st.met++; st.turns += g.turnCount / 2;
         C.accept(c, o); releve(c); break;
       }
-    } else if (c.rest?.kind === 'sanctuaire') { try { C.sanctuary(c); } catch { /* pas de place */ } }
+    } else repondreSeul(c, process.env.HALTES !== 'non');
     // camp : soins, puis recrues
     if (c.status !== 'en_cours' || c.hiver) break;
     pages(c);
     c.clan.forEach(m => m.wounds.slice().forEach(w => { if (w !== 'convalescence' && !villagesFermes(c) && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
-    while (c.status === 'en_cours' && !villagesFermes(c) && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, 'soldat', 'katana');
+    while (c.status === 'en_cours' && !villagesFermes(c) && C.clanPoints(c) < C.nextCap(c) && c.koku >= C.prixRecrue(c, 'soldat')) C.recruit(c, 'soldat', 'katana');
     expect(C.clanPoints(c)).toBeLessThanOrEqual(8);
     c.clan.forEach(m => expect(C.ouvertes(m)).toBeLessThanOrEqual(C.MAX_WOUNDS));
     expect(c.koku).toBeGreaterThanOrEqual(0);
