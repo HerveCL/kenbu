@@ -82,3 +82,4 @@
 .lvev :is(b,button){grid-column:2;grid-row:1}.lvev p{grid-column:2;grid-row:2}.lvev>i{grid-column:1}#campagne .lvev button{grid-column:2;grid-row:1;justify-self:start}
 .lvev small{grid-column:2;grid-row:1;justify-self:end;align-self:center;font:700 15px/1.2 Faustina,serif;color:var(--sepia2);white-space:nowrap}
 @media(max-width:1599px),(max-height:899px){.lvsous .renom{font-size:15px;gap:8px}.renom svg{width:160px;height:15px}.renbulle{width:350px;font-size:15px}}
+@media(max-width:1279px){#campagne .sheet .lvtete h1{white-space:nowrap}.lvtete{gap:20px}.lvtete .chevs{display:none}}
