@@ -15,12 +15,13 @@ const DECOR_ET_TEXTES = [
 export const parties = fichiers => !fichiers.length || fichiers.some(f => !DECOR_ET_TEXTES.some(r => r.test(f)));
 
 /** Essais d'écran, groupés pour durer à peu près autant (10 à 15 min chacun, mesuré le 23/12/2026, dernier groupe
-    coupé en deux le 25/12/2026, puis de nouveau le 27/12/2026 : il durait 43 à 55 min ; GitHub arrête
-    un morceau à 50 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
+    coupé en deux le 25/12/2026, puis de nouveau le 27/12/2026 : il durait 43 à 55 min ; puis en trois le 01/01/2027 :
+    80 min, arrêté avant la fin ; GitHub arrête un morceau à 80 min, et ses machines vont parfois moitié moins vite). Tout nouvel essai va dans le dernier groupe. */
 const A_PART = ['play.mjs', 'capture.mjs', 'serveur.mjs'];
 const GROUPES = [['campagne.mjs', 'marche.mjs'], ['arene-cam.mjs', 'fenetres.mjs', 'sons.mjs'], ['gains.mjs', 'heures.mjs'],
   ['bandeaux.mjs', 'chargement.mjs', 'face-a-face.mjs', 'provinces.mjs', 'regles-combat.mjs', 'survol-ennemi.mjs'],
-  ['abords.mjs', 'atelier.mjs', 'chronique.mjs', 'clans.mjs', 'coup-decisif.mjs', 'couvrir.mjs', 'etendards.mjs', 'galerie.mjs', 'vies.mjs']];
+  ['abords.mjs', 'atelier.mjs', 'chronique.mjs', 'clans.mjs', 'coup-decisif.mjs', 'couvrir.mjs', 'etendards.mjs', 'galerie.mjs', 'vies.mjs'],
+  ['hiver.mjs', 'lieux.mjs'], ['dix-huit.mjs', 'embuscades.mjs', 'menu.mjs', 'qualite.mjs', 'rencontres.mjs']];
 export function morceaux(fichiers, essais = readdirSync('e2e')) {
   const ecrans = essais.filter(f => f.endsWith('.mjs') && !A_PART.includes(f)).sort();
   const reste = ecrans.filter(f => !GROUPES.flat().includes(f));

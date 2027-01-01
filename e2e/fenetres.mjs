@@ -2,7 +2,7 @@
    rien de coupé ni à faire défiler, un seul sceau au plus, grisé quand l'action est impossible. Photos : shots/fenetres-<nom>[-1366].png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee, avant05 } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const errors = [], note = (w, m) => { errors.push(w + ' : ' + m); console.log('✗', w, ':', m); };
@@ -60,8 +60,10 @@ async function tour(width, height) {
     if (m.fermer) regles('« Fermer » touche la page');
     if (i === 2 && !/Ta levée est de 6\s*\.\s+Dépense-la pour composer ton armée : un taishō en vaut 3, un kiba-musha ou un hatamoto 2, un ashigaru ou un monomi 1\.$/.test(await page.textContent('.rintro'))) regles('phrase de la levée (mots d\'Hervé, 24/12/2026) changée');
     if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
-      const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
-      const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
+      const allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
+      // le premier dessin d'une scène, pris au clic, puis la même scène 2,5 s plus tard : sans cela, avec une image toutes les quelques secondes (GitHub), on retombait sur la fin immobile de « L'éclaireur » et le schéma passait pour arrêté (01/01/2027)
+      const d0 = await page.evaluate(() => { window.essaiPose = true; document.querySelector('[data-bonus=charge]').click(); return document.querySelector('.rschema').innerHTML; });
+      if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile'); await page.evaluate(() => { window.essaiPose = false; });
       for (const b of ['quitter', 'cote', 'deux', 'charge']) { await page.click(`[data-bonus=${b}]`); if (await allumee() !== b) regles(`clic de souris sur « ${b} » : ligne allumée ${await allumee()}`); }
       for (const b of ['quitter', 'cote', 'deux', 'charge']) { // allumée dès le clic, même sur une machine lente
         const vue = await page.evaluate(n => { document.querySelector(`[data-bonus=${n}]`).click(); return [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join(); }, b); if (vue !== b) regles(`clic sur « ${b} » : ligne allumée ${vue}`); }
@@ -124,8 +126,10 @@ async function tour(width, height) {
   const kamon = async quand => { const k = await page.evaluate(() => { const e = document.querySelector('.dkamon,.dtete'), l = x => document.querySelector(x)?.getBoundingClientRect().width || 0; return { dit: e?.textContent || '', lui: l('.dkamon .dpor,.dtete .dpor'), eux: l('.dclan .ho .cpor') }; });
     if (!/Fujikawa Kamon.*daimyō/i.test(k.dit) || /combat(tre)? pas/.test(k.dit) || k.lui < k.eux) note('kamon' + suf, `mal présenté (${quand}) ${JSON.stringify(k)}`); };
   await verifie('campagne-reglages', '.dpage', 1); await kamon('réglages');
-  await click('#composer'); await verifie('campagne-vide', '.dpage', 0); await kamon('clan vide'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('campagne', '.dpage', 1); await kamon('clan prêt'); await click('#toCamp');
-  const S = '.campagne .sheet'; await page.waitForSelector('.cmapcv[data-painted]');
+  // le clan des trois provinces se recrute encore homme par homme ; celui de la campagne est donné, dix-huit hommes (0.5, voir dix-huit.mjs)
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aProv'); await click('#composer'); await verifie('provinces-vide', '.dpage', 0); await kamon('clan vide'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await verifie('provinces', '.dpage', 1); await kamon('clan prêt');
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await click('#aCamp'); await click('#composer'); await armee(page); await verifie('campagne', '.dpage', 1); await click('#toCamp');
+  const S = '.campagne .sheet'; await page.waitForSelector('.cmapcv[data-painted]'); await avant05(page); // les pages d'une campagne commencée avant la 0.5, qu'on peut toujours finir
   const enc = await page.evaluate(() => { const b = document.querySelector('.campagne .cband'), r = b.getBoundingClientRect(); return { bas: Math.abs(r.bottom - innerHeight) < 1 && r.left === 0, encre: /encre/.test(getComputedStyle(b, '::before').backgroundImage), petits: [...b.querySelectorAll('*')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 14.9).map(e => e.textContent) }; });
   if (!enc.bas || !enc.encre || enc.petits.length) note('carte' + suf, 'bandeau pas en lavis d\'encre ' + JSON.stringify(enc)); await page.screenshot({ path: `shots/fenetres-carte${suf}.png` });
   await page.evaluate(() => { window.kenbuDebug.campDebug.c.nodes[0].goal = 'col'; });

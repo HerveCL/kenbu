@@ -2,7 +2,7 @@
    au même point, même pendant le tour de l'adversaire ou en plein combat ; caméra inversée et vitesse gardées ; mise en page. Photos : shots/menu-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), bugs = [], T = process.env.CI ? 120000 : 45000;
 const note = (ou, quoi) => { bugs.push(`${ou} : ${quoi}`); console.log('✗', ou, ':', quoi); };
@@ -31,7 +31,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
   await page.evaluate(() => { window.kenbuFast = true; }); if (await ids(page) !== 'aCamp,aProv,aNew,aDecouvrir,aOpt,aQuit') note(nom, 'entrées au premier lancement : ' + await ids(page));
   await page.waitForFunction(() => [...document.querySelectorAll('#accueil img')].every(i => i.complete)); await range(page, nom + ' premier lancement', 0); await page.screenshot({ path: `shots/${nom}-premier.png` });
   // une campagne commencée, puis une partie en cours
-  await page.click('#aCamp'); await page.click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await page.click(`[data-add="${t}"]`); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await page.click('#aCamp'); await page.click('#composer'); await armee(page); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   await page.keyboard.press('Escape'); if (!await page.isVisible('#accueil') || !/^aCont,aCamp,/.test(await ids(page))) note(nom, 'Échap sur la carte ne ramène pas à l\'accueil ' + await ids(page));
   await commencer(page); await page.click('#start'); await page.waitForFunction(() => window.kenbuDebug.game.turn === 0 && document.querySelector('#actionbar'));
   const avant = await etat(page); await page.evaluate(() => { window.kenbuPC = { quitter() { window.quitte = 1; }, plein(v) { window.pl = v; }, estPlein: () => !!window.pl }; });
@@ -77,7 +77,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1120, 640], [1100, 60
 { // trois vraies campagnes, menées l'une après l'autre : chacune garde sa place, « Continuer » suit la dernière jouée, et effacer celle qui est en pause l'arrête
   const page = await ouvrir({ width: 1366, height: 768 }, 'plan'), nom = 'trois campagnes'; await page.evaluate(() => { window.kenbuFast = true; });
   const graines = () => page.evaluate(() => ['', '.2', '.3'].map(k => { const c = JSON.parse(localStorage.getItem('kenbu.campagne.v1' + k) || 'null'); return c && [c.cle, c.clan.length, !!c.current].join(':'); }));
-  for (const n of [1, 2, 3]) { await page.click('#aCamp'); if (n > 1) await page.click('#aNeuf'); await page.click('#composer'); await page.click('[data-add="roi"]'); for (let i = 1; i < n; i++) await page.click('[data-add="soldat"]'); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await page.keyboard.press('Escape'); }
+  for (const n of [1, 2, 3]) { await page.click('#aCamp'); if (n > 1) await page.click('#aNeuf'); await page.click('#composer'); await armee(page, ['roi', ...Array(n - 1).fill('soldat')]); await page.click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]'); await page.keyboard.press('Escape'); }
   const g = await graines(); if (g.map(x => x?.split(':')[1]).join() !== '1,2,3') note(nom, 'mal rangées : ' + g);
   await page.click('#aCamp'); await page.click('[data-partie="0"]'); await page.waitForSelector('.cmapcv[data-painted]'); await page.click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); await page.click('[data-act=arrive]'); await page.waitForSelector('#autoPlace');
   if ((await graines()).slice(1).join() !== g.slice(1).join()) note(nom, 'jouer l\'une change les autres'); await page.keyboard.press('Escape'); if (!/^Campagne, placement/.test(await texte(page, '#aBack + .accou'))) note(nom, 'pause mal annoncée : ' + await texte(page, '.accbtns'));

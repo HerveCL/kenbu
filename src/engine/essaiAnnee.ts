@@ -2,23 +2,24 @@
  * Les années d'avant sont vécues d'un coup avec les vraies règles, toutes gagnées : routes, pages d'histoire, camp, hiver, départ. Le clan arrive donc au printemps
  * voulu avec ses étoiles, ses morts, ses armes et ses chroniques. Expérience réglée sur des parties mesurées : un taishō à une douzaine de points par année, une
  * demi-douzaine pour ceux qui l'ont suivi. */
-import type { AiLevel, ClanEntry, CombatReport } from './board';
-import { TYPES, rng } from './board';
+import type { AiLevel, CombatReport, UnitType } from './board';
+import { TYPES } from './board';
 import * as C from './campaign';
 import { RENCONTRES, type Route, repondreSeul } from './rencontres';
 import * as A from './annees';
 import * as R from './recit';
 import { estAffaire, repondreAffaire } from './renommee';
 import { estChoix, refuse, repondreOrdre } from './ordre';
-import { fillIdentities } from './names';
+import * as M from './maison';
 
-/** Clan du premier printemps : 6 de levée. */
-const CLAN: ClanEntry[] = [{ type: 'roi', weapon: 'katana' }, { type: 'cavalier', weapon: 'nodachi' }, { type: 'soldat', weapon: 'wakizashi' }];
+/** Ceux qui partent au premier printemps : 6 de levée ; les autres restent à Mikawa. */
+const PARTENT: UnitType[] = ['roi', 'cavalier', 'soldat'];
 /** Batailles de l'année où un homme tombe ; il survit ou non, selon la règle habituelle. */
 const TOMBE = [2, 5];
 
 export function anneeDEssai(annee: number, seed: number, ai: AiLevel = 'normal'): C.Campaign {
-  const c = C.newCampaign({ seed, ai, clan: fillIdentities(CLAN.map(e => ({ ...e })), rng(seed * 7 + 3)), recit: true });
+  const tous = M.effectif(seed), clan = PARTENT.map(t => tous.find(e => e.type === t)!);
+  const c = C.newCampaign({ seed, ai, clan, village: tous.filter(e => !clan.includes(e)), recit: true });
   c.log.push('Ton clan prend les armes en Mikawa.');
   while ((c.annee || 1) < annee) { vivre(c); hiverner(c); }
   return c;
@@ -37,7 +38,8 @@ function pages(c: C.Campaign, lieu: R.Lieu) {
 export function rencontreDEssai(r: Route, seed: number, ai: AiLevel = 'normal'): C.Campaign {
   const c = anneeDEssai(1, seed, ai); vivre(c, 3); pages(c, 'route');
   const l = C.choices(c), n = l[0], taisho = c.clan.find(m => m.cid === c.lord)!;
-  c.clan = [taisho]; c.koku = 60; const hommes = [C.recruit(c, 'soldat', 'yumi'), C.recruit(c, 'monomi', 'katana')];
+  c.village = [...c.village!, ...c.clan.filter(m => m !== taisho)]; const hommes = (['soldat', 'monomi'] as UnitType[]).map(t => c.village!.find(m => m.type === t)!);
+  c.clan = [taisho, ...hommes]; c.village = c.village.filter(m => !hommes.includes(m));
   hommes.forEach((m, i) => { delete m.neuf; m.batailles = 2; m.xp = i ? 2 : 5; }); hommes[0].wounds = ['bras']; c.koku = 14; c.kits = 2;
   c.rencontres = RENCONTRES.filter(x => x !== r); n.kind = 'rencontre'; C.enter(c, n.id); c.rencontres = [r];
   return c;
@@ -51,7 +53,8 @@ function vivre(c: C.Campaign, etapes = 0) {
     if (c.hiver) break;
     pages(c, 'camp');
     c.clan.forEach(m => C.ouvertes(m) && m.wounds.slice().forEach(w => { if (w !== 'convalescence' && w !== 'cicatrice' && c.koku >= C.healPrice(c)) C.heal(c, m.cid, w); }));
-    while (C.clanPoints(c) < C.nextCap(c) && c.koku >= C.PRICES.soldat) C.recruit(c, C.clanPoints(c) % 2 ? 'soldat' : 'monomi', 'katana');
+    if (M.attaqueDue(c)) defendre(c);
+    for (let m; (m = M.auVillage(c).filter(x => !M.empecheVenir(c, x)).sort((a, b) => b.xp - a.xp)[0]);) M.faireVenir(c, m.cid);
   }
   pages(c, 'fin');
 }
@@ -64,10 +67,15 @@ function gagner(c: C.Campaign) {
   g.units = g.units.filter(u => !morts.includes(u)); g.winner = 0;
   C.accept(c, C.outcome(c, g, [{ attackers: nous, defenders: [], attWin: true, dead: morts } as unknown as CombatReport]));
 }
-/** L'hiver : les anciens restent, les plus aguerris repartent, le domaine complète la levée. */
+/** Les pillards de Mikawa, repoussés sans une égratignure. */
+function defendre(c: C.Campaign) {
+  M.defendre(c, M.defenseProposee(c).map(m => m.cid)); if (!c.maison!.attaque!.bilan) { const k = M.combatMikawa(c); M.reglerAttaque(c, k.def, { attackers: k.att, defenders: k.def, attWin: false, dead: k.att } as unknown as CombatReport); }
+  M.finirAttaque(c);
+}
+/** L'hiver : les anciens restent, les plus aguerris repartent ; un jeune qui se présente est accueilli. */
 function hiverner(c: C.Campaign) {
   if (c.hiver!.adieu) A.repondre(c, 'non');
+  if (c.hiver!.jeune && c.koku >= M.JEUNES.prix) M.accueillir(c);
   A.disponibles(c).sort((a, b) => b.xp - a.xp).forEach(m => { if (!c.hiver!.partent.includes(m.cid) && TYPES[m.type].cost <= A.placeDepart(c)) A.choisir(c, m.cid); });
-  while (A.placeDepart(c) > 0) A.placeDepart(c) > 1 ? A.appeler(c, 'cavalier', 'nodachi') : A.appeler(c, 'soldat', 'wakizashi');
   A.partir(c);
 }

@@ -10,8 +10,8 @@
 :is(.depart :is(#toCamp,#toPlace,#composer),#campagne .sheet .btn.main):disabled::before{background:#4a2c1830}
 
 /* ---------- geste secondaire : texte souligné ---------- */
-.dpied button:not(#toCamp,#toPlace,#composer),.dreprise button,#campagne .sheet .btn:not(.main){min-height:40px;height:auto;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1.2 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
-.dpied button:not(#toCamp,#toPlace,#composer):hover,.dreprise button:hover,#campagne .sheet .btn:not(.main):hover:not(:disabled){background:#4a2c1812;text-decoration-color:var(--sepia);text-decoration-thickness:2px}
+.dpied button:not(#toCamp,#toPlace,#composer),.mdepart .fb button:not(#toCamp),.dreprise button,#campagne .sheet .btn:not(.main){min-height:40px;height:auto;padding:0 6px;border:0;border-radius:4px;background:none;box-shadow:none;color:var(--sepia);font:700 17px/1.2 Faustina,serif;text-decoration:underline;text-decoration-color:#4a2c1866;text-decoration-thickness:1px;text-underline-offset:6px}
+.dpied button:not(#toCamp,#toPlace,#composer):hover,.mdepart .fb button:not(#toCamp):hover,.dreprise button:hover,#campagne .sheet .btn:not(.main):hover:not(:disabled){background:#4a2c1812;text-decoration-color:var(--sepia);text-decoration-thickness:2px}
 #campagne .sheet .btn:not(.main):disabled{opacity:1;color:#4a2c1899;font-weight:400;text-decoration:none}
 #campagne .sheet .btn:focus-visible{outline:2px solid var(--sepia);outline-offset:2px}
 

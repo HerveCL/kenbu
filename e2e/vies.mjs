@@ -2,7 +2,7 @@
    le même partout, entier à l'écran, une seule bulle d'aide à la fois, et il ne gêne ni les clics ni les choix. Photos : shots/vies-*.png */
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 mkdirSync('shots', { recursive: true });
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [];
@@ -26,7 +26,7 @@ async function tour(width, height) {
     }
     await page.mouse.move(2, 2); await page.waitForTimeout(80); if (await ouvert()) dit(`${nom} : le papier reste quand la souris s'en va`);
   };
-  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await clic(`[data-add=${t}]`);
+  await page.goto(base + '?leger&seed=4'); await page.evaluate(() => { window.kenbuFast = true; }); await clic('#aCamp'); await clic('#composer'); await armee(page);
   // page standard des hommes (31/12/2026) : la souris arrêtée sur un homme montre sa fiche, avec sa vie, à la place du petit papier
   const fiches = async (nom, sel = '.cgauche .ho[data-vu]') => { const l = page.locator(sel), n = await l.count(); for (const i of n > 1 ? [n - 1, 0] : [0]) { await page.mouse.move(2, 2); await l.nth(i).scrollIntoViewIfNeeded(); const q = await l.nth(i).boundingBox(); await page.mouse.move(q.x + q.width / 2, q.y + q.height * .4); await page.waitForTimeout(700);
       const r = await l.nth(i).evaluate(e => { const f = document.querySelector('.cdeux > .ct'); return { lui: e.querySelector('.hn').textContent, nom: (f.querySelector('.cn')?.textContent ?? f.querySelector('.nmin')?.value), vie: f.querySelector('.cvie').textContent.length }; }); if (r.nom !== r.lui || r.vie < 80) dit(`${nom} : la fiche ne raconte pas ${r.lui} ${JSON.stringify(r)}`); if (await ouvert()) dit(`${nom} : le petit papier double la fiche`); } await page.mouse.move(2, 2); };
@@ -50,9 +50,9 @@ async function tour(width, height) {
   await camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.recit = undefined; c.clan.find(m => m.cid !== c.lord).xp = 12; d.goto('carte'); });
   await clic('.campagne .go'); await clic('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(() => window.kenbuDebug.campFinish(true, 0, 0)); await clic('[data-act=accept]');
   await page.waitForSelector('.chro'); await page.evaluate(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await lit('chronique', '.chh .portrait'); await clic('.chfermer');
-  await page.waitForSelector('.p-adieux'); await lit('adieux', '.hparmi .portrait'); await clic('[data-act=adieu][data-r=non]'); await clic('.tcarnet'); await page.waitForSelector('.p-depart'); await fiches('depart', '.gh:not(.neufs) .ho[data-vu]'); await fiches('pretendants', '.neufs .ho');
+  await page.waitForSelector('.p-adieux'); await lit('adieux', '.hparmi .portrait'); await clic('[data-act=adieu][data-r=non]'); await clic('.tcarnet'); await page.waitForSelector('.p-depart'); await fiches('depart', '.gh:not(.neufs) .ho[data-vu]');
   // quatre hommes partent : tous sur la feuille claire
-  for (let i = 0; i < 9 && await page.$('.clair button.ho'); i++) await clic('.clair button.ho'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await clic(`[data-act=appeler][data-type=${t}]`);
+  for (let i = 0; i < 9 && await page.$('.clair button.ho'); i++) await clic('.clair button.ho'); for (const t of ['roi', 'soldat', 'soldat', 'soldat']) await camp(t => { const c = window.kenbuDebug.campDebug.c, m = [...c.clan, ...c.village].find(m => m.type === t && !c.hiver.partent.includes(m.cid)); document.querySelector(`[data-act=choisir][data-cid="${m.cid}"]`).click(); }, t);
   if (await page.evaluate(() => { const b = document.querySelector('.gh.clair').getBoundingClientRect().bottom, l = [...document.querySelectorAll('.clair button.ho')]; return l.length !== 4 || l.some(e => e.getBoundingClientRect().bottom > b); })) dit('quatre hommes : un homme dépasse de la feuille');
   await clic('[data-act=onglet][data-o=armes]'); if (await page.$('.arqui .portrait')) await lit('armes', '.arqui .portrait');
   await ctx.close();

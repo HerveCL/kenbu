@@ -15,7 +15,9 @@ import { courte } from './armesTexte';
 import { boutonVisage } from './galerie';
 import { dernier, esc, etoiles, parRang, reponseHommes } from './hommes';
 import { type Homme, batailles, caseHomme, caseLibre, cinqArmes, deuxVolets, enTete, fiche, geste, groupe, ligne } from './fiche';
-import { chevIcon, rankIcon } from './pictos';
+import { chevIcon, kokuIcon, rankIcon } from './pictos';
+import * as M from '../engine/maison';
+import { levee as leveeNote, titreMarche, titreMikawa } from './maison';
 import { weaponPicto } from './weaponArt';
 import imgVillage from '../assets/campagne/hiver-mikawa.webp';
 
@@ -65,7 +67,7 @@ export function villageHtml(c: Campaign): string {
 export function adieuxHtml(c: Campaign): string {
   const a = c.hiver!.adieu!, jeunes = A.eleves(c), seul = dernier(c, a.homme), part = 'Il ne combattra plus, et son arme reste au clan. Avant le printemps, il forme un jeune.' + ` ${renomTexte(ADIEU.oui)}.`;
   const oui = jeunes.length ? reponseHommes(jeunes, 'Le laisser partir', part, seul ? `<span class="hseul">${seul}</span>` : '', 'data-act="adieu" data-r="oui"', n => `Le laisser partir, il forme ${n}`)
-    : `<button class="hrep" data-act="adieu" data-r="oui"><b>Le laisser partir</b><span>Il ne combattra plus, et son arme reste au clan. Il formera le premier homme que le domaine t'enverra. ${renomTexte(ADIEU.oui)}.</span>${seul ? `<span class="hseul">${seul}</span>` : ''}</button>`;
+    : `<button class="hrep" data-act="adieu" data-r="oui"><b>Le laisser partir</b><span>Il ne combattra plus, et son arme reste au clan. ${c.maison ? '' : 'Il formera le premier homme que le domaine t\'enverra. '}${renomTexte(ADIEU.oui)}.</span>${seul ? `<span class="hseul">${seul}</span>` : ''}</button>`;
   return `<div class="carnet p-adieux deux">${enTete({ titre: `${esc(a.homme.name)} demande à quitter l'armée`, dit: fr(texteAdieu(a.homme).replace(' Il demande à quitter l\'armée.', '')), droite: `Fin de l'année ${anReel(c)}` })}
     ${deuxVolets(`<div class="hreps" role="group" aria-label="Ta réponse">${oui}<button class="hrep" data-act="adieu" data-r="non"><b>Le garder dans l'armée</b><span>Il garde ses étoiles et pourra repartir au printemps. ${renomTexte(ADIEU.non)}.</span></button></div>`, ficheAdieu(a.homme))}</div>`;
 }
@@ -75,6 +77,7 @@ export const ficheAdieu = (m: Member) => fiche(m, { cle: String(m.cid), situatio
 export const cleP = (t: S.UnitType) => 'p-' + t;
 /** Un homme de la page « Le départ », prétendants compris, avec l'arme qu'il portera au printemps. */
 export function homme(c: Campaign, cle: string): Homme | null {
+  const j = c.hiver?.jeune; if (cle === 'jeune') return j && !j.cid ? { ...j, portrait: j.portrait!, weapon: 'katana' } : null;
   const p = A.pretendants(c).find(x => cleP(x.type) === cle); if (p) return { ...p, portrait: p.portrait!, weapon: 'katana' };
   const m = A.disponibles(c).find(x => String(x.cid) === cle), a = m && A.armeDe(c, m); return m ? { ...m, weapon: a?.type || m.weapon } : null;
 }
@@ -82,6 +85,7 @@ export function homme(c: Campaign, cle: string): Homme | null {
 export function ficheDepart(c: Campaign, cle: string, ouvert: number | null): string {
   const h = homme(c, cle); if (!h) return '<aside class="ct"></aside>';
   const m = A.disponibles(c).find(x => String(x.cid) === cle), trop = S.TYPES[h.type].cost > A.placeDepart(c);
+  if (cle === 'jeune') return fiche(h, { cle, situation: h.xp ? 'A déjà combattu' : batailles(0), actes: ligne(kokuIcon(20), 'Aider sa famille', geste({ attrs: 'data-act="accueillir"', verbe: 'Accueillir', prix: M.JEUNES.prix, titre: `Accueillir ${esc(h.name)}`, non: c.koku < M.JEUNES.prix ? `Il te manque ${M.JEUNES.prix - c.koku} koku.` : '', dit: 'Il rejoint ton clan pour de bon.' })) });
   if (!m) return fiche(h, { cle, situation: (h.xp ? 'A déjà combattu' : batailles(0)) + (trop ? '<br>La levée ne suffit pas pour le prendre' : '') });
   const qui = `data-cid="${m.cid}"`, a = A.armeDe(c, m), l = A.aConfier(c), recue = a && l.some(x => x.id === a.id), part = c.hiver!.partent.includes(m.cid);
   const nom = a ? `${esc(a.surnom || S.WEAPONS[a.type].name)}<small>${esc(courte(a))}</small>` : S.WEAPONS[h.weapon].name;
@@ -90,20 +94,22 @@ export function ficheDepart(c: Campaign, cle: string, ouvert: number | null): st
     return `<button${lui ? ' class="on" aria-pressed="true"' : ''} data-act="confier" data-arme="${x.id}" ${qui}>${weaponPicto(x.type, 22)}<b>${esc(x.surnom || S.WEAPONS[x.type].name)}</b><small>${autre ? `Confiée à ${esc(autre.name)}` : esc(courte(x))}</small></button>`; }).join('')}</div>` : '';
   const arme = m.neuf && !recue ? cinqArmes(h, () => `data-act="armeNeuf" ${qui}`) : ligne(weaponPicto(h.weapon, 22), nom, changer);
   const taisho = A.sansChef(c) && !m.neuf ? ligne(rankIcon('roi', 15), 'Taishō', `<button class="cg confier" data-act="nommerHiver" ${qui}>Nommer taishō</button>`) : '';
-  return fiche(h, { cle, plus: m.neuf ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '', situation: [part ? 'Part au printemps' : trop ? 'Reste à Mikawa : la levée ne suffit pas' : 'Reste à Mikawa', batailles(m.batailles)].join('<br>'), actes: arme + ratelier + taisho });
+  return fiche(h, { cle, plus: m.neuf ? boutonVisage(`data-act="visage" ${qui}`, m.name) : '', situation: [part ? 'Part au printemps' : trop ? 'Reste à Mikawa : la levée ne suffit pas' : 'Reste à Mikawa', batailles(m.batailles)].join('<br>'), actes: arme + ratelier + taisho + (c.hiver!.jeune?.cid === m.cid ? ligne(kokuIcon(20), 'Il vient d\'arriver', geste({ attrs: 'data-act="rendreJeune"', verbe: 'Le rendre aux siens', titre: `${esc(m.name)} rentre chez lui`, dit: 'Tes koku te sont rendus.' })) : '') });
 }
 const levee = (c: Campaign) => { const n = A.leveeDepart(c), cap = capFor(0); return `<span class="hlev"><span class="chevs" aria-hidden="true">${Array.from({ length: cap }, (_, i) => `<i class="${i >= n ? 'v' : ''}">${chevIcon(17)}</i>`).join('')}</span>Levée : <b>${n} sur ${cap}</b></span>`; };
 /** Le départ : l'armée sur sa feuille claire, ceux qui restent, les prétendants ; un clic fait passer un homme d'un groupe à l'autre, sa fiche est à droite. */
 export function departHtml(c: Campaign, vue: string | null, ouvert: number | null): string {
-  const l = A.disponibles(c), part = A.partants(c), reste = parRang(l.filter(m => !part.includes(m))), pr = A.pretendants(c), libre = A.placeDepart(c), chef = A.sansChef(c), vu = vue && homme(c, vue) ? vue : String((part[0] || reste[0])?.cid ?? cleP(pr[0].type));
+  const l = A.disponibles(c), part = A.partants(c), reste = parRang(l.filter(m => !part.includes(m))), pr = A.pretendants(c), libre = A.placeDepart(c), chef = A.sansChef(c), vu = vue && homme(c, vue) ? vue : String((part[0] || reste[0])?.cid ?? (pr[0] ? cleP(pr[0].type) : 'jeune'));
   const tuile = (m: Member) => { const on = part.includes(m), trop = !on && S.TYPES[m.type].cost > libre;
-    return caseHomme(m, { cle: String(m.cid), attrs: m.neuf ? `data-act="rendre" data-cid="${m.cid}"` : `data-act="${trop ? 'voir' : 'choisir'}" data-cid="${m.cid}" aria-pressed="${on}"`, vu: String(m.cid) === vu, pale: trop,
-      dit: trop ? 'La levée ne suffit pas : laisse d\'abord un homme à Mikawa' : m.neuf ? `Un clic : ${esc(m.name)} redevient prétendant` : on ? 'Il part. Un clic : il reste à Mikawa' : 'Il reste. Un clic : il part' }); };
+    return caseHomme(m, { cle: String(m.cid), attrs: m.neuf && !c.maison ? `data-act="rendre" data-cid="${m.cid}"` : `data-act="${trop ? 'voir' : 'choisir'}" data-cid="${m.cid}" aria-pressed="${on}"`, vu: String(m.cid) === vu, pale: trop,
+      dit: trop ? 'La levée ne suffit pas : laisse d\'abord un homme à Mikawa' : m.neuf && !c.maison ? `Un clic : ${esc(m.name)} redevient prétendant` : on ? 'Il part. Un clic : il reste à Mikawa' : 'Il reste. Un clic : il part' }); };
   const neufs = pr.map(p => { const trop = S.TYPES[p.type].cost > libre;
     return caseHomme({ ...p, portrait: p.portrait!, weapon: 'katana' }, { cle: cleP(p.type), attrs: trop ? `data-act="voir" data-cid="${cleP(p.type)}"` : `data-act="appeler" data-type="${p.type}"`, vu: cleP(p.type) === vu, pale: trop, etat: p.xp ? etoiles(p.xp) : '', dit: trop ? 'La levée ne suffit pas' : 'Un clic : il part avec l\'armée' }); });
-  const foule = reste.length > 5;
-  return `<div class="carnet p-depart deux${part.length > 4 || foule ? ' serre' : ''}"><p class="hintro">${chef ? 'Ton armée n\'a plus de taishō : nomme un de tes hommes, ou prends celui qui se propose.' : 'Choisis qui part au printemps. Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
-    ${deuxVolets(groupe([...part.map(tuile), ...(libre ? [caseLibre] : [])], 5, { titre: 'Partent au printemps', note: levee(c), cls: 'clair' })
-      + groupe(reste.map(tuile), foule ? 4 : 5, { titre: 'Restent à Mikawa', cls: foule ? 'petit' : '', vide: l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.' })
-      + groupe(neufs, 5, { titre: 'Les prétendants', note: pr.some(p => p.xp) ? 'Un seul a déjà combattu' : 'N\'ont jamais combattu', cls: 'neufs' }), ficheDepart(c, vu, ouvert))}</div>`;
+  const j = c.hiver!.jeune, seul = j && !j.cid ? [caseHomme({ ...j, portrait: j.portrait!, weapon: 'katana' }, { cle: 'jeune', attrs: 'data-act="voir" data-cid="jeune"', vu: vu === 'jeune', etat: j.xp ? etoiles(j.xp) : undefined, dit: 'Un clic : sa fiche' })] : [];
+  const foule = reste.length > 5, mi = !!c.maison;
+  return `<div class="carnet p-depart deux${part.length > 4 || foule ? ' serre' : ''}"><p class="hintro">${chef ? `Ton armée n'a plus de taishō : nomme un de tes hommes, ${c.maison ? 'ou choisis ton second général' : 'ou prends celui qui se propose'}.` : 'Choisis qui part au printemps. Un clic sur un homme : il part, ou il reste à Mikawa.'}</p>
+    ${deuxVolets(groupe([...part.map(tuile), ...(libre ? [caseLibre] : [])], 5, { titre: mi ? titreMarche('Partent au printemps') : 'Partent au printemps', note: mi ? leveeNote(A.leveeDepart(c), capFor(0)) : levee(c), cls: 'clair' })
+      + (seul.length ? groupe(seul, 5, { titre: 'Un jeune du village se présente', cls: 'petit' }) : '')
+      + groupe(reste.map(tuile), foule ? 4 : 5, { titre: mi ? titreMikawa('Restent à Mikawa') : 'Restent à Mikawa', cls: foule ? 'petit' : '', vide: l.length ? 'Tous tes hommes partent.' : 'Aucun homme n\'est rentré.' })
+      + (mi ? '' : groupe(neufs, 5, { titre: 'Les prétendants', note: pr.some(p => p.xp) ? 'Un seul a déjà combattu' : 'N\'ont jamais combattu', cls: 'neufs' })), ficheDepart(c, vu, ouvert))}</div>`;
 }

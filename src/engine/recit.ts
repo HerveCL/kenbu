@@ -73,7 +73,7 @@ export function sansDoublon(c: Campaign) {
 export const seigneurMort = (c: Campaign, n: MapNode) => rng(c.seed * 211 + n.id * 17 + (c.current?.retried ? 5 : 0))() >= SURVIVE.lost;
 
 /** Hommes que l'héritier peut garder en otage : tous, sauf celui qui mène l'armée. */
-export const otages = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord);
+export const otages = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord && !m.passage);
 /** Après une bataille : compte les morts d'en face et, après une victoire en route, prépare la rencontre avec l'héritier. */
 export function apresBataille(c: Campaign, n: MapNode, o: { won: boolean; kills: number; seigneurMort?: boolean }) {
   delete c.demandes?.moins; delete c.ordre?.rations;

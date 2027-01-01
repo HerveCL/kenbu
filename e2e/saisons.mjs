@@ -1,7 +1,7 @@
 /* Saisons (22/12/2026) : une saison fixe par bataille, la même sur le plateau, dans l'arène et à la reprise ; en campagne, celle de la marche
    (printemps à la 1re bataille, hiver au château) ; décors posés, aucun ancien fichier demandé. */
 import { chromium } from 'playwright';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee, paixMikawa } from './serveur.mjs';
 
 const errors = [], ok = (c, m) => { console.log(c ? '✓' : '✗', m); if (!c) errors.push(m); };
 const { base, stop } = await serveur(), browser = await lancerChrome(chromium);
@@ -25,12 +25,12 @@ const simple = async () => {
 };
 const campagne = async () => {
   const { page, click, saison } = await ouvrir(); await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; localStorage.setItem('kenbu.tuto.v1', '1'); });
-  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add="${t}"]`); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
+  await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await page.waitForSelector('.cmapcv[data-painted]');
   const combat = async () => { await click('.campagne .go'); await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); return saison(); };
   ok(await combat() === 'printemps', 'campagne : 1re bataille au printemps');
   await page.waitForFunction(() => window.kenbu3d?.objets === 'ok'); await page.evaluate(() => window.kenbuDebug.campFinish(true, 0)); await click('[data-act=accept]');
   await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c; c.path = Array.from({ length: 7 }, (_, k) => c.nodes.find(n => n.step === k).id); c.path.forEach(id => { c.results[id] = 'victoire'; }); c.step = 7; c.rest = null; });
-  await click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]'); ok(await combat() === 'hiver', 'campagne : hiver au château');
+  await paixMikawa(page); await click('[data-act=map]'); await page.waitForSelector('.cmapcv[data-painted]'); ok(await combat() === 'hiver', 'campagne : hiver au château');
 };
 const essai = f => f().catch(e => ok(false, String(e).slice(0, 300))), essais = [simple, campagne]; // ensemble en local, l'un après l'autre sur GitHub (machine plus lente)
 if (process.env.CI) for (const f of essais) await essai(f); else await Promise.all(essais.map(essai));

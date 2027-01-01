@@ -15,12 +15,14 @@ const DIT = {
   moyenne: '<b>Renommée moyenne.</b> Les prix habituels.',
   bonne: `<b>Bonne renommée.</b> Soin : ${SOIN.bonne} koku. Riz d'un héritier : ${RIZ_HERITIER.bonne} koku. L'hiver, un prétendant a déjà une étoile.`,
 };
+/** Le clan de dix-huit hommes ne recrute pas : la renommée joue sur le jeune qui se présente. */
+const DIT_MAISON = { ...DIT, mauvaise: DIT.mauvaise.replace(/ Chaque recrue.*/, ' Aucun jeune ne se présente.'), bonne: DIT.bonne.replace(/ L'hiver.*/, ' Un jeune qui se présente a déjà une étoile.') };
 /** Dix losanges, groupés 3, 3 et 4 : le vide entre les groupes sépare mauvaise, moyenne et bonne. */
 export function jaugeRenommee(c: Campaign): string {
   if (c.genre) return '';
   const r = renommee(c), n = niveau(c);
   return `<div class="renom" tabindex="0" role="img" aria-label="Renommée : ${r} sur ${MAX_RENOMMEE}, ${NIVEAU[n].toLowerCase()}"><b>Renommée</b><span>${NIVEAU[n]}</span><svg viewBox="0 0 236 22" aria-hidden="true">${Array.from({ length: MAX_RENOMMEE }, (_, i) => `<path class="${i < r ? 'plein' : ''}" transform="translate(${i * 22 + (i > 2 ? 10 : 0) + (i > 5 ? 10 : 0)} 0)" d="${LOSANGE}"/>`).join('')}</svg>
-    <div class="renbulle" role="tooltip">${(['mauvaise', 'moyenne', 'bonne'] as const).map(k => `<p class="${k === n ? 'on' : ''}">${DIT[k].replace(/ :/g, '\u00a0:')}</p>`).join('')}</div></div>`;
+    <div class="renbulle" role="tooltip">${(['mauvaise', 'moyenne', 'bonne'] as const).map(k => `<p class="${k === n ? 'on' : ''}">${(c.maison ? DIT_MAISON : DIT)[k].replace(/ :/g, '\u00a0:')}</p>`).join('')}</div></div>`;
 }
 /** « Renommée +1 », partout de la même façon. */
 export const renomTexte = (d: number) => (d ? `Renommée ${d > 0 ? '+' : '−'}${Math.abs(d)}` : '');

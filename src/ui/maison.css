@@ -1,0 +1,18 @@
+/* Kenbu – le clan de dix-huit hommes (maison.ts) */
+.pt{fill:none;stroke:var(--sepia,#4a2c18);stroke-width:1.2;vertical-align:-3px;flex:none}.pt.ma{fill:var(--sepia,#4a2c18)}
+.deux .gh>h2>span:first-child{display:flex;align-items:center;gap:8px}
+b.pt.mo{display:inline-block;width:15px;font:700 20px/19px Faustina,serif;color:var(--sepia,#4a2c18);opacity:.55;text-align:center}
+/* tout le clan en haut du carnet, entre le titre et le trésor */
+.ens{--sepia:#4a2c18;display:flex;align-items:center;gap:26px;color:var(--sepia)}.ens>span{display:flex;align-items:center;gap:4px}.ens>span>svg:first-child{margin-right:4px}
+.lvtete .ens{flex:1;justify-content:center;align-self:center}#campagne .sheet .lvtete:has(.ens) h1{flex:none}
+/* le village dans le bandeau d'encre de la carte */
+#campagne button.cbmik{min-height:0;margin:0 0 0 20px;padding:0 0 0 20px;border:0;border-left:1px solid #f0e4c833;border-radius:0;background:none;box-shadow:none;color:#efe6d2;text-align:left;cursor:pointer}
+.cbmik>i{display:block;margin-bottom:12px;font:400 15px/1 Faustina,serif;opacity:.8}.cbmik>span{display:flex;gap:14px}.cbmik>span>span{display:flex;flex-direction:column;align-items:center;gap:5px}.cbmik b{font:700 17px/1 Faustina,serif}.cbmik .nul{opacity:.4}.cbmik:hover b{text-decoration:underline}
+.deux .cg.confier{height:32px}
+/* il ne reste que le kit de soin à acheter */
+.deux .bas.rang{display:flex;align-items:center;gap:26px}.deux.deux .bas.rang .shop{margin:0;padding:0;border:0;flex:none}.drec.un{display:block!important;flex:none}.drec.un .dtuile{width:220px}.drec.un button{width:100%}.lvtete.avoirs{flex:1;margin:0;justify-content:space-between;align-items:center}
+/* dix-sept hommes au village : des cases un peu plus serrées, pour les voir tous */
+@media(max-height:820px){.deux:is(.mdepart,.campement,.p-depart) .gh.petit{--c:44px}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .cgrille{row-gap:0}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .ho{padding:0 4px}.deux:is(.mdepart,.campement,.p-depart) .gh.petit .ho *{line-height:1.12}}
+@media(max-width:1599px),(max-height:899px){.ens{gap:16px}.ens>span{gap:2px}.pt{width:12px;height:15px}b.pt.mo{width:12px;font-size:17px;line-height:15px}.cbmik>span{gap:9px}#campagne button.cbmik{margin-left:12px;padding-left:12px}}
+/* la plus petite fenêtre : les partants plus petits, pour voir au moins deux rangées du village */
+@media(max-height:680px){.deux:is(.mdepart,.campement,.p-depart) .gh.clair{--c:46px}.deux.campement .bas.rang{padding-block:2px}.drec.un .dtuile{min-height:0}}

@@ -1,6 +1,6 @@
 /* L'année 2, « L'ordre » (Hervé, 29/12/2026) : elle commence par le vrai bouton de l'hiver ; chaque page de Kamon vient à son étape, une seule fois ; les trois choix coûtent ce
    qu'ils annoncent ; Doan tient la barrière ; ses deux dernières pages passent avant la chronique. Rien de coupé, rien sous 15 px, à trois tailles d'écran. Photos : shots/ordre-*.png */
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee, paixMikawa } from './serveur.mjs';
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
@@ -40,7 +40,7 @@ async function tour(width, height) {
   const livrer = async (morts = 0) => { await click('[data-act=arrive]'); await page.waitForFunction(() => window.kenbuDebug.campBattle); await camp(m => window.kenbuDebug.campFinish(true, m, 0), morts); await click('[data-act=accept]'); };
   await page.addInitScript(() => { localStorage.setItem('kenbu.tuto.v1', '1'); localStorage.setItem('kenbu.essai', 'plan'); });
   await page.goto(base + '?leger&seed=5'); await page.evaluate(() => { window.kenbuFast = true; });
-  await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`); await click('#toCamp'); await lire('ordre'); await page.waitForSelector('.cmapcv'); // la page qui dit pourquoi vient avant la carte (Hervé, 30/12/2026)
+  await click('#aCamp'); await click('#composer'); await armee(page); await click('#toCamp'); await lire('ordre'); await page.waitForSelector('.cmapcv'); // la page qui dit pourquoi vient avant la carte (Hervé, 30/12/2026)
   // la première année est gagnée : l'hiver, puis la deuxième année par le vrai bouton
   const auSite = () => camp(() => { const d = window.kenbuDebug.campDebug, c = d.c, n = c.nodes.find(n => n.kind === 'chateau'); if (c.recit) c.recit = undefined; c.step = n.step; c.path = [c.nodes.find(x => x.next.includes(n.id)).id]; c.rest = undefined; c.koku = 30; d.goto('carte'); });
   await auSite(); await click('.campagne .go'); await livrer(); const lame = async () => { await click('.r-lame .hrep[data-r=oui]'); await page.waitForSelector('.r-lame', { state: 'detached' }); }; await lame(); const fermer = async () => { await page.waitForSelector('.chro'); await camp(() => { document.querySelector('.chfeuille').click(); document.querySelector('.ouvre')?.classList.remove('ouvre'); }); await click('.chfermer'); };
@@ -48,7 +48,7 @@ async function tour(width, height) {
   const j = () => camp(() => { const c = window.kenbuDebug.campDebug.c; return { an: c.annee, koku: c.koku, o: c.ordre, step: c.step, ecran: window.kenbuDebug.campDebug.screen, prov: c.nodes.filter(n => n.step === 0 || n.step === 7).map(n => n.province).join() }; });
   { const x = await j(); if (x.an !== 2 || !x.o || x.prov !== 'Tōtōmi,Suruga') dit('deuxième année mal commencée ' + JSON.stringify(x)); } await page.screenshot({ path: `shots/ordre-carte1-${width}.png` });
   await click('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (!/Gyobu/.test(await texte('.sheet'))) dit('Gyobu ne mène pas la première bataille'); await page.screenshot({ path: `shots/ordre-arrivee1-${width}.png` });
-  await livrer(); await lire('treve');
+  await paixMikawa(page); await livrer(); await lire('treve');
   // chaque page suivante, à son étape ; les trois choix répondent d'un seul clic
   const etape = (k, koku = 20) => camp(([k, koku]) => { const d = window.kenbuDebug.campDebug, c = d.c; c.demandes = { vues: ['pont', 'recolte'] }; c.affaires = { vues: ['refugies'] }; c.path = [c.nodes[0].id]; for (let s = 1; s < k; s++) c.path.push(c.nodes.find(n => n.step === s && c.nodes.find(x => x.id === c.path[c.path.length - 1]).next.includes(n.id)).id); c.step = k; c.koku = koku; c.rest = undefined; d.goto('recit'); }, [k, koku]);
   await etape(2); await lire('lettre'); await etape(3, 5); await page.waitForSelector('.r-vivres'); if (!await page.$('.hrep[data-r=oui]:disabled') || !/Il te manque 3 koku/.test(await texte('.hreps'))) dit('riz trop cher sans sa raison'); if (await page.$('[data-act=recitSuite]')) dit('on tourne la page sans avoir répondu'); await verifie('vivres-cher');

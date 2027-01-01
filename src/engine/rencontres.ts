@@ -41,7 +41,7 @@ export const epuisees = (c: Campaign, plus = 0) => haltes(c).nombre + plus >= RE
 /** Dernier clan affronté cette année : le blessé est un des siens. */
 export const dernierClan = (c: Campaign): string | undefined => c.path.map(id => c.nodes.find(n => n.id === id)!).filter(n => n.clan && c.results[n.id] !== 'halte').at(-1)?.clan;
 /** Hommes qu'on peut laisser au village : ils ont déjà combattu, et jamais celui qui mène l'armée. */
-export const gardiens = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord && !m.neuf);
+export const gardiens = (c: Campaign): Member[] => c.clan.filter(m => m.cid !== c.lord && !m.neuf && !m.passage);
 /** Fantassins qui peuvent monter le cheval ; hommes à qui l'onguent sert. */
 export const montables = (c: Campaign): Member[] => c.clan.filter(m => m.type === 'soldat' && level(m.xp) >= 2);
 const plaie = (m: Member) => m.wounds.find(w => w !== 'cicatrice' && w !== 'convalescence');

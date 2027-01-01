@@ -1,7 +1,7 @@
 /* Un clic en dehors d'une fenêtre qu'on consulte la ferme (Hervé, 30/12/2026) : terrain de l'arène, journal, terrains du plateau, menu, carnet, armes ;
    sur le champ de bataille, ce clic ne fait rien d'autre ; dans la feuille, ou un geste commencé dedans, il ne ferme rien. Vrais clics de souris. */
 import { chromium } from 'playwright';
-import { serveur, lancerChrome } from './serveur.mjs';
+import { serveur, lancerChrome, armee } from './serveur.mjs';
 
 const { base, stop } = await serveur(), nav = await lancerChrome(chromium), erreurs = [], dit = m => { erreurs.push(m); console.log('✗', m); };
 const page = await nav.newPage({ viewport: { width: 1366, height: 768 } }); page.setDefaultTimeout(process.env.CI ? 90000 : 20000); page.on('pageerror', e => dit('erreur JS ' + e.message));
@@ -17,7 +17,7 @@ await click('#aOpt'); await page.waitForSelector('#modal:not([hidden])');
   await page.mouse.click(q.x / 2, 400); if (await page.isVisible('#modal')) dit('Options : le clic en dehors ne ferme pas'); }
 
 // carnet et armes : le clic à côté de la feuille referme ce qui est ouvert, puis ramène à la carte
-await click('#aCamp'); await click('#composer'); for (const t of ['roi', 'cavalier', 'soldat']) await click(`[data-add=${t}]`);
+await click('#aCamp'); await click('#composer'); await armee(page);
 await page.mouse.click(4, 400); if (!await a('.dpage')) dit('composition du clan : un clic à côté la fait perdre');
 await click('#toCamp'); await page.waitForSelector('.cmapcv');
 await click('[data-act=carnet]'); await page.waitForSelector('.sheet.livre'); await click('[data-act=onglet][data-o=armes]'); await click('.lvtete [data-act=toutes]'); await page.waitForSelector('.lvtete [data-act=armesRetour]');
