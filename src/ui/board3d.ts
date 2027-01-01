@@ -4,6 +4,7 @@
 import { dresserCamp, plierCamp, type Campement } from './camp3d';
 import { aspectAdverse, RANK_COL, TEAM } from './blason';
 import { MONT } from './decorfin';
+import { reserve, oies, horo, doute } from './butin3d';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -21,7 +22,8 @@ export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>; /** pays de la bataille (pays.ts) */ pays?: TerrainKey;
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
   /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
-  goal?: { cells: Hex[]; kanji: string };
+  goal?: { cells: Hex[]; kanji: string; /** essai */ riz?: string[]; sansCases?: boolean; cape?: number };
+  /** essai : bois d'où s'envolent les oies, cases douteuses */ oies?: Hex[]; doutes?: Hex[];
 }
 export interface VueFixe { pos: [number, number, number]; cible: [number, number, number]; fov: number }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
@@ -755,12 +757,26 @@ export class Board3D {
 
   /** Cases de l'objectif : voile et contour rouges, et un étendard au fond d'une case (maquette A choisie par Hervé le 21/12/2026). */
   private drawGoal(v: BoardView) {
-    const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' ')].join('|') : '';
+    const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' '), (v.goal.riz || []).join(), JSON.stringify(v.pawns.filter(p => p.id === v.goal!.cape).map(p => [p.q, p.r]))].join('|') : JSON.stringify([v.oies, v.doutes]);
     if (sig === this.goalSig) return;
     this.goalSig = sig;
     this.but?.libere(); this.goalGroup.children.forEach(o => (o as THREE.Mesh).geometry?.dispose());
     this.goalGroup.clear(); this.but = null;
+    const sol = (x: number, z: number) => this.auSol(x, z, 0.1);
+    v.oies?.forEach(c => { const w = this.w(c.q, c.r); this.goalGroup.add(oies(w.x, w.z, TOP.bambou)); });
+    v.doutes?.forEach(c => { const w = this.w(c.q, c.r); this.goalGroup.add(doute(w.x, TOP.bambou, w.z)); });
     if (!v.goal) return;
+    const dos = this.turn(0, -1);
+    if (v.goal.riz) {
+      v.goal.cells.forEach(c => { const w = this.w(c.q, c.r), x = w.x + dos.x * 0.45, z = w.z + dos.z * 0.45, b = v.goal!.riz!.includes(key(c.q, c.r)); this.goalGroup.add(reserve(x, z, sol, b));
+        if (!b && v.goal!.sansCases) { const e = etendardObjectif(v.goal!.kanji, () => this.request()); e.objet.scale.setScalar(0.62); e.objet.position.set(x + 0.62, sol(x, z), z - 0.1); this.goalGroup.add(e.objet); this.but = e; } });
+      if (v.goal.sansCases) return;
+    }
+    const cav = v.goal.cape !== undefined && v.pawns.find(p => p.id === v.goal!.cape);
+    if (cav) {
+      const w = this.w(cav.q, cav.r), y = TOP[this.terrain[key(cav.q, cav.r)] || 'plaine'];
+      if (location.search.includes('etendard')) { const e = etendardObjectif('使', () => this.request()); e.objet.scale.setScalar(0.7); e.objet.position.set(w.x + 0.42, y, w.z - 0.15); this.goalGroup.add(e.objet); } else this.goalGroup.add(horo(w.x + 0.27, y + 0.95, w.z + 0.04, '使'));
+    }
     const set = new Set(v.goal.cells.map(c => key(c.q, c.r))), fills: THREE.BufferGeometry[] = [], edges: THREE.BufferGeometry[] = [];
     // coin i d'une case ; le bord entre les coins i et i + 1 touche la voisine NEAR[i]
     const NEAR = [[0, -1], [-1, 0], [-1, 1], [0, 1], [1, 0], [1, -1]], corner = (c: Hex, i: number) => { const p = toWorld(c.q, c.r), a = Math.PI / 2 + i * Math.PI / 3; return new THREE.Vector2((p.x + Math.cos(a)) * this.sx, p.z - Math.sin(a)); };

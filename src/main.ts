@@ -326,7 +326,7 @@ function drawBoard() {
   const pawns: BoardView['pawns'] = [];
   Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, robe: robeDe(u), q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji } } : {}) });
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji, ...(g.objective.kind === 'riz' ? { riz: g.objective.brule || [], sansCases: !location.search.includes('rouge') } : {}), ...(g.objective.cible !== undefined ? { cape: g.objective.cible } : {}) } } : {}), ...((g as any).oies ? { oies: (g as any).oies } : {}), ...((g as any).doutes ? { doutes: (g as any).doutes } : {}) });
   if (g.phase === 'placement' && ouverte !== g && !enChargement()) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
 }
 
@@ -1124,7 +1124,7 @@ function aiTurn() {
 function closeTurn(nCombats: number) {
   const o = g.objective, before = o ? o.done : 0;
   S.closeTurn(g, nCombats);
-  if (o && o.done > before) addLog(`Tu tiens le col : ${o.done} tour${o.done > 1 ? 's' : ''} sur ${o.need}.`);
+  if (o && o.done > before) addLog(`${o.kind === 'riz' ? 'Le riz est gardé' : 'Tu tiens le col'} : ${o.done} tour${o.done > 1 ? 's' : ''} sur ${o.need}.`);
 }
 function finishTurn() {
   turnWho = g.turn; sel = null;

@@ -433,7 +433,7 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
         if (c.current!.lame) { lames.vues++; if (o.reprise) lames.reprises++; }
         if (o.canRetry) { g = C.retry(c); tries++; continue; } // autre hasard au 2e essai : sinon l'IA rejoue exactement la même défaite
         battles++; if (o.won) wins++;
-        const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
+        const k = g.objective?.kind || (c.nodes.find(x => x.id === c.current!.node)!.caches ? 'caches' : 'ordinaire'), st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
         st.n++; if (o.won) st.won++; if (o.goal) st.met++; st.turns += g.turnCount / 2;
         C.accept(c, o); releve(c); break;
       }
