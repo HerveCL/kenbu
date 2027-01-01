@@ -60,8 +60,10 @@ async function tour(width, height) {
     if (m.fermer) regles('« Fermer » touche la page');
     if (i === 2 && !/Ta levée est de 6\s*\.\s+Dépense-la pour composer ton armée : un taishō en vaut 3, un kiba-musha ou un hatamoto 2, un ashigaru ou un monomi 1\.$/.test(await page.textContent('.rintro'))) regles('phrase de la levée (mots d\'Hervé, 24/12/2026) changée');
     if (await page.$('.rschema')) { // les bonus (Hervé, 25/12/2026) : le schéma bouge, un clic joue la règle choisie et l'allume
-      const dessin = () => page.evaluate(() => document.querySelector('.rschema').innerHTML), allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
-      const d0 = await dessin(); if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile');
+      const allumee = () => page.evaluate(() => [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join());
+      // le premier dessin d'une scène, pris au clic, puis la même scène 2,5 s plus tard : sans cela, avec une image toutes les quelques secondes (GitHub), on retombait sur la fin immobile de « L'éclaireur » et le schéma passait pour arrêté (01/01/2027)
+      const d0 = await page.evaluate(() => { window.essaiPose = true; document.querySelector('[data-bonus=charge]').click(); return document.querySelector('.rschema').innerHTML; });
+      if (!await page.waitForFunction(d => document.querySelector('.rschema').innerHTML !== d, d0).catch(() => null)) regles('schéma immobile'); await page.evaluate(() => { window.essaiPose = false; });
       for (const b of ['quitter', 'cote', 'deux', 'charge']) { await page.click(`[data-bonus=${b}]`); if (await allumee() !== b) regles(`clic de souris sur « ${b} » : ligne allumée ${await allumee()}`); }
       for (const b of ['quitter', 'cote', 'deux', 'charge']) { // allumée dès le clic, même sur une machine lente
         const vue = await page.evaluate(n => { document.querySelector(`[data-bonus=${n}]`).click(); return [...document.querySelectorAll('.bonus .on')].map(l => l.dataset.regle).join(); }, b); if (vue !== b) regles(`clic sur « ${b} » : ligne allumée ${vue}`); }
