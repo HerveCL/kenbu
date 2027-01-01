@@ -213,7 +213,7 @@ Commandes : `npm run check` enchaîne tout (parties en version allégée en loca
   - Un homme tombé survit à 90 % dans un combat gagné, 70 % dans un combat perdu. Ennemis : `XP_ANNEE` [0, 0,5, 1, 1,5], et une levée de plus dès la troisième bataille de la première année (8 au plus, 9 au château).
   - Chaque automne, des pillards attaquent Mikawa (un cavalier, deux fantassins, plus aguerris d'année en année). « Levée défensive » (nom d'Hervé) de 4, trois hommes au plus, pris parmi ceux du village ; combat dans l'arène, sans kits. Gagné : les tombés sont seulement blessés. Perdu : 10 koku, et chaque tombé meurt une fois sur deux.
   - Blessés de Mikawa : guéris l'hiver, ou soignés au prix du camp. Le rōnin du sanctuaire livre une bataille, puis s'en va.
-  - Koku des batailles : 8 par victoire, 1 par ennemi, 6 pour une défaite (10, 2 et 8 avant), puisqu'on ne recrute plus ; proposé à Hervé le 31/12/2026, à confirmer par lui. Prix inchangés.
+  - Koku des batailles : 8 par victoire, 1 par ennemi, 6 pour une défaite (10, 2 et 8 avant), puisqu'on ne recrute plus ; choix d'Hervé, 01/01/2027, contre une baisse plus forte et les gains d'avant. Prix inchangés.
   - Mesures (IA contre IA, parties entières) : Facile 11 gagnées sur 14, Normal 10 sur 22, Difficile aucune sur 11 (déjà le cas avant) ; en Normal, hommes en vie après chaque année : 14, 10, 8, 6. Koku, Normal : trésor au-dessus de 15 à 65 % des camps avec les anciens gains, 34 % avec les nouveaux, pour autant de parties gagnées (5 sur 16).
   - Choix de Claude, à juger : l'ennemi blessé recueilli en route s'ajoute au clan ; les porteurs emmenés l'année 2 ferment les soins, pas la venue des hommes de Mikawa.
 - L'hiver à Mikawa (sept règles acceptées par Hervé, 26/12/2026) :
