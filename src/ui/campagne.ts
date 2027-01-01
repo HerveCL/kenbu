@@ -663,7 +663,7 @@ function drawEmbuscade() {
 function drawPillage() {
   const cc = c!, b = cc.maison!.attaque!.bilan!, line = (l: string, v: string, cls = '') => `<div class="ln ${cls}"><span>${l}</span><b>${v}</b></div>`;
   const cards = cartesApres(M.auVillage(cc), b.hommes, -1, h => (h.mort ? 'Mort en défendant Mikawa.' : h.blessure ? 'Tombé au combat, relevé par le village.' : 'A survécu au combat.'));
-  sheet(`<div class="res"><img class="sealbig" src="${b.won ? imgVictoire : imgDefaite}" alt="${b.won ? 'Victoire' : 'Défaite'}"><div><h1>${b.won ? 'Mikawa est sauvé' : 'Mikawa est pillé'}</h1><p>${b.won ? 'Les pillards sont repartis sans rien prendre.' : b.hommes.length ? 'Tes hommes n\'ont pas pu les arrêter.' : 'Personne ne pouvait défendre le village.'}</p></div></div>
+  sheet(`<div class="res"><img class="sealbig" src="${b.won ? imgVictoire : imgDefaite}" alt="${b.won ? 'Victoire' : 'Défaite'}"><div><h1>${b.won ? 'Mikawa est sauvé' : 'Mikawa est pillé'}</h1>${b.won ? '' : `<p>${b.hommes.length ? 'Tes hommes n\'ont pas pu les arrêter.' : 'Personne ne pouvait défendre le village.'}</p>`}</div></div>
     <div class="bil"><div class="ledger"><h2>Trésor</h2>${line('Pris par les pillards', b.koku ? `−${-b.koku} koku` : 'Rien')}${line('Trésor du clan', b.koku ? `${cc.koku} → <em>${cc.koku + b.koku}</em> koku` : `${cc.koku} koku`, 'tot')}</div>
     <div class="bclan">${cards ? `<h2>Les défenseurs après le combat</h2><div class="cards">${cards}</div>` : ''}</div></div>
     <div class="foot"><span class="ped">${b.hommes.some(h => h.blessure) ? 'Un blessé de Mikawa guérit pour rien l\'hiver.' : ''}</span><span class="fb"><button class="btn main" data-act="finPillage">Retour à l'armée</button></span></div>`);

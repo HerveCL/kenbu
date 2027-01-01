@@ -47,7 +47,7 @@ export function premierDepart(o: { tous: ClanEntry[]; partent: ClanEntry[]; vu: 
   const tuile = (e: ClanEntry) => { const i = o.tous.indexOf(e), part = o.partent.includes(e), cher = !part && S.TYPES[e.type].cost > libre;
     return caseHomme(e as Homme, { cle: String(i), attrs: cher ? '' : `data-part="${i}" aria-pressed="${part}"`, vu: e === o.vu, pale: cher, dit: cher ? 'La levée ne suffit pas pour lui' : part ? 'Un clic : il reste à Mikawa' : 'Un clic : il part avec l\'armée' }); };
   const n = ici.length, r = la.length;
-  return `<div class="deux serre mdepart">${enTete({ avant: `Printemps ${anReel({ annee: 1 } as Campaign)}, Mikawa`, titre: 'Qui part avec l\'armée ?', dit: 'Ton clan compte dix-huit hommes pour quatre ans. Un mort n\'est pas remplacé.' })}
+  return `<div class="deux serre mdepart">${enTete({ avant: `Printemps ${anReel({ annee: 1 } as Campaign)}, Mikawa`, titre: 'Qui part en campagne ?', dit: 'Ton clan compte dix-huit hommes pour quatre ans. Un mort n\'est pas remplacé.' })}
     ${deuxVolets(groupe(ici.map(tuile), 5, { titre: titreMarche('Partent au printemps'), note: levee(cout, C.capFor(0)), cls: 'clair', vide: 'Personne encore.' }) + groupe(la.map(tuile), 4, { titre: titreMikawa('Restent à Mikawa'), note: pluriel(r, 'homme', 'hommes'), cls: 'petit' }), o.fiche)}
     <div class="cbas"><div class="csort" aria-live="polite"><p><b>${o.manque || `${lettres(n)} homme${n > 1 ? 's' : ''} ${n > 1 ? 'partent' : 'part'}, ${lettres(r).toLowerCase()} restent.`}</b></p><p>Ceux du village le défendent, et tu peux les faire venir entre deux batailles.</p></div><span class="fb">${o.boutons}</span></div></div>`;
 }
@@ -59,7 +59,7 @@ export function attaqueHtml(c: Campaign, choix: number[]): string {
   const tuile = (m: Member) => { const on = choix.includes(m.cid), non = on ? '' : M.empecheDefendre(ch, m);
     return caseHomme(m, { cle: String(m.cid), attrs: non ? '' : `data-act="defenseur" data-cid="${m.cid}" aria-pressed="${on}"`, on, pale: !!non, dit: esc(non) }); };
   const qui = !ch.length ? 'Personne ne défend encore le village.' : ch.length === 1 ? `${noms[0]} défend seul le village.` : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]} défendent le village.`;
-  return `<div class="deux mattaque${l.length > 10 ? ' serre' : ''}">${enTete({ avant: `Automne ${anReel(c)}, Mikawa`, titre: 'Des pillards marchent sur Mikawa', dit: 'Ton armée est trop loin pour rentrer. Choisis qui défend le village, trois hommes au plus.' })}
+  return `<div class="deux mattaque${l.length > 10 ? ' serre' : ''}">${enTete({ avant: `Automne ${anReel(c)}, Mikawa`, titre: 'Des pillards marchent sur Mikawa', dit: 'Choisis qui défend le village, trois hommes au plus.' })}
     ${deuxVolets(groupe(l.map(tuile), 5, { titre: titreMikawa(), note: levee(n, M.ATTAQUE.levee, 'Levée défensive') }), ficheDefense(ch[0] || l[0]))}
     <div class="cbas"><div class="csort" aria-live="polite"><p><b>${qui}</b></p><p>Si ses défenseurs perdent, le village perd ${M.ATTAQUE.koku} koku.</p></div><span class="fb">${ch.length ? '<button class="btn main" data-act="defendre">Défendre Mikawa</button>' : ''}</span></div></div>`;
 }
