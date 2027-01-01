@@ -28,6 +28,9 @@ describe('essais joués sur GitHub selon le changement', () => {
     const ou = (essai: string) => M([]).find(m => m.essais.split(' ').includes(essai))!.nom;
     expect(ou('gains.mjs')).not.toBe(ou('menu.mjs'));
     expect(ou('campagne.mjs')).not.toBe(ou('gains.mjs'));
+    // 01/01/2027 : hiver, lieux, menu et dix-huit dans le même morceau, 80 min, arrêté avant la fin
+    expect(new Set(['hiver.mjs', 'dix-huit.mjs', 'recit.mjs'].map(ou)).size).toBe(3);
+    expect(ou('lieux.mjs')).not.toBe(ou('menu.mjs'));
     expect(M([]).every(m => !m.vues?.includes(','))).toBe(true);
   });
 });
