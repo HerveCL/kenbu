@@ -64,7 +64,7 @@ ${['coup', 'lieu', 'fond', 'saison', 'heure', 'clan', 'cam'].map(ligne).join('')
 ${bloc('Embuscade sur la route', '<button class="lien" data-bande="nobushi">Nobushi</button><button class="lien" data-bande="ronin">Rōnin</button><button class="lien" data-bande="chasseurs">Chasseurs</button>')}
 ${bloc('Bataille particulière', Object.entries(BATAILLES).map(([k, t]) => `<button class="lien" data-bataille="${k}">${t}</button>`).join(''))}
 ${bloc('Rencontre sur la route', ROUTE.map(r => `<button class="lien" data-rencontre="${r}">${TITRE_ROUTE[r]}</button>`).join(''))}
-${bloc('Première bataille guidée', lien('guide', 'La bataille') + lien('question', 'Depuis la question'))}${bloc('Au temps des samouraïs', lien('usages', 'Toutes les notes'))}</div>
+${bloc('Première bataille guidée, notes du temps', lien('guide', 'La bataille') + lien('question', 'Depuis la question') + lien('usages', 'Les notes'))}</div>
 <div class="plus" data-plus hidden>${ligne('qualite')}<div class="gestes">${lien('defile', 'Tout faire défiler', 'decors')}${lien('ouverture', 'Revoir l\'ouverture', 'decors')}${lien('mesure', 'Mesurer la fluidité', 'decors')}</div></div>
 <div class="gestes bas">${lien('tirage', 'Autre tirage', 'decors')}${lien('cacher', 'Image seule', 'decors')}${lien('rejouer', 'Rejouer', 'coups')}${lien('suite', 'Tous à la suite', 'coups')}<button class="lien" data-fait="plus" data-seul="decors coups" aria-expanded="false">Plus…</button>${lien('quitter', 'Quitter')}</div>
 <p data-dit role="status"></p></div>`;

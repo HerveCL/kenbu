@@ -39,7 +39,12 @@ async function jouer(quoi, [width, height]) {
     if (r.marge < 1 || !(quoi === 'riz' ? /Le riz du village/ : /Le messager.*de ton bord/).test(r.t)) note(nom, 'rouleau ' + JSON.stringify(r));
   }
   if (quoi === 'messager') { // il sort par le bord du joueur : la bataille continue, et la suite est annoncée
-    await page.evaluate(() => { const d = window.kenbuDebug, g = d.game, o = g.objective, m = g.units.find(u => u.id === o.cible), nous = g.units.filter(u => u.owner === 0), libre = o.cells.find(k => !g.units.some(u => u.q + ',' + u.r === k)); [m.q, m.r] = libre.split(',').map(Number); nous.forEach((u, i) => { [u.q, u.r] = d.S.CELLS.filter(c => d.S.zoneOf(c.q, c.r) === 1)[i * 2] ? [d.S.CELLS.filter(c => d.S.zoneOf(c.q, c.r) === 1)[i * 2].q, d.S.CELLS.filter(c => d.S.zoneOf(c.q, c.r) === 1)[i * 2].r] : [u.q, u.r]; }); g.units = g.units.filter(u => u.owner === 0 || u === m || !nous.some(x => x.q === u.q && x.r === u.r)); });
+    // nos hommes chez l'ennemi, lui et un seul compagnon chez nous : trop loin pour qu'un combat éclate avant sa sortie
+    await page.evaluate(() => {
+      const d = window.kenbuDebug, g = d.game, o = g.objective, m = g.units.find(u => u.id === o.cible), ami = g.units.find(u => u.owner === 1 && u !== m), chez = d.S.CELLS.filter(c => d.S.zoneOf(c.q, c.r) === 1);
+      const nous = g.units.filter(u => u.owner === 0); nous.forEach((u, i) => { const c = chez[i * 2]; u.q = c.q; u.r = c.r; });
+      [m, ami].forEach((u, i) => { [u.q, u.r] = o.cells[i].split(',').map(Number); }); g.units = [...nous, m, ami];
+    });
     await finir(); await annonce(/Le messager est passé : la prochaine armée ennemie aura une levée de plus\./);
   }
   if (quoi === 'riz') { // l'ennemi finit son tour sur les réserves
