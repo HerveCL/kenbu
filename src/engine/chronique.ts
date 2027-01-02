@@ -87,7 +87,7 @@ export function titres(f: Fait): [string, string] {
   if (f.kind === 'rencontre') return [titreRencontre(f), `en ${f.province}`];
   const clan = `le clan ${f.clan}`;
   if (f.kind === 'chateau') return [f.won ? `Prise ${siteDe(f.province).du}` : `Échec ${siteDe(f.province).au}`, `tenu par ${clan}`];
-  return [`${!f.won ? 'Bataille perdue' : f.goal === 'col' ? 'Col tenu' : f.goal === 'escorte' ? 'Escorte réussie' : f.kind === 'elite' ? 'Camp pris' : 'Bataille'} en ${f.province}`, `contre ${clan}`];
+  return [`${!f.won ? 'Bataille perdue' : f.goal === 'col' ? 'Col tenu' : f.goal === 'escorte' ? 'Escorte réussie' : f.goal === 'messager' ? 'Messager arrêté' : f.goal === 'riz' ? 'Riz sauvé' : f.kind === 'elite' ? 'Camp pris' : 'Bataille'} en ${f.province}`, `contre ${clan}`];
 }
 /** Les morts de l'année, dans l'ordre ; une chronique d'avant le 28/12/2026 ne connaît que ceux-là. */
 export const mortsDe = (a: Chronique): Homme[] => a.hommes?.morts ?? a.faits.flatMap(f => [...(f.enRoute || []), ...f.morts].map(m => ({ ...m, province: f.province })));

@@ -536,7 +536,7 @@ export function escortLeft(o: Objective, units: Unit[]): number | null {
   return Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return dist(lord, { q, r }); }));
 }
 /** Messager de l'IA : ce que lui coûte chaque homme du joueur capable de le rejoindre au prochain tour. */
-const MESSAGER_PEUR = +((globalThis as any).process?.env?.PEUR ?? 8);
+const MESSAGER_PEUR = 8;
 /** Riz : combien de réserves il faut sauver. */
 export const RIZ_A_SAUVER = 2;
 /** Fin d'un tour : avance l'objectif. Tenir se compte après le tour de l'adversaire (il a pu répondre) ; l'escorte gagne dès que le taishō arrive. */

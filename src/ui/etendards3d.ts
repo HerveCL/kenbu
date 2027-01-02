@@ -111,7 +111,7 @@ function monture(ht: number, toile: number, dos: boolean, trait: boolean) {
   return mergeGeometries(L, false)!;
 }
 
-export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; /** étoiles de niveau, 0 à 4 */ etoiles: number; haut: number; largeur: number; libere(): void }
+export interface Voile { /** avance le vent et l'orientation ; vrai tant que la toile pivote */ avance(dt: number, cap: number | null): boolean; /** se dessine seul, hors du lot des fanions */ seul?: boolean; /** toile à sa place de repos, sans mouvement */ repos(): void; angle(): number; objet: THREE.Group; toile: THREE.Mesh; /** colonne de sa toile dans l'image commune */ col: number; /** étoiles de niveau, 0 à 4 */ etoiles: number; haut: number; largeur: number; libere(): void }
 const NX = 8, NY = 24;
 /** Invisible, mais touché par le clic : la hampe et la toile de chaque fanion, dessinées ensemble par `lotFanions`. */
 const fantome = () => got('fantome', () => new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
@@ -184,5 +184,7 @@ export function lotFanions(pret: () => void, max = 24) {
     bois.instanceMatrix.needsUpdate = pos.needsUpdate = nor.needsUpdate = uv.needsUpdate = uvE.needsUpdate = true;
   } };
 }
+/** Étendard blanc du messager, porté dans le dos à la place du fanion de son clan (Hervé, 02/01/2027 : « uniquement en étendard blanc »). */
+export const fanionObjectif = (kanji: string, graine: number, pret: () => void): Voile => Object.assign(etendard(toileObjectif(kanji, pret), FANION.hampe, FANION.toile, true, graine), { seul: true });
 /** Étendard planté sur une case d'objectif. */
 export const etendardObjectif = (kanji: string, pret: () => void) => etendard(toileObjectif(kanji, pret), OBJECTIF.hampe, OBJECTIF.toile, false, 3);

@@ -100,7 +100,7 @@ const boardWalkLeft = () => (b3d && want3d() ? b3d.walkLeft() : 0);
 let partieNo = 0, menuEnJeu = false; const enAttente: (() => void)[] = [];
 /** Bataille de campagne finie sur le plateau, sans combat dans l'arène (objectif rempli, combats réglés tout seuls) : l'étendard y dit aussi ce qu'elle rapporte. */
 let finPlateau: { fighters: { owner: number; hp: number }[]; koku: number; armes?: Arme[] } | null = null, /** l'étendard de l'arène a déjà dit les koku de cette bataille */ kokuVu = false;
-function nouvellePartie() { partieNo++; finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; piege = null; retirerEmbuscade(); quitterGuide(); }
+function nouvellePartie() { partieNo++; motParti(); finPlateau = null; kokuVu = false; enAttente.length = 0; menuEnJeu = false; abrege = null; piege = null; retirerEmbuscade(); quitterGuide(); }
 function plusTard(fn: () => void, ms: number) {
   const n = partieNo;
   setTimeout(() => { if (n !== partieNo) return; if (menuEnJeu) enAttente.push(fn); else fn(); }, ms);
@@ -324,10 +324,10 @@ function drawBoard() {
   const groups: Record<string, Unit[]> = {};
   g.units.forEach(u => { (groups[S.key(u.q, u.r)] = groups[S.key(u.q, u.r)] || []).push(u); });
   const pawns: BoardView['pawns'] = [];
-  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, owner: u.owner, type: u.type, robe: robeDe(u), q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
+  Object.values(groups).forEach(list => list.forEach((u, i) => pawns.push({ id: u.id, ...(u.id === g.objective?.cible ? { etendard: GOAL.messager.kanji } : {}), owner: u.owner, type: u.type, robe: robeDe(u), q: u.q, r: u.r, guard: S.guarded(u), level: S.level(u.xp), slot: i, of: list.length, attacking: !!u.attacking, weapon: u.owner === 0 || u.revealed ? u.weapon : undefined })));
   if (g.turnCount !== viewTurn) { viewTurn = g.turnCount; b3d.overview(false); } // chaque nouveau tour repart de la vue d'ensemble (demande d'Hervé), en gardant l'angle choisi par le joueur
-  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective ? { goal: { cells: g.objective.cells.map(cellOf), kanji: GOAL[g.objective.kind].kanji, ...(g.objective.kind === 'riz' ? { riz: g.objective.brule || [], sansCases: !location.search.includes('rouge') } : {}), ...(g.objective.cible !== undefined ? { cape: g.objective.cible } : {}) } } : {}), ...((g as any).oies ? { oies: (g as any).oies } : {}), ...((g as any).doutes ? { doutes: (g as any).doutes } : {}) });
-  if (g.phase === 'placement' && ouverte !== g && !enChargement()) { ouverte = g; b3d.ouvrir(); } // une fois par bataille
+  b3d.update({ terrainKey: `${decorNo}|${saisonOn()}|${fondOn()}|${g.seed}|${g.size}|${g.shape || 'hex'}|${g.terrainOn}|${g.objective?.kind || ''}|${aspectAdverse()}`, radius: S.radius(), shape: g.shape || 'hex', cells: S.CELLS.slice(), terrain: g.terrain, pays: g.pays, zone: S.zoneOf, pawns, sel, marks, ...(g.objective && !(g.objective.kind === 'messager' && g.objective.manque) ? { goal: { cells: g.objective.cells.map(cellOf), kanji: g.objective.kind === 'messager' ? '' : GOAL[g.objective.kind].kanji, ...(g.objective.kind === 'riz' ? { riz: g.objective.brule || [] } : {}) } } : {}) });
+  if (g.phase === 'placement' && ouverte !== g && !enChargement()) { ouverte = g; b3d.ouvrir(); if (g.caches) b3d.envol(g.caches.units[0]); } // une fois par bataille
 }
 
 const cellOf = (k: string): S.Hex => { const [q, r] = k.split(',').map(Number); return { q, r }; };
@@ -382,6 +382,20 @@ $('board').addEventListener('click', e => {
 });
 
 /** Pions dont l'arme est déjà connue. */
+/** Une nouvelle du champ de bataille, sur une bande de papier en haut au milieu : elle ne prend aucun clic et part au suivant. Le journal la garde. */
+function nouvelle(t: string) {
+  addLog(t); motParti(); if (navigator.webdriver && window.kenbuFast) return;
+  const el = document.createElement('div'); el.className = 'motchamp'; el.setAttribute('role', 'status'); el.textContent = t; document.body.appendChild(el);
+  setTimeout(() => window.addEventListener('pointerdown', motParti, { capture: true, once: true }), 400);
+}
+function motParti() { document.querySelector('.motchamp')?.remove(); }
+/** Des hommes cachés viennent de se montrer : découverts par l'un des nôtres (`par`), ou sortis d'eux-mêmes. */
+const cachesAvant = () => g.caches?.units.map(u => u.id) || [];
+function direCaches(avant: number[], par?: Unit): number {
+  const reste = cachesAvant(), sortis = g.units.filter(u => avant.includes(u.id) && !reste.includes(u.id)), n = sortis.length; if (!n) return 0;
+  nouvelle(par ? `${capF(S.unitLabel(par))} découvre ${n > 1 ? `${['', '', 'deux', 'trois'][n] || n} hommes cachés` : 'un homme caché'}.` : n > 1 ? `${['', '', 'Deux', 'Trois'][n] || n} hommes sortent de leur cachette.` : 'Un homme sort de sa cachette.');
+  return n;
+}
 const connues = () => new Set(g.units.filter(u => u.revealed).map(u => u.id));
 /** Un monomi vient de passer à côté d'ennemis : le journal dit quelles armes il a découvertes. Renvoie le nombre d'armes. */
 function direReperes(avant: Set<number>): number {
@@ -402,9 +416,9 @@ function boardPick(unitId: number | null, cell: S.Hex | null) {
   } else if (a.kind === 'move') {
     const u = g.units.find(x => x.id === a.id)!;
     logMarks.push(log.length); history.push(S.clone(g)); // « Annuler » défait ce déplacement seulement (et efface sa ligne du journal)
-    const vus = connues(); S.move(g, a.id, a.q, a.r);
+    const vus = connues(), caches = cachesAvant(); S.move(g, a.id, a.q, a.r);
     addLog(`${capF(S.unitLabel(u))} avance de ${a.cost} point${a.cost > 1 ? 's' : ''}` + (a.attack ? ' et attaque !' : '.'));
-    if (direReperes(vus)) { history = []; logMarks = []; } // ce qu'on a découvert ne se désapprend pas : plus d'« Annuler » jusqu'au prochain déplacement
+    if (direReperes(vus) + direCaches(caches, u)) { history = []; logMarks = []; } // ce qu'on a découvert ne se désapprend pas : plus d'« Annuler » jusqu'au prochain déplacement
     if (a.attack || g.movesLeft === 0) sel = null;
     render();
     if (a.attack) jouer('P3', { dans: boardWalkLeft() });
@@ -1089,7 +1103,7 @@ document.addEventListener('pointerdown', e => { if ((e.target as Element).closes
 function startGame() {
   const rand = S.rng(seed * 31 + 7);
   if (!campBattle) S.autoPlace(g, 1, guide ? EN_FACE() : S.avecKits(S.randomClan(rand, g.clan)), rand); // campagne : l'armée ennemie est déjà en place
-  g.turn = guide || rand() < 0.5 ? 0 : 1; g.phase = 'play';
+  g.turn = guide || g.objective?.kind === 'riz' || rand() < 0.5 ? 0 : 1; /* le riz : sinon une réserve brûlait avant le premier geste du joueur */ g.phase = 'play';
   addLog(`Le ${CLAN_NAME[1]} compte ${g.units.filter(u => u.owner === 1).length} pions. ${phraseClan(g.clan)} ${g.turn === 0 ? 'Tu commences.' : 'L\'IA commence.'}`);
   const kits = g.units.filter(u => u.owner === 0 && u.kit).map(u => (u.name || S.TYPES[u.type].name) + (u.kit! > 1 ? ` (${u.kit})` : ''));
   if (kits.length) addLog(`${kits.length > 1 ? kits.slice(0, -1).join(', ') + ' et ' + kits.at(-1) + ' portent' : kits[0] + ' porte'} un kit de soin.`);
@@ -1122,9 +1136,12 @@ function aiTurn() {
 
 /** Fin du tour, et ligne du journal quand l'objectif avance (campagne). */
 function closeTurn(nCombats: number) {
-  const o = g.objective, before = o ? o.done : 0;
+  const o = g.objective, before = o ? o.done : 0, brules = o?.brule?.length || 0, manque = o?.manque, caches = cachesAvant();
   S.closeTurn(g, nCombats);
   if (o && o.done > before) addLog(`${o.kind === 'riz' ? 'Le riz est gardé' : 'Tu tiens le col'} : ${o.done} tour${o.done > 1 ? 's' : ''} sur ${o.need}.`);
+  if (o && (o.brule?.length || 0) > brules) nouvelle(o.manque ? 'Une deuxième réserve brûle : le riz est perdu. Il reste à battre l\'ennemi.' : 'L\'ennemi a mis le feu à une réserve de riz.');
+  if (o?.kind === 'messager' && o.manque && !manque) nouvelle('Le messager est passé : la prochaine armée ennemie aura une levée de plus.');
+  if (direCaches(caches)) jouer('A24');
 }
 function finishTurn() {
   turnWho = g.turn; sel = null;
@@ -1141,7 +1158,7 @@ function nextArena() {
   const c = queue.shift();
   if (piege && !c) { const { fin } = piege, u = g.units, r = reports[0]; piege = null; campBattle = false; arena = null; loadSettings(); $('modal').hidden = true; finDeCombat(); return fin(u, r); }
   if (!c) { arena = null; return afterCombats(); }
-  arenaNo++;
+  arenaNo++; motParti();
   arena = { c, A: Arena.create(c, { seed: seed + g.turnCount, kanabo, ai: { 1: aiLevel }, style: g.style, repli: piege ? undefined : S.replisOuverts(g, c) }), prev: null, done: false }; suivreCadence();
   if (atelier) { /* l'atelier change d'arène sans cesse : pas de gong à chaque fois */ } else jouer('A20');
   if (piege) return guetter();
@@ -1529,7 +1546,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.getRegistrations().then(async l => { for (const r of l) if (r.scope === ici && await r.unregister()) await caches.delete('kenbu-v0.2.0'); }).catch(() => { /* rien à retirer */ });
 }
 
-window.kenbuDebug = { campDebug, get vueFixe() { return !!b3d?.vueFixe; }, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
+window.kenbuDebug = { campDebug, get journal() { return log; }, get vueFixe() { return !!b3d?.vueFixe; }, get cadence() { return cadence(); }, get saison() { return saisonOn(); }, sonsVus, sonPret, get campBattle() { return campBattle; },
   /** Tests : finit la bataille de campagne en cours sans la jouer (fallen = nombre de tes pions tombés, xp = expérience gagnée par les autres, tues = les ennemis sont tombés au combat). */
   campFinish(won: boolean, fallen = 0, xp = 0, indemnes = false, tues = false) {
     if (!campBattle) return false;
@@ -1600,7 +1617,7 @@ initCampaign({
   playBattle(gg, entries, ai, heure, saison, lieu) {
     nouvellePartie(); campBattle = true; poserHeure(heure); poserSaison(saison); poserLieu(lieu); campReports = []; aiLevel = ai;
     seed = gg.seed; g = gg; g.kanabo = kanabo; S.useGame(g);
-    clan = entries; placing = entries.slice(); sel = null; busy = false; log = []; arena = null; queue = []; newChosen = true;
+    clan = entries; placing = entries.slice(); sel = null; busy = false; log = g.caches ? ['Des oies quittent le bois en désordre.'] : []; arena = null; queue = []; newChosen = true;
     hideAccueil(); $('modal').hidden = true; render();
   },
   playEmbuscade: jouerEmbuscade,

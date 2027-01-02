@@ -4,7 +4,7 @@
 import { dresserCamp, plierCamp, type Campement } from './camp3d';
 import { aspectAdverse, RANK_COL, TEAM } from './blason';
 import { MONT } from './decorfin';
-import { reserve, oies, horo, doute } from './butin3d';
+import { oies, reserve } from './butin3d';
 import * as THREE from 'three';
 import { rendu } from './leger';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -16,14 +16,13 @@ import { dansContour, outline as outline0, toWorld, TOP, WATER_Y, markY, voileCa
 export const CAM_TILT = 50;
 /** Vue habituelle du plateau sur PC : plus basse que l'arène, pour voir le lieu autour du champ (Hervé, 23/12/2026). */
 export const PLATEAU_TILT = 40;
-export interface PawnView { id: number; owner: Player; type: UnitType; /** cavalier : la robe de son cheval */ robe?: Robe; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** place et regard imposés, hors des cases : village de l'hiver */ pose?: { x: number; z: number; regard: number } }
+export interface PawnView { id: number; /** kanji de l'étendard blanc porté à la place du fanion (messager) */ etendard?: string; owner: Player; type: UnitType; /** cavalier : la robe de son cheval */ robe?: Robe; q: number; r: number; guard: boolean; level: number; slot: number; of: number; /** vient d'attaquer cette case : se tient au bord, face au défenseur */ attacking?: boolean; /** arme connue (la sienne, ou celle d'un ennemi déjà combattu) : tenue par la figurine */ weapon?: WeaponKey; /** place et regard imposés, hors des cases : village de l'hiver */ pose?: { x: number; z: number; regard: number } }
 export interface MarkView { q: number; r: number; cost?: number; attack?: boolean; spot?: boolean }
 export interface BoardView {
   terrainKey: string; radius: number; shape?: 'hex' | 'allonge'; cells: Hex[]; terrain: Record<string, TerrainKey>; /** pays de la bataille (pays.ts) */ pays?: TerrainKey;
   zone: (q: number, r: number) => Player | -1; pawns: PawnView[]; sel: number | null; marks: MarkView[];
   /** Bataille à objectif (campagne) : cases marquées en rouge et kanji de l'étendard. */
-  goal?: { cells: Hex[]; kanji: string; /** essai */ riz?: string[]; sansCases?: boolean; cape?: number };
-  /** essai : bois d'où s'envolent les oies, cases douteuses */ oies?: Hex[]; doutes?: Hex[];
+  goal?: { cells: Hex[]; kanji: string; /** réserves de riz : celles qui ont brûlé */ riz?: string[] };
 }
 export interface VueFixe { pos: [number, number, number]; cible: [number, number, number]; fov: number }
 export interface Pick { unitId: number | null; cell: Hex | null; mark: Hex | null }
@@ -53,7 +52,7 @@ import type { Robe } from './robes';
 import { loadAnimFigs, pickAnim, buildAnimFigure, animOn, type AnimFig, type AnimLib, type AnimCtl } from './anim3d';
 import { volume, coupe, aEffacer, EFFACE, type Volume } from './cache3d';
 import { loadFigurines, pickFig, buildFigure, figurinesOn, socleStyle, pionEnAttente, FIG_H, type FigLib } from './figurines3d';
-import { fanion, etendardObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
+import { fanion, etendardObjectif, fanionObjectif, FANION, ETOILES, lotFanions, type Voile } from './etendards3d';
 import { Ambiance, type AmbianceLieu } from './ambiance3d';
 import { surHeure } from './heures';
 import { noterImage, poserQualite, surQualite } from './qualite';
@@ -205,7 +204,7 @@ export class Board3D {
   /** Arbres et bambous hauts, par case : transparents quand ils cachent un pion (Hervé, 23/12/2026 : sans les réduire). */
   private arbres: { vol: Volume; monde: THREE.Matrix4; inv: THREE.Matrix4; boule: THREE.Sphere; mats: THREE.Material[]; objs: THREE.Object3D[]; op: number; fond?: THREE.InstancedMesh }[] = [];
   private sol: ((x: number, z: number) => number) | null = null;
-  private but: Voile | null = null;
+  private buts: Voile[] = [];
   private rocheTexs = new Map<string, THREE.Texture>();
   /** Sol rocheux peint des montagnes (image de roche d'Hervé), chargé une fois ; image suivante dès qu'il arrive. */
   private roche() {
@@ -489,6 +488,21 @@ export class Board3D {
     this.finOuverture = fin; pose(0); vue = requestAnimationFrame(pas);
   }
   private aOuvrir = false;
+  /** Des oies quittent ce bois : une seule fois par bataille, quand la caméra a fini de s'ouvrir (Hervé, 02/01/2027). Rien si le joueur demande moins de mouvements. */
+  envol(c: Hex) { this.envolees++; if (this.big && !this.opts.fast() && !matchMedia('(prefers-reduced-motion: reduce)').matches) { this.bois = c; this.request(); } }
+  private bois: Hex | null = null; private envolees = 0; private volee: { vol: ReturnType<typeof oies>; ms: number; avant: number } | null = null;
+  private volOies(now: number) {
+    if (this.bois && !this.finOuverture && !this.aOuvrir) {
+      const w = this.w(this.bois.q, this.bois.r), cap = this.turn(w.x > 0 ? -0.95 : 0.95, -0.3), vol = oies(w.x, w.z, TOP.bambou, cap);
+      this.bois = null; this.volee?.vol.libere(); if (this.volee) this.scene.remove(this.volee.vol.objet); this.volee = { vol, ms: 0, avant: now }; this.scene.add(vol.objet);
+    }
+    const v = this.volee; if (!v) return !!this.bois;
+    v.ms += Math.min(100, now - v.avant); v.avant = now;
+    if (v.vol.avancer(v.ms)) return true;
+    this.scene.remove(v.vol.objet); v.vol.libere(); this.volee = null; return true;
+  }
+  /** Pour les essais : combien d'envols demandés, et si des oies sont dans le ciel. */
+  envol3d() { return { envolees: this.envolees, ms: this.volee?.ms || 0, enVol: !!this.volee, attend: !!this.bois }; }
   private finOuverture: (() => void) | null = null;
   private ground(clientX: number, clientY: number) {
     const r = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
@@ -714,7 +728,7 @@ export class Board3D {
       g.add(m1, m2, m3);
     }
     // fanion dans le dos (Hervé, 23/12/2026) ; posé et penché avec le corps par suivreDos
-    const fan = fanion(p.owner, p.type, p.id * 1.3, p.level - 1), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
+    const fan = p.etendard ? fanionObjectif(p.etendard, p.id * 1.3, () => this.request()) : fanion(p.owner, p.type, p.id * 1.3, p.level - 1), dos = new THREE.Group(); dos.name = 'dos'; dos.visible = this.big;
     fan.objet.traverse(o => { o.userData.fanion = true; }); dos.add(fan.objet); dos.scale.setScalar(1 / PC_PAWN); dos.position.y = H * 0.62; g.add(dos);
     const withShield = p.guard, ns = this.big ? 0 : p.level - 1, n = ns + (withShield ? 1 : 0); // sur PC, le niveau se lit sur la toile du fanion (choix C d'Hervé, 24/12/2026)
     if (n) {
@@ -757,25 +771,20 @@ export class Board3D {
 
   /** Cases de l'objectif : voile et contour rouges, et un étendard au fond d'une case (maquette A choisie par Hervé le 21/12/2026). */
   private drawGoal(v: BoardView) {
-    const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' '), (v.goal.riz || []).join(), JSON.stringify(v.pawns.filter(p => p.id === v.goal!.cape).map(p => [p.q, p.r]))].join('|') : JSON.stringify([v.oies, v.doutes]);
+    const sig = v.goal ? [v.terrainKey, this.sx, this.yaw, this.big, v.goal.kanji, v.goal.cells.map(c => key(c.q, c.r)).join(' '), (v.goal.riz || []).join()].join('|') : '';
     if (sig === this.goalSig) return;
     this.goalSig = sig;
-    this.but?.libere(); this.goalGroup.children.forEach(o => (o as THREE.Mesh).geometry?.dispose());
-    this.goalGroup.clear(); this.but = null;
-    const sol = (x: number, z: number) => this.auSol(x, z, 0.1);
-    v.oies?.forEach(c => { const w = this.w(c.q, c.r); this.goalGroup.add(oies(w.x, w.z, TOP.bambou)); });
-    v.doutes?.forEach(c => { const w = this.w(c.q, c.r); this.goalGroup.add(doute(w.x, TOP.bambou, w.z)); });
+    this.buts.forEach(b => b.libere()); this.goalGroup.children.forEach(o => (o as THREE.Mesh).geometry?.dispose());
+    this.goalGroup.clear(); this.buts = [];
     if (!v.goal) return;
-    const dos = this.turn(0, -1);
-    if (v.goal.riz) {
-      v.goal.cells.forEach(c => { const w = this.w(c.q, c.r), x = w.x + dos.x * 0.45, z = w.z + dos.z * 0.45, b = v.goal!.riz!.includes(key(c.q, c.r)); this.goalGroup.add(reserve(x, z, sol, b));
-        if (!b && v.goal!.sansCases) { const e = etendardObjectif(v.goal!.kanji, () => this.request()); e.objet.scale.setScalar(0.62); e.objet.position.set(x + 0.62, sol(x, z), z - 0.1); this.goalGroup.add(e.objet); this.but = e; } });
-      if (v.goal.sansCases) return;
-    }
-    const cav = v.goal.cape !== undefined && v.pawns.find(p => p.id === v.goal!.cape);
-    if (cav) {
-      const w = this.w(cav.q, cav.r), y = TOP[this.terrain[key(cav.q, cav.r)] || 'plaine'];
-      if (location.search.includes('etendard')) { const e = etendardObjectif('使', () => this.request()); e.objet.scale.setScalar(0.7); e.objet.position.set(w.x + 0.42, y, w.z - 0.15); this.goalGroup.add(e.objet); } else this.goalGroup.add(horo(w.x + 0.27, y + 0.95, w.z + 0.04, '使'));
+    if (v.goal.riz) { // le riz se voit : ni cases rouges, ni grand étendard, une petite bannière par réserve encore entière (choix A d'Hervé, 02/01/2027)
+      const dos = this.turn(0, -1), cote = this.turn(0.62, -0.1), sol = (x: number, z: number) => this.auSol(x, z, 0.1);
+      v.goal.cells.forEach(c => {
+        const w = this.w(c.q, c.r), x = w.x + dos.x * 0.45, z = w.z + dos.z * 0.45, brule = v.goal!.riz!.includes(key(c.q, c.r));
+        this.goalGroup.add(reserve(x, z, sol, brule)); if (brule) return;
+        const e = etendardObjectif(v.goal!.kanji, () => this.request()); e.objet.scale.setScalar(0.62); e.objet.position.set(x + cote.x, sol(x, z), z + cote.z); this.goalGroup.add(e.objet); this.buts.push(e);
+      });
+      return;
     }
     const set = new Set(v.goal.cells.map(c => key(c.q, c.r))), fills: THREE.BufferGeometry[] = [], edges: THREE.BufferGeometry[] = [];
     // coin i d'une case ; le bord entre les coins i et i + 1 touche la voisine NEAR[i]
@@ -794,11 +803,12 @@ export class Board3D {
     const eg = merge(edges), em = new THREE.Mesh(eg, this.got('goale', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b })));
     const eb = new THREE.Mesh(eg.clone(), this.got('goalb', () => new THREE.MeshBasicMaterial({ fog: false, color: 0xc3362b, transparent: true, opacity: 0.4, depthTest: false, depthWrite: false })));
     this.goalGroup.add(fm, em, eb);
+    if (!v.goal.kanji) return; // le messager porte lui-même l'étendard : un second au bord ferait croire à deux cavaliers
     // étendard au fond de la case du milieu de la liste
     const c0 = v.goal.cells[Math.floor((v.goal.cells.length - 1) / 2)], t0 = this.terrain[key(c0.q, c0.r)] || 'plaine', w0 = this.w(c0.q, c0.r), back = this.turn(0, -1);
     // toile écrue, grand kanji noir, sans emblème : à ne pas confondre avec les fanions des clans (Hervé, 23/12/2026)
     const ban = etendardObjectif(v.goal.kanji, () => this.request()); ban.objet.position.set(w0.x + back.x * 0.72, TOP[t0], w0.z + back.z * 0.72);
-    this.goalGroup.add(ban.objet); this.but = ban;
+    this.goalGroup.add(ban.objet); this.buts.push(ban);
   }
   /** Pour les tests : cases marquées comme objectif et étendard posé. */
   goal3d() { return { cells: this.last?.goal?.cells.length || 0, etendard: !!this.goalGroup.getObjectByName('etendard') }; }
@@ -831,7 +841,7 @@ export class Board3D {
     };
     v.pawns.forEach(p => {
       seen.add(p.id);
-      const sig = [p.type, p.owner, p.robe, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
+      const sig = [p.type, p.owner, p.etendard, p.robe, p.owner ? aspectAdverse() : '', p.guard, p.level, this.yaw, this.figFor(p) ? 'fig' + (p.weapon || '') + (this.animFor(p) ? 'a' : '') : this.enRoute() ? 'route' : ''].join();
       let e = this.pawns.get(p.id);
       const t = this.terrain[key(p.q, p.r)] || 'plaine', w = this.w(p.q, p.r), du = duel(p), x = p.pose?.x ?? w.x + (du?.dx || 0), z = p.pose?.z ?? w.z + (du?.dz || 0);
       // le pion en bois sélectionné se soulève un peu ; pas la figurine, posée au sol, que l'anneau doré désigne déjà (Hervé, 20/12/2026 : petit sursaut au clic)
@@ -971,7 +981,7 @@ export class Board3D {
         this.suivreDos(e.obj);
       }
     });
-    if (this.big) { if (this.but && idleTick) this.but.avance((now - (this.idleAt || now)) / 1000, null); if (this.effacerArbres(calm)) moving = true; this.fouler(); }
+    if (this.big) { if (idleTick) this.buts.forEach(b => b.avance((now - (this.idleAt || now)) / 1000, null)); if (this.volOies(now)) moving = true; if (this.effacerArbres(calm)) moving = true; this.fouler(); }
     this.lastFrame = now;
     if (idleTick) { this.idleAt = now; E.WIND.uTime.value = EAU_TEMPS.value = now / 1000; } // herbes hautes : le vent avance au même pas que la respiration
     if (this.visible) noterImage(now, moving);
@@ -1011,7 +1021,7 @@ export class Board3D {
   fond3d() { return this.backdrop.group.visible ? this.backdrop.group.children.length : 0; }
   wind3d() { const m = this.decor?.visible ? this.decor.getObjectByName('herbesHautes') as THREE.InstancedMesh | undefined : undefined; return { tufts: m ? m.count : 0, t: E.WIND.uTime.value }; }
   /** Un dessin ; pas de taches de feuillage sur le plateau : l'ombre des arbres qui balancent suffit (ombres3d.ts). */
-  renderNow() { poserQualite('plateau'); reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
+  renderNow() { poserQualite('plateau'); reglerOmbre(); reglerBrume(this.amb.brume); MONT.on.value = MONT.sol.value ? 1 : 0; this.placerAnneaux(); this.fanionsLot.placer(this.big ? [...this.pawns.values()].map(e => e.fan).filter(f => !f.seul) : []); this.renderer.render(this.scene, this.camera); this.frames++; }
   /** Anneaux au sol des figurines : dessinés ensemble, un lot par clan, à la place de chaque anneau. */
   private placerAnneaux() {
     this.anneaux.forEach(l => { l.count = 0; });

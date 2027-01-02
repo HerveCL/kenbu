@@ -1,4 +1,4 @@
-/** Essai (01/01/2027) : réserves de riz, oies qui s'envolent et cape du messager, dessinées par le code. */
+/** Kenbu – dessins des batailles à surprise (choix d'Hervé, 02/01/2027), faits par le code : réserves de riz du village, envol d'oies au-dessus d'un bois où l'on se cache. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 type Sol = (x: number, z: number) => number;
@@ -31,31 +31,37 @@ export function reserve(x: number, z: number, sol: Sol, brule: boolean): THREE.G
   }
   return g;
 }
-/** Oies sauvages qui quittent un bois en désordre : quelqu'un s'y cache. */
-export function oies(x: number, z: number, y: number): THREE.Group {
-  const g = new THREE.Group(), P = [[0, 0], [0.5, -0.28], [0.95, 0.12], [-0.42, 0.34], [0.35, 0.5], [1.35, -0.3], [-0.75, -0.12], [1.55, 0.42]];
-  P.forEach(([dx, dz], i) => {
-    const cv = document.createElement('canvas'); cv.width = 200; cv.height = 150; const k = cv.getContext('2d')!; k.translate(100, 80); k.lineJoin = 'round';
-    const haut = [0.9, -0.25, 0.5][i % 3], aile = (s: number) => { k.moveTo(s * 6, -6); k.quadraticCurveTo(s * 34, -46 * haut - 8, s * 82, -34 * haut); k.quadraticCurveTo(s * 50, -18 * haut + 4, s * 10, 12); };
-    const corps = () => { k.beginPath(); aile(1); aile(-1); k.moveTo(8, 34); k.quadraticCurveTo(13, 0, 5, -22); k.quadraticCurveTo(3, -42, 0, -50); k.quadraticCurveTo(-3, -42, -5, -22); k.quadraticCurveTo(-13, 0, -8, 34); k.closePath(); };
-    corps(); k.strokeStyle = '#efe4c8'; k.lineWidth = 9; k.stroke(); k.fillStyle = '#2a241f'; k.fill();
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, depthTest: false, transparent: true, rotation: 0.75 + ((i * 37) % 10 - 5) * 0.09 })); s.renderOrder = 45; s.scale.set(0.66, 0.5, 1); s.position.set(x + dx * 0.9 - 0.3, y + 1.5 + (i % 3) * 0.28 + dx * 0.25, z + dz); g.add(s);
+/** Une oie vue de dessus, ailes levées, à plat ou baissées : trois images communes à toutes. */
+const ailes: THREE.CanvasTexture[] = [];
+const oie = (pose: number) => ailes[pose] ||= (() => {
+  const cv = document.createElement('canvas'); cv.width = 200; cv.height = 150; const k = cv.getContext('2d')!; k.translate(100, 80); k.lineJoin = 'round';
+  const haut = [0.9, 0.35, -0.25][pose], aile = (s: number) => { k.moveTo(s * 6, -6); k.quadraticCurveTo(s * 34, -46 * haut - 8, s * 82, -34 * haut); k.quadraticCurveTo(s * 50, -18 * haut + 4, s * 10, 12); };
+  const corps = () => { k.beginPath(); aile(1); aile(-1); k.moveTo(8, 34); k.quadraticCurveTo(13, 0, 5, -22); k.quadraticCurveTo(3, -42, 0, -50); k.quadraticCurveTo(-3, -42, -5, -22); k.quadraticCurveTo(-13, 0, -8, 34); k.closePath(); };
+  corps(); k.strokeStyle = '#efe4c8'; k.lineWidth = 9; k.stroke(); k.fillStyle = '#2a241f'; k.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+/** Durée de l'envol, du premier battement à la dernière oie partie. */
+export const ENVOL_MS = 5200;
+const doux = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+/** Des oies sauvages quittent un bois en désordre : quelqu'un s'y cache (vieux signe d'embuscade, 1087). Une seule fois par bataille (Hervé, 02/01/2027).
+ *  `cap` : sens du vol, au sol. `avancer` rend faux quand tout le monde est parti. */
+export function oies(x: number, z: number, y: number, cap: { x: number; z: number }): { objet: THREE.Group; avancer(ms: number): boolean; libere(): void } {
+  const objet = new THREE.Group(); objet.name = 'oies';
+  const P = [[0, 0], [0.5, -0.28], [0.95, 0.12], [-0.42, 0.34], [0.35, 0.5], [1.35, -0.3], [-0.75, -0.12], [1.55, 0.42]];
+  const vol = P.map(([dx, dz], i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: oie(i % 3), fog: false, depthTest: false, depthWrite: false, transparent: true, opacity: 0, rotation: (cap.x > 0 ? -0.95 : 0.95) + ((i * 37) % 10 - 5) * 0.06 }));
+    s.renderOrder = 45; s.raycast = () => {}; objet.add(s); return { s, dx, dz, part: ((i * 5) % 8) * 150, vite: 0.9 + ((i * 3) % 5) * 0.06, bat: 95 + (i * 13) % 30 };
   });
-  return g;
-}
-/** La cape gonflée (horo) que portent dans le dos les messagers d'une armée, avec son signe. */
-export function horo(x: number, y: number, z: number, signe: string): THREE.Group {
-  const g = new THREE.Group(), cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const k = cv.getContext('2d')!;
-  k.fillStyle = '#e2d3ac'; k.fillRect(0, 0, 1024, 512); k.fillStyle = '#8f4536'; k.fillRect(0, 300, 1024, 75);
-  k.strokeStyle = '#4a3826d0'; k.lineWidth = 9; for (let i = 0; i < 12; i++) { k.beginPath(); k.moveTo(i * 85.3, 0); k.lineTo(i * 85.3, 512); k.stroke(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; void signe;
-  const geo = new THREE.SphereGeometry(0.25, 28, 20); geo.scale(0.9, 1.25, 1); { const a = geo.attributes.position; for (let i = 0; i < a.count; i++) { const h = a.getY(i) / 0.31; a.setX(i, a.getX(i) * (1 - 0.1 * h)); a.setZ(i, a.getZ(i) * (1 - 0.1 * h)); } geo.computeVertexNormals(); }
-  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: t, emissive: 0x3a2f22 })); m.castShadow = true;
-  const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x241a12, side: THREE.BackSide })); o.scale.setScalar(1.06); g.add(m, o); g.position.set(x, y, z); g.rotation.z = -0.3; return g;
-}
-/** Disque « ? » posé sur une case où quelqu'un peut se cacher. */
-export function doute(x: number, y: number, z: number): THREE.Sprite {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const k = cv.getContext('2d')!; k.fillStyle = '#1d2023e8'; k.beginPath(); k.arc(64, 64, 56, 0, 7); k.fill(); k.strokeStyle = '#efe4c8'; k.lineWidth = 5; k.stroke(); k.fillStyle = '#efe4c8'; k.font = '700 84px Faustina, serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('?', 64, 70);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, fog: false, depthTest: false })); s.scale.set(0.6, 0.6, 1); s.position.set(x, y + 0.7, z); s.renderOrder = 46; return s;
+  return { objet,
+    avancer(ms) {
+      vol.forEach(({ s, dx, dz, part, vite, bat }, i) => {
+        const t = Math.max(0, ms - part), k = t / (ENVOL_MS - 1050), loin = 12 * vite * (k * k * 0.6 + k * 0.4), monte = doux(t / 900);
+        s.visible = t > 0 && ms < ENVOL_MS; s.material.map = oie([0, 1, 2, 1][Math.floor(t / bat + i) % 4]);
+        s.material.opacity = doux(t / 260) * (1 - doux((ms - ENVOL_MS + 900) / 900));
+        s.position.set(x + dx * 0.55 + cap.x * loin + Math.sin(t / 420 + i) * 0.1, y + 0.3 + monte * (1.1 + (i % 3) * 0.28) + k * 1.6, z + dz + cap.z * loin); s.scale.set(0.66, 0.5, 1).multiplyScalar(0.55 + 0.45 * monte);
+      });
+      return ms < ENVOL_MS;
+    },
+    libere() { vol.forEach(v => v.s.material.dispose()); },
+  };
 }

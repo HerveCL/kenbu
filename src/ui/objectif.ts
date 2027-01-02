@@ -8,7 +8,7 @@ export const GOAL: Record<ObjectiveKind, { name: string; kanji: string; /** roul
   col: { name: 'Tenir le col', kanji: '峠', grand: `Garde un guerrier sur chaque montagne du col <b>pendant ${HOLD.col} tours</b>`,
     long: `Garde un pion sur chacune des deux montagnes du milieu, même après le tour de l'ennemi, pendant ${HOLD.col} tours, pas forcément de suite. Tu peux finir ton tour sans bouger. S'il ne te reste qu'un guerrier, une montagne suffit, si l'ennemi n'est pas sur l'autre.` },
   messager: { name: 'Le messager', kanji: '使', grand: 'Abats le messager <b>avant qu\'il sorte</b> par ton bord',
-    long: 'Un cavalier à la cape rayée porte une lettre à l\'armée suivante. Abats-le avant qu\'il quitte le champ par ton bord. S\'il passe, la bataille continue et la prochaine armée ennemie a une levée de plus.' },
+    long: 'Le cavalier à l\'étendard blanc porte une lettre à l\'armée suivante. Abats-le avant qu\'il quitte le champ par ton bord. S\'il passe, la bataille continue et la prochaine armée ennemie a une levée de plus.' },
   riz: { name: 'Le riz du village', kanji: '米', grand: `Sauve <b>deux réserves sur trois</b> pendant ${HOLD.riz} tours`,
     long: `Un ennemi qui finit son tour sur une réserve y met le feu. Garde deux réserves sur trois pendant ${HOLD.riz} tours.` },
   escorte: { name: 'Escorte', kanji: '道', grand: 'Mène ton taishō <b>jusqu\'au bord opposé</b>. Place-le à l\'avant.',
