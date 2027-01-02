@@ -20,7 +20,7 @@
 #atelier p{margin:4px 0 0}#atelier [data-dit]{min-height:20px;white-space:pre-line}#atelier .note{color:#cdc2ab}
 #atelier [data-dit].long{position:absolute;left:calc(100% + 8px);top:0;width:380px;margin:0;padding:12px 14px;box-sizing:border-box;background:#171513eb;user-select:text} /* mesure détaillée : à côté du panneau, qui dépasserait d'un petit écran */
 #atelier [hidden]{display:none}
-@media (max-height:700px){#atelier{top:76px}#atelier .valeur,#atelier .fleche{min-height:28px}#atelier .liste button{min-height:25px}#atelier h2{margin-top:4px}#atelier .liste h2{margin-top:1px}}
+@media (max-height:700px){#atelier{top:76px}#atelier .valeur,#atelier .fleche{min-height:28px}#atelier .liste button{min-height:25px}#atelier h2{margin-top:2px}#atelier .liste h2{margin-top:1px}}
 /* coups décisifs : ni bandeau ni panneau pendant la scène */
 body.en-scene #atelier{visibility:hidden}
 body.atelier-coup :is(header,#actionbar,#turntag,#etiquettes,#figtip){visibility:hidden!important}

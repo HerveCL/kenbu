@@ -42,6 +42,16 @@ export function rencontreDEssai(r: Route, seed: number, ai: AiLevel = 'normal'):
   c.rencontres = RENCONTRES.filter(x => x !== r); n.kind = 'rencontre'; C.enter(c, n.id); c.rencontres = [r];
   return c;
 }
+/** Une bataille particulière (objectif ou hommes cachés), à la quatrième étape, juste avant la fenêtre d'arrivée. */
+export const BATAILLES = { messager: 'Messager', riz: 'Riz', caches: 'Hommes cachés', col: 'Col', escorte: 'Escorte' } as const;
+export type BatailleDEssai = keyof typeof BATAILLES;
+export function batailleDEssai(b: BatailleDEssai, seed: number, ai: AiLevel = 'normal'): C.Campaign {
+  const c = anneeDEssai(1, seed, ai); vivre(c, 3); pages(c, 'route');
+  const n = C.choices(c)[0]; n.kind = 'bataille'; delete n.goal; delete n.caches;
+  if (b === 'caches') n.caches = true; else n.goal = b;
+  C.enter(c, n.id); pages(c, 'arrivee');
+  return c;
+}
 /** Une année entière, gagnée, jusqu'à l'hiver ; `etapes` : seulement les premières, sans halte. */
 function vivre(c: C.Campaign, etapes = 0) {
   while (!c.hiver && (!etapes || c.path.length < etapes)) {

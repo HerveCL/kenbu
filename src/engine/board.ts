@@ -40,8 +40,9 @@ export interface ClanEntry { type: UnitType; weapon: WeaponKey; name?: string; p
 /** Blessures de campagne. « convalescence » : ce qui reste d'une blessure soignée au camp, jusqu'à l'hiver (Hervé, 28/12/2026) ; elle ne se reçoit jamais au combat. */
 export type WoundKey = 'bras' | 'jambe' | 'cotes' | 'oeil' | 'cicatrice' | 'convalescence';
 /** Batailles à objectif de la campagne (Hervé, 21/12/2026). L'objectif est toujours celui du joueur (camp 0) ; battre toute l'armée ennemie gagne aussi.
- *  col : tenir les deux cases de montagne du centre ; escorte : mener le taishō au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.) */
-export type ObjectiveKind = 'col' | 'escorte';
+ *  col : tenir les deux cases de montagne du centre ; escorte : mener le taishō au bord opposé. (Embuscade et prise du donjon proposées, pas retenues.)
+ *  messager : abattre le cavalier ennemi qui veut sortir par ton bord ; riz : sauver deux des trois réserves que l'ennemi vient brûler (choix d'Hervé, 01/01/2027). */
+export type ObjectiveKind = 'col' | 'escorte' | 'messager' | 'riz';
 export interface Objective {
   kind: ObjectiveKind;
   /** Cases à tenir (col) ou à atteindre (escorte). */
@@ -50,6 +51,12 @@ export interface Objective {
   need: number; done: number;
   /** Escorte : numéro du taishō dans le clan de campagne. */
   lord?: number;
+  /** Messager : numéro du pion ennemi à arrêter. */
+  cible?: number;
+  /** Riz : réserves brûlées. */
+  brule?: string[];
+  /** Objectif manqué (messager passé, trop de riz brûlé) : il reste à battre l'ennemi. */
+  manque?: boolean;
   /** Vrai si la bataille a été gagnée en remplissant l'objectif. */
   met?: boolean;
 }
@@ -68,6 +75,8 @@ export interface Game {
   fallen?: { owner: Player; type: UnitType; name?: string }[];
   /** Campagne : objectif de la bataille (absent = battre toute l'armée ennemie). */
   objective?: Objective;
+  /** Campagne : ennemis annoncés mais cachés dans un bois ou derrière une montagne (Hervé, 01/01/2027). Ils sortent au tour `tour`, ou dès qu'un éclaireur du joueur les approche. */
+  caches?: { units: Unit[]; tour: number };
   /** Campagne : manière de se battre du camp 1 (absent = l'IA habituelle). */
   style?: Style;
   /** Campagne : nom du clan ennemi (absent = Mitsuboshi) ; affichage seulement. */
@@ -379,14 +388,30 @@ export function move(g: Game, id: number, q: number, r: number): Dest {
   g.movesLeft -= dest.cost; u.q = q; u.r = r; u.moved += dest.cost;
   if (zoneOf(q, r) !== u.owner) u.leftZone = true;
   if (dest.attack) u.attacking = true;
+  flairer(g);
   reperer(g);
   return dest;
 }
 /** Le monomi observe : les armes des ennemis voisins de sa case sont découvertes, et le restent (Hervé, 25/12/2026). Renvoie les pions découverts à l'instant. */
 export const aReperer = (g: { units: Unit[] }) => g.units.filter(u => !u.revealed && g.units.some(m => m.type === 'monomi' && m.owner !== u.owner && dist(m, u) === 1));
 function reperer(g: Game) { aReperer(g).forEach(u => { u.revealed = true; }); }
+/** Distance à laquelle un éclaireur découvre des hommes cachés ; les autres doivent les toucher. */
+export const FLAIR = 2;
+/** Les hommes cachés sortent : chacun sur sa case, ou sur la plus proche si elle est prise. */
+export function sortir(g: Game, qui: Unit[]) {
+  const c = g.caches; if (!c || !qui.length) return;
+  qui.forEach(u => {
+    const libre = CELLS.filter(h => !g.units.some(o => o.q === h.q && o.r === h.r)).sort((a, b) => dist(a, u) - dist(b, u))[0];
+    u.q = libre.q; u.r = libre.r; g.units.push(u);
+  });
+  c.units = c.units.filter(u => !qui.includes(u)); if (!c.units.length) delete g.caches;
+}
+/** Un homme du joueur découvre les cachés qu'il touche, son monomi ceux à deux cases. */
+function flairer(g: Game) {
+  if (g.caches) sortir(g, g.caches.units.filter(h => g.units.some(u => u.owner !== h.owner && dist(u, h) <= (u.type === 'monomi' ? FLAIR : 1))));
+}
 /** Tenir le col : dans cette bataille, personne n'est obligé de dépenser ses points (Hervé, 25/12/2026 : il fallait sortir du col et y revenir). Les deux camps. */
-export const pasLibres = (g: Game) => g.objective?.kind === 'col';
+export const pasLibres = (g: Game) => g.objective?.kind === 'col' || (g.objective?.kind === 'riz' && !g.objective.manque);
 export const canEndTurn = (g: Game) => g.winner === null && (g.movesLeft === 0 || pasLibres(g) || !canMoveAny(g));
 
 // ---------- combat résolu automatiquement (utilisé par l'IA pour estimer, et en mode « automatique ») ----------
@@ -510,18 +535,36 @@ export function escortLeft(o: Objective, units: Unit[]): number | null {
   const lord = units.find(u => u.owner === 0 && u.cid === o.lord); if (!lord) return null;
   return Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return dist(lord, { q, r }); }));
 }
+/** Messager de l'IA : ce que lui coûte chaque homme du joueur capable de le rejoindre au prochain tour. */
+const MESSAGER_PEUR = 8;
+/** Riz : combien de réserves il faut sauver. */
+export const RIZ_A_SAUVER = 2;
 /** Fin d'un tour : avance l'objectif. Tenir se compte après le tour de l'adversaire (il a pu répondre) ; l'escorte gagne dès que le taishō arrive. */
 function checkObjective(g: Game): boolean {
   const o = g.objective; if (!o || !g.units.some(u => u.owner === 0)) return false;
+  if (o.manque) return false;
+  const ennemi = (k: string) => g.units.find(u => u.owner === 1 && key(u.q, u.r) === k);
   if (o.kind === 'escorte') { if (escortLeft(o, g.units) === 0) o.met = true; }
+  else if (o.kind === 'messager') {
+    const m = g.units.find(u => u.id === o.cible);
+    if (!m) o.met = true;
+    else if (g.turn === 1 && o.cells.includes(key(m.q, m.r))) { o.manque = true; g.units = g.units.filter(u => u !== m); }
+  } else if (o.kind === 'riz') {
+    if (g.turn !== 1) return false;
+    o.brule = o.cells.filter(k => o.brule?.includes(k) || ennemi(k));
+    if (o.cells.length - o.brule.length < RIZ_A_SAUVER) o.manque = true; else if (++o.done >= o.need) o.met = true;
+  }
   else if (g.turn === 1 && holds(o, g.units)) { o.done++; if (o.done >= o.need) o.met = true; }
   return !!o.met;
 }
 export function closeTurn(g: Game, nCombats: number) {
   g.units.forEach(u => { u.attacking = false; u.moved = 0; delete u.trail; });
   g.calm = nCombats ? 0 : g.calm + 1;
-  const alive = [0, 1].map(p => g.units.some(u => u.owner === p));
   const won = checkObjective(g);
+  // les hommes cachés sortent au début de leur tour, ou dès que les autres sont tombés
+  if (g.caches && ((g.turn === 0 && g.turnCount + 1 >= g.caches.tour) || !g.units.some(u => u.owner === 1))) sortir(g, [...g.caches.units]);
+  const alive = [0, 1].map(p => g.units.some(u => u.owner === p));
+  if (alive[0] && !alive[1] && g.objective?.kind === 'riz' && !g.objective.manque) g.objective.met = true; // l'ennemi battu, le riz est sauvé
   if (!alive[0] || !alive[1]) { g.winner = alive[0] ? 0 : 1; g.phase = 'over'; }
   else if (won) { g.winner = 0; g.phase = 'over'; }
   else if (g.calm >= DRAW_TURNS) { g.draw = true; g.winner = -1; g.phase = 'over'; }
@@ -609,6 +652,22 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
       const lord = foes.find(u => u.cid === o.lord)!;
       return { score: 1.5 * d - (d <= MOVES ? 6 : 0) - mine.reduce((a, u) => a + 0.8 * dist(u, lord), 0), hunt: 0.2 };
     }
+    if (o.manque) return { score: 0, hunt: 1 };
+    if (o.kind === 'messager') {
+      const m = units.find(u => u.id === o.cible); if (!m) return { score: sign * 200, hunt: 1 };
+      const d = Math.min(...o.cells.map(k => { const [q, r] = k.split(',').map(Number); return dist(m, { q, r }); }));
+      // il ne se jette pas dans les lances : il attend que les siens ouvrent un passage, et file dès qu'une seule marche suffit
+      if (!hero) return { score: d === 0 ? 60 : -2.5 * d - MESSAGER_PEUR * Math.min(2, foes.filter(f => dist(f, m) <= MOVES).length), hunt: 0.5 };
+      return { score: 1.5 * d - mine.reduce((a, u) => a + 0.6 * dist(u, m), 0), hunt: 0.2 };
+    }
+    if (o.kind === 'riz') {
+      let v = 0;
+      o.cells.filter(k => !o.brule?.includes(k)).forEach(k => {
+        const [q, r] = k.split(',').map(Number), near = (l: Unit[]) => (l.length ? Math.min(...l.map(u => dist(u, { q, r }))) : 8), e = near(units.filter(u => u.owner === 1)), a = near(units.filter(u => u.owner === 0));
+        v += (e === 0 ? -14 - 20 * (o.brule?.length || 0) : 1.2 * e) + (a === 0 ? 5 : -a);
+      });
+      return { score: sign * v, hunt: 0.5 };
+    }
     // col : les cases à tenir
     let v = 0;
     o.cells.forEach(k => {
@@ -638,7 +697,8 @@ export function aiPlan(g: Game, level: AiLevel = 'normal'): PlanStep[] {
     if (s.movesLeft === 0) return;
     opts.forEach(o => { const n = clone(s); move(n, o.id, o.q, o.r); search(n, plan.concat([o])); });
   }
-  search(clone(g), []);
+  const vu = clone(g); delete vu.caches; // personne ne devine où sont les hommes cachés
+  search(vu, []);
   if (!leaves.length) return [];
   const maxUsed = Math.max(...leaves.map(l => l.used));
   const full = leaves.filter(l => libres || l.used === maxUsed).sort((a, b) => b.score - a.score);

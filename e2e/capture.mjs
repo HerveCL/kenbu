@@ -91,9 +91,9 @@ async function campagne(s) {
   if (s === 'campagne-fin') { // château pris
     await page.evaluate(() => { const d = window.kenbuDebug.campDebug, c = d.c;
       c.path = Array.from({ length: 8 }, (_, k) => c.nodes.find(n => n.step === k).id); c.path.forEach(id => { c.results[id] = 'victoire'; }); c.step = 8; c.status = 'gagnee'; d.goto('fin'); }); return; }
-  const but0 = s.match(/^campagne-(col|escorte)/)?.[1];
+  const but0 = s.match(/^campagne-(col|escorte|messager|riz|caches)/)?.[1];
   if (but0) { // bataille à objectif : posée sur la première province
-    await page.evaluate(k => { window.kenbuDebug.campDebug.c.nodes[0].goal = k; }, but0);
+    await page.evaluate(k => { const n = window.kenbuDebug.campDebug.c.nodes[0]; if (k === 'caches') n.caches = true; else n.goal = k; }, but0);
     await clic('.campagne .go'); await page.waitForSelector('[data-act=arrive]'); if (s.endsWith('arrivee')) return;
     await clic('[data-act=arrive]'); await clic('#autoPlace');
     if (s.endsWith('pret')) { await pret('kenbu3d'); return; }

@@ -4,7 +4,7 @@
  * année perdue : la même, sur une autre carte ; deux années perdues de suite, ou la quatrième gagnée : fin de la partie (finir, dans campaign.ts). */
 import { type UnitType, type WeaponKey, LEVELS, TYPES, TYPE_KEYS, level, rng } from './board';
 import { type Arme, confierA, equiper, ranger, rendre, surnomPour } from './armesClan';
-import { type Campaign, type Hiver, type Member, type Pretendant, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
+import { type Campaign, type Hiver, type Member, type Pretendant, OBJECTIFS, armeDuPartant, TRESOR_HIVER, capFor, join, kitsApres, makeMap, partis } from './campaign';
 import { changerVisage, nomLibre, pickPortrait, renommer, visages } from './names';
 import { cleVisage, portraitPromu } from './personnages';
 import { nouvelOrdre } from './ordre';
@@ -175,7 +175,8 @@ export function partir(c: Campaign) {
   c.seed = (c.seed * 31 + 1009 + c.annees!.length * 7) % 99991 + 1;
   // la deuxième année a son histoire la première fois seulement : une année perdue se rejoue avec un autre enjeu, qui reste à écrire
   const ordre = c.annee === 2 && h.gagnee; c.ordre = ordre ? nouvelOrdre() : undefined;
-  c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival), false, ordre);
+  const vus = OBJECTIFS.filter(k => c.nodes.some(n => n.goal === k)); // lus avant de changer de carte
+  c.nodes = makeMap(c.seed, c.annees!.map(x => x.rival), false, ordre, vus);
   oublier(c); c.path = []; c.step = 0; c.results = {}; c.chefs = undefined; c.recit = undefined; c.demandes = undefined; c.embuscades = undefined; c.hiver = undefined; c.kits = kitsApres(c.kits); c.porteurs = undefined;
   equiper(c);
   c.log.push(`Printemps de la ${ORDINAL[c.annee - 1]} année : ton clan reprend la route.`);

@@ -48,7 +48,7 @@ export const GAINS = { victoire: 10, ennemi: 2, defaite: 8 };
 /** Koku en plus quand la bataille est gagnée en remplissant son objectif (Hervé, 21/12/2026). */
 export const OBJECTIVE_KOKU = 5;
 /** Tours à tenir pour chaque objectif (l'escorte se gagne en arrivant). */
-export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0 };
+export const HOLD: Record<ObjectiveKind, number> = { col: 6, escorte: 0, messager: 0, riz: 6 };
 /** Part des batailles ordinaires (hors 1re bataille et camps retranchés) qui ont un objectif, réglée pour qu'un combat livré sur trois, tous combats compris, en ait un (Hervé, 21/12/2026). */
 export const OBJECTIVE_SHARE = 0.8;
 export const PROMO_LEVEL = 3;
@@ -100,7 +100,7 @@ export const CONQUETE: { province: string; clan: string; koku: number }[] = [
 export const XP_CONQUETE = [0, 2, 4];
 export const recolteDe = (province: string) => CONQUETE.find(p => p.province === province)?.koku || 0;
 
-export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** rencontre faite au sanctuaire ou sur la route (absente : pas encore visité) */ event?: Sanctuaire | Route }
+export interface MapNode { id: number; step: number; kind: NodeKind; province: string; relief: Relief; next: number[]; clan?: string; /** objectif de la bataille (absent : battre l'ennemi) */ goal?: ObjectiveKind; /** une partie de l'armée ennemie se cache */ caches?: boolean; /** rencontre faite au sanctuaire ou sur la route (absente : pas encore visité) */ event?: Sanctuaire | Route }
 export interface Member { cid: number; type: UnitType; weapon: WeaponKey; name: string; portrait: number; xp: number; wounds: WoundKey[]; /** ce qu'est son arme (armesClan.ts) ; absente dans « Les trois provinces » */ arme?: Arme; /** batailles livrées pour ce clan (absent dans une campagne commencée avant le 26/12/2026) */ batailles?: number; /** gardé en otage jusqu'à l'hiver : il ne s'entraîne pas */ otage?: boolean; /** le clan qui le garde (absent dans une campagne commencée avant le 28/12/2026) */ chez?: string; /** blessé renvoyé à Mikawa jusqu'à l'hiver : il se remet, il ne s'entraîne pas */ repos?: boolean; /** en garde dans un village de cette province jusqu'à l'hiver (rencontres.ts) */ garde?: string; /** recrue qui n'a pas encore combattu : son visage et son nom se choisissent encore au camp */ neuf?: boolean }
 export interface Pretendant { type: UnitType; name: string; portrait: number; /** déjà une étoile, quand le clan a bonne renommée */ xp?: number }
 export interface Hiver {
@@ -187,9 +187,20 @@ export const clanPoints = (c: Campaign) => c.clan.reduce((a, m) => a + cost(m.ty
 const node = (c: Campaign, id: number) => c.nodes.find(n => n.id === id)!;
 const pick = <T>(arr: T[], rand: () => number) => arr[Math.floor(rand() * arr.length)];
 
+// ---------- objectifs de l'année ----------
+/** Les quatre objectifs (les deux premiers : Hervé, 21/12/2026 ; le messager et le riz : 01/01/2027). */
+export const OBJECTIFS: ObjectiveKind[] = ['col', 'escorte', 'messager', 'riz'];
+/** Étapes où des hommes peuvent se cacher, une seule par année : ni la première bataille, ni la dernière, ni celle du vieil ami (étape 7). */
+export const ETAPES_CACHES = [2, 3, 4, 5];
+/** Deux objectifs par année, d'abord ceux que l'année d'avant n'a pas montrés : le même ne revient donc qu'une année sur deux. */
+export function objectifsDe(seed: number, dejaVus: ObjectiveKind[] = []): ObjectiveKind[] {
+  const r = rng(seed * 7907 + 5);
+  return OBJECTIFS.map(k => ({ k, v: r() + (dejaVus.includes(k) ? 1 : 0) })).sort((a, b) => a.v - b.v).slice(0, 2).map(x => x.k);
+}
+
 // ---------- carte ----------
 /** Carte mixte : étape 0 = bataille fixe, étapes 1 à 6 = 2 ou 3 provinces tirées au hasard, étape 7 = château. Chaque province a au moins une entrée et une sortie. */
-export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro en Shinano à l'étape 7 */ recit = false, /** la carte de la deuxième année, « L'ordre » : les Mitsuboshi au fleuve et à la barrière */ ordre = false): MapNode[] {
+export function makeMap(seed: number, /** clans rivaux des années d'avant : jamais deux fois le même au château */ rivaux: string[] = [], /** la carte de la première année, avec son histoire : Kurogane au bout, Yukishiro en Shinano à l'étape 7 */ recit = false, /** la carte de la deuxième année, « L'ordre » : les Mitsuboshi au fleuve et à la barrière */ ordre = false, /** objectifs de l'année d'avant */ dejaVus: ObjectiveKind[] = []): MapNode[] {
   const rand = rng(seed * 4241 + 7);
   const clans = CLANS.slice().sort(() => rand() - 0.5);
   if (recit) clans.splice(0, clans.length, GARDIEN, ...clans.filter(k => k !== GARDIEN && k !== ALLIE));
@@ -229,10 +240,13 @@ export function makeMap(seed: number, /** clans rivaux des années d'avant : jam
     });
     b.forEach(m => { if (!a.some(n => n.next.includes(m.id))) a[a.length - 1].next.push(m.id); });
   }
-  // objectifs : tirage à part, pour que la carte d'une campagne ne change pas ; les deux objectifs alternent d'une étape à l'autre
-  const rg = rng(seed * 6007 + 11), kinds: ObjectiveKind[] = rg() < 0.5 ? ['col', 'escorte'] : ['escorte', 'col'];
+  // objectifs et hommes cachés : tirages à part, pour que les provinces d'une campagne ne changent pas ; les deux objectifs de l'année alternent d'une étape à l'autre
+  const rg = rng(seed * 6007 + 11), kinds = objectifsDe(seed, dejaVus);
+  const rn = rng(seed * 7919 + 3), surprise = ETAPES_CACHES[Math.floor(rn() * ETAPES_CACHES.length)];
   nodes.forEach(n => {
-    if (n.kind === 'bataille' && n.step > 0 && rg() < OBJECTIVE_SHARE) n.goal = kinds[n.step % kinds.length];
+    if (n.kind !== 'bataille' || n.step === 0) return;
+    if (rg() < OBJECTIVE_SHARE) n.goal = kinds[n.step % kinds.length];
+    if (n.step === surprise) { delete n.goal; n.caches = true; } // jamais une surprise et un objectif ensemble
   });
   return nodes;
 }
@@ -295,8 +309,8 @@ export function choices(c: Campaign): MapNode[] {
 }
 export const isFight = (k: NodeKind) => k === 'bataille' || k === 'elite' || k === 'chateau';
 
-/** Points de l'armée ennemie : le plafond de l'étape, +1 en élite et pour tenir un col. */
-export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.goal === 'col' ? 1 : 0);
+/** Points de l'armée ennemie : le plafond de l'étape, +1 au camp retranché, pour tenir un col, arrêter un messager, sauver le riz, et quand des hommes se cachent. */
+export const enemyPoints = (n: MapNode, steps = STEPS) => capFor(n.step, steps) + (n.kind === 'elite' || n.caches || (n.goal && n.goal !== 'escorte') ? 1 : 0);
 /** Levée de l'armée qui attend dans une province : assez de signatures retirées, et le dernier ennemi a moins d'hommes. */
 export const leveeEnnemie = (c: Campaign, n: MapNode) => enemyPoints(n, stepsOf(c)) - ((n.kind === 'chateau' && affaibli(c)) || garnison(c, n) ? 1 : 0) + (c.detour ? 1 : 0);
 /** Cases de la zone de départ. */
@@ -309,6 +323,7 @@ export function enemyClan(c: Campaign, n: MapNode): ClanEntry[] {
   const out: ClanEntry[] = [], car = CARACTERES[n.clan!];
   const arme = () => pick(rand() < 0.7 ? car.armes : WEAPON_KEYS, rand);
   if (n.kind === 'chateau' || meneurDe(c, n) || rand() < car.roi) { arme(); out.push({ type: 'roi', weapon: ARME_CLAN[n.clan!] }); pts -= 3; }
+  if (n.goal === 'messager') { out.push({ type: 'cavalier', weapon: arme() }); pts -= 2; } // le messager
   while (pts > 0) {
     // un hatamoto au plus, et seulement s'il a un taishō à garder ; deux monomi au plus
     const garde = out[0]?.type === 'roi' && !out.some(e => e.type === 'hatamoto'), vus = out.filter(e => e.type === 'monomi').length;
@@ -355,8 +370,8 @@ export function objectifsUniques(c: Campaign) {
   const faits = new Set(c.path.map(id => node(c, id).goal).filter(Boolean));
   c.nodes.forEach(n => {
     if (!n.goal || !faits.has(n.goal) || c.path.includes(n.id)) return;
-    const autre: ObjectiveKind = n.goal === 'col' ? 'escorte' : 'col';
-    if (faits.has(autre)) delete n.goal; else n.goal = autre;
+    const autre = [...new Set(c.nodes.map(x => x.goal))].find(k => k && !faits.has(k));
+    if (autre) n.goal = autre; else delete n.goal;
   });
 }
 
@@ -418,14 +433,31 @@ export function battle(c: Campaign): Game {
   const part = c.clan.filter(m => m.cid !== c.current!.absent), kitOf = porteurs(c, part);
   autoPlace(g, 0, part.map(m => ({ type: m.type, weapon: m.weapon, name: m.name, portrait: m.portrait, xp: m.xp, wounds: c.ordre?.rations ? [...m.wounds, 'convalescence' as const] : m.wounds, cid: m.cid, kit: kitOf.get(m.cid), renom: m.arme?.qualite === 'renom' })), rand);
   setupEnemy(g, c, n, rand);
-  const porte = lameEnFace(c, n); if (porte) g.units.find(u => u.owner === 1 && u.name === porte.name)!.revealed = true; // l'arrivée l'a nommé : on sait ce qu'il porte
-  if (c.nouvelles) g.units.forEach(u => { if (u.owner === 1) u.revealed = true; }); // le marchand a tout dit
+  const porte = lameEnFace(c, n), ennemis = [...g.units.filter(u => u.owner === 1), ...(g.caches?.units || [])];
+  if (porte) ennemis.find(u => u.name === porte.name)!.revealed = true; // l'arrivée l'a nommé : on sait ce qu'il porte
+  if (c.nouvelles) ennemis.forEach(u => { u.revealed = true; }); // le marchand a tout dit
   g.phase = 'placement';
   return g;
 }
 
 /** Les deux cases du col : le milieu du plateau, en montagne (Hervé, 21/12/2026) : qui tient le col s'y défend mieux. */
 export const PASS_CELLS: Hex[] = [{ q: -1, r: 0 }, { q: 0, r: 0 }];
+/** Les trois réserves de riz, du côté du joueur et loin l'une de l'autre. */
+export const RIZ_CELLS: Hex[] = [{ q: 0, r: -3 }, { q: -1, r: 0 }, { q: -3, r: 3 }];
+/** Tour (des deux camps) où les hommes cachés sortent : au début du troisième tour de l'ennemi. */
+export const TOUR_CACHES = 5;
+/** Combien d'hommes se cachent dans une armée de ce nombre : un tiers, personne si elle est trop petite. */
+export const combienCaches = (armee: number) => (armee < 3 ? 0 : Math.max(1, Math.round(armee / 3)));
+/** Cache un tiers de l'armée, jamais son chef, dans les bois ou derrière les montagnes des côtés. Sans place où se cacher, tout le monde se montre. */
+export function cacher(g: Game, rand: () => number) {
+  const e = g.units.filter(u => u.owner === 1), m = chef(e), part = e.filter(u => u !== m).sort((a, b) => VALEUR[a.type] - VALEUR[b.type]).slice(0, combienCaches(e.length));
+  const ou = CELLS.filter(h => zoneOf(h.q, h.r) === -1 && Math.abs(h.r) >= 2 && ['bambou', 'colline'].includes(g.terrain[key(h.q, h.r)]) && CELLS.every(z => zoneOf(z.q, z.r) !== 0 || dist(z, h) >= 2)).map(h => ({ h, v: rand() })).sort((a, b) => a.v - b.v).map(x => x.h);
+  if (!part.length) return;
+  // sans bois ni montagne où se cacher : un bois pousse sur un côté
+  CELLS.filter(h => Math.abs(h.r) === 3 && zoneOf(h.q, h.r) === -1 && Math.abs(h.q + h.r / 2) <= 1).forEach(h => { if (ou.length < part.length && !ou.some(x => x.q === h.q && x.r === h.r)) { g.terrain[key(h.q, h.r)] = 'bambou'; ou.push(h); } });
+  part.forEach((u, i) => { u.q = ou[i].q; u.r = ou[i].r; u.leftZone = true; });
+  g.units = g.units.filter(u => !part.includes(u)); g.caches = { units: part, tour: TOUR_CACHES };
+}
 /** Armée ennemie d'une province, avec ses noms et ses visages : ni ceux du clan, ni ceux de ses morts, ni un chef rencontré ailleurs.
  *  Tirage à part, pour ne rien changer au reste de la bataille ; toujours le même pour une même province. */
 export function armeeEnnemie(c: Campaign, n: MapNode): (ClanEntry & Identity)[] {
@@ -449,12 +481,22 @@ function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
   (c.chefs ||= {})[n.id] = armee.filter(e => e === meneur || e.type === 'roi').map(e => visageDe(e)!);
   const foes: ClanEntry[] = armee;
   g.style = CARACTERES[n.clan!].style; g.clan = n.clan;
-  if (!goal) { autoPlace(g, 1, foes, rand); if (contournee(c, n)) g.units.forEach(u => { if (u.owner === 1) u.leftZone = true; }); return; }
+  if (!goal) { autoPlace(g, 1, foes, rand); if (n.caches) cacher(g, rand); if (contournee(c, n)) g.units.forEach(u => { if (u.owner === 1) u.leftZone = true; }); return; }
   const o: Objective = { kind: goal, cells: [], need: HOLD[goal], done: 0 };
   g.objective = o;
   if (goal === 'col') {
     o.cells = PASS_CELLS.map(h => key(h.q, h.r));
     o.cells.forEach(k => { g.terrain[k] = 'colline'; });
+    autoPlace(g, 1, foes, rand);
+  } else if (goal === 'messager') {
+    // le messager est un cavalier, en plus de l'armée ou pris dedans ; il part du fond, et vise le bord du joueur
+    const i = foes.findIndex(e => e.type === 'cavalier'), cav = i >= 0 ? i : foes.findIndex(e => e !== meneur), m = foes[cav];
+    autoPlace(g, 1, foes, rand);
+    const u = g.units.find(x => x.owner === 1 && x.name === m.name)!; o.cible = u.id;
+    o.cells = CELLS.filter(h => !CELLS.some(x => x.r === h.r && x.q < h.q)).map(h => key(h.q, h.r));
+  } else if (goal === 'riz') {
+    o.cells = RIZ_CELLS.map(h => key(h.q, h.r)); o.brule = [];
+    o.cells.forEach(k => { g.terrain[k] = 'plaine'; });
     autoPlace(g, 1, foes, rand);
   } else {
     // bord opposé : la dernière case de chaque rangée ; l'ennemi attend au milieu du plateau
@@ -466,7 +508,7 @@ function setupEnemy(g: Game, c: Campaign, n: MapNode, rand: () => number) {
 }
 
 // ---------- après la bataille ----------
-export interface Outcome {
+export interface Outcome { /** le messager est passé : l'ennemi suivant est prévenu */ passe?: boolean;
   won: boolean; /** gagnée en remplissant l'objectif : koku en plus */ goal: boolean; koku: number; /** part de `koku` : récolte des provinces tenues, celle qu'on vient de prendre comprise */ recolte: number; kills: number; /** kits de soin restants (ceux des pions tombés sont perdus) */ kits: number; /** troupes qui les portent encore */ porteurs: number[];
   wounded: { name: string; wound: WoundKey }[]; dead: { name: string; type: UnitType; portrait?: number; xp?: number; weapon?: WeaponKey }[];
   lordDead: boolean; canRetry: boolean;
@@ -544,6 +586,7 @@ export function outcome(c: Campaign, g: Game, reports: CombatReport[], /** celui
   } }
   if (!c.genre) { res.repli = !!g.replis?.[0]; res.renommee = (won ? VICTOIRE : DEFAITE) + (res.repli ? REPLI : 0) + (couvre !== undefined ? COUVERTE : 0); }
   res.canRetry = !won && c.mode === 'normal' && !c.current!.retried;
+  if (g.objective?.kind === 'messager' && g.objective.manque) res.passe = true;
   return { ...res, members: members.filter(m => !(m as Member & { gone?: boolean }).gone) };
 }
 /** Kits du clan après une bataille : ceux qui restent, complétés à 2. */
@@ -596,7 +639,7 @@ export function accept(c: Campaign, o: ReturnType<typeof outcome>) {
   });
   if (!c.clan.length) return finir(c, false, 'Ton armée est anéantie.');
   if (o.lordDead) { const s = second(c); if (s) { c.lord = s.cid; c.log.push(s.name + ' prend le commandement.'); } }
-  apresBataille(c, n, o); delete c.detour; delete c.nouvelles;
+  apresBataille(c, n, o); delete c.detour; if (o.passe) c.detour = true; delete c.nouvelles;
   if (c.genre && !choices(c).length) { c.status = 'gagnee'; c.log.push('Les trois provinces sont à toi.'); }
   if (n.kind === 'chateau') { if (o.won) { c.log.push(maj(siteDe(n.province).le) + (siteDe(n.province).feminin ? ' est prise.' : ' est pris.')); finir(c, true); } else finir(c, false, maj(siteDe(n.province).le) + ' a tenu.'); }
 }

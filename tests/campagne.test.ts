@@ -281,29 +281,107 @@ const withGoal = (goal: S.ObjectiveKind, seed = 5) => { const c = C.newCampaign(
 const put = (g: S.Game, u: S.Unit, k: string) => { [u.q, u.r] = k.split(',').map(Number); };
 const mineOf = (g: S.Game) => g.units.filter(u => u.owner === 0);
 
-test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ; jamais deux fois le même dans l\'année, un combat livré sur quatre environ ; la carte des campagnes d\'avant ne change pas', () => {
+test('objectifs : jamais à la 1re bataille, au château ni au camp retranché ; jamais deux fois le même dans l\'année, une bataille livrée sur trois environ sort de l\'ordinaire avec les hommes cachés ; la carte des campagnes d\'avant ne change pas', () => {
   const seen = new Set<string>();
   for (let seed = 1; seed <= 200; seed++) C.makeMap(seed).forEach(n => {
     if (!n.goal) return;
     seen.add(n.goal); expect(n.kind).toBe('bataille'); expect(n.step).toBeGreaterThan(0);
   });
-  expect([...seen].sort()).toEqual(['col', 'escorte']);
+  expect([...seen].sort()).toEqual(['col', 'escorte', 'messager', 'riz']);
   // part comptée sur les combats livrés en route (routes tirées au hasard), pas sur toute la carte : on ne traverse qu'une province par étape
-  let fights = 0, goals = 0; const rand = S.rng(77);
+  let fights = 0, goals = 0, caches = 0; const rand = S.rng(77);
   for (let seed = 1; seed <= 2000; seed++) {
     const map = C.makeMap(seed), c = { nodes: map, path: [] as number[] } as unknown as C.Campaign;
     for (let n: C.MapNode | undefined = map[0]; n;) {
       c.path.push(n.id); C.objectifsUniques(c);
-      if (C.isFight(n.kind)) { fights++; if (n.goal) goals++; }
+      if (C.isFight(n.kind)) { fights++; if (n.goal) goals++; if (n.caches) caches++; }
       if (!n.next.length) { const f = c.path.map(id => map[id].goal).filter(Boolean); expect(new Set(f).size, `graine ${seed}`).toBe(f.length); }
       const to: number = n.next[Math.floor(rand() * n.next.length)]; n = map.find(m => m.id === to);
     }
   }
   out('part des combats livrés à objectif : ' + Math.round(1000 * goals / fights) / 10 + ' %');
-  expect(goals / fights).toBeGreaterThan(0.24); expect(goals / fights).toBeLessThan(0.29);
+  out('part des combats livrés avec des hommes cachés : ' + Math.round(1000 * caches / fights) / 10 + ' %');
+  expect(goals / fights).toBeGreaterThan(0.21); expect(goals / fights).toBeLessThan(0.26); expect(caches / fights).toBeGreaterThan(0.05); expect(caches / fights).toBeLessThan(0.08);
   // campagne commencée avant les objectifs : bataille ordinaire
   const c = C.newCampaign({ seed: 5, clan: CLAN }); c.nodes.forEach(n => delete n.goal);
   expect(C.enter(c, C.choices(c)[0].id)!.objective).toBeUndefined();
+});
+// ---------- messager, riz du village, hommes cachés (choisis par Hervé les 01 et 02/01/2027) ----------
+const tourPasse = (g: S.Game, qui: S.Player) => { g.turn = qui; S.closeTurn(g, 0); };
+test('les objectifs de l\'année : deux sur quatre, et l\'année suivante montre les deux autres', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    const a = C.objectifsDe(seed), b = C.objectifsDe(seed + 1000, a);
+    expect(new Set([...a, ...b]).size).toBe(4);
+    C.makeMap(seed + 1000, [], false, false, a).forEach(n => { if (n.goal) expect(b).toContain(n.goal); });
+  }
+});
+test('hommes cachés : une seule étape par année, jamais avec un objectif, ni à la première bataille, ni à la dernière, ni contre le vieil ami', () => {
+  let vus = 0;
+  for (let seed = 1; seed <= 200; seed++) for (const recit of [false, true]) {
+    const n = C.makeMap(seed, [], recit).filter(x => x.caches); vus += n.length ? 1 : 0;
+    expect(new Set(n.map(x => x.step)).size).toBeLessThanOrEqual(1);
+    n.forEach(x => { expect(x.goal).toBeUndefined(); expect(x.kind).toBe('bataille'); expect(C.ETAPES_CACHES).toContain(x.step); });
+  }
+  expect(vus).toBeGreaterThan(200);
+});
+test('messager, riz et hommes cachés : l\'ennemi a une levée de plus', () => {
+  const n = C.makeMap(3)[0], sans = C.enemyPoints({ ...n, goal: undefined });
+  for (const goal of ['col', 'messager', 'riz'] as const) expect(C.enemyPoints({ ...n, goal })).toBe(sans + 1);
+  expect(C.enemyPoints({ ...n, goal: undefined, caches: true })).toBe(sans + 1); expect(C.enemyPoints({ ...n, goal: 'escorte' })).toBe(sans);
+});
+test('le messager : toujours un cavalier ; abattu, la bataille est gagnée avec 5 koku de plus', () => {
+  for (let seed = 1; seed <= 20; seed++) { const { g } = withGoal('messager', seed), m = g.units.find(u => u.id === g.objective!.cible)!; expect([m.owner, m.type]).toEqual([1, 'cavalier']); }
+  const { c, g } = withGoal('messager'); g.units = g.units.filter(u => u.id !== g.objective!.cible); tourPasse(g, 0);
+  expect([g.winner, g.objective!.met]).toEqual([0, true]);
+  const o = C.outcome(c, g, []); expect([o.won, o.goal, !!o.passe]).toEqual([true, true, false]);
+  C.accept(c, o); expect(c.detour).toBeUndefined();
+});
+test('le messager passe par ton bord : la bataille continue sans lui, et l\'ennemi suivant a une levée de plus', () => {
+  const { c, g } = withGoal('messager'), m = g.units.find(u => u.id === g.objective!.cible)!;
+  put(g, m, g.objective!.cells.find(k => !g.units.some(u => S.key(u.q, u.r) === k))!); tourPasse(g, 1);
+  expect([g.winner, g.objective!.manque, g.units.includes(m)]).toEqual([null, true, false]);
+  g.units = g.units.filter(u => u.owner === 0); tourPasse(g, 0); expect(g.winner).toBe(0);
+  const o = C.outcome(c, g, []); expect([o.won, o.passe]).toEqual([true, true]); expect(o.goal).toBeFalsy();
+  const avant = C.leveeEnnemie(c, c.nodes[3]); C.accept(c, o);
+  expect(c.detour).toBe(true); expect(C.leveeEnnemie(c, c.nodes[3])).toBe(avant + 1);
+});
+test('le riz : deux réserves sauvées pendant six tours de l\'ennemi ; celle où il finit son tour brûle', () => {
+  const { g } = withGoal('riz'), o = g.objective!, e = g.units.filter(u => u.owner === 1)[0];
+  expect([o.cells.length, o.need, S.pasLibres(g)]).toEqual([3, 6, true]);
+  const loin = [e.q, e.r]; put(g, e, o.cells[0]); tourPasse(g, 0); expect(o.brule || []).toEqual([]); tourPasse(g, 1); expect(o.brule).toEqual([o.cells[0]]);
+  [e.q, e.r] = loin; for (let t = 1; t < 6; t++) { expect(g.winner).toBe(null); tourPasse(g, 1); }
+  expect([g.winner, o.met]).toEqual([0, true]);
+});
+test('le riz : deux réserves brûlées, l\'objectif est manqué et il reste à battre l\'ennemi ; l\'armée battue avant, le riz est sauvé', () => {
+  const { c, g } = withGoal('riz'), o = g.objective!, [a, b] = g.units.filter(u => u.owner === 1);
+  put(g, a, o.cells[0]); put(g, b, o.cells[2]); tourPasse(g, 1); expect([g.winner, o.manque]).toEqual([null, true]);
+  g.units = g.units.filter(u => u.owner === 0); tourPasse(g, 0); expect(g.winner).toBe(0); expect(C.outcome(c, g, []).goal).toBeFalsy();
+  const x = withGoal('riz'); x.g.units = x.g.units.filter(u => u.owner === 0); tourPasse(x.g, 0); expect([x.g.winner, x.g.objective!.met]).toEqual([0, true]);
+});
+const avecCaches = (seed = 5, clan = CLAN) => { const c = C.newCampaign({ seed, clan }); delete c.nodes[0].goal; c.nodes[0].caches = true; const g = C.enter(c, c.nodes[0].id)!; g.phase = 'play'; g.turn = 0; return { c, g }; };
+test('hommes cachés : un tiers de l\'armée, jamais son chef, dans un bois ou une montagne ; ils sortent au troisième tour de l\'ennemi', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    const { c, g } = avecCaches(seed), armee = C.armeeEnnemie(c, c.nodes[0]), h = g.caches?.units || [];
+    expect(h.length).toBe(C.combienCaches(armee.length)); expect(h.length + g.units.filter(u => u.owner === 1).length).toBe(armee.length);
+    h.forEach(u => { expect(['bambou', 'colline']).toContain(g.terrain[S.key(u.q, u.r)]); expect(u.name).not.toBe(C.chef(armee).name); });
+    if (!h.length) continue;
+    mineOf(g).forEach(u => { u.q = -99; }); // loin : personne ne les découvre
+    for (let t = 0; t < 4; t++) tourPasse(g, g.turn); expect(g.caches?.units.length).toBe(h.length);
+    tourPasse(g, g.turn); expect([g.turn, g.caches]).toEqual([1, undefined]); expect(g.units.filter(u => u.owner === 1).length).toBe(armee.length);
+  }
+});
+test('hommes cachés : l\'éclaireur les découvre à deux cases, les autres en les touchant ; battre ceux qu\'on voit ne suffit pas', () => {
+  const pose = (type: S.UnitType, d: number) => {
+    const { g } = avecCaches(), h = g.caches!.units[0], u = mineOf(g)[0]; u.type = type; g.caches!.units = [h]; g.units = [u, g.units.find(x => x.owner === 1)!];
+    g.units[1].q = 50; const bas = S.CELLS.find(x => S.dist(x, h) === d + 1 && S.CELLS.some(y => S.dist(x, y) === 1 && S.dist(y, h) === d))!, but = S.CELLS.find(y => S.dist(bas, y) === 1 && S.dist(y, h) === d)!;
+    g.terrain[S.key(but.q, but.r)] = 'plaine'; u.q = bas.q; u.r = bas.r; g.movesLeft = 3; S.move(g, u.id, but.q, but.r); return !g.caches;
+  };
+  expect([pose('monomi', 2), pose('soldat', 2), pose('soldat', 1)]).toEqual([true, false, true]);
+  const { g } = avecCaches(); g.units = mineOf(g); tourPasse(g, 0); expect([g.winner, g.caches, g.units.some(u => u.owner === 1)]).toEqual([null, undefined, true]);
+});
+test('hommes cachés : le marchand a aussi dit leurs armes', () => {
+  const c = C.newCampaign({ seed: 5, clan: CLAN }); delete c.nodes[0].goal; c.nodes[0].caches = true; c.nouvelles = true;
+  expect(C.enter(c, c.nodes[0].id)!.caches!.units.every(u => u.revealed)).toBe(true);
 });
 test('tenir le col : deux cases de montagne au milieu, un tour compté après celui de l\'ennemi, gagné au 6e même sans se suivre, ennemi +1 de levée', () => {
   const { c, g } = withGoal('col'), o = g.objective!, m = mineOf(g);
@@ -433,7 +511,7 @@ function campaign(seed: number, ai: S.AiLevel = 'normal', c = C.newCampaign({ se
         if (c.current!.lame) { lames.vues++; if (o.reprise) lames.reprises++; }
         if (o.canRetry) { g = C.retry(c); tries++; continue; } // autre hasard au 2e essai : sinon l'IA rejoue exactement la même défaite
         battles++; if (o.won) wins++;
-        const k = g.objective?.kind || 'ordinaire', st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
+        const k = g.objective?.kind || (c.nodes.find(x => x.id === c.current!.node)!.caches ? 'caches' : 'ordinaire'), st = (byGoal[ai + ' ' + k] ||= { n: 0, won: 0, met: 0, turns: 0 });
         st.n++; if (o.won) st.won++; if (o.goal) st.met++; st.turns += g.turnCount / 2;
         C.accept(c, o); releve(c); break;
       }
@@ -518,11 +596,11 @@ test('le chef de l\'armée ennemie (Hervé, 24/12/2026) : il a un visage et une 
     while (c.status === 'en_cours' && !c.hiver) {
       const l = C.choices(c), n = l.find(x => C.isFight(x.kind)) || l[0], g = C.enter(c, n.id)!; if (!g) continue; // halte : aucune bataille au bout de cette route
       const armee = C.armeeEnnemie(c, n), m = C.chef(armee), corps = (l: { type: string; portrait?: number; name?: string }[]) => l.map(u => [u.type, u.portrait, u.name].join()).sort();
-      expect(corps(armee)).toEqual(corps(g.units.filter(u => u.owner === 1)));
+      expect(corps(armee)).toEqual(corps([...g.units.filter(u => u.owner === 1), ...(g.caches?.units || [])]));
       expect(m.type === 'roi' || armee.every(e => e.type !== 'roi')).toBe(true); expect(personnage(1, m.type, m.portrait!).histoire.length).toBeGreaterThan(149);
       const cles = armee.filter(e => e === m || e.type === 'roi').map(e => cleVisage(1, e.type, e.portrait!)); cles.forEach(k => expect(vus, `graine ${seed}, étape ${n.step}`).not.toContain(k)); vus.push(...cles);
       // le second essai d'une bataille perdue retrouve la même armée
-      expect(corps(C.battle(c).units.filter(u => u.owner === 1))).toEqual(corps(armee));
+      const essai2 = C.battle(c); expect(corps([...essai2.units.filter(u => u.owner === 1), ...(essai2.caches?.units || [])])).toEqual(corps(armee));
       g.winner = 0; C.accept(c, C.outcome(c, g, [])); c = JSON.parse(JSON.stringify(c));
     }
     expect(vus.length).toBeGreaterThan(3);

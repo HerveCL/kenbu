@@ -78,6 +78,8 @@
 .papier.guide .gxp{margin:0;font-size:32px;color:var(--gain,#4b6b2f)}
 @media(max-width:1279px),(max-height:719px){.papier.guide{top:6px;width:580px;padding:4px 18px 4px 10px;gap:12px}}
 /* « Le jeu semble lent » (27/12/2026, qualite.ts) : la même bande en haut au milieu que la bataille guidée, jamais sur une case ; « Vue d'ensemble » passe dessous */
+/* nouvelle du champ de bataille (messager, riz, hommes cachés) : même papier clair que les petits mots de la campagne */
+.motchamp{position:fixed;z-index:30;left:50%;top:58px;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(640px,46vw);padding:10px 22px 12px;border-radius:3px;background:#f3e9d2;box-shadow:0 8px 22px #0007;color:#4a2c18;font:400 17px/1.35 Faustina,serif;text-align:center;text-wrap:balance;pointer-events:none;animation:motchamp .25s both}@keyframes motchamp{from{opacity:0}}@media(prefers-reduced-motion:reduce){.motchamp{animation:none}}
 .papier.lent{top:10px;left:50%;transform:translateX(-50%);width:600px;padding:10px 24px 12px;display:block}.papier.lent p{margin-top:2px}.papier.lent div{display:flex;gap:28px}.papier.lent button{margin-top:4px}
 @media(max-width:1279px),(max-height:719px){.papier.lent{top:6px;width:540px;padding:6px 18px 8px}}
 body:has(#lent) #overview{top:150px!important}
